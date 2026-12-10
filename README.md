@@ -54,3 +54,7 @@ Use only a dedicated synthetic PostgreSQL database for integration tests. Do not
 See [migration-state.json](migration-state.json), [functional-parity-matrix.json](functional-parity-matrix.json), and draft PRs [#1](https://github.com/feriprasetio/aureka-rsudssma/pull/1), [#2](https://github.com/feriprasetio/aureka-rsudssma/pull/2), [#3](https://github.com/feriprasetio/aureka-rsudssma/pull/3), [#4](https://github.com/feriprasetio/aureka-rsudssma/pull/4). Publishing a development snapshot does not close or waive migration phase gates. Production cutover requires explicit approval after the full migration and tests.
 
 Public projection differential CI: [526 synthetic cases](https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48468888139). No production publication route.
+
+Public feed projection: [694 synthetic differential cases](https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48469419130). No live feed or public route.
+
+Public feed port retains the source whitelist and suppresses entire unsafe partitions; the INM feed removes profile-code provenance and limits trends to six same-unit months. The closed-period helper accepts a trusted Asia/Pontianak current month; clock integration and publication approval are not implemented. This is not a comprehensive privacy audit.

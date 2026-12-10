@@ -1,0 +1,40 @@
+name: Public feed source parity
+on:
+  push:
+    branches: ['main', 'migration/18-public-feed-projection']
+  pull_request:
+    branches: ['main']
+permissions:
+  contents: read
+concurrency:
+  group: public-feed-parity-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  public-feed-parity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24'
+      - name: Generate synthetic feed fixture from exact baseline
+        run: |
+          set -euo pipefail
+          source="$RUNNER_TEMP/aureka-source"
+          git init "$source"
+          git -C "$source" remote add origin https://github.com/feriprasetio/AUREKA-Hospital-Quality-Intelligence.git
+          git -C "$source" fetch --depth=1 origin 2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311
+          git -C "$source" checkout --detach FETCH_HEAD
+          node --experimental-strip-types audit/generate-public-feed-fixture.mjs "$source" "$RUNNER_TEMP/public-feed-fixture.json"
+      - run: cargo fmt --all --check
+      - run: cargo clippy --locked -p aureka-engine --all-targets -- -D warnings
+      - run: cargo test --locked -p aureka-engine
+      - name: Compare public feed projection with pinned source
+        env:
+          AUREKA_PUBLIC_FEED_FIXTURE: ${{ runner.temp }}/public-feed-fixture.json
+        run: cargo test --locked -p aureka-engine --test public_feed_parity -- --ignored --nocapture
+      - run: cargo build --locked -p aureka-engine --release
+      - run: cargo build --locked -p aureka-engine --target wasm32-unknown-unknown --release

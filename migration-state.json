@@ -346,7 +346,23 @@
         "total": 526,
         "result": "pass"
       },
-      "scope": "Pure projection only; full workspace gate pending; no public feed, authorization or deployment."
+      "scope": "Pure projection only; full workspace gate pending; no public feed, authorization or deployment.",
+      "merge_commit": "43fd11eabc30060f7a5de9822bbbcece8e8c16da",
+      "full_workspace_ci": 48469101449
+    },
+    "target_public_feed_projection": {
+      "source_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+      "code_commit": "33f71f1971d6c6d7a8a110db13e44e1aa597f72e",
+      "ci_run": 48469419130,
+      "ci_job": 148889547343,
+      "differential": {
+        "aggregates": 344,
+        "inm_trends": 326,
+        "periods": 24,
+        "total": 694,
+        "result": "pass"
+      },
+      "scope": "Pure projection and trusted-current-month selection only; no actual source reader, publication authorization, certificate verification or public route. Full workspace checks required."
     }
   },
   "not_verified": [
@@ -417,7 +433,7 @@
     "15-nara-gateway": "pending",
     "16-leptos-foundation": "partial_local_synthetic_preview_verified_browser_no_live_session_or_operational_workspaces",
     "17-design-system": "partial_six_source_approved_palettes_verified_full_component_visual_and_accessibility_parity_pending",
-    "18-public-landing": "partial_publication_projection_verified_full_live_feed_and_landing_pending",
+    "18-public-landing": "partial_publication_and_feed_projection_verified_full_source_reader_landing_certificate_pending",
     "19-frontend-workspaces": "pending",
     "20-frontend-optimization": "pending",
     "21-regression-parity": "pending",
@@ -481,6 +497,10 @@
     "crates/engine/src/publication.rs",
     "crates/engine/tests/publication_parity.rs",
     "audit/generate-publication-fixture.mjs",
-    ".github/workflows/publication-parity.yml"
+    ".github/workflows/publication-parity.yml",
+    "crates/engine/src/public_feed.rs",
+    "crates/engine/tests/public_feed_parity.rs",
+    "audit/generate-public-feed-fixture.mjs",
+    ".github/workflows/public-feed-parity.yml"
   ]
 }
