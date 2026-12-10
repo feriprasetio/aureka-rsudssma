@@ -1849,7 +1849,7 @@
   },
   "quality_concurrent_importer_candidate": {
     "phase": "independent synthetic importer concurrency verification",
-    "status": "candidate_concurrency_ci_pending",
+    "status": "merged_synthetic_ci_verified_not_production_applied",
     "source_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
     "reviewed_target_sha": "c1540bf57bf7d735aaa73f663b33881d713b6f32",
     "changed_files": [
@@ -1866,12 +1866,44 @@
     "tests": [
       {
         "name": "PostgreSQL restricted concurrent replay, generation conflict, rollback and separate unit",
-        "result": "pending",
+        "result": "pass",
         "command": "python3 db/neon/ci_quality_concurrent_importer.py"
       }
     ],
     "limitations": [
       "Only synthetic READ COMMITTED, no live data, trusted provenance, approved runtime acceptance or release."
+    ],
+    "release_allowed": false,
+    "ci_evidence": {
+      "pr": 51,
+      "head": "48bda0c7c274ffa11475374258c687bf730ea282",
+      "merge_verified_main": "b3f4cda9005686821536a1461daefa30545c1085",
+      "workflows_passed": 29,
+      "run_id": 48521304111,
+      "job_id": 149064431948
+    }
+  },
+  "quality_backup_restore_candidate": {
+    "phase": "independent synthetic restore rehearsal",
+    "status": "ci_pending",
+    "source_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "reviewed_target_sha": "b3f4cda9005686821536a1461daefa30545c1085",
+    "changed_files": [
+      "db/neon/ci_quality_restore_prepare.sql",
+      "db/neon/ci_quality_restore_verify.sql",
+      ".github/workflows/quality-backup-restore.yml",
+      "docs/QUALITY_BACKUP_RESTORE.md",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "tests": [
+      {
+        "name": "Disposable PostgreSQL logical backup and restore, isolated generation boundary and role checks",
+        "result": "pending"
+      }
+    ],
+    "limitations": [
+      "Same disposable cluster retains global roles; no production restore, PITR, actual data validation or release."
     ],
     "release_allowed": false
   }
