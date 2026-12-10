@@ -1,0 +1,72 @@
+name: Rust foundation
+on:
+  push:
+    branches: ['migration/03-rust-workspace']
+  pull_request:
+    branches: ['migration/01-active-code-audit']
+permissions:
+  contents: read
+concurrency:
+  group: rust-foundation-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: aureka_test
+          POSTGRES_PASSWORD: synthetic_test_only
+          POSTGRES_DB: aureka_synthetic
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U aureka_test -d aureka_synthetic"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      AUREKA_TEST_DATABASE_URL: postgres://aureka_test:synthetic_test_only@127.0.0.1:5432/aureka_synthetic
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Resolve dependency lockfile for bootstrap
+        run: |
+          if test ! -f Cargo.lock; then cargo generate-lockfile; fi
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          lines = Path('Cargo.lock').read_text().splitlines(keepends=True)
+          for i in range(0, len(lines), 100):
+              print('AUREKA_LOCK_CHUNK '+json.dumps(''.join(lines[i:i+100])))
+          PY
+      - run: cargo fmt --all --check
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - run: cargo test --locked --workspace
+      - run: cargo test --locked -p aureka-api --test postgres -- --ignored
+      - run: cargo build --locked --release -p aureka-api
+  wasm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: |
+          if test ! -f Cargo.lock; then cargo generate-lockfile; fi
+          cargo build --locked --release --target wasm32-unknown-unknown -p aureka-web
+      - run: cargo install trunk --version 0.22.1 --locked
+      - name: Build static WASM distribution (not deployed)
+        working-directory: apps/web
+        run: trunk build --release --locked
+      - name: Verify static build artifacts
+        run: |
+          test -f apps/web/dist/index.html
+          find apps/web/dist -name '*.wasm' -type f -print -quit | grep -q .
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: aureka-rust-foundation-preview
+          path: apps/web/dist/
+          if-no-files-found: error
+          retention-days: 7

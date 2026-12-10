@@ -1,0 +1,15 @@
+[package]
+name = "aureka-api"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+aureka-contracts.workspace = true
+axum.workspace = true
+tokio.workspace = true
+sqlx.workspace = true
+
+[dev-dependencies]
+tower.workspace = true
+serde_json.workspace = true
