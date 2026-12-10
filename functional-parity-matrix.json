@@ -2005,6 +2005,22 @@
     ],
     "release_allowed": false
   },
+  "identity_backup_restore_rehearsal": {
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "reviewed_target_sha": "b3f4cda9005686821536a1461daefa30545c1085",
+    "phase": "Independent synthetic rehearsal",
+    "scope": "Restore the two versioned identity migrations and representative synthetic rows into a fresh database in disposable PostgreSQL 18.",
+    "changed_files": [
+      ".github/workflows/neon-schema-foundation.yml",
+      "db/verification/identity_backup_restore_ci.sh",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "verification": "Compare dumps with the same psql restriction key, check denied reads under a restricted role, and verify the restored identity sequence.",
+    "local_evidence": "Passed on a network-isolated postgres:18-alpine container with a fresh restore database.",
+    "remaining": "Rehearse restoration of the complete versioned application schema and data, including storage, against the approved runtime acceptance procedure. Production rollback and cutover approval remain open.",
+    "release_allowed": false
+  },
   "quality_canonical_storage_candidate": {
     "status": "candidate_storage_ci_pending",
     "phase": "independent source-shaped synthetic storage candidate",
@@ -2031,6 +2047,7 @@
     "limitations": [
       "No complete effective DDL equivalence, identity mapping, lifecycle permissions, source data, runtime grant or deployment."
     ],
-    "release_allowed": false
+    "release_allowed": false,
+    "reconciled_main_sha": "24d5006c398b23cc1c754b0242eec2a886a50ca1"
   }
 }

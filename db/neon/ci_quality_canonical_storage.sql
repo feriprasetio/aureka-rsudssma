@@ -8,15 +8,15 @@ INSERT INTO public.master_rooms(id,code,name,sort_order) VALUES (30,'SYN30','Syn
 INSERT INTO aureka_quality.indicator_profiles VALUES
 ('00000000-0000-4000-8000-000000000501',2027,'SYN-A',30,'Synthetic room','Synthetic indicator',
  NULL,NULL,'percent',NULL,'>=',98.1234567890123456789,'Synthetic numerator','Synthetic denominator',
- 'daily','{"version":1}','[{"value":1}]',1,'published',true,NULL,NULL,'2027-01-01Z','2027-01-01Z');
+ 'daily','{"version":1}','[{"value":1}]',1,'published',true,NULL,NULL,'2027-01-01T00:00:00Z','2027-01-01T00:00:00Z');
 INSERT INTO aureka_quality.quality_records VALUES
 ('00000000-0000-4000-8000-000000000502',30,2027,'daily','2027-01-01',NULL,NULL,NULL,
  '{}','{"indicator_values":{"SYN-A":{"numerator":1,"denominator":2}}}',
- 'ready',false,'00000000-0000-4000-8000-000000000599',NULL,NULL,NULL,'2027-01-01Z','2027-01-01Z',NULL,NULL);
+ 'ready',false,'00000000-0000-4000-8000-000000000599',NULL,NULL,NULL,'2027-01-01T00:00:00Z','2027-01-01T00:00:00Z',NULL,NULL);
 INSERT INTO aureka_quality.quality_record_responses VALUES
 ('00000000-0000-4000-8000-000000000503','00000000-0000-4000-8000-000000000502',
  '00000000-0000-4000-8000-000000000501','Synthetic response',1,'{"synthetic":true}',NULL,
- 'not_required',NULL,NULL,NULL,NULL,'2027-01-01Z','2027-01-01Z');
+ 'not_required',NULL,NULL,NULL,NULL,'2027-01-01T00:00:00Z','2027-01-01T00:00:00Z');
 CREATE ROLE aureka_quality_storage_ci NOLOGIN NOSUPERUSER NOBYPASSRLS;
 DO $$
 BEGIN

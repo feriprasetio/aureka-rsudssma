@@ -36,7 +36,9 @@ mod preview {
     use crate::clinical_workspace::{ClinicalWorkspace, diagnosis_slug};
     use crate::quality_aggregate::QualityAggregate;
     use crate::risk_workspace::RiskWorkspace;
-    use crate::workspace_navigation::{current_workspace, related_preview, workspace_href};
+    use crate::workspace_navigation::{
+        current_workspace, preview_sections, related_preview, workspace_href,
+    };
     use aureka_contracts::Module;
     use aureka_engine::preview::{CALCULATORS, Failure, evaluate_text, example};
     use leptos::prelude::*;
@@ -207,6 +209,8 @@ mod preview {
                         {move || show_dashboard().then(|| view! { <ActionableDashboard/> })}
                         {move || active_workspace().map(|destination| {
                             let related = related_preview(&destination);
+                            let sections = preview_sections(destination.module);
+                            let active_section = destination.section.clone();
                             let show_quality = destination.module == Module::Quality
                                 && matches!(
                                     destination.section.as_str(),
@@ -220,6 +224,17 @@ mod preview {
                                     data-workspace-section=destination.section.clone()>
                                     <p class="eyebrow">"RUANG KERJA AUREKA / MIGRASI"</p>
                                     <h1>{destination.module.label()}</h1>
+                                    {(!sections.is_empty()).then(|| view! {
+                                        <nav class="portal-tabs" aria-label="Bagian modul (simulasi)">
+                                            {sections.iter().map(|link| {
+                                                let active = link.section == active_section;
+                                                view! {
+                                                    <a class="workspace-section-link" href=link.href
+                                                        aria-current=active.then_some("page")>{link.label}</a>
+                                                }
+                                            }).collect_view()}
+                                        </nav>
+                                    })}
                                     <p class="notice" role="status">
                                         "Rute dikenali. Alur kerja produksi untuk bagian ini belum tersedia."
                                     </p>
