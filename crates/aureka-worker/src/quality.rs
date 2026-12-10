@@ -202,3 +202,46 @@ pub async fn read_bundle(
     tx.rollback().await.map_err(|_| ReadError::Unavailable)?;
     result
 }
+
+/// Candidate native opaque-session read bundle. No HTTP route yet.
+pub async fn read_bundle_opaque(client:&mut Client,token:&str,room:i64,year:i32,after:Option<&str>,limit:u16)->Result<QualityBundle,ReadError>{
+    if !valid_scope(room, year)
+        || !(1..=100).contains(&limit)
+        || after.is_some_and(|cursor| !valid_cursor(cursor))
+    {
+        return Err(ReadError::InvalidScope);
+    }
+    let tx = client
+        .build_transaction()
+        .isolation_level(IsolationLevel::RepeatableRead)
+        .read_only(true)
+        .start()
+        .await
+        .map_err(|_| ReadError::Unavailable)?;
+    let result = async {
+        let session = identity::resolve_opaque_in_tx(&tx, token, Some(room))
+            .await
+            .map_err(|err| match err {
+                identity::ResolveError::Denied => ReadError::Denied,
+                identity::ResolveError::Unavailable => ReadError::Unavailable,
+            })?;
+        if !session.can_read_quality(room) {
+            return Err(ReadError::Denied);
+        }
+        verify_quality_runtime(&tx).await?;
+        let profiles = profiles_in_tx(&tx, room, year, after, limit).await?;
+        let month_counts = aggregates_in_tx(&tx, room, year, AggregateKind::MonthlyCounts).await?;
+        let reporting_status =
+            aggregates_in_tx(&tx, room, year, AggregateKind::ReportingStatus).await?;
+        Ok(QualityBundle {
+            room_id: room,
+            year,
+            profiles,
+            month_counts,
+            reporting_status,
+        })
+    }
+    .await;
+    tx.rollback().await.map_err(|_| ReadError::Unavailable)?;
+    result
+}
