@@ -31,6 +31,9 @@ mod clinical_workspace;
 mod quality_aggregate;
 
 #[cfg(target_arch = "wasm32")]
+mod appearance_settings;
+
+#[cfg(target_arch = "wasm32")]
 mod preview {
     use crate::actionable_dashboard::ActionableDashboard;
     use crate::clinical_workspace::{ClinicalWorkspace, diagnosis_slug};
@@ -111,9 +114,13 @@ mod preview {
             route_hash.set(browser_hash());
         });
         on_cleanup(move || listener.remove());
+        let appearance = RwSignal::new(crate::appearance_settings::load());
         let theme = RwSignal::new(saved_theme());
         let mode = RwSignal::new(saved_mode());
         let storage_listener = window_event_listener(leptos::ev::storage, move |event| {
+            if event.storage_area() == storage() && matches!(event.key().as_deref(), None | Some("aureka:appearance:v2")) {
+                appearance.set(crate::appearance_settings::load());
+            }
             if event.storage_area() == storage()
                 && matches!(
                     event.key().as_deref(),
@@ -131,7 +138,12 @@ mod preview {
         let result = RwSignal::new(String::new());
         let error = RwSignal::new(false);
         view! {
-            <div class="shell" data-theme=move || theme.get() data-mode=move || mode.get()>
+            <div class="shell" data-theme=move || theme.get() data-mode=move || mode.get()
+                data-aureka-text-size=move || crate::appearance_settings::selected(&appearance.get(), "textSize")
+                data-aureka-density=move || crate::appearance_settings::selected(&appearance.get(), "density")
+                data-aureka-table-density=move || crate::appearance_settings::selected(&appearance.get(), "tableDensity")
+                data-aureka-reading-width=move || crate::appearance_settings::selected(&appearance.get(), "readingWidth")
+                data-motion=move || crate::appearance_settings::selected(&appearance.get(), "motion")>
                 <header class="topbar">
                     <div class="brand"><span class="brandmark" aria-hidden="true">"A"</span><div><strong>"AUREKA"</strong><small>"Hospital Quality Intelligence"</small></div></div>
                     <div class="preferences">
@@ -238,6 +250,8 @@ mod preview {
                                     <p class="notice" role="status">
                                         "Rute dikenali. Alur kerja produksi untuk bagian ini belum tersedia."
                                     </p>
+                                    {(destination.module == Module::Settings && destination.section == "appearance")
+                                        .then(|| view! { <crate::appearance_settings::AppearanceSettings prefs=appearance/> })}
                                     {show_quality.then(|| view! { <QualityAggregate/> })}
                                     {(destination.module == Module::Quality && destination.section == "spm")
                                         .then(|| view! { <crate::workspace_forms::SpmForm/> })}
