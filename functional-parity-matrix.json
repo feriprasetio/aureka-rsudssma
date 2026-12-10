@@ -1539,5 +1539,42 @@
       "Map managed auth, credentials and session lifecycle to the Rust replacement."
     ],
     "release_allowed": false
+  },
+  "rotation_metadata_p00": {
+    "phase": "P00/P03",
+    "status": "additive_rotation_timestamp_schema_candidate_ci_pending",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "reviewed_target_sha": "f9a72b3f84af32f3b6d7df1983a5a8ba7aabf369",
+    "source_path": "supabase/migrations/20261022080000_unit_accounts_username_validator_first_password.sql",
+    "source_blob": "f1c7ac708e545ec5e1e287fd476a59f6aa3638a8",
+    "changed_files": [
+      "db/migrations/0002_password_rotation_metadata.sql",
+      "db/verification/password_rotation_metadata_ci.sql",
+      ".github/workflows/password-rotation-metadata.yml",
+      "docs/PASSWORD_ROTATION_METADATA.md",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "observations": {
+      "source_timestamp": "nullable timestamptz, no default",
+      "target_timestamp_before": "absent",
+      "source_password_flag_default": false,
+      "target_password_flag_default": true
+    },
+    "tests": [
+      {
+        "name": "Read-only live catalog column comparison",
+        "result": "pass"
+      },
+      {
+        "name": "Isolated synthetic PostgreSQL metadata, default, timestamp and access tests",
+        "result": "pending"
+      }
+    ],
+    "remaining": [
+      "Actual credential change proof, transactional flag clearing, session invalidation, authorization and source lifecycle differential tests remain pending.",
+      "No production migration applied; no grants, public routes or Hyperdrive changes."
+    ],
+    "release_allowed": false
   }
 }
