@@ -1,5 +1,6 @@
 [package]
 name = "aureka-api"
+default-run = "aureka-api"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
