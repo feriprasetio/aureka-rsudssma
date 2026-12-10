@@ -37,6 +37,9 @@ mod quality_aggregate;
 mod appearance_settings;
 
 #[cfg(target_arch = "wasm32")]
+mod spatial_settings;
+
+#[cfg(target_arch = "wasm32")]
 mod preview {
     use crate::actionable_dashboard::ActionableDashboard;
     use crate::clinical_workspace::{ClinicalWorkspace, diagnosis_slug};
@@ -119,9 +122,11 @@ mod preview {
         });
         on_cleanup(move || listener.remove());
         let appearance = RwSignal::new(crate::appearance_settings::load());
+        let spatial = RwSignal::new(crate::spatial_settings::load());
         let theme = RwSignal::new(saved_theme());
         let mode = RwSignal::new(saved_mode());
         let storage_listener = window_event_listener(leptos::ev::storage, move |event| {
+            if event.storage_area() == storage() && matches!(event.key().as_deref(), None | Some(crate::spatial_settings::KEY)) { spatial.set(crate::spatial_settings::load()); }
             if event.storage_area() == storage()
                 && matches!(event.key().as_deref(), None | Some("aureka:appearance:v2"))
             {
@@ -149,10 +154,20 @@ mod preview {
                 data-aureka-density=move || crate::appearance_settings::selected(&appearance.get(), "density")
                 data-aureka-table-density=move || crate::appearance_settings::selected(&appearance.get(), "tableDensity")
                 data-aureka-reading-width=move || crate::appearance_settings::selected(&appearance.get(), "readingWidth")
-                data-motion=move || crate::appearance_settings::selected(&appearance.get(), "motion")>
+                data-motion=move || crate::appearance_settings::selected(&appearance.get(), "motion")
+                data-aureka-surface=move || crate::appearance_settings::selected(&appearance.get(), "surface")
+                data-aureka-material=move || crate::appearance_settings::selected(&appearance.get(), "material")
+                data-aureka-contrast=move || crate::appearance_settings::selected(&appearance.get(), "contrast")
+                data-aureka-dividers=move || crate::appearance_settings::selected(&appearance.get(), "dividers")
+                data-aureka-header=move || crate::appearance_settings::selected(&appearance.get(), "header")
+                data-spatial-position=move || spatial.get().position
+                data-spatial-mode=move || spatial.get().mode
+                data-spatial-dock=move || spatial.get().dock.to_string()>
                 <header class="topbar">
                     <div class="brand"><span class="brandmark" aria-hidden="true">"A"</span><div><strong>"AUREKA"</strong><small>"Hospital Quality Intelligence"</small></div></div>
                     <div class="preferences">
+                        <button type="button" class="secondary" on:click=move |_|crate::spatial_settings::cycle(spatial)>"Mode navigasi"</button>
+                        <a class="appearance-link" href="#/pengaturan/appearance">"Tampilan"</a>
                         <label>"Tema"
                             <select id="theme" prop:value=move || theme.get() on:change=move |ev| {
                                 let value = event_target_value(&ev);
@@ -204,10 +219,10 @@ mod preview {
                             class:mobile-menu-open=move || mobile_menu_open.get()>
                             <p class="eyebrow">"MODUL AUREKA"</p>
                             {Module::ALL.into_iter().map(|module| view! {
-                                <a class="workspace-link" href=workspace_href(module)
+                                <a class="workspace-link" href=workspace_href(module) title=module.label() aria-label=module.label()
                                     aria-current=move || (route().map(|value| value.module).unwrap_or(Module::Home) == module)
                                         .then_some("page")>
-                                    {module.label()}
+                                    <span class="module-symbol" aria-hidden="true">{crate::spatial_settings::symbol(module)}</span><span class="module-label">{module.label()}</span>
                                 </a>
                             }).collect_view()}
                             <p class="eyebrow">"LABORATORIUM SINTETIS"</p>
@@ -257,7 +272,7 @@ mod preview {
                                         "Rute dikenali. Alur kerja produksi untuk bagian ini belum tersedia."
                                     </p>
                                     {(destination.module == Module::Settings && destination.section == "appearance")
-                                        .then(|| view! { <crate::appearance_settings::AppearanceSettings prefs=appearance/> })}
+                                        .then(|| view! { <crate::appearance_settings::AppearanceSettings prefs=appearance spatial=spatial/> })}
                                     {show_quality.then(|| view! { <QualityAggregate/> })}
                                     {(destination.module == Module::Patients && matches!(destination.section.as_str(), "icd" | "los"))
                                         .then(|| view! { <PatientAggregate/> })}

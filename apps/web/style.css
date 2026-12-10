@@ -75,3 +75,47 @@ button{background:var(--accent);color:var(--on-accent);border-color:var(--accent
 #appearance-settings label{display:grid;gap:6px}
 #appearance-settings button{margin-top:16px}
 @media(max-width:600px){.shell[data-aureka-density="spacious"] .main .panel{padding:18px}}
+
+/* Browser appearance and spatial preferences; theme tokens remain authoritative. */
+.shell[data-aureka-surface="soft"] .main{background:var(--surface)}
+.shell[data-aureka-material="solid"] .panel{box-shadow:none}
+.shell[data-aureka-material="aurora"] .panel{background:linear-gradient(145deg,var(--elevated),var(--surface))}
+.shell[data-aureka-contrast="high"] :is(.panel,.portal-card){border-color:var(--text)}
+.shell[data-aureka-contrast="high"] :is(.hint,.portal-card small){color:var(--text)}
+.shell[data-aureka-dividers="none"] .portal-table :is(th,td){border-bottom-color:transparent}
+.shell[data-aureka-header="minimal"] .topbar{padding-block:10px}
+.appearance-link{color:inherit;align-self:center}
+.spatial-settings{margin-top:24px}
+.spatial-settings fieldset{border:1px solid var(--border);border-radius:8px;margin:12px 0}
+.spatial-settings .spatial-check{display:flex!important;align-items:center}
+.module-symbol{width:1.5rem;text-align:center;flex:none;font-size:1.1rem}
+.workspace-link{display:flex;align-items:center;gap:8px}
+.shell[data-spatial-position="right"] .layout{grid-template-columns:minmax(0,1fr) 250px}
+.shell[data-spatial-position="right"] .sidebar{grid-column:2;grid-row:1;border-right:0;border-left:1px solid var(--border)}
+.shell[data-spatial-position="right"] .main{grid-column:1;grid-row:1}
+.shell:is([data-spatial-position="top"],[data-spatial-position="bottom"]) .layout{display:flex;flex-direction:column}
+.shell[data-spatial-position="bottom"] .sidebar{order:1;position:sticky;bottom:0;z-index:2}
+.shell:is([data-spatial-position="top"],[data-spatial-position="bottom"]) .sidebar{padding:8px;border-right:0}
+.shell:is([data-spatial-position="top"],[data-spatial-position="bottom"]) #workspace-nav{display:flex;gap:8px;overflow-x:auto}
+.shell:is([data-spatial-position="top"],[data-spatial-position="bottom"]) .workspace-link{flex:none;white-space:nowrap}
+.shell:is([data-spatial-position="top"],[data-spatial-position="bottom"]) #workspace-nav :is(.eyebrow,.active-link){display:none}
+.shell[data-spatial-mode="compact"] .module-label,.shell[data-spatial-mode="hidden"] .module-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.shell[data-spatial-mode="compact"] .workspace-link{justify-content:center;min-height:44px}
+.shell[data-spatial-mode="compact"] #workspace-nav :is(.eyebrow,.active-link){display:none}
+.shell[data-spatial-mode="compact"][data-spatial-position="left"] .layout{grid-template-columns:68px minmax(0,1fr)}
+.shell[data-spatial-mode="compact"][data-spatial-position="right"] .layout{grid-template-columns:minmax(0,1fr) 68px}
+.shell[data-spatial-mode="compact"] .sidebar{padding:8px}
+.shell[data-spatial-mode="hidden"] .layout{display:flex;flex-direction:column}
+.shell[data-spatial-mode="hidden"] .sidebar{display:none}
+.shell[data-spatial-mode="hidden"][data-spatial-dock="true"] .sidebar{display:block;order:1;position:sticky;bottom:0;z-index:2;padding:6px;border:1px solid var(--border)}
+.shell[data-spatial-mode="hidden"][data-spatial-dock="true"] #workspace-nav{display:flex;overflow-x:auto;gap:6px}
+.shell[data-spatial-mode="hidden"][data-spatial-dock="true"] .workspace-link{flex:none;min-height:44px}
+.shell[data-spatial-mode="hidden"][data-spatial-dock="true"] :is(.eyebrow,.active-link,.mobile-menu-toggle){display:none}
+@media(max-width:600px){
+.shell:not([data-spatial-mode="hidden"]) .layout{display:flex;flex-direction:column}
+.shell:not([data-spatial-mode="hidden"]):is([data-spatial-position="left"],[data-spatial-position="right"],[data-spatial-position="bottom"]) .sidebar{order:1;position:sticky;bottom:0;z-index:2;padding:6px}
+.shell:not([data-spatial-mode="hidden"]) #workspace-nav{display:flex;overflow-x:auto;gap:6px;margin:0}
+.shell:not([data-spatial-mode="hidden"]) #workspace-nav :is(.eyebrow,.active-link),.shell:not([data-spatial-mode="hidden"]) .mobile-menu-toggle{display:none}
+.shell:not([data-spatial-mode="hidden"]) .workspace-link{flex:none;min-height:44px}
+.shell:not([data-spatial-mode="hidden"]):is([data-spatial-position="left"],[data-spatial-position="right"]) .module-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+}

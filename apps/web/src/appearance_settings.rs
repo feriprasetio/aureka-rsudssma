@@ -47,6 +47,11 @@ const FIELDS: &[(&str, &str, &str, &[(&str, &str)])] = &[
         "on",
         &[("on", "Aktif"), ("off", "Nonaktif")],
     ),
+    ("surface", "Latar ruang kerja", "canvas", &[("canvas", "Kanvas"), ("soft", "Lembut")]),
+    ("material", "Material", "acrylic", &[("solid", "Solid"), ("acrylic", "Akrilik"), ("aurora", "Aurora")]),
+    ("contrast", "Kontras", "standard", &[("standard", "Standar"), ("high", "Tinggi")]),
+    ("dividers", "Pemisah", "subtle", &[("subtle", "Halus"), ("none", "Tanpa garis")]),
+    ("header", "Header", "minimal", &[("minimal", "Minimal"), ("standard", "Standar")]),
 ];
 fn storage() -> Option<web_sys::Storage> {
     web_sys::window()?.local_storage().ok().flatten()
@@ -94,7 +99,7 @@ fn persist(prefs: RwSignal<Value>, key: &str, value: &str) {
 }
 
 #[component]
-pub fn AppearanceSettings(prefs: RwSignal<Value>) -> impl IntoView {
+pub fn AppearanceSettings(prefs: RwSignal<Value>, spatial: RwSignal<crate::spatial_settings::Spatial>) -> impl IntoView {
     view! {
         <section id="appearance-settings" class="panel portal">
             <h2>"Preferensi tampilan"</h2>
@@ -118,6 +123,7 @@ pub fn AppearanceSettings(prefs: RwSignal<Value>) -> impl IntoView {
                 prefs.update(|p| { for &(key,_,default,_) in FIELDS { p[key] = json!(default); } });
                 if let Some(s) = storage() { let _ = s.set_item(KEY,&prefs.get_untracked().to_string()); }
             }>"Reset preferensi tampilan"</button>
+            <crate::spatial_settings::SpatialSettings spatial=spatial/>
         </section>
     }
 }
