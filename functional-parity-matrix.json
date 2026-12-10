@@ -1590,7 +1590,7 @@
     "blockers": [
       "Final reconciled tree CI pending; protected runtime connection, complete clinical parity and production activation remain blocked."
     ],
-    "next": "Merge final PR only after complete final-head CI; verify all five historical PR heads are ancestors and no source paths missing. Keep operational release blocked.",
+    "next": "Verify final-head CI and exact PR ancestry; merge into main, then verify all historical PRs closed or marked merged. No operational release.",
     "implementation_commit_sha": "734682a5b4cacbbc814c17e8af9358497f6bc6e8",
     "prior_native_verification": {
       "commit_sha": "212c83ea832aad3234e6bfb0118ad85d32f94cc0",
@@ -1613,7 +1613,9 @@
     ],
     "additional_merge_parents": [
       "03acbd40e4e4833e542fdab121e7b8c469d578ae",
-      "58ccb298b483cadc35262195c79144b0b80eba32"
+      "58ccb298b483cadc35262195c79144b0b80eba32",
+      "55a4fbf778ab8a1f625fbfc8f740e7f25263ab55",
+      "a1baf7fc38e04a70b3822a5b10f60a3fc751707e"
     ],
     "reconciliation_paths": [
       "README.md",
@@ -1624,6 +1626,11 @@
       "docs/NATIVE_WORKBOOK_NARA_CONSOLIDATION.md",
       "migration-state.json",
       "functional-parity-matrix.json"
-    ]
+    ],
+    "legacy_tip_reconciliation": {
+      "pr2": "Unique observed-build logging already present in pinned-source-audit.yml",
+      "pr3": "Unique pinned Trunk, WASM clippy and cargo-audit gates already present in rust-foundation.yml",
+      "prior_reconciliation_commit": "b4744c0abc55d32faa706524359184b9ade9d8cd"
+    }
   }
 }
