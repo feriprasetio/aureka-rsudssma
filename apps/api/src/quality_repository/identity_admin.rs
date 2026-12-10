@@ -195,3 +195,22 @@ impl QualityRepository {
         tx.commit().await?;Ok(count)
     }
 }
+
+/// Separate maintenance pool, never the application pool. The session-bound
+/// identity must already be authenticated; session ID is internal metadata.
+pub struct UnusedAccountMaintenance{pool:PgPool}
+impl UnusedAccountMaintenance{
+    pub fn new_internal(pool:PgPool)->Self{Self{pool}}
+    pub async fn admin_delete_user(&self,actor:Uuid,session:Uuid,target:Uuid)->Result<bool>{
+        if actor==target||actor.is_nil()||session.is_nil()||target.is_nil(){return Err(RpcError::Invalid);}
+        let mut tx=self.pool.begin().await?;
+        sqlx::query("SELECT set_config('app.current_user_id',$1,true),set_config('app.current_session_id',$2,true)")
+            .bind(actor.to_string()).bind(session.to_string()).execute(&mut *tx).await?;
+        let c=me(&mut tx,actor).await?;if c.role!="ADMIN"{return Err(RpcError::Forbidden);}
+        let ok=sqlx::query_scalar::<_,bool>("SELECT aureka_private.native_delete_unused_account($1::text::uuid,$2::text::uuid)")
+            .bind(actor.to_string()).bind(target.to_string()).fetch_one(&mut *tx).await?;
+        if !ok{return Err(RpcError::Conflict);}
+        write_audit(&mut tx,actor,&c,"delete_unused_account","user_profile",Some(&target.to_string()),serde_json::json!({"inactive":true})).await?;
+        tx.commit().await?;Ok(true)
+    }
+}
