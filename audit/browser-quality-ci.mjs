@@ -17,6 +17,9 @@ function loopback(name) {
 
 const frontend=loopback('AUREKA_QUALITY_BROWSER_FRONTEND_URL');
 const backend=loopback('AUREKA_QUALITY_BROWSER_HARNESS_URL');
+// Test-only credential exists in the Node harness, never in browser state or headers.
+const token=process.env.AUREKA_QUALITY_BROWSER_SYNTHETIC_TOKEN;
+assert.ok(token && /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(token),'synthetic harness token required');
 assert.notEqual(frontend.origin,backend.origin,'isolated frontend and backend listeners required');
 assert.equal(frontend.search,'');
 if(backend.search){
@@ -41,7 +44,7 @@ try {
     assert.equal(request.headers()['authorization'],undefined);
     assert.equal(request.headers()['cookie'],undefined);
     try {
-      const res=await fetch(backend,{redirect:'error',signal:AbortSignal.timeout(10_000)});
+      const res=await fetch(backend,{headers:{Authorization:'Bearer '+token},redirect:'error',signal:AbortSignal.timeout(10_000)});
       assert.equal(res.status,200);
       assert.match(res.headers.get('content-type')??'',/^application\/json\b/i);
       const body=await res.text();
