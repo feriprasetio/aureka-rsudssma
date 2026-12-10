@@ -11,6 +11,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   native:
+    name: AUREKA required native Rust
     runs-on: ubuntu-latest
     timeout-minutes: 30
     services:
@@ -39,6 +40,7 @@ jobs:
       - run: cargo test --locked -p aureka-api --test postgres -- --ignored
       - run: cargo build --locked --release -p aureka-api
   wasm:
+    name: AUREKA required frontend WASM
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
@@ -88,6 +90,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
   dependency-audit:
+    name: AUREKA required dependency audit
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
