@@ -1,5 +1,7 @@
 """Fail closed on unsafe development bindings; does not deploy or access Cloudflare."""
 import json
+import re
+from collections import Counter
 import tomllib
 from pathlib import Path
 
@@ -15,6 +17,40 @@ def main():
     require(report["source_sha"] == inventory["source_sha"], "Source SHA mismatch")
     require(sum(report["counts"].values()) == report["observed_count"] == report["candidate_count"] == inventory["migration_count"], "Lineage count mismatch")
     require(report["release_allowed"] is False, "Audit cannot authorize release")
+
+    evidence = json.loads((ROOT / "audit/migration-lineage.json").read_text(encoding="utf-8"))
+    require(evidence["source_sha"] == inventory["source_sha"], "Lineage source SHA mismatch")
+    expected = {r["path"]: r["blob_sha"] for r in inventory["files"] if re.fullmatch(r"supabase/migrations/[^/]+\.sql", r["path"])}
+    records = evidence["records"]
+    require(len(records) == len(expected) == report["candidate_count"], "Missing migration evidence")
+    require({r["path"]: r["blob"] for r in records} == expected, "Evidence does not cover exact candidate blobs")
+    require(len({r["version"] for r in records}) == len(records), "Duplicate migration versions")
+    counts = Counter()
+    for r in records:
+        require(re.fullmatch(r"\d{14}", r["version"]) and r["path"].split("/")[-1].startswith(r["version"] + "_"), "Invalid version provenance")
+        content = r["content_versions"]
+        names = r["same_name_versions"]
+        require(isinstance(r["version_exists"], bool), "Missing version evidence")
+        require(all(re.fullmatch(r"\d{14}", v) for v in content + names), "Invalid matching version")
+        require(len(set(content)) == len(content) and len(set(names)) == len(names), "Duplicate candidate match")
+        if len(content) > 1:
+            result = "AMBIGUOUS_CONTENT"
+        elif len(content) == 1:
+            result = "EXACT_CONTENT_SAME_VERSION" if content[0] == r["version"] else "EXACT_CONTENT_DIFFERENT_VERSION"
+        elif r["version_exists"]:
+            result = "VERSION_PRESENT_CONTENT_UNPROVEN"
+        elif len(names) == 1:
+            result = "NAME_ALIAS_CONTENT_UNPROVEN"
+        elif len(names) > 1:
+            result = "AMBIGUOUS_NAME"
+        else:
+            result = "NO_MATCHING_VERSION_NAME_OR_CONTENT"
+        require(result == r["classification"], "Incorrect lineage classification")
+        counts[result] += 1
+    require(dict(counts) == report["counts"] == evidence["counts"], "Inconsistent per-path summary")
+    require(sum(r["version_exists"] for r in records) == report["version_membership_matches"], "Version count mismatch")
+    require(evidence["release_allowed"] is False, "Lineage cannot authorize release")
+
     for name in ("wrangler.toml", "wrangler.staging.toml"):
         cfg = tomllib.loads((ROOT / "crates/aureka-worker" / name).read_text(encoding="utf-8"))
         require(cfg.get("workers_dev") is False and cfg.get("preview_urls") is False, "Public preview enabled: " + name)
@@ -22,7 +58,7 @@ def main():
         if name == "wrangler.toml":
             require("account_id" not in cfg, "Default config must not select an account")
             require(len(cfg.get("hyperdrive", [])) == 1 and cfg["hyperdrive"][0]["id"] == "0" * 32, "Default config must retain placeholder")
-    print("Migration lineage aggregate consistency and no-deploy binding guard: PASS.")
+    print("Migration lineage per-path consistency and no-deploy binding guard: PASS.")
 
 if __name__ == "__main__":
     main()

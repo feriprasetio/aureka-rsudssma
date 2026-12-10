@@ -964,7 +964,7 @@
   "migration_lineage_p00": {
     "phase": "P00",
     "batch": "P00-migration-lineage-03",
-    "status": "per_path_metadata_persisted_ci_pending",
+    "status": "all_lineage_evidence_persisted_binding_guard_passed_per_path_ci_pending",
     "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
     "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
     "reviewed_target_sha": "2a6e783a4d5fe8b151cdb89960479541f44562dd",
@@ -998,7 +998,14 @@
         "scope": "All version/name/content candidates persisted; no replay, no DDL proof"
       },
       {
-        "name": "CI no-deploy binding guard and aggregate consistency",
+        "name": "Aggregate consistency and no-deploy binding guard",
+        "result": "pass",
+        "commit_sha": "380da96fd2c22964a82f7a666090c097eadb9960",
+        "run_id": 48488206629,
+        "url": "https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48488206629"
+      },
+      {
+        "name": "Per-path consistency guard",
         "result": "pending"
       }
     ],
@@ -1014,7 +1021,12 @@
       "audit/migration-lineage.json",
       "audit/migration-lineage-summary.json",
       "migration-state.json",
-      "functional-parity-matrix.json"
+      "functional-parity-matrix.json",
+      "audit/verify-no-deploy-bindings.py"
+    ],
+    "implementation_commits": [
+      "380da96fd2c22964a82f7a666090c097eadb9960",
+      "ae823cd17fab99224c7a8f8a237ce3ff74f89723"
     ]
   }
 }
