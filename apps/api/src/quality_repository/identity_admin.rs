@@ -129,3 +129,29 @@ impl PublicAuthThrottle {
         tx.commit().await?;Ok(hits>per_subject)
     }
 }
+
+impl QualityRepository {
+    /// Internal version digest; PostgreSQL byte-level SHA-256 retains the
+    /// historical concatenation contract, including null version semantics.
+    pub async fn document_version_hash(&self,actor:Uuid,summary:Option<&str>,content:Option<&str>,url:Option<&str>,version:Option<i32>)->Result<Option<String>>{
+        let mut tx=self.pool.begin().await?;let c=me(&mut tx,actor).await?;
+        if !matches!(c.role.as_str(),"ADMIN"|"PMKP"){return Err(RpcError::Forbidden);}
+        let hash=sqlx::query_scalar::<_,Option<String>>("SELECT encode(sha256(convert_to(coalesce($1::text,'')||chr(10)||coalesce($2::text,'')||chr(10)||coalesce($3::text,'')||chr(10)||$4::integer::text,'UTF8')),'hex')")
+            .bind(summary).bind(content).bind(url).bind(version).fetch_one(&mut *tx).await?;
+        tx.commit().await?;Ok(hash)
+    }
+}
+/// Public link lookup requires its own restricted role and edge rate limit.
+/// Only the room name is returned; tokens must never appear in logs.
+pub struct PublicReportLookup{pool:PgPool}
+impl PublicReportLookup{
+    pub fn new_internal(pool:PgPool)->Self{Self{pool}}
+    pub async fn public_report_link_info(&self,token:&str)->Result<Option<Value>>{
+        if !(16..=64).contains(&token.len())||token.contains('\0'){return Err(RpcError::Invalid);}
+        let raw=sqlx::query_scalar::<_,String>("SELECT jsonb_build_object('room_name',r.name)::text
+            FROM aureka_patient_safety.public_report_links l JOIN public.master_rooms r ON r.id=l.room_id
+            WHERE l.token=$1 AND l.is_active AND r.is_active LIMIT 1")
+            .bind(token).fetch_optional(&self.pool).await?;
+        raw.map(|s|serde_json::from_str(&s).map_err(|_|RpcError::Database)).transpose()
+    }
+}
