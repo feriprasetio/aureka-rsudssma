@@ -43,3 +43,14 @@ jobs:
         env:
           PGPASSWORD: ci-only-synthetic
         run: bash db/neon/ci_quality_assertions.sh
+      - name: Checkout immutable source SQL for synthetic comparison
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: feriprasetio/AUREKA-Hospital-Quality-Intelligence
+          ref: 2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311
+          path: pinned-source
+          persist-credentials: false
+      - name: Compare candidate and pinned aggregate semantics
+        env:
+          PGPASSWORD: ephemeral-ci-admin
+        run: python3 db/neon/ci_quality_projection.py pinned-source
