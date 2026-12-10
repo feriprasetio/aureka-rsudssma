@@ -3,8 +3,8 @@
   "scope": "Application schemas only; extension-owned routines excluded; live catalog distinct from pinned repository baseline. No application rows read.",
   "method": "Candidate links identified from this migration branch; not a verified parity assessment. Other existing Rust implementations may exist for unreconciled routines. Overloads are inventoried individually.",
   "total_routines": 359,
-  "identified_candidate_routine_links": 100,
-  "unreconciled_routine_entries": 259,
+  "identified_candidate_routine_links": 109,
+  "unreconciled_routine_entries": 250,
   "active_edge_functions": 11,
   "release_allowed": false,
   "routines": [
@@ -94,7 +94,8 @@
       "returns": "boolean",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/patient_safety.rs"
     },
     {
       "schema": "aureka_patient_safety",
@@ -103,7 +104,8 @@
       "returns": "boolean",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/patient_safety.rs"
     },
     {
       "schema": "aureka_patient_safety",
@@ -112,7 +114,9 @@
       "returns": "trigger",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/patient_safety.rs",
+      "notes": "Rust actor/room and anonymous input checks plus db/neon/patient_safety_anonymity_candidate.sql for database identity/append-only enforcement; RLS/grants pending."
     },
     {
       "schema": "aureka_patient_safety",
@@ -121,7 +125,9 @@
       "returns": "trigger",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/patient_safety.rs",
+      "notes": "Explicit helper invoked in direct incident/investigation candidate writes; all other writers must be reconciled."
     },
     {
       "schema": "aureka_private",
@@ -1856,7 +1862,8 @@
       "returns": "jsonb",
       "volatility": "s",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/patient_safety.rs"
     },
     {
       "schema": "public",
@@ -2366,7 +2373,8 @@
       "returns": "jsonb",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/patient_safety.rs"
     },
     {
       "schema": "public",
@@ -2828,7 +2836,8 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/patient_safety.rs"
     },
     {
       "schema": "public",
@@ -2864,7 +2873,8 @@
       "returns": "uuid",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/patient_safety.rs"
     },
     {
       "schema": "public",
@@ -2873,7 +2883,8 @@
       "returns": "boolean",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/patient_safety.rs"
     },
     {
       "schema": "public",
