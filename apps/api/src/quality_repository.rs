@@ -17,19 +17,24 @@ mod governance_proposals;
 mod governance_rpc;
 mod import_batch;
 mod indicator_review;
+mod inm_repository;
+mod monthly_reporting;
 mod patient_index;
 mod patient_safety;
 mod performance;
 mod reconciliation;
 mod reconciliation_bulk;
 mod risk_workflow;
+mod spm_repository;
 mod staff_assignment;
 pub use admin_rooms::RoomInput;
 pub use clinical_event::ClinicalEventInput;
 pub use import_batch::StageRow;
+pub use inm_repository::InmSourceRepository;
 pub use reconciliation::WarningReview;
 pub use reconciliation_bulk::BulkScope;
 pub use risk_workflow::RiskRatingInput;
+pub use spm_repository::SpmImportRow;
 
 #[derive(Debug)]
 pub enum RpcError {
