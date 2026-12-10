@@ -144,7 +144,18 @@ fn pic_reporting_active(month: &str) -> bool {
         && bytes[4] == b'-'
         && matches!(
             &bytes[5..7],
-            b"01" | b"02" | b"03" | b"04" | b"05" | b"06" | b"07" | b"08" | b"09" | b"10" | b"11" | b"12"
+            b"01"
+                | b"02"
+                | b"03"
+                | b"04"
+                | b"05"
+                | b"06"
+                | b"07"
+                | b"08"
+                | b"09"
+                | b"10"
+                | b"11"
+                | b"12"
         )
         && &bytes[..7] >= b"2027-01"
 }
@@ -332,7 +343,12 @@ mod tests {
     fn pic_summary_counts_unique_people_and_partial_assignments() {
         let summary = summarize_pic(&PIC_ASSIGNMENTS);
         assert_eq!(
-            (summary.total, summary.reported, summary.missing, summary.partial),
+            (
+                summary.total,
+                summary.reported,
+                summary.missing,
+                summary.partial
+            ),
             (5, 3, 2, 1)
         );
         assert_eq!(summarize_pic(&[]).total, 0);
