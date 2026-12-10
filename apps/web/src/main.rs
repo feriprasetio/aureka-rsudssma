@@ -6,6 +6,9 @@ mod actionable_dashboard;
 #[cfg(any(test, target_arch = "wasm32"))]
 mod risk_workspace;
 
+#[cfg(any(test, target_arch = "wasm32"))]
+mod patient_aggregate;
+
 #[cfg(target_arch = "wasm32")]
 mod public_preview;
 
@@ -35,6 +38,7 @@ mod preview {
     use crate::actionable_dashboard::ActionableDashboard;
     use crate::clinical_workspace::{ClinicalWorkspace, diagnosis_slug};
     use crate::quality_aggregate::QualityAggregate;
+    use crate::patient_aggregate::PatientAggregate;
     use crate::risk_workspace::RiskWorkspace;
     use crate::workspace_navigation::{
         current_workspace, preview_sections, related_preview, workspace_href,
@@ -239,6 +243,8 @@ mod preview {
                                         "Rute dikenali. Alur kerja produksi untuk bagian ini belum tersedia."
                                     </p>
                                     {show_quality.then(|| view! { <QualityAggregate/> })}
+                                    {(destination.module == Module::Patients && matches!(destination.section.as_str(), "icd" | "los"))
+                                        .then(|| view! { <PatientAggregate/> })}
                                     {(destination.module == Module::Quality && destination.section == "spm")
                                         .then(|| view! { <crate::workspace_forms::SpmForm/> })}
                                     {(destination.module == Module::Safety && destination.section == "incidents")
