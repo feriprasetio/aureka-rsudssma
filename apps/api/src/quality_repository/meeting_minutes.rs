@@ -160,3 +160,87 @@ impl QualityRepository {
         let result=parse(raw)?;tx.commit().await?;Ok(result)
     }
 }
+
+async fn attendance_scope(tx:&mut Transaction<'_,Postgres>,actor:Uuid,c:&Caller,key:Uuid,attendance:Uuid)->Result<(String,String,String)>{
+    meeting(tx,actor,c,key,true).await?;
+    super::canonical_encounter::require(tx,c,"hr.read.directory").await?;
+    let (room,name,status,digest)=sqlx::query_as::<_,(Option<i64>,String,String,String)>("SELECT a.attendee_room_id,a.attendee_name,a.attendance_status,encode(sha256(convert_to(jsonb_build_array(a.meeting_id,a.invitee_id,a.attendee_user_id,a.attendee_name,a.attendee_room_id,a.attendance_status,extract(epoch from a.attendance_at))::text,'UTF8')),'hex')
+        FROM aureka_system.pmkp_meeting_attendance a WHERE a.meeting_id=$1::text::uuid AND a.id=$2::text::uuid FOR UPDATE")
+        .bind(key.to_string()).bind(attendance.to_string()).fetch_optional(&mut **tx).await?.ok_or(RpcError::Forbidden)?;
+    if let Some(room)=room{room_access(tx,actor,&c.role,c.primary,room).await?;}
+    Ok((name,status,digest))
+}
+impl QualityRepository {
+    pub async fn link_meeting_attendance_staff(&self,actor:Uuid,key:Uuid,attendance:Uuid,employee:&str,expected_staff:Option<Uuid>,expected_digest:Option<&str>)->Result<Value>{
+        let employee=employee.trim();
+        if employee.is_empty()||employee.len()>100{return Err(RpcError::Invalid);}
+        let mut tx=self.pool.begin().await?;let c=me(&mut tx,actor).await?;
+        let (attendee,status,digest)=attendance_scope(&mut tx,actor,&c,key,attendance).await?;
+        if status!="hadir"{return Err(RpcError::Conflict);}
+        let (staff,name,code)=sqlx::query_as::<_,(String,String,String)>("SELECT id::text,display_name,employee_code FROM aureka_quality.staff_directory
+            WHERE employee_code=$1 AND directory_status='available' FOR SHARE")
+            .bind(employee).fetch_optional(&mut *tx).await?.ok_or(RpcError::Invalid)?;
+        let linked=expected_staff.is_some();
+        if let Some(expected)=expected_staff{
+            if expected.to_string()!=staff||expected_digest!=Some(digest.as_str()){return Err(RpcError::Conflict);}
+            if sqlx::query("INSERT INTO aureka_system.meeting_attendance_staff_links AS l(attendance_id,staff_id,source_digest,linked_by)
+                VALUES($1::text::uuid,$2::text::uuid,$3,$4::text::uuid) ON CONFLICT(attendance_id) DO UPDATE SET
+                source_digest=excluded.source_digest,linked_by=excluded.linked_by,linked_at=now() WHERE l.staff_id=excluded.staff_id")
+                .bind(attendance.to_string()).bind(&staff).bind(&digest).bind(actor.to_string()).execute(&mut *tx).await?.rows_affected()!=1{return Err(RpcError::Conflict);}
+            write_audit(&mut tx,actor,&c,"link","meeting_attendance",Some(&attendance.to_string()),serde_json::json!({"meeting_id":key,"staff_id":staff})).await?;
+        }
+        tx.commit().await?;Ok(serde_json::json!({"attendance_id":attendance,"staff_id":staff,"display_name":name,"employee_code":code,"source_digest":digest,"attendee_name":attendee,"linked":linked}))
+    }
+    pub async fn unlink_meeting_attendance_staff(&self,actor:Uuid,key:Uuid,attendance:Uuid)->Result<bool>{
+        let mut tx=self.pool.begin().await?;let c=me(&mut tx,actor).await?;
+        attendance_scope(&mut tx,actor,&c,key,attendance).await?;
+        let staff=sqlx::query_scalar::<_,String>("DELETE FROM aureka_system.meeting_attendance_staff_links WHERE attendance_id=$1::text::uuid RETURNING staff_id::text")
+            .bind(attendance.to_string()).fetch_optional(&mut *tx).await?;
+        if let Some(staff)=staff{write_audit(&mut tx,actor,&c,"unlink","meeting_attendance",Some(&attendance.to_string()),serde_json::json!({"meeting_id":key,"staff_id":staff})).await?;}
+        tx.commit().await?;Ok(true)
+    }
+    pub async fn meeting_evidence(&self,actor:Uuid,key:Uuid)->Result<Value>{
+        let mut tx=self.pool.begin().await?;let c=me(&mut tx,actor).await?;
+        meeting(&mut tx,actor,&c,key,true).await?;
+        super::canonical_encounter::require(&mut tx,&c,"hr.read.directory").await?;
+        let rooms=super::canonical_encounter::scoped_rooms(&mut tx,actor,&c,None).await?;
+        let raw=sqlx::query_scalar::<_,String>(r#"WITH invitees AS MATERIALIZED(
+            SELECT id,response_status,delivery_status FROM aureka_system.pmkp_meeting_invitees WHERE meeting_id=$1::text::uuid
+            AND (invited_room_id IS NULL OR invited_room_id=ANY($2::bigint[]))
+        ), attendance AS MATERIALIZED(
+            SELECT a.id,a.attendee_name,a.attendance_status,a.attendance_at,a.invitee_id,l.staff_id,
+            coalesce(l.source_digest=encode(sha256(convert_to(jsonb_build_array(a.meeting_id,a.invitee_id,a.attendee_user_id,a.attendee_name,a.attendee_room_id,a.attendance_status,extract(epoch from a.attendance_at))::text,'UTF8')),'hex') AND a.attendance_status='hadir' AND a.attendance_at IS NOT NULL,false) live
+            FROM aureka_system.pmkp_meeting_attendance a LEFT JOIN aureka_system.meeting_attendance_staff_links l ON l.attendance_id=a.id
+            WHERE a.meeting_id=$1::text::uuid AND (a.attendee_room_id IS NULL OR a.attendee_room_id=ANY($2::bigint[]))
+        ), acts AS MATERIALIZED(
+            SELECT DISTINCT a.id,a.status FROM aureka_governance.action_source_links l JOIN aureka_governance.actions a ON a.id=l.action_id
+            WHERE l.source_kind='meeting' AND l.source_id=$1::text::uuid AND l.unlinked_at IS NULL AND (a.assigned_room_id IS NULL OR a.assigned_room_id=ANY($2::bigint[]))
+        ) SELECT jsonb_build_object('meeting_id',$1::text::uuid,'basis','meeting_evidence_v1',
+            'invited',(SELECT count(*) FROM invitees WHERE delivery_status<>'cancelled'),
+            'accepted',(SELECT count(*) FROM invitees WHERE delivery_status<>'cancelled' AND response_status='accepted'),
+            'attendance_records',(SELECT count(*) FROM attendance),'present_records',(SELECT count(*) FROM attendance WHERE attendance_status='hadir' AND attendance_at IS NOT NULL),
+            'present_invitees',(SELECT count(DISTINCT i.id) FROM invitees i JOIN attendance a ON a.invitee_id=i.id WHERE i.delivery_status<>'cancelled' AND a.attendance_status='hadir' AND a.attendance_at IS NOT NULL),
+            'linked_staff_records',(SELECT count(*) FROM attendance WHERE live),'stale_links',(SELECT count(*) FROM attendance WHERE staff_id IS NOT NULL AND NOT live),
+            'finalized_minutes',EXISTS(SELECT 1 FROM aureka_system.pmkp_meeting_minutes WHERE meeting_id=$1::text::uuid AND finalized_at IS NOT NULL),
+            'actions',(SELECT count(*) FROM acts),'verified_actions',(SELECT count(*) FROM acts WHERE status='terverifikasi'),
+            'rows',coalesce((SELECT jsonb_agg(to_jsonb(x) ORDER BY attendance_at DESC NULLS LAST,id) FROM (SELECT * FROM attendance ORDER BY attendance_at DESC NULLS LAST,id LIMIT 100)x),'[]'::jsonb))::text"#)
+            .bind(key.to_string()).bind(rooms).fetch_one(&mut *tx).await?;
+        let result=parse(raw)?;tx.commit().await?;Ok(result)
+    }
+    pub async fn staff_meeting_history(&self,actor:Uuid,staff:Uuid)->Result<Value>{
+        let mut tx=self.pool.begin().await?;let c=me(&mut tx,actor).await?;
+        if !matches!(c.role.as_str(),"ADMIN"|"PMKP"){return Err(RpcError::Forbidden);}
+        super::canonical_encounter::require(&mut tx,&c,"hr.read.directory").await?;
+        let rooms=super::canonical_encounter::scoped_rooms(&mut tx,actor,&c,None).await?;
+        let raw=sqlx::query_scalar::<_,String>(r#"WITH rows AS MATERIALIZED(
+            SELECT DISTINCT m.id,m.meeting_code,m.title,m.meeting_date
+            FROM aureka_system.meeting_attendance_staff_links l JOIN aureka_system.pmkp_meeting_attendance a ON a.id=l.attendance_id
+            JOIN aureka_system.pmkp_meetings m ON m.id=a.meeting_id WHERE l.staff_id=$1::text::uuid AND a.attendance_status='hadir'
+            AND a.attendance_at IS NOT NULL AND l.source_digest=encode(sha256(convert_to(jsonb_build_array(a.meeting_id,a.invitee_id,a.attendee_user_id,a.attendee_name,a.attendee_room_id,a.attendance_status,extract(epoch from a.attendance_at))::text,'UTF8')),'hex')
+            AND (m.room_id IS NULL OR m.room_id=ANY($2::bigint[])) AND (a.attendee_room_id IS NULL OR a.attendee_room_id=ANY($2::bigint[]))
+        ) SELECT jsonb_build_object('staff_id',$1::text::uuid,'total',(SELECT count(*) FROM rows),
+            'rows',coalesce((SELECT jsonb_agg(to_jsonb(x) ORDER BY meeting_date DESC,id) FROM (SELECT * FROM rows ORDER BY meeting_date DESC,id LIMIT 100)x),'[]'::jsonb))::text"#)
+            .bind(staff.to_string()).bind(rooms).fetch_one(&mut *tx).await?;
+        let result=parse(raw)?;tx.commit().await?;Ok(result)
+    }
+}
