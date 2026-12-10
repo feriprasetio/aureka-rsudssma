@@ -1,0 +1,21 @@
+name: Server auth adapter
+on:
+  push:
+    branches: ['main', 'migration/06-server-auth']
+  pull_request:
+    branches: ['main']
+permissions:
+  contents: read
+jobs:
+  auth-adapter:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Require committed dependency lockfile
+        run: test -s Cargo.lock
+      - run: cargo fmt --all --check
+      - run: cargo clippy --locked -p aureka-api --all-targets -- -D warnings
+      - run: cargo test --locked -p aureka-api --lib

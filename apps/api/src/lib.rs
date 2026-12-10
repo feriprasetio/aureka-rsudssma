@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+pub mod auth;
+
 use std::time::Duration;
 
 use aureka_contracts::{HealthStatus, ServiceHealth};

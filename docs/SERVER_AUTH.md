@@ -1,0 +1,7 @@
+# Server authentication adapter (development)
+
+Optional session endpoint: GET /api/v1/session with the user's Bearer access token. No cookies or tokens returned. Configure AUREKA_AUTH_ORIGIN (HTTPS origin only) and AUREKA_AUTH_PUBLISHABLE_KEY (sb_publishable_ key only) together; without both unset the session endpoint is not mounted. No service-role or secret key accepted. Auth user is fetched from /auth/v1/user, then the caller's original token is forwarded to the existing aureka_get_my_profile RPC. Identity/profile ID mismatch, anonymous accounts, inactive accounts and malformed responses fail closed.
+
+The sensitive-permission helper uses only the primary unit and explicit permission RPC; this is intentionally more restrictive than the complete legacy role/unit model. It does not perform purpose/audit recording or resource-level RLS checks and must not be used alone to expose sensitive data. The helper is not mounted as a business endpoint. Password-change-required accounts cannot pass it. No production login, token refresh, session revocation verification or clinical data paths are enabled/tested here. Mock HTTP tests use loopback, synthetic tokens and synthetic profiles only. Do not configure production until baseline, private schema/restore, server RBAC and security gates pass.
+
+Reference: https://supabase.com/docs/reference/javascript/auth-getuser and pinned source HomeClient.tsx / sensitive-access.tsx.
