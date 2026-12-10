@@ -3,8 +3,8 @@
   "scope": "Application schemas only; extension-owned routines excluded; live catalog distinct from pinned repository baseline. No application rows read.",
   "method": "Candidate links identified from this migration branch; not a verified parity assessment. Other existing Rust implementations may exist for unreconciled routines. Overloads are inventoried individually.",
   "total_routines": 359,
-  "identified_candidate_routine_links": 238,
-  "unreconciled_routine_entries": 121,
+  "identified_candidate_routine_links": 258,
+  "unreconciled_routine_entries": 101,
   "active_edge_functions": 11,
   "release_allowed": false,
   "routines": [
@@ -1703,7 +1703,9 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/education_certificates.rs",
+      "notes": "Native candidate; trusted PDF rendering and R2 verification, runtime RLS, source parity and integration pending."
     },
     {
       "schema": "aureka_system",
@@ -1712,7 +1714,9 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/education_certificates.rs",
+      "notes": "Native candidate; trusted PDF rendering and R2 verification, runtime RLS, source parity and integration pending."
     },
     {
       "schema": "aureka_system",
@@ -1721,7 +1725,9 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/education_certificates.rs",
+      "notes": "Native candidate; trusted PDF rendering and R2 verification, runtime RLS, source parity and integration pending."
     },
     {
       "schema": "aureka_system",
@@ -1769,7 +1775,9 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/education_certificates.rs",
+      "notes": "Native candidate; trusted PDF rendering and R2 verification, runtime RLS, source parity and integration pending."
     },
     {
       "schema": "aureka_system",
@@ -1838,7 +1846,9 @@
       "returns": "text",
       "volatility": "i",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/meeting_minutes.rs",
+      "notes": "Native repository candidate; all writers must share meeting locks, runtime authorization and source parity unverified."
     },
     {
       "schema": "aureka_system",
@@ -1847,7 +1857,9 @@
       "returns": "boolean",
       "volatility": "s",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/meeting_minutes.rs",
+      "notes": "Native repository candidate; all writers must share meeting locks, runtime authorization and source parity unverified."
     },
     {
       "schema": "aureka_system",
@@ -1916,7 +1928,9 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/education_certificates.rs",
+      "notes": "Native candidate; trusted PDF rendering and R2 verification, runtime RLS, source parity and integration pending."
     },
     {
       "schema": "aureka_system",
@@ -1925,7 +1939,9 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/education_certificates.rs",
+      "notes": "Native candidate; trusted PDF rendering and R2 verification, runtime RLS, source parity and integration pending."
     },
     {
       "schema": "aureka_system",
@@ -1954,7 +1970,9 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/education_certificates.rs",
+      "notes": "Native candidate; trusted PDF rendering and R2 verification, runtime RLS, source parity and integration pending."
     },
     {
       "schema": "aureka_system",
@@ -1963,7 +1981,9 @@
       "returns": "trigger",
       "volatility": "v",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "db/neon/education_integrity_candidate.sql",
+      "notes": "Native candidate; trusted PDF rendering and R2 verification, runtime RLS, source parity and integration pending."
     },
     {
       "schema": "aureka_system",
@@ -2623,7 +2643,9 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/meeting_minutes.rs",
+      "notes": "Native repository candidate; all writers must share meeting locks, runtime authorization and source parity unverified."
     },
     {
       "schema": "public",
@@ -2738,7 +2760,9 @@
       "returns": "jsonb",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/meeting_minutes.rs",
+      "notes": "Native repository candidate; all writers must share meeting locks, runtime authorization and source parity unverified."
     },
     {
       "schema": "public",
@@ -2747,7 +2771,9 @@
       "returns": "boolean",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/meeting_minutes.rs",
+      "notes": "Native repository candidate; all writers must share meeting locks, runtime authorization and source parity unverified."
     },
     {
       "schema": "public",
@@ -2756,7 +2782,9 @@
       "returns": "uuid",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/meeting_minutes.rs",
+      "notes": "Native repository candidate; all writers must share meeting locks, runtime authorization and source parity unverified."
     },
     {
       "schema": "public",
@@ -2765,7 +2793,9 @@
       "returns": "jsonb",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/meeting_minutes.rs",
+      "notes": "Native repository candidate; all writers must share meeting locks, runtime authorization and source parity unverified."
     },
     {
       "schema": "public",
@@ -2981,7 +3011,9 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/meeting_minutes.rs",
+      "notes": "Native repository candidate; all writers must share meeting locks, runtime authorization and source parity unverified."
     },
     {
       "schema": "public",
@@ -2990,7 +3022,9 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/meeting_minutes.rs",
+      "notes": "Native repository candidate; all writers must share meeting locks, runtime authorization and source parity unverified."
     },
     {
       "schema": "public",
@@ -3343,7 +3377,9 @@
       "returns": "jsonb",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/meeting_minutes.rs",
+      "notes": "Native repository candidate; all writers must share meeting locks, runtime authorization and source parity unverified."
     },
     {
       "schema": "public",
@@ -3456,7 +3492,9 @@
       "returns": "boolean",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/meeting_minutes.rs",
+      "notes": "Native repository candidate; all writers must share meeting locks, runtime authorization and source parity unverified."
     },
     {
       "schema": "public",
@@ -3507,7 +3545,9 @@
       "returns": "jsonb",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/education_certificates.rs",
+      "notes": "Native candidate; trusted PDF rendering and R2 verification, runtime RLS, source parity and integration pending."
     },
     {
       "schema": "public",
