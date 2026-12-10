@@ -51,6 +51,17 @@ def main():
     require(sum(r["version_exists"] for r in records) == report["version_membership_matches"], "Version count mismatch")
     require(evidence["release_allowed"] is False, "Lineage cannot authorize release")
 
+
+    overlay = json.loads((ROOT / "audit/classification-overlay.json").read_text(encoding="utf-8"))
+    previous = json.loads((ROOT / "excluded-code-manifest.json").read_text(encoding="utf-8"))
+    unknown = {r["path"]: r["sha"] for r in previous["entries"] if r["c"] == "UNVERIFIED"}
+    entries = overlay["entries"]
+    require(overlay["source_sha"] == inventory["source_sha"], "Classification source mismatch")
+    require(len(entries) == len(unknown) == 65 and {r["path"]: r["blob_sha"] for r in entries} == unknown, "Classification overlay does not cover historical unknown paths")
+    require(dict(Counter(r["proposed_classification"] for r in entries)) == overlay["counts"], "Classification counts mismatch")
+    require(all(r["prior_classification"] == "UNVERIFIED" and r["exclusion_approved"] is False and r["runtime_verification"] == "PENDING" and r["evidence_paths"] for r in entries), "Premature exclusion or verification")
+    require(overlay["release_allowed"] is False, "Classification cannot authorize release")
+
     for name in ("wrangler.toml", "wrangler.staging.toml"):
         cfg = tomllib.loads((ROOT / "crates/aureka-worker" / name).read_text(encoding="utf-8"))
         require(cfg.get("workers_dev") is False and cfg.get("preview_urls") is False, "Public preview enabled: " + name)

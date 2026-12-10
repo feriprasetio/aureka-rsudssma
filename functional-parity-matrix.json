@@ -1028,5 +1028,41 @@
       "380da96fd2c22964a82f7a666090c097eadb9960",
       "ae823cd17fab99224c7a8f8a237ce3ff74f89723"
     ]
+  },
+  "classification_overlay_p00": {
+    "phase": "P00",
+    "batch": "P00-classification-overlay-04",
+    "status": "provisional_classification_ci_pending",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "reviewed_target_sha": "c14286ce4262bccc7f057a3465d878a03f056cd7",
+    "changed_files": [
+      "audit/classification-overlay.json",
+      "audit/verify-no-deploy-bindings.py",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "tests": [
+      {
+        "name": "All historical unknown paths reviewed against source references and conventions",
+        "result": "provisional_disposition_only",
+        "counts": {
+          "REFERENCE": 29,
+          "CONDITIONAL": 9,
+          "TEST_ONLY": 19,
+          "UNVERIFIED": 8
+        }
+      },
+      {
+        "name": "CI overlay consistency",
+        "result": "pending"
+      }
+    ],
+    "blockers": [
+      "Runtime/role reachability and owner review still required; no exclusions approved.",
+      "NARA GLB actual loader not proved active; keep approved asset contract without restoring legacy runtime.",
+      "Full effective DDL and target parity remain open."
+    ],
+    "next": "Save exact CI result; complete effective catalog and runtime evidence before P00 acceptance.",
+    "release_allowed": false
   }
 }
