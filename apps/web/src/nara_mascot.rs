@@ -251,7 +251,27 @@ pub fn Mascot() -> impl IntoView {
     view! {<article class="portal-card nara-mascot-card"><h3>"NARA · Maskot medis"</h3><p>"Siap membantu dalam mode contoh."</p>
         <button type="button" class="secondary" disabled=move||busy.get() aria-expanded=move||opened.get().to_string() on:click=move|_|{
             if opened.get_untracked(){opened.set(false);return;}opened.set(true);if model.with_untracked(|v|v.is_some()){return;}busy.set(true);status.set("Memuat model lokal…".into());
-            spawn_local(async move{let loaded=async{let response=Request::get("./models/nara-mascot.glb").send().await.ok()?;if !response.ok(){return None;}let bytes=response.binary().await.ok()?;decode(&bytes)}.await;match loaded{Some(m)=>{model.set(Some(m));status.set("Model lokal dimuat; pose statis, orbit manual.".into());},None=>status.set("Model tidak tersedia; fallback digunakan.".into())}busy.set(false);});
+            spawn_local(async move {
+                let loaded = async {
+                    let response = Request::get("./models/nara-mascot.glb").send().await.ok()?;
+                    if !response.ok() || busy.try_get_untracked().is_none() {
+                        return None;
+                    }
+                    let bytes = response.binary().await.ok()?;
+                    decode(&bytes)
+                }.await;
+                if busy.try_get_untracked().is_none() {
+                    return;
+                }
+                match loaded {
+                    Some(mesh) => {
+                        model.set(Some(mesh));
+                        status.set("Model lokal dimuat; pose statis, orbit manual.".into());
+                    }
+                    None => status.set("Model tidak tersedia; fallback digunakan.".into()),
+                }
+                busy.set(false);
+            });
         }>{move||if opened.get(){"Tutup maskot 3D"}else{"Buka maskot 3D"}}</button>
         <div hidden=move||!opened.get()><p role="status">{move||status.get()}</p>
             {move||model.with(|m|m.as_ref().map(|tris|{let url=render(tris,angle.get());view!{<img class="nara-mascot-render" src=url alt="NARA, maskot orangutan medis, tampak orbit"/>}}))}
