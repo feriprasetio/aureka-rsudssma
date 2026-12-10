@@ -137,7 +137,8 @@ impl AuthClient {
         payload: Option<serde_json::Value>,
     ) -> Result<T, AuthError> {
         let url = self.origin.join(path).map_err(|_| AuthError::Unavailable)?;
-        let mut auth = HeaderValue::from_str(&format!("Bearer {token}")).map_err(|_| AuthError::Unauthenticated)?;
+        let mut auth = HeaderValue::from_str(&format!("Bearer {token}"))
+            .map_err(|_| AuthError::Unauthenticated)?;
         auth.set_sensitive(true);
         let request = if let Some(body) = payload {
             self.client.post(url).json(&body)
@@ -301,30 +302,84 @@ mod tests {
 
     fn headers() -> HeaderMap {
         let mut headers = HeaderMap::new();
-        headers.insert(header::AUTHORIZATION, HeaderValue::from_static("Bearer synthetic.header.signature"));
+        headers.insert(
+            header::AUTHORIZATION,
+            HeaderValue::from_static("Bearer synthetic.header.signature"),
+        );
         headers
     }
 
     fn valid_headers(headers: &HeaderMap) -> bool {
-        headers.get(header::AUTHORIZATION).and_then(|v| v.to_str().ok()) == Some("Bearer synthetic.header.signature") && headers.get("apikey").and_then(|v| v.to_str().ok()) == Some("sb_publishable_synthetic")
+        headers
+            .get(header::AUTHORIZATION)
+            .and_then(|v| v.to_str().ok())
+            == Some("Bearer synthetic.header.signature")
+            && headers.get("apikey").and_then(|v| v.to_str().ok())
+                == Some("sb_publishable_synthetic")
     }
 
-    async fn mock(user: serde_json::Value, profile: serde_json::Value, allowed: bool) -> (AuthClient, tokio::task::JoinHandle<()>) {
-        let app = Router::new()
-            .route("/auth/v1/user", get(|State(m): State<Mock>, h: HeaderMap| async move {
-                if valid_headers(&h) { Json(m.user).into_response() } else { StatusCode::UNAUTHORIZED.into_response() }
-            }))
-            .route("/rest/v1/rpc/aureka_get_my_profile", post(|State(m): State<Mock>, h: HeaderMap| async move {
-                if valid_headers(&h) { Json(m.profile).into_response() } else { StatusCode::UNAUTHORIZED.into_response() }
-            }))
-            .route("/rest/v1/rpc/aureka_has_permission", post(|State(m): State<Mock>, h: HeaderMap, Json(body): Json<serde_json::Value>| async move {
-                if valid_headers(&h) && body["p_permission"] == "patient.read.identifiable" { Json(m.allowed).into_response() } else { StatusCode::FORBIDDEN.into_response() }
-            }))
-            .with_state(Mock { user, profile, allowed });
+    async fn mock(
+        user: serde_json::Value,
+        profile: serde_json::Value,
+        allowed: bool,
+    ) -> (AuthClient, tokio::task::JoinHandle<()>) {
+        let app =
+            Router::new()
+                .route(
+                    "/auth/v1/user",
+                    get(|State(m): State<Mock>, h: HeaderMap| async move {
+                        if valid_headers(&h) {
+                            Json(m.user).into_response()
+                        } else {
+                            StatusCode::UNAUTHORIZED.into_response()
+                        }
+                    }),
+                )
+                .route(
+                    "/rest/v1/rpc/aureka_get_my_profile",
+                    post(|State(m): State<Mock>, h: HeaderMap| async move {
+                        if valid_headers(&h) {
+                            Json(m.profile).into_response()
+                        } else {
+                            StatusCode::UNAUTHORIZED.into_response()
+                        }
+                    }),
+                )
+                .route(
+                    "/rest/v1/rpc/aureka_has_permission",
+                    post(
+                        |State(m): State<Mock>,
+                         h: HeaderMap,
+                         Json(body): Json<serde_json::Value>| async move {
+                            if valid_headers(&h)
+                                && body["p_permission"] == "patient.read.identifiable"
+                            {
+                                Json(m.allowed).into_response()
+                            } else {
+                                StatusCode::FORBIDDEN.into_response()
+                            }
+                        },
+                    ),
+                )
+                .with_state(Mock {
+                    user,
+                    profile,
+                    allowed,
+                });
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap();
-        let task = tokio::spawn(async move { axum::serve(listener, app).await.unwrap(); });
-        (AuthClient::build(&format!("http://{address}"), "sb_publishable_synthetic", true).unwrap(), task)
+        let task = tokio::spawn(async move {
+            axum::serve(listener, app).await.unwrap();
+        });
+        (
+            AuthClient::build(
+                &format!("http://{address}"),
+                "sb_publishable_synthetic",
+                true,
+            )
+            .unwrap(),
+            task,
+        )
     }
 
     #[test]
@@ -334,7 +389,10 @@ mod tests {
         assert!(AuthClient::new("https://example.com/path", "sb_publishable_synthetic").is_err());
         assert!(bearer(&HeaderMap::new()).is_err());
         let mut h = headers();
-        h.append(header::AUTHORIZATION, HeaderValue::from_static("Bearer a.b.c"));
+        h.append(
+            header::AUTHORIZATION,
+            HeaderValue::from_static("Bearer a.b.c"),
+        );
         assert!(bearer(&h).is_err());
     }
 
@@ -342,12 +400,32 @@ mod tests {
     async fn session_route_uses_server_profile_not_user_metadata() {
         let (auth, task) = mock(identity(), serde_json::json!([profile()]), true).await;
         let app = routes(auth);
-        let response = app.clone().oneshot(Request::builder().uri("/api/v1/session").body(Body::empty()).unwrap()).await.unwrap();
+        let response = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/api/v1/session")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
         assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
-        let response = app.oneshot(Request::builder().uri("/api/v1/session").header(header::AUTHORIZATION, format!("Bearer {TOKEN}")).body(Body::empty()).unwrap()).await.unwrap();
+        let response = app
+            .oneshot(
+                Request::builder()
+                    .uri("/api/v1/session")
+                    .header(header::AUTHORIZATION, format!("Bearer {TOKEN}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
         assert_eq!(response.status(), StatusCode::OK);
         assert_eq!(response.headers()[header::CACHE_CONTROL], "no-store");
-        let bytes = axum::body::to_bytes(response.into_body(), MAX_RESPONSE).await.unwrap();
+        let bytes = axum::body::to_bytes(response.into_body(), MAX_RESPONSE)
+            .await
+            .unwrap();
         let value: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
         assert_eq!(value["role"], "PIC");
         assert_eq!(value["primary_room_id"], 30);
