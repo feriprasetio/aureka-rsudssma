@@ -330,11 +330,19 @@ pub fn example(kind: &str) -> Value {
     match kind {
         "sum" => json!({"values":[1,2,3]}),
         "coverage" => json!({"observed":80,"eligible":100}),
-        "clinical-pathway" => json!({"ppaServiceObservations":[{"status":"compliant"},{"status":"non_compliant"},{"status":"pending"}]}),
+        "clinical-pathway" => {
+            json!({"ppaServiceObservations":[{"status":"compliant"},{"status":"non_compliant"},{"status":"pending"}]})
+        }
         "incident-grading" => json!({"A7":"KTD","D4":"jarang","D7":"moderat"}),
-        "realcost" => json!({"episodes":[{"tarif_rs":100,"tariff_inacbg":120,"total_tarif":120,"tarif_poli_eks":0,"billing_group_total_tarif_rs":100,"has_billing_group":true,"costs":vec![5;18],"billing":vec![5;18]}]}),
-        "logbook" => json!({"year":2026,"records":[{"status":"ready","archived":false,"review_required":false,"has_record_date":true,"active_room":true,"response_pending":false,"profile_mismatch":false,"source_warning":false,"has_response_evidence":true,"verified_provider_day":false}]}),
-        "spm" => json!({"indicator":{"source_mode":"manual","target_operator":">=","target_value":80,"calculation_config":{"method":"ratio","aggregation":"weighted_ratio","multiplier":100,"scale_max":4,"result_unit":"%"}},"months":[{"month":1,"input":{"numerator":8,"denominator":10}},{"month":2,"input":{"numerator":18,"denominator":20}}]}),
+        "realcost" => {
+            json!({"episodes":[{"tarif_rs":100,"tariff_inacbg":120,"total_tarif":120,"tarif_poli_eks":0,"billing_group_total_tarif_rs":100,"has_billing_group":true,"costs":vec![5;18],"billing":vec![5;18]}]})
+        }
+        "logbook" => {
+            json!({"year":2026,"records":[{"status":"ready","archived":false,"review_required":false,"has_record_date":true,"active_room":true,"response_pending":false,"profile_mismatch":false,"source_warning":false,"has_response_evidence":true,"verified_provider_day":false}]})
+        }
+        "spm" => {
+            json!({"indicator":{"source_mode":"manual","target_operator":">=","target_value":80,"calculation_config":{"method":"ratio","aggregation":"weighted_ratio","multiplier":100,"scale_max":4,"result_unit":"%"}},"months":[{"month":1,"input":{"numerator":8,"denominator":10}},{"month":2,"input":{"numerator":18,"denominator":20}}]})
+        }
         _ => Value::Null,
     }
 }
@@ -343,7 +351,10 @@ pub fn evaluate_text(kind: &str, text: &str) -> Result<Value, Failure> {
     if text.len() > MAX_BODY {
         return Err(Failure::TooLarge);
     }
-    evaluate(kind, serde_json::from_str(text).map_err(|_| Failure::Invalid)?)
+    evaluate(
+        kind,
+        serde_json::from_str(text).map_err(|_| Failure::Invalid)?,
+    )
 }
 
 #[cfg(test)]
