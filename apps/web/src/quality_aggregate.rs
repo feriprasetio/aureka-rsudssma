@@ -92,7 +92,9 @@ impl Projection {
                     })
                 })
                 .collect::<Option<_>>()?,
-            has_more_profiles: profiles["next_cursor"].as_str().is_some_and(|s| !s.is_empty()),
+            has_more_profiles: profiles["next_cursor"]
+                .as_str()
+                .is_some_and(|s| !s.is_empty()),
             counts: page(counts, scope)?
                 .iter()
                 .map(|row| {
