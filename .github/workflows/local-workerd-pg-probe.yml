@@ -1,0 +1,70 @@
+name: Workerd and local PostgreSQL probe (no deploy)
+on:
+  pull_request:
+    paths:
+      - 'crates/aureka-worker/**'
+      - 'audit/workerd_local_probe_ci.sh'
+      - 'db/verification/workerd_local_probe_ci.sql'
+      - '.github/workflows/local-workerd-pg-probe.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  loopback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ephemeral-ci-admin
+          POSTGRES_DB: aureka_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d aureka_ci"
+          --health-interval 3s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install pinned Rust Worker builder
+        run: |
+          rustup target add wasm32-unknown-unknown
+          cargo install worker-build --version 0.8.4 --locked
+          node --version
+      - name: Build clean Worker and compile-gated fixture artifact
+        working-directory: crates/aureka-worker
+        run: |
+          cargo fmt --all --check
+          cargo clippy --locked --target wasm32-unknown-unknown --features ci-local-pg -- -D warnings
+          worker-build --release --out-dir build/ci-default
+          worker-build --release --out-dir build/ci-local -- --features ci-local-pg
+          python3 - <<'PY'
+          from pathlib import Path
+          marker = b'aureka-ci-local-probe-v1'
+          default = list(Path('build/ci-default').rglob('*.wasm'))
+          local = list(Path('build/ci-local').rglob('*.wasm'))
+          assert default and local
+          assert all(marker not in f.read_bytes() for f in default)
+          assert any(marker in f.read_bytes() for f in local)
+          assert sum(f.stat().st_size for f in default) < 3000000
+          PY
+          git diff --exit-code -- Cargo.lock
+      - name: Prepare dedicated fixture login
+        env:
+          PGPASSWORD: ephemeral-ci-admin
+        run: |
+          pw=$(openssl rand -hex 24)
+          echo "::add-mask::$pw"
+          echo "AUREKA_LOCAL_PROBE_PASSWORD=$pw" >> "$GITHUB_ENV"
+          psql -X -h 127.0.0.1 -U postgres -d aureka_ci -v ON_ERROR_STOP=1 \
+            -v "fixture_password=$pw" \
+            -f db/verification/staging_unit_probe.sql -f db/verification/workerd_local_probe_ci.sql
+      - name: Compare default, disabled, enabled and revoked against Workerd
+        env:
+          PG_ADMIN_FIXTURE_PASSWORD: ephemeral-ci-admin
+        run: bash audit/workerd_local_probe_ci.sh

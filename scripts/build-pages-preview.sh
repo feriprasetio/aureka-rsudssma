@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Static build only: no Cloudflare API, secrets, database connections or deployment.
+set -euo pipefail
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$root"
+test -s Cargo.lock
+test -s rust-toolchain.toml
+export PATH="$HOME/.cargo/bin:$PATH"
+# Same pinned release and archive checksum as rust-foundation.yml.
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+curl --fail --silent --show-error --location --retry 3 \
+  --output "$tmp/trunk.tar.gz" \
+  https://github.com/trunk-rs/trunk/releases/download/v0.22.1/trunk-x86_64-unknown-linux-gnu.tar.gz
+echo "2ab8d548fd5ed9cda50906f61fd8654204e7893bd52ebbfd90533862b7d71ee1  $tmp/trunk.tar.gz" | sha256sum --check
+mkdir "$tmp/bin"
+tar -xzf "$tmp/trunk.tar.gz" -C "$tmp/bin"
+trunk_bin="$(find "$tmp/bin" -type f -name trunk -print -quit)"
+test -n "$trunk_bin"
+chmod +x "$trunk_bin"
+rustup show active-toolchain
+rustup target add wasm32-unknown-unknown
+cd "$root/apps/web"
+"$trunk_bin" build --release --locked
+printf '%s\n' "Static output: apps/web/dist (not deployed)"

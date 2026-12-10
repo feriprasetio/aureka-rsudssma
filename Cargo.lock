@@ -156,9 +156,12 @@ version = "0.1.0"
 dependencies = [
  "aureka-contracts",
  "aureka-engine",
+ "aureka-workbook",
  "gloo-net",
+ "js-sys",
  "leptos",
  "serde_json",
+ "wasm-bindgen-futures",
  "web-sys",
 ]
 

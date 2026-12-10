@@ -25,6 +25,9 @@ mod quality_preview;
 mod workspace_forms;
 
 #[cfg(target_arch = "wasm32")]
+mod workbook_workspace;
+
+#[cfg(target_arch = "wasm32")]
 mod governance_preview;
 
 #[cfg(target_arch = "wasm32")]
@@ -47,6 +50,9 @@ mod staging_session;
 
 #[cfg(target_arch = "wasm32")]
 mod workspace_navigation;
+
+#[cfg(target_arch = "wasm32")]
+mod workspace_tools;
 
 #[cfg(target_arch = "wasm32")]
 mod clinical_workspace;
@@ -282,6 +288,7 @@ mod preview {
                             <a class="active-link" href="#incident-form">"Grading insiden (simulasi)"</a>
                             <a class="active-link" href="#spm-form">"SPM (simulasi)"</a>
                             <a class="active-link" href="#import-form">"Import Excel (simulasi)"</a>
+                            <a class="active-link" href="#workbook-inspector">"Inspeksi XLSX lokal"</a>
                             <a class="active-link" href="#governance-preview">"Tata kelola (simulasi)"</a>
                             <a class="active-link" href="#oppe-preview">"OPPE (simulasi)"</a>
                             <a class="active-link" href="#staging-session">"Sesi dan data staging"</a>
@@ -289,6 +296,7 @@ mod preview {
                         </nav>
                     </aside>
                     <main id="main-content" class="main" tabindex="-1">
+                        {move || (!verification_route()).then(|| view! { <crate::workspace_tools::WorkspaceTools/> })}
                         {move || verification_route().then(|| view! { <crate::legal_workspace::DocumentVerification/> })}
                         {move || show_dashboard().then(|| view! { <ActionableDashboard/> })}
                         {move || active_workspace().map(|destination| {
@@ -452,6 +460,7 @@ mod preview {
                         {move || (!active_workspace().is_some_and(|d| d.module == Module::Quality && d.section == "spm"))
                             .then(|| view! { <crate::workspace_forms::SpmForm/> })}
                         <crate::workspace_forms::ImportForm/>
+                        <crate::workbook_workspace::WorkbookWorkspace/>
                         {move || (!active_workspace().is_some_and(|d| d.module == Module::Analytics && d.section == "recommendations"))
                             .then(|| view! { <crate::governance_preview::GovernancePreview/> })}
                         {move || (!active_workspace().is_some_and(|d| d.module == Module::Staff && d.section == "oppe-fppe"))

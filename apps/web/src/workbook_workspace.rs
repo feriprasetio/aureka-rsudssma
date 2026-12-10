@@ -1,0 +1,64 @@
+//! Local XLSX metadata, no upload.
+use aureka_workbook::{inspect_bytes,MAX_FILE};
+use aureka_engine::tabular;
+use leptos::prelude::*;
+use serde_json::{Value,json};
+use wasm_bindgen_futures::JsFuture;
+use js_sys::Uint8Array;
+use std::fmt::Write;
+fn data_url(text:&str)->String{
+    let mut out=String::from("data:text/csv;charset=utf-8,");
+    for byte in text.bytes(){let _=write!(out,"%{byte:02X}");}out
+}
+#[component]
+pub fn WorkbookWorkspace()->impl IntoView{
+    let room=RwSignal::new("6".to_owned());
+    let selected=NodeRef::<leptos::html::Input>::new();
+    let report=RwSignal::new(None::<Value>);
+    let status=RwSignal::new(String::new());
+    let busy=RwSignal::new(false);
+    let generation=RwSignal::new(0u32);
+    let invalidate=move||{generation.update(|n|*n=n.wrapping_add(1));report.set(None);status.set(String::new());busy.set(false);};
+    view!{<section class="panel portal workspace-form" id="workbook-inspector">
+        <h2>"Inspeksi file XLSX lokal"</h2>
+        <p class="notice">"Gunakan workbook sintetis. Maksimal 5 MiB. File dibaca di perangkat, tidak dikirim ke server. Hanya metadata lembar kerja ditampilkan; bukan izin impor."</p>
+        <label>"ID unit contoh"<input type="number" min="1" max="100000" prop:value=move||room.get() on:input=move|ev|{room.set(event_target_value(&ev));invalidate();}/></label>
+        <label>"File XLSX sintetis"<input node_ref=selected type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" on:change=move|_|invalidate()/></label>
+        <div class="actions">
+        <button type="button" disabled=move||busy.get() on:click=move|_|{
+            invalidate();
+            let Some(unit)=room.get_untracked().parse::<u32>().ok().filter(|n|*n>0&&*n<=100000)else{status.set("ID unit tidak valid.".into());return;};
+            let Some(file)=selected.get_untracked().and_then(|el|el.files()).and_then(|files|files.get(0))else{status.set("Pilih file XLSX sintetis.".into());return;};
+            let name=file.name();
+            if !name.to_ascii_lowercase().ends_with(".xlsx")||file.size()<1.0||file.size()>MAX_FILE as f64{status.set("Hanya XLSX berukuran 1 byte–5 MiB.".into());return;}
+            let ticket=generation.get_untracked();
+            busy.set(true);status.set("Membaca file secara lokal…".into());
+            leptos::task::spawn_local(async move{
+                let result=async{
+                    let buffer=JsFuture::from(file.array_buffer()).await.map_err(|_|"Tidak dapat membaca file.")?;
+                    let bytes=Uint8Array::new(&buffer);
+                    if bytes.length() as u64>MAX_FILE{return Err("Ukuran file melebihi batas.");}
+                    let report=inspect_bytes(&name,bytes.to_vec(),unit)?;
+                    serde_json::to_value(report).map_err(|_|"Tidak dapat membuat ringkasan.")
+                }.await;
+                if generation.try_get_untracked()!=Some(ticket){return;}
+                match result{Ok(v)=>{let _=report.try_set(Some(v));let _=status.try_set("Inspeksi metadata selesai. Tidak ada data tersimpan.".into());},Err(_)=>{let _=status.try_set("Workbook ditolak: struktur tidak valid, tidak didukung, atau melewati batas keamanan.".into());}}
+                let _=busy.try_set(false);
+            });
+        }>"Periksa file"</button>
+        <button type="button" class="secondary" on:click=move|_|{invalidate();if let Some(el)=selected.get_untracked(){el.set_value("");}}>"Bersihkan"</button></div>
+        <p role="status">{move||status.get()}</p>
+        {move||report.get().map(|r|{
+            let rows=r["sheets"].as_array().cloned().unwrap_or_default();
+            let label=r["hint"]["unit"].as_str().unwrap_or("Tidak dikenali").to_owned();
+            let standard=r["standard_for_selected_room"].as_bool()==Some(true);
+            let headers=["Lembar","Sel terisi","Baris","Kolom","Sel error"].map(|s|json!(s));
+            let exported=rows.iter().map(|v|["index","used_cells","rows","columns","error_cells"].iter().map(|k|v[*k].clone()).collect::<Vec<_>>()).collect::<Vec<_>>();
+            let url=data_url(&tabular::csv_table(&headers,&exported));
+            view!{<article class="portal-card"><h3>"Ringkasan workbook"</h3><p>{format!("Petunjuk unit: {label}")}</p><p>{if standard{"Nama dan struktur standar cocok (bukan izin impor)."}else{"Struktur atau petunjuk unit tidak cocok; perlu telaah."}}</p>
+                <div class="table-scroll"><table class="portal-table"><thead><tr>{["Lembar","Sel terisi","Baris","Kolom","Sel error"].into_iter().map(|s|view!{<th scope="col">{s}</th>}).collect_view()}</tr></thead><tbody>{rows.into_iter().map(|v|view!{<tr>{["index","used_cells","rows","columns","error_cells"].into_iter().map(|k|view!{<td>{v[k].to_string()}</td>}).collect_view()}</tr>}).collect_view()}</tbody></table></div>
+                <a href=url download="aureka-metadata-workbook.csv">"Unduh ringkasan metadata CSV"</a>
+            </article>}
+        })}
+    </section>}
+}
