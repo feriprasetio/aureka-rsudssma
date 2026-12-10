@@ -103,7 +103,9 @@ mod preview {
         let route = move || current_workspace(&route_hash.get());
         let active_workspace = move || route().filter(|value| value.module != Module::Home);
         let show_dashboard = move || route().is_some_and(|value| value.module == Module::Home);
+        let mobile_menu_open = RwSignal::new(false);
         let listener = window_event_listener_untyped("hashchange", move |_| {
+            mobile_menu_open.set(false);
             route_hash.set(browser_hash());
         });
         on_cleanup(move || listener.remove());
@@ -172,7 +174,14 @@ mod preview {
                 </header>
                 <div class="layout">
                     <aside class="sidebar">
-                        <nav aria-label="Daftar modul sumber">
+                        <button id="mobile-menu-toggle" class="secondary mobile-menu-toggle" type="button"
+                            aria-controls="workspace-nav"
+                            aria-expanded=move || mobile_menu_open.get().to_string()
+                            on:click=move |_| mobile_menu_open.update(|open| *open = !*open)>
+                            {move || if mobile_menu_open.get() { "Tutup menu modul" } else { "Buka menu modul" }}
+                        </button>
+                        <nav id="workspace-nav" aria-label="Daftar modul sumber"
+                            class:mobile-menu-open=move || mobile_menu_open.get()>
                             <p class="eyebrow">"MODUL AUREKA"</p>
                             {Module::ALL.into_iter().map(|module| view! {
                                 <a class="workspace-link" href=workspace_href(module)
