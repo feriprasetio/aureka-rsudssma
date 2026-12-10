@@ -28,6 +28,9 @@ mod staging_session;
 mod workspace_navigation;
 
 #[cfg(target_arch = "wasm32")]
+mod workspace_tools;
+
+#[cfg(target_arch = "wasm32")]
 mod clinical_workspace;
 
 #[cfg(target_arch = "wasm32")]
@@ -210,6 +213,7 @@ mod preview {
                         </nav>
                     </aside>
                     <main id="main-content" class="main" tabindex="-1">
+                        <crate::workspace_tools::WorkspaceTools/>
                         {move || show_dashboard().then(|| view! { <ActionableDashboard/> })}
                         {move || active_workspace().map(|destination| {
                             let related = related_preview(&destination);
