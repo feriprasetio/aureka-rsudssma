@@ -1,55 +1,87 @@
 //! Structured, local-only simulation of already migrated business functions.
 use aureka_engine::{clinical_pathway as cp, incident_grading as ig, spm, tabular, workbook};
 use leptos::prelude::*;
-use serde_json::{Value,json};
+use serde_json::{Value, json};
 
-fn count(text:&str)->Option<usize>{text.parse::<usize>().ok().filter(|n|*n<=500)}
-fn number(text:&str)->Option<f64>{text.trim().replace(',',".").parse::<f64>().ok().filter(|n|n.is_finite()&&n.abs()<=1e12)}
-fn percent(n:Option<f64>)->String{n.map(|n|format!("{n:.2}%")).unwrap_or_else(||"Belum dapat dinilai".into())}
+fn count(text: &str) -> Option<usize> {
+    text.parse::<usize>().ok().filter(|n| *n <= 500)
+}
+fn number(text: &str) -> Option<f64> {
+    text.trim()
+        .replace(',', ".")
+        .parse::<f64>()
+        .ok()
+        .filter(|n| n.is_finite() && n.abs() <= 1e12)
+}
+fn percent(n: Option<f64>) -> String {
+    n.map(|n| format!("{n:.2}%"))
+        .unwrap_or_else(|| "Belum dapat dinilai".into())
+}
 
 #[component]
-fn CountField(id:&'static str,label:&'static str,value:RwSignal<String>)->impl IntoView{
-    view!{<label>{label}<input id=id type="number" min="0" max="500" step="1" prop:value=move||value.get() on:input=move|ev|value.set(event_target_value(&ev))/></label>}
+fn CountField(id: &'static str, label: &'static str, value: RwSignal<String>) -> impl IntoView {
+    view! {<label>{label}<input id=id type="number" min="0" max="500" step="1" prop:value=move||value.get() on:input=move|ev|value.set(event_target_value(&ev))/></label>}
 }
 #[component]
-fn RateSummary(label:&'static str, rate:cp::Rate)->impl IntoView{
-    view!{<article class="portal-card"><small>{label}</small><p class="portal-value">{percent(rate.percentage)}</p><p>{format!("{} / {} · Pending {} · Eksklusi {}",rate.numerator,rate.denominator,rate.pending,rate.excluded)}</p></article>}
+fn RateSummary(label: &'static str, rate: cp::Rate) -> impl IntoView {
+    view! {<article class="portal-card"><small>{label}</small><p class="portal-value">{percent(rate.percentage)}</p><p>{format!("{} / {} · Pending {} · Eksklusi {}",rate.numerator,rate.denominator,rate.pending,rate.excluded)}</p></article>}
 }
 
 #[component]
-pub fn ClinicalForm()->impl IntoView{
-    let ppa=RwSignal::new("8".to_owned());
-    let ppa_fail=RwSignal::new("2".to_owned());
-    let ppa_pending=RwSignal::new("1".to_owned());
-    let ppa_excluded=RwSignal::new("1".to_owned());
-    let complete=RwSignal::new("9".to_owned());
-    let incomplete=RwSignal::new("1".to_owned());
-    let episode_ok=RwSignal::new("4".to_owned());
-    let episode_fail=RwSignal::new("1".to_owned());
-    let result=move||{
-        let ppa=count(&ppa.get())?;
-        let ppa_fail=count(&ppa_fail.get())?;
-        let ppa_pending=count(&ppa_pending.get())?;
-        let ppa_excluded=count(&ppa_excluded.get())?;
-        let complete=count(&complete.get())?;
-        let incomplete=count(&incomplete.get())?;
-        let episode_ok=count(&episode_ok.get())?;
-        let episode_fail=count(&episode_fail.get())?;
-        let service=|status,exclusion_validated|cp::ServiceObservation{status,exclusion_validated};
-        let component=|status|cp::ComponentObservation{required:true,status,validated:true,clinically_excluded:false,exclusion_validated:false};
-        let episode=|compliance|cp::EpisodeObservation{eligibility:cp::Eligibility::Eligible,compliance};
-        Some(cp::calculate(&cp::PathwayInput{
-            ppa_service_observations:[
-                vec![service(cp::ServiceStatus::Compliant,false);ppa],
-                vec![service(cp::ServiceStatus::NonCompliant,false);ppa_fail],
-                vec![service(cp::ServiceStatus::Pending,false);ppa_pending],
-                vec![service(cp::ServiceStatus::Excluded,true);ppa_excluded],
-            ].concat(),
-            required_components:[vec![component(cp::ComponentStatus::Complete);complete],vec![component(cp::ComponentStatus::Incomplete);incomplete]].concat(),
-            patient_episodes:[vec![episode(cp::Compliance::Compliant);episode_ok],vec![episode(cp::Compliance::NonCompliant);episode_fail]].concat(),
+pub fn ClinicalForm() -> impl IntoView {
+    let ppa = RwSignal::new("8".to_owned());
+    let ppa_fail = RwSignal::new("2".to_owned());
+    let ppa_pending = RwSignal::new("1".to_owned());
+    let ppa_excluded = RwSignal::new("1".to_owned());
+    let complete = RwSignal::new("9".to_owned());
+    let incomplete = RwSignal::new("1".to_owned());
+    let episode_ok = RwSignal::new("4".to_owned());
+    let episode_fail = RwSignal::new("1".to_owned());
+    let result = move || {
+        let ppa = count(&ppa.get())?;
+        let ppa_fail = count(&ppa_fail.get())?;
+        let ppa_pending = count(&ppa_pending.get())?;
+        let ppa_excluded = count(&ppa_excluded.get())?;
+        let complete = count(&complete.get())?;
+        let incomplete = count(&incomplete.get())?;
+        let episode_ok = count(&episode_ok.get())?;
+        let episode_fail = count(&episode_fail.get())?;
+        let service = |status, exclusion_validated| cp::ServiceObservation {
+            status,
+            exclusion_validated,
+        };
+        let component = |status| cp::ComponentObservation {
+            required: true,
+            status,
+            validated: true,
+            clinically_excluded: false,
+            exclusion_validated: false,
+        };
+        let episode = |compliance| cp::EpisodeObservation {
+            eligibility: cp::Eligibility::Eligible,
+            compliance,
+        };
+        Some(cp::calculate(&cp::PathwayInput {
+            ppa_service_observations: [
+                vec![service(cp::ServiceStatus::Compliant, false); ppa],
+                vec![service(cp::ServiceStatus::NonCompliant, false); ppa_fail],
+                vec![service(cp::ServiceStatus::Pending, false); ppa_pending],
+                vec![service(cp::ServiceStatus::Excluded, true); ppa_excluded],
+            ]
+            .concat(),
+            required_components: [
+                vec![component(cp::ComponentStatus::Complete); complete],
+                vec![component(cp::ComponentStatus::Incomplete); incomplete],
+            ]
+            .concat(),
+            patient_episodes: [
+                vec![episode(cp::Compliance::Compliant); episode_ok],
+                vec![episode(cp::Compliance::NonCompliant); episode_fail],
+            ]
+            .concat(),
         }))
     };
-    view!{
+    view! {
         <section id="clinical-form" class="panel portal workspace-form">
             <h2>"Clinical Pathway — simulasi audit"</h2><p class="hint">"Jumlah sintetis per kategori, bukan episode pasien. Eksklusi dianggap sudah tervalidasi untuk simulasi saja."</p>
             <div class="portal-grid">
@@ -75,11 +107,11 @@ pub fn ClinicalForm()->impl IntoView{
 }
 
 #[component]
-pub fn IncidentForm()->impl IntoView{
-    let kind=RwSignal::new("KTD".to_owned());
-    let likelihood=RwSignal::new("jarang".to_owned());
-    let impact=RwSignal::new("moderat".to_owned());
-    view!{
+pub fn IncidentForm() -> impl IntoView {
+    let kind = RwSignal::new("KTD".to_owned());
+    let likelihood = RwSignal::new("jarang".to_owned());
+    let impact = RwSignal::new("moderat".to_owned());
+    view! {
         <section id="incident-form" class="panel portal workspace-form">
             <h2>"Keselamatan pasien — grading insiden"</h2><p class="hint">"Simulasi matriks sumber, bukan laporan insiden atau keputusan Tim KP."</p>
             <div class="portal-grid">
@@ -96,19 +128,44 @@ pub fn IncidentForm()->impl IntoView{
 }
 
 #[component]
-pub fn SpmForm()->impl IntoView{
-    let rows:[(RwSignal<String>,RwSignal<String>);12]=std::array::from_fn(|i|{
-        (RwSignal::new(if i==0{"8".into()}else if i==1{"18".into()}else{String::new()}),
-         RwSignal::new(if i==0{"10".into()}else if i==1{"20".into()}else{String::new()}))
+pub fn SpmForm() -> impl IntoView {
+    let rows: [(RwSignal<String>, RwSignal<String>); 12] = std::array::from_fn(|i| {
+        (
+            RwSignal::new(if i == 0 {
+                "8".into()
+            } else if i == 1 {
+                "18".into()
+            } else {
+                String::new()
+            }),
+            RwSignal::new(if i == 0 {
+                "10".into()
+            } else if i == 1 {
+                "20".into()
+            } else {
+                String::new()
+            }),
+        )
     });
-    let target=RwSignal::new("80".to_owned());
-    let indicator=move||json!({"source_mode":"manual","target_operator":">=","target_value":number(&target.get()),"calculation_config":{"method":"ratio","aggregation":"weighted_ratio","multiplier":100,"scale_max":4,"result_unit":"%"}});
-    let calculate=move||{
-        let i=indicator();
-        let months=rows.iter().enumerate().map(|(m,(n,d))|spm::calculate_month(&i,&json!({"numerator":number(&n.get()),"denominator":number(&d.get())}),&Value::Null,(m+1) as u8)).collect::<Vec<_>>();
-        spm::aggregate_months(&i,&months)
+    let target = RwSignal::new("80".to_owned());
+    let indicator = move || json!({"source_mode":"manual","target_operator":">=","target_value":number(&target.get()),"calculation_config":{"method":"ratio","aggregation":"weighted_ratio","multiplier":100,"scale_max":4,"result_unit":"%"}});
+    let calculate = move || {
+        let i = indicator();
+        let months = rows
+            .iter()
+            .enumerate()
+            .map(|(m, (n, d))| {
+                spm::calculate_month(
+                    &i,
+                    &json!({"numerator":number(&n.get()),"denominator":number(&d.get())}),
+                    &Value::Null,
+                    (m + 1) as u8,
+                )
+            })
+            .collect::<Vec<_>>();
+        spm::aggregate_months(&i, &months)
     };
-    view!{
+    view! {
         <section id="spm-form" class="panel portal workspace-form">
             <h2>"SPM — rekap rasio bulanan"</h2><p class="hint">"Simulasi indikator rasio manual dengan agregasi pembilang/penyebut berbobot. Bukan seluruh katalog SPM."</p>
             <label>"Target persentase"<input id="spm-target" type="number" step="any" prop:value=move||target.get() on:input=move|ev|target.set(event_target_value(&ev))/></label>
@@ -125,20 +182,24 @@ pub fn SpmForm()->impl IntoView{
 }
 
 // Encode every byte for a bounded user-initiated synthetic CSV download.
-fn data_url(text:&str)->String{
-    const HEX:&[u8;16]=b"0123456789ABCDEF";
-    let mut out=String::from("data:text/csv;charset=utf-8,");
-    for b in text.bytes(){out.push('%');out.push(HEX[(b>>4) as usize] as char);out.push(HEX[(b&15) as usize] as char);}
+fn data_url(text: &str) -> String {
+    const HEX: &[u8; 16] = b"0123456789ABCDEF";
+    let mut out = String::from("data:text/csv;charset=utf-8,");
+    for b in text.bytes() {
+        out.push('%');
+        out.push(HEX[(b >> 4) as usize] as char);
+        out.push(HEX[(b & 15) as usize] as char);
+    }
     out
 }
 
 #[component]
-pub fn ImportForm()->impl IntoView{
-    let sample="Indikator\tPembilang\tPenyebut\nContoh A\t8\t10\nContoh B\t0\t5";
-    let text=RwSignal::new(sample.to_owned());
-    let status=RwSignal::new(String::new());
-    let export=RwSignal::new(String::new());
-    view!{
+pub fn ImportForm() -> impl IntoView {
+    let sample = "Indikator\tPembilang\tPenyebut\nContoh A\t8\t10\nContoh B\t0\t5";
+    let text = RwSignal::new(sample.to_owned());
+    let status = RwSignal::new(String::new());
+    let export = RwSignal::new(String::new());
+    view! {
         <section id="import-form" class="panel portal workspace-form">
             <h2>"Import Excel — validasi tempelan"</h2><p class="hint">"Gunakan tab-delimited sintetis. Header contoh: Indikator, Pembilang, Penyebut. Tidak ada unggah atau simpan."</p>
             <label for="paste-input">"Tempel tabel Excel"</label>
