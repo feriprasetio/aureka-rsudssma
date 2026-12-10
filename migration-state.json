@@ -397,6 +397,20 @@
       "scope": "Governed measurement metadata, target and visit-window rules, continuous threshold comparisons and monthly profile coverage. Full quality result extraction and operational workflows pending.",
       "merge_commit": "293b105cf78d37ce50b6b91b925a6f21c38ba1d6",
       "full_workspace_ci": 48472098320
+    },
+    "target_integration_contracts": {
+      "code_commit": "b5973eadc2470628404129d5e381e37666e48587",
+      "merge_commit": "d56eb36ce369eab62ae0e9878e79db545c735d3d",
+      "ci_run": 48473525005,
+      "workspace_ci": 48473524957,
+      "differential": {
+        "workbook": 484,
+        "versions": 143,
+        "contracts": 780,
+        "total": 1407,
+        "result": "pass"
+      },
+      "scope": "Governed JSON validation and aggregate contracts only."
     }
   },
   "not_verified": [
@@ -459,11 +473,11 @@
     "07-rest-api": "partial_staging_quality_reads_mock_verified_live_RLS_pending",
     "08-data-access-optimization": "partial_snapshot_guard_verified_live_reader_pending",
     "09-quality-engine": "partial_indicator_metadata_monthly_coverage_spm_numeric_logbook_verified_full_quality_result_engine_pending",
-    "10-patient-clinical-engine": "partial_cp_realcost_patient_aggregate_kernels_verified_workflows_pending",
+    "10-patient-clinical-engine": "partial_cp_realcost_patient_aggregate_and_clinical_contracts_verified",
     "11-safety-risk-engine": "partial_incident_grading_and_governed_safety_survey_aggregation_verified_workflows_pending",
     "12-governance-workforce": "pending",
     "13-analytics-engine": "pending",
-    "14-import-export": "pending",
+    "14-import-export": "partial_workbook_row_materiality_verified_tabular_batch_pending",
     "15-nara-gateway": "pending",
     "16-leptos-foundation": "partial_local_synthetic_preview_verified_browser_no_live_session_or_operational_workspaces",
     "17-design-system": "partial_six_source_approved_palettes_verified_full_component_visual_and_accessibility_parity_pending",
@@ -576,6 +590,10 @@
     "workspace_ci": 48472098320
   },
   "batch_import_clinical_contracts": {
+    "status": "merged_verified",
+    "release_allowed": false
+  },
+  "batch_workspace_forms": {
     "status": "implemented_pending_ci",
     "release_allowed": false
   }

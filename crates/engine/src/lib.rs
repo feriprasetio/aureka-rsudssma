@@ -17,6 +17,7 @@ pub mod realcost;
 pub mod safety_survey;
 pub mod source_snapshot;
 pub mod spm;
+pub mod tabular;
 pub mod workbook;
 
 pub const SPM_MONTH_VALUES: usize = 12 * 6;
