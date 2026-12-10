@@ -796,7 +796,7 @@
   "resume_delta_p00": {
     "phase": "P00",
     "batch": "P00-resume-delta-01",
-    "status": "partial_delta_inventory_verified_ci_pending",
+    "status": "partial_delta_inventory_and_targeted_source_tests_passed_full_gate_blocked",
     "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
     "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
     "reviewed_target_sha": "9af00af4a57fd03f1d1abaa89460fdaa1f05485d",
@@ -815,8 +815,13 @@
       },
       {
         "name": "resume delta CI and targeted source tests",
-        "result": "pending",
-        "workflow": ".github/workflows/resume-delta-audit.yml"
+        "result": "pass",
+        "scope": "Exact source tree and manifest verification; synthetic source INM and selective operational read tests only, not target runtime parity",
+        "workflow": ".github/workflows/resume-delta-audit.yml",
+        "run_id": 48483630483,
+        "job_id": 148937056086,
+        "commit_sha": "7ad0b2f87aa536f999ff18afa137e88f016444b2",
+        "url": "https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48483630483"
       }
     ],
     "prior_ci": {
@@ -835,7 +840,26 @@
       "Worker isolated Cargo.lock generated in CI, not committed; P01 reproducibility pending.",
       "Live Worker-Hyperdrive/R2 and full RLS not verified; default Wrangler config must not be deployed."
     ],
-    "next": "Run new CI; reconcile source consumer contracts, effective catalog and runtime coverage; retain old baseline until acceptance.",
-    "release_allowed": false
+    "next": "Review effective source catalog, live build identity, unresolved runtime/role coverage and RPC consumers before rebaseline. P01 lock reproducibility and P02 live staging remain gated.",
+    "release_allowed": false,
+    "implementation_commit_sha": "7ad0b2f87aa536f999ff18afa137e88f016444b2",
+    "additional_ci": [
+      {
+        "run_id": 48483630484,
+        "status": "in_progress_at_observation",
+        "scope": "Neon synthetic"
+      },
+      {
+        "run_id": 48483630433,
+        "status": "in_progress_at_observation",
+        "scope": "Worker foundation"
+      },
+      {
+        "run_id": 48483636018,
+        "status": "in_progress_at_observation",
+        "scope": "PR source delta"
+      }
+    ],
+    "checkpoint_note": "Evidence refers to implementation commit above; this follow-up modifies only the two checkpoint JSON files. CI for follow-up commit is separate."
   }
 }
