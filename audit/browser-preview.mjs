@@ -261,6 +261,22 @@ try {
  assert.equal(stageCalls,priorStageCalls);
  assert.equal(unexpectedQualityRequests,0);
  console.log('AUREKA_QUALITY_AGGREGATE=typed projection, monthly zero vs missing, empty profiles, unavailable and wrong scope; zero API requests');
+ await page.goto('http://127.0.0.1:8765/#/manajemen-risiko/register');
+ await page.locator('#risk-workspace').waitFor();
+ assert.equal(await page.locator('#risk-inherent').innerText(),'13 — Sedang');
+ assert.equal(await page.locator('#risk-residual').innerText(),'Belum dinilai');
+ await page.selectOption('#risk-likelihood','5');
+ await page.selectOption('#risk-impact','4');
+ assert.equal(await page.locator('#risk-inherent').innerText(),'23 — Sangat Tinggi');
+ await page.selectOption('#risk-residual-likelihood','2');
+ assert.equal(await page.locator('#risk-residual').innerText(),'Belum dinilai');
+ await page.selectOption('#risk-residual-impact','2');
+ assert.equal(await page.locator('#risk-residual').innerText(),'7 — Rendah');
+ await page.selectOption('#risk-residual-impact','0');
+ assert.equal(await page.locator('#risk-residual').innerText(),'Belum dinilai');
+ assert.equal(await page.locator('#risk-workspace tbody td').count(),25);
+ assert.equal(unexpectedQualityRequests,0);
+ console.log('AUREKA_RISK_MATRIX=25 source scores, inherent/residual inputs and incomplete residual semantics');
  assert.deepEqual(errors,[]);
  console.log('AUREKA_BROWSER_PREVIEW=7 calculators, 9 theme/mode selections, invalid input, reset, mobile width');
 }finally{await browser.close();}
