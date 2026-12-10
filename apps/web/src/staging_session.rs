@@ -117,11 +117,17 @@ pub fn StagingSession() -> impl IntoView {
             );
             let result = async {
                 let profiles = read(&path, &bearer).await?;
+                if busy.try_get_untracked().is_none() {
+                    return Err("Ruang kerja sudah ditutup.");
+                }
                 let c = read(
                     &format!("/api/v1/staging/quality/month-counts?{scope}"),
                     &bearer,
                 )
                 .await?;
+                if busy.try_get_untracked().is_none() {
+                    return Err("Ruang kerja sudah ditutup.");
+                }
                 let r = read(
                     &format!("/api/v1/staging/quality/reporting-status?{scope}"),
                     &bearer,
@@ -137,6 +143,9 @@ pub fn StagingSession() -> impl IntoView {
                 Ok((profiles, c, r))
             }
             .await;
+            if busy.try_get_untracked().is_none() {
+                return;
+            }
             match result {
                 Ok((p, c, r)) => {
                     data.set(p);
@@ -161,6 +170,7 @@ pub fn StagingSession() -> impl IntoView {
                 busy.set(true);
                 spawn_local(async move{
                     let valid=response(Request::get("/api/v1/staging/capabilities").send().await).await.is_ok_and(|v|v["staging_session"]==true&&v["quality_reads"]==true);
+                    if busy.try_get_untracked().is_none(){return;}
                     allowed.set(valid);message.set(if valid{"Staging tersedia."}else{"Staging tidak diaktifkan pada origin ini."}.into());busy.set(false);
                 });
             }>"Periksa koneksi staging"</button>
@@ -174,6 +184,7 @@ pub fn StagingSession() -> impl IntoView {
                     spawn_local(async move{
                         let body=Request::post("/api/v1/staging/login").json(&json!({"username":u,"password":p}));
                         let result=match body{Ok(r)=>response(r.send().await).await,Err(_)=>Err("Permintaan tidak valid.")};
+                        if busy.try_get_untracked().is_none(){return;}
                         match result{
                             Ok(v) if v["access_token"].as_str().is_some_and(|t|!t.is_empty()&&t.len()<=8192)&&v["session"].is_object()=>{
                                 token.set(v["access_token"].as_str().unwrap_or_default().to_owned());session.set(v["session"].clone());
@@ -204,6 +215,7 @@ pub fn StagingSession() -> impl IntoView {
                         let bearer=token.get_untracked();clear();busy.set(true);
                         spawn_local(async move{
                             let result=response(Request::post("/api/v1/staging/logout").header("Authorization",&format!("Bearer {bearer}")).send().await).await;
+                            if busy.try_get_untracked().is_none(){return;}
                             message.set(if result.is_ok(){"Sesi lokal dibersihkan; sign-out upstream diterima."}else{"Sesi lokal dibersihkan; sign-out upstream belum terkonfirmasi."}.into());busy.set(false);
                         });
                     }>"Keluar"</button>

@@ -142,3 +142,40 @@ pub fn incident_trace(v: &Value, id: &str) -> bool {
                 && (n(a, "observed_days") != 0 || n(a, "similar_reports") == 0))
     })
 }
+
+/// Candidate port of aureka_quality.history_iso_day(text).
+/// Accept only an ISO date followed by end of input, 'T', or an ASCII space.
+/// This extracts a calendar date; it does not parse a timestamp or infer a time zone.
+pub fn history_iso_day(value: &str) -> Option<&str> {
+    let bytes = value.as_bytes();
+    if bytes.len() < 10
+        || (bytes.len() > 10 && !matches!(bytes[10], b'T' | b' '))
+        || !bytes[..10].iter().enumerate().all(|(i, b)| {
+            if i == 4 || i == 7 {
+                *b == b'-'
+            } else {
+                b.is_ascii_digit()
+            }
+        })
+    {
+        return None;
+    }
+    let prefix = value.get(..10)?;
+    if prefix.starts_with("0000") || !date(&Value::String(prefix.to_owned())) {
+        return None;
+    }
+    Some(prefix)
+}
+
+/// Candidate port of aureka_quality.history_staff_key(text).
+/// Unicode classification/case folding still needs source PostgreSQL locale parity.
+/// The key alone is not evidence of staff identity or authority.
+pub fn history_staff_key(value: &str) -> Option<String> {
+    let key: String = value
+        .trim_matches(' ')
+        .chars()
+        .flat_map(char::to_lowercase)
+        .filter(|c| c.is_alphanumeric())
+        .collect();
+    (!key.is_empty()).then_some(key)
+}

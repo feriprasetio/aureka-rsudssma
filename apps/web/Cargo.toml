@@ -10,11 +10,14 @@ quality-ci = []
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 leptos.workspace = true
 aureka-contracts.workspace = true
+aureka-workbook = { path = "../workbook" }
+js-sys = "=0.3.107"
+wasm-bindgen-futures = "=0.4.80"
 aureka-engine = { path = "../../crates/engine" }
 serde_json.workspace = true
 
 gloo-net = { version = "=0.6.0", default-features = false, features = ["http", "json"] }
-web-sys = { version = "=0.3.107", features = ["Window", "Location", "Storage", "StorageEvent", "RequestCredentials", "RequestMode", "RequestRedirect"] }
+web-sys = { version = "=0.3.107", features = ["Window", "Location", "Storage", "StorageEvent", "RequestCredentials", "RequestMode", "RequestRedirect", "File", "FileList", "Blob", "HtmlInputElement"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 aureka-engine = { path = "../../crates/engine" }

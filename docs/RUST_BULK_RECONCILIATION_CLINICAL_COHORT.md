@@ -1,0 +1,12 @@
+# Bulk reconciliation and clinical cohort candidates
+
+2026-12-10. Catalog-only source inspection. No application data read, changed or transferred.
+
+This batch maps seven additional source routines:
+- quality_reconciliation_apply_bulk, quality_reconciliation_classify_source_bulk, quality_reconciliation_delete_bulk: typed scope and reason, active role and unit checks, serialized year lock, locked pending response and logbook representations, deterministic master mapping/numerator selection, audit and atomic commit. Deletion requires exact expected count, active unit, embedded key and no conflicting response for that key; preserves logbook and deleted response evidence in audit.
+- aureka_superadmin_exact_reconciliation_preview and batch: source-shaped candidate eligibility evaluated in Rust (including unique option, raw/embedded conflict checks and no required review). Batch limited to 150 eligible records; snapshots are rechecked under row locks and any stale group aborts the transaction.
+- canonical_encounter_cohort and clinical_event_time_valid: pure civil-calendar and encounter cohort kernels. Cohort uses approved encounter input, calendar-valid dates, sorted intervals and binary search for overlap/30-day repeat observation, LOS counts, mean and median. No inferred encounters or public output.
+
+Intentional differences: all bulk changes reject archived/validated/locked records and conflicting historical response keys; even the source apply_bulk path is restricted. Exact batch aborts on stale rows instead of skipping locks; scans are capped at 50,000 pending rows and fail closed above the cap. Profile and reconciliation advisory locks coordinate only participating writers; concurrency with other writers remains to be reconciled. Cohort rejects duplicate/invalid UUIDs and malformed dates; counts nonnegative source records; civil timestamps accept only canonical local timestamps without timezone offsets. SQL locale, JSON/numeric precision, source cohort null handling, exact error and concurrency semantics, and compiled compatibility remain unverified.
+
+No manual tests/builds, production grants, HTTP activation, merge, deployment, or live data migration. Ledger contains 66/359 explicit candidate routine links, 293 not yet reconciled in this ledger; this does not measure overall backend completion. Remaining reconciliation list views and workspace RPCs, other domains, auth/session integration, RLS and Workers runtime still need conversion.

@@ -9,8 +9,43 @@ try {
  const page=await context.newPage();
  const errors=[];
  page.on('pageerror',e=>errors.push(e.message));
+ const localUrl='http://127.0.0.1:8765/';
+ const pagesHeaders=await (await context.request.get(localUrl+'_headers')).text();
+ const contentPolicy=pagesHeaders.match(/^  Content-Security-Policy: (.+)$/m)?.[1];
+ assert.ok(contentPolicy,'Release build must emit its CSP');
+ await context.route(localUrl,async route=>{
+   const response=await route.fetch();
+   await route.fulfill({response,headers:{...response.headers(),'content-security-policy':contentPolicy}});
+ });
+ const firstPaint=await context.newPage();
+ await firstPaint.addInitScript(()=>{
+   localStorage.setItem('aureka-theme','velvet-onyx');
+   localStorage.removeItem('aureka-mode-preference');
+ });
+ await firstPaint.route('**/*.wasm',route=>route.abort());
+ await firstPaint.goto(localUrl);
+ assert.equal(await firstPaint.locator('html').getAttribute('data-mode'),'dark');
+ assert.equal(await firstPaint.locator('html').getAttribute('data-theme'),'modern');
+ assert.equal(await firstPaint.locator('html').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(10, 17, 32)');
+ assert.equal(await firstPaint.locator('.shell').count(),0);
+ await firstPaint.evaluate(()=>localStorage.clear());
+ await firstPaint.close();
  await page.goto('http://127.0.0.1:8765/',{waitUntil:'networkidle'});
  await page.locator('#calculate').waitFor();
+ await page.keyboard.press('Tab');
+ assert.equal(await page.evaluate(()=>document.activeElement?.className),'skip-link');
+ await page.keyboard.press('Enter');
+ assert.equal(await page.evaluate(()=>document.activeElement?.id),'main-content');
+ assert.equal(new URL(page.url()).hash,'');
+ const blockedScript=await page.evaluate(()=>new Promise(resolve=>{
+   setTimeout(()=>resolve(null),5000);
+   addEventListener('securitypolicyviolation',event=>resolve(event.effectiveDirective),{once:true});
+   const script=document.createElement('script');
+   script.textContent='document.documentElement.dataset.unapprovedScript = "true";';
+   document.head.append(script);
+ }));
+ assert.equal(blockedScript,'script-src-elem');
+ assert.equal(await page.locator('html').getAttribute('data-unapproved-script'),null);
  const kinds=['sum','coverage','clinical-pathway','incident-grading','realcost','logbook','spm'];
  for(const kind of kinds){
    await page.selectOption('#calculator',kind);
@@ -72,6 +107,40 @@ try {
  console.log('AUREKA_THEME_PREFERENCES=reload, cross-tab synchronization, legacy theme and mode');
  await page.selectOption('#mode','system');
  console.log('AUREKA_APPROVED_PALETTES=6 palettes, 18 tokens each, system mode light and dark');
+ const appearance = await context.newPage();
+ await appearance.goto(new URL('#/pengaturan/appearance', page.url()).href);
+ const settings = appearance.locator('#appearance-settings');
+ await settings.waitFor();
+ await appearance.locator('#theme').selectOption('modern');
+ const preferences = [
+   ['Ukuran teks', 'l', 'data-aureka-text-size', 'm'],
+   ['Kepadatan ruang kerja', 'compact', 'data-aureka-density', 'comfortable'],
+   ['Kepadatan tabel', 'relaxed', 'data-aureka-table-density', 'regular'],
+   ['Lebar baca', 'focused', 'data-aureka-reading-width', 'fluid'],
+   ['Animasi', 'off', 'data-motion', 'on'],
+ ];
+ const appearanceShell = appearance.locator('.shell');
+ for (const [label, value, attribute] of preferences) {
+   await settings.getByLabel(label).selectOption(value);
+   assert.equal(await appearanceShell.getAttribute(attribute), value);
+ }
+ await appearance.reload();
+ await settings.waitFor();
+ for (const [label, value, attribute] of preferences) {
+   assert.equal(await settings.getByLabel(label).inputValue(), value);
+   assert.equal(await appearanceShell.getAttribute(attribute), value);
+ }
+ assert.equal(await appearance.locator('.main').evaluate(el => getComputedStyle(el).maxWidth), '1000px');
+ await settings.getByRole('button', {name:'Reset preferensi tampilan'}).click();
+ await appearance.reload();
+ await settings.waitFor();
+ for (const [label, , attribute, defaultValue] of preferences) {
+   assert.equal(await settings.getByLabel(label).inputValue(), defaultValue);
+   assert.equal(await appearanceShell.getAttribute(attribute), defaultValue);
+ }
+ assert.equal(await appearanceShell.getAttribute('data-theme'), 'modern');
+ await appearance.close();
+ console.log('AUREKA_APPEARANCE_SETTINGS=five persisted controls, applied reading width and reset');
  assert.equal(await page.locator('#portal-inm-panel [data-indicator]').count(),13);
  await page.click('#portal-kp');
  assert.equal(await page.locator('#portal-kp-panel').isVisible(),true);
@@ -131,6 +200,8 @@ try {
  assert.match(await page.locator('#oppe-summary').innerText(),/Belum dapat dihitung/);
  console.log('AUREKA_GOVERNANCE_FORMS=PDSA review and OPPE completeness/criticality');
  let stageCalls=0;
+ let heldProfile;
+ let profileStarted;
  await page.route('**/api/v1/staging/**',async route=>{
    const req=route.request(),url=new URL(req.url()),path=url.pathname;
    const reply=(body,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(body)});
@@ -144,6 +215,10 @@ try {
    assert.equal(url.searchParams.get('room_id'),'30');
    assert.equal(url.searchParams.get('year'),'2026');
    stageCalls++;
+   if(path.endsWith('/profiles')&&heldProfile){
+     profileStarted();
+     await heldProfile;
+   }
    if(path.endsWith('/profiles'))return reply({room_id:30,year:2026,items:[{code:url.searchParams.has('after')?'SYN2':'SYN1',title:'Synthetic profile',target_operator:'>=',target_value:80}],next_cursor:url.searchParams.has('after')?null:'00000000-0000-4000-8000-000000000001'});
    if(path.endsWith('/month-counts'))return reply({room_id:30,year:2026,items:[{month:1,measurement_grain:'monthly',total:5}]});
    return reply({room_id:30,year:2026,items:[{month:1,latest_period:'2026-01-31',total:5}]});
@@ -168,6 +243,25 @@ try {
  assert.equal(await page.locator('#staging-profiles tr').count(),0);
  assert.equal(await page.evaluate(()=>localStorage.getItem('access_token')),null);
  console.log('AUREKA_STAGING_UI=capability, login, three read tables, cursor, logout (mock)');
+ await page.fill('#staging-user','unit.test');
+ await page.fill('#staging-password','synthetic');
+ await page.click('#staging-login');
+ await page.locator('#staging-data-panel').waitFor({state:'visible'});
+ const profileRequest=new Promise(resolve=>{profileStarted=resolve;});
+ let releaseProfile;
+ heldProfile=new Promise(resolve=>{releaseProfile=resolve;});
+ const callsBeforeNavigation=stageCalls;
+ await page.click('#staging-load');
+ await profileRequest;
+ await page.evaluate(()=>location.hash='#/dashboard');
+ await page.locator('#staging-session').waitFor({state:'detached'});
+ releaseProfile();
+ await page.evaluate(()=>location.hash='#preview');
+ await page.locator('#staging-session').waitFor();
+ assert.equal(await page.locator('#staging-data-panel').isVisible(),false);
+ assert.equal(await page.locator('#staging-profiles tr').count(),0);
+ assert.equal(stageCalls,callsBeforeNavigation+1);
+ console.log('AUREKA_STAGING_SCOPE=late response ignored after leaving the laboratory');
  await page.setViewportSize({width:390,height:844});
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
  assert.equal(await page.locator('#workspace-nav').isVisible(),false);
@@ -369,6 +463,68 @@ try {
  await page.locator('#workspace-route[data-workspace-section="los"] #patient-ready').waitFor();
  assert.equal(await page.locator('#patient-los').innerText(),'3.4 hari');
  console.log('AUREKA_PATIENT_AGGREGATE=ICD and LOS routes, zero episodes, missing LOS, denied and wrong scope');
+
+ await page.goto('http://127.0.0.1:8765/#/analitik-rumah-sakit');
+ const studio=page.locator('#aggregate-report-studio');
+ await studio.waitFor();
+ assert.equal(await studio.getByRole('link',{name:'Unduh CSV'}).count(),0);
+ await studio.getByRole('button',{name:'Tinjau draf contoh'}).click();
+ for(const [label,extension] of [['Unduh CSV','csv'],['Unduh HTML','html']]){
+   const link=studio.getByRole('link',{name:label});
+   assert.equal(await link.getAttribute('download'),'aureka-draf-sintetis.'+extension);
+   assert.match(await link.getAttribute('href'),new RegExp('^data:text/'+extension));
+ }
+ await studio.getByRole('button',{name:'Siapkan cetak PDF'}).click();
+ assert.equal(await studio.locator('.aureka-print-draft').getAttribute('data-print-active'),'yes');
+ await studio.getByRole('checkbox',{name:'Rincian per unit'}).uncheck();
+ assert.equal(await studio.getByRole('link',{name:'Unduh CSV'}).count(),0);
+ assert.equal(await studio.locator('.aureka-print-draft').getAttribute('data-print-active'),'no');
+
+ for(const [section,title] of [['training','Tata letak in-house training'],['student-orientation','Tata letak orientasi mahasiswa']]){
+   await page.goto('http://127.0.0.1:8765/#/sumber-daya-manusia/'+section);
+   const editor=page.locator('#certificate-layout-preview');
+   await editor.getByRole('heading',{name:title}).waitFor();
+   await editor.getByRole('combobox',{name:'Elemen'}).selectOption('10');
+   const x=editor.locator('input[type=range]').first();
+   const initial=section==='training'?'25':'22';
+   assert.equal(await x.inputValue(),initial);
+   await x.press('End');
+   assert.equal(await x.inputValue(),'98');
+   await editor.getByRole('button',{name:'Reset tata letak'}).click();
+   assert.equal(await x.inputValue(),initial);
+ }
+ console.log('AUREKA_DOCUMENT_PREVIEW=review invalidation, local exports, print state and both certificate layouts');
+ let mascotRequests=0;
+ let mascotUnavailable=false;
+ await page.route('**/models/nara-mascot.glb',route=>{
+   mascotRequests++;
+   return mascotUnavailable?route.fulfill({status:404}):route.continue();
+ });
+ await page.goto(localUrl+'#/nara');
+ const mascot=page.locator('.nara-mascot-card');
+ await mascot.waitFor();
+ assert.equal(mascotRequests,0);
+ await mascot.getByRole('button',{name:'Buka maskot 3D'}).click();
+ const model=mascot.locator('.nara-mascot-render');
+ await model.waitFor();
+ await model.evaluate(image=>image.decode());
+ assert.equal(mascotRequests,1);
+ mascotUnavailable=true;
+ await page.reload();
+ await mascot.getByRole('button',{name:'Buka maskot 3D'}).click();
+ await mascot.getByRole('status').filter({hasText:'Model tidak tersedia; fallback digunakan.'}).waitFor();
+ assert.ok(await mascot.getByRole('img',{name:'Avatar fallback NARA'}).isVisible());
+ assert.equal(mascotRequests,2);
+ console.log('AUREKA_NARA_MASCOT=lazy local load and unavailable-model fallback');
+ for(const width of [320,390,768,1024,1280]){
+   await page.setViewportSize({width,height:844});
+   await page.goto(localUrl+'#/dashboard');
+   await page.locator('#actionable-dashboard').waitFor();
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,`dashboard ${width}px`);
+   await page.goto(localUrl+'#/peningkatan-kinerja-klinis/clinical-pathway');
+   await page.locator('#cp-diagnosis-list').waitFor();
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,`clinical pathway ${width}px`);
+ }
  assert.deepEqual(errors,[]);
  console.log('AUREKA_BROWSER_PREVIEW=7 calculators, 9 theme/mode selections, invalid input, reset, mobile width');
 }finally{await browser.close();}

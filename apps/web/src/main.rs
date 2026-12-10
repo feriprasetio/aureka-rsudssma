@@ -6,8 +6,14 @@ mod actionable_dashboard;
 #[cfg(any(test, target_arch = "wasm32"))]
 mod risk_workspace;
 
+#[cfg(target_arch = "wasm32")]
+mod safety_workspace;
+
 #[cfg(any(test, target_arch = "wasm32"))]
 mod patient_aggregate;
+
+#[cfg(target_arch = "wasm32")]
+mod patient_patterns;
 
 #[cfg(target_arch = "wasm32")]
 mod public_preview;
@@ -19,7 +25,28 @@ mod quality_preview;
 mod workspace_forms;
 
 #[cfg(target_arch = "wasm32")]
+mod workbook_workspace;
+
+#[cfg(target_arch = "wasm32")]
+mod document_preview;
+
+#[cfg(target_arch = "wasm32")]
 mod governance_preview;
+
+#[cfg(target_arch = "wasm32")]
+mod secretariat_workspace;
+
+#[cfg(target_arch = "wasm32")]
+mod account_workspace;
+
+#[cfg(target_arch = "wasm32")]
+mod program_workspace;
+
+#[cfg(target_arch = "wasm32")]
+mod workforce_workspace;
+
+#[cfg(target_arch = "wasm32")]
+mod legal_workspace;
 
 #[cfg(target_arch = "wasm32")]
 mod staging_session;
@@ -28,10 +55,40 @@ mod staging_session;
 mod workspace_navigation;
 
 #[cfg(target_arch = "wasm32")]
+mod workspace_tools;
+
+#[cfg(target_arch = "wasm32")]
 mod clinical_workspace;
 
 #[cfg(target_arch = "wasm32")]
+mod clinical_audit_workspace;
+
+#[cfg(target_arch = "wasm32")]
+mod realcost_workspace;
+
+#[cfg(target_arch = "wasm32")]
+mod extended_quality_workspace;
+
+#[cfg(target_arch = "wasm32")]
 mod quality_aggregate;
+
+#[cfg(target_arch = "wasm32")]
+mod appearance_settings;
+
+#[cfg(target_arch = "wasm32")]
+mod spatial_settings;
+
+#[cfg(target_arch = "wasm32")]
+mod insights_workspace;
+
+#[cfg(target_arch = "wasm32")]
+mod nara_workspace;
+
+#[cfg(target_arch = "wasm32")]
+mod nara_mascot;
+
+#[cfg(target_arch = "wasm32")]
+mod quality_review_workspace;
 
 #[cfg(target_arch = "wasm32")]
 mod preview {
@@ -107,6 +164,7 @@ mod preview {
     pub fn App() -> impl IntoView {
         let route_hash = RwSignal::new(browser_hash());
         let route = move || current_workspace(&route_hash.get());
+        let verification_route = move || route_hash.get().starts_with("#v/");
         let active_workspace = move || route().filter(|value| value.module != Module::Home);
         let show_dashboard = move || route().is_some_and(|value| value.module == Module::Home);
         let mobile_menu_open = RwSignal::new(false);
@@ -115,9 +173,32 @@ mod preview {
             route_hash.set(browser_hash());
         });
         on_cleanup(move || listener.remove());
+        let appearance = RwSignal::new(crate::appearance_settings::load());
+        let spatial = RwSignal::new(crate::spatial_settings::load());
         let theme = RwSignal::new(saved_theme());
         let mode = RwSignal::new(saved_mode());
+        Effect::new(move |_| {
+            let theme = theme.get();
+            let mode = mode.get();
+            if let Some(root) = window().document().and_then(|doc| doc.document_element()) {
+                let _ = root.set_attribute("data-theme", &theme);
+                let _ = root.set_attribute("data-mode", &mode);
+            }
+        });
         let storage_listener = window_event_listener(leptos::ev::storage, move |event| {
+            if event.storage_area() == storage()
+                && matches!(
+                    event.key().as_deref(),
+                    None | Some(crate::spatial_settings::KEY)
+                )
+            {
+                spatial.set(crate::spatial_settings::load());
+            }
+            if event.storage_area() == storage()
+                && matches!(event.key().as_deref(), None | Some("aureka:appearance:v2"))
+            {
+                appearance.set(crate::appearance_settings::load());
+            }
             if event.storage_area() == storage()
                 && matches!(
                     event.key().as_deref(),
@@ -134,11 +215,33 @@ mod preview {
         let input = RwSignal::new(sample("sum"));
         let result = RwSignal::new(String::new());
         let error = RwSignal::new(false);
+        let main_content = NodeRef::<leptos::html::Main>::new();
         view! {
-            <div class="shell" data-theme=move || theme.get() data-mode=move || mode.get()>
+            <div class="shell" data-theme=move || theme.get() data-mode=move || mode.get()
+                data-aureka-text-size=move || crate::appearance_settings::selected(&appearance.get(), "textSize")
+                data-aureka-density=move || crate::appearance_settings::selected(&appearance.get(), "density")
+                data-aureka-table-density=move || crate::appearance_settings::selected(&appearance.get(), "tableDensity")
+                data-aureka-reading-width=move || crate::appearance_settings::selected(&appearance.get(), "readingWidth")
+                data-motion=move || crate::appearance_settings::selected(&appearance.get(), "motion")
+                data-aureka-surface=move || crate::appearance_settings::selected(&appearance.get(), "surface")
+                data-aureka-material=move || crate::appearance_settings::selected(&appearance.get(), "material")
+                data-aureka-contrast=move || crate::appearance_settings::selected(&appearance.get(), "contrast")
+                data-aureka-dividers=move || crate::appearance_settings::selected(&appearance.get(), "dividers")
+                data-aureka-header=move || crate::appearance_settings::selected(&appearance.get(), "header")
+                data-spatial-position=move || spatial.get().position
+                data-spatial-mode=move || spatial.get().mode
+                data-spatial-dock=move || spatial.get().dock.to_string()>
+                <a class="skip-link" href="#main-content" on:click=move |event| {
+                    event.prevent_default();
+                    if let Some(main) = main_content.get_untracked() {
+                        let _ = main.focus();
+                    }
+                }>"Lewati ke konten utama"</a>
                 <header class="topbar">
                     <div class="brand"><span class="brandmark" aria-hidden="true">"A"</span><div><strong>"AUREKA"</strong><small>"Hospital Quality Intelligence"</small></div></div>
                     <div class="preferences">
+                        <button type="button" class="secondary" on:click=move |_|crate::spatial_settings::cycle(spatial)>"Mode navigasi"</button>
+                        <a class="appearance-link" href="#/pengaturan/appearance">"Tampilan"</a>
                         <label>"Tema"
                             <select id="theme" prop:value=move || theme.get() on:change=move |ev| {
                                 let value = event_target_value(&ev);
@@ -190,10 +293,10 @@ mod preview {
                             class:mobile-menu-open=move || mobile_menu_open.get()>
                             <p class="eyebrow">"MODUL AUREKA"</p>
                             {Module::ALL.into_iter().map(|module| view! {
-                                <a class="workspace-link" href=workspace_href(module)
+                                <a class="workspace-link" href=workspace_href(module) title=module.label() aria-label=module.label()
                                     aria-current=move || (route().map(|value| value.module).unwrap_or(Module::Home) == module)
                                         .then_some("page")>
-                                    {module.label()}
+                                    <span class="module-symbol" aria-hidden="true">{crate::spatial_settings::symbol(module)}</span><span class="module-label">{module.label()}</span>
                                 </a>
                             }).collect_view()}
                             <p class="eyebrow">"LABORATORIUM SINTETIS"</p>
@@ -203,13 +306,16 @@ mod preview {
                             <a class="active-link" href="#incident-form">"Grading insiden (simulasi)"</a>
                             <a class="active-link" href="#spm-form">"SPM (simulasi)"</a>
                             <a class="active-link" href="#import-form">"Import Excel (simulasi)"</a>
+                            <a class="active-link" href="#workbook-inspector">"Inspeksi XLSX lokal"</a>
                             <a class="active-link" href="#governance-preview">"Tata kelola (simulasi)"</a>
                             <a class="active-link" href="#oppe-preview">"OPPE (simulasi)"</a>
                             <a class="active-link" href="#staging-session">"Sesi dan data staging"</a>
                             <a class="active-link" href="#public-preview">"Portal publik (simulasi)"</a>
                         </nav>
                     </aside>
-                    <main id="main-content" class="main" tabindex="-1">
+                    <main id="main-content" class="main" tabindex="-1" node_ref=main_content>
+                        {move || (!verification_route()).then(|| view! { <crate::workspace_tools::WorkspaceTools/> })}
+                        {move || verification_route().then(|| view! { <crate::legal_workspace::DocumentVerification/> })}
                         {move || show_dashboard().then(|| view! { <ActionableDashboard/> })}
                         {move || active_workspace().map(|destination| {
                             let related = related_preview(&destination);
@@ -242,6 +348,40 @@ mod preview {
                                     <p class="notice" role="status">
                                         "Rute dikenali. Alur kerja produksi untuk bagian ini belum tersedia."
                                     </p>
+                                    {(destination.module == Module::Settings && destination.section == "appearance")
+                                        .then(|| view! { <crate::appearance_settings::AppearanceSettings prefs=appearance spatial=spatial/> })}
+                                    {(destination.module == Module::Secretariat)
+                                        .then(|| view! { <crate::secretariat_workspace::SecretariatWorkspace invitations=destination.section == "invitations"/> })}
+                                    {(destination.module == Module::Insights).then(|| view! { <crate::insights_workspace::InsightsWorkspace/> })}
+                                    {(destination.module == Module::Nara).then(|| view! { <crate::nara_workspace::NaraWorkspace/> })}
+                                    {(destination.module == Module::Settings && !matches!(destination.section.as_str(), "appearance" | "legal"))
+                                        .then(|| view! { <crate::account_workspace::AccountWorkspace section=destination.section.clone()/> })}
+                                    {(destination.module == Module::Clinical && destination.section == "realcost")
+                                        .then(|| view! { <crate::realcost_workspace::RealcostWorkspace/> })}
+                                    {(destination.module == Module::Clinical && matches!(destination.section.as_str(), "audit-clinical" | "audit-death" | "result-clinical-death"))
+                                        .then(|| view! { <crate::clinical_audit_workspace::ClinicalAuditWorkspace section=destination.section.clone()/> })}
+                                    {(destination.module == Module::Safety && matches!(destination.section.as_str(), "overview" | "investigation" | "fmea-reactive" | "survey" | "responses"))
+                                        .then(|| view! { <crate::safety_workspace::SafetyWorkspace section=destination.section.clone()/> })}
+                                    {(destination.module == Module::Risk && matches!(destination.section.as_str(), "fmea" | "fmea-overview"))
+                                        .then(|| view! { <crate::safety_workspace::FmeaWorkspace reactive=false/> })}
+                                    {(destination.module == Module::Analytics)
+                                        .then(|| view! { <crate::program_workspace::ProgramWorkspace section=destination.section.clone()/> })}
+                                    {(destination.module == Module::Staff && matches!(destination.section.as_str(), "" | "directory" | "team" | "training" | "student-orientation" | "fppe"))
+                                        .then(|| view! { <crate::workforce_workspace::WorkforceWorkspace section=destination.section.clone()/> })}
+                                    {(destination.module == Module::Patients && matches!(destination.section.as_str(), "directory" | "patterns" | "readmisi" | "visite" | "pemulangan" | "case-mix"))
+                                        .then(|| view! { <crate::patient_patterns::PatientPatterns section=destination.section.clone()/> })}
+                                    {(destination.module == Module::Settings && destination.section == "legal")
+                                        .then(|| view! { <crate::legal_workspace::LegalWorkspace/> })}
+                                    {(destination.module == Module::Quality && matches!(destination.section.as_str(), "profile-indicators" | "quality-reconciliation" | "audit-indicators"))
+                                        .then(|| view! { <crate::quality_review_workspace::QualityReview section=destination.section.clone()/> })}
+                                    {(destination.module == Module::Risk && matches!(destination.section.as_str(), "mitigation" | "connections" | "profile" | "evaluation"))
+                                        .then(|| view! { <crate::quality_review_workspace::RiskEffectiveness/> })}
+                                    {(destination.module == Module::Quality && destination.section == "pic-performance").then(|| view! { <crate::extended_quality_workspace::PicReporting/> })}
+                                    {(destination.module == Module::Quality && destination.section == "sop").then(|| view! { <crate::extended_quality_workspace::SpoWorkspace/> })}
+                                    {(destination.module == Module::Clinical && matches!(destination.section.as_str(), "pathway-analysis" | "pathway-manual")).then(|| view! { <crate::extended_quality_workspace::PathwayReview manual=destination.section=="pathway-manual"/> })}
+                                    {(destination.module == Module::Quality && destination.section == "result-category").then(|| view! { <crate::extended_quality_workspace::CategoryResults/> })}
+                                    {(destination.module == Module::Insights).then(|| view! { <crate::document_preview::ReportStudio/> })}
+                                    {(destination.module == Module::Staff && matches!(destination.section.as_str(),"training"|"student-orientation")).then(|| view! { <crate::document_preview::CertificateLayoutEditor orientation=destination.section=="student-orientation"/> })}
                                     {show_quality.then(|| view! { <QualityAggregate/> })}
                                     {(destination.module == Module::Patients && matches!(destination.section.as_str(), "icd" | "los"))
                                         .then(|| view! { <PatientAggregate/> })}
@@ -265,7 +405,7 @@ mod preview {
                                 </section>
                             }
                         })}
-                        <div id="preview" class="preview-content" hidden=move || active_workspace().is_some() || show_dashboard()>
+                        <div id="preview" class="preview-content" hidden=move || active_workspace().is_some() || show_dashboard() || verification_route()>
                         <p class="eyebrow">"WORKSPACE / PENGEMBANGAN"</p>
                         <h1>"Laboratorium kalkulasi Rust"</h1>
                         <p class="intro">"RSUD Sultan Syarif Mohamad Alkadrie Pontianak"</p>
@@ -340,12 +480,15 @@ mod preview {
                         {move || (!active_workspace().is_some_and(|d| d.module == Module::Quality && d.section == "spm"))
                             .then(|| view! { <crate::workspace_forms::SpmForm/> })}
                         <crate::workspace_forms::ImportForm/>
+                        <crate::workbook_workspace::WorkbookWorkspace/>
                         {move || (!active_workspace().is_some_and(|d| d.module == Module::Analytics && d.section == "recommendations"))
                             .then(|| view! { <crate::governance_preview::GovernancePreview/> })}
                         {move || (!active_workspace().is_some_and(|d| d.module == Module::Staff && d.section == "oppe-fppe"))
                             .then(|| view! { <crate::governance_preview::OppePreview/> })}
-                        <crate::staging_session::StagingSession/>
+                        {move || (active_workspace().is_none() && !show_dashboard() && !verification_route())
+                            .then(|| view! { <crate::staging_session::StagingSession/> })}
                         <crate::public_preview::PublicPreview/>
+                        <crate::legal_workspace::PublicationDesk/>
                         </div>
                         <footer>"AUREKA · Pengembangan migrasi Rust · Belum siap produksi"</footer>
                     </main>

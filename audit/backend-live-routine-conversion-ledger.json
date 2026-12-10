@@ -1,0 +1,3489 @@
+{
+  "source_catalog_observed": "2026-12-10",
+  "scope": "Application schemas only; extension-owned routines excluded; live catalog distinct from pinned repository baseline. No application rows read.",
+  "method": "Candidate links identified from this migration branch; not a verified parity assessment. Other existing Rust implementations may exist for unreconciled routines. Overloads are inventoried individually.",
+  "total_routines": 359,
+  "identified_candidate_routine_links": 138,
+  "unreconciled_routine_entries": 221,
+  "active_edge_functions": 11,
+  "release_allowed": false,
+  "routines": [
+    {
+      "schema": "aureka_governance",
+      "name": "action_evaluation_contract",
+      "args": "p_result text, p_decision text, p_note text, p_has_evidence boolean, p_has_output boolean, p_cycle_complete boolean",
+      "returns": "boolean",
+      "volatility": "i",
+      "security_definer": false,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "crates/engine/src/catalog_rules.rs"
+    },
+    {
+      "schema": "aureka_governance",
+      "name": "audit_log_immutable",
+      "args": "",
+      "returns": "trigger",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "db/neon/governance_audit_immutable_candidate.sql"
+    },
+    {
+      "schema": "aureka_governance",
+      "name": "hash_version",
+      "args": "p_summary text, p_content text, p_file_url text, p_version integer",
+      "returns": "text",
+      "volatility": "i",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_governance",
+      "name": "improvement_source_catalog",
+      "args": "p_kind text",
+      "returns": "TABLE(source_id uuid, label text, source_status text, room_id bigint, source_date date)",
+      "volatility": "s",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger",
+      "notes": "Specific-source lookup for all 13 kinds implemented in governance_rpc.rs; full catalog enumeration not ported. Excluded from linked count."
+    },
+    {
+      "schema": "aureka_governance",
+      "name": "indicator_proposal_event_immutable",
+      "args": "",
+      "returns": "trigger",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "db/neon/governance_proposal_dependencies_candidate.sql"
+    },
+    {
+      "schema": "aureka_governance",
+      "name": "log_indicator_proposal_event",
+      "args": "p_id uuid, p_event text, p_note text, p_detail jsonb",
+      "returns": "void",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/governance_proposals.rs"
+    },
+    {
+      "schema": "aureka_governance",
+      "name": "me",
+      "args": "",
+      "returns": "TABLE(user_id uuid, full_name text, role_code text, room_id bigint)",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/governance_rpc.rs"
+    },
+    {
+      "schema": "aureka_governance",
+      "name": "write_audit",
+      "args": "p_action text, p_object_type text, p_object_id text, p_detail jsonb",
+      "returns": "void",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/governance_rpc.rs"
+    },
+    {
+      "schema": "aureka_patient_safety",
+      "name": "can_export_survey",
+      "args": "",
+      "returns": "boolean",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/patient_safety.rs"
+    },
+    {
+      "schema": "aureka_patient_safety",
+      "name": "can_manage_workflow",
+      "args": "",
+      "returns": "boolean",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/patient_safety.rs"
+    },
+    {
+      "schema": "aureka_patient_safety",
+      "name": "guard_named_culture_response",
+      "args": "",
+      "returns": "trigger",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/patient_safety.rs",
+      "notes": "Rust actor/room and anonymous input checks plus db/neon/patient_safety_anonymity_candidate.sql for database identity/append-only enforcement; RLS/grants pending."
+    },
+    {
+      "schema": "aureka_patient_safety",
+      "name": "touch_and_audit",
+      "args": "",
+      "returns": "trigger",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/patient_safety.rs",
+      "notes": "Explicit helper invoked in direct incident/investigation candidate writes; all other writers must be reconciled."
+    },
+    {
+      "schema": "aureka_private",
+      "name": "project_episode_diagnosis",
+      "args": "p_core jsonb, p_subject jsonb",
+      "returns": "TABLE(dob date, diagnosis_documents text[])",
+      "volatility": "i",
+      "security_definer": false,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "crates/engine/src/catalog_rules.rs"
+    },
+    {
+      "schema": "aureka_private",
+      "name": "project_episode_metrics",
+      "args": "p_core jsonb",
+      "returns": "TABLE(mrn_normalized text, is_inpatient boolean, discharge_present boolean, los_days numeric)",
+      "volatility": "s",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_private",
+      "name": "quality_import_summary_role",
+      "args": "p_owner uuid, p_room bigint",
+      "returns": "text",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_private",
+      "name": "restore_quality_domain_backup",
+      "args": "p_backup_id uuid, p_confirmation text",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_private",
+      "name": "run_quality_domain_reset",
+      "args": "p_confirmation text",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_private",
+      "name": "run_quality_import_summary_jobs",
+      "args": "",
+      "returns": "integer",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_private",
+      "name": "sync_episode_diagnosis_read_projection",
+      "args": "",
+      "returns": "trigger",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_private",
+      "name": "verify_quality_domain_restore",
+      "args": "p_backup_id uuid",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "archive_quality_logbook",
+      "args": "p_record_id uuid",
+      "returns": "boolean",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository.rs"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "assert_active_workbook_indicator_response",
+      "args": "p_indicator_id uuid, p_response jsonb",
+      "returns": "void",
+      "volatility": "s",
+      "security_definer": false,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "crates/engine/src/workbook.rs"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "audit_row_change",
+      "args": "",
+      "returns": "trigger",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "aureka_quality_month_review_status",
+      "args": "p_room_id bigint, p_year integer, p_month integer",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "aureka_validator_review_quality_month",
+      "args": "p_room_id bigint, p_year integer, p_month integer",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "autofill_missing_indicator_profiles",
+      "args": "p_room_id bigint, p_profile_year integer, p_profiles jsonb",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "backfill_icu_logbook_bhp_linen_batch",
+      "args": "p_rows jsonb",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "cached_clinical_diagnoses",
+      "args": "p_text text",
+      "returns": "TABLE(term text, review_required boolean)",
+      "volatility": "s",
+      "security_definer": false,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/clinical_audit.rs"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "cancel_import_summary_job",
+      "args": "p_job_id uuid",
+      "returns": "boolean",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "cancel_quality_import_batch",
+      "args": "p_batch_id uuid",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository.rs"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "canonical_encounter_cohort",
+      "args": "p_rows jsonb, p_year integer, p_as_of date",
+      "returns": "jsonb",
+      "volatility": "i",
+      "security_definer": false,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "crates/engine/src/encounter_cohort.rs"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "capture_spo_action_reference",
+      "args": "",
+      "returns": "trigger",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "clear_system_warning_actor",
+      "args": "",
+      "returns": "trigger",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "clinical_event_time_valid",
+      "args": "p_start timestamp without time zone, p_end timestamp without time zone, p_admit date, p_discharge date, p_now timestamp without time zone",
+      "returns": "boolean",
+      "volatility": "i",
+      "security_definer": false,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "crates/engine/src/encounter_cohort.rs"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "clinical_pathway_candidate_match",
+      "args": "p_template_code text, p_template_name text, p_icd10 text, p_diagnosis text",
+      "returns": "text",
+      "volatility": "i",
+      "security_definer": false,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "crates/engine/src/clinical_diagnoses.rs"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "clinical_pathway_procedure_match",
+      "args": "p_template_code text, p_procedure text, p_cancelled text",
+      "returns": "boolean",
+      "volatility": "i",
+      "security_definer": false,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "crates/engine/src/catalog_rules.rs"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "commit_quality_import_batch",
+      "args": "p_batch_id uuid",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/import_batch.rs"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "create_quality_import_batch",
+      "args": "p_room_id bigint, p_profile_year integer, p_importer_key text, p_file_name text, p_file_sha256 text, p_import_mode text, p_data_mode text, p_profiles jsonb, p_expected_rows integer",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository.rs"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "delete_unused_indicator_profile",
+      "args": "p_profile_id uuid",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "encounter_reference_hash",
+      "args": "p_reference text",
+      "returns": "bytea",
+      "volatility": "i",
+      "security_definer": false,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/canonical_encounter.rs",
+      "notes": "Requires invoker-security views in db/neon/encounter_query_dependencies_candidate.sql, runtime session-bound RLS, and reconciliation of other writers."
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "encounter_review_allowed",
+      "args": "",
+      "returns": "boolean",
+      "volatility": "s",
+      "security_definer": false,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/canonical_encounter.rs",
+      "notes": "Requires invoker-security views in db/neon/encounter_query_dependencies_candidate.sql, runtime session-bound RLS, and reconciliation of other writers."
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "enqueue_import_summary_job",
+      "args": "p_room_id bigint, p_year integer, p_request_id uuid",
+      "returns": "uuid",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "ensure_spm_profile",
+      "args": "p_year integer",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "expand_clinical_diagnoses",
+      "args": "p_text text",
+      "returns": "TABLE(term text, review_required boolean)",
+      "volatility": "s",
+      "security_definer": false,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "crates/engine/src/clinical_diagnoses.rs",
+      "notes": "Pure dictionary expansion and scoped metadata lookup in clinical_audit.rs."
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "guard_oppe_assessment_transition",
+      "args": "",
+      "returns": "trigger",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "crates/engine/src/catalog_workflow.rs"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "guard_oppe_fppe_evaluation_transition",
+      "args": "",
+      "returns": "trigger",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "crates/engine/src/catalog_workflow.rs"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "guard_realcost_patient_room_link",
+      "args": "",
+      "returns": "trigger",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "guard_source_reconciliation_decision",
+      "args": "",
+      "returns": "trigger",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/reconciliation.rs"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "guard_staff_directory_status",
+      "args": "",
+      "returns": "trigger",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "crates/engine/src/catalog_workflow.rs"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "guard_staff_identity_keys",
+      "args": "",
+      "returns": "trigger",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "crates/engine/src/catalog_workflow.rs"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "guard_standard_operating_procedure",
+      "args": "",
+      "returns": "trigger",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "historical_dpjp_for_scope",
+      "args": "p_year integer, p_room bigint",
+      "returns": "TABLE(record_id uuid, staff_id uuid)",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "history_iso_day",
+      "args": "v text",
+      "returns": "date",
+      "volatility": "i",
+      "security_definer": false,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "crates/engine/src/encounter_trace.rs"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "history_staff_key",
+      "args": "v text",
+      "returns": "text",
+      "volatility": "i",
+      "security_definer": false,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "crates/engine/src/encounter_trace.rs"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "import_ambulance_logbook_batch",
+      "args": "p_rows jsonb",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "import_gizi_logbook_batch",
+      "args": "p_rows jsonb",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "import_ibs_logbook_batch",
+      "args": "p_rows jsonb",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "import_icu_logbook_batch",
+      "args": "p_rows jsonb",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "import_igd_consultation_audit_batch",
+      "args": "p_rows jsonb",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "import_igd_logbook_batch",
+      "args": "p_rows jsonb",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "import_isolasi_inpatient_logbook_batch",
+      "args": "p_rows jsonb",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "import_it_logbook_batch",
+      "args": "p_rows jsonb",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "import_laboratorium_logbook_batch",
+      "args": "p_rows jsonb",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "import_nicu_logbook_batch",
+      "args": "p_rows jsonb",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "import_nifas_logbook_batch",
+      "args": "p_rows jsonb",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "import_outpatient_logbook_batch",
+      "args": "p_rows jsonb",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "import_pediatric_inpatient_logbook_batch",
+      "args": "p_rows jsonb",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "import_penyakit_dalam_inpatient_logbook_batch",
+      "args": "p_rows jsonb",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "import_perinatology_logbook_batch",
+      "args": "p_rows jsonb",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "import_pharmacy_logbook_batch",
+      "args": "p_rows jsonb",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "import_ponek_logbook_batch",
+      "args": "p_rows jsonb",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "import_quality_logbook_batch",
+      "args": "p_rows jsonb",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "import_quality_profile_chunk",
+      "args": "p_url text",
+      "returns": "integer",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "import_rehab_medik_logbook_batch",
+      "args": "p_rows jsonb",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "import_rekam_medis_logbook_batch",
+      "args": "p_rows jsonb",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "import_saraf_inpatient_logbook_batch",
+      "args": "p_rows jsonb",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "import_staff_directory_atomic",
+      "args": "p_rows jsonb",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "import_surgical_inpatient_logbook_batch",
+      "args": "p_rows jsonb",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "import_timkordik_logbook_batch",
+      "args": "p_rows jsonb",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "indicator_review_allowed",
+      "args": "",
+      "returns": "boolean",
+      "volatility": "s",
+      "security_definer": false,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/indicator_review.rs"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "indicator_review_has_evidence",
+      "args": "p aureka_quality.indicator_profiles",
+      "returns": "boolean",
+      "volatility": "s",
+      "security_definer": false,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/indicator_review.rs"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "indicator_review_snapshot",
+      "args": "p aureka_quality.indicator_profiles",
+      "returns": "jsonb",
+      "volatility": "i",
+      "security_definer": false,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "crates/engine/src/catalog_rules.rs"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "link_quality_record_patient",
+      "args": "",
+      "returns": "trigger",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/patient_index.rs"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "list_assignable_staff",
+      "args": "p_room_id bigint",
+      "returns": "TABLE(id uuid, employee_code text, display_name text, normalized_name text, profession_group text, position_title text, source_unit text, staff_group text, directory_status text, already_locked_here boolean)",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "list_import_summary_jobs",
+      "args": "p_room_id bigint, p_year integer",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "log_oppe_assessment_event",
+      "args": "",
+      "returns": "trigger",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/performance.rs",
+      "notes": "Explicit native repository write/authorization candidate; source trigger behavior across other writers, RLS and runtime integration pending."
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "log_oppe_fppe_evaluation_event",
+      "args": "",
+      "returns": "trigger",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/performance.rs",
+      "notes": "Explicit native repository write/authorization candidate; source trigger behavior across other writers, RLS and runtime integration pending."
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "log_staff_team_assignment_change",
+      "args": "",
+      "returns": "trigger",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/staff_assignment.rs",
+      "notes": "Explicit native repository write/authorization candidate; source trigger behavior across other writers, RLS and runtime integration pending."
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "nara_normalize_diagnosis",
+      "args": "p_label text",
+      "returns": "text",
+      "volatility": "i",
+      "security_definer": false,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "crates/engine/src/catalog_rules.rs"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "normalize_no_rm",
+      "args": "p text",
+      "returns": "text",
+      "volatility": "i",
+      "security_definer": false,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "crates/engine/src/catalog_rules.rs"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "patient_directory_episode_fields",
+      "args": "core jsonb",
+      "returns": "TABLE(no_rm text, nama_pasien text, admission text, discharge text, diagnosis text, dpjp text, los text, rawat_inap boolean)",
+      "volatility": "i",
+      "security_definer": false,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "crates/engine/src/catalog_rules.rs"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "patient_index_on_record",
+      "args": "",
+      "returns": "trigger",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/patient_index.rs"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "patient_index_touch",
+      "args": "p_core jsonb, p_room bigint, p_date date",
+      "returns": "void",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/patient_index.rs"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "patient_index_update_metadata",
+      "args": "p_core jsonb, p_room bigint, p_date date",
+      "returns": "void",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/patient_index.rs"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "patient_readmission_30",
+      "args": "p_room_ids bigint[]",
+      "returns": "TABLE(no_rm text, readmisi_30 integer, readmisi_terakhir date)",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "publish_indicator_profile_batch",
+      "args": "p_profile_year integer, p_room_id bigint, p_profiles jsonb",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "publish_indicator_profile_version",
+      "args": "p_prior_id uuid, p_profile jsonb",
+      "returns": "uuid",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository.rs"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "purge_quality_import_staging_payload",
+      "args": "",
+      "returns": "trigger",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "quality_excel_header_mapping_delete",
+      "args": "p_room_id bigint, p_profile_year integer, p_importer_key text, p_target_type text, p_target_key text, p_decision_note text",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "quality_excel_header_mapping_list",
+      "args": "p_room_id bigint, p_profile_year integer, p_importer_key text",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "quality_excel_header_mapping_upsert_bulk",
+      "args": "p_room_id bigint, p_profile_year integer, p_importer_key text, p_rules jsonb, p_decision_note text",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "quality_excel_indicator_profile_update",
+      "args": "p_profile_id uuid, p_patch jsonb, p_decision_note text",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "quality_excel_mapping_ai_context",
+      "args": "p_room_id bigint, p_profile_year integer",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "quality_import_operation_history",
+      "args": "p_room_id bigint, p_year integer",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "quality_reconciliation_accept_verified_warning",
+      "args": "p_room_id bigint, p_profile_year integer, p_warning_hash text, p_warning_text text, p_reason text",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/reconciliation.rs"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "quality_reconciliation_apply_bulk",
+      "args": "p_room_id bigint, p_profile_year integer, p_indicator_id uuid, p_source_label text, p_source_code text, p_target_label text, p_target_code smallint, p_action text, p_reason text",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/reconciliation_bulk.rs"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "quality_reconciliation_classify_source_bulk",
+      "args": "p_room_id bigint, p_profile_year integer, p_indicator_id uuid, p_source_label text, p_source_code text, p_mapping_status text, p_choice text, p_reason text",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/reconciliation_bulk.rs"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "quality_reconciliation_delete_bulk",
+      "args": "p_room_id bigint, p_profile_year integer, p_indicator_id uuid, p_source_label text, p_source_code text, p_mapping_status text, p_expected_count integer, p_reason text",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/reconciliation_bulk.rs"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "quality_reconciliation_list",
+      "args": "p_profile_year integer, p_room_id bigint",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "quality_reconciliation_list_v2",
+      "args": "p_profile_year integer, p_room_id bigint",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "quality_reconciliation_normalize_label",
+      "args": "p_value text",
+      "returns": "text",
+      "volatility": "i",
+      "security_definer": false,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "crates/engine/src/catalog_rules.rs"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "quality_reconciliation_review_warning",
+      "args": "p_room_id bigint, p_profile_year integer, p_warning_hash text, p_warning_text text, p_action text, p_reason text",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/reconciliation.rs"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "realcost_canonical_candidate_state",
+      "args": "p_identity_complete boolean, p_batch_keys bigint, p_patient_matches bigint, p_encounter_matches bigint",
+      "returns": "text",
+      "volatility": "i",
+      "security_definer": false,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "crates/engine/src/catalog_rules.rs"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "recalculate_clinical_pathway_audit",
+      "args": "",
+      "returns": "trigger",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "crates/engine/src/clinical_pathway_audit.rs",
+      "notes": "Pure scoring in engine, immutable snapshot and actor/timestamp handling in clinical_audit.rs; other writers must be reconciled."
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "recalculate_realcost_case_totals",
+      "args": "",
+      "returns": "trigger",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "replace_indicator_profile_set",
+      "args": "p_profile_year integer, p_scope_room_id bigint, p_profiles jsonb",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/import_batch/profile_set.rs"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "save_quality_logbook",
+      "args": "p_record_id uuid, p_payload jsonb, p_responses jsonb, p_attributions jsonb",
+      "returns": "uuid",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository.rs"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "split_clinical_diagnoses",
+      "args": "p_text text",
+      "returns": "TABLE(term text, review_required boolean)",
+      "volatility": "i",
+      "security_definer": false,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "crates/engine/src/clinical_diagnoses.rs"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "spm_audit_capture",
+      "args": "",
+      "returns": "trigger",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "spm_project_response",
+      "args": "v jsonb",
+      "returns": "jsonb",
+      "volatility": "i",
+      "security_definer": false,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "crates/engine/src/workbook.rs"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "spm_quality_source_summary",
+      "args": "p_year integer",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "spm_shared_manifest",
+      "args": "p_year integer",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "spm_shared_policy",
+      "args": "p_year integer, p_actor uuid",
+      "returns": "boolean",
+      "volatility": "s",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "spm_shared_profiles",
+      "args": "p_year integer",
+      "returns": "SETOF aureka_quality.indicator_profiles",
+      "volatility": "s",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "spm_shared_records",
+      "args": "p_year integer",
+      "returns": "SETOF aureka_quality.quality_records",
+      "volatility": "s",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "spo_content_snapshot",
+      "args": "s aureka_quality.standard_operating_procedures",
+      "returns": "jsonb",
+      "volatility": "i",
+      "security_definer": false,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "crates/engine/src/catalog_rules.rs"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "staff_entity_has_room_access",
+      "args": "p_entity_type text, p_entity_id uuid, p_room_id bigint",
+      "returns": "boolean",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/staff_assignment.rs",
+      "notes": "Explicit native repository write/authorization candidate; source trigger behavior across other writers, RLS and runtime integration pending."
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "staff_entity_room_id",
+      "args": "p_entity_type text, p_entity_id uuid",
+      "returns": "bigint",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/staff_assignment.rs",
+      "notes": "Explicit native repository write/authorization candidate; source trigger behavior across other writers, RLS and runtime integration pending."
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "stage_quality_import_batch_rows",
+      "args": "p_batch_id uuid, p_rows jsonb",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/import_batch.rs"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "sync_timestamps",
+      "args": "",
+      "returns": "trigger",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "touch_clinical_death_audit",
+      "args": "",
+      "returns": "trigger",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/clinical_audit.rs",
+      "notes": "Explicit updated_by and updated_at in clinical audit write candidate; other writers must be reconciled."
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "touch_oppe_audit_row",
+      "args": "",
+      "returns": "trigger",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/performance.rs",
+      "notes": "Explicit native repository write/authorization candidate; source trigger behavior across other writers, RLS and runtime integration pending."
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "touch_oppe_fppe_evaluation",
+      "args": "",
+      "returns": "trigger",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/performance.rs",
+      "notes": "Explicit native repository write/authorization candidate; source trigger behavior across other writers, RLS and runtime integration pending."
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "touch_staff_directory_updated_at",
+      "args": "",
+      "returns": "trigger",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "touch_staff_entity_attribution_updated_at",
+      "args": "",
+      "returns": "trigger",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/staff_assignment.rs",
+      "notes": "Explicit native repository write/authorization candidate; source trigger behavior across other writers, RLS and runtime integration pending."
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "touch_staff_team_assignment_updated_at",
+      "args": "",
+      "returns": "trigger",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/staff_assignment.rs",
+      "notes": "Explicit native repository write/authorization candidate; source trigger behavior across other writers, RLS and runtime integration pending."
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "unified_import_history",
+      "args": "",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "unified_spm_import",
+      "args": "p_year integer, p_file_sha256 text, p_rows jsonb",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "validate_quality_import_batch",
+      "args": "p_batch_id uuid",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/import_batch.rs"
+    },
+    {
+      "schema": "aureka_quality",
+      "name": "validate_quality_monthly_report",
+      "args": "p_room_id bigint, p_report_year integer, p_report_month integer",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_risk",
+      "name": "calculate_risk_score",
+      "args": "p_likelihood integer, p_impact integer",
+      "returns": "integer",
+      "volatility": "i",
+      "security_definer": false,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "crates/engine/src/catalog_rules.rs"
+    },
+    {
+      "schema": "aureka_risk",
+      "name": "can_edit_risk",
+      "args": "p_risk_id uuid",
+      "returns": "boolean",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "crates/engine/src/risk_workflow.rs"
+    },
+    {
+      "schema": "aureka_risk",
+      "name": "can_manage_all",
+      "args": "",
+      "returns": "boolean",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "crates/engine/src/risk_workflow.rs"
+    },
+    {
+      "schema": "aureka_risk",
+      "name": "current_primary_room_id",
+      "args": "",
+      "returns": "bigint",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository.rs"
+    },
+    {
+      "schema": "aureka_risk",
+      "name": "current_role_code",
+      "args": "",
+      "returns": "text",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository.rs"
+    },
+    {
+      "schema": "aureka_risk",
+      "name": "enforce_very_high_relationship_source",
+      "args": "",
+      "returns": "trigger",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "crates/engine/src/risk_workflow.rs"
+    },
+    {
+      "schema": "aureka_risk",
+      "name": "prevent_downgrade_linked_primary_risk",
+      "args": "",
+      "returns": "trigger",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "crates/engine/src/risk_workflow.rs"
+    },
+    {
+      "schema": "aureka_risk",
+      "name": "recalculate_fmea",
+      "args": "",
+      "returns": "trigger",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "crates/engine/src/risk_workflow.rs"
+    },
+    {
+      "schema": "aureka_risk",
+      "name": "recalculate_risk_register",
+      "args": "",
+      "returns": "trigger",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "crates/engine/src/risk_workflow.rs"
+    },
+    {
+      "schema": "aureka_risk",
+      "name": "risk_level",
+      "args": "p_score integer",
+      "returns": "text",
+      "volatility": "i",
+      "security_definer": false,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "crates/engine/src/catalog_rules.rs"
+    },
+    {
+      "schema": "aureka_risk",
+      "name": "transition_mitigation_plan",
+      "args": "p_plan_id uuid, p_action text, p_note text",
+      "returns": "text",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/risk_workflow.rs"
+    },
+    {
+      "schema": "aureka_risk",
+      "name": "transition_mitigation_plan_internal",
+      "args": "p_plan_id uuid, p_action text, p_note text",
+      "returns": "text",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/risk_workflow.rs"
+    },
+    {
+      "schema": "aureka_system",
+      "name": "attach_legal_signature_asset",
+      "args": "",
+      "returns": "trigger",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_system",
+      "name": "can_access_room_or_global",
+      "args": "p_room_id bigint",
+      "returns": "boolean",
+      "volatility": "s",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_system",
+      "name": "can_approve_documents",
+      "args": "",
+      "returns": "boolean",
+      "volatility": "s",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_system",
+      "name": "can_manage_assets",
+      "args": "",
+      "returns": "boolean",
+      "volatility": "s",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_system",
+      "name": "can_manage_controlled_documents",
+      "args": "",
+      "returns": "boolean",
+      "volatility": "s",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_system",
+      "name": "can_manage_education",
+      "args": "",
+      "returns": "boolean",
+      "volatility": "s",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_system",
+      "name": "can_manage_oppe",
+      "args": "",
+      "returns": "boolean",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/performance.rs",
+      "notes": "Explicit native repository write/authorization candidate; source trigger behavior across other writers, RLS and runtime integration pending."
+    },
+    {
+      "schema": "aureka_system",
+      "name": "can_manage_pmkp_workspace",
+      "args": "",
+      "returns": "boolean",
+      "volatility": "s",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_system",
+      "name": "can_process_spo",
+      "args": "",
+      "returns": "boolean",
+      "volatility": "s",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_system",
+      "name": "can_read_realcost",
+      "args": "",
+      "returns": "boolean",
+      "volatility": "s",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_system",
+      "name": "can_write_realcost",
+      "args": "",
+      "returns": "boolean",
+      "volatility": "s",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_system",
+      "name": "capture_document_signature_event",
+      "args": "",
+      "returns": "trigger",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_system",
+      "name": "claim_document_ingestion_job",
+      "args": "p_document_version_id uuid",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_system",
+      "name": "complete_in_house_training_certificate",
+      "args": "p_certificate_id uuid, p_object_path text, p_file_sha256 text",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_system",
+      "name": "complete_student_orientation_certificate",
+      "args": "p_certificate_id uuid, p_object_path text, p_file_sha256 text",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_system",
+      "name": "confirm_iht_attendance",
+      "args": "p_event_id uuid, p_participant_id uuid",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_system",
+      "name": "current_role_code",
+      "args": "",
+      "returns": "text",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository.rs"
+    },
+    {
+      "schema": "aureka_system",
+      "name": "enforce_publication_source_contract",
+      "args": "",
+      "returns": "trigger",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_system",
+      "name": "enqueue_document_knowledge_ingestion",
+      "args": "",
+      "returns": "trigger",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_system",
+      "name": "fill_username_from_signup",
+      "args": "",
+      "returns": "trigger",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_system",
+      "name": "freeze_browser_certificate_snapshot",
+      "args": "p_certificate_id uuid, p_snapshot jsonb",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_system",
+      "name": "guard_append_only_signature",
+      "args": "",
+      "returns": "trigger",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_system",
+      "name": "guard_user_profile_security_fields",
+      "args": "",
+      "returns": "trigger",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_system",
+      "name": "handle_new_user",
+      "args": "",
+      "returns": "trigger",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_system",
+      "name": "has_quality_room_access",
+      "args": "p_room_id bigint",
+      "returns": "boolean",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository.rs"
+    },
+    {
+      "schema": "aureka_system",
+      "name": "inm_source_fingerprint",
+      "args": "p_year integer",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_system",
+      "name": "is_superadmin",
+      "args": "",
+      "returns": "boolean",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/native_auth.rs"
+    },
+    {
+      "schema": "aureka_system",
+      "name": "meeting_attendance_digest",
+      "args": "a aureka_system.pmkp_meeting_attendance",
+      "returns": "text",
+      "volatility": "i",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_system",
+      "name": "minutes_access",
+      "args": "p_meeting_id uuid",
+      "returns": "boolean",
+      "volatility": "s",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_system",
+      "name": "minutes_decisions_valid",
+      "args": "p_decisions jsonb",
+      "returns": "boolean",
+      "volatility": "i",
+      "security_definer": false,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "crates/engine/src/catalog_rules.rs"
+    },
+    {
+      "schema": "aureka_system",
+      "name": "normalize_username",
+      "args": "p text",
+      "returns": "text",
+      "volatility": "i",
+      "security_definer": false,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "crates/engine/src/catalog_rules.rs"
+    },
+    {
+      "schema": "aureka_system",
+      "name": "password_rotation_complete",
+      "args": "",
+      "returns": "boolean",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/native_auth.rs"
+    },
+    {
+      "schema": "aureka_system",
+      "name": "publication_safe_partition",
+      "args": "p_rows jsonb",
+      "returns": "jsonb",
+      "volatility": "i",
+      "security_definer": false,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "crates/engine/src/catalog_rules.rs"
+    },
+    {
+      "schema": "aureka_system",
+      "name": "quality_read_room_ids",
+      "args": "",
+      "returns": "bigint[]",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/native_auth.rs"
+    },
+    {
+      "schema": "aureka_system",
+      "name": "require_inm_server_attestation",
+      "args": "",
+      "returns": "trigger",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_system",
+      "name": "reserve_in_house_training_certificate",
+      "args": "p_event_id uuid, p_participant_id uuid",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_system",
+      "name": "reserve_student_orientation_certificate",
+      "args": "p_event_id uuid, p_participant_id uuid",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_system",
+      "name": "search_knowledge_hybrid",
+      "args": "p_query text, p_embedding vector, p_room_id bigint, p_limit integer",
+      "returns": "TABLE(chunk_id uuid, document_id uuid, document_version_id uuid, document_code text, document_title text, chunk_no integer, content text, source_version integer, score numeric)",
+      "volatility": "s",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_system",
+      "name": "send_mass_room_announcement",
+      "args": "p_body text",
+      "returns": "integer",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_system",
+      "name": "sync_orientation_participants",
+      "args": "p_year integer",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_system",
+      "name": "sync_student_orientation_participant_source",
+      "args": "",
+      "returns": "trigger",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "aureka_system",
+      "name": "track_user_deactivation",
+      "args": "",
+      "returns": "trigger",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_action_closure_evidence",
+      "args": "p_action_id uuid",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_action_sources",
+      "args": "p_action_id uuid",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/governance_rpc.rs"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_actionable_pic_month",
+      "args": "p_month date, p_room bigint",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_actionable_safety",
+      "args": "p_year integer, p_room bigint, p_include_fmea boolean",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": false,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/patient_safety.rs"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_activate_legal_signature_asset",
+      "args": "p_asset_code text",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_admin_delete_user",
+      "args": "p_user_id uuid",
+      "returns": "boolean",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_admin_list_rooms",
+      "args": "",
+      "returns": "SETOF master_rooms",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/admin_rooms.rs"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_admin_list_user_profiles",
+      "args": "",
+      "returns": "TABLE(user_id uuid, full_name text, email text, primary_room_id bigint, role_id uuid, is_active boolean, created_at timestamp with time zone, role_code text, role_name text)",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_admin_list_users_v2",
+      "args": "",
+      "returns": "TABLE(user_id uuid, full_name text, email text, primary_room_id bigint, role_id uuid, is_active boolean, created_at timestamp with time zone, deactivated_at timestamp with time zone)",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_admin_list_users_v3",
+      "args": "",
+      "returns": "TABLE(user_id uuid, full_name text, email text, username text, primary_room_id bigint, role_id uuid, is_active boolean, created_at timestamp with time zone, deactivated_at timestamp with time zone, must_change_password boolean)",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_admin_save_room",
+      "args": "p_id bigint, p_name text, p_code text, p_is_active boolean",
+      "returns": "master_rooms",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/admin_rooms.rs"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_admin_update_user_profile",
+      "args": "p_user_id uuid, p_full_name text, p_primary_room_id bigint, p_role_id uuid, p_is_active boolean",
+      "returns": "boolean",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_approve_public_portal_snapshot",
+      "args": "p_snapshot_id uuid",
+      "returns": "boolean",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_approved_encounter_analytics",
+      "args": "p_year integer, p_room bigint",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/canonical_encounter.rs",
+      "notes": "Requires invoker-security views in db/neon/encounter_query_dependencies_candidate.sql, runtime session-bound RLS, and reconciliation of other writers."
+    },
+    {
+      "schema": "public",
+      "name": "aureka_approved_encounter_journey",
+      "args": "p_record_id uuid, p_room bigint",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/canonical_encounter.rs",
+      "notes": "Requires invoker-security views in db/neon/encounter_query_dependencies_candidate.sql, runtime session-bound RLS, and reconciliation of other writers."
+    },
+    {
+      "schema": "public",
+      "name": "aureka_auto_sync_public_snapshot",
+      "args": "p_domain text, p_period_label text, p_payload jsonb",
+      "returns": "text",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_canonical_encounter_coverage",
+      "args": "p_year integer, p_room bigint",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/canonical_encounter.rs",
+      "notes": "Requires invoker-security views in db/neon/encounter_query_dependencies_candidate.sql, runtime session-bound RLS, and reconciliation of other writers."
+    },
+    {
+      "schema": "public",
+      "name": "aureka_care_pattern_summary",
+      "args": "p_room bigint, p_year integer, p_include_ready boolean",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_clinical_event_list",
+      "args": "p_record_id uuid, p_room bigint",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/clinical_event.rs",
+      "notes": "Requires invoker-security views in db/neon/encounter_query_dependencies_candidate.sql, runtime session-bound RLS, and reconciliation of other writers."
+    },
+    {
+      "schema": "public",
+      "name": "aureka_clinical_event_propose",
+      "args": "p_record_id uuid, p_kind text, p_started_at timestamp without time zone, p_ended_at timestamp without time zone, p_staff_code text, p_reference text",
+      "returns": "uuid",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/clinical_event.rs",
+      "notes": "Requires invoker-security views in db/neon/encounter_query_dependencies_candidate.sql, runtime session-bound RLS, and reconciliation of other writers."
+    },
+    {
+      "schema": "public",
+      "name": "aureka_clinical_event_review",
+      "args": "p_event_id uuid, p_decision text, p_reference text",
+      "returns": "uuid",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/clinical_event.rs",
+      "notes": "Requires invoker-security views in db/neon/encounter_query_dependencies_candidate.sql, runtime session-bound RLS, and reconciliation of other writers."
+    },
+    {
+      "schema": "public",
+      "name": "aureka_clinical_event_summary",
+      "args": "p_year integer, p_room bigint",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/clinical_event.rs",
+      "notes": "Requires invoker-security views in db/neon/encounter_query_dependencies_candidate.sql, runtime session-bound RLS, and reconciliation of other writers."
+    },
+    {
+      "schema": "public",
+      "name": "aureka_clinical_journey_summary",
+      "args": "p_year integer, p_room bigint",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_clinical_pathway_patient_candidates",
+      "args": "p_template_code text, p_room_id bigint",
+      "returns": "TABLE(source_quality_record_id uuid, patient_index_id uuid, medical_record_no text, patient_name text, sex text, date_of_birth date, admission_date date, discharge_date date, unit_id bigint, unit_name text, dpjp text, diagnosis text, match_status text, existing_audit_id uuid)",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_complete_first_login_password_change",
+      "args": "",
+      "returns": "boolean",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/native_auth.rs",
+      "notes": "Equivalent intent via one atomic current-password verification, password update, flag/timestamp clear and session revocation; not same legacy RPC contract."
+    },
+    {
+      "schema": "public",
+      "name": "aureka_consume_public_auth_limit",
+      "args": "p_action text, p_subject text",
+      "returns": "boolean",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_consume_user_rate_limit",
+      "args": "p_bucket text",
+      "returns": "boolean",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_create_source_action",
+      "args": "p_kind text, p_source_id uuid, p_request_id uuid, p_action jsonb",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_decide_canonical_encounter",
+      "args": "p_record_id uuid, p_decision text, p_reference text",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/canonical_encounter.rs",
+      "notes": "Requires invoker-security views in db/neon/encounter_query_dependencies_candidate.sql, runtime session-bound RLS, and reconciliation of other writers."
+    },
+    {
+      "schema": "public",
+      "name": "aureka_document_approval_decide",
+      "args": "p_request_id uuid, p_decision text, p_note text",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_dpjp_icd10_workspace",
+      "args": "p_room bigint, p_year integer",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_encounter_review_state",
+      "args": "p_record_id uuid",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/canonical_encounter.rs",
+      "notes": "Requires invoker-security views in db/neon/encounter_query_dependencies_candidate.sql, runtime session-bound RLS, and reconciliation of other writers."
+    },
+    {
+      "schema": "public",
+      "name": "aureka_get_artifact_signature_stamps",
+      "args": "p_artifact_id uuid",
+      "returns": "TABLE(signature_id uuid, signer_name text, signer_position text, signer_role text, signed_at timestamp with time zone, verification_code text, image_mime_type text, image_data_base64 text, image_sha256 text)",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_get_my_account",
+      "args": "",
+      "returns": "TABLE(username text, email text)",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/native_auth.rs"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_get_my_profile",
+      "args": "",
+      "returns": "TABLE(user_id uuid, full_name text, email text, primary_room_id bigint, role_id uuid, is_active boolean, role_code text, role_name text, role_description text, username text, must_change_password boolean)",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/native_auth.rs"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_gov_audit_log",
+      "args": "p_limit integer, p_object_type text",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/governance_rpc.rs"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_gov_evaluate_action",
+      "args": "p_action_id uuid, p_result text, p_decision text, p_note text, p_evidence_url text",
+      "returns": "uuid",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/governance_rpc.rs"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_gov_indicator_proposal_activate",
+      "args": "p_id uuid, p_code text",
+      "returns": "uuid",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/governance_proposals.rs"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_gov_indicator_proposal_list",
+      "args": "",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/governance_proposals.rs"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_gov_indicator_proposal_review",
+      "args": "p_id uuid, p_decision text, p_note text",
+      "returns": "void",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/governance_proposals.rs"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_gov_indicator_proposal_save",
+      "args": "p jsonb",
+      "returns": "uuid",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/governance_proposals.rs"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_gov_infographics_summary",
+      "args": "p_year integer, p_room bigint",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_gov_infographics_summary_secure",
+      "args": "p_year integer, p_room bigint",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_gov_log_access",
+      "args": "p_object_type text, p_object_id text, p_purpose text, p_detail jsonb",
+      "returns": "void",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/governance_rpc.rs"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_gov_perm_matrix",
+      "args": "",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/governance_rpc.rs"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_gov_perm_set",
+      "args": "p_role text, p_permission text, p_granted boolean",
+      "returns": "void",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/governance_rpc.rs"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_gov_program_activity_list",
+      "args": "p_year integer",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/governance_program.rs"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_gov_program_activity_save",
+      "args": "p jsonb",
+      "returns": "uuid",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/governance_program.rs"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_gov_program_list",
+      "args": "p_year integer",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/governance_program.rs"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_gov_save_action",
+      "args": "p jsonb",
+      "returns": "uuid",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/governance_actions.rs"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_gov_save_priority_area",
+      "args": "p jsonb",
+      "returns": "uuid",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/governance_program.rs"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_gov_save_recommendation",
+      "args": "p jsonb",
+      "returns": "uuid",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/governance_program.rs"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_gov_settings_get",
+      "args": "",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/governance_rpc.rs"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_gov_settings_set",
+      "args": "p_key text, p_value jsonb",
+      "returns": "void",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/governance_rpc.rs"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_has_permission",
+      "args": "p_permission text",
+      "returns": "boolean",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/native_auth.rs"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_historical_reconciliation",
+      "args": "p_year integer, p_room bigint",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_improvement_sources",
+      "args": "p_kind text, p_query text, p_limit integer",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_incident_improvement_trace",
+      "args": "p_incident_id uuid",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/patient_safety.rs"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_indicator_result_read_page",
+      "args": "p_year integer, p_room bigint, p_after_created_at timestamp with time zone, p_after_id uuid, p_limit integer",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_indicator_review_decide",
+      "args": "p_id uuid, p_decision text",
+      "returns": "uuid",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/indicator_review.rs"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_indicator_review_propose",
+      "args": "p_indicator_id uuid, p_kind text, p_risk_id uuid, p_rationale text",
+      "returns": "uuid",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/indicator_review.rs"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_indicator_review_workspace",
+      "args": "p_indicator_id uuid, p_search text",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_inm_server_scope",
+      "args": "p_year integer",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_is_admin",
+      "args": "",
+      "returns": "boolean",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/admin_rooms.rs"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_link_meeting_attendance_staff",
+      "args": "p_meeting_id uuid, p_attendance_id uuid, p_employee_code text, p_expected_staff uuid, p_expected_digest text",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_list_active_roles",
+      "args": "",
+      "returns": "TABLE(id uuid, code text, name text, description text)",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_list_legal_artifacts",
+      "args": "",
+      "returns": "TABLE(artifact_id uuid, artifact_code text, title text, artifact_type text, created_at timestamp with time zone, sha256 text, signatures jsonb)",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_list_legal_signature_assets",
+      "args": "",
+      "returns": "TABLE(asset_id uuid, asset_code text, signer_name text, signer_position text, required_role text, status text, image_mime_type text, image_data_base64 text, image_sha256 text, authorized_at timestamp with time zone, authorized_user_id uuid)",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_live_dashboard_aggregates",
+      "args": "",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_live_dashboard_inm_page",
+      "args": "p_year integer, p_offset integer, p_limit integer",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_live_dashboard_inm_scope",
+      "args": "p_year integer",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_live_dashboard_periods",
+      "args": "",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_log_client_error",
+      "args": "p_module text, p_message text, p_detail jsonb",
+      "returns": "void",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_login_email",
+      "args": "p_username text",
+      "returns": "text",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_manage_public_portal_snapshots",
+      "args": "",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_meeting_evidence",
+      "args": "p_meeting_id uuid",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_minutes_link_decision",
+      "args": "p_meeting_id uuid, p_revision_id uuid, p_decision_no integer, p_action_id uuid",
+      "returns": "boolean",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_minutes_save",
+      "args": "p_meeting_id uuid, p_command text, p_summary text, p_decisions jsonb, p_expected_at timestamp with time zone",
+      "returns": "uuid",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_minutes_workspace",
+      "args": "p_meeting_id uuid",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_multidiagnosis_case_mix",
+      "args": "p_year integer, p_room bigint",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_nara_clinical_summary",
+      "args": "p_year integer, p_room bigint, p_limit integer",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_nara_icd10_review_queue",
+      "args": "p_year integer, p_room bigint, p_limit integer",
+      "returns": "TABLE(diagnosis text, patient_count bigint, mapping_status text, icd10_code text, icd10_title text, validation_reference text)",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_nara_icd10_upsert_mapping",
+      "args": "p_diagnosis text, p_icd10_code text, p_icd10_title text, p_status text, p_validation_reference text, p_review_note text",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_operational_signals",
+      "args": "p_year integer, p_room bigint",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_operational_signals_scoped",
+      "args": "p_year integer, p_room bigint, p_include_episode boolean",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_patient_cross_module_history",
+      "args": "p_no_rm text, p_room bigint",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_patient_detail_bundle",
+      "args": "p_patient_id uuid, p_purpose text",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_patient_directory_detail",
+      "args": "p_id uuid, p_room bigint, p_invalid boolean",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_patient_directory_page",
+      "args": "p_room bigint, p_from date, p_to date, p_invalid boolean, p_query text",
+      "returns": "TABLE(id uuid, no_rm text, nama_pasien text, jenis_kelamin text, tanggal_lahir date, first_seen date, last_seen date, total_episode integer, unit_terakhir text, diagnosis_terakhir text, invalid_rm boolean)",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_patient_episode_stats",
+      "args": "p_room bigint, p_year integer",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_patient_episodes_page",
+      "args": "p_room bigint, p_year integer, p_query text, p_limit integer, p_offset integer",
+      "returns": "TABLE(id uuid, room_id bigint, unit text, record_date date, status text, nama_pasien text, no_rm text, no_rm_norm text, masuk text, keluar text, diagnosis text, dpjp text, los text, rawat_inap boolean, total_count bigint)",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_patient_index_invalid_rm",
+      "args": "p_limit integer",
+      "returns": "TABLE(record_id uuid, room_name text, record_date date, no_rm_asli text)",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_patient_index_overview",
+      "args": "",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_patient_index_search",
+      "args": "p_query text, p_limit integer, p_offset integer",
+      "returns": "TABLE(no_rm text, nama_pasien text, nik text, no_ihs text, simrs_patient_id text, tanggal_lahir date, jenis_kelamin text, first_seen date, last_seen date, total_episode integer, unit_terakhir text, diagnosis_terakhir text, bridging_status text, bridging_at timestamp with time zone, total_count bigint)",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_patient_index_search_v2",
+      "args": "p_query text, p_filter text, p_room bigint, p_from date, p_to date, p_limit integer, p_offset integer",
+      "returns": "TABLE(no_rm text, nama_pasien text, nik text, no_ihs text, simrs_patient_id text, tanggal_lahir date, jenis_kelamin text, first_seen date, last_seen date, total_episode integer, unit_terakhir text, diagnosis_terakhir text, bridging_status text, bridging_at timestamp with time zone, readmisi_30 integer, readmisi_terakhir date, total_count bigint)",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_patient_index_summary",
+      "args": "",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_patient_index_sync",
+      "args": "",
+      "returns": "integer",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_patient_linked_history",
+      "args": "p_no_rm text",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_patient_record_analytics",
+      "args": "p_room bigint, p_year integer",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_pic_performance_dashboard",
+      "args": "p_days integer",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_pmkp_list_pic_recipients",
+      "args": "p_room_id bigint",
+      "returns": "TABLE(user_id uuid, display_name text, email text, room_id bigint, room_name text, role_code text)",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_pmkp_mass_validation",
+      "args": "p_operation text, p_year integer, p_limit integer, p_reason text",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_pmkp_respond_meeting_invitation",
+      "args": "p_invitee_id uuid, p_response text, p_note text",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_pmkp_send_meeting_invitation",
+      "args": "p_meeting_id uuid, p_invited_user_id uuid, p_note text",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_propose_canonical_encounter",
+      "args": "p_record_id uuid, p_reference text",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/canonical_encounter.rs",
+      "notes": "Requires invoker-security views in db/neon/encounter_query_dependencies_candidate.sql, runtime session-bound RLS, and reconciliation of other writers."
+    },
+    {
+      "schema": "public",
+      "name": "aureka_public_auto_policy",
+      "args": "",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_public_intelligence",
+      "args": "",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_public_report_link_info",
+      "args": "p_token text",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_public_submit_incident",
+      "args": "p_token text, p_payload jsonb",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/patient_safety.rs"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_public_sync_periods",
+      "args": "",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_quality_room_month_counts",
+      "args": "p_year integer, p_grain text",
+      "returns": "TABLE(room_id bigint, month integer, measurement_grain text, total bigint)",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_quality_room_reporting_status",
+      "args": "p_year integer",
+      "returns": "TABLE(room_id bigint, month integer, total bigint, latest_report_at timestamp with time zone, latest_period date)",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_reactive_fmea_save",
+      "args": "p jsonb",
+      "returns": "uuid",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/patient_safety.rs"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_reactive_fmea_update_status",
+      "args": "p_fmea_id uuid, p_status text",
+      "returns": "boolean",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/patient_safety.rs"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_realcost_canonical_coverage",
+      "args": "p_import_id uuid",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_realcost_clinical_linkage",
+      "args": "p_import_id uuid",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_realcost_dashboard",
+      "args": "p_import_id uuid",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_register_inm_server_attestation",
+      "args": "p_actor uuid, p_period text, p_payload jsonb, p_fingerprint text",
+      "returns": "boolean",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_replace_quarantined_signature_asset",
+      "args": "p_asset_code text, p_mime text, p_image_base64 text, p_file_name text",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_revoke_document_signature",
+      "args": "p_signature_id uuid, p_reason text",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_revoke_legal_signature_asset",
+      "args": "p_asset_id uuid, p_reason text",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_risk_control_effectiveness",
+      "args": "p_risk_id uuid",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_save_clinical_audit",
+      "args": "p_kind text, p_id uuid, p_expected_updated_at timestamp with time zone, p_payload jsonb, p_staff_changes jsonb",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/clinical_audit.rs"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_set_action_source",
+      "args": "p_action_id uuid, p_kind text, p_source_id uuid, p_active boolean",
+      "returns": "boolean",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/governance_rpc.rs"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_set_my_username",
+      "args": "p_username text",
+      "returns": "text",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/native_auth/self_service.rs"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_set_public_auto_policy",
+      "args": "p_enabled boolean",
+      "returns": "boolean",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_set_spo_reference",
+      "args": "p_sop_id uuid, p_kind text, p_target_id uuid, p_active boolean",
+      "returns": "boolean",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_sign_document_artifact",
+      "args": "p_artifact_id uuid, p_file_sha256 text",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_signature_asset_recovery_status",
+      "args": "",
+      "returns": "TABLE(asset_id uuid, quarantined boolean, owner_ready boolean, replacement_exists boolean)",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_source_linked_actions",
+      "args": "p_kind text, p_source_id uuid",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_spm_shared_source_access",
+      "args": "p_year integer",
+      "returns": "boolean",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_spm_shared_source_manifest",
+      "args": "p_year integer, p_actor uuid",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_spm_shared_source_page",
+      "args": "p_year integer, p_actor uuid, p_offset integer, p_limit integer",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_spo_reference_catalog",
+      "args": "p_sop_id uuid, p_kind text, p_search text",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_spo_reference_history",
+      "args": "p_sop_id uuid",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_staff_cross_module_profile",
+      "args": "p_staff_id uuid",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_staff_education_summary",
+      "args": "p_staff_id uuid",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_staff_learning_evidence",
+      "args": "p_staff_id uuid",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_staff_meeting_history",
+      "args": "p_staff_id uuid",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_stage_public_portal_snapshot",
+      "args": "p_domain text, p_period_label text, p_payload jsonb",
+      "returns": "uuid",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_stage_realcost_batch",
+      "args": "p_import_id uuid, p_offset integer, p_episodes jsonb, p_identities jsonb",
+      "returns": "integer",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_superadmin_exact_reconciliation_batch",
+      "args": "p_year integer, p_room bigint, p_limit integer, p_reason text",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/reconciliation_bulk/exact.rs"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_superadmin_exact_reconciliation_preview",
+      "args": "p_year integer, p_room bigint",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/reconciliation_bulk/exact.rs"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_superadmin_validate_ready_batch",
+      "args": "p_year integer, p_room bigint, p_limit integer, p_reason text",
+      "returns": "jsonb",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_superadmin_validation_preview",
+      "args": "p_year integer, p_room bigint",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_sync_my_email",
+      "args": "",
+      "returns": "text",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/native_auth/self_service.rs"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_transfer_list",
+      "args": "p_record_id uuid",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_transfer_propose",
+      "args": "p_from_record uuid, p_to_record uuid, p_departed timestamp without time zone, p_arrived timestamp without time zone, p_reference text",
+      "returns": "uuid",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_transfer_review",
+      "args": "p_id uuid, p_decision text, p_reference text",
+      "returns": "uuid",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_transfer_summary",
+      "args": "p_year integer, p_room bigint",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_unlink_meeting_attendance_staff",
+      "args": "p_meeting_id uuid, p_attendance_id uuid",
+      "returns": "boolean",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_update_my_profile",
+      "args": "p_full_name text, p_primary_room_id bigint",
+      "returns": "boolean",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/native_auth/self_service.rs"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_username_available",
+      "args": "p_username text",
+      "returns": "boolean",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_validator_review_quality_record",
+      "args": "p_record_id uuid, p_decision text, p_note text",
+      "returns": "boolean",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository.rs"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_verify_artifact_signature",
+      "args": "p_verification_code text",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_verify_education_certificate",
+      "args": "p_verification_code text",
+      "returns": "jsonb",
+      "volatility": "s",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "aureka_withdraw_public_portal_snapshot",
+      "args": "p_snapshot_id uuid",
+      "returns": "boolean",
+      "volatility": "v",
+      "security_definer": true,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "nara_can_write_original",
+      "args": "p_name text",
+      "returns": "boolean",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "nara_delete_session",
+      "args": "p_session_id text",
+      "returns": "void",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "nara_guard_session_delete",
+      "args": "",
+      "returns": "trigger",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "nara_list_originals",
+      "args": "p_session_id text",
+      "returns": "TABLE(file_name text, storage_path text)",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "nara_lookup_response",
+      "args": "p_cache_key text",
+      "returns": "TABLE(response_text text, artifact_json jsonb, saved_tokens integer, hit_count bigint)",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "nara_persist_turn",
+      "args": "p_session_id text, p_turn_id uuid, p_module_slug text, p_unit_scope text, p_period_scope text, p_question text, p_answer text, p_artifact jsonb, p_engine text, p_prompt_tokens integer, p_completion_tokens integer, p_saved_tokens integer, p_attachment jsonb, p_distilled_tokens integer",
+      "returns": "void",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "nara_prepare_session_delete",
+      "args": "p_session_id text",
+      "returns": "text[]",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "schema": "public",
+      "name": "nara_reserve_original",
+      "args": "p_session_id text, p_turn_id uuid, p_file_name text, p_file_hash text, p_mime_type text, p_original_bytes integer",
+      "returns": "text",
+      "volatility": "v",
+      "security_definer": false,
+      "conversion": "not_reconciled_in_this_ledger"
+    }
+  ],
+  "edge_functions": [
+    {
+      "slug": "aureka-tanya",
+      "version": 41,
+      "verify_jwt": true,
+      "source_digest": "594bf1aa444c305073c3a5cba50e969f8559f968109798dae9e7e7ed3d7f9499",
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "slug": "aureka-provision-unit-accounts",
+      "version": 12,
+      "verify_jwt": false,
+      "source_digest": "88c692be337d07e44e7fb74a2e43dafce724117edfcd4017674c47fe1af84a2c",
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "slug": "aureka-inm-calculate",
+      "version": 4,
+      "verify_jwt": true,
+      "source_digest": "5766f31f5016682159bff751637da77a786a51d66ad0cf5ce2f82e9950ae21ce",
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "slug": "aureka-spo-analyze",
+      "version": 3,
+      "verify_jwt": true,
+      "source_digest": "b5f7750882b28ded44b9dfd0621ea15994db3c4eba95348e0e6abb7d000a8b11",
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "slug": "aureka-document-ingest",
+      "version": 5,
+      "verify_jwt": true,
+      "source_digest": "35be1e2ffe3604603677414d286667f7fe779fe31d8883ce9e90323fb63097a7",
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "slug": "nara-ai",
+      "version": 1,
+      "verify_jwt": true,
+      "source_digest": "8c0ad71f66f263fee48619555a4fcd4c20f00bed6c764118b9090df4c00a5fc7",
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "slug": "aureka-admin-reset-unit-password",
+      "version": 11,
+      "verify_jwt": true,
+      "source_digest": "5e571e18e07ea709f7a54a626af53a5cc6a765646d322ad492d0e5c0ace56c88",
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "slug": "aureka-spm-source",
+      "version": 4,
+      "verify_jwt": true,
+      "source_digest": "eead2caa57c01acb6b53caf3cdbab20663bac71b281d7f21ff51e3d849f40530",
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "slug": "aureka-username-auth",
+      "version": 1,
+      "verify_jwt": false,
+      "source_digest": "b5e5d6936b779f3dd8e041324f1b70997dc3da1107e8c65cf45e667a947afb27",
+      "conversion": "partial_native_auth_candidate"
+    },
+    {
+      "slug": "aureka-public-dashboard",
+      "version": 1,
+      "verify_jwt": false,
+      "source_digest": "b2f632890ca8e43820b218cda7bba1a498d75e61a88d1054dae56821b154b85a",
+      "conversion": "not_reconciled_in_this_ledger"
+    },
+    {
+      "slug": "aureka-secretariat-parse",
+      "version": 5,
+      "verify_jwt": true,
+      "source_digest": "03e21e837cb6a9f492b4f14e49d9e198529a5222ad0e3b81be452351f57c9d5c",
+      "conversion": "not_reconciled_in_this_ledger"
+    }
+  ]
+}

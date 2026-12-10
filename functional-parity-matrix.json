@@ -2081,5 +2081,119 @@
     ],
     "release_allowed": false,
     "reconciled_main_sha": "24d5006c398b23cc1c754b0242eec2a886a50ca1"
+  },
+  "latest_pr_integration_2026_12_10": {
+    "status": "integrated_validation_pending",
+    "base_target_sha": "bec75959e56cb3156e7a641ce2f439f5ca026bf7",
+    "integration_sha": "61536d9a5e2e29bf981e4d606799adcd013bd261",
+    "source_parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "source_candidate_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "pr_heads": {
+      "58": "43a7ec5203d84098808399e3fb215b141197cdc9",
+      "59": "a3cb6952003c33f93e9ed681841a9b63312bfff6",
+      "60": "6743e8686720ddec21110bca704951f0d2cc07fe",
+      "61": "2659a3cb34d964a085a5a2c2ebbbc4a16b1a45c5",
+      "62": "3cbe3d102f30a19da760dc608b761103ebf0f8b2",
+      "63": "e5f6c70f0acb6f381414ec14c0ef9d2b228731bd",
+      "64": "1d7a1e4b2939be247106c03cc9d39476e18c0f8d",
+      "65": "49a1b08d04eb7f4b851f43db27abbb47232c2247",
+      "66": "0fc5f951b81d5d98063027c2c805ab76a3f7cf6c",
+      "67": "9acc81839306bb4695cdf672b9843c1c654d19f0",
+      "68": "66c33b0bea5087fe5e1bb61ea2012336dca3fd74",
+      "69": "d436974437b93cccc7d4c6945ac66d50eb1ed649",
+      "70": "5a7fa79f75491ddd416d6dae9f43e198b9251d3e",
+      "71": "243a1abe4c72167d944ecf8d1335894c0cdb28c8",
+      "72": "91bc0bd3901ffdd1db14557c05b560b81469f115",
+      "73": "e089f4e133571706f3c8a467eab828349e787e07",
+      "74": "d2bfa5574a0d84704b8d1ea18b4c94eaea885bcf",
+      "75": "d8d05b7f82767c627248580e94e70aff0e42dfa3"
+    },
+    "changed_files_since_qa": [
+      "apps/api/src/native_auth.rs",
+      "apps/api/src/native_auth/self_service.rs",
+      "apps/api/src/quality_repository.rs",
+      "apps/api/src/quality_repository/canonical_encounter.rs",
+      "apps/api/src/quality_repository/clinical_audit.rs",
+      "apps/api/src/quality_repository/clinical_event.rs",
+      "apps/api/src/quality_repository/governance_actions.rs",
+      "apps/api/src/quality_repository/governance_program.rs",
+      "apps/api/src/quality_repository/governance_proposals.rs",
+      "apps/api/src/quality_repository/governance_rpc.rs",
+      "apps/api/src/quality_repository/import_batch.rs",
+      "apps/api/src/quality_repository/patient_safety.rs",
+      "apps/api/src/quality_repository/performance.rs",
+      "apps/api/src/quality_repository/reconciliation_bulk.rs",
+      "apps/api/src/quality_repository/reconciliation_bulk/exact.rs",
+      "apps/api/src/quality_repository/risk_workflow.rs",
+      "apps/api/src/quality_repository/staff_assignment.rs",
+      "apps/web/src/account_workspace.rs",
+      "apps/web/src/document_preview.rs",
+      "apps/web/src/extended_quality_workspace.rs",
+      "apps/web/src/main.rs",
+      "apps/web/src/nara_mascot.rs",
+      "apps/web/src/nara_workspace.rs",
+      "apps/web/src/quality_review_workspace.rs",
+      "apps/web/src/workbook_workspace.rs",
+      "apps/web/src/workspace_navigation.rs",
+      "apps/web/src/workspace_tools.rs",
+      "apps/web/style.css",
+      "apps/workbook/src/main.rs",
+      "audit/backend-live-routine-conversion-ledger.json",
+      "audit/browser-preview.mjs",
+      "crates/engine/src/clinical_diagnoses.rs",
+      "crates/engine/src/clinical_pathway_audit.rs",
+      "crates/engine/src/encounter_cohort.rs",
+      "crates/engine/src/risk_workflow.rs",
+      "docs/FRONTEND_DOCUMENT_PREVIEW.md",
+      "docs/RUST_OPPE_FPPE_STAFF_CANDIDATES.md"
+    ],
+    "local_checks": [
+      {
+        "command": "git merge-base --is-ancestor (PR heads 58 through 75)",
+        "result": "pass"
+      },
+      {
+        "command": "cargo fmt --all --check (workspace and isolated Worker)",
+        "result": "pass"
+      }
+    ],
+    "prior_ci": {
+      "head_sha": "ff487515a48a374c7dfe5be6da00c533847e0325",
+      "scope": "superseded initial integration",
+      "native_lint_failure": "https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48567945710",
+      "wasm_quality_lint_failure": "https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48567945290"
+    },
+    "integration_pr": "https://github.com/feriprasetio/aureka-rsudssma/pull/76",
+    "next_gate": "Verify native, WASM, browser and synthetic database checks on the PR head, then complete effective source and object-level reconciliation before promoting parity.",
+    "release_allowed": false
+  },
+  "frontend_preview_hardening_2026_12_10": {
+    "status": "frontend_preview_hardening_validation_pending",
+    "source_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "base_target_sha": "59ab59d3cd34b918378ca9eab2da4e8e6e63b491",
+    "implementation_sha": "536d4a6a8884e133504421b6d54a3bc32dce1dff",
+    "changed_files": [
+      ".github/workflows/rust-foundation.yml",
+      "apps/web/Trunk.toml",
+      "apps/web/index.html",
+      "apps/web/palette.css",
+      "apps/web/src/main.rs",
+      "apps/web/src/nara_mascot.rs",
+      "apps/web/src/patient_aggregate.rs",
+      "apps/web/src/staging_session.rs",
+      "apps/web/style.css",
+      "apps/web/theme-init.js",
+      "apps/web/write-csp.py",
+      "audit/browser-preview.mjs"
+    ],
+    "tested_preceding_sha": "ed2dce738261d86b6dcdba2e0310655e98aa5128",
+    "tests": [
+      "cargo test --locked -p aureka-web patient_aggregate",
+      "cargo clippy --locked -p aureka-web --target wasm32-unknown-unknown --all-targets -- -D warnings",
+      "trunk build --release --locked and audit/browser-preview.mjs under generated CSP"
+    ],
+    "ci_pr": "https://github.com/feriprasetio/aureka-rsudssma/pull/76/checks",
+    "next_gate": "Verify the final frontend SHA. Production session authorization, typed routes, approved public contracts and operational parity remain open.",
+    "release_allowed": false
   }
 }
