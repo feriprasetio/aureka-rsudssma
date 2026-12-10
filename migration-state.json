@@ -1371,5 +1371,29 @@
       "functional-parity-matrix.json",
       "docs/PRODUCTION_ONLY_CONSOLIDATION.md"
     ]
+  },
+  "identity_source_reconciliation_p00": {
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "reviewed_target_sha": "a75abd82439072e55c2b2d7afb264a839f0c7227",
+    "phase": "P00",
+    "status": "identity_source_catalog_observed",
+    "method": "Read-only PostgreSQL system catalog counts and pinned source Git provenance; no application records.",
+    "changed_files": [
+      "audit/object-parity-ledger.json",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "matching_table_names": 4,
+    "matching_column_names_types_and_nullability": 31,
+    "source_only_column": "aureka_system.user_profiles.must_change_password_at",
+    "target_auth_tables_without_same_name_source": [
+      "aureka_auth.auth_users",
+      "aureka_auth.sessions"
+    ],
+    "remaining": [
+      "Compare effective defaults, constraints, triggers, policies and grants. Verify the forced password rotation timestamp lifecycle.",
+      "Map managed auth, credentials and session lifecycle to the Rust replacement."
+    ],
+    "release_allowed": false
   }
 }
