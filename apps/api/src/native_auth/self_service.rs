@@ -9,14 +9,14 @@ async fn lock_self(
     if !token_valid(token) {
         return Err(NativeAuthError::Unauthenticated);
     }
-    Ok(sqlx::query_as::<_,(String,Option<i64>)>(
+    sqlx::query_as::<_,(String,Option<i64>)>(
         "SELECT p.user_id::text,p.primary_room_id FROM aureka_auth.access_sessions s
         JOIN aureka_auth.auth_users u ON u.id=s.user_id
         JOIN aureka_system.user_profiles p ON p.user_id=u.id JOIN aureka_system.app_roles r ON r.id=p.role_id
         WHERE s.token_digest=sha256(convert_to($1,'UTF8')) AND s.revoked_at IS NULL AND s.expires_at>now()
         AND s.created_at<=now() AND u.disabled_at IS NULL AND p.is_active AND p.deactivated_at IS NULL AND r.is_active
         AND NOT p.must_change_password FOR UPDATE OF p FOR SHARE OF s,u,r")
-        .bind(token).fetch_optional(&mut **tx).await?.ok_or(NativeAuthError::Unauthenticated)?)
+        .bind(token).fetch_optional(&mut **tx).await?.ok_or(NativeAuthError::Unauthenticated)
 }
 
 impl NativeAuth {

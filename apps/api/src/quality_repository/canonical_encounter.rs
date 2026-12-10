@@ -71,7 +71,6 @@ pub(super) async fn lock_encounter_scope(tx: &mut Transaction<'_, Postgres>) -> 
 }
 #[derive(Debug)]
 struct Source {
-    room: i64,
     status: String,
     state: String,
     patient: Option<String>,
@@ -110,7 +109,6 @@ async fn source(
         .bind(record.to_string()).fetch_optional(&mut **tx).await?.ok_or(RpcError::Forbidden)?;
     room_access(tx, actor, &c.role, c.primary, room).await?;
     Ok(Source {
-        room,
         status,
         state,
         patient,

@@ -84,7 +84,6 @@ struct Source {
     label: String,
     status: String,
     room: Option<i64>,
-    date: Option<String>,
 }
 /// For a specific linked source. ADMIN/PMKP only, domain-specific permission
 /// checked before lookup. All returned fields are metadata, not clinical payload.
@@ -151,10 +150,10 @@ async fn source_lookup(
         ),
         _ => return Err(RpcError::Invalid),
     };
-    if let Some(required) = required {
-        if !permission(tx, c, required).await? {
-            return Err(RpcError::Forbidden);
-        }
+    if let Some(required) = required
+        && !permission(tx, c, required).await?
+    {
+        return Err(RpcError::Forbidden);
     }
     if kind == "fmea" {
         let (kind,risk)=sqlx::query_as::<_,(String,Option<String>)>("SELECT analysis_type,risk_register_id::text FROM aureka_risk.fmea_analyses WHERE id=$1::text::uuid FOR SHARE")
@@ -173,7 +172,7 @@ async fn source_lookup(
             scoped(tx, actor, c, room).await?;
         }
     }
-    let (label, status, room, date) =
+    let (label, status, room, _) =
         sqlx::query_as::<_, (String, String, Option<i64>, Option<String>)>(sql)
             .bind(id.to_string())
             .fetch_optional(&mut **tx)
@@ -187,7 +186,6 @@ async fn source_lookup(
         label,
         status,
         room,
-        date,
     })
 }
 pub(super) async fn lock_action(

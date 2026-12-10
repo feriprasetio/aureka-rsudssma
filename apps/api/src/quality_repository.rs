@@ -299,10 +299,10 @@ impl QualityRepository {
             if active.is_none() {
                 return Err(RpcError::Invalid);
             }
-            if let Some(code) = optional(response, "response_code") {
-                if !matches!(code.as_str(), "1" | "2" | "3") {
-                    return Err(RpcError::Invalid);
-                }
+            if let Some(code) = optional(response, "response_code")
+                && !matches!(code.as_str(), "1" | "2" | "3")
+            {
+                return Err(RpcError::Invalid);
             }
             if !response.is_object() {
                 return Err(RpcError::Invalid);

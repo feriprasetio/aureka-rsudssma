@@ -342,6 +342,10 @@ impl QualityRepository {
             if start > 0 {
                 keys.push(nara_normalize_diagnosis(&pieces[start..].join(" ")));
             }
+            let keys = keys.into_iter().flatten().collect::<Vec<_>>();
+            if keys.is_empty() {
+                continue;
+            }
             let rows=sqlx::query_as::<_,(String,bool)>("SELECT diagnosis_key,(mapping_status IN ('proposed','validated') AND icd10_code IS NOT NULL)
                 FROM aureka_quality.nara_icd10_dictionary WHERE diagnosis_key=ANY($1::text[])")
                 .bind(keys).fetch_all(&mut *tx).await?;
@@ -354,8 +358,8 @@ impl QualityRepository {
         }
         let expanded = clinical_diagnoses::expand_clinical_diagnoses(
             terms,
-            |s| existing.contains(&nara_normalize_diagnosis(s)),
-            |s| mapped.contains(&nara_normalize_diagnosis(s)),
+            |s| nara_normalize_diagnosis(s).is_some_and(|key| existing.contains(&key)),
+            |s| nara_normalize_diagnosis(s).is_some_and(|key| mapped.contains(&key)),
         );
         tx.commit().await?;
         Ok(expanded)

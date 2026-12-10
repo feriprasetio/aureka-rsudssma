@@ -123,10 +123,10 @@ fn check_row(v: &Value, b: &Batch) -> Result<()> {
     {
         return Err(RpcError::Invalid);
     }
-    if let Some(a) = v.get("attributions") {
-        if !a.is_array() || a.as_array().is_some_and(|x| x.len() > 1000) {
-            return Err(RpcError::Invalid);
-        }
+    if let Some(a) = v.get("attributions")
+        && (!a.is_array() || a.as_array().is_some_and(|x| x.len() > 1000))
+    {
+        return Err(RpcError::Invalid);
     }
     let mut seen = HashSet::new();
     for r in responses(v)? {

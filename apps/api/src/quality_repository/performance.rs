@@ -282,12 +282,11 @@ impl QualityRepository {
         .fetch_optional(&mut *tx)
         .await?
         .ok_or(RpcError::Conflict)?;
-        if let Some(old) = &old {
-            if integer(old, "room_id") != Some(room)
-                || text(old, "staff_id") != Some(staff.to_string().as_str())
-            {
-                return Err(RpcError::Conflict);
-            }
+        if let Some(old) = &old
+            && (integer(old, "room_id") != Some(room)
+                || text(old, "staff_id") != Some(staff.to_string().as_str()))
+        {
+            return Err(RpcError::Conflict);
         }
         let status = text(&next, "status").ok_or(RpcError::Invalid)?.to_owned();
         let who = actor.to_string();

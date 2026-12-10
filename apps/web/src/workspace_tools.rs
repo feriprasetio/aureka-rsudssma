@@ -45,9 +45,9 @@ pub fn WorkspaceTools() -> impl IntoView {
     let share_open = RwSignal::new(false);
     view! {<section class="workspace-utility" aria-label="Alat navigasi lokal">
         <div class="workspace-utility-actions">
-            <button type="button" class="secondary" aria-controls="workspace-search-panel" aria-expanded=move||open.get().to_string() on:click=move|_|{open.update(|v|*v=!*v);query.set(String::new());}>"Cari modul / halaman"</button>
+            <button type="button" class="secondary" aria-controls="workspace-search-panel" aria-expanded=move||open.get().to_string() on:click=move|_|{open.update(|v| *v = !*v);query.set(String::new());}>"Cari modul / halaman"</button>
             <button type="button" class="secondary" aria-controls="workspace-share-panel" aria-expanded=move||share_open.get().to_string() on:click=move|_|{
-                share_open.update(|v|*v=!*v);
+                share_open.update(|v| *v = !*v);
                 // Never share a verification code, diagnosis detail, query string, session or arbitrary hash.
                 let hash=web_sys::window().and_then(|w|w.location().hash().ok()).unwrap_or_default();
                 let safe=entries().into_iter().find(|e|e.href==hash).map(|e|e.href).unwrap_or("#/dashboard");

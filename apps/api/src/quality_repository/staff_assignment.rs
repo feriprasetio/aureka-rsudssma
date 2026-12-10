@@ -67,17 +67,30 @@ async fn active_room(tx: &mut Transaction<'_, Postgres>, room: i64) -> Result<()
     }
     Ok(())
 }
-async fn assignment_event(
-    tx: &mut Transaction<'_, Postgres>,
-    actor: Uuid,
-    assignment: &str,
+struct AssignmentChange<'a> {
+    assignment: &'a str,
     staff: Uuid,
     old_room: Option<i64>,
     room: i64,
-    old_status: Option<&str>,
-    status: &str,
-    note: &str,
+    old_status: Option<&'a str>,
+    status: &'a str,
+    note: &'a str,
+}
+
+async fn assignment_event(
+    tx: &mut Transaction<'_, Postgres>,
+    actor: Uuid,
+    change: AssignmentChange<'_>,
 ) -> Result<()> {
+    let AssignmentChange {
+        assignment,
+        staff,
+        old_room,
+        room,
+        old_status,
+        status,
+        note,
+    } = change;
     let event = match old_status {
         None => "assigned",
         Some("active") if status == "released" => "released",
@@ -134,13 +147,15 @@ impl QualityRepository {
         assignment_event(
             &mut tx,
             actor,
-            &key,
-            staff,
-            None,
-            room,
-            None,
-            "active",
-            "Penetapan tim awal; identitas dikunci.",
+            AssignmentChange {
+                assignment: &key,
+                staff,
+                old_room: None,
+                room,
+                old_status: None,
+                status: "active",
+                note: "Penetapan tim awal; identitas dikunci.",
+            },
         )
         .await?;
         tx.commit().await?;
@@ -210,13 +225,15 @@ impl QualityRepository {
         assignment_event(
             &mut tx,
             actor,
-            &assignment.to_string(),
-            Uuid::parse_str(&staff).map_err(|_| RpcError::Database)?,
-            Some(room),
-            target,
-            Some(&status),
-            next,
-            note,
+            AssignmentChange {
+                assignment: &assignment.to_string(),
+                staff: Uuid::parse_str(&staff).map_err(|_| RpcError::Database)?,
+                old_room: Some(room),
+                room: target,
+                old_status: Some(&status),
+                status: next,
+                note,
+            },
         )
         .await?;
         tx.commit().await?;

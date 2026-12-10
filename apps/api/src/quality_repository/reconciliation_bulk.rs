@@ -152,10 +152,9 @@ fn numerator(profile: &Profile, code: i16) -> Result<bool> {
                 && string_bool(o, "eligible") != Some(false)
                 && string_bool(o, "denominator_excluded") != Some(true)
                 && string_bool(o, "denominator") != Some(false)
+                && let Some(n) = o["numerator"].as_bool()
             {
-                if let Some(n) = o["numerator"].as_bool() {
-                    seen.insert(n);
-                }
+                seen.insert(n);
             }
         }
         if seen.len() != 1 {
@@ -163,10 +162,11 @@ fn numerator(profile: &Profile, code: i16) -> Result<bool> {
         }
         return seen.into_iter().next().ok_or(RpcError::Invalid);
     }
-    if let Some(codes) = profile.schema["numerator_codes"].as_array() {
-        if !codes.is_empty() && codes.iter().all(|v| matches!(v.as_i64(), Some(1..=3))) {
-            return Ok(codes.iter().any(|v| v.as_i64() == Some(i64::from(code))));
-        }
+    if let Some(codes) = profile.schema["numerator_codes"].as_array()
+        && !codes.is_empty()
+        && codes.iter().all(|v| matches!(v.as_i64(), Some(1..=3)))
+    {
+        return Ok(codes.iter().any(|v| v.as_i64() == Some(i64::from(code))));
     }
     Ok(if direction == "negative" {
         code == 3
@@ -188,21 +188,36 @@ async fn timestamp(tx: &mut Transaction<'_, Postgres>) -> Result<String> {
             .await?,
     )
 }
+struct ReconciliationAudit<'a> {
+    action: &'a str,
+    source: &'a str,
+    source_code: Option<&'a str>,
+    target: Option<&'a str>,
+    code: Option<i16>,
+    reason: &'a str,
+    before: Value,
+    after: Value,
+    deleted: bool,
+}
+
 async fn audit_bulk(
     tx: &mut Transaction<'_, Postgres>,
     actor: Uuid,
     p: &BulkScope,
     r: &Pending,
-    action: &str,
-    source: &str,
-    source_code: Option<&str>,
-    target: Option<&str>,
-    code: Option<i16>,
-    reason: &str,
-    before: Value,
-    after: Value,
-    deleted: bool,
+    change: ReconciliationAudit<'_>,
 ) -> Result<()> {
+    let ReconciliationAudit {
+        action,
+        source,
+        source_code,
+        target,
+        code,
+        reason,
+        before,
+        after,
+        deleted,
+    } = change;
     sqlx::query("INSERT INTO aureka_quality.quality_reconciliation_audit
         (room_id,profile_year,indicator_id,record_id,response_id,action_type,source_label,source_code,
         target_label,target_code,decision_note,before_json,after_json,actor_id)
@@ -213,17 +228,28 @@ async fn audit_bulk(
         .execute(&mut **tx).await?;
     Ok(())
 }
+struct ResponseClassification<'a> {
+    label: Option<&'a str>,
+    code: Option<i16>,
+    raw: &'a Value,
+    reason: &'a str,
+    now: &'a str,
+}
+
 async fn write_response(
     tx: &mut Transaction<'_, Postgres>,
     actor: Uuid,
     r: &Pending,
     profile: &Profile,
-    label: Option<&str>,
-    code: Option<i16>,
-    raw: &Value,
-    reason: &str,
-    now: &str,
+    change: ResponseClassification<'_>,
 ) -> Result<()> {
+    let ResponseClassification {
+        label,
+        code,
+        raw,
+        reason,
+        now,
+    } = change;
     let n=sqlx::query("UPDATE aureka_quality.quality_record_responses SET response_label=$2,response_code=$3,
         raw_value=$4::text::jsonb,classified_code=$3,classification_note=$5,classified_by=$6::text::uuid,
         classified_at=$7::text::timestamptz,review_status='classified',updated_at=$7::text::timestamptz
@@ -319,11 +345,13 @@ impl QualityRepository {
                 actor,
                 r,
                 &profile,
-                Some(target_label),
-                Some(target_code),
-                &raw,
-                reason,
-                &now,
+                ResponseClassification {
+                    label: Some(target_label),
+                    code: Some(target_code),
+                    raw: &raw,
+                    reason,
+                    now: &now,
+                },
             )
             .await?;
             audit_bulk(
@@ -331,19 +359,21 @@ impl QualityRepository {
                 actor,
                 &p,
                 r,
-                if action == "auto_exact" {
-                    "response_auto_mapped"
-                } else {
-                    "response_manually_mapped"
+                ReconciliationAudit {
+                    action: if action == "auto_exact" {
+                        "response_auto_mapped"
+                    } else {
+                        "response_manually_mapped"
+                    },
+                    source: &source,
+                    source_code: original_code.as_deref(),
+                    target: Some(target_label),
+                    code: Some(target_code),
+                    reason,
+                    before,
+                    after,
+                    deleted: false,
                 },
-                &source,
-                original_code.as_deref(),
-                Some(target_label),
-                Some(target_code),
-                reason,
-                before,
-                after,
-                false,
             )
             .await?;
         }
@@ -408,21 +438,36 @@ impl QualityRepository {
                 "classification_note":reason,"classified_by":actor,"classified_at":now}),
             );
             let before = serde_json::json!({"response_label":r.label,"response_code":r.code,"review_status":"pending","raw_value":r.raw});
-            write_response(&mut tx, actor, r, &profile, label, code, &raw, reason, &now).await?;
+            write_response(
+                &mut tx,
+                actor,
+                r,
+                &profile,
+                ResponseClassification {
+                    label,
+                    code,
+                    raw: &raw,
+                    reason,
+                    now: &now,
+                },
+            )
+            .await?;
             audit_bulk(
                 &mut tx,
                 actor,
                 &p,
                 r,
-                "response_manually_mapped",
-                &p.source_label,
-                p.source_code.as_deref(),
-                label,
-                code,
-                reason,
-                before,
-                raw,
-                false,
+                ReconciliationAudit {
+                    action: "response_manually_mapped",
+                    source: &p.source_label,
+                    source_code: p.source_code.as_deref(),
+                    target: label,
+                    code,
+                    reason,
+                    before,
+                    after: raw,
+                    deleted: false,
+                },
             )
             .await?;
         }
@@ -476,15 +521,17 @@ impl QualityRepository {
                 actor,
                 &p,
                 r,
-                "response_deleted",
-                &p.source_label,
-                p.source_code.as_deref(),
-                None,
-                None,
-                p.reason.trim_matches(' '),
-                before,
-                after,
-                true,
+                ReconciliationAudit {
+                    action: "response_deleted",
+                    source: &p.source_label,
+                    source_code: p.source_code.as_deref(),
+                    target: None,
+                    code: None,
+                    reason: p.reason.trim_matches(' '),
+                    before,
+                    after,
+                    deleted: true,
+                },
             )
             .await?;
         }

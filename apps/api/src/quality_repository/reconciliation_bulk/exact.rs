@@ -294,11 +294,13 @@ impl QualityRepository {
                     actor,
                     r,
                     &c.profile,
-                    Some(&c.target),
-                    Some(c.target_code),
-                    &raw,
-                    &reason,
-                    &now,
+                    ResponseClassification {
+                        label: Some(&c.target),
+                        code: Some(c.target_code),
+                        raw: &raw,
+                        reason: &reason,
+                        now: &now,
+                    },
                 )
                 .await?;
                 audit_bulk(
@@ -306,15 +308,17 @@ impl QualityRepository {
                     actor,
                     &p,
                     r,
-                    "response_auto_mapped",
-                    &c.source,
-                    c.source_code.as_deref(),
-                    Some(&c.target),
-                    Some(c.target_code),
-                    &reason,
-                    before,
-                    after,
-                    false,
+                    ReconciliationAudit {
+                        action: "response_auto_mapped",
+                        source: &c.source,
+                        source_code: c.source_code.as_deref(),
+                        target: Some(&c.target),
+                        code: Some(c.target_code),
+                        reason: &reason,
+                        before,
+                        after,
+                        deleted: false,
+                    },
                 )
                 .await?;
                 changed += 1;

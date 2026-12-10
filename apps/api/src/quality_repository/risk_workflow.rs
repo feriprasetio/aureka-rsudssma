@@ -63,7 +63,7 @@ impl QualityRepository {
             .bind(p.residual_impact.map(|n|n as i16)).bind(rating.residual_score.map(|n|n as i16))
             .bind(rating.residual_level).bind(&p.status).bind(actor.to_string()).execute(&mut *tx).await?;
         tx.commit().await?;
-        Ok(serde_json::to_value(rating).map_err(|_| RpcError::Database)?)
+        serde_json::to_value(rating).map_err(|_| RpcError::Database)
     }
 
     pub async fn update_fmea_rating(
@@ -121,7 +121,7 @@ impl QualityRepository {
         .execute(&mut *tx)
         .await?;
         tx.commit().await?;
-        Ok(serde_json::to_value(rating).map_err(|_| RpcError::Database)?)
+        serde_json::to_value(rating).map_err(|_| RpcError::Database)
     }
 
     pub async fn add_risk_relationship(
