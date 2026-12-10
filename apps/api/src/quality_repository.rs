@@ -7,6 +7,8 @@ use serde_json::Value;
 use sqlx::{PgPool, Postgres, Transaction};
 use uuid::Uuid;
 use std::collections::HashSet;
+mod import_batch;
+pub use import_batch::StageRow;
 
 #[derive(Debug)]
 pub enum RpcError {
