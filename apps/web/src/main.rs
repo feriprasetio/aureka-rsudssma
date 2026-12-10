@@ -37,8 +37,8 @@ mod quality_aggregate;
 mod preview {
     use crate::actionable_dashboard::ActionableDashboard;
     use crate::clinical_workspace::{ClinicalWorkspace, diagnosis_slug};
-    use crate::quality_aggregate::QualityAggregate;
     use crate::patient_aggregate::PatientAggregate;
+    use crate::quality_aggregate::QualityAggregate;
     use crate::risk_workspace::RiskWorkspace;
     use crate::workspace_navigation::{
         current_workspace, preview_sections, related_preview, workspace_href,
