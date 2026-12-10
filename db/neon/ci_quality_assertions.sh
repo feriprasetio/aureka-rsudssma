@@ -7,7 +7,7 @@ PSQL=(psql -XAt -v ON_ERROR_STOP=1 -h "$host" -U "$role" -d "$db")
 actual="$({
   printf '%s\n' 'SELECT count(*) FROM aureka_quality_v1.indicator_profile;' 'BEGIN READ ONLY;'
   cat crates/aureka-worker/src/clear_probe_context.sql
-  printf '%s\n' "SELECT set_config('aureka.verified_room_id','30',true);"
+  printf '%s\n' "SELECT set_config('app.current_unit_id','30',true);"
   printf '%s\n' "PREPARE profiles(bigint,integer,text,bigint) AS "
   cat "$q/profiles.sql"; printf ';\n'
   printf '%s\n' "PREPARE months(bigint,integer) AS "
