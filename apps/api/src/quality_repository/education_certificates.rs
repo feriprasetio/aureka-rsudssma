@@ -168,3 +168,35 @@ impl EducationVerification{
         match raw{Some(s)=>parse(s),None=>Ok(serde_json::json!({"status":"not_found","valid":false}))}
     }
 }
+
+impl QualityRepository {
+    pub async fn sync_orientation_participants(&self,actor:Uuid,year:i32)->Result<Value>{
+        if !(2000..=2100).contains(&year){return Err(RpcError::Invalid);}
+        let mut tx=self.pool.begin().await?;let c=manager(&mut tx,actor).await?;
+        room_access(&mut tx,actor,&c.role,c.primary,30).await?;
+        sqlx::query("SELECT pg_advisory_xact_lock(63030,$1)").bind(year).execute(&mut *tx).await?;
+        let found=sqlx::query_as::<_,(String,String)>("SELECT id::text,title FROM aureka_system.education_events WHERE event_type='orientasi_mahasiswa'
+            AND room_id=30 AND extract(year FROM start_at AT TIME ZONE 'Asia/Pontianak')=$1 AND status<>'cancelled' ORDER BY start_at,id LIMIT 2 FOR UPDATE")
+            .bind(year).fetch_all(&mut *tx).await?;
+        if found.len()>1{return Err(RpcError::Conflict);}
+        let (key,title)=match found.into_iter().next(){
+            Some(e)=>e,
+            None=>sqlx::query_as::<_,(String,String)>("INSERT INTO aureka_system.education_events(event_type,title,topic,organizer,room_id,start_at,end_at,venue,status,certificate_template,created_by)
+                VALUES('orientasi_mahasiswa','Orientasi Mahasiswa '||$1::integer,'Orientasi mahasiswa praktik','Tim Koordinasi Pendidikan',30,
+                make_timestamptz($1,1,1,0,0,0,'Asia/Pontianak'),make_timestamptz($1+1,1,1,0,0,0,'Asia/Pontianak')-interval '1 second',
+                'UPT RSUD Sultan Syarif Mohamad Alkadrie Kota Pontianak','published',jsonb_build_object('title','SERTIFIKAT ORIENTASI MAHASISWA','page','A4-landscape'),$2::text::uuid)
+                RETURNING id::text,title").bind(year).bind(actor.to_string()).fetch_one(&mut *tx).await?
+        };
+        let n=sqlx::query("INSERT INTO aureka_system.education_participants(event_id,participant_type,source_quality_record_id,participant_code,full_name,institution,
+            profession_or_program,room_id,participant_role,activity_name,period_label,status,created_by)
+            SELECT $1::text::uuid,'student',q.id,q.id::text,btrim(f->>'Nama Mahasiswa'),coalesce(btrim(f->>'Kampus'),''),
+            coalesce(nullif(btrim(f->>'Profesi/Prodi'),''),nullif(btrim(f->>'Profesi'),''),nullif(btrim(f->>'Prodi'),''),''),
+            30,'Peserta',$2,coalesce(nullif(concat_ws(' s.d. ',nullif(btrim(coalesce(f->>'Tanggal Mulai Praktek',f->>'Tanggal Mulai Praktik')),''),
+            nullif(btrim(coalesce(f->>'Tanggal Selesai Praktek',f->>'Tanggal Selesai Praktik')),'')),''),q.record_date::text,''),'registered',$4::text::uuid
+            FROM aureka_quality.quality_records q CROSS JOIN LATERAL(SELECT coalesce(q.core_data->'form_fields',q.core_data->'form_data','{}'::jsonb) f)s
+            WHERE q.room_id=30 AND q.profile_year=$3 AND q.measurement_grain='activity' AND q.status<>'archived' AND q.archived_at IS NULL
+            AND nullif(btrim(f->>'Nama Mahasiswa'),'') IS NOT NULL ON CONFLICT(event_id,source_quality_record_id) DO NOTHING")
+            .bind(&key).bind(title).bind(year).bind(actor.to_string()).execute(&mut *tx).await?.rows_affected();
+        tx.commit().await?;Ok(serde_json::json!({"event_id":key,"inserted":n}))
+    }
+}
