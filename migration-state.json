@@ -1,0 +1,87 @@
+{
+  "project": "AUREKA Full Rust Clean Rewrite",
+  "schema_version": 1,
+  "source": {
+    "repo": "feriprasetio/AUREKA-Hospital-Quality-Intelligence",
+    "branch": "main",
+    "baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "head_verified": true,
+    "access_policy": "read-only"
+  },
+  "target": {
+    "repo": "feriprasetio/aureka-rsudssma",
+    "branch": "main",
+    "initial_sha": "678abdefbdc4c3340325555442ba097aeff6aa9a",
+    "phase_branch": "migration/00-baseline-freeze"
+  },
+  "phase": "00-baseline-freeze",
+  "status": "checkpoint_pending_review",
+  "verified": {
+    "source_sha_matches_main": true,
+    "target_main_initial_commit": true,
+    "target_initial_commit_files": [
+      "LICENSE"
+    ],
+    "source_push_workflows": [
+      {
+        "name": "Preview Build Artifact",
+        "conclusion": "success"
+      },
+      {
+        "name": "AUREKA security scans",
+        "conclusion": "success"
+      },
+      {
+        "name": "Deploy AUREKA to GitHub Pages",
+        "conclusion": "success"
+      }
+    ],
+    "source_package_json_blob": "0e69310c93f9a0864f1abef0d593a5bea3ae3129"
+  },
+  "not_verified": [
+    "live production response and deployed artifact identity",
+    "database schema baseline and backup/restore readiness",
+    "runtime coverage",
+    "performance baseline",
+    "full source inventory",
+    "Rust quality gates"
+  ],
+  "constraints": {
+    "source_mutation": false,
+    "copy_legacy_source": false,
+    "production_data_deletion": false,
+    "production_cutover_requires_approval": true,
+    "active_code_only": true,
+    "no_new_features": true,
+    "no_patient_data_or_secrets_in_git": true
+  },
+  "next": "01-active-code-audit",
+  "next_gate": "Complete pinned source tree inventory, trace entrypoints and conditional reachability; classify unknown files UNVERIFIED, never DEAD without evidence.",
+  "phases": [
+    "00-baseline-freeze",
+    "01-active-code-audit",
+    "02-functional-parity-matrix",
+    "03-rust-workspace",
+    "04-domain-contracts",
+    "05-database-schema",
+    "06-auth-rbac",
+    "07-rest-api",
+    "08-data-access-optimization",
+    "09-quality-engine",
+    "10-patient-clinical-engine",
+    "11-safety-risk-engine",
+    "12-governance-workforce",
+    "13-analytics-engine",
+    "14-import-export",
+    "15-nara-gateway",
+    "16-leptos-foundation",
+    "17-design-system",
+    "18-public-landing",
+    "19-frontend-workspaces",
+    "20-frontend-optimization",
+    "21-regression-parity",
+    "22-performance-uat",
+    "23-deployment-cutover"
+  ],
+  "merge_policy": "No merge before applicable phase gates pass; no production cutover without approval."
+}
