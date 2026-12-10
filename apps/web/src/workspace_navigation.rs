@@ -94,11 +94,13 @@ pub fn preview_sections(module: Module) -> &'static [SectionLink] {
         "#/sumber-daya-manusia/oppe-fppe",
         "Penilaian OPPE",
     )];
-    const ANALYTICS: &[SectionLink] = &[link(
-        "recommendations",
-        "#/program/recommendations",
-        "Pemantauan RTL",
-    )];
+    const ANALYTICS: &[SectionLink] = &[
+        link("programs", "#/program", "Program tahunan"),
+        link("priorities", "#/sekretariat/program-kerja/area-prioritas", "Area prioritas"),
+        link("timeline", "#/sekretariat/program-kerja/timeline", "Timeline"),
+        link("proposals", "#/indikator-mutu/usulan-indikator", "Usulan indikator"),
+        link("recommendations", "#/program/recommendations", "Pemantauan RTL"),
+    ];
     match module {
         Module::Patients => PATIENTS,
         Module::Quality => QUALITY,
