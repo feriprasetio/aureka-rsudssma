@@ -1,0 +1,40 @@
+name: SPM source manifest differential (no deploy)
+on:
+  pull_request:
+    paths:
+      - 'db/neon/spm_inm_query_dependencies_candidate.sql'
+      - 'db/verification/spm_manifest_*.sql'
+      - '.github/workflows/spm-manifest-differential.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-manifest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ephemeral-ci-spm
+          POSTGRES_DB: aureka_spm_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d aureka_spm_ci"
+          --health-interval 3s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Execute source oracle and candidate against the same synthetic rows
+        env:
+          PGPASSWORD: ephemeral-ci-spm
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d aureka_spm_ci \
+            -f db/verification/spm_manifest_fixture.sql \
+            -f db/neon/spm_inm_query_dependencies_candidate.sql \
+            -f db/verification/spm_manifest_differential.sql

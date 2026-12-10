@@ -10,6 +10,9 @@ pub mod quality;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod quality_integration_tests;
 
+#[cfg(all(target_arch = "wasm32", feature = "ci-workerd-quality"))]
+mod workerd_quality_ci;
+
 #[cfg(target_arch = "wasm32")]
 mod edge {
     use tokio_postgres::config::SslMode;
@@ -86,7 +89,7 @@ mod edge {
         Ok(matches!(ok, Ok(true)) && rolled_back)
     }
 
-    fn reply(body: &'static str, status: u16) -> Result<Response> {
+    pub(super) fn reply(body: &'static str, status: u16) -> Result<Response> {
         let mut response = Response::ok(body)?.with_status(status);
         response
             .headers_mut()
@@ -115,6 +118,10 @@ mod edge {
                 Ok(true) => reply(r#"{"status":"ok"}"#, 200),
                 _ => reply(r#"{"status":"unavailable"}"#, 503),
             },
+            #[cfg(feature = "ci-workerd-quality")]
+            (Method::Get, super::workerd_quality_ci::PATH) => {
+                super::workerd_quality_ci::get(&req, &env).await
+            }
             // No auth, R2, AI or clinical endpoints until parity/RLS gates pass.
             _ => reply(r#"{"error":"not_found"}"#, 404),
         }

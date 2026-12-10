@@ -5,6 +5,8 @@ on:
       - 'crates/aureka-worker/**'
       - 'audit/workerd_local_probe_ci.sh'
       - 'db/verification/workerd_local_probe_ci.sql'
+      - 'db/neon/**'
+      - 'db/migrations/0001_identity_foundation.sql'
       - '.github/workflows/local-workerd-pg-probe.yml'
   workflow_dispatch:
 permissions:
@@ -40,17 +42,17 @@ jobs:
         working-directory: crates/aureka-worker
         run: |
           cargo fmt --all --check
-          cargo clippy --locked --target wasm32-unknown-unknown --features ci-local-pg -- -D warnings
+          cargo clippy --locked --target wasm32-unknown-unknown --features ci-local-pg,ci-workerd-quality -- -D warnings
           worker-build --release --out-dir build/ci-default
-          worker-build --release --out-dir build/ci-local -- --features ci-local-pg
+          worker-build --release --out-dir build/ci-local -- --features ci-local-pg,ci-workerd-quality
           python3 - <<'PY'
           from pathlib import Path
-          marker = b'aureka-ci-local-probe-v1'
+          markers = (b'aureka-ci-local-probe-v1', b'aureka-ci-workerd-quality-v1', b'/__ci/workerd-quality')
           default = list(Path('build/ci-default').rglob('*.wasm'))
           local = list(Path('build/ci-local').rglob('*.wasm'))
           assert default and local
-          assert all(marker not in f.read_bytes() for f in default)
-          assert any(marker in f.read_bytes() for f in local)
+          assert all(marker not in f.read_bytes() for f in default for marker in markers)
+          assert all(any(marker in f.read_bytes() for f in local) for marker in markers)
           assert sum(f.stat().st_size for f in default) < 3000000
           PY
           git diff --exit-code -- Cargo.lock
@@ -64,6 +66,12 @@ jobs:
           psql -X -h 127.0.0.1 -U postgres -d aureka_ci -v ON_ERROR_STOP=1 \
             -v "fixture_password=$pw" \
             -f db/verification/staging_unit_probe.sql -f db/verification/workerd_local_probe_ci.sql
+          psql -X -h 127.0.0.1 -U postgres -d aureka_ci -v ON_ERROR_STOP=1 \
+            -f db/migrations/0001_identity_foundation.sql \
+            -f db/neon/0001_quality_read_model.sql \
+            -f db/neon/0002_session_resolver.sql \
+            -f db/neon/ci_quality_fixture.sql \
+            -f db/neon/ci_quality_worker_fixture.sql
       - name: Compare default, disabled, enabled and revoked against Workerd
         env:
           PG_ADMIN_FIXTURE_PASSWORD: ephemeral-ci-admin

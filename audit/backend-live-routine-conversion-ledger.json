@@ -3,8 +3,8 @@
   "scope": "Application schemas only; extension-owned routines excluded; live catalog distinct from pinned repository baseline. No application rows read.",
   "method": "Candidate links identified from this migration branch; not a verified parity assessment. Other existing Rust implementations may exist for unreconciled routines. Overloads are inventoried individually.",
   "total_routines": 359,
-  "identified_candidate_routine_links": 138,
-  "unreconciled_routine_entries": 221,
+  "identified_candidate_routine_links": 161,
+  "unreconciled_routine_entries": 198,
   "active_edge_functions": 11,
   "release_allowed": false,
   "routines": [
@@ -238,7 +238,9 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/monthly_reporting.rs",
+      "notes": "Native repository or invoker-security relational dependency candidate; runtime RLS and source parity pending."
     },
     {
       "schema": "aureka_quality",
@@ -247,7 +249,9 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/monthly_reporting.rs",
+      "notes": "Native repository or invoker-security relational dependency candidate; runtime RLS and source parity pending."
     },
     {
       "schema": "aureka_quality",
@@ -421,7 +425,9 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/spm_repository.rs",
+      "notes": "Native repository or invoker-security relational dependency candidate; runtime RLS and source parity pending."
     },
     {
       "schema": "aureka_quality",
@@ -1143,7 +1149,9 @@
       "returns": "trigger",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/spm_repository.rs",
+      "notes": "Native repository or invoker-security relational dependency candidate; runtime RLS and source parity pending."
     },
     {
       "schema": "aureka_quality",
@@ -1162,7 +1170,9 @@
       "returns": "jsonb",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/spm_repository.rs",
+      "notes": "Native repository or invoker-security relational dependency candidate; runtime RLS and source parity pending."
     },
     {
       "schema": "aureka_quality",
@@ -1171,7 +1181,9 @@
       "returns": "jsonb",
       "volatility": "s",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "db/neon/spm_inm_query_dependencies_candidate.sql",
+      "notes": "Native repository or invoker-security relational dependency candidate; runtime RLS and source parity pending."
     },
     {
       "schema": "aureka_quality",
@@ -1180,7 +1192,9 @@
       "returns": "boolean",
       "volatility": "s",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "db/neon/spm_inm_query_dependencies_candidate.sql",
+      "notes": "Native repository or invoker-security relational dependency candidate; runtime RLS and source parity pending."
     },
     {
       "schema": "aureka_quality",
@@ -1189,7 +1203,9 @@
       "returns": "SETOF aureka_quality.indicator_profiles",
       "volatility": "s",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "db/neon/spm_inm_query_dependencies_candidate.sql",
+      "notes": "Native repository or invoker-security relational dependency candidate; runtime RLS and source parity pending."
     },
     {
       "schema": "aureka_quality",
@@ -1198,7 +1214,9 @@
       "returns": "SETOF aureka_quality.quality_records",
       "volatility": "s",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "db/neon/spm_inm_query_dependencies_candidate.sql",
+      "notes": "Native repository or invoker-security relational dependency candidate; runtime RLS and source parity pending."
     },
     {
       "schema": "aureka_quality",
@@ -1331,7 +1349,9 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/spm_repository.rs",
+      "notes": "Native repository or invoker-security relational dependency candidate; runtime RLS and source parity pending."
     },
     {
       "schema": "aureka_quality",
@@ -1350,7 +1370,9 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/monthly_reporting.rs",
+      "notes": "Native repository or invoker-security relational dependency candidate; runtime RLS and source parity pending."
     },
     {
       "schema": "aureka_risk",
@@ -1708,7 +1730,9 @@
       "returns": "jsonb",
       "volatility": "s",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "db/neon/spm_inm_query_dependencies_candidate.sql",
+      "notes": "Native repository or invoker-security relational dependency candidate; runtime RLS and source parity pending."
     },
     {
       "schema": "aureka_system",
@@ -1795,7 +1819,8 @@
       "returns": "trigger",
       "volatility": "v",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "not_reconciled_in_this_ledger",
+      "notes": "consume_inm_attestation helper implemented in inm_repository.rs; not yet wired into publication transaction; intentionally not counted."
     },
     {
       "schema": "aureka_system",
@@ -2472,7 +2497,9 @@
       "returns": "jsonb",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/inm_repository.rs",
+      "notes": "Native repository or invoker-security relational dependency candidate; runtime RLS and source parity pending."
     },
     {
       "schema": "public",
@@ -2527,7 +2554,9 @@
       "returns": "jsonb",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/inm_repository.rs",
+      "notes": "Native repository or invoker-security relational dependency candidate; runtime RLS and source parity pending."
     },
     {
       "schema": "public",
@@ -2536,7 +2565,9 @@
       "returns": "jsonb",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/inm_repository.rs",
+      "notes": "Native repository or invoker-security relational dependency candidate; runtime RLS and source parity pending."
     },
     {
       "schema": "public",
@@ -2545,7 +2576,9 @@
       "returns": "jsonb",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/inm_repository.rs",
+      "notes": "Native repository or invoker-security relational dependency candidate; runtime RLS and source parity pending."
     },
     {
       "schema": "public",
@@ -2554,7 +2587,9 @@
       "returns": "jsonb",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/inm_repository.rs",
+      "notes": "Native repository or invoker-security relational dependency candidate; runtime RLS and source parity pending."
     },
     {
       "schema": "public",
@@ -2908,7 +2943,9 @@
       "returns": "TABLE(room_id bigint, month integer, measurement_grain text, total bigint)",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/monthly_reporting.rs",
+      "notes": "Native repository or invoker-security relational dependency candidate; runtime RLS and source parity pending."
     },
     {
       "schema": "public",
@@ -2917,7 +2954,9 @@
       "returns": "TABLE(room_id bigint, month integer, total bigint, latest_report_at timestamp with time zone, latest_period date)",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/monthly_reporting.rs",
+      "notes": "Native repository or invoker-security relational dependency candidate; runtime RLS and source parity pending."
     },
     {
       "schema": "public",
@@ -2973,7 +3012,9 @@
       "returns": "boolean",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/inm_repository.rs",
+      "notes": "Native repository or invoker-security relational dependency candidate; runtime RLS and source parity pending."
     },
     {
       "schema": "public",
@@ -3093,7 +3134,9 @@
       "returns": "boolean",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/spm_repository.rs",
+      "notes": "Native repository or invoker-security relational dependency candidate; runtime RLS and source parity pending."
     },
     {
       "schema": "public",
@@ -3102,7 +3145,9 @@
       "returns": "jsonb",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/spm_repository.rs",
+      "notes": "Native repository or invoker-security relational dependency candidate; runtime RLS and source parity pending."
     },
     {
       "schema": "public",
@@ -3111,7 +3156,9 @@
       "returns": "jsonb",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/spm_repository.rs",
+      "notes": "Native repository or invoker-security relational dependency candidate; runtime RLS and source parity pending."
     },
     {
       "schema": "public",
