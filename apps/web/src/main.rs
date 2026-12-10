@@ -6,6 +6,9 @@ mod actionable_dashboard;
 #[cfg(any(test, target_arch = "wasm32"))]
 mod risk_workspace;
 
+#[cfg(any(test, target_arch = "wasm32"))]
+mod patient_aggregate;
+
 #[cfg(target_arch = "wasm32")]
 mod public_preview;
 
@@ -17,6 +20,12 @@ mod workspace_forms;
 
 #[cfg(target_arch = "wasm32")]
 mod governance_preview;
+
+#[cfg(target_arch = "wasm32")]
+mod secretariat_workspace;
+
+#[cfg(target_arch = "wasm32")]
+mod account_workspace;
 
 #[cfg(target_arch = "wasm32")]
 mod staging_session;
@@ -31,9 +40,22 @@ mod clinical_workspace;
 mod quality_aggregate;
 
 #[cfg(target_arch = "wasm32")]
+mod appearance_settings;
+
+#[cfg(target_arch = "wasm32")]
+mod spatial_settings;
+
+#[cfg(target_arch = "wasm32")]
+mod insights_workspace;
+
+#[cfg(target_arch = "wasm32")]
+mod nara_workspace;
+
+#[cfg(target_arch = "wasm32")]
 mod preview {
     use crate::actionable_dashboard::ActionableDashboard;
     use crate::clinical_workspace::{ClinicalWorkspace, diagnosis_slug};
+    use crate::patient_aggregate::PatientAggregate;
     use crate::quality_aggregate::QualityAggregate;
     use crate::risk_workspace::RiskWorkspace;
     use crate::workspace_navigation::{
@@ -111,9 +133,24 @@ mod preview {
             route_hash.set(browser_hash());
         });
         on_cleanup(move || listener.remove());
+        let appearance = RwSignal::new(crate::appearance_settings::load());
+        let spatial = RwSignal::new(crate::spatial_settings::load());
         let theme = RwSignal::new(saved_theme());
         let mode = RwSignal::new(saved_mode());
         let storage_listener = window_event_listener(leptos::ev::storage, move |event| {
+            if event.storage_area() == storage()
+                && matches!(
+                    event.key().as_deref(),
+                    None | Some(crate::spatial_settings::KEY)
+                )
+            {
+                spatial.set(crate::spatial_settings::load());
+            }
+            if event.storage_area() == storage()
+                && matches!(event.key().as_deref(), None | Some("aureka:appearance:v2"))
+            {
+                appearance.set(crate::appearance_settings::load());
+            }
             if event.storage_area() == storage()
                 && matches!(
                     event.key().as_deref(),
@@ -131,10 +168,25 @@ mod preview {
         let result = RwSignal::new(String::new());
         let error = RwSignal::new(false);
         view! {
-            <div class="shell" data-theme=move || theme.get() data-mode=move || mode.get()>
+            <div class="shell" data-theme=move || theme.get() data-mode=move || mode.get()
+                data-aureka-text-size=move || crate::appearance_settings::selected(&appearance.get(), "textSize")
+                data-aureka-density=move || crate::appearance_settings::selected(&appearance.get(), "density")
+                data-aureka-table-density=move || crate::appearance_settings::selected(&appearance.get(), "tableDensity")
+                data-aureka-reading-width=move || crate::appearance_settings::selected(&appearance.get(), "readingWidth")
+                data-motion=move || crate::appearance_settings::selected(&appearance.get(), "motion")
+                data-aureka-surface=move || crate::appearance_settings::selected(&appearance.get(), "surface")
+                data-aureka-material=move || crate::appearance_settings::selected(&appearance.get(), "material")
+                data-aureka-contrast=move || crate::appearance_settings::selected(&appearance.get(), "contrast")
+                data-aureka-dividers=move || crate::appearance_settings::selected(&appearance.get(), "dividers")
+                data-aureka-header=move || crate::appearance_settings::selected(&appearance.get(), "header")
+                data-spatial-position=move || spatial.get().position
+                data-spatial-mode=move || spatial.get().mode
+                data-spatial-dock=move || spatial.get().dock.to_string()>
                 <header class="topbar">
                     <div class="brand"><span class="brandmark" aria-hidden="true">"A"</span><div><strong>"AUREKA"</strong><small>"Hospital Quality Intelligence"</small></div></div>
                     <div class="preferences">
+                        <button type="button" class="secondary" on:click=move |_|crate::spatial_settings::cycle(spatial)>"Mode navigasi"</button>
+                        <a class="appearance-link" href="#/pengaturan/appearance">"Tampilan"</a>
                         <label>"Tema"
                             <select id="theme" prop:value=move || theme.get() on:change=move |ev| {
                                 let value = event_target_value(&ev);
@@ -186,10 +238,10 @@ mod preview {
                             class:mobile-menu-open=move || mobile_menu_open.get()>
                             <p class="eyebrow">"MODUL AUREKA"</p>
                             {Module::ALL.into_iter().map(|module| view! {
-                                <a class="workspace-link" href=workspace_href(module)
+                                <a class="workspace-link" href=workspace_href(module) title=module.label() aria-label=module.label()
                                     aria-current=move || (route().map(|value| value.module).unwrap_or(Module::Home) == module)
                                         .then_some("page")>
-                                    {module.label()}
+                                    <span class="module-symbol" aria-hidden="true">{crate::spatial_settings::symbol(module)}</span><span class="module-label">{module.label()}</span>
                                 </a>
                             }).collect_view()}
                             <p class="eyebrow">"LABORATORIUM SINTETIS"</p>
@@ -238,7 +290,17 @@ mod preview {
                                     <p class="notice" role="status">
                                         "Rute dikenali. Alur kerja produksi untuk bagian ini belum tersedia."
                                     </p>
+                                    {(destination.module == Module::Settings && destination.section == "appearance")
+                                        .then(|| view! { <crate::appearance_settings::AppearanceSettings prefs=appearance spatial=spatial/> })}
+                                    {(destination.module == Module::Secretariat)
+                                        .then(|| view! { <crate::secretariat_workspace::SecretariatWorkspace invitations=destination.section == "invitations"/> })}
+                                    {(destination.module == Module::Insights).then(|| view! { <crate::insights_workspace::InsightsWorkspace/> })}
+                                    {(destination.module == Module::Nara).then(|| view! { <crate::nara_workspace::NaraWorkspace/> })}
+                                    {(destination.module == Module::Settings && destination.section != "appearance")
+                                        .then(|| view! { <crate::account_workspace::AccountWorkspace section=destination.section.clone()/> })}
                                     {show_quality.then(|| view! { <QualityAggregate/> })}
+                                    {(destination.module == Module::Patients && matches!(destination.section.as_str(), "icd" | "los"))
+                                        .then(|| view! { <PatientAggregate/> })}
                                     {(destination.module == Module::Quality && destination.section == "spm")
                                         .then(|| view! { <crate::workspace_forms::SpmForm/> })}
                                     {(destination.module == Module::Safety && destination.section == "incidents")

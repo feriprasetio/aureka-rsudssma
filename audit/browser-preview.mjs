@@ -72,6 +72,40 @@ try {
  console.log('AUREKA_THEME_PREFERENCES=reload, cross-tab synchronization, legacy theme and mode');
  await page.selectOption('#mode','system');
  console.log('AUREKA_APPROVED_PALETTES=6 palettes, 18 tokens each, system mode light and dark');
+ const appearance = await context.newPage();
+ await appearance.goto(new URL('#/pengaturan/appearance', page.url()).href);
+ const settings = appearance.locator('#appearance-settings');
+ await settings.waitFor();
+ await appearance.locator('#theme').selectOption('modern');
+ const preferences = [
+   ['Ukuran teks', 'l', 'data-aureka-text-size', 'm'],
+   ['Kepadatan ruang kerja', 'compact', 'data-aureka-density', 'comfortable'],
+   ['Kepadatan tabel', 'relaxed', 'data-aureka-table-density', 'regular'],
+   ['Lebar baca', 'focused', 'data-aureka-reading-width', 'fluid'],
+   ['Animasi', 'off', 'data-motion', 'on'],
+ ];
+ const appearanceShell = appearance.locator('.shell');
+ for (const [label, value, attribute] of preferences) {
+   await settings.getByLabel(label).selectOption(value);
+   assert.equal(await appearanceShell.getAttribute(attribute), value);
+ }
+ await appearance.reload();
+ await settings.waitFor();
+ for (const [label, value, attribute] of preferences) {
+   assert.equal(await settings.getByLabel(label).inputValue(), value);
+   assert.equal(await appearanceShell.getAttribute(attribute), value);
+ }
+ assert.equal(await appearance.locator('.main').evaluate(el => getComputedStyle(el).maxWidth), '1000px');
+ await settings.getByRole('button', {name:'Reset preferensi tampilan'}).click();
+ await appearance.reload();
+ await settings.waitFor();
+ for (const [label, , attribute, defaultValue] of preferences) {
+   assert.equal(await settings.getByLabel(label).inputValue(), defaultValue);
+   assert.equal(await appearanceShell.getAttribute(attribute), defaultValue);
+ }
+ assert.equal(await appearanceShell.getAttribute('data-theme'), 'modern');
+ await appearance.close();
+ console.log('AUREKA_APPEARANCE_SETTINGS=five persisted controls, applied reading width and reset');
  assert.equal(await page.locator('#portal-inm-panel [data-indicator]').count(),13);
  await page.click('#portal-kp');
  assert.equal(await page.locator('#portal-kp-panel').isVisible(),true);
@@ -350,6 +384,25 @@ try {
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
  }
  console.log('AUREKA_WORKSPACE_SECTION_NAV=5 module paths, active section and mobile width');
+
+ await page.goto('http://127.0.0.1:8765/#/register-pasien');
+ await page.locator('.workspace-section-link[href="#/pasien/statistik/icd"]').click();
+ await page.locator('#patient-ready').waitFor();
+ assert.equal(await page.locator('#patient-months tbody tr').count(),12);
+ assert.equal(await page.locator('#patient-codes tbody tr').count(),2);
+ assert.equal(await page.locator('#patient-los').innerText(),'3.4 hari');
+ await page.selectOption('#patient-scenario','empty');
+ assert.equal(await page.locator('#patient-los').innerText(),'—');
+ assert.equal(await page.locator('#patient-codes tbody tr').count(),0);
+ for(const scenario of ['denied','wrong']){
+   await page.selectOption('#patient-scenario',scenario);
+   await page.locator('#patient-unavailable').waitFor();
+   assert.equal(await page.locator('#patient-ready').count(),0);
+ }
+ await page.locator('.workspace-section-link[href="#/pasien/statistik/los"]').click();
+ await page.locator('#workspace-route[data-workspace-section="los"] #patient-ready').waitFor();
+ assert.equal(await page.locator('#patient-los').innerText(),'3.4 hari');
+ console.log('AUREKA_PATIENT_AGGREGATE=ICD and LOS routes, zero episodes, missing LOS, denied and wrong scope');
  assert.deepEqual(errors,[]);
  console.log('AUREKA_BROWSER_PREVIEW=7 calculators, 9 theme/mode selections, invalid input, reset, mobile width');
 }finally{await browser.close();}
