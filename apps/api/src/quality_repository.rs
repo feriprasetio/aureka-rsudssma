@@ -8,6 +8,7 @@ use sqlx::{PgPool, Postgres, Transaction};
 use uuid::Uuid;
 use std::collections::HashSet;
 mod import_batch;
+mod patient_index;
 pub use import_batch::StageRow;
 
 #[derive(Debug)]
@@ -199,6 +200,7 @@ impl QualityRepository {
                 .bind(&subject).bind(&core).bind(status).bind(review).bind(&actor).fetch_one(&mut **tx).await?;
             Uuid::parse_str(&value).map_err(|_| RpcError::Database)?
         };
+        patient_index::sync_patient_index(tx,record,room,grain,p.get("core_data").unwrap_or(&Value::Null),prior.is_none()).await?;
         let record_text=record.to_string();
         sqlx::query("DELETE FROM aureka_quality.quality_record_responses WHERE record_id=$1::text::uuid")
             .bind(&record_text).execute(&mut **tx).await?;
