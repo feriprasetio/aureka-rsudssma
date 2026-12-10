@@ -23,6 +23,7 @@ mod preview {
 
     const THEME_KEY: &str = "aureka-theme";
     const MODE_KEY: &str = "aureka-mode-preference";
+    const LEGACY_MODE_KEY: &str = "aureka-mode";
 
     fn storage() -> Option<web_sys::Storage> {
         web_sys::window()?.local_storage().ok().flatten()
@@ -34,8 +35,8 @@ mod preview {
 
     fn saved_theme() -> String {
         match read_preference(THEME_KEY).as_deref() {
-            Some("minimalis") => "minimalis",
-            Some("modern") => "modern",
+            Some("minimalis" | "warm-silk") => "minimalis",
+            Some("modern" | "velvet-onyx") => "modern",
             _ => "alkadrie",
         }
         .to_owned()
@@ -45,7 +46,16 @@ mod preview {
         match read_preference(MODE_KEY).as_deref() {
             Some("terang") => "light",
             Some("gelap") => "dark",
-            _ => "system",
+            Some("system") => "system",
+            _ => match read_preference(THEME_KEY).as_deref() {
+                Some("velvet-onyx") => "dark",
+                Some("porcelain" | "warm-silk") => "light",
+                _ => match read_preference(LEGACY_MODE_KEY).as_deref() {
+                    Some("terang") => "light",
+                    Some("gelap") => "dark",
+                    _ => "system",
+                },
+            },
         }
         .to_owned()
     }
@@ -65,6 +75,19 @@ mod preview {
     pub fn App() -> impl IntoView {
         let theme = RwSignal::new(saved_theme());
         let mode = RwSignal::new(saved_mode());
+        let storage_listener = window_event_listener(leptos::ev::storage, move |event| {
+            if event.storage_area() == storage()
+                && matches!(
+                    event.key().as_deref(),
+                    None | Some(THEME_KEY | MODE_KEY | LEGACY_MODE_KEY)
+                )
+            {
+                theme.set(saved_theme());
+                mode.set(saved_mode());
+            }
+        });
+        on_cleanup(move || storage_listener.remove());
+
         let selected = RwSignal::new("sum".to_owned());
         let input = RwSignal::new(sample("sum"));
         let result = RwSignal::new(String::new());
@@ -78,6 +101,13 @@ mod preview {
                             <select id="theme" prop:value=move || theme.get() on:change=move |ev| {
                                 let value = event_target_value(&ev);
                                 if matches!(value.as_str(), "alkadrie" | "minimalis" | "modern") {
+                                    // Preserve the inferred appearance before replacing a legacy theme.
+                                    let appearance = match mode.get_untracked().as_str() {
+                                        "light" => "terang",
+                                        "dark" => "gelap",
+                                        _ => "system",
+                                    };
+                                    save_preference(MODE_KEY, appearance);
                                     save_preference(THEME_KEY, &value);
                                     theme.set(value);
                                 }

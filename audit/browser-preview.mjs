@@ -45,6 +45,30 @@ try {
    const accent=await page.locator('.shell').evaluate(el=>getComputedStyle(el).getPropertyValue('--accent').trim());
    assert.equal(accent,approved['modern/'+(colorScheme==='light'?'terang':'gelap')].accent);
  }
+ const peer = await page.context().newPage();
+ await peer.goto(page.url());
+ await peer.locator('#theme').waitFor();
+ await page.selectOption('#theme', 'minimalis');
+ await page.selectOption('#mode', 'dark');
+ await peer.waitForFunction(() => document.querySelector('.shell')?.dataset.theme === 'minimalis'
+   && document.querySelector('.shell')?.dataset.mode === 'dark');
+ await peer.reload();
+ await peer.waitForFunction(() => document.querySelector('.shell')?.dataset.theme === 'minimalis'
+   && document.querySelector('.shell')?.dataset.mode === 'dark');
+ await peer.evaluate(() => {
+   localStorage.removeItem('aureka-mode-preference');
+   localStorage.setItem('aureka-theme', 'warm-silk');
+ });
+ await page.waitForFunction(() => document.querySelector('.shell')?.dataset.mode === 'light');
+ await peer.reload();
+ await peer.waitForFunction(() => document.querySelector('.shell')?.dataset.theme === 'minimalis'
+   && document.querySelector('.shell')?.dataset.mode === 'light');
+ await peer.selectOption('#theme', 'modern');
+ await peer.reload();
+ await peer.waitForFunction(() => document.querySelector('.shell')?.dataset.theme === 'modern'
+   && document.querySelector('.shell')?.dataset.mode === 'light');
+ await peer.close();
+ console.log('AUREKA_THEME_PREFERENCES=reload, cross-tab synchronization, legacy theme and mode');
  console.log('AUREKA_APPROVED_PALETTES=6 palettes, 18 tokens each, system mode light and dark');
  assert.equal(await page.locator('#portal-inm-panel [data-indicator]').count(),13);
  await page.click('#portal-kp');
