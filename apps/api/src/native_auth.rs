@@ -69,6 +69,9 @@ impl NativeAuth {
     /// Per-username persistent throttle. Additional trusted edge/IP limits are
     /// required to bound account enumeration and password-hashing workload.
     /// Rate window is committed before attempting password verification.
+    // Replaces legacy public.aureka_login_email: resolve the normalized username
+    // inside the password-verification query, never return or enumerate email
+    // addresses as a pre-authentication operation. No standalone lookup route.
     pub async fn login(&self,raw_username:&str,password:&str)->Result<NativeLogin> {
         let username=username(raw_username)?;
         if !password_valid(password) {return Err(NativeAuthError::Unauthenticated);}
