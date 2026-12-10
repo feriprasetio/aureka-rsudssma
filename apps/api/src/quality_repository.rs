@@ -22,6 +22,8 @@ mod patient_safety;
 mod clinical_audit;
 mod canonical_encounter;
 mod clinical_event;
+mod performance;
+mod staff_assignment;
 pub use clinical_event::ClinicalEventInput;
 pub use risk_workflow::RiskRatingInput;
 pub use reconciliation_bulk::BulkScope;
