@@ -1516,5 +1516,31 @@
     },
     "next_gate": "Joined authenticated browser–Worker–ephemeral PostgreSQL read; subsequent provider runtime and release gates independently verified.",
     "release_allowed": false
+  },
+  "integrated_rust_slices": {
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "status": "combined_synthetic_ci_pending",
+    "integration_pr": 27,
+    "component_prs": [
+      26,
+      33,
+      34
+    ],
+    "scope": [
+      "Leptos legacy theme restoration and cross-tab synchronization",
+      "Synthetic internal quality aggregate workspace",
+      "Internal Worker identity proof and Neon session resolution"
+    ],
+    "verification": [
+      "Run full Rust foundation and browser workflow on the integration commit",
+      "Run isolated Worker edge, session resolver and identity proof workflows",
+      "Run synthetic Neon quality projection and authorization checks"
+    ],
+    "remaining": [
+      "Effective source reconciliation and live runtime binding evidence",
+      "Complete modules, authenticated frontend API integration and UAT"
+    ],
+    "release_allowed": false
   }
 }

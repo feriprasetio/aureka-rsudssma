@@ -1646,5 +1646,31 @@
     "frontend_commit": "55be9e840c4626d9db76419d1a89707f1323a980",
     "backend_differential_commit": "2e09fc416c18a08edaf6b84e9be242f9fcd37e6e",
     "composition": "Separate verified slices. No joined runtime or production parity."
+  },
+  "integrated_rust_slices": {
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "status": "combined_synthetic_ci_pending",
+    "integration_pr": 27,
+    "component_prs": [
+      26,
+      33,
+      34
+    ],
+    "scope": [
+      "Leptos legacy theme restoration and cross-tab synchronization",
+      "Synthetic internal quality aggregate workspace",
+      "Internal Worker identity proof and Neon session resolution"
+    ],
+    "verification": [
+      "Run full Rust foundation and browser workflow on the integration commit",
+      "Run isolated Worker edge, session resolver and identity proof workflows",
+      "Run synthetic Neon quality projection and authorization checks"
+    ],
+    "remaining": [
+      "Effective source reconciliation and live runtime binding evidence",
+      "Complete modules, authenticated frontend API integration and UAT"
+    ],
+    "release_allowed": false
   }
 }

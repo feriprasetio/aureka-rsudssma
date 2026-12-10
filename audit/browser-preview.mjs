@@ -45,6 +45,30 @@ try {
    const accent=await page.locator('.shell').evaluate(el=>getComputedStyle(el).getPropertyValue('--accent').trim());
    assert.equal(accent,approved['modern/'+(colorScheme==='light'?'terang':'gelap')].accent);
  }
+ const peer = await page.context().newPage();
+ await peer.goto(page.url());
+ await peer.locator('#theme').waitFor();
+ await page.selectOption('#theme', 'minimalis');
+ await page.selectOption('#mode', 'dark');
+ await peer.waitForFunction(() => document.querySelector('.shell')?.dataset.theme === 'minimalis'
+   && document.querySelector('.shell')?.dataset.mode === 'dark');
+ await peer.reload();
+ await peer.waitForFunction(() => document.querySelector('.shell')?.dataset.theme === 'minimalis'
+   && document.querySelector('.shell')?.dataset.mode === 'dark');
+ await peer.evaluate(() => {
+   localStorage.removeItem('aureka-mode-preference');
+   localStorage.setItem('aureka-theme', 'warm-silk');
+ });
+ await page.waitForFunction(() => document.querySelector('.shell')?.dataset.mode === 'light');
+ await peer.reload();
+ await peer.waitForFunction(() => document.querySelector('.shell')?.dataset.theme === 'minimalis'
+   && document.querySelector('.shell')?.dataset.mode === 'light');
+ await peer.selectOption('#theme', 'modern');
+ await peer.reload();
+ await peer.waitForFunction(() => document.querySelector('.shell')?.dataset.theme === 'modern'
+   && document.querySelector('.shell')?.dataset.mode === 'light');
+ await peer.close();
+ console.log('AUREKA_THEME_PREFERENCES=reload, cross-tab synchronization, legacy theme and mode');
  console.log('AUREKA_APPROVED_PALETTES=6 palettes, 18 tokens each, system mode light and dark');
  assert.equal(await page.locator('#portal-inm-panel [data-indicator]').count(),13);
  await page.click('#portal-kp');
@@ -187,6 +211,36 @@ try {
  await page.locator('#cp-diagnosis-missing').waitFor();
  assert.equal(await page.locator('#cp-diagnosis-detail').count(),0);
  console.log('AUREKA_CP_WORKSPACE=synthetic diagnosis list, distinct audit summaries, back/forward/reload and unknown-route isolation');
+ const priorStageCalls=stageCalls;
+ let unexpectedQualityRequests=0;
+ page.on('request',request=>{
+   if(new URL(request.url()).pathname.startsWith('/api/'))unexpectedQualityRequests++;
+ });
+ await page.goto('http://127.0.0.1:8765/#/indikator-mutu/monitoring');
+ await page.locator('#quality-aggregate').waitFor();
+ assert.equal(await page.locator('#qa-profiles li').count(),2);
+ assert.match(await page.locator('#qa-counts').innerText(),/monthly: 12/);
+ assert.match(await page.locator('#qa-reports').innerText(),/Jumlah laporan: 8/);
+ assert.match(await page.locator('#qa-profiles').innerText(),/Target: Belum ditetapkan/);
+ await page.selectOption('#qa-month','2');
+ assert.match(await page.locator('#qa-counts').innerText(),/monthly: 0/);
+ assert.match(await page.locator('#qa-reports').innerText(),/Periode terakhir: Belum tercatat/);
+ await page.selectOption('#qa-month','3');
+ assert.match(await page.locator('#qa-counts').innerText(),/Belum ada rekaman/);
+ await page.selectOption('#qa-scenario','empty');
+ await page.locator('#qa-empty-profiles').waitFor();
+ await page.selectOption('#qa-scenario','unavailable');
+ await page.locator('#qa-unavailable').waitFor();
+ assert.equal(await page.locator('#qa-ready').count(),0);
+ await page.selectOption('#qa-scenario','scope');
+ await page.getByText('Respons simulasi di luar cakupan unit.',{exact:false}).waitFor();
+ assert.equal(await page.locator('#qa-profiles').count(),0);
+ await page.selectOption('#qa-scenario','standard');
+ await page.selectOption('#qa-month','1');
+ assert.match(await page.locator('#qa-counts').innerText(),/monthly: 12/);
+ assert.equal(stageCalls,priorStageCalls);
+ assert.equal(unexpectedQualityRequests,0);
+ console.log('AUREKA_QUALITY_AGGREGATE=typed projection, monthly zero vs missing, empty profiles, unavailable and wrong scope; zero API requests');
  assert.deepEqual(errors,[]);
  console.log('AUREKA_BROWSER_PREVIEW=7 calculators, 9 theme/mode selections, invalid input, reset, mobile width');
 }finally{await browser.close();}
