@@ -25,7 +25,17 @@ async fn run() -> Result<(), &'static str> {
     let listener = tokio::net::TcpListener::bind(addr)
         .await
         .map_err(|_| "Bind failed")?;
-    axum::serve(listener, aureka_api::router(pool))
+    let mut router = aureka_api::router(pool);
+    match (env::var("AUREKA_AUTH_ORIGIN"), env::var("AUREKA_AUTH_PUBLISHABLE_KEY")) {
+        (Ok(origin), Ok(key)) => {
+            let auth = aureka_api::auth::AuthClient::new(&origin, &key)
+                .map_err(|_| "Invalid authentication configuration")?;
+            router = router.merge(aureka_api::auth::routes(auth));
+        }
+        (Err(env::VarError::NotPresent), Err(env::VarError::NotPresent)) => {}
+        _ => return Err("Authentication configuration must be provided together"),
+    }
+    axum::serve(listener, router)
         .with_graceful_shutdown(async {
             let _ = tokio::signal::ctrl_c().await;
         })

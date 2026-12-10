@@ -1,0 +1,27 @@
+name: Auth adapter bootstrap
+on:
+  push:
+    branches: ['migration/06-server-auth']
+permissions:
+  contents: read
+jobs:
+  auth-bootstrap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Resolve new dependencies and print lockfile metadata
+        run: |
+          cargo generate-lockfile
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          lines = Path('Cargo.lock').read_text().splitlines(keepends=True)
+          for i in range(0, len(lines), 100):
+              print('AUREKA_LOCK_CHUNK '+json.dumps(''.join(lines[i:i+100])))
+          PY
+      - run: cargo fmt --all --check
+      - run: cargo clippy --locked -p aureka-api --all-targets -- -D warnings
+      - run: cargo test --locked -p aureka-api --lib
