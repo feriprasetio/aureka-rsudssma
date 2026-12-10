@@ -40,6 +40,9 @@ mod insights_workspace;
 mod nara_workspace;
 
 #[cfg(target_arch = "wasm32")]
+mod nara_mascot;
+
+#[cfg(target_arch = "wasm32")]
 mod preview {
     use crate::actionable_dashboard::ActionableDashboard;
     use crate::clinical_workspace::{ClinicalWorkspace, diagnosis_slug};
