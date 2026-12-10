@@ -72,6 +72,40 @@ try {
  console.log('AUREKA_THEME_PREFERENCES=reload, cross-tab synchronization, legacy theme and mode');
  await page.selectOption('#mode','system');
  console.log('AUREKA_APPROVED_PALETTES=6 palettes, 18 tokens each, system mode light and dark');
+ const appearance = await context.newPage();
+ await appearance.goto(new URL('#/pengaturan/appearance', page.url()).href);
+ const settings = appearance.locator('#appearance-settings');
+ await settings.waitFor();
+ await appearance.locator('#theme').selectOption('modern');
+ const preferences = [
+   ['Ukuran teks', 'l', 'data-aureka-text-size', 'm'],
+   ['Kepadatan ruang kerja', 'compact', 'data-aureka-density', 'comfortable'],
+   ['Kepadatan tabel', 'relaxed', 'data-aureka-table-density', 'regular'],
+   ['Lebar baca', 'focused', 'data-aureka-reading-width', 'fluid'],
+   ['Animasi', 'off', 'data-motion', 'on'],
+ ];
+ const appearanceShell = appearance.locator('.shell');
+ for (const [label, value, attribute] of preferences) {
+   await settings.getByLabel(label).selectOption(value);
+   assert.equal(await appearanceShell.getAttribute(attribute), value);
+ }
+ await appearance.reload();
+ await settings.waitFor();
+ for (const [label, value, attribute] of preferences) {
+   assert.equal(await settings.getByLabel(label).inputValue(), value);
+   assert.equal(await appearanceShell.getAttribute(attribute), value);
+ }
+ assert.equal(await appearance.locator('.main').evaluate(el => getComputedStyle(el).maxWidth), '1000px');
+ await settings.getByRole('button', {name:'Reset preferensi tampilan'}).click();
+ await appearance.reload();
+ await settings.waitFor();
+ for (const [label, , attribute, defaultValue] of preferences) {
+   assert.equal(await settings.getByLabel(label).inputValue(), defaultValue);
+   assert.equal(await appearanceShell.getAttribute(attribute), defaultValue);
+ }
+ assert.equal(await appearanceShell.getAttribute('data-theme'), 'modern');
+ await appearance.close();
+ console.log('AUREKA_APPEARANCE_SETTINGS=five persisted controls, applied reading width and reset');
  assert.equal(await page.locator('#portal-inm-panel [data-indicator]').count(),13);
  await page.click('#portal-kp');
  assert.equal(await page.locator('#portal-kp-panel').isVisible(),true);
