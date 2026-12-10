@@ -10,6 +10,7 @@ use std::collections::HashSet;
 mod import_batch;
 mod patient_index;
 mod admin_rooms;
+mod indicator_review;
 pub use admin_rooms::RoomInput;
 pub use import_batch::StageRow;
 
