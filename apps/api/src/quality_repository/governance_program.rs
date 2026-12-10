@@ -152,3 +152,39 @@ impl QualityRepository {
         Uuid::parse_str(&key).map_err(|_|RpcError::Database)
     }
 }
+
+impl QualityRepository {
+    pub async fn gov_program_list(&self,actor:Uuid,year:Option<i32>)->Result<Value>{
+        if year.is_some_and(|y|!(2020..=2200).contains(&y)){return Err(RpcError::Invalid);}
+        let mut tx=self.pool.begin().await?;
+        let c=me(&mut tx,actor).await?;
+        let levels:Vec<String>=match c.role.as_str(){
+            "ADMIN"|"PMKP"|"MANAGEMENT"|"DIREKTUR"=>vec!["DEWAN_PENGAWAS","DIREKTUR","KABID","UNIT"],
+            "DEWAN_PENGAWAS"=>vec!["DEWAN_PENGAWAS"],"KABID"=>vec!["KABID"],
+            "PIC"|"VALIDATOR"=>vec!["UNIT"],_=>return Err(RpcError::Forbidden)
+        }.into_iter().map(str::to_owned).collect();
+        let result=sqlx::query_scalar::<_,String>("WITH visible_actions AS (
+            SELECT a.* FROM aureka_governance.actions a LEFT JOIN aureka_governance.recommendations r ON r.id=a.recommendation_id
+            WHERE a.responsible_level=ANY($4::text[]) AND ($2 NOT IN ('PIC','VALIDATOR') OR a.assigned_room_id=$3)
+            AND ($1::integer IS NULL OR r.program_year IS NULL OR r.program_year=$1)
+            ) SELECT jsonb_build_object('role',$2::text,'can_manage',$2 IN ('ADMIN','PMKP'),
+            'can_evaluate',$2 IN ('ADMIN','PMKP','DIREKTUR'),
+            'recommendations',coalesce((SELECT jsonb_agg(to_jsonb(r) ORDER BY r.given_at DESC,r.created_at DESC,r.id)
+                FROM aureka_governance.recommendations r WHERE ($1 IS NULL OR r.program_year=$1)
+                AND ($2 IN ('ADMIN','PMKP','MANAGEMENT','DIREKTUR') OR r.issued_by_level=$2
+                OR EXISTS(SELECT 1 FROM visible_actions a WHERE a.recommendation_id=r.id))),'[]'::jsonb),
+            'actions',coalesce((SELECT jsonb_agg(to_jsonb(a)||jsonb_build_object('room_name',m.name,'last_evaluation',
+                (SELECT to_jsonb(e) FROM aureka_governance.action_evaluations e WHERE e.action_id=a.id ORDER BY evaluated_at DESC,id LIMIT 1))
+                ORDER BY a.due_date NULLS LAST,a.created_at,a.id) FROM visible_actions a
+                LEFT JOIN public.master_rooms m ON m.id=a.assigned_room_id),'[]'::jsonb),
+            'priority_areas',coalesce((SELECT jsonb_agg(to_jsonb(p)||jsonb_build_object('room_name',m.name)
+                ORDER BY CASE p.priority WHEN 'tinggi' THEN 1 WHEN 'sedang' THEN 2 ELSE 3 END,p.created_at DESC,p.id)
+                FROM aureka_governance.annual_priority_areas p LEFT JOIN public.master_rooms m ON m.id=p.owner_room_id
+                WHERE ($1 IS NULL OR p.program_year=$1) AND ($2 IN ('ADMIN','PMKP','MANAGEMENT','DIREKTUR','DEWAN_PENGAWAS')
+                OR (p.owner_room_id IS NOT NULL AND (p.owner_room_id=$3 OR EXISTS(SELECT 1
+                FROM aureka_system.user_room_assignments x WHERE x.user_id=$5::text::uuid AND x.room_id=p.owner_room_id AND x.is_active))))),'[]'::jsonb))::text")
+            .bind(year).bind(&c.role).bind(c.primary).bind(levels).bind(actor.to_string()).fetch_one(&mut *tx).await?;
+        tx.commit().await?;
+        parse(result)
+    }
+}
