@@ -69,6 +69,7 @@ try {
  await peer.waitForFunction(() => document.querySelector('.shell')?.dataset.theme === 'modern'
    && document.querySelector('.shell')?.dataset.mode === 'light');
  await peer.close();
+ await page.selectOption('#mode', 'system');
  console.log('AUREKA_THEME_PREFERENCES=reload, cross-tab synchronization, legacy theme and mode');
  console.log('AUREKA_APPROVED_PALETTES=6 palettes, 18 tokens each, system mode light and dark');
  assert.equal(await page.locator('#portal-inm-panel [data-indicator]').count(),13);
