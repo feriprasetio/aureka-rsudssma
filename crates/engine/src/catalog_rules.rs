@@ -154,3 +154,135 @@ pub fn clinical_pathway_procedure_match(
         _ => false,
     }
 }
+
+
+fn json_text(value: Option<&Value>) -> Option<String> {
+    match value? {
+        Value::Null => None,
+        Value::String(s) => Some(s.clone()),
+        v => Some(v.to_string()),
+    }
+}
+
+fn first_text(items: &[Option<&Value>], trimmed: bool) -> Option<String> {
+    items.iter().find_map(|v| {
+        let s = json_text(*v)?;
+        if !trimmed { return Some(s); }
+        let s = s.trim_matches(' ');
+        (!s.is_empty()).then(|| s.to_owned())
+    })
+}
+
+/// Projection of already-authorized episode fields. Never a public DTO.
+#[derive(Debug, serde::Serialize)]
+pub struct PatientDirectoryEpisodeFields {
+    pub no_rm: Option<String>,
+    pub nama_pasien: Option<String>,
+    pub admission: Option<String>,
+    pub discharge: Option<String>,
+    pub diagnosis: Option<String>,
+    pub dpjp: Option<String>,
+    pub los: Option<String>,
+    pub rawat_inap: Option<bool>,
+}
+
+fn json_has(value: &Value, key: &str) -> bool {
+    match value {
+        Value::Object(o) => o.contains_key(key),
+        Value::Array(a) => a.iter().any(|v| v.as_str() == Some(key)),
+        Value::String(s) => s == key,
+        _ => false,
+    }
+}
+
+pub fn patient_directory_episode_fields(core: Option<&Value>) -> PatientDirectoryEpisodeFields {
+    let c = core.unwrap_or(&Value::Null);
+    let f = c.get("form_fields").or_else(|| c.get("form_data")).unwrap_or(&Value::Null);
+    let calc = c.get("calculated_fields").unwrap_or(&Value::Null);
+    PatientDirectoryEpisodeFields {
+        no_rm: first_text(&[c.get("medical_record_no"), f.get("No. Rekam Medis"), f.get("No. RM")], false),
+        nama_pasien: first_text(&[c.get("patient_name"), f.get("Nama Pasien")], true),
+        admission: first_text(&[c.get("admission_at"), f.get("Tanggal Masuk"), f.get("Waktu Masuk"), f.get("Tanggal Dilayani")], true),
+        discharge: first_text(&[c.get("discharge_at"), f.get("Tanggal Keluar")], true),
+        diagnosis: first_text(&[c.get("diagnosis"), f.get("Diagnosa Tegak"), f.get("Diagnosa IGD"), f.get("Diagnosa"), f.get("Diagnosa Operasi")], true),
+        dpjp: first_text(&[c.get("dpjp"), f.get("DPJP"), f.get("Dpjp"), f.get("Nama Dokter"), f.get("Dokter Umum"), f.get("Petugas"), f.get("Nama Terapis"), f.get("Nutrisionis")], true),
+        los: first_text(&[c.get("los_days"), calc.get("Length of Stay"), calc.get("Lenght of Stay"), f.get("Length of Stay"), f.get("Lenght of Stay")], false),
+        rawat_inap: core.map(|v| json_has(v, "discharge_at") || json_has(f, "Tanggal Keluar")),
+    }
+}
+
+#[derive(Debug, serde::Serialize)]
+pub struct EpisodeDiagnosisProjection {
+    pub dob: Option<String>,
+    pub diagnosis_documents: Vec<Option<String>>,
+}
+
+/// Contains private clinical fields. The caller must authorize and scope rows.
+pub fn project_episode_diagnosis(core: &Value, subject: &Value) -> EpisodeDiagnosisProjection {
+    let ff = core.get("form_fields").unwrap_or(&Value::Null);
+    let fd = core.get("form_data").unwrap_or(&Value::Null);
+    let dob = first_text(&[ff.get("Tanggal Lahir"), fd.get("Tanggal Lahir")], true)
+        .and_then(|s| crate::encounter_trace::history_iso_day(&s).map(str::to_owned));
+    let mut diagnosis_documents = vec![json_text(core.get("diagnosis")), json_text(subject.get("diagnosis"))];
+    for key in ["Diagnosa Tegak","Diagnosa IGD","Diagnosa Primer","Diagnosa Utama","Diagnosa",
+        "Diagnosa Operasi","Diagnosa Sekunder","Diagnosis Sekunder","Diagnosa Pasien","Diagnosis Medis"] {
+        diagnosis_documents.push(json_text(ff.get(key)));
+        diagnosis_documents.push(json_text(fd.get(key)));
+    }
+    EpisodeDiagnosisProjection { dob, diagnosis_documents }
+}
+
+fn has_date_shape(s: &str, separator: u8, sizes: [std::ops::RangeInclusive<usize>; 3]) -> bool {
+    let bytes = s.as_bytes();
+    for start in 0..bytes.len() {
+        let mut pos = start;
+        let mut matched = true;
+        for (part, range) in sizes.iter().enumerate() {
+            let begin = pos;
+            while pos < bytes.len() && bytes[pos].is_ascii_digit() && pos - begin < *range.end() {
+                pos += 1;
+            }
+            if !range.contains(&(pos - begin)) { matched = false; break; }
+            if part != 2 {
+                if bytes.get(pos) != Some(&separator) { matched = false; break; }
+                pos += 1;
+            }
+        }
+        if matched { return true; }
+    }
+    false
+}
+
+/// Candidate port; reject date-like strings, preserve leading zeros.
+pub fn normalize_no_rm(value: Option<&str>) -> Option<String> {
+    let raw = value.unwrap_or_default();
+    if raw.bytes().any(|b| b.is_ascii_alphabetic())
+        || has_date_shape(raw, b'-', [4..=4, 1..=2, 1..=2])
+        || has_date_shape(raw, b'/', [1..=2, 1..=2, 2..=4]) {
+        return None;
+    }
+    let digits: String = raw.chars().filter(char::is_ascii_digit).collect();
+    match digits.len() {
+        1..=6 => {
+            let padded = format!("{digits:0>6}");
+            Some(format!("{}-{}-{}", &padded[..2], &padded[2..4], &padded[4..]))
+        }
+        7..=12 => Some(digits),
+        _ => None,
+    }
+}
+
+/// Privacy-preserving candidate: non-integral counts are rejected rather than
+/// potentially passing a rounded value across the small-cell threshold.
+pub fn publication_safe_partition(rows: &Value) -> Value {
+    let Some(items) = rows.as_array() else { return Value::Array(vec![]); };
+    let mut positive = false;
+    for item in items {
+        let Some(count) = item.get("count").and_then(Value::as_u64) else {
+            return Value::Array(vec![]);
+        };
+        if (1..=4).contains(&count) { return Value::Array(vec![]); }
+        positive |= count > 0;
+    }
+    if positive { rows.clone() } else { Value::Array(vec![]) }
+}
