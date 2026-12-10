@@ -3,8 +3,8 @@
   "scope": "Application schemas only; extension-owned routines excluded; live catalog distinct from pinned repository baseline. No application rows read.",
   "method": "Candidate links identified from this migration branch; not a verified parity assessment. Other existing Rust implementations may exist for unreconciled routines. Overloads are inventoried individually.",
   "total_routines": 359,
-  "identified_candidate_routine_links": 116,
-  "unreconciled_routine_entries": 243,
+  "identified_candidate_routine_links": 128,
+  "unreconciled_routine_entries": 231,
   "active_edge_functions": 11,
   "release_allowed": false,
   "routines": [
@@ -390,7 +390,9 @@
       "returns": "bytea",
       "volatility": "i",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/canonical_encounter.rs",
+      "notes": "Requires invoker-security views in db/neon/encounter_query_dependencies_candidate.sql, runtime session-bound RLS, and reconciliation of other writers."
     },
     {
       "schema": "aureka_quality",
@@ -399,7 +401,9 @@
       "returns": "boolean",
       "volatility": "s",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/canonical_encounter.rs",
+      "notes": "Requires invoker-security views in db/neon/encounter_query_dependencies_candidate.sql, runtime session-bound RLS, and reconciliation of other writers."
     },
     {
       "schema": "aureka_quality",
@@ -1964,7 +1968,9 @@
       "returns": "jsonb",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/canonical_encounter.rs",
+      "notes": "Requires invoker-security views in db/neon/encounter_query_dependencies_candidate.sql, runtime session-bound RLS, and reconciliation of other writers."
     },
     {
       "schema": "public",
@@ -1973,7 +1979,9 @@
       "returns": "jsonb",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/canonical_encounter.rs",
+      "notes": "Requires invoker-security views in db/neon/encounter_query_dependencies_candidate.sql, runtime session-bound RLS, and reconciliation of other writers."
     },
     {
       "schema": "public",
@@ -1991,7 +1999,9 @@
       "returns": "jsonb",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/canonical_encounter.rs",
+      "notes": "Requires invoker-security views in db/neon/encounter_query_dependencies_candidate.sql, runtime session-bound RLS, and reconciliation of other writers."
     },
     {
       "schema": "public",
@@ -2009,7 +2019,9 @@
       "returns": "jsonb",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/clinical_event.rs",
+      "notes": "Requires invoker-security views in db/neon/encounter_query_dependencies_candidate.sql, runtime session-bound RLS, and reconciliation of other writers."
     },
     {
       "schema": "public",
@@ -2018,7 +2030,9 @@
       "returns": "uuid",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/clinical_event.rs",
+      "notes": "Requires invoker-security views in db/neon/encounter_query_dependencies_candidate.sql, runtime session-bound RLS, and reconciliation of other writers."
     },
     {
       "schema": "public",
@@ -2027,7 +2041,9 @@
       "returns": "uuid",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/clinical_event.rs",
+      "notes": "Requires invoker-security views in db/neon/encounter_query_dependencies_candidate.sql, runtime session-bound RLS, and reconciliation of other writers."
     },
     {
       "schema": "public",
@@ -2036,7 +2052,9 @@
       "returns": "jsonb",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/clinical_event.rs",
+      "notes": "Requires invoker-security views in db/neon/encounter_query_dependencies_candidate.sql, runtime session-bound RLS, and reconciliation of other writers."
     },
     {
       "schema": "public",
@@ -2101,7 +2119,9 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/canonical_encounter.rs",
+      "notes": "Requires invoker-security views in db/neon/encounter_query_dependencies_candidate.sql, runtime session-bound RLS, and reconciliation of other writers."
     },
     {
       "schema": "public",
@@ -2128,7 +2148,9 @@
       "returns": "jsonb",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/canonical_encounter.rs",
+      "notes": "Requires invoker-security views in db/neon/encounter_query_dependencies_candidate.sql, runtime session-bound RLS, and reconciliation of other writers."
     },
     {
       "schema": "public",
@@ -2809,7 +2831,9 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/canonical_encounter.rs",
+      "notes": "Requires invoker-security views in db/neon/encounter_query_dependencies_candidate.sql, runtime session-bound RLS, and reconciliation of other writers."
     },
     {
       "schema": "public",
