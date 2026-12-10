@@ -30,6 +30,7 @@ tokio-postgres = "=0.7.18"
 [features]
 # This feature is generated only for the ephemeral local Workerd CI job.
 ci-local-pg = []
+ci-workerd-quality = []
 
 [profile.release]
 opt-level = "z"
