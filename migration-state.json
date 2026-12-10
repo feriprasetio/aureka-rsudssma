@@ -27,7 +27,7 @@
     }
   },
   "phase": "17-design-system",
-  "status": "development_batch_verified_not_production_ready",
+  "status": "quality_batch_pending_verification_not_production_ready",
   "verified": {
     "source_sha_matches_main": true,
     "target_main_initial_commit": true,
@@ -379,7 +379,22 @@
       "ci_run": 48471082530,
       "ci_job": 148895165077,
       "result": "pass",
-      "scope": "Loopback-only staging profile metadata and unit monthly counts, synthetic mock HTTP only; live RLS/assignment parity pending."
+      "scope": "Loopback-only staging profile metadata and unit monthly counts, synthetic mock HTTP only; live RLS/assignment parity pending.",
+      "merge_commit": "f63f17ff5a076c50dcf2430bc4e0506449cbed1f",
+      "full_workspace_ci": 48471436887
+    },
+    "target_indicator_metadata": {
+      "code_commit": "16a7da249e448cf761b5e104af93eb7dc75f3663",
+      "source_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+      "ci_run": 48471927272,
+      "ci_job": 148898025543,
+      "differential": {
+        "metadata": 3640,
+        "coverage": 182,
+        "total": 3822,
+        "result": "pass"
+      },
+      "scope": "Governed measurement metadata, target and visit-window rules, continuous threshold comparisons and monthly profile coverage. Full quality result extraction and operational workflows pending."
     }
   },
   "not_verified": [
@@ -439,9 +454,9 @@
     "04-domain-contracts": "draft_navigation_contract_verified_domain_entities_pending",
     "05-database-schema": "pending",
     "06-auth-rbac": "partial_session_adapter_and_navigation_policy_verified_mock_only_full_server_rbac_and_live_auth_pending",
-    "07-rest-api": "partial_staging_quality_profiles_and_month_counts_mock_verified_full_regression_pending",
+    "07-rest-api": "partial_staging_quality_reads_mock_verified_live_RLS_pending",
     "08-data-access-optimization": "partial_snapshot_guard_verified_live_reader_pending",
-    "09-quality-engine": "partial_spm_monthly_aggregate_numeric_logbook_kernels_verified_full_quality_workflows_pending",
+    "09-quality-engine": "partial_indicator_metadata_monthly_coverage_spm_numeric_logbook_verified_full_quality_result_engine_pending",
     "10-patient-clinical-engine": "partial_cp_realcost_patient_aggregate_kernels_verified_workflows_pending",
     "11-safety-risk-engine": "partial_incident_grading_and_governed_safety_survey_aggregation_verified_workflows_pending",
     "12-governance-workforce": "pending",
@@ -518,7 +533,12 @@
     "crates/engine/src/public_feed.rs",
     "crates/engine/tests/public_feed_parity.rs",
     "audit/generate-public-feed-fixture.mjs",
-    ".github/workflows/public-feed-parity.yml"
+    ".github/workflows/public-feed-parity.yml",
+    "crates/engine/src/indicator.rs",
+    "crates/engine/tests/indicator_parity.rs",
+    "audit/generate-indicator-fixture.mjs",
+    "apps/web/src/quality_preview.rs",
+    "docs/BATCH_QUALITY_WORKSPACE.md"
   ],
   "batch": {
     "status": "merged_verified",
@@ -540,5 +560,15 @@
     "merge_commit": "439188498791b59fcd5318461907a346b1d48a29",
     "workspace_ci": 48470366278,
     "browser": "pass"
+  },
+  "batch_quality_workspace": {
+    "status": "engine_parity_passed_full_workspace_pending",
+    "scope": [
+      "indicator metadata",
+      "monthly coverage",
+      "synthetic quality workspace",
+      "staging reporting status"
+    ],
+    "release_allowed": false
   }
 }

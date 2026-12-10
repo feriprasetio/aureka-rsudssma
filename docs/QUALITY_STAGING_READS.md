@@ -8,3 +8,5 @@ Two native Rust endpoints, only when AUREKA_ENABLE_STAGING_QUALITY_READS=1 and b
 Source contracts: supabase/functions/aureka-inm-calculate/quality-result-dataset.ts, migrations 20261130081840 and 20261130084729 (read only). Caller identity/profile verified on every request; forced rotation, missing room, cross-unit requests and supervisory role denied. Source RLS remains authoritative, no service-role bypass. Synthetic mock HTTP tests verify filters, cursor, denial and output projection. Live RLS validation, staging project configuration, full assignment-scope parity, authorization auditing, operational frontend and production deployment remain pending.
 
 References: https://supabase.com/docs/guides/api and https://supabase.com/docs/guides/api/using-custom-schemas
+
+Additional endpoint: GET /api/v1/staging/quality/reporting-status?room_id=30&year=2026. Same primary-unit gate and caller token; returns validated monthly count and latest report/period projection, no raw records. Mock-only until isolated staging/RLS verification.
