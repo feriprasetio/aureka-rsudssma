@@ -1,6 +1,9 @@
 //! Worker-side read model. This module is not registered as an HTTP route.
 //! Only server-verified authorization may supply the effective room.
-use tokio_postgres::{Client, Row, Transaction};
+use crate::{access_token::VerifiedAccessClaims, identity};
+use serde::Serialize;
+use serde_json::Value;
+use tokio_postgres::{Client, IsolationLevel, Row, Transaction};
 
 const PROFILES: &str = include_str!("quality/profiles.sql");
 const COUNTS: &str = include_str!("quality/month_counts.sql");
@@ -10,12 +13,32 @@ const MAX_ROOM: i64 = 9_007_199_254_740_991;
 #[derive(Debug, PartialEq, Eq)]
 pub enum ReadError {
     InvalidScope,
+    Denied,
     Unavailable,
 }
 
+#[derive(Serialize)]
 pub struct ReadPage {
-    pub items_json: Vec<String>,
+    pub room_id: i64,
+    pub year: i32,
+    pub items: Vec<Value>,
     pub next_cursor: Option<String>,
+}
+
+#[derive(Serialize)]
+pub struct ReadAggregate {
+    pub room_id: i64,
+    pub year: i32,
+    pub items: Vec<Value>,
+}
+
+#[derive(Serialize)]
+pub struct QualityBundle {
+    pub room_id: i64,
+    pub year: i32,
+    pub profiles: ReadPage,
+    pub month_counts: ReadAggregate,
+    pub reporting_status: ReadAggregate,
 }
 
 fn valid_scope(room: i64, year: i32) -> bool {
@@ -34,18 +57,7 @@ fn valid_cursor(cursor: &str) -> bool {
         })
 }
 
-async fn scoped_tx(client: &mut Client, room: i64) -> Result<Transaction<'_>, ReadError> {
-    let tx = client
-        .build_transaction()
-        .read_only(true)
-        .start()
-        .await
-        .map_err(|_| ReadError::Unavailable)?;
-    // Reset legacy request settings through the existing implementation, then
-    // bind the canonical effective scope locally; no settings escape rollback.
-    tx.batch_execute(include_str!("clear_probe_context.sql"))
-        .await
-        .map_err(|_| ReadError::Unavailable)?;
+async fn verify_quality_runtime(tx: &Transaction<'_>) -> Result<(), ReadError> {
     let safe = tx
         .query_one(
             "SELECT NOT r.rolsuper AND NOT r.rolbypassrls AND count(c.oid) = 3
@@ -62,36 +74,25 @@ async fn scoped_tx(client: &mut Client, room: i64) -> Result<Transaction<'_>, Re
     if !matches!(safe, Ok(row) if matches!(row.try_get::<_, bool>(0), Ok(true))) {
         return Err(ReadError::Unavailable);
     }
-    tx.query_one(
-        "SELECT set_config('app.current_unit_id', $1, true)",
-        &[&room.to_string()],
-    )
-    .await
-    .map_err(|_| ReadError::Unavailable)?;
-    Ok(tx)
+    Ok(())
 }
 
-fn json_items(rows: &[Row]) -> Result<Vec<String>, ReadError> {
+fn json_items(rows: &[Row]) -> Result<Vec<Value>, ReadError> {
     rows.iter()
-        .map(|row| row.try_get(0).map_err(|_| ReadError::Unavailable))
+        .map(|row| {
+            let value: &str = row.try_get(0).map_err(|_| ReadError::Unavailable)?;
+            serde_json::from_str(value).map_err(|_| ReadError::Unavailable)
+        })
         .collect()
 }
 
-/// `verified_room` must come from server authorization, not browser input.
-pub async fn profiles(
-    client: &mut Client,
+async fn profiles_in_tx(
+    tx: &Transaction<'_>,
     verified_room: i64,
     year: i32,
     after: Option<&str>,
     limit: u16,
 ) -> Result<ReadPage, ReadError> {
-    if !valid_scope(verified_room, year)
-        || !(1..=100).contains(&limit)
-        || after.is_some_and(|cursor| !valid_cursor(cursor))
-    {
-        return Err(ReadError::InvalidScope);
-    }
-    let tx = scoped_tx(client, verified_room).await?;
     let result = tx
         .query(
             PROFILES,
@@ -103,7 +104,6 @@ pub async fn profiles(
             ],
         )
         .await;
-    tx.rollback().await.map_err(|_| ReadError::Unavailable)?;
     let mut rows = result.map_err(|_| ReadError::Unavailable)?;
     let next_cursor = if rows.len() > usize::from(limit) {
         rows.truncate(usize::from(limit));
@@ -117,7 +117,9 @@ pub async fn profiles(
         None
     };
     Ok(ReadPage {
-        items_json: json_items(&rows)?,
+        room_id: verified_room,
+        year,
+        items: json_items(&rows)?,
         next_cursor,
     })
 }
@@ -128,26 +130,75 @@ pub enum AggregateKind {
     ReportingStatus,
 }
 
-/// Treat response bounds as errors, not silently truncated business data.
-pub async fn aggregates(
-    client: &mut Client,
+async fn aggregates_in_tx(
+    tx: &Transaction<'_>,
     verified_room: i64,
     year: i32,
     kind: AggregateKind,
-) -> Result<Vec<String>, ReadError> {
-    if !valid_scope(verified_room, year) {
-        return Err(ReadError::InvalidScope);
-    }
+) -> Result<ReadAggregate, ReadError> {
     let (sql, max_rows) = match kind {
         AggregateKind::MonthlyCounts => (COUNTS, 768),
         AggregateKind::ReportingStatus => (REPORTING, 12),
     };
-    let tx = scoped_tx(client, verified_room).await?;
     let result = tx.query(sql, &[&verified_room, &year]).await;
-    tx.rollback().await.map_err(|_| ReadError::Unavailable)?;
     let rows = result.map_err(|_| ReadError::Unavailable)?;
     if rows.len() > max_rows {
         return Err(ReadError::Unavailable);
     }
-    json_items(&rows)
+    Ok(ReadAggregate {
+        room_id: verified_room,
+        year,
+        items: json_items(&rows)?,
+    })
+}
+
+/// One freshly verified session, one read-only snapshot, one permitted room.
+/// No route is registered; the authorized room stays transaction-local.
+pub async fn read_bundle(
+    client: &mut Client,
+    claims: &VerifiedAccessClaims,
+    room: i64,
+    year: i32,
+    after: Option<&str>,
+    limit: u16,
+) -> Result<QualityBundle, ReadError> {
+    if !valid_scope(room, year)
+        || !(1..=100).contains(&limit)
+        || after.is_some_and(|cursor| !valid_cursor(cursor))
+    {
+        return Err(ReadError::InvalidScope);
+    }
+    let tx = client
+        .build_transaction()
+        .isolation_level(IsolationLevel::RepeatableRead)
+        .read_only(true)
+        .start()
+        .await
+        .map_err(|_| ReadError::Unavailable)?;
+    let result = async {
+        let session = identity::resolve_in_tx(&tx, claims, Some(room))
+            .await
+            .map_err(|err| match err {
+                identity::ResolveError::Denied => ReadError::Denied,
+                identity::ResolveError::Unavailable => ReadError::Unavailable,
+            })?;
+        if !session.can_read_quality(room) {
+            return Err(ReadError::Denied);
+        }
+        verify_quality_runtime(&tx).await?;
+        let profiles = profiles_in_tx(&tx, room, year, after, limit).await?;
+        let month_counts = aggregates_in_tx(&tx, room, year, AggregateKind::MonthlyCounts).await?;
+        let reporting_status =
+            aggregates_in_tx(&tx, room, year, AggregateKind::ReportingStatus).await?;
+        Ok(QualityBundle {
+            room_id: room,
+            year,
+            profiles,
+            month_counts,
+            reporting_status,
+        })
+    }
+    .await;
+    tx.rollback().await.map_err(|_| ReadError::Unavailable)?;
+    result
 }
