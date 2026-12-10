@@ -9,6 +9,8 @@ use uuid::Uuid;
 use std::collections::HashSet;
 mod import_batch;
 mod patient_index;
+mod admin_rooms;
+pub use admin_rooms::RoomInput;
 pub use import_batch::StageRow;
 
 #[derive(Debug)]
