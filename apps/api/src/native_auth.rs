@@ -150,3 +150,94 @@ impl NativeAuth {
         Ok(())
     }
 }
+
+#[derive(Serialize)]
+pub struct AccountInfo {
+    pub username: Option<String>,
+    pub email: Option<String>,
+}
+#[derive(Serialize)]
+pub struct ProfileInfo {
+    pub user_id: Uuid,
+    pub full_name: String,
+    pub email: Option<String>,
+    pub primary_room_id: Option<i64>,
+    pub role_id: Uuid,
+    pub is_active: bool,
+    pub role_code: String,
+    pub role_name: String,
+    pub role_description: Option<String>,
+    pub username: Option<String>,
+    pub must_change_password: bool,
+}
+impl NativeAuth {
+    /// Native replacement of aureka_get_my_account. No arbitrary user lookup.
+    pub async fn get_my_account(&self,token:&str)->Result<AccountInfo> {
+        if !token_valid(token) {return Err(NativeAuthError::Unauthenticated);}
+        let (username,email)=sqlx::query_as::<_,(Option<String>,Option<String>)>(
+            "SELECT p.username,coalesce(u.email,p.email)
+             FROM aureka_auth.access_sessions s JOIN aureka_auth.auth_users u ON u.id=s.user_id
+             JOIN aureka_system.user_profiles p ON p.user_id=u.id JOIN aureka_system.app_roles r ON r.id=p.role_id
+             WHERE s.token_digest=sha256(convert_to($1,'UTF8')) AND s.revoked_at IS NULL AND s.expires_at>now()
+             AND s.created_at<=now() AND u.disabled_at IS NULL AND p.is_active AND p.deactivated_at IS NULL AND r.is_active")
+            .bind(token).fetch_optional(&self.pool).await?.ok_or(NativeAuthError::Unauthenticated)?;
+        Ok(AccountInfo{username,email})
+    }
+
+    /// Native replacement of aureka_get_my_profile. Password rotation is visible
+    /// to the caller but cannot grant access to quality or sensitive operations.
+    pub async fn get_my_profile(&self,token:&str)->Result<ProfileInfo> {
+        if !token_valid(token) {return Err(NativeAuthError::Unauthenticated);}
+        let r=sqlx::query_as::<_,(String,String,Option<String>,Option<i64>,String,bool,String,String,Option<String>,Option<String>,bool)>(
+            "SELECT p.user_id::text,p.full_name,p.email,p.primary_room_id,p.role_id::text,p.is_active,
+             r.code,r.name,r.description,p.username,p.must_change_password
+             FROM aureka_auth.access_sessions s JOIN aureka_auth.auth_users u ON u.id=s.user_id
+             JOIN aureka_system.user_profiles p ON p.user_id=u.id JOIN aureka_system.app_roles r ON r.id=p.role_id
+             WHERE s.token_digest=sha256(convert_to($1,'UTF8')) AND s.revoked_at IS NULL AND s.expires_at>now()
+             AND s.created_at<=now() AND u.disabled_at IS NULL AND p.is_active AND p.deactivated_at IS NULL AND r.is_active")
+            .bind(token).fetch_optional(&self.pool).await?.ok_or(NativeAuthError::Unauthenticated)?;
+        let session=parse_session(r.0,r.6,r.3,r.10)?;
+        Ok(ProfileInfo{user_id:session.user_id,full_name:r.1,email:r.2,primary_room_id:session.primary_room_id,
+            role_id:Uuid::parse_str(&r.4).map_err(|_|NativeAuthError::Unavailable)?,is_active:r.5,
+            role_code:session.role_code,role_name:r.7,role_description:r.8,username:r.9,must_change_password:r.10})
+    }
+
+    /// Native replacement of quality_read_room_ids, restricted to active rooms.
+    /// This read is informational; authorization must be repeated inside writes.
+    pub async fn quality_read_room_ids(&self,token:&str)->Result<Vec<i64>> {
+        if !token_valid(token) {return Err(NativeAuthError::Unauthenticated);}
+        Ok(sqlx::query_scalar::<_,i64>(
+            "WITH caller AS (
+               SELECT p.user_id,p.primary_room_id,r.code FROM aureka_auth.access_sessions s
+               JOIN aureka_auth.auth_users u ON u.id=s.user_id JOIN aureka_system.user_profiles p ON p.user_id=u.id
+               JOIN aureka_system.app_roles r ON r.id=p.role_id
+               WHERE s.token_digest=sha256(convert_to($1,'UTF8')) AND s.revoked_at IS NULL AND s.expires_at>now()
+               AND s.created_at<=now() AND u.disabled_at IS NULL AND p.is_active AND p.deactivated_at IS NULL
+               AND NOT p.must_change_password AND r.is_active
+             )
+             SELECT m.id FROM public.master_rooms m CROSS JOIN caller c WHERE m.is_active
+             AND (c.code IN ('ADMIN','PMKP') OR c.primary_room_id=m.id OR EXISTS(
+                 SELECT 1 FROM aureka_system.user_room_assignments a WHERE a.user_id=c.user_id
+                 AND a.room_id=m.id AND a.is_active)) ORDER BY m.id")
+            .bind(token).fetch_all(&self.pool).await?)
+    }
+
+    /// Native replacement of aureka_has_permission. Explicit grant only; no
+    /// implicit ADMIN override. This is not resource-level authorization.
+    pub async fn has_permission(&self,token:&str,permission:&str)->Result<bool> {
+        if !token_valid(token) {return Err(NativeAuthError::Unauthenticated);}
+        if permission.is_empty() || permission.len()>160 || !permission.bytes().all(|b|
+            b.is_ascii_lowercase() || b.is_ascii_digit() || b"._-".contains(&b)) {
+            return Err(NativeAuthError::Invalid);
+        }
+        Ok(sqlx::query_scalar::<_,bool>("SELECT EXISTS(
+            SELECT 1 FROM aureka_auth.access_sessions s JOIN aureka_auth.auth_users u ON u.id=s.user_id
+            JOIN aureka_system.user_profiles p ON p.user_id=u.id JOIN aureka_system.app_roles r ON r.id=p.role_id
+            JOIN aureka_governance.role_permissions rp ON rp.role_code=r.code
+            JOIN aureka_governance.permissions gp ON gp.code=rp.permission
+            WHERE s.token_digest=sha256(convert_to($1,'UTF8')) AND s.revoked_at IS NULL AND s.expires_at>now()
+            AND s.created_at<=now() AND u.disabled_at IS NULL AND p.is_active AND p.deactivated_at IS NULL
+            AND NOT p.must_change_password AND r.is_active AND rp.permission=$2 AND rp.granted)")
+            .bind(token).bind(permission).fetch_one(&self.pool).await?)
+    }
+}
