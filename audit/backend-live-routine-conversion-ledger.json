@@ -3,8 +3,8 @@
   "scope": "Application schemas only; extension-owned routines excluded; live catalog distinct from pinned repository baseline. No application rows read.",
   "method": "Candidate links identified from this migration branch; not a verified parity assessment. Other existing Rust implementations may exist for unreconciled routines. Overloads are inventoried individually.",
   "total_routines": 359,
-  "identified_candidate_routine_links": 182,
-  "unreconciled_routine_entries": 177,
+  "identified_candidate_routine_links": 187,
+  "unreconciled_routine_entries": 172,
   "active_edge_functions": 11,
   "release_allowed": false,
   "routines": [
@@ -550,7 +550,9 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/legacy_unit_import.rs",
+      "notes": "Unit-specific source validation, master/profile locks and shared atomic logbook write. Differential, compile and runtime verification pending."
     },
     {
       "schema": "aureka_quality",
@@ -568,7 +570,9 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/legacy_unit_import.rs",
+      "notes": "Unit-specific source validation, master/profile locks and shared atomic logbook write. Differential, compile and runtime verification pending."
     },
     {
       "schema": "aureka_quality",
@@ -613,7 +617,9 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/legacy_unit_import.rs",
+      "notes": "Unit-specific source validation, master/profile locks and shared atomic logbook write. Differential, compile and runtime verification pending."
     },
     {
       "schema": "aureka_quality",
@@ -723,7 +729,9 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/legacy_unit_import.rs",
+      "notes": "Unit-specific source validation, master/profile locks and shared atomic logbook write. Differential, compile and runtime verification pending."
     },
     {
       "schema": "aureka_quality",
@@ -732,7 +740,9 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/legacy_unit_import.rs",
+      "notes": "Unit-specific source validation, master/profile locks and shared atomic logbook write. Differential, compile and runtime verification pending."
     },
     {
       "schema": "aureka_quality",
