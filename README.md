@@ -45,6 +45,8 @@ Use only a dedicated synthetic PostgreSQL database for integration tests. Do not
 - [Access navigation differential CI](https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48459725333): 29,952/29,952 source navigation cases; session gate and unit scope unit tests pass. No server auth or data authorization parity claimed.
 - [Server authentication adapter CI](https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48460942561): five authentication tests, seven total backend unit tests, full locked workspace regression pass. Optional development session endpoint; no live authentication or production clinical authorization claim. See [server auth documentation](docs/SERVER_AUTH.md).
 - [Local computation REST API CI](https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48461833150): seven synthetic calculators, HTTP validation and full workspace checks pass. No production business endpoints.
+- [Leptos browser preview CI](https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48467740702): seven calculators and nine theme/mode selections, mobile-width and invalid-input checks pass.
+- [Approved palette browser CI](https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48468321167): six palettes × 18 tokens and system-mode switching pass. Local synthetic preview only; not full application visual parity.
 - [Static dependency audit](https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48447479842): 1,270 source files inventoried.
 
 ## Remaining gates

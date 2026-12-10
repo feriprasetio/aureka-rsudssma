@@ -620,5 +620,33 @@
     "ci_jobs_passed": 9,
     "calculators": 7,
     "scope": "Opt-in local-only synthetic REST computation; no production data, persistence or clinical workflow authorization."
+  },
+  "leptos_preview": {
+    "merge_commit": "5d4fed32a66787f4b6a55a6f5d93d2c1d4232ee8",
+    "ci_run": 48467740702,
+    "ci_job": 148883953056,
+    "browser": {
+      "calculators": 7,
+      "theme_mode_combinations": 9,
+      "invalid_input": "pass",
+      "reset": "pass",
+      "mobile_width": 390,
+      "result": "pass"
+    },
+    "scope": "Local synthetic WASM preview only; no login, real data or module workflows."
+  },
+  "approved_theme_palettes": {
+    "merge_commit": "5958e0fa8d7b02b692061513be5b2a6b8f7a1b9e",
+    "ci_run": 48468321167,
+    "ci_job": 148885908787,
+    "source_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "source_path": "app/design-tokens.css",
+    "browser": {
+      "palettes": 6,
+      "tokens_per_palette": 18,
+      "system_mode": "pass",
+      "result": "pass"
+    },
+    "scope": "Approved family palette token mapping and computed browser values, not full visual or accessibility parity."
   }
 }
