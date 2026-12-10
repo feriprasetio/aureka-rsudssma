@@ -104,6 +104,44 @@ try {
  await page.selectOption('#oppe-behavior','pending');
  assert.match(await page.locator('#oppe-summary').innerText(),/Belum dapat dihitung/);
  console.log('AUREKA_GOVERNANCE_FORMS=PDSA review and OPPE completeness/criticality');
+ let stageCalls=0;
+ await page.route('**/api/v1/staging/**',async route=>{
+   const req=route.request(),url=new URL(req.url()),path=url.pathname;
+   const reply=(body,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(body)});
+   if(path.endsWith('/capabilities'))return reply({staging_session:true,quality_reads:true});
+   if(path.endsWith('/login')){
+     assert.equal(req.postDataJSON().username,'unit.test');
+     return reply({access_token:'synthetic.header.signature',session:{role:'PIC',primary_room_id:30,must_change_password:false}});
+   }
+   assert.equal(req.headers().authorization,'Bearer synthetic.header.signature');
+   if(path.endsWith('/logout'))return reply({signed_out:true});
+   assert.equal(url.searchParams.get('room_id'),'30');
+   assert.equal(url.searchParams.get('year'),'2026');
+   stageCalls++;
+   if(path.endsWith('/profiles'))return reply({room_id:30,year:2026,items:[{code:url.searchParams.has('after')?'SYN2':'SYN1',title:'Synthetic profile',target_operator:'>=',target_value:80}],next_cursor:url.searchParams.has('after')?null:'00000000-0000-4000-8000-000000000001'});
+   if(path.endsWith('/month-counts'))return reply({room_id:30,year:2026,items:[{month:1,measurement_grain:'monthly',total:5}]});
+   return reply({room_id:30,year:2026,items:[{month:1,latest_period:'2026-01-31',total:5}]});
+ });
+ await page.click('#staging-check');
+ await page.locator('#staging-login').waitFor({state:'visible'});
+ await page.fill('#staging-user','unit.test');
+ await page.fill('#staging-password','synthetic');
+ await page.click('#staging-login');
+ await page.locator('#staging-data-panel').waitFor({state:'visible'});
+ assert.equal(await page.locator('#staging-password').inputValue(),'');
+ await page.click('#staging-load');
+ await page.locator('#staging-profiles tr').waitFor();
+ assert.match(await page.locator('#staging-profiles').innerText(),/SYN1/);
+ assert.match(await page.locator('#staging-counts').innerText(),/monthly/);
+ assert.match(await page.locator('#staging-reports').innerText(),/2026-01-31/);
+ await page.click('#staging-next');
+ await page.getByText('SYN2',{exact:true}).waitFor();
+ assert.equal(stageCalls,6);
+ await page.click('#staging-logout');
+ await page.locator('#staging-login-panel').waitFor({state:'visible'});
+ assert.equal(await page.locator('#staging-profiles tr').count(),0);
+ assert.equal(await page.evaluate(()=>localStorage.getItem('access_token')),null);
+ console.log('AUREKA_STAGING_UI=capability, login, three read tables, cursor, logout (mock)');
  await page.setViewportSize({width:390,height:844});
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
  assert.deepEqual(errors,[]);
