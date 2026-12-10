@@ -126,7 +126,14 @@ mod preview {
         let theme = RwSignal::new(saved_theme());
         let mode = RwSignal::new(saved_mode());
         let storage_listener = window_event_listener(leptos::ev::storage, move |event| {
-            if event.storage_area() == storage() && matches!(event.key().as_deref(), None | Some(crate::spatial_settings::KEY)) { spatial.set(crate::spatial_settings::load()); }
+            if event.storage_area() == storage()
+                && matches!(
+                    event.key().as_deref(),
+                    None | Some(crate::spatial_settings::KEY)
+                )
+            {
+                spatial.set(crate::spatial_settings::load());
+            }
             if event.storage_area() == storage()
                 && matches!(event.key().as_deref(), None | Some("aureka:appearance:v2"))
             {
