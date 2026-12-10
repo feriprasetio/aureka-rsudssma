@@ -820,7 +820,7 @@
   "migration_lineage_p00": {
     "phase": "P00",
     "batch": "P00-migration-lineage-03",
-    "status": "all_lineage_evidence_persisted_binding_guard_passed_per_path_ci_pending",
+    "status": "per_path_metadata_and_binding_guard_verified_effective_schema_open",
     "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
     "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
     "reviewed_target_sha": "2a6e783a4d5fe8b151cdb89960479541f44562dd",
@@ -862,7 +862,12 @@
       },
       {
         "name": "Per-path consistency guard",
-        "result": "pending"
+        "result": "pass",
+        "commit_sha": "c14286ce4262bccc7f057a3465d878a03f056cd7",
+        "run_id": 48488428070,
+        "job_id": 148953028096,
+        "url": "https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48488428070",
+        "scope": "332 recorded paths, exact candidate blob match, lineage classification and counts, safe default Wrangler bindings; no replay or live schema proof"
       }
     ],
     "blockers": [
@@ -882,13 +887,18 @@
     ],
     "implementation_commits": [
       "380da96fd2c22964a82f7a666090c097eadb9960",
-      "ae823cd17fab99224c7a8f8a237ce3ff74f89723"
+      "ae823cd17fab99224c7a8f8a237ce3ff74f89723",
+      "c14286ce4262bccc7f057a3465d878a03f056cd7"
+    ],
+    "checkpoint_changed_files": [
+      "migration-state.json",
+      "functional-parity-matrix.json"
     ]
   },
   "classification_overlay_p00": {
     "phase": "P00",
     "batch": "P00-classification-overlay-04",
-    "status": "provisional_classification_ci_pending",
+    "status": "provisional_classification_consistency_passed_runtime_gate_open",
     "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
     "reviewed_target_sha": "c14286ce4262bccc7f057a3465d878a03f056cd7",
     "changed_files": [
@@ -909,8 +919,13 @@
         }
       },
       {
-        "name": "CI overlay consistency",
-        "result": "pending"
+        "name": "CI overlay consistency and binding guard",
+        "result": "pass",
+        "commit_sha": "3be0efc952a2f0a86337c347d37fae1c386d96bb",
+        "run_id": 48488695216,
+        "job_id": 148953921358,
+        "url": "https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48488695216",
+        "scope": "All 65 historical paths covered; provisional classification, no approved exclusions or runtime verification"
       }
     ],
     "blockers": [
@@ -918,7 +933,32 @@
       "NARA GLB actual loader not proved active; keep approved asset contract without restoring legacy runtime.",
       "Full effective DDL and target parity remain open."
     ],
-    "next": "Save exact CI result; complete effective catalog and runtime evidence before P00 acceptance.",
-    "release_allowed": false
+    "next": "Complete remaining effective DDL/object classification, role/runtime reachability and approved NARA asset contract; P00 remains blocked. Do not advance dependent phases or deploy.",
+    "release_allowed": false,
+    "implementation_commit_sha": "3be0efc952a2f0a86337c347d37fae1c386d96bb",
+    "ci_job_observation": [
+      {
+        "job_id": 148953921230,
+        "name": "public-build-identity",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "job_id": 148953921265,
+        "name": "reference-gates",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "job_id": 148953921358,
+        "name": "ledger",
+        "status": "completed",
+        "conclusion": "success"
+      }
+    ],
+    "checkpoint_changed_files": [
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ]
   }
 }
