@@ -46,7 +46,7 @@ pub use import_batch::StageRow;
 pub use inm_repository::InmSourceRepository;
 pub use legacy_prepared_import::LegacyPreparedUnit;
 pub use legacy_unit_import::LegacyLogbookRow;
-pub use nara_sessions::{NaraTurn, NaraOriginal};
+pub use nara_sessions::{NaraOriginal, NaraTurn};
 pub use outpatient_import::OutpatientImportRow;
 pub use reconciliation::WarningReview;
 pub use reconciliation_bulk::BulkScope;

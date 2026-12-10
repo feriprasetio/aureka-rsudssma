@@ -1,17 +1,26 @@
 //! Native Realcost access, staging and exact-candidate analytics.
 //! Identifiable batch envelopes are trusted server inputs, never logged.
+use super::canonical_encounter::{require, scoped_rooms};
+use super::governance_rpc::{Caller, me};
 use super::*;
-use super::governance_rpc::{me,Caller};
-use super::canonical_encounter::{require,scoped_rooms};
-fn can_read(c:&Caller)->bool{matches!(c.role.as_str(),"ADMIN"|"PMKP"|"MANAGEMENT"|"KABID"|"DIREKTUR"|"DEWAN_PENGAWAS"|"VALIDATOR")}
-fn can_write(c:&Caller)->bool{matches!(c.role.as_str(),"ADMIN"|"PMKP"|"MANAGEMENT"|"KABID")}
-async fn completed(tx:&mut Transaction<'_,Postgres>,import:Uuid)->Result<()>{
+fn can_read(c: &Caller) -> bool {
+    matches!(
+        c.role.as_str(),
+        "ADMIN" | "PMKP" | "MANAGEMENT" | "KABID" | "DIREKTUR" | "DEWAN_PENGAWAS" | "VALIDATOR"
+    )
+}
+fn can_write(c: &Caller) -> bool {
+    matches!(c.role.as_str(), "ADMIN" | "PMKP" | "MANAGEMENT" | "KABID")
+}
+async fn completed(tx: &mut Transaction<'_, Postgres>, import: Uuid) -> Result<()> {
     if sqlx::query_scalar::<_,String>("SELECT id::text FROM aureka_quality.realcost_imports WHERE id=$1::text::uuid AND status='completed' FOR SHARE")
         .bind(import.to_string()).fetch_optional(&mut **tx).await?.is_none(){return Err(RpcError::Forbidden);}
     Ok(())
 }
-fn parse(s:String)->Result<Value>{serde_json::from_str(&s).map_err(|_|RpcError::Database)}
-const DASHBOARD:&str=r#"SELECT (with e as materialized (
+fn parse(s: String) -> Result<Value> {
+    serde_json::from_str(&s).map_err(|_| RpcError::Database)
+}
+const DASHBOARD: &str = r#"SELECT (with e as materialized (
     select * from aureka_quality.realcost_episodes where import_id = $1::text::uuid
   ),
   component_totals as (
@@ -156,7 +165,7 @@ const DASHBOARD:&str=r#"SELECT (with e as materialized (
       'total_tarif_vs_package_mismatch_count', (select count(*) from e where abs(total_tarif - (tariff_inacbg + tarif_poli_eks)) > 1)
     )
   ))::text"#;
-const LINKAGE:&str=r#"SELECT (with r0 as materialized (
+const LINKAGE: &str = r#"SELECT (with r0 as materialized (
     select e.id,e.admission_date,e.discharge_date,e.inacbg_code,e.class_code,e.tarif_rs,e.tariff_inacbg,e.los,
       case when trim(i.medical_record_number) ~ '^[0-9][0-9 .-]{0,20}$' then aureka_quality.normalize_no_rm(i.medical_record_number) end as mrn
     from aureka_quality.realcost_episodes e left join aureka_quality.realcost_patient_identity i on i.episode_id=e.id
@@ -200,7 +209,7 @@ const LINKAGE:&str=r#"SELECT (with r0 as materialized (
     'states',coalesce((select jsonb_agg(jsonb_build_object('state',match_state,'count',n) order by match_state) from grouped),'[]'::jsonb),
     'cohorts',coalesce((select jsonb_agg(to_jsonb(c) order by c.n desc,c.template_code,c.inacbg_code,c.class_code) from comparable c),'[]'::jsonb),
     'cohort_limit',100,'minimum_cohort',5))::text"#;
-const COVERAGE:&str=r#"SELECT (with batch0 as materialized(
+const COVERAGE: &str = r#"SELECT (with batch0 as materialized(
  select e.id,e.admission_date,e.discharge_date,
  case when trim(i.medical_record_number) ~ '^[0-9][0-9 .-]{0,20}$' then aureka_quality.normalize_no_rm(i.medical_record_number) end mrn
  from aureka_quality.realcost_episodes e left join aureka_quality.realcost_patient_identity i on i.episode_id=e.id
@@ -230,89 +239,210 @@ const COVERAGE:&str=r#"SELECT (with batch0 as materialized(
  select jsonb_build_object('import_id',$1::text::uuid,'basis','approved_encounter_exact_candidate_v1','episodes',(select count(*) from batch),
  'states',coalesce((select jsonb_agg(jsonb_build_object('state',state,'count',n) order by state) from counts),'[]'::jsonb)))::text"#;
 
-const EPISODE_KEYS:&[&str]=&["id","source_row","episode_key_hash","admission_date","discharge_date","class_code","inacbg_code",
-    "inacbg_description","tariff_inacbg","tarif_rs","total_tarif","tarif_poli_eks","los","icu_indicator","icu_los","vent_hour",
-    "discharge_status","diagnosis_codes","procedure_codes","cost_components","billing_group","billing_group_total_tarif_rs","source_payload"];
-const IDENTITY_KEYS:&[&str]=&["episode_id","patient_name","medical_record_number","sep_number","insurance_number","attending_physician","coder_id"];
+const EPISODE_KEYS: &[&str] = &[
+    "id",
+    "source_row",
+    "episode_key_hash",
+    "admission_date",
+    "discharge_date",
+    "class_code",
+    "inacbg_code",
+    "inacbg_description",
+    "tariff_inacbg",
+    "tarif_rs",
+    "total_tarif",
+    "tarif_poli_eks",
+    "los",
+    "icu_indicator",
+    "icu_los",
+    "vent_hour",
+    "discharge_status",
+    "diagnosis_codes",
+    "procedure_codes",
+    "cost_components",
+    "billing_group",
+    "billing_group_total_tarif_rs",
+    "source_payload",
+];
+const IDENTITY_KEYS: &[&str] = &[
+    "episode_id",
+    "patient_name",
+    "medical_record_number",
+    "sep_number",
+    "insurance_number",
+    "attending_physician",
+    "coder_id",
+];
 impl QualityRepository {
-    pub async fn can_read_realcost(&self,actor:Uuid)->Result<bool>{
-        let mut tx=self.pool.begin().await?;let c=me(&mut tx,actor).await?;let ok=can_read(&c);tx.commit().await?;Ok(ok)
+    pub async fn can_read_realcost(&self, actor: Uuid) -> Result<bool> {
+        let mut tx = self.pool.begin().await?;
+        let c = me(&mut tx, actor).await?;
+        let ok = can_read(&c);
+        tx.commit().await?;
+        Ok(ok)
     }
-    pub async fn can_write_realcost(&self,actor:Uuid)->Result<bool>{
-        let mut tx=self.pool.begin().await?;let c=me(&mut tx,actor).await?;let ok=can_write(&c);tx.commit().await?;Ok(ok)
+    pub async fn can_write_realcost(&self, actor: Uuid) -> Result<bool> {
+        let mut tx = self.pool.begin().await?;
+        let c = me(&mut tx, actor).await?;
+        let ok = can_write(&c);
+        tx.commit().await?;
+        Ok(ok)
     }
-    pub async fn realcost_dashboard(&self,actor:Uuid,import:Uuid)->Result<Value>{
-        let mut tx=self.pool.begin().await?;
-        let c=me(&mut tx,actor).await?;
-        if !can_read(&c){return Err(RpcError::Forbidden);}
-        require(&mut tx,&c,"realcost.read.aggregate").await?;
-        completed(&mut tx,import).await?;
-        let result=parse(sqlx::query_scalar::<_,String>(DASHBOARD).bind(import.to_string()).fetch_one(&mut *tx).await?)?;
-        tx.commit().await?;Ok(result)
-    }
-    pub async fn realcost_clinical_linkage(&self,actor:Uuid,import:Uuid)->Result<Value>{
-        self.realcost_linkage(actor,import,false).await
-    }
-    pub async fn realcost_canonical_coverage(&self,actor:Uuid,import:Uuid)->Result<Value>{
-        self.realcost_linkage(actor,import,true).await
-    }
-    async fn realcost_linkage(&self,actor:Uuid,import:Uuid,canonical:bool)->Result<Value>{
-        let mut tx=self.pool.begin().await?;
-        let c=me(&mut tx,actor).await?;
-        if !matches!(c.role.as_str(),"ADMIN"|"PMKP"){return Err(RpcError::Forbidden);}
-        for key in ["realcost.read.aggregate","realcost.read.detail","patient.read.identifiable","patient.read.clinical_detail","patient.read.quality_profile"]{
-            require(&mut tx,&c,key).await?;
+    pub async fn realcost_dashboard(&self, actor: Uuid, import: Uuid) -> Result<Value> {
+        let mut tx = self.pool.begin().await?;
+        let c = me(&mut tx, actor).await?;
+        if !can_read(&c) {
+            return Err(RpcError::Forbidden);
         }
-        completed(&mut tx,import).await?;
-        let rooms=scoped_rooms(&mut tx,actor,&c,None).await?;
-        let raw=sqlx::query_scalar::<_,String>(if canonical{COVERAGE}else{LINKAGE})
-            .bind(import.to_string()).bind(rooms).fetch_one(&mut *tx).await?;
-        let result=parse(raw)?;tx.commit().await?;Ok(result)
+        require(&mut tx, &c, "realcost.read.aggregate").await?;
+        completed(&mut tx, import).await?;
+        let result = parse(
+            sqlx::query_scalar::<_, String>(DASHBOARD)
+                .bind(import.to_string())
+                .fetch_one(&mut *tx)
+                .await?,
+        )?;
+        tx.commit().await?;
+        Ok(result)
+    }
+    pub async fn realcost_clinical_linkage(&self, actor: Uuid, import: Uuid) -> Result<Value> {
+        self.realcost_linkage(actor, import, false).await
+    }
+    pub async fn realcost_canonical_coverage(&self, actor: Uuid, import: Uuid) -> Result<Value> {
+        self.realcost_linkage(actor, import, true).await
+    }
+    async fn realcost_linkage(&self, actor: Uuid, import: Uuid, canonical: bool) -> Result<Value> {
+        let mut tx = self.pool.begin().await?;
+        let c = me(&mut tx, actor).await?;
+        if !matches!(c.role.as_str(), "ADMIN" | "PMKP") {
+            return Err(RpcError::Forbidden);
+        }
+        for key in [
+            "realcost.read.aggregate",
+            "realcost.read.detail",
+            "patient.read.identifiable",
+            "patient.read.clinical_detail",
+            "patient.read.quality_profile",
+        ] {
+            require(&mut tx, &c, key).await?;
+        }
+        completed(&mut tx, import).await?;
+        let rooms = scoped_rooms(&mut tx, actor, &c, None).await?;
+        let raw = sqlx::query_scalar::<_, String>(if canonical { COVERAGE } else { LINKAGE })
+            .bind(import.to_string())
+            .bind(rooms)
+            .fetch_one(&mut *tx)
+            .await?;
+        let result = parse(raw)?;
+        tx.commit().await?;
+        Ok(result)
     }
     /// A paired, atomic batch. The server parser must strip identifying fields
     /// from the analytical source_payload before invoking this candidate.
-    pub async fn stage_realcost_batch(&self,actor:Uuid,import:Uuid,offset:i32,episodes:Vec<Value>,identities:Vec<Value>)->Result<i32>{
-        if offset<0||episodes.is_empty()||episodes.len()>250||episodes.len()!=identities.len(){return Err(RpcError::Invalid);}
-        let mut keys=HashSet::new();let mut source_rows=HashSet::new();let mut hashes=HashSet::new();
-        for e in &episodes{
-            let o=e.as_object().ok_or(RpcError::Invalid)?;
-            if o.keys().any(|k|!EPISODE_KEYS.contains(&k.as_str()))||!keys.insert(id(e,"id")?)
-                ||!source_rows.insert(integer(e,"source_row").filter(|n|*n>0).ok_or(RpcError::Invalid)?){return Err(RpcError::Invalid);}
-            let digest=text(e,"episode_key_hash").ok_or(RpcError::Invalid)?;
-            if digest.len()!=64||!digest.bytes().all(|b|b.is_ascii_digit()||(b'a'..=b'f').contains(&b))||!hashes.insert(digest){return Err(RpcError::Invalid);}
-            let discharge=date(e,"discharge_date")?.ok_or(RpcError::Invalid)?;
-            if date(e,"admission_date")?.is_some_and(|d|d>discharge){return Err(RpcError::Invalid);}
-            for k in ["cost_components","billing_group","source_payload"]{if !e[k].is_object(){return Err(RpcError::Invalid);}}
+    pub async fn stage_realcost_batch(
+        &self,
+        actor: Uuid,
+        import: Uuid,
+        offset: i32,
+        episodes: Vec<Value>,
+        identities: Vec<Value>,
+    ) -> Result<i32> {
+        if offset < 0
+            || episodes.is_empty()
+            || episodes.len() > 250
+            || episodes.len() != identities.len()
+        {
+            return Err(RpcError::Invalid);
+        }
+        let mut keys = HashSet::new();
+        let mut source_rows = HashSet::new();
+        let mut hashes = HashSet::new();
+        for e in &episodes {
+            let o = e.as_object().ok_or(RpcError::Invalid)?;
+            if o.keys().any(|k| !EPISODE_KEYS.contains(&k.as_str()))
+                || !keys.insert(id(e, "id")?)
+                || !source_rows.insert(
+                    integer(e, "source_row")
+                        .filter(|n| *n > 0)
+                        .ok_or(RpcError::Invalid)?,
+                )
+            {
+                return Err(RpcError::Invalid);
+            }
+            let digest = text(e, "episode_key_hash").ok_or(RpcError::Invalid)?;
+            if digest.len() != 64
+                || !digest
+                    .bytes()
+                    .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+                || !hashes.insert(digest)
+            {
+                return Err(RpcError::Invalid);
+            }
+            let discharge = date(e, "discharge_date")?.ok_or(RpcError::Invalid)?;
+            if date(e, "admission_date")?.is_some_and(|d| d > discharge) {
+                return Err(RpcError::Invalid);
+            }
+            for k in ["cost_components", "billing_group", "source_payload"] {
+                if !e[k].is_object() {
+                    return Err(RpcError::Invalid);
+                }
+            }
             // Fail closed until the exact analytical source payload allowlist is ported.
-            if !e["source_payload"].as_object().is_some_and(|o|o.is_empty()){return Err(RpcError::Invalid);}
+            if !e["source_payload"]
+                .as_object()
+                .is_some_and(|o| o.is_empty())
+            {
+                return Err(RpcError::Invalid);
+            }
         }
-        for i in &identities{
-            if i.as_object().ok_or(RpcError::Invalid)?.keys().any(|k|!IDENTITY_KEYS.contains(&k.as_str()))||!keys.remove(&id(i,"episode_id")?){return Err(RpcError::Invalid);}
+        for i in &identities {
+            if i.as_object()
+                .ok_or(RpcError::Invalid)?
+                .keys()
+                .any(|k| !IDENTITY_KEYS.contains(&k.as_str()))
+                || !keys.remove(&id(i, "episode_id")?)
+            {
+                return Err(RpcError::Invalid);
+            }
         }
-        if !keys.is_empty(){return Err(RpcError::Invalid);}
-        let size=episodes.len() as i32;
-        let ep=serde_json::to_string(&episodes).map_err(|_|RpcError::Invalid)?;
-        let ident=serde_json::to_string(&identities).map_err(|_|RpcError::Invalid)?;
-        if ep.len()+ident.len()>8_000_000{return Err(RpcError::Invalid);}
-        let mut tx=self.pool.begin().await?;
-        let c=me(&mut tx,actor).await?;
-        if !can_write(&c){return Err(RpcError::Forbidden);}
-        require(&mut tx,&c,"realcost.import").await?;
+        if !keys.is_empty() {
+            return Err(RpcError::Invalid);
+        }
+        let size = episodes.len() as i32;
+        let ep = serde_json::to_string(&episodes).map_err(|_| RpcError::Invalid)?;
+        let ident = serde_json::to_string(&identities).map_err(|_| RpcError::Invalid)?;
+        if ep.len() + ident.len() > 8_000_000 {
+            return Err(RpcError::Invalid);
+        }
+        let mut tx = self.pool.begin().await?;
+        let c = me(&mut tx, actor).await?;
+        if !can_write(&c) {
+            return Err(RpcError::Forbidden);
+        }
+        require(&mut tx, &c, "realcost.import").await?;
         let (current,limit)=sqlx::query_as::<_,(i32,i32)>("SELECT imported_rows,source_rows FROM aureka_quality.realcost_imports
             WHERE id=$1::text::uuid AND imported_by=$2::text::uuid AND status='processing' FOR UPDATE")
             .bind(import.to_string()).bind(actor.to_string()).fetch_optional(&mut *tx).await?.ok_or(RpcError::Forbidden)?;
-        let next=current.checked_add(size).filter(|n|*n<=limit).ok_or(RpcError::Conflict)?;
-        if current!=offset{return Err(RpcError::Conflict);}
+        let next = current
+            .checked_add(size)
+            .filter(|n| *n <= limit)
+            .ok_or(RpcError::Conflict)?;
+        if current != offset {
+            return Err(RpcError::Conflict);
+        }
         let n=sqlx::query("INSERT INTO aureka_quality.realcost_episodes SELECT e.* FROM jsonb_array_elements($1::text::jsonb) item(payload),
             LATERAL jsonb_populate_record(NULL::aureka_quality.realcost_episodes,item.payload||jsonb_build_object('import_id',$2::text::uuid,'created_at',now())) e")
             .bind(ep).bind(import.to_string()).execute(&mut *tx).await?.rows_affected();
         let m=sqlx::query("INSERT INTO aureka_quality.realcost_patient_identity SELECT i.* FROM jsonb_array_elements($1::text::jsonb) item(payload),
             LATERAL jsonb_populate_record(NULL::aureka_quality.realcost_patient_identity,item.payload||jsonb_build_object('created_at',now())) i")
             .bind(ident).execute(&mut *tx).await?.rows_affected();
-        if n!=size as u64||m!=n{return Err(RpcError::Conflict);}
+        if n != size as u64 || m != n {
+            return Err(RpcError::Conflict);
+        }
         if sqlx::query("UPDATE aureka_quality.realcost_imports SET imported_rows=$2 WHERE id=$1::text::uuid AND imported_rows=$3 AND status='processing'")
             .bind(import.to_string()).bind(next).bind(current).execute(&mut *tx).await?.rows_affected()!=1{return Err(RpcError::Conflict);}
-        tx.commit().await?;Ok(next)
+        tx.commit().await?;
+        Ok(next)
     }
 }
 
@@ -320,43 +450,97 @@ impl QualityRepository {
     /// Replace a draft audit's cost and revenue items in one transaction.
     /// The parent row lock serializes all cooperating writers. PostgreSQL
     /// generated numeric totals retain exact currency precision.
-    pub async fn replace_realcost_items(&self,actor:Uuid,audit:Uuid,cost:Vec<Value>,revenue:Vec<Value>)->Result<Value>{
-        if cost.len()+revenue.len()>2000{return Err(RpcError::Invalid);}
-        let mut tx=self.pool.begin().await?;
-        let c=me(&mut tx,actor).await?;
-        if !can_write(&c){return Err(RpcError::Forbidden);}
-        require(&mut tx,&c,"realcost.read.detail").await?;
+    pub async fn replace_realcost_items(
+        &self,
+        actor: Uuid,
+        audit: Uuid,
+        cost: Vec<Value>,
+        revenue: Vec<Value>,
+    ) -> Result<Value> {
+        if cost.len() + revenue.len() > 2000 {
+            return Err(RpcError::Invalid);
+        }
+        let mut tx = self.pool.begin().await?;
+        let c = me(&mut tx, actor).await?;
+        if !can_write(&c) {
+            return Err(RpcError::Forbidden);
+        }
+        require(&mut tx, &c, "realcost.read.detail").await?;
         let (room,status)=sqlx::query_as::<_,(i64,String)>("SELECT room_id,status FROM aureka_quality.realcost_audits WHERE id=$1::text::uuid FOR UPDATE")
             .bind(audit.to_string()).fetch_optional(&mut *tx).await?.ok_or(RpcError::Forbidden)?;
-        room_access(&mut tx,actor,&c.role,c.primary,room).await?;
-        if status!="draft"{return Err(RpcError::Conflict);}
-        for (items,is_cost) in [(&cost,true),(&revenue,false)]{
-            for item in items{
-                let keys=if is_cost{&["cost_category","item_code","item_name","quantity","unit_name","unit_cost","source_reference"][..]}
-                    else{&["revenue_category","item_name","quantity","unit_price","source_reference"][..]};
-                if item.as_object().ok_or(RpcError::Invalid)?.keys().any(|k|!keys.contains(&k.as_str()))
-                    ||text(item,"item_name").is_none_or(|s|s.trim().is_empty()){return Err(RpcError::Invalid);}
-                for key in ["quantity",if is_cost{"unit_cost"}else{"unit_price"}]{
-                    let s=field(item,key).ok_or(RpcError::Invalid)?;
-                    if s.len()>24||!s.bytes().any(|b|b.is_ascii_digit())||!s.bytes().all(|b|b.is_ascii_digit()||b==b'.'){return Err(RpcError::Invalid);}
+        room_access(&mut tx, actor, &c.role, c.primary, room).await?;
+        if status != "draft" {
+            return Err(RpcError::Conflict);
+        }
+        for (items, is_cost) in [(&cost, true), (&revenue, false)] {
+            for item in items {
+                let keys = if is_cost {
+                    &[
+                        "cost_category",
+                        "item_code",
+                        "item_name",
+                        "quantity",
+                        "unit_name",
+                        "unit_cost",
+                        "source_reference",
+                    ][..]
+                } else {
+                    &[
+                        "revenue_category",
+                        "item_name",
+                        "quantity",
+                        "unit_price",
+                        "source_reference",
+                    ][..]
+                };
+                if item
+                    .as_object()
+                    .ok_or(RpcError::Invalid)?
+                    .keys()
+                    .any(|k| !keys.contains(&k.as_str()))
+                    || text(item, "item_name").is_none_or(|s| s.trim().is_empty())
+                {
+                    return Err(RpcError::Invalid);
+                }
+                for key in ["quantity", if is_cost { "unit_cost" } else { "unit_price" }] {
+                    let s = field(item, key).ok_or(RpcError::Invalid)?;
+                    if s.len() > 24
+                        || !s.bytes().any(|b| b.is_ascii_digit())
+                        || !s.bytes().all(|b| b.is_ascii_digit() || b == b'.')
+                    {
+                        return Err(RpcError::Invalid);
+                    }
                 }
             }
-            let payload=serde_json::to_string(items).map_err(|_|RpcError::Invalid)?;
-            if payload.len()>2_000_000{return Err(RpcError::Invalid);}
-            let (delete,insert)=if is_cost{
+            let payload = serde_json::to_string(items).map_err(|_| RpcError::Invalid)?;
+            if payload.len() > 2_000_000 {
+                return Err(RpcError::Invalid);
+            }
+            let (delete, insert) = if is_cost {
                 ("DELETE FROM aureka_quality.realcost_cost_items WHERE audit_id=$1::text::uuid",
                  "INSERT INTO aureka_quality.realcost_cost_items(audit_id,cost_category,item_code,item_name,quantity,unit_name,unit_cost,source_reference,created_by)
                   SELECT $1::text::uuid,x.cost_category,x.item_code,x.item_name,x.quantity,coalesce(x.unit_name,'unit'),x.unit_cost,x.source_reference,$3::text::uuid
                   FROM jsonb_to_recordset($2::text::jsonb)x(cost_category text,item_code text,item_name text,quantity numeric,unit_name text,unit_cost numeric,source_reference text)")
-            }else{
+            } else {
                 ("DELETE FROM aureka_quality.realcost_revenue_items WHERE audit_id=$1::text::uuid",
                  "INSERT INTO aureka_quality.realcost_revenue_items(audit_id,revenue_category,item_name,quantity,unit_price,source_reference,created_by)
                   SELECT $1::text::uuid,x.revenue_category,x.item_name,x.quantity,x.unit_price,x.source_reference,$3::text::uuid
                   FROM jsonb_to_recordset($2::text::jsonb)x(revenue_category text,item_name text,quantity numeric,unit_price numeric,source_reference text)")
             };
-            sqlx::query(delete).bind(audit.to_string()).execute(&mut *tx).await?;
-            let n=sqlx::query(insert).bind(audit.to_string()).bind(payload).bind(actor.to_string()).execute(&mut *tx).await?.rows_affected();
-            if n!=items.len() as u64{return Err(RpcError::Conflict);}
+            sqlx::query(delete)
+                .bind(audit.to_string())
+                .execute(&mut *tx)
+                .await?;
+            let n = sqlx::query(insert)
+                .bind(audit.to_string())
+                .bind(payload)
+                .bind(actor.to_string())
+                .execute(&mut *tx)
+                .await?
+                .rows_affected();
+            if n != items.len() as u64 {
+                return Err(RpcError::Conflict);
+            }
         }
         let raw=sqlx::query_scalar::<_,String>("UPDATE aureka_quality.realcost_audits a SET total_cost=coalesce((
             SELECT sum(i.total_cost) FROM aureka_quality.realcost_cost_items i WHERE i.audit_id=a.id),0),
@@ -364,6 +548,8 @@ impl QualityRepository {
             updated_at=now(),updated_by=$2::text::uuid WHERE id=$1::text::uuid AND status='draft'
             RETURNING jsonb_build_object('id',id,'total_cost',total_cost,'total_revenue',total_revenue,'cost_variance',cost_variance,'cost_to_revenue_ratio',cost_to_revenue_ratio)::text")
             .bind(audit.to_string()).bind(actor.to_string()).fetch_optional(&mut *tx).await?.ok_or(RpcError::Conflict)?;
-        let result=parse(raw)?;tx.commit().await?;Ok(result)
+        let result = parse(raw)?;
+        tx.commit().await?;
+        Ok(result)
     }
 }
