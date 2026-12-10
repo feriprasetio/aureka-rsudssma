@@ -2,6 +2,7 @@
 
 pub mod auth;
 pub mod computation;
+pub mod quality_repository;
 
 use std::time::Duration;
 
