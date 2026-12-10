@@ -140,3 +140,44 @@ impl ArtifactVerification{
         raw.map(parse).transpose()
     }
 }
+
+impl QualityRepository{
+    pub async fn activate_legal_signature_asset(&self,actor:Uuid,code:&str)->Result<Value>{
+        let code=code.trim().to_ascii_uppercase();
+        if !(1..=120).contains(&code.len())||!code.bytes().all(|b|b.is_ascii_alphanumeric()||b"-_.".contains(&b)){return Err(RpcError::Invalid);}
+        let mut tx=self.pool.begin().await?;let c=approver(&mut tx,actor).await?;
+        let name=c.name.as_deref().filter(|s|!s.trim().is_empty()).ok_or(RpcError::Forbidden)?;
+        let (id,status,owner)=sqlx::query_as::<_,(String,String,Option<String>)>("SELECT id::text,status,authorized_user_id::text FROM aureka_system.legal_signature_assets
+            WHERE asset_code=$1 AND required_role=$2 AND lower(btrim(signer_name))=lower(btrim($3)) FOR UPDATE")
+            .bind(&code).bind(&c.role).bind(name).fetch_optional(&mut *tx).await?.ok_or(RpcError::Forbidden)?;
+        if status=="active"&&owner.as_deref()==Some(&actor.to_string()){
+            tx.commit().await?;return Ok(serde_json::json!({"success":true,"status":"active","asset_code":code,"already_authorized":true}));
+        }
+        if status!="pending_authorization"{return Err(RpcError::Conflict);}
+        // Never automatically replace a distinct active asset.
+        let exists=sqlx::query_scalar::<_,bool>("SELECT EXISTS(SELECT 1 FROM aureka_system.legal_signature_assets
+            WHERE id<>$1::text::uuid AND status='active' AND required_role=$2 AND lower(btrim(signer_name))=lower(btrim($3)))")
+            .bind(&id).bind(&c.role).bind(name).fetch_one(&mut *tx).await?;
+        if exists{return Err(RpcError::Conflict);}
+        let at=sqlx::query_scalar::<_,String>("UPDATE aureka_system.legal_signature_assets SET status='active',authorized_user_id=$2::text::uuid,authorized_at=now(),updated_at=now()
+            WHERE id=$1::text::uuid AND status='pending_authorization' RETURNING authorized_at::text")
+            .bind(&id).bind(actor.to_string()).fetch_optional(&mut *tx).await?.ok_or(RpcError::Conflict)?;
+        sqlx::query("INSERT INTO aureka_system.legal_signature_asset_events(asset_id,event_type,actor_id,actor_role,note)
+            VALUES($1::text::uuid,'authorized',$2::text::uuid,$3,'Pemilik aset mengaktifkan tanda tangan melalui akun terautentikasi.')")
+            .bind(id).bind(actor.to_string()).bind(&c.role).execute(&mut *tx).await?;
+        tx.commit().await?;Ok(serde_json::json!({"success":true,"status":"active","asset_code":code,"authorized_at":at}))
+    }
+    /// Metadata only. Rendering service must retrieve the asset by a separate
+    /// trusted object channel after verifying signature and immutable file hash.
+    pub async fn artifact_signature_stamp_metadata(&self,actor:Uuid,key:Uuid)->Result<Value>{
+        let mut tx=self.pool.begin().await?;let c=approver(&mut tx,actor).await?;
+        let hash=artifact(&mut tx,actor,&c,key).await?.ok_or(RpcError::Conflict)?;
+        let raw=sqlx::query_scalar::<_,String>("SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY signed_at,signature_id),'[]')::text FROM(
+            SELECT s.id signature_id,s.signer_display_name signer_name,a.signer_position,s.signer_role,s.signed_at,s.verification_code,
+            a.id asset_id,a.image_mime_type,a.image_sha256 FROM aureka_system.document_signatures s
+            JOIN aureka_system.legal_signature_assets a ON a.id=s.signature_asset_id
+            WHERE s.artifact_id=$1::text::uuid AND s.revoked_at IS NULL AND s.signed_file_sha256=$2 AND a.status='active'
+            AND a.authorized_user_id=s.signer_user_id)x").bind(key.to_string()).bind(hash).fetch_one(&mut *tx).await?;
+        let result=parse(raw)?;tx.commit().await?;Ok(result)
+    }
+}
