@@ -181,3 +181,35 @@ impl QualityRepository{
         let result=parse(raw)?;tx.commit().await?;Ok(result)
     }
 }
+
+impl QualityRepository {
+    /// Trusted rendering boundary only. Never serialize this response to a
+    /// browser, client RPC, log, cache or AI provider.
+    pub(crate) async fn get_artifact_signature_stamps_internal(&self,actor:Uuid,key:Uuid)->Result<Value>{
+        let mut tx=self.pool.begin().await?;let c=approver(&mut tx,actor).await?;
+        let hash=artifact(&mut tx,actor,&c,key).await?.ok_or(RpcError::Conflict)?;
+        let raw=sqlx::query_scalar::<_,String>("SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY signed_at,signature_id),'[]')::text FROM(
+            SELECT s.id signature_id,s.signer_display_name signer_name,a.signer_position,s.signer_role,s.signed_at,s.verification_code,
+            a.image_mime_type,a.image_data_base64,a.image_sha256 FROM aureka_system.document_signatures s
+            JOIN aureka_system.legal_signature_assets a ON a.id=s.signature_asset_id
+            WHERE s.artifact_id=$1::text::uuid AND s.revoked_at IS NULL AND s.signed_file_sha256=$2 AND a.status='active'
+            AND a.authorized_user_id=s.signer_user_id AND a.image_mime_type IN ('image/png','image/webp')
+            AND length(a.image_data_base64) BETWEEN 16 AND 350000
+            AND encode(sha256(decode(a.image_data_base64,'base64')),'hex')=a.image_sha256)x")
+            .bind(key.to_string()).bind(hash).fetch_one(&mut *tx).await?;
+        let result=parse(raw)?;tx.commit().await?;Ok(result)
+    }
+    /// Caller must be trusted image ingestion service. Fully decode, reject
+    /// malformed/polyglot images, bound dimensions and strip metadata before
+    /// passing a fresh sanitized PNG/WebP here.
+    pub(crate) async fn replace_quarantined_signature_asset(&self,actor:Uuid,code:&str,mime:&str,base64:&str,file:&str)->Result<Value>{
+        if code.is_empty()||code.len()>120||!matches!(mime,"image/png"|"image/webp")||!(16..=350000).contains(&base64.len())
+            ||!(1..=120).contains(&file.chars().count())||file.chars().any(|c|c.is_control()||c=='/'||c=='\\'){return Err(RpcError::Invalid);}
+        let mut tx=self.pool.begin().await?;let c=me(&mut tx,actor).await?;
+        if !matches!(c.role.as_str(),"ADMIN"|"PMKP"|"DIREKTUR"){return Err(RpcError::Forbidden);}
+        sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended('aureka.signature_asset_recovery',0))").execute(&mut *tx).await?;
+        let raw=sqlx::query_scalar::<_,String>("SELECT aureka_private.native_replace_quarantined_signature_asset($1::text::uuid,$2,$3,$4,$5,$6)::text")
+            .bind(actor.to_string()).bind(&c.role).bind(code).bind(mime).bind(base64).bind(file).fetch_one(&mut *tx).await?;
+        let result=parse(raw)?;tx.commit().await?;Ok(result)
+    }
+}
