@@ -7,6 +7,8 @@ pub mod catalog_rules;
 pub mod catalog_workflow;
 pub mod clinical_contracts;
 pub mod clinical_pathway;
+pub mod clinical_pathway_audit;
+pub mod clinical_diagnoses;
 pub mod encounter_trace;
 pub mod encounter_cohort;
 pub mod governance;
