@@ -1,0 +1,9 @@
+# Effective catalog summary (P00)
+
+This batch adds a repeatable SELECT-only structural observation for scoped application schemas. The query was executed against source PostgreSQL 17 and target PostgreSQL 18 on 2026-12-10; only aggregate counts are recorded. Never run CI fixtures on either live database.
+
+For a repeatable private observation, use a read-only transaction, a fixed search path (`SET LOCAL search_path = pg_catalog`), a bounded statement timeout, and the approved metadata-only connection. Execute `audit/effective-catalog-summary.sql` and roll back. Keep production fingerprint output and detailed metadata in approved private evidence storage. No connection strings or application records belong in Git.
+
+The query emits one row per object category, count, digest, and RLS table count. It canonicalizes identities and definition fields, excludes managed schemas and internal triggers, includes empty categories, excludes dropped columns, and uses a fixed C sort. Digests are change detectors only, not security hashes or proof of cross-version schema equivalence. Deparser, search path, PostgreSQL major version, role names, and implementation changes can affect digests. The previous historical fingerprints use an unspecified column scope and are not comparable. Counts include legacy objects that still require classification. The new query does not measure ACLs, ownership, role membership, types/domains, partitions in full detail, effective function privileges, data, or runtime reachability; separate object-level evidence remains required.
+
+Synthetic CI tests fixed-count structural changes, rollback, scope, and RLS flag observation. Existing no-deploy and fail-closed controls remain in force. This is an independent evidence improvement; no new production schema migration, source rebaseline, live endpoint, release, or P00 promotion.
