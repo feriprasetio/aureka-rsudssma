@@ -1874,5 +1874,33 @@
       "Only synthetic READ COMMITTED, no live data, trusted provenance, approved runtime acceptance or release."
     ],
     "release_allowed": false
+  },
+  "quality_canonical_storage_candidate": {
+    "status": "candidate_storage_ci_pending",
+    "phase": "independent source-shaped synthetic storage candidate",
+    "source_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "reviewed_target_sha": "b3f4cda9005686821536a1461daefa30545c1085",
+    "changed_files": [
+      "db/neon/quality_canonical_storage_candidate.sql",
+      "db/neon/ci_quality_canonical_storage.sql",
+      ".github/workflows/quality-canonical-storage.yml",
+      "docs/QUALITY_CANONICAL_STORAGE.md",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "scope": {
+      "tables": 3,
+      "columns": 58
+    },
+    "tests": [
+      {
+        "name": "Synthetic storage precision, parent integrity and fail-closed RLS",
+        "result": "pending"
+      }
+    ],
+    "limitations": [
+      "No complete effective DDL equivalence, identity mapping, lifecycle permissions, source data, runtime grant or deployment."
+    ],
+    "release_allowed": false
   }
 }
