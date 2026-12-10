@@ -150,8 +150,12 @@ impl<'a> SyntheticHs256AccessVerifier<'a> {
         if now == 0 || token.is_empty() || token.len() > MAX_TOKEN_BYTES {
             return Err(VerificationError::InvalidToken);
         }
-        let (signed, tag) = token.rsplit_once('.').ok_or(VerificationError::InvalidToken)?;
-        let (header, payload) = signed.split_once('.').ok_or(VerificationError::InvalidToken)?;
+        let (signed, tag) = token
+            .rsplit_once('.')
+            .ok_or(VerificationError::InvalidToken)?;
+        let (header, payload) = signed
+            .split_once('.')
+            .ok_or(VerificationError::InvalidToken)?;
         if header.len() > MAX_HEADER_BYTES || payload.is_empty() || payload.contains('.') {
             return Err(VerificationError::InvalidToken);
         }
