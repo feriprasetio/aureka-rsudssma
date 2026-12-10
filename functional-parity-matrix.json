@@ -678,5 +678,14 @@
       "result": "pass"
     },
     "scope": "Pure projection and trusted-current-month selection only; no actual source reader, publication authorization, certificate verification or public route. Full workspace checks required."
+  },
+  "batch": {
+    "status": "implemented_pending_ci",
+    "scope": [
+      "synthetic public portal",
+      "internal safety survey",
+      "source snapshot guard"
+    ],
+    "release_allowed": false
   }
 }

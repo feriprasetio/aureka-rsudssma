@@ -423,17 +423,17 @@
     "05-database-schema": "pending",
     "06-auth-rbac": "partial_session_adapter_and_navigation_policy_verified_mock_only_full_server_rbac_and_live_auth_pending",
     "07-rest-api": "partial_local_synthetic_computation_api_verified_business_endpoints_pending",
-    "08-data-access-optimization": "pending",
+    "08-data-access-optimization": "partial_snapshot_guard_batch_unverified_live_reader_pending",
     "09-quality-engine": "partial_spm_monthly_aggregate_numeric_logbook_kernels_verified_full_quality_workflows_pending",
     "10-patient-clinical-engine": "partial_cp_realcost_patient_aggregate_kernels_verified_workflows_pending",
-    "11-safety-risk-engine": "partial_incident_grading_verified_investigation_risk_and_survey_pending",
+    "11-safety-risk-engine": "partial_incident_grading_verified_survey_batch_unverified",
     "12-governance-workforce": "pending",
     "13-analytics-engine": "pending",
     "14-import-export": "pending",
     "15-nara-gateway": "pending",
     "16-leptos-foundation": "partial_local_synthetic_preview_verified_browser_no_live_session_or_operational_workspaces",
     "17-design-system": "partial_six_source_approved_palettes_verified_full_component_visual_and_accessibility_parity_pending",
-    "18-public-landing": "partial_publication_and_feed_projection_verified_full_source_reader_landing_certificate_pending",
+    "18-public-landing": "partial_public_projection_verified_synthetic_portal_batch_unverified",
     "19-frontend-workspaces": "pending",
     "20-frontend-optimization": "pending",
     "21-regression-parity": "pending",
@@ -502,5 +502,14 @@
     "crates/engine/tests/public_feed_parity.rs",
     "audit/generate-public-feed-fixture.mjs",
     ".github/workflows/public-feed-parity.yml"
-  ]
+  ],
+  "batch": {
+    "status": "implemented_pending_ci",
+    "scope": [
+      "synthetic public portal",
+      "internal safety survey",
+      "source snapshot guard"
+    ],
+    "release_allowed": false
+  }
 }

@@ -1,6 +1,9 @@
 #![forbid(unsafe_code)]
 
 #[cfg(target_arch = "wasm32")]
+mod public_preview;
+
+#[cfg(target_arch = "wasm32")]
 mod preview {
     use aureka_contracts::Module;
     use aureka_engine::preview::{CALCULATORS, Failure, evaluate_text, example};
@@ -44,6 +47,7 @@ mod preview {
                         <nav aria-label="Daftar modul sumber">
                             <p class="eyebrow">"PETA MODUL SUMBER"</p>
                             <a class="active-link" href="#preview" aria-current="page">"Laboratorium kalkulasi"</a>
+                            <a class="active-link" href="#public-preview">"Portal publik (simulasi)"</a>
                             {Module::ALL.into_iter().map(|module| view! {
                                 <div class="module-row"><span>{module.label()}</span><small>"Belum tersedia"</small></div>
                             }).collect_view()}
@@ -117,6 +121,7 @@ mod preview {
                                 </div>
                             </div>
                         </section>
+                        <crate::public_preview::PublicPreview/>
                         <footer>"AUREKA · Pengembangan migrasi Rust · Belum siap produksi"</footer>
                     </main>
                 </div>
