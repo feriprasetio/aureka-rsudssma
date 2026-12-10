@@ -39,7 +39,10 @@ fn fixture_token(subject: &str, session: &str, now: u64) -> String {
     let msg = format!("{header}.{claims}");
     let mut mac = Hmac::<Sha256>::new_from_slice(KEY).unwrap();
     mac.update(msg.as_bytes());
-    format!("{msg}.{}", URL_SAFE_NO_PAD.encode(mac.finalize().into_bytes()))
+    format!(
+        "{msg}.{}",
+        URL_SAFE_NO_PAD.encode(mac.finalize().into_bytes())
+    )
 }
 
 fn error(status: u16, code: &str) -> (u16, Value) {
@@ -89,7 +92,16 @@ async fn dispatch(client: &mut Client, head: &str, now: u64) -> (u16, Value) {
     let Ok(claims) = verifier.verify(token, now) else {
         return error(401, "unauthenticated");
     };
-    match read_bundle(client, &claims, room, year, params.get("after").copied(), limit).await {
+    match read_bundle(
+        client,
+        &claims,
+        room,
+        year,
+        params.get("after").copied(),
+        limit,
+    )
+    .await
+    {
         Ok(body) => (200, serde_json::to_value(body).unwrap()),
         Err(ReadError::InvalidScope) => error(400, "invalid_request"),
         Err(ReadError::Denied) => error(403, "forbidden"),
@@ -105,7 +117,8 @@ async fn serve_n(listener: TcpListener, mut client: Client, now: u64) {
         while header.len() < 4_096 && !header.ends_with(b"\r\n\r\n") {
             header.push(socket.read_u8().await.unwrap());
         }
-        let (status, resp) = dispatch(&mut client, std::str::from_utf8(&header).unwrap(), now).await;
+        let (status, resp) =
+            dispatch(&mut client, std::str::from_utf8(&header).unwrap(), now).await;
         let body = resp.to_string();
         let reason = match status {
             200 => "OK",
@@ -129,7 +142,10 @@ async fn serve_n(listener: TcpListener, mut client: Client, now: u64) {
             .await
             .unwrap()
             .get(0);
-        assert!(scope.is_empty(), "scope must not survive transaction rollback");
+        assert!(
+            scope.is_empty(),
+            "scope must not survive transaction rollback"
+        );
     }
 }
 
@@ -148,7 +164,12 @@ async fn get(address: SocketAddr, query: &str, token: Option<&str>) -> (u16, Val
     let parsed = std::str::from_utf8(&response).unwrap();
     let (header, json) = parsed.split_once("\r\n\r\n").unwrap();
     assert!(header.contains("Cache-Control: no-store"));
-    let status = header.split_ascii_whitespace().nth(1).unwrap().parse().unwrap();
+    let status = header
+        .split_ascii_whitespace()
+        .nth(1)
+        .unwrap()
+        .parse()
+        .unwrap();
     (status, serde_json::from_str(json).unwrap())
 }
 
@@ -161,7 +182,10 @@ fn native_loopback_preserves_verified_scope_in_real_postgresql() {
         .unwrap()
         .block_on(async {
             tokio::time::timeout(Duration::from_secs(15), async {
-                let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs();
+                let now = SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .unwrap()
+                    .as_secs();
                 let (client, connection) = tokio_postgres::Config::new()
                     .host("127.0.0.1")
                     .user("aureka_ci_worker_runtime")
@@ -183,7 +207,10 @@ fn native_loopback_preserves_verified_scope_in_real_postgresql() {
                 assert_eq!(page["profiles"]["items"][0]["code"], "SYN-A");
                 assert_eq!(page["profiles"]["next_cursor"], CURSOR);
                 assert_eq!(page["month_counts"]["items"][0]["total"], 3);
-                assert_eq!(page["reporting_status"]["items"][0]["latest_period"], "2027-01-01");
+                assert_eq!(
+                    page["reporting_status"]["items"][0]["latest_period"],
+                    "2027-01-01"
+                );
                 let (status, next) =
                     get(address, &format!("{base}&after={CURSOR}"), Some(&valid)).await;
                 assert_eq!(status, 200);
@@ -193,11 +220,23 @@ fn native_loopback_preserves_verified_scope_in_real_postgresql() {
                     get(address, "room_id=31&year=2027&limit=1", Some(&valid)).await,
                     error(403, "forbidden")
                 );
-                for bad in [fixture_token(USER, REVOKED, now), fixture_token(ROTATING_USER, ROTATING, now)] {
-                    assert_eq!(get(address, base, Some(&bad)).await, error(403, "forbidden"));
+                for bad in [
+                    fixture_token(USER, REVOKED, now),
+                    fixture_token(ROTATING_USER, ROTATING, now),
+                ] {
+                    assert_eq!(
+                        get(address, base, Some(&bad)).await,
+                        error(403, "forbidden")
+                    );
                 }
-                assert_eq!(get(address, base, None).await, error(401, "unauthenticated"));
-                assert_eq!(get(address, base, Some("invalid-synthetic-token")).await, error(401, "unauthenticated"));
+                assert_eq!(
+                    get(address, base, None).await,
+                    error(401, "unauthenticated")
+                );
+                assert_eq!(
+                    get(address, base, Some("invalid-synthetic-token")).await,
+                    error(401, "unauthenticated")
+                );
                 assert_eq!(
                     get(address, "room_id=30&year=1900&limit=1", Some(&valid)).await,
                     error(400, "invalid_request")
