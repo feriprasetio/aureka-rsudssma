@@ -1521,7 +1521,7 @@
     "ci_passed": 21
   },
   "main_rust_consolidation": {
-    "status": "pr24_merged_workbook_nara_additional_batch_pending_ci",
+    "status": "four_missing_rust_paths_recovered_fmt_passed_clippy_corrected_pending",
     "main_sha": "a75abd82439072e55c2b2d7afb264a839f0c7227",
     "merged_pr": 24,
     "integration_tree_equal": true,
@@ -1559,7 +1559,20 @@
         "run_id": 48477525272
       },
       {
-        "name": "Native workbook and NARA source parity on integrated tree",
+        "name": "Native lock, synthetic baseline fixture, rustfmt",
+        "result": "pass",
+        "run_id": 48499354955,
+        "job_id": 148989504267
+      },
+      {
+        "name": "Clippy",
+        "result": "failed_corrected_pending_retest",
+        "run_id": 48499354955,
+        "job_id": 148989504267,
+        "detail": "Use archive.is_empty() instead of len()==0"
+      },
+      {
+        "name": "Source differential, XLSX inspection, native/WASM build",
         "result": "pending"
       }
     ],
@@ -1567,6 +1580,7 @@
     "blockers": [
       "Additional batch requires CI and review before merge; full conversion and production activation remain blocked."
     ],
-    "next": "Validate additional batch through PR, no deploy, no persistent staging."
+    "next": "Verify PR #25 on corrected head; merge only when CI passes.",
+    "implementation_commit_sha": "734682a5b4cacbbc814c17e8af9358497f6bc6e8"
   }
 }

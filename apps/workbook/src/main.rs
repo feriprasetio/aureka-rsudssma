@@ -33,7 +33,7 @@ struct Report {
 fn preflight(bytes: &[u8]) -> Result<(), &'static str> {
     let mut archive =
         zip::ZipArchive::new(Cursor::new(bytes)).map_err(|_| "Invalid XLSX container")?;
-    if archive.len() == 0 || archive.len() > MAX_ENTRIES {
+    if archive.is_empty() || archive.len() > MAX_ENTRIES {
         return Err("Invalid archive entry count");
     }
     let mut total = 0u64;
