@@ -50,8 +50,8 @@ async fn catalog(tx:&mut Transaction<'_,Postgres>,actor:Uuid,c:&Caller,kind:&str
     let query=format!("WITH params AS (SELECT $1::bigint[] rooms,$2::boolean reactive), src(source_id,label,source_status,room_id,source_date) AS ({sql}),
         page AS (SELECT * FROM src WHERE ($3::text::uuid IS NULL OR source_id=$3::text::uuid)
         AND (NOT $6::boolean OR lower(coalesce(source_status,'')) NOT IN ('archived','dibatalkan','cancelled','canceled','withdrawn','revoked','inactive'))
-        AND position(lower(btrim($4)) in lower(label))>0 ORDER BY label,source_id LIMIT $5)
-        SELECT coalesce(jsonb_agg(to_jsonb(p) ORDER BY label,source_id),'[]'::jsonb)::text FROM page p");
+        AND (position(lower(btrim($4)) in lower(label))>0 OR (NOT $6::boolean AND source_id::text=$4)) ORDER BY CASE WHEN $6::boolean THEN label END,CASE WHEN NOT $6::boolean THEN source_date END DESC NULLS LAST,source_id LIMIT $5)
+        SELECT coalesce(jsonb_agg(to_jsonb(p) ORDER BY CASE WHEN $6::boolean THEN label END,CASE WHEN NOT $6::boolean THEN source_date END DESC NULLS LAST,source_id),'[]'::jsonb)::text FROM page p");
     let raw=sqlx::query_scalar::<_,String>(&query).bind(rooms).bind(reactive).bind(target.map(|x|x.to_string()))
         .bind(search).bind(limit).bind(active_only).fetch_one(&mut **tx).await?;
     serde_json::from_str(&raw).map_err(|_|RpcError::Database)
@@ -63,7 +63,8 @@ async fn sop(tx:&mut Transaction<'_,Postgres>,id:Uuid)->Result<Value>{
 impl QualityRepository {
     pub async fn improvement_sources(&self,actor:Uuid,kind:&str,search:&str,limit:i64)->Result<Value>{
         let mut tx=self.pool.begin().await?;let c=me(&mut tx,actor).await?;
-        let rows=catalog(&mut tx,actor,&c,kind,search,None,limit,true).await?;
+        if search.chars().count()>100{return Err(RpcError::Invalid);}
+        let rows=catalog(&mut tx,actor,&c,kind,search,None,limit,false).await?;
         tx.commit().await?;Ok(serde_json::json!(rows))
     }
     pub async fn spo_reference_catalog(&self,actor:Uuid,id:Uuid,kind:&str,search:&str)->Result<Value>{
