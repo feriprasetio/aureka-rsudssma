@@ -1759,5 +1759,44 @@
     ],
     "next": "Verify integrated CI on exact head; no production endpoints, data migration or release authorization.",
     "release_allowed": false
+  },
+  "quality_snapshot_materialization_candidate": {
+    "phase": "P00/P03 independent synthetic candidate",
+    "status": "candidate_materialization_ci_pending",
+    "source_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "reviewed_target_sha": "d2d7c3ea5ac5835e84dfb5b12339e6333efdce3f",
+    "changed_files": [
+      "db/neon/quality_snapshot_materialization_candidate.sql",
+      "db/neon/ci_quality_snapshot_materialization.sql",
+      ".github/workflows/quality-snapshot-materialization.yml",
+      "docs/QUALITY_SNAPSHOT_MATERIALIZATION.md",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "tests": [
+      {
+        "name": "Isolated PostgreSQL scoped replacement and rejection/rollback",
+        "result": "pending"
+      }
+    ],
+    "limitations": [
+      "No real source export, provenance/freshness proof, approved importer role, runtime writes, production migration or deployment.",
+      "Completeness assertion requires an independently verified manifest; no release gate promoted."
+    ],
+    "release_allowed": false
+  },
+  "pr_conflict_consolidation_risk_mobile_2026_12_10": {
+    "status": "combined_ci_pending",
+    "base_main_sha": "cdd241e9681b7127dd07813901a84665e28e0bc1",
+    "prior_integration_sha": "2fc422ec8c1a44ee42c252833c9c76d579dfe627",
+    "materialization_sha": "2b1a9f77edcf2532445bdea0f20541d9b9f4d43f",
+    "mobile_sha": "d1bf3df24a0d5805925f105c8991f47a1a2f48df",
+    "prs": [
+      43,
+      44,
+      45
+    ],
+    "scope": "Preserve merged risk workspace, synthetic offline materialization and responsive mobile navigation. Preserve all browser regressions. No production deployment or release promotion.",
+    "release_allowed": false
   }
 }

@@ -3,6 +3,9 @@
 #[cfg(any(test, target_arch = "wasm32"))]
 mod actionable_dashboard;
 
+#[cfg(any(test, target_arch = "wasm32"))]
+mod risk_workspace;
+
 #[cfg(target_arch = "wasm32")]
 mod public_preview;
 
@@ -32,6 +35,7 @@ mod preview {
     use crate::actionable_dashboard::ActionableDashboard;
     use crate::clinical_workspace::{ClinicalWorkspace, diagnosis_slug};
     use crate::quality_aggregate::QualityAggregate;
+    use crate::risk_workspace::RiskWorkspace;
     use crate::workspace_navigation::{current_workspace, related_preview, workspace_href};
     use aureka_contracts::Module;
     use aureka_engine::preview::{CALCULATORS, Failure, evaluate_text, example};
@@ -99,7 +103,9 @@ mod preview {
         let route = move || current_workspace(&route_hash.get());
         let active_workspace = move || route().filter(|value| value.module != Module::Home);
         let show_dashboard = move || route().is_some_and(|value| value.module == Module::Home);
+        let mobile_menu_open = RwSignal::new(false);
         let listener = window_event_listener_untyped("hashchange", move |_| {
+            mobile_menu_open.set(false);
             route_hash.set(browser_hash());
         });
         on_cleanup(move || listener.remove());
@@ -168,7 +174,14 @@ mod preview {
                 </header>
                 <div class="layout">
                     <aside class="sidebar">
-                        <nav aria-label="Daftar modul sumber">
+                        <button id="mobile-menu-toggle" class="secondary mobile-menu-toggle" type="button"
+                            aria-controls="workspace-nav"
+                            aria-expanded=move || mobile_menu_open.get().to_string()
+                            on:click=move |_| mobile_menu_open.update(|open| *open = !*open)>
+                            {move || if mobile_menu_open.get() { "Tutup menu modul" } else { "Buka menu modul" }}
+                        </button>
+                        <nav id="workspace-nav" aria-label="Daftar modul sumber"
+                            class:mobile-menu-open=move || mobile_menu_open.get()>
                             <p class="eyebrow">"MODUL AUREKA"</p>
                             {Module::ALL.into_iter().map(|module| view! {
                                 <a class="workspace-link" href=workspace_href(module)
@@ -211,6 +224,8 @@ mod preview {
                                         "Rute dikenali. Alur kerja produksi untuk bagian ini belum tersedia."
                                     </p>
                                     {show_quality.then(|| view! { <QualityAggregate/> })}
+                                    {(destination.module == Module::Risk && matches!(destination.section.as_str(), "overview" | "register"))
+                                        .then(|| view! { <RiskWorkspace/> })}
                                     {clinical.map(|slug| view! {
                                         <ClinicalWorkspace slug=slug/>
                                     })}
