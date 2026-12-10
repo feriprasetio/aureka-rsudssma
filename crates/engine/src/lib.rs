@@ -8,6 +8,7 @@ pub mod incident_grading;
 pub mod logbook;
 pub mod patient_analytics;
 pub mod realcost;
+pub mod spm;
 
 pub const SPM_MONTH_VALUES: usize = 12 * 6;
 
