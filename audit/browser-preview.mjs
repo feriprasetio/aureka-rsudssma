@@ -334,6 +334,22 @@ try {
  await page.locator('#preview #spm-form').waitFor();
  assert.equal(await page.locator('#spm-form').count(),1);
  console.log('AUREKA_DIRECT_WORKSPACES=SPM, incidents, OPPE and RTL; direct route, reload, unique IDs, laboratory retained');
+
+ for(const [root,hash,section,id] of [
+   ['#/indikator-mutu','#/indikator-mutu/spm','spm','spm-form'],
+   ['#/keselamatan-pasien','#/keselamatan-pasien/incidents','incidents','incident-form'],
+   ['#/sumber-daya-manusia','#/sumber-daya-manusia/oppe-fppe','oppe-fppe','oppe-preview'],
+   ['#/program','#/program/recommendations','recommendations','governance-preview'],
+   ['#/manajemen-risiko','#/manajemen-risiko/register','register','risk-workspace']
+ ]){
+   await page.goto('http://127.0.0.1:8765/'+root);
+   await page.locator('#workspace-route .workspace-section-link[href="'+hash+'"]').click();
+   await page.locator('#workspace-route[data-workspace-section="'+section+'"] #'+id).waitFor();
+   assert.equal(await page.locator('.workspace-section-link[aria-current=page]').count(),1);
+   assert.equal(await page.locator('.workspace-section-link[aria-current=page]').getAttribute('href'),hash);
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
+ }
+ console.log('AUREKA_WORKSPACE_SECTION_NAV=5 module paths, active section and mobile width');
  assert.deepEqual(errors,[]);
  console.log('AUREKA_BROWSER_PREVIEW=7 calculators, 9 theme/mode selections, invalid input, reset, mobile width');
 }finally{await browser.close();}
