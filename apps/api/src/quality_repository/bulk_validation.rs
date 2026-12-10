@@ -2,11 +2,18 @@
 use super::*;
 use super::governance_rpc::me;
 use super::canonical_encounter::scoped_rooms;
+pub(super) async fn mass_owner(tx:&mut Transaction<'_,Postgres>,actor:Uuid)->Result<bool>{
+    let key=sqlx::query_scalar::<_,bool>("SELECT value_json=to_jsonb(encode(sha256(convert_to($1,'UTF8')),'hex'))
+        FROM aureka_system.app_settings WHERE key='pmkp_mass_validation_owner_sha256' FOR SHARE")
+        .bind(actor.to_string()).fetch_optional(&mut **tx).await?;
+    Ok(key.unwrap_or(false))
+}
 impl QualityRepository {
-    pub async fn superadmin_validation_preview(&self,actor:Uuid,year:i32,room:Option<i64>)->Result<Value>{
+    pub async fn superadmin_validation_preview(&self,actor:Uuid,year:i32,room:Option<i64>)->Result<Value>{self.validation_preview_internal(actor,year,room,false).await}
+    async fn validation_preview_internal(&self,actor:Uuid,year:i32,room:Option<i64>,owner_only:bool)->Result<Value>{
         if !(2000..=2100).contains(&year){return Err(RpcError::Invalid);}
         let mut tx=self.pool.begin().await?;let c=me(&mut tx,actor).await?;
-        if c.role!="ADMIN"{return Err(RpcError::Forbidden);}
+        if c.role!="ADMIN"||(owner_only&&!mass_owner(&mut tx,actor).await?){return Err(RpcError::Forbidden);}
         let rooms=scoped_rooms(&mut tx,actor,&c,room).await?;
         let raw=sqlx::query_scalar::<_,String>("WITH s AS MATERIALIZED(SELECT readiness FROM aureka_quality.bulk_validation_readiness
             WHERE profile_year=$1 AND room_id=ANY($2::bigint[])),g AS(SELECT readiness,count(*) n FROM s GROUP BY 1)
@@ -15,11 +22,12 @@ impl QualityRepository {
             .bind(year).bind(rooms).bind(room).fetch_one(&mut *tx).await?;
         let result=serde_json::from_str(&raw).map_err(|_|RpcError::Database)?;tx.commit().await?;Ok(result)
     }
-    pub async fn superadmin_validate_ready_batch(&self,actor:Uuid,year:i32,room:Option<i64>,limit:usize,reason:&str)->Result<Value>{
+    pub async fn superadmin_validate_ready_batch(&self,actor:Uuid,year:i32,room:Option<i64>,limit:usize,reason:&str)->Result<Value>{self.validate_ready_internal(actor,year,room,limit,reason,false).await}
+    async fn validate_ready_internal(&self,actor:Uuid,year:i32,room:Option<i64>,limit:usize,reason:&str,owner_only:bool)->Result<Value>{
         let reason=reason.trim_matches(' ');
         if !(2000..=2100).contains(&year)||!(1..=100).contains(&limit)||!(10..=500).contains(&reason.chars().count()){return Err(RpcError::Invalid);}
         let mut tx=self.pool.begin().await?;let c=me(&mut tx,actor).await?;
-        if c.role!="ADMIN"{return Err(RpcError::Forbidden);}
+        if c.role!="ADMIN"||(owner_only&&!mass_owner(&mut tx,actor).await?){return Err(RpcError::Forbidden);}
         let rooms=scoped_rooms(&mut tx,actor,&c,room).await?;
         lock_profile_year(&mut tx,year).await?;
         sqlx::query("SELECT pg_advisory_xact_lock(175029,$1)").bind(year).execute(&mut *tx).await?;
@@ -46,14 +54,23 @@ impl QualityRepository {
             .bind(year).bind(rooms).fetch_one(&mut *tx).await?;
         tx.commit().await?;Ok(serde_json::json!({"year":year,"room_id":room,"validated_now":count,"remaining_eligible":remaining}))
     }
-    // Access is restricted by the existing owner digest setting. The public
-    // facade remains unregistered until the owner check and operation share a
-    // single session-bound transaction. This helper is not authorization for
-    // a later, separately issued privileged request.
-    pub async fn pmkp_mass_validation_access(&self,actor:Uuid)->Result<bool>{
-        let mut tx=self.pool.begin().await?;let c=me(&mut tx,actor).await?;
-        let allowed=if c.role=="ADMIN"{sqlx::query_scalar::<_,bool>("SELECT EXISTS(SELECT 1 FROM aureka_system.app_settings WHERE key='pmkp_mass_validation_owner_sha256'
-            AND value_json=to_jsonb(encode(sha256(convert_to($1,'UTF8')),'hex')))").bind(actor.to_string()).fetch_one(&mut *tx).await?}else{false};
-        tx.commit().await?;Ok(allowed)
+    pub async fn pmkp_mass_validation(&self,actor:Uuid,operation:&str,year:Option<i32>,limit:Option<usize>,reason:Option<&str>)->Result<Value>{
+        if operation=="access"{
+            let mut tx=self.pool.begin().await?;let c=me(&mut tx,actor).await?;
+            let allowed=c.role=="ADMIN"&&mass_owner(&mut tx,actor).await?;
+            tx.commit().await?;return Ok(serde_json::json!(allowed));
+        }
+        let year=year.ok_or(RpcError::Invalid)?;
+        match operation{
+            "preview"=>{
+                // Both read transactions independently recheck the owner.
+                let validation=self.validation_preview_internal(actor,year,None,true).await?;
+                let exact=self.exact_preview_internal(actor,year,None,true).await?;
+                Ok(serde_json::json!({"validation":validation,"exact":exact}))
+            },
+            "reconcile"=>self.exact_batch_internal(actor,year,None,limit.ok_or(RpcError::Invalid)?,reason.ok_or(RpcError::Invalid)?,true).await,
+            "validate"=>self.validate_ready_internal(actor,year,None,limit.ok_or(RpcError::Invalid)?,reason.ok_or(RpcError::Invalid)?,true).await,
+            _=>Err(RpcError::Invalid)
+        }
     }
 }
