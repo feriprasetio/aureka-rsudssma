@@ -1316,7 +1316,7 @@
   "production_only_consolidation": {
     "date": "2026-12-10",
     "decision": "Owner requests main and production only; no persistent staging",
-    "status": "production_identity_foundation_verified_configuration_retirement_pending_ci",
+    "status": "production_schema_verified_persistent_staging_retired_main_merge_ci_pending",
     "reviewed_target_sha": "4f8a8f668d0277120632f69eba58aa48888619fa",
     "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
     "production_database": {
@@ -1359,10 +1359,161 @@
     ],
     "blockers": [
       "No release authorization; production runtime not connected, complete effective schema and clinical parity not established.",
-      "Persistent staging retirement and main merge must be verified independently.",
-      "Protected runtime acceptance replacement still required."
+      "Protected runtime acceptance replacement still required.",
+      "Main code consolidation requires CI on the current commit; operational release remains blocked."
     ],
-    "next": "Verify CI, retire unused staging resources after confirming no dependency, merge code to main per owner direction; do not deploy.",
-    "release_allowed": false
+    "next": "Consolidate code to main through PR after CI. Continue using only ephemeral synthetic CI; no persistent staging. Create approved production-only restricted runtime connection after remaining authorization/schema gates.",
+    "release_allowed": false,
+    "implementation_commit_sha": "6ca394342dbd63346ba8a94a072b5ecc539c1cd6",
+    "infrastructure_retirement": {
+      "neon_staging_branch_deleted": true,
+      "neon_remaining_branch_names": [
+        "production"
+      ],
+      "production_default": true,
+      "production_identity_tables": 6,
+      "synthetic_probe_rows_not_migrated": 2,
+      "cloudflare_staging_hyperdrive_deleted": true,
+      "cloudflare_hyperdrive_count_after": 0,
+      "production_r2_unchanged": true,
+      "pages_no_active_deployment": true,
+      "notes": "No patient or business data migrated. Reserved postgres database is not an application database and connector does not expose it. No production connection created."
+    },
+    "ci_observation": {
+      "commit_sha": "6ca394342dbd63346ba8a94a072b5ecc539c1cd6",
+      "runs": [
+        {
+          "name": "Cloudflare edge foundation (no deploy)",
+          "run_id": 48497965376,
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "name": "Neon schema foundation (synthetic)",
+          "run_id": 48497965456,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Rust foundation",
+          "run_id": 48497965352,
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "name": "Access navigation source parity",
+          "run_id": 48497965308,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Source route parity",
+          "run_id": 48497965479,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Safety survey source parity",
+          "run_id": 48497965417,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Indicator metadata and coverage source parity",
+          "run_id": 48497965484,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Tabular import and CSV source parity",
+          "run_id": 48497965364,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Resume source delta audit (no deploy)",
+          "run_id": 48497965435,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Clinical and safety source parity",
+          "run_id": 48497965335,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Public publication source parity",
+          "run_id": 48497965391,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "SPM source parity",
+          "run_id": 48497965446,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Server auth adapter",
+          "run_id": 48497965369,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Effective source audit (no deploy)",
+          "run_id": 48497965542,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Public feed source parity",
+          "run_id": 48497965412,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Staging quality read adapter",
+          "run_id": 48497965468,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Governance and workforce source parity",
+          "run_id": 48497965438,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Import and clinical contract source parity",
+          "run_id": 48497965559,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Staging session adapter",
+          "run_id": 48497965474,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "INM internal source projection parity (synthetic)",
+          "run_id": 48497965482,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Source computation parity",
+          "run_id": 48497965504,
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ]
+    },
+    "checkpoint_changed_files": [
+      "migration-state.json",
+      "functional-parity-matrix.json",
+      "docs/PRODUCTION_ONLY_CONSOLIDATION.md"
+    ]
   }
 }
