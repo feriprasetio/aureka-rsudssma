@@ -8,6 +8,7 @@ pub mod catalog_workflow;
 pub mod clinical_contracts;
 pub mod clinical_pathway;
 pub mod encounter_trace;
+pub mod encounter_cohort;
 pub mod governance;
 pub mod incident_grading;
 pub mod indicator;
