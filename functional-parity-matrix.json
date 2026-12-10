@@ -680,12 +680,29 @@
     "scope": "Pure projection and trusted-current-month selection only; no actual source reader, publication authorization, certificate verification or public route. Full workspace checks required."
   },
   "batch": {
-    "status": "implemented_pending_ci",
+    "status": "engine_tests_passed_workspace_browser_pending",
     "scope": [
       "synthetic public portal",
       "internal safety survey",
       "source snapshot guard"
     ],
-    "release_allowed": false
+    "release_allowed": false,
+    "survey": {
+      "code_commit": "7fc12b424b79e43e4a9fef60651a95c7a02dc379",
+      "ci_run": 48470207697,
+      "ci_job": 148892224440,
+      "differential_cases": 210,
+      "result": "pass",
+      "scope": "Governed synthetic rating aggregation, lexical synthetic labels; not full JS coercion or locale order parity."
+    },
+    "snapshot_guard": "unit_tests_passed"
+  },
+  "safety_survey": {
+    "code_commit": "7fc12b424b79e43e4a9fef60651a95c7a02dc379",
+    "ci_run": 48470207697,
+    "ci_job": 148892224440,
+    "differential_cases": 210,
+    "result": "pass",
+    "scope": "Governed synthetic rating aggregation, lexical synthetic labels; not full JS coercion or locale order parity."
   }
 }

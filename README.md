@@ -59,4 +59,4 @@ Public feed projection: [694 synthetic differential cases](https://github.com/fe
 
 Public feed port retains the source whitelist and suppresses entire unsafe partitions; the INM feed removes profile-code provenance and limits trends to six same-unit months. The closed-period helper accepts a trusted Asia/Pontianak current month; clock integration and publication approval are not implemented. This is not a comprehensive privacy audit.
 
-Batch development: see [public/safety/data scope](docs/BATCH_PUBLIC_SAFETY_DATA.md). Pending verification until CI completes.
+Batch development: see [public/safety/data scope](docs/BATCH_PUBLIC_SAFETY_DATA.md). Survey differential CI [210 cases](https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48470207697) and snapshot unit tests pass. Full workspace and browser verification pending.

@@ -365,6 +365,14 @@
       "scope": "Pure projection and trusted-current-month selection only; no actual source reader, publication authorization, certificate verification or public route. Full workspace checks required.",
       "merge_commit": "c726d2f10dd9f58a25fb81026dff6e0387bc986b",
       "full_workspace_ci": 48469652862
+    },
+    "target_safety_survey": {
+      "code_commit": "7fc12b424b79e43e4a9fef60651a95c7a02dc379",
+      "ci_run": 48470207697,
+      "ci_job": 148892224440,
+      "differential_cases": 210,
+      "result": "pass",
+      "scope": "Governed synthetic rating aggregation, lexical synthetic labels; not full JS coercion or locale order parity."
     }
   },
   "not_verified": [
@@ -425,10 +433,10 @@
     "05-database-schema": "pending",
     "06-auth-rbac": "partial_session_adapter_and_navigation_policy_verified_mock_only_full_server_rbac_and_live_auth_pending",
     "07-rest-api": "partial_local_synthetic_computation_api_verified_business_endpoints_pending",
-    "08-data-access-optimization": "partial_snapshot_guard_batch_unverified_live_reader_pending",
+    "08-data-access-optimization": "partial_snapshot_guard_unit_tests_passed_live_reader_pending",
     "09-quality-engine": "partial_spm_monthly_aggregate_numeric_logbook_kernels_verified_full_quality_workflows_pending",
     "10-patient-clinical-engine": "partial_cp_realcost_patient_aggregate_kernels_verified_workflows_pending",
-    "11-safety-risk-engine": "partial_incident_grading_verified_survey_batch_unverified",
+    "11-safety-risk-engine": "partial_incident_grading_and_governed_safety_survey_aggregation_verified_workflows_pending",
     "12-governance-workforce": "pending",
     "13-analytics-engine": "pending",
     "14-import-export": "pending",
@@ -506,12 +514,21 @@
     ".github/workflows/public-feed-parity.yml"
   ],
   "batch": {
-    "status": "implemented_pending_ci",
+    "status": "engine_tests_passed_workspace_browser_pending",
     "scope": [
       "synthetic public portal",
       "internal safety survey",
       "source snapshot guard"
     ],
-    "release_allowed": false
+    "release_allowed": false,
+    "survey": {
+      "code_commit": "7fc12b424b79e43e4a9fef60651a95c7a02dc379",
+      "ci_run": 48470207697,
+      "ci_job": 148892224440,
+      "differential_cases": 210,
+      "result": "pass",
+      "scope": "Governed synthetic rating aggregation, lexical synthetic labels; not full JS coercion or locale order parity."
+    },
+    "snapshot_guard": "unit_tests_passed"
   }
 }
