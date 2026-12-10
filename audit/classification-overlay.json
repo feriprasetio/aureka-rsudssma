@@ -1,0 +1,874 @@
+{
+  "schema_version": 1,
+  "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+  "prior_manifest_status": "unchanged",
+  "status": "provisional_dispositions_not_runtime_or_release_verification",
+  "counts": {
+    "REFERENCE": 29,
+    "CONDITIONAL": 9,
+    "TEST_ONLY": 19,
+    "UNVERIFIED": 8
+  },
+  "entries": [
+    {
+      "path": ".env.example",
+      "blob_sha": "3f9a1c86f4adc78b3d6d07b012a5e2dc82625530",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "REFERENCE",
+      "rationale": "Source-stack configuration/toolchain metadata; preserve applicable contracts without restoring source platform runtime.",
+      "evidence_paths": [
+        ".env.example"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": ".github/dependabot.yml",
+      "blob_sha": "d7f691865a316f8bc45031d1ffb051ef68e0e69d",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "REFERENCE",
+      "rationale": "Source GitHub automation/maintenance configuration; preserve applicable gate semantics, do not copy deployment/cleanup workflow automatically.",
+      "evidence_paths": [
+        ".github/dependabot.yml"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": ".github/workflows/arctic-staff-profile-security.yml",
+      "blob_sha": "cfdb3ce032e41c2568c7c3bba10b852f334c9161",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "REFERENCE",
+      "rationale": "Source GitHub automation/maintenance configuration; preserve applicable gate semantics, do not copy deployment/cleanup workflow automatically.",
+      "evidence_paths": [
+        ".github/workflows/arctic-staff-profile-security.yml"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": ".github/workflows/aureka-regression-suite.yml",
+      "blob_sha": "f98a7ca913c6f3a1caae0826470df0dd6eba413d",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "REFERENCE",
+      "rationale": "Source GitHub automation/maintenance configuration; preserve applicable gate semantics, do not copy deployment/cleanup workflow automatically.",
+      "evidence_paths": [
+        ".github/workflows/aureka-regression-suite.yml"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": ".github/workflows/branch-cleanup.yml",
+      "blob_sha": "de09f971638fed5f7e220e78c152d229f5ef25c0",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "REFERENCE",
+      "rationale": "Source GitHub automation/maintenance configuration; preserve applicable gate semantics, do not copy deployment/cleanup workflow automatically.",
+      "evidence_paths": [
+        ".github/workflows/branch-cleanup.yml"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": ".github/workflows/ci-pr.yml",
+      "blob_sha": "91a2dab49eca7ad4674207af045c99010f9f52d9",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "REFERENCE",
+      "rationale": "Source GitHub automation/maintenance configuration; preserve applicable gate semantics, do not copy deployment/cleanup workflow automatically.",
+      "evidence_paths": [
+        ".github/workflows/ci-pr.yml"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": ".github/workflows/dependency-lock-validation.yml",
+      "blob_sha": "9ee0bc82083413b4ffa804bb7acd2936ec7b6f1d",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "REFERENCE",
+      "rationale": "Source GitHub automation/maintenance configuration; preserve applicable gate semantics, do not copy deployment/cleanup workflow automatically.",
+      "evidence_paths": [
+        ".github/workflows/dependency-lock-validation.yml",
+        "tests/release-workflows.test.mjs"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": ".github/workflows/deploy-nara-function.yml",
+      "blob_sha": "0b2062ef72e0f65590219f7e6f28b8329b6bc84c",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "REFERENCE",
+      "rationale": "Source GitHub automation/maintenance configuration; preserve applicable gate semantics, do not copy deployment/cleanup workflow automatically.",
+      "evidence_paths": [
+        ".github/workflows/deploy-nara-function.yml"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": ".github/workflows/deploy-pages.yml",
+      "blob_sha": "25e4324f63d1846d679eb8d3c987f9ca52c1c5ae",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "REFERENCE",
+      "rationale": "Source GitHub automation/maintenance configuration; preserve applicable gate semantics, do not copy deployment/cleanup workflow automatically.",
+      "evidence_paths": [
+        ".github/workflows/deploy-pages.yml",
+        "tests/release-workflows.test.mjs"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": ".github/workflows/deploy-spo-analyzer.yml",
+      "blob_sha": "a5107db5a187dbeda38561ce55eb0db0d56e75ed",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "REFERENCE",
+      "rationale": "Source GitHub automation/maintenance configuration; preserve applicable gate semantics, do not copy deployment/cleanup workflow automatically.",
+      "evidence_paths": [
+        ".github/workflows/deploy-spo-analyzer.yml"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": ".github/workflows/oppe-build-validation.yml",
+      "blob_sha": "b6e160414ade952f366b9615b1381ea5940fea6b",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "REFERENCE",
+      "rationale": "Source GitHub automation/maintenance configuration; preserve applicable gate semantics, do not copy deployment/cleanup workflow automatically.",
+      "evidence_paths": [
+        ".github/workflows/oppe-build-validation.yml"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": ".github/workflows/patient-safety-ci.yml",
+      "blob_sha": "793ca8c067d24bd2fa462f901b82bdc273f395da",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "REFERENCE",
+      "rationale": "Source GitHub automation/maintenance configuration; preserve applicable gate semantics, do not copy deployment/cleanup workflow automatically.",
+      "evidence_paths": [
+        ".github/workflows/patient-safety-ci.yml"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": ".github/workflows/preview-build.yml",
+      "blob_sha": "b090f8e37566b06ec40e88307c68b83959f1451b",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "REFERENCE",
+      "rationale": "Source GitHub automation/maintenance configuration; preserve applicable gate semantics, do not copy deployment/cleanup workflow automatically.",
+      "evidence_paths": [
+        ".github/workflows/preview-build.yml",
+        "tests/release-workflows.test.mjs"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": ".github/workflows/security-scans.yml",
+      "blob_sha": "5e19e79cc152f82483ae7cef947a5d496a4233e2",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "REFERENCE",
+      "rationale": "Source GitHub automation/maintenance configuration; preserve applicable gate semantics, do not copy deployment/cleanup workflow automatically.",
+      "evidence_paths": [
+        ".github/workflows/security-scans.yml",
+        ".github/workflows/deploy-pages.yml",
+        "tests/release-workflows.test.mjs"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": ".github/workflows/visual-intelligence-check.yml",
+      "blob_sha": "d469a5f49563e016d96418a2f955b541b9a9f3be",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "REFERENCE",
+      "rationale": "Source GitHub automation/maintenance configuration; preserve applicable gate semantics, do not copy deployment/cleanup workflow automatically.",
+      "evidence_paths": [
+        ".github/workflows/visual-intelligence-check.yml"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": ".gitignore",
+      "blob_sha": "c9bc81d9d6c1c0199f08921d6401ec03cc6a1bd3",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "REFERENCE",
+      "rationale": "Source-stack configuration/toolchain metadata; preserve applicable contracts without restoring source platform runtime.",
+      "evidence_paths": [
+        ".gitignore"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": ".gitleaksignore",
+      "blob_sha": "e9172d2b0a4c64b9ec926d673f147c0cd394794b",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "REFERENCE",
+      "rationale": "Source-stack configuration/toolchain metadata; preserve applicable contracts without restoring source platform runtime.",
+      "evidence_paths": [
+        ".gitleaksignore"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": "app/apple-icon.png",
+      "blob_sha": "39569d800cfb556ed386cdc80e6a25979c4298cf",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "CONDITIONAL",
+      "rationale": "Next file-convention metadata asset; verify equivalent exported metadata in frontend parity.",
+      "evidence_paths": [
+        "app/apple-icon.png",
+        "app/layout.tsx"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": "app/icon.png",
+      "blob_sha": "a70d0cc241cf9ac40569bd6e3c0f6689e221c7dd",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "CONDITIONAL",
+      "rationale": "Next file-convention metadata asset; verify equivalent exported metadata in frontend parity.",
+      "evidence_paths": [
+        "app/icon.png",
+        "app/layout.tsx"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": "data/quality_indicators_2026.json",
+      "blob_sha": "fe51488c7066f6687ef680d6bfaa4f7768ef205c",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "TEST_ONLY",
+      "rationale": "Source data validation explicitly permits empty local array because runtime master is Supabase; do not seed blindly.",
+      "evidence_paths": [
+        "data/quality_indicators_2026.json",
+        "scripts/validate-aureka-data.mjs"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": "next-env.d.ts",
+      "blob_sha": "a419cbe4e3a5e8d4b481b851dbf4ac767de069e6",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "REFERENCE",
+      "rationale": "Source-stack configuration/toolchain metadata; preserve applicable contracts without restoring source platform runtime.",
+      "evidence_paths": [
+        "next-env.d.ts",
+        "tsconfig.json"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": "package-lock.json",
+      "blob_sha": "df6b4931561a872d582664232eb2f2bcc5752a3e",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "REFERENCE",
+      "rationale": "Source-stack configuration/toolchain metadata; preserve applicable contracts without restoring source platform runtime.",
+      "evidence_paths": [
+        "package-lock.json"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": "package.json",
+      "blob_sha": "0e69310c93f9a0864f1abef0d593a5bea3ae3129",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "REFERENCE",
+      "rationale": "Source-stack configuration/toolchain metadata; preserve applicable contracts without restoring source platform runtime.",
+      "evidence_paths": [
+        "package.json",
+        ".github/workflows/oppe-build-validation.yml",
+        "scripts/build-realcost-worker.mjs",
+        "tests/import-choice-contrast-runtime.test.mjs",
+        "tests/nara-3d.test.mjs",
+        "tests/no-dead-components.test.mjs",
+        "tests/pdfjs-v6-local-documents.test.mjs",
+        "tests/workspace-desk.test.mjs",
+        "tests/workspace-performance.test.mjs"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": "public/clinical-pathways-2026.json",
+      "blob_sha": "f039bf5b7a0ddf50db956581ebe3b7a56002d730",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "UNVERIFIED",
+      "rationale": "Source tests require database-only CP masters and prohibit legacy bundle seeding; no direct consumer proved for this file. Keep quarantined, no copy or deletion.",
+      "evidence_paths": [
+        "public/clinical-pathways-2026.json",
+        "tests/clinical-pathway-master-source.test.mjs"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": "public/fppe-digital.html",
+      "blob_sha": "53ce3137d9c7b3a148e77220f29e568893dee479",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "CONDITIONAL",
+      "rationale": "Explicit FPPE workspace iframe source; port active contract rather than blindly copy legacy authored runtime.",
+      "evidence_paths": [
+        "public/fppe-digital.html",
+        "components/FppeEvaluationWorkspace.tsx",
+        "tests/workspace-desk.test.mjs"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": "public/images/architecture-joel-filipe.jpg",
+      "blob_sha": "40cf54c21a53e0088afd2d9ac0111005aa9883d8",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "UNVERIFIED",
+      "rationale": "No literal consumer evidence; absence is not retirement.",
+      "evidence_paths": [
+        "public/images/architecture-joel-filipe.jpg"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": "public/logo-aureka-v2.png",
+      "blob_sha": "b6e33dd7195aa714ad0d6ab9948b6fe5ef5f96fa",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "CONDITIONAL",
+      "rationale": "Explicit branding and certificate component references.",
+      "evidence_paths": [
+        "public/logo-aureka-v2.png",
+        "components/CertificateTemplateEditor.tsx",
+        "components/HomeClient.tsx",
+        "tests/aureka-brand-logo.test.mjs"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": "public/manifest.webmanifest",
+      "blob_sha": "c8560d0a7f2a0e0fcada6680175a3dbc67b0d6d7",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "CONDITIONAL",
+      "rationale": "Explicit app metadata link; preserve PWA installation semantics.",
+      "evidence_paths": [
+        "public/manifest.webmanifest",
+        "app/layout.tsx"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": "public/models/nara-mascot.glb",
+      "blob_sha": "bbe143d6b3d36b80f68a033ef733eb60b7a94a91",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "CONDITIONAL",
+      "rationale": "Approved roadmap asset and generator/test evidence. Current inspected NARA live components render SVG/CSS, not this model. Preserve asset contract pending loader/runtime verification; do not restore viewer automatically.",
+      "evidence_paths": [
+        "public/models/nara-mascot.glb",
+        "tests/nara-3d.test.mjs",
+        "components/TanyaAureka.tsx",
+        "components/nara/NaraAvatar.tsx",
+        "components/nara/NaraLiveMascot.tsx"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": "public/pwa-192.png",
+      "blob_sha": "6ad8b3477e1bc715814c9424f0c4b29151e38ca6",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "CONDITIONAL",
+      "rationale": "Explicit manifest icon entry.",
+      "evidence_paths": [
+        "public/pwa-192.png",
+        "public/manifest.webmanifest"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": "public/pwa-512.png",
+      "blob_sha": "8897003e09712b0ed626d60a31291a35bcdd441b",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "CONDITIONAL",
+      "rationale": "Explicit manifest icon entry.",
+      "evidence_paths": [
+        "public/pwa-512.png",
+        "public/manifest.webmanifest"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": "public/pwa-maskable-512.png",
+      "blob_sha": "aa062ab4fcf194f1389ef98cde8a9be978636035",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "CONDITIONAL",
+      "rationale": "Explicit maskable icon entry.",
+      "evidence_paths": [
+        "public/pwa-maskable-512.png",
+        "public/manifest.webmanifest"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": "scripts/arctic-continuum-discovery.mjs",
+      "blob_sha": "95e9f8eed5f571c07bbd61e8ec85ced692145b60",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "TEST_ONLY",
+      "rationale": "Source test/CI evidence; port applicable security, parity or validation intent, do not copy source runtime.",
+      "evidence_paths": [
+        "scripts/arctic-continuum-discovery.mjs",
+        "tests/arctic-continuum-discovery.test.mjs"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": "scripts/audit-incoming-data-readonly.sql",
+      "blob_sha": "fc4d6e4c7e1c70b289ab84d1bb16b957d44cd55c",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "UNVERIFIED",
+      "rationale": "Unreviewed SQL; no copy/replay, no record data read.",
+      "evidence_paths": [
+        "scripts/audit-incoming-data-readonly.sql"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": "scripts/audit-supabase-migration-content.mjs",
+      "blob_sha": "a3adf6c5c863ec89fb0eb163140258b89b354c41",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "REFERENCE",
+      "rationale": "Source build, maintenance or audit tooling; references are leads only, do not copy into target runtime.",
+      "evidence_paths": [
+        "scripts/audit-supabase-migration-content.mjs",
+        "tests/migration-content-reconciliation.test.mjs"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": "scripts/audit-supabase-migration-ledger.mjs",
+      "blob_sha": "069b554151158e35d16e01208c83f5de75c9f668",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "REFERENCE",
+      "rationale": "Source build, maintenance or audit tooling; references are leads only, do not copy into target runtime.",
+      "evidence_paths": [
+        "scripts/audit-supabase-migration-ledger.mjs",
+        "tests/migration-ledger-reconciliation.test.mjs"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": "scripts/benchmark-aureka-computation.mjs",
+      "blob_sha": "56387dd1ec11f8f6c80e805ad516486b1ac7c00f",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "TEST_ONLY",
+      "rationale": "Source test/CI evidence; port applicable security, parity or validation intent, do not copy source runtime.",
+      "evidence_paths": [
+        "scripts/benchmark-aureka-computation.mjs",
+        ".github/workflows/ci-pr.yml"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": "scripts/bersihkan-branch-aureka.sh",
+      "blob_sha": "37f23c6c9af8b9d4952611eae94ad367b0a6c007",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "REFERENCE",
+      "rationale": "Source build, maintenance or audit tooling; references are leads only, do not copy into target runtime.",
+      "evidence_paths": [
+        "scripts/bersihkan-branch-aureka.sh",
+        ".github/workflows/branch-cleanup.yml"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": "scripts/build-nara-3d.mjs",
+      "blob_sha": "a9cc9b667ac3bb61339041dbed231a237562d88b",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "REFERENCE",
+      "rationale": "Explicit asset generator script and deterministic asset tests; tooling not business runtime.",
+      "evidence_paths": [
+        "scripts/build-nara-3d.mjs",
+        "package.json",
+        "tests/nara-3d.test.mjs"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": "scripts/build-supabase-quality-wasm.mjs",
+      "blob_sha": "8c9a9faafc2be868ca4866c43f538e50c48cc748",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "REFERENCE",
+      "rationale": "Source build, maintenance or audit tooling; references are leads only, do not copy into target runtime.",
+      "evidence_paths": [
+        "scripts/build-supabase-quality-wasm.mjs",
+        "supabase/functions/_shared/quality-wasm.generated.ts"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": "scripts/cdp-browser-call.mjs",
+      "blob_sha": "9989c7e5ba8164d31b07850d751a2428a899fa20",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "TEST_ONLY",
+      "rationale": "Source test/CI evidence; port applicable security, parity or validation intent, do not copy source runtime.",
+      "evidence_paths": [
+        "scripts/cdp-browser-call.mjs",
+        "scripts/check-workspace-ui.mjs",
+        "tests/code-scanning-regression.test.mjs"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": "scripts/cdp-interception-cancellation.mjs",
+      "blob_sha": "3bf7fa3900955ea7ebfe057de47312afbd2c0e09",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "TEST_ONLY",
+      "rationale": "Source test/CI evidence; port applicable security, parity or validation intent, do not copy source runtime.",
+      "evidence_paths": [
+        "scripts/cdp-interception-cancellation.mjs",
+        "scripts/check-workspace-ui.mjs",
+        "tests/cdp-interception-cancellation.test.mjs"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": "scripts/check-codeql-results.mjs",
+      "blob_sha": "bb209ef24ab44149b952e62be4691e4eadba569b",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "TEST_ONLY",
+      "rationale": "Source test/CI evidence; port applicable security, parity or validation intent, do not copy source runtime.",
+      "evidence_paths": [
+        "scripts/check-codeql-results.mjs",
+        ".github/workflows/security-scans.yml",
+        "tests/codeql-result-gate.test.mjs"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": "scripts/check-username-gateway.mjs",
+      "blob_sha": "6ed04b81348362bd1df180cd10dcadd62ca2bfb7",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "TEST_ONLY",
+      "rationale": "Source test/CI evidence; port applicable security, parity or validation intent, do not copy source runtime.",
+      "evidence_paths": [
+        "scripts/check-username-gateway.mjs",
+        ".github/workflows/deploy-pages.yml"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": "scripts/check-workspace-ui.mjs",
+      "blob_sha": "f2d4d68609b94c318bbda85434e5df62cef28ef1",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "TEST_ONLY",
+      "rationale": "Source test/CI evidence; port applicable security, parity or validation intent, do not copy source runtime.",
+      "evidence_paths": [
+        "scripts/check-workspace-ui.mjs",
+        "scripts/run-browser-smoke.sh",
+        "tests/code-scanning-regression.test.mjs"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": "scripts/gen-arktik-accents.py",
+      "blob_sha": "d1165dbe23e9e002ae4aeda1e09aa4848d297617",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "REFERENCE",
+      "rationale": "Source build, maintenance or audit tooling; references are leads only, do not copy into target runtime.",
+      "evidence_paths": [
+        "scripts/gen-arktik-accents.py",
+        "app/theme-arktik-accents.css",
+        "scripts/gen-arktik-dark.py"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": "scripts/gen-arktik-dark.py",
+      "blob_sha": "1a0068c6807c487bd785849fda840e6033568be2",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "REFERENCE",
+      "rationale": "Source build, maintenance or audit tooling; references are leads only, do not copy into target runtime.",
+      "evidence_paths": [
+        "scripts/gen-arktik-dark.py",
+        "app/theme-arktik-dark.css"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": "scripts/reconcile-pmkp-2026-rehab-and-targets.sql",
+      "blob_sha": "b253859a556749f7b6a51135bf7781e97a1b132e",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "UNVERIFIED",
+      "rationale": "Unreviewed historical data reconciliation SQL; not a runtime migration and never replay without effective-schema and owner review.",
+      "evidence_paths": [
+        "scripts/reconcile-pmkp-2026-rehab-and-targets.sql"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": "scripts/reconcile-pmkp-2026-technical-profiles.sql",
+      "blob_sha": "7f4ff0b040e8672f2eb930750b13e3f6f8d3f6e7",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "UNVERIFIED",
+      "rationale": "Unreviewed historical data reconciliation SQL; not a runtime migration and never replay without effective-schema and owner review.",
+      "evidence_paths": [
+        "scripts/reconcile-pmkp-2026-technical-profiles.sql"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": "scripts/reconcile-pmkp-2026.sql",
+      "blob_sha": "8d95d8acf29dc381056283336b2ca79981e4e800",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "UNVERIFIED",
+      "rationale": "Unreviewed historical data reconciliation SQL; not a runtime migration and never replay without effective-schema and owner review.",
+      "evidence_paths": [
+        "scripts/reconcile-pmkp-2026.sql"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": "scripts/reconcile-timkordik-capture-2026.sql",
+      "blob_sha": "b3f46f901aea9ec341d331c7e9dfbe31ace7239f",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "UNVERIFIED",
+      "rationale": "Unreviewed historical data reconciliation SQL; not a runtime migration and never replay without effective-schema and owner review.",
+      "evidence_paths": [
+        "scripts/reconcile-timkordik-capture-2026.sql"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": "scripts/repair-pmkp-workbook.py",
+      "blob_sha": "708d2aece4b6cc70e9f8e484d9d38dd41772350e",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "UNVERIFIED",
+      "rationale": "Unreviewed historical repair tool; no copy or execution.",
+      "evidence_paths": [
+        "scripts/repair-pmkp-workbook.py"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": "scripts/run-browser-smoke.sh",
+      "blob_sha": "1bf348dd6bde92b9cfcb0e648c27b058fd769620",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "TEST_ONLY",
+      "rationale": "Source test/CI evidence; port applicable security, parity or validation intent, do not copy source runtime.",
+      "evidence_paths": [
+        "scripts/run-browser-smoke.sh",
+        ".github/workflows/ci-pr.yml"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": "scripts/security/staff-profile-after.sql",
+      "blob_sha": "01e1d1a2383feba5014e8984ffade19f3a383fe9",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "TEST_ONLY",
+      "rationale": "Source test/CI evidence; port applicable security, parity or validation intent, do not copy source runtime.",
+      "evidence_paths": [
+        "scripts/security/staff-profile-after.sql",
+        ".github/workflows/arctic-staff-profile-security.yml"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": "scripts/security/staff-profile-baseline.sql",
+      "blob_sha": "682ffe3bb6daecb36de69d969a5da69bcff092ae",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "TEST_ONLY",
+      "rationale": "Source test/CI evidence; port applicable security, parity or validation intent, do not copy source runtime.",
+      "evidence_paths": [
+        "scripts/security/staff-profile-baseline.sql",
+        ".github/workflows/arctic-staff-profile-security.yml"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": "scripts/security/staff-profile-before.sql",
+      "blob_sha": "3b3374ad923acdd22c5566481b0f70ab68587312",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "TEST_ONLY",
+      "rationale": "Source test/CI evidence; port applicable security, parity or validation intent, do not copy source runtime.",
+      "evidence_paths": [
+        "scripts/security/staff-profile-before.sql",
+        ".github/workflows/arctic-staff-profile-security.yml"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": "scripts/security/staff-profile-candidate.sql",
+      "blob_sha": "440605cc27938391aa82d53d667aea47b222314c",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "TEST_ONLY",
+      "rationale": "Source test/CI evidence; port applicable security, parity or validation intent, do not copy source runtime.",
+      "evidence_paths": [
+        "scripts/security/staff-profile-candidate.sql",
+        ".github/workflows/arctic-staff-profile-security.yml"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": "scripts/security/staff-profile-fixture.sql",
+      "blob_sha": "e2057223a69c6ccbda611efa070ee1dfa97236cf",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "TEST_ONLY",
+      "rationale": "Source test/CI evidence; port applicable security, parity or validation intent, do not copy source runtime.",
+      "evidence_paths": [
+        "scripts/security/staff-profile-fixture.sql",
+        ".github/workflows/arctic-staff-profile-security.yml"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": "scripts/summarize-secret-scan.mjs",
+      "blob_sha": "7bbb321285d4130612441c72ddd32c3499a15ad2",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "TEST_ONLY",
+      "rationale": "Source test/CI evidence; port applicable security, parity or validation intent, do not copy source runtime.",
+      "evidence_paths": [
+        "scripts/summarize-secret-scan.mjs",
+        ".github/workflows/security-scans.yml"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": "scripts/validate-aureka-data.mjs",
+      "blob_sha": "5d7d9d21ccc2fe5c51748e1aadb3e83a6f3e2dbb",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "TEST_ONLY",
+      "rationale": "Source test/CI evidence; port applicable security, parity or validation intent, do not copy source runtime.",
+      "evidence_paths": [
+        "scripts/validate-aureka-data.mjs",
+        ".github/workflows/oppe-build-validation.yml",
+        "package.json"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": "scripts/validate-supabase-build-env.mjs",
+      "blob_sha": "5a7d5530f2bfa233352e040be208e4551cfe10cf",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "TEST_ONLY",
+      "rationale": "Source test/CI evidence; port applicable security, parity or validation intent, do not copy source runtime.",
+      "evidence_paths": [
+        "scripts/validate-supabase-build-env.mjs",
+        ".github/workflows/ci-pr.yml",
+        ".github/workflows/deploy-pages.yml",
+        ".github/workflows/preview-build.yml",
+        "tests/release-workflows.test.mjs"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": "scripts/verify-aureka-wasm.mjs",
+      "blob_sha": "3f2c5372d5424ae06a2b393d194ebbdf77856f33",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "TEST_ONLY",
+      "rationale": "Source test/CI evidence; port applicable security, parity or validation intent, do not copy source runtime.",
+      "evidence_paths": [
+        "scripts/verify-aureka-wasm.mjs",
+        ".github/workflows/ci-pr.yml",
+        ".github/workflows/deploy-pages.yml"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": "scripts/verify-import-contrast-export.mjs",
+      "blob_sha": "7041c11afb4f9024ec1b480656c826c354c13265",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "TEST_ONLY",
+      "rationale": "Source test/CI evidence; port applicable security, parity or validation intent, do not copy source runtime.",
+      "evidence_paths": [
+        "scripts/verify-import-contrast-export.mjs",
+        "package.json",
+        "tests/import-choice-contrast-runtime.test.mjs"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": "supabase/config.toml",
+      "blob_sha": "9f3bdfc79adf66ff8c16f75b8066f39b5b16a75d",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "REFERENCE",
+      "rationale": "Source-stack configuration/toolchain metadata; preserve applicable contracts without restoring source platform runtime.",
+      "evidence_paths": [
+        "supabase/config.toml",
+        "scripts/validate-supabase-build-env.mjs",
+        "tests/aureka-supabase-backend-completion.test.mjs",
+        "tests/nara-gateway-security.test.mjs",
+        "tests/standards-procedure-workspace.test.mjs",
+        "tests/zero-file-comprehensive-regression.test.mjs"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    },
+    {
+      "path": "tsconfig.json",
+      "blob_sha": "b7af2ec6c70f8e91c4fa1b9da364937c26a0332f",
+      "prior_classification": "UNVERIFIED",
+      "proposed_classification": "REFERENCE",
+      "rationale": "Source-stack configuration/toolchain metadata; preserve applicable contracts without restoring source platform runtime.",
+      "evidence_paths": [
+        "tsconfig.json"
+      ],
+      "runtime_verification": "PENDING",
+      "exclusion_approved": false
+    }
+  ],
+  "limitations": [
+    "Source conventions and literal references establish candidate roles, not complete runtime reachability.",
+    "No historical manifest is rewritten; no exclusion approval.",
+    "PWA/FPPE/branding assets require frontend verification; NARA GLB loader is not proved active.",
+    "Unreviewed data scripts and assets remain quarantined."
+  ],
+  "release_allowed": false
+}

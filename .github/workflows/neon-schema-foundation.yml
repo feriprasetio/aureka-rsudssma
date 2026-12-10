@@ -1,0 +1,46 @@
+name: Neon schema foundation (synthetic)
+on:
+  push:
+    branches: ['main', 'feat/full-rust-cf']
+  pull_request:
+    branches: ['main']
+permissions:
+  contents: read
+jobs:
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: aureka_ci
+          POSTGRES_PASSWORD: synthetic_only
+          POSTGRES_DB: aureka_synthetic
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U aureka_ci -d aureka_synthetic"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGPASSWORD: synthetic_only
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Apply and verify isolated identity foundation
+        run: |
+          psql -h 127.0.0.1 -U aureka_ci -d aureka_synthetic -v ON_ERROR_STOP=1 -f db/migrations/0001_identity_foundation.sql
+          psql -h 127.0.0.1 -U aureka_ci -d aureka_synthetic -v ON_ERROR_STOP=1 -f db/verification/staging_unit_probe.sql
+          psql -h 127.0.0.1 -U aureka_ci -d aureka_synthetic -v ON_ERROR_STOP=1 -f db/verification/identity_foundation_ci.sql
+      - name: Verify Worker readiness SQL against isolated roles
+        run: python3 audit/verify-worker-readiness.py
+      - name: Verify pinned inventory
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p=json.loads(Path('audit/supabase-source-inventory.json').read_text())
+          assert p['migration_count']==332
+          assert len(p['edge_entrypoints'])==11
+          assert len({x['path'] for x in p['files']})==len(p['files'])
+          assert all(len(x['blob_sha'])==40 for x in p['files'])
+          PY

@@ -1,0 +1,1893 @@
+{
+  "source_repo": "feriprasetio/AUREKA-Hospital-Quality-Intelligence",
+  "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+  "prior_parity_baseline": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+  "source_drift": "two commits; public INM and migration-ledger change require differential verification; existing parity baseline unchanged",
+  "status": "inventory_complete_classification_pending",
+  "migration_count": 332,
+  "edge_entrypoints": [
+    "supabase/functions/aureka-admin-reset-unit-password/index.ts",
+    "supabase/functions/aureka-document-ingest/index.ts",
+    "supabase/functions/aureka-inm-calculate/index.ts",
+    "supabase/functions/aureka-provision-unit-accounts/index.ts",
+    "supabase/functions/aureka-public-dashboard/index.ts",
+    "supabase/functions/aureka-secretariat-parse/index.ts",
+    "supabase/functions/aureka-spm-source/index.ts",
+    "supabase/functions/aureka-spo-analyze/index.ts",
+    "supabase/functions/aureka-tanya/index.ts",
+    "supabase/functions/aureka-username-auth/index.ts",
+    "supabase/functions/nara-ai/index.ts"
+  ],
+  "files": [
+    {
+      "path": "supabase/README.md",
+      "blob_sha": "305fe1d784d504087c3a09e2550f794d3950e325",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/config.toml",
+      "blob_sha": "9f3bdfc79adf66ff8c16f75b8066f39b5b16a75d",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/functions/_shared/quality-wasm.generated.ts",
+      "blob_sha": "28632e37c4909a6f8090dd87bf7f256e5ad8dd78",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/functions/_shared/quality-wasm.ts",
+      "blob_sha": "07506b925bde735a243c830ff5c57fb83d96e542",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/functions/aureka-admin-reset-unit-password/bounded-json.ts",
+      "blob_sha": "690d05a6ee147ff1293e2cdd6b015b8e87007ef8",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/functions/aureka-admin-reset-unit-password/index.ts",
+      "blob_sha": "7472ed7d3e9c6023b799150e207a0e7dcbb2e421",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/functions/aureka-document-ingest/bounded-json.ts",
+      "blob_sha": "690d05a6ee147ff1293e2cdd6b015b8e87007ef8",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/functions/aureka-document-ingest/index.ts",
+      "blob_sha": "30b9773ce0e5d7c246ddbf7ed06ecf246566afb1",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/functions/aureka-inm-calculate/bounded-json.ts",
+      "blob_sha": "690d05a6ee147ff1293e2cdd6b015b8e87007ef8",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/functions/aureka-inm-calculate/index.ts",
+      "blob_sha": "882300623b95bd28e7fe82716659dc7c589d80b4",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/functions/aureka-inm-calculate/indicator-engine.ts",
+      "blob_sha": "386b7f4ceb736d662f5b1a8eb26eac5e5437c7bd",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/functions/aureka-inm-calculate/national-indicators.ts",
+      "blob_sha": "5646f631e38998f8d76bede791038a024b8a12ac",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/functions/aureka-inm-calculate/outpatient-logbook.ts",
+      "blob_sha": "56e5008da210beb391c6fa4055807fb02c760b62",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/functions/aureka-inm-calculate/pagination.ts",
+      "blob_sha": "27b9e3bc3256aae87a2310eb7022f78d40135a5b",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/functions/aureka-inm-calculate/public-publication-engine.ts",
+      "blob_sha": "322d4484d6432da4f9ec7b7ecaa8da28030acaa5",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/functions/aureka-inm-calculate/quality-result-dataset.ts",
+      "blob_sha": "f565ab5786fe61df6d97251358350e65ed4c1a91",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/functions/aureka-inm-calculate/quality-results-engine.ts",
+      "blob_sha": "74c3735e39df3833905ef410136ff0f905af771e",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/functions/aureka-provision-unit-accounts/index.ts",
+      "blob_sha": "e36016d555666ec4bf531c66fc35af36dcd87b65",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/functions/aureka-public-dashboard/index.ts",
+      "blob_sha": "047ca5cabe9b9f005809c7ecb7c76eafdcbb9235",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/functions/aureka-public-dashboard/public-feed.ts",
+      "blob_sha": "a8eab12215093c632ba08858c322e7c135270db3",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/functions/aureka-secretariat-parse/index.ts",
+      "blob_sha": "199cccbca09a0ef9d8cab4b58e18e7a7218ea471",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/functions/aureka-spm-source/bounded-json.ts",
+      "blob_sha": "690d05a6ee147ff1293e2cdd6b015b8e87007ef8",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/functions/aureka-spm-source/index.ts",
+      "blob_sha": "0e81ec93f72b9236533e43822d472c5b9b4289c2",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/functions/aureka-spm-source/indicator-engine.ts",
+      "blob_sha": "386b7f4ceb736d662f5b1a8eb26eac5e5437c7bd",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/functions/aureka-spm-source/outpatient-logbook.ts",
+      "blob_sha": "56e5008da210beb391c6fa4055807fb02c760b62",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/functions/aureka-spm-source/quality-results-engine.ts",
+      "blob_sha": "74c3735e39df3833905ef410136ff0f905af771e",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/functions/aureka-spm-source/spm-shared-source.ts",
+      "blob_sha": "58803a7192b1c4809cdae7033fb39cc4c2e8ab42",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/functions/aureka-spo-analyze/index.ts",
+      "blob_sha": "9acb1d1f99cb0a340b11acdaa38593db17b249b5",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/functions/aureka-tanya/README.md",
+      "blob_sha": "92e64e3668ab31e37cdabd818526cc7371baee75",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/functions/aureka-tanya/attachment-summary.ts",
+      "blob_sha": "210d4371c2b45be181b47fb299aac5195c36db03",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/functions/aureka-tanya/bounded-json.ts",
+      "blob_sha": "690d05a6ee147ff1293e2cdd6b015b8e87007ef8",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/functions/aureka-tanya/cache-key.ts",
+      "blob_sha": "b3f1083d91b9786fcd28f9e1021b9398c6d9fd0d",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/functions/aureka-tanya/index.ts",
+      "blob_sha": "0ba1eb5a7760fa88f710bc997ba31474b3e67944",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/functions/aureka-tanya/modules.ts",
+      "blob_sha": "3c5b0c8e90f329f959c4b4d84221a15c3a57c143",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/functions/aureka-tanya/session-cache.ts",
+      "blob_sha": "c181ef44eb8967e05849202ec3b62063b6cfdb52",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/functions/aureka-tanya/skill-policy.ts",
+      "blob_sha": "33dae8b55e47f6121034cd349f0876f8695c4b06",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/functions/aureka-tanya/skills.ts",
+      "blob_sha": "06097ccc8bbd1a82fb36ae878a7c82d82b20f951",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/functions/aureka-username-auth/bounded-json.ts",
+      "blob_sha": "690d05a6ee147ff1293e2cdd6b015b8e87007ef8",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/functions/aureka-username-auth/index.ts",
+      "blob_sha": "1b4ac49a8a24e685553a23fe57957f29f4739913",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/functions/nara-ai/index.ts",
+      "blob_sha": "1c1237597cab1c69116d09aff3b509e8857e70f3",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20260911060211_foundation_clean_rebuild.sql",
+      "blob_sha": "971af65f12136ec860726d4b4c6e702edbcd1ff7",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20260911060225_foundation_rls.sql",
+      "blob_sha": "491f51be4347f6616792062aef337de719610d87",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20260911060342_foundation_indexes.sql",
+      "blob_sha": "aa3abda1d3c3cb6bb505fd2f623dc932474e5086",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20260911061700_public_user_profile_compatibility.sql",
+      "blob_sha": "b4d85fa7cb63d9717b77e9ffc9280d8917322abf",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20260911070000_storage_baseline.sql",
+      "blob_sha": "96c904aa695f11be07f2fa88764e344f59a924ca",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20260911151600_user_profile_bootstrap_and_signup_rooms.sql",
+      "blob_sha": "823debd69119b8eb0da49c6e0810f3a2605b7aec",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261004080000_global_settings_admin.sql",
+      "blob_sha": "4dd0499ab85480387af0c3ed4b0819e0af700872",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261007060907_quality_backend_2026_enablement.sql",
+      "blob_sha": "1332bcfefa6a4c0a20db1670ea9c72b0537544c6",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261007060948_quality_indicator_grain_reconciliation_2026.sql",
+      "blob_sha": "6a38963df31dcc29f2f421be4e49d2c5d3764892",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261012045336_patient_safety_domain.sql",
+      "blob_sha": "169961df35dfae90ff60f3153b2933b5873c8306",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261012045431_patient_safety_security_performance_hardening.sql",
+      "blob_sha": "b2a46970ac9e11709c885d2507cd63ea4f33192c",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261013100000_risk_management_domain.sql",
+      "blob_sha": "4797b36ba48705877593b75471ca8f6541454835",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261013105000_risk_import_provenance_api_exposure.sql",
+      "blob_sha": "cfa367649ef8514459becabd574fcdc2bc4c5abd",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261013140000_enforce_very_high_risk_connector_source.sql",
+      "blob_sha": "c3e3c7f9ab3f3c86d182792f3ecdb5741cf0d276",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261014090000_risk_unit_scoped_read.sql",
+      "blob_sha": "f5c99b3e817eb8251921bf9b07b03140031c03f2",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261014091000_user_profile_privilege_guard.sql",
+      "blob_sha": "958bca16bb3c3699f4bc9ece2d9a10066172e85b",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261014092000_admin_delete_user.sql",
+      "blob_sha": "a2c15ccf3ddd5c937468e74cb254b99156b943ff",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261014093000_user_lifecycle_and_room_admin.sql",
+      "blob_sha": "2957d1a2fc91ad820ccb132ec45af3f694a16835",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261014094000_admin_password_reset.sql",
+      "blob_sha": "25f93019d12b20cf31d4bf0a03ddac81678813c3",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261014095000_username_login.sql",
+      "blob_sha": "2248187e61b7ef35d8beb14c76b8d0433f033fc0",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261020083915_clinical_pathway_domain.sql",
+      "blob_sha": "435dc004599c682b457d37b03863ad72a6a4c252",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261021015642_clinical_pathway_shared_ppa_updates.sql",
+      "blob_sha": "4e5a3d8776827e1098b486351fce25622946f17f",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261021020028_clinical_pathway_validation_guard.sql",
+      "blob_sha": "a1ca7bd4beb78b63d779ef524501fd859125f0a0",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261021023233_clinical_pathway_choice_selection_and_ppa_names.sql",
+      "blob_sha": "87e6b277c43b18e9b027f91b73faf9dc07559ed6",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261021030134_clinical_pathway_complete_master_editor.sql",
+      "blob_sha": "07e0179b13f4bc2ad04260116641a3438efb68d1",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261021034758_clinical_pathway_optional_phase_columns.sql",
+      "blob_sha": "6a42c9b2b5dd06f3a64cfa9c46d4aee4ba2d872d",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261021043634_quality_audit_header_master_sync.sql",
+      "blob_sha": "1d655558163074c372bcfc14502c3b6f19c28645",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261021050000_quality_audit_header_mapping_correction.sql",
+      "blob_sha": "631dcf2c77bfcb847893327b5e99ce0b4af6f79f",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261022080000_unit_accounts_username_validator_first_password.sql",
+      "blob_sha": "f1c7ac708e545ec5e1e287fd476a59f6aa3638a8",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261022081500_admin_password_reset_force_rotation.sql",
+      "blob_sha": "73885f125a732435d57369dba20551a2b4f7509f",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261022083000_private_unit_account_provisioning_gate.sql",
+      "blob_sha": "11008236e96d0f735ecf54476e9be467f23df4e5",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261022084000_admin_mint_unit_provisioning_token.sql",
+      "blob_sha": "f83c87ec5b09204049cee7398717b74477bbcab6",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261022090000_enforce_password_rotation_before_sensitive_data_access.sql",
+      "blob_sha": "4c402588df30c869b5c7ea2143c5ce84d7b9c668",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261022091000_hide_roles_pending_password_rotation.sql",
+      "blob_sha": "894a35dee6a3cde8e777efd7fcf6158eb8beb7d7",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261023083000_provisioning_service_role_grants.sql",
+      "blob_sha": "9abdb57fc2383b741f1b1949e14177c7152cc001",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261023100000_clinical_death_audit_workspace.sql",
+      "blob_sha": "118c37269684dfd24ec1826984846755e9018405",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261023103000_clinical_death_audit_shared_review.sql",
+      "blob_sha": "7941a6e209963cff564335b41f4c9a57b53a41ca",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261026120000_oppe_audit_engine.sql",
+      "blob_sha": "658d500e993ea963f3008502bc70ce0a9f566b4b",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261027023830_oppe_validation_integrity.sql",
+      "blob_sha": "5dc900799e9a76d1003337723daa81b5b6e637fb",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261027120000_staff_directory_team_locking.sql",
+      "blob_sha": "cfcfdaefa3005f066f7f31388a791c0ab67520f0",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261027130000_staff_team_updated_at.sql",
+      "blob_sha": "e4d677fd56fbf1d5eedf1a10759ebd0fb761a4ff",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261027140000_staff_entity_attributions.sql",
+      "blob_sha": "12c3f595770b7624049f6173560719d2c899fff0",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261027150000_staff_identity_clinical_modules.sql",
+      "blob_sha": "f7d0bd4cdc47b04cce5777f278d86e4195fb2069",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261027160000_staff_assignment_picker_rpc.sql",
+      "blob_sha": "80137bcaf14bd835af2be80050638567c7e18b54",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261027170000_staff_identity_review_resolution.sql",
+      "blob_sha": "b9de1ffb1227b6ae0c0749b7b2eb614f36d046e5",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261028020000_oppe_fppe_evaluation_workspace.sql",
+      "blob_sha": "7c1d605b230edd53ac47cd16eb52f875c2027523",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261028030000_oppe_fppe_metadata_identity_guard.sql",
+      "blob_sha": "4d7bc3d782b516535c13390fe82ffbe86003af82",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261028040000_oppe_fppe_submission_guard.sql",
+      "blob_sha": "bc36a60465f20789cef3a3b1d26481539f17e8b5",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261029013512_quality_logbook_atomic_save.sql",
+      "blob_sha": "74392423f1c52495867d9925bc60cb6769d848d1",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261029014335_quality_logbook_require_valid_role.sql",
+      "blob_sha": "b30b6542211a290106226ddd7dfee4024826cae2",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261029051355_public_landing_aggregate_metrics.sql",
+      "blob_sha": "e2627d02bd39433277336453935087308a6f51c5",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261029062947_workspace_compact_support_and_quality_archive.sql",
+      "blob_sha": "b37e2cc890985cb69fc7f6b7055e09eecc23a6e1",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261029071736_secure_quality_logbook_archive_rpc.sql",
+      "blob_sha": "0476a8b6e5d296b3b3cb34143b66013ecd847009",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261029170000_secure_complaint_logbook_excel_import.sql",
+      "blob_sha": "66a194f7987bb374b9fd95a05061348d45f027f9",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261029173000_secure_complaint_logbook_excel_import_hardening.sql",
+      "blob_sha": "80d06b7c559479b0fc23c79d143ab8159ed87525",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261029180000_secure_ambulance_logbook_excel_import.sql",
+      "blob_sha": "f490b6ea7902e7784089b4853c0c5437ac66d7d5",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261029190000_secure_ibs_logbook_excel_import.sql",
+      "blob_sha": "c5a7f418c03b1f2833fe3e9352eb90b85240c954",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261030020445_unified_workbook_imports.sql",
+      "blob_sha": "3b80fbeef261b920e4a9168fd8255d6eecd84e20",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261030024316_fix_pharmacy_jsonb_object_key_count.sql",
+      "blob_sha": "1375ac474f8e7f5b7852fd6dcaa479808f6c9b72",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261030081000_pharmacy_dual_stream_daily_logbook.sql",
+      "blob_sha": "83cdadf3340dde122caf23e1170c6cdde326b9dc",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261030114000_secure_gizi_logbook_excel_import.sql",
+      "blob_sha": "f99a553b047a7b8e1a82fd267c84e5fc1b17b185",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261030125000_secure_laboratorium_logbook_excel_import.sql",
+      "blob_sha": "cfe0db57b97edf9a7858394460232601e9730260",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261102011500_secure_rehab_medik_workbook_import.sql",
+      "blob_sha": "5f2b14a85a70cdd81beb22bbbdead6c5509e9693",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261102035953_secure_icu_logbook_excel_import.sql",
+      "blob_sha": "f20fe6a4966ca4d71fda6d548c7c1a8b9ef456de",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261102042025_secure_perinatology_logbook_excel_import.sql",
+      "blob_sha": "fa0b8c495ddbcc0cc4eaa2f7ecbd5dbef54af121",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261102080416_secure_nicu_logbook_excel_import.sql",
+      "blob_sha": "4c297f078b733fb28d9d6176d547d5818e13f864",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261102083600_allow_perinatology_combined_bhp_linen_source_header_alias.sql",
+      "blob_sha": "a235f963c4c390d752db2b17030cce1bd4458bca",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261102091226_secure_nifas_logbook_excel_import.sql",
+      "blob_sha": "acc81ff80b5c0294dbc4396c1c6bf0a81ce34c4d",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261102091308_fix_nifas_logbook_source_cell_key_count.sql",
+      "blob_sha": "b62fdaf3c79642ad45e55a33fe223b29df19826e",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261102091330_harden_nifas_import_source_cell_and_review_validation.sql",
+      "blob_sha": "3ffa12d364016793488e56c8d4284b72389f4943",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261102100417_secure_ponek_logbook_excel_import.sql",
+      "blob_sha": "5036224a6d1ae6f63ef66c38c0cd574c8989221a",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261103083249_align_pediatric_inpatient_indicator_source_options.sql",
+      "blob_sha": "388dbfeec511de5bded1c617b61f8a4eec7942d8",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261103083455_secure_pediatric_inpatient_logbook_excel_import.sql",
+      "blob_sha": "e0d7f7f19455c6f3b1732e50d7d4c66a4a066af5",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261103085405_align_surgical_inpatient_indicator_source_options.sql",
+      "blob_sha": "ddea03b99dffa7e86da0044640877ae1954e859f",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261103085502_secure_surgical_inpatient_logbook_excel_import.sql",
+      "blob_sha": "2535a631b79c67f6e024558b9fcf0680be0df344",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261103093738_align_penyakit_dalam_indicator_source_options.sql",
+      "blob_sha": "c39da844063d804674847b27fd25c58e38189717",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261103094212_secure_penyakit_dalam_inpatient_logbook_excel_import.sql",
+      "blob_sha": "f1a9c5e9cdc46fcf89eec3f6523ae82a5cd6c47d",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261105043348_ponek_universal_code_mapping.sql",
+      "blob_sha": "c3bedea0742a2005786c8c48d0b76ab08ac33d12",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261105043429_atomic_indicator_profile_versioning.sql",
+      "blob_sha": "a1a4fb55784a78c18cfdcaf3b188eeee3ad52f4a",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261105044848_correct_indicator_targets_and_ponek_33_2.sql",
+      "blob_sha": "949fafd76f4bbd91c6bd141626d2f6b75e96b0e0",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261105045753_quality_indicator_metadata_audit_2026.sql",
+      "blob_sha": "9ef2e7e6c9fca87e710741d4ac9527e0d7473a17",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261105045924_fix_static_indicator_directions_2026.sql",
+      "blob_sha": "32e169ff045a974cf3ec586174deeda71aa8a461",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261105050129_reconcile_indicator_numerator_denominator_2026.sql",
+      "blob_sha": "d774b19e82c823a7e9c66951d70ac9e26b0e557c",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261105050353_assign_clear_coded_indicator_directions_2026.sql",
+      "blob_sha": "1cf349575c9a685db858ade27664c97534f3a0d8",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261105051137_fix_quality_measurement_engine_profiles_2026.sql",
+      "blob_sha": "a6c17340478df98f19991b50db6123488f1e9385",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261105051331_correct_remaining_indicator_polarity_2026.sql",
+      "blob_sha": "8bf48e1c465a7216f2d42c4b29cbec733c2df3f2",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261105062949_finalize_quality_metadata_audit_2026.sql",
+      "blob_sha": "2977ae774d21a36df622a3b80f75efbb7e2ea22f",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261105063147_resolve_hemostasis_indicator_25_16.sql",
+      "blob_sha": "0edbc08102d20c2db7e42f5f9e5779434c260aac",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261105063332_reconcile_maternal_neonatal_eligibility.sql",
+      "blob_sha": "08467963564ec418d6d72b7da558b04aad5fcaf7",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261105063437_clear_unapproved_targets_and_complete_definitions.sql",
+      "blob_sha": "926bd88e8458d2df239fa486589a9b4e4a2083c8",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261105063700_separate_clinical_eligibility_from_nd_flags.sql",
+      "blob_sha": "31aafb4d2a4a69dd7bdb99653a9727237bf1befc",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261105063856_complete_safe_clinical_nd_definitions.sql",
+      "blob_sha": "c75dea427a7b3b999bf2a9653a64eae5216d287e",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261105064423_flag_all_unapproved_indicator_targets.sql",
+      "blob_sha": "5f3c36f8db1ff1efe9bd7b3bdd7d8852f52d716f",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261105073416_repair_quality_master_55_workbook_readiness.sql",
+      "blob_sha": "4996b55ee2d3c63b4d9196a4a6451631e631eace",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261106024459_standardize_indicator_codes_stockout_and_pediatric_import_2026_11_06.sql",
+      "blob_sha": "fc413bea4519d3f4ad4cb53c977c4f597c2d9d2e",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261106024700_standardize_indicator_codes_stockout_and_pediatric_import_2026_11_06_v3.sql",
+      "blob_sha": "f22c65d0af763bcefd32f2bc01e2d1ff46e641f7",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261106080000_secure_isolasi_inpatient_logbook_excel_import.sql",
+      "blob_sha": "b1172d966a91cdcf7c83ca46dd3163d2fce82943",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261106090000_secure_saraf_inpatient_logbook_excel_import.sql",
+      "blob_sha": "f5d12c3d58167ef99b257d5e82e32cf9961b7d97",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261110123954_support_room_mass_announcements_visibility.sql",
+      "blob_sha": "47a8bd6c3a4e45421e995f3d485aa71a654d16d0",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261110124016_atomic_mass_room_announcement_rpc.sql",
+      "blob_sha": "15e31bf69fb9e739910a65b1c13cbd00b83c60e6",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261110130000_secure_igd_workbook_import.sql",
+      "blob_sha": "4dcc241fdac360dd7540a1d83fa9c10628bded93",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261110170000_expand_igd_consultation_period_months.sql",
+      "blob_sha": "6d2c657913f57a4d1dbd5efded16e8acf07cb76e",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261111032420_admin_cleanup_pic_validator_accounts.sql",
+      "blob_sha": "7563ce696ad9499fa1e9276a431cb5e0530c8ace",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261111033219_index_aureka_auth_user_foreign_keys.sql",
+      "blob_sha": "992025c73b28b6b3a2ec795e1dad7c39b409e248",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261111033407_decommission_pic_validator_bulk_provisioning.sql",
+      "blob_sha": "28fec9571965f51bf13662ef17e0d68511cc06c5",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261111033642_remove_unused_bulk_account_cleanup_rpc.sql",
+      "blob_sha": "752f5a56389ec60d487d9f3bd4ef178ed4f0bda8",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261111050000_secure_it_logbook_excel_import.sql",
+      "blob_sha": "dc4062013a48a56c6148c240e42f139b086791c1",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261111100000_quality_room_month_counts.sql",
+      "blob_sha": "144f50d36559930c0ce612be46a88268b3f5918d",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261111120000_quality_room_month_counts_fast.sql",
+      "blob_sha": "818aefd74ec51bcfd61fcf36eb1b9a8305ae3b39",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261111123000_patient_episode_stats.sql",
+      "blob_sha": "dacdf3fec3a5250c601d92cce1c2fda1ec78cdf9",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261111140000_patient_index.sql",
+      "blob_sha": "c608e55beb6a7bb8456d8d18c23bd12d8c47fcc8",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261111150000_patient_episodes_page.sql",
+      "blob_sha": "a2689d33ecc45fd909e4c706e26b02e032909190",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261112010000_named_safety_culture_survey.sql",
+      "blob_sha": "f00665d55a40be6024ddb19908c9576ef059abf0",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261112044800_infographics_permission_guard.sql",
+      "blob_sha": "bb7e97ad4795fe64aa5f939b165fd5a85ee095d8",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261112074628_support_reminder_read_history.sql",
+      "blob_sha": "a5b6d0d366fb2419fb8d7bc28be6269c1ae43206",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261112100000_blueprint_program_regulation_audit.sql",
+      "blob_sha": "cab0ddb83a710e06524700b2282f528ee1e73cdf",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261112110000_blueprint_settings_permissions.sql",
+      "blob_sha": "b5ac8c1d98496fb08c604b4a46f0fb2b911dd7e8",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261112120000_blueprint_permission_policies.sql",
+      "blob_sha": "d89dc4b028a26d7af23bdf42a7048baf20969679",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261112131846_pic_performance_and_indicator_proposals.sql",
+      "blob_sha": "074ad26ec4efb1fafb3b0bd6957709cd5519a977",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261112131952_fix_pic_performance_dashboard_alias.sql",
+      "blob_sha": "ad98be593437820da873f00c6fda0a48525819c5",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261112132415_fix_indicator_proposal_trigger_search_path.sql",
+      "blob_sha": "d28aad74184ecb3df61d514ecfdc0f9ba8716fac",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261112132736_scope_pic_dashboard_for_kabid_and_director.sql",
+      "blob_sha": "6dedf28acf4282ad0380ebcaa486ee6269880e73",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261112133038_index_indicator_proposal_audit_foreign_keys.sql",
+      "blob_sha": "b4021fabd8eba4e35b9e49f70ac7a1eb0316a5b3",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261112140000_aureka_infographics_aggregate.sql",
+      "blob_sha": "3d097d40d944a60aafb07206139fb9e8a8be6bb7",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261112215016_remove_regulation_feature_and_schema.sql",
+      "blob_sha": "9852e6330d69c20507bcb8543685ab3d5b0d1a95",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261112235016_infographics_patient_episode_aggregate.sql",
+      "blob_sha": "7133bf8e2ee39b23ba3b3b1872e74351ce69e4ce",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261113024916_secure_rekam_medis_logbook_import.sql",
+      "blob_sha": "4684a73678023c07dd94abf45dc712ea0704bf46",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261113030741_secure_timkordik_logbook_excel_import.sql",
+      "blob_sha": "e2e6dcf1ec27d287ac40fb7f3948737ea201bcc0",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261113060000_program_priority_and_pdsa_pdca.sql",
+      "blob_sha": "298b649bff671255f17e4372878432fff80859f5",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261113061000_program_indicator_proposal_read_roles.sql",
+      "blob_sha": "60f5758cd9ab9cc4204cf8410c55f34eed83f5d4",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261113062000_backfill_recommendation_issuer.sql",
+      "blob_sha": "ff85ae7ee4ce038edc1f6eb04fcb31fd6522ba1c",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261113063000_fix_governance_action_edit_fields.sql",
+      "blob_sha": "c8678081b9587d18f228be7806831c0662b556de",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261113064000_enforce_pdsa_pdca_cycle_completeness.sql",
+      "blob_sha": "e5947c53f9e1e6ca5205d5dfde62d5229de2b21b",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261113074223_infographics_remove_decommissioned_regulation_dependencies.sql",
+      "blob_sha": "ecc2cce13aefaf5c2f930e2fd60fbcade0a011a2",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261113190000_quality_room_reporting_status.sql",
+      "blob_sha": "3e7ff97609a9c0961b9981f83c134b850e8e66fb",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261114080000_indicator_profile_set_transfer.sql",
+      "blob_sha": "07cdc598cac125fe8838abe6a53ce34f40d1e125",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261115090000_patient_index_v2_filters_readmission.sql",
+      "blob_sha": "6373c3594c847072bf28613410ceac66cfc49fd0",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261115090200_list_active_roles_all_governance.sql",
+      "blob_sha": "065b03eaef9f3d4ba50ac18beaa0d194b568cc90",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261115090300_advisor_hardening_search_path_duplicate_index.sql",
+      "blob_sha": "229827bf3aaa342ee059f3510365d2f05e9a20a0",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261115162942_aureka_advisor_search_path_hardening.sql",
+      "blob_sha": "e33f2eff9c605e4884879658fdfcf166ff965efa",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261115162956_aureka_governance_quality_search_path_hardening.sql",
+      "blob_sha": "4e2485d9a3521628e76d9c8be7a66a81f42fc8dd",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261116090000_client_error_log.sql",
+      "blob_sha": "206a0b73de86dc9ee40aba92209162701716acb2",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261116120000_public_incident_qr.sql",
+      "blob_sha": "6974283bef3f57ad0efbd54b334e4ade5a38d256",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261116180000_nara_clinical_intelligence.sql",
+      "blob_sha": "a1b01b1335ad39c8518ce902d55f5aaf0ad41346",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261117180000_indicator_profile_unit_batch_edit_and_safe_delete.sql",
+      "blob_sha": "2492a7fdd16714465966f05c4f7eb329c3fd920c",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261117193000_fix_indicator_profile_delete_access.sql",
+      "blob_sha": "18608c2e21a5759164c0a34a7f78323983ceaad7",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261118021000_fix_icu_bhp_linen_backfill_response_selector.sql",
+      "blob_sha": "a6d5a8fd0f712f9d525938031f60d169834310aa",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261118030000_patient_record_analytics.sql",
+      "blob_sha": "9af14e27ca30946a6faf2bccefc6743998592aa2",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261118040000_patient_index_reconciliation.sql",
+      "blob_sha": "2acc7ef0fdd9c03fb7518e731444194e2afe09a4",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261118050000_quality_reconciliation_center.sql",
+      "blob_sha": "b6a919d960b698922c1692b400b38a828295356b",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261118053000_quality_reconciliation_verified_source_warning.sql",
+      "blob_sha": "071ef81421ea3d090cc5f23dfdebcac55f0283f0",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261118100000_icu_categorical_form_and_bhp_linen_backfill.sql",
+      "blob_sha": "229f0df0d0361d4e55f70f5b57ab4db736e037ac",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261118103000_icu_backfill_all_source_headers.sql",
+      "blob_sha": "919fe93ac11e2b80ef752cbe47fd26a7b1f6b296",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261118115000_icu_source_workbook_provenance_storage.sql",
+      "blob_sha": "f9dfdb9dd83303dca918a59c0b889c4a337e4df4",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261118120000_nara_patient_diagnosis_intelligence.sql",
+      "blob_sha": "ae1208f929ad2f96d661c90acee346a325f204d0",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261118130000_nara_diagnosis_completeness_and_patient_index_sync.sql",
+      "blob_sha": "0210aae5102099a334715d7a40563b65d668b352",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261118160000_quality_excel_unit_mapping_center.sql",
+      "blob_sha": "b9aead10d7f0e583e14ce4a8e4a1de03269bf0da",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261118210527_add_missing_aureka_fk_indexes.sql",
+      "blob_sha": "096128095af85e085e38655c852d8289961c5071",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261118210529_restrict_account_rpc_anon_access.sql",
+      "blob_sha": "c0353bc9a7b292206d250c72f7811d6fcd927b9d",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261118210531_consolidate_equivalent_rls_policies.sql",
+      "blob_sha": "13be02bb1c4059e6955e0629d5e179573712b790",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261118210533_optimize_rls_auth_initplan.sql",
+      "blob_sha": "7f2897aea0d2f9db870941528d4b57cffe9ae0be",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261118211321_explicit_default_deny_rls_policies.sql",
+      "blob_sha": "9ddd8178ee6dfef12fd033ed7b94d2864521cbf1",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261119033452_spm_standalone_workspace_2026.sql",
+      "blob_sha": "4a0be72725a7a6977db20ca5393876db3f67169d",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261119033500_spm_access_and_measurement_policy.sql",
+      "blob_sha": "fef39f7014eb60514f815fd7d5b952ae85cdda72",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261119033802_spm_fk_index_coverage.sql",
+      "blob_sha": "d633d0685b1963e3fa8cc5da2f5a088cc1b75ca7",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261119045225_spm_any_year_and_excel_import.sql",
+      "blob_sha": "3d14be5d885f524f14829ffdd32679899782a986",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261119105824_patient_index_update_no_double_count.sql",
+      "blob_sha": "4cb9ae85b26f5c9dbfc92723a490deba3e8c0d65",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261119222028_spm_room_scoped_annual_entry.sql",
+      "blob_sha": "d978776b0b113cf8945fe25b0236224b9384cfc0",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261120142226_anonymous_safety_culture_survey.sql",
+      "blob_sha": "c751c98b7a729604d1bf7d0a0b29707636a37246",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261120155000_add_public_incident_room_indexes.sql",
+      "blob_sha": "b3e98a22368c5adfc35994d6c891ad5a14ac62e2",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261120164200_fix_patient_index_sync_null_role_guard.sql",
+      "blob_sha": "b90ab0494c2cf32439808147953a7b5b7515ba2b",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261120233000_aureka_backend_completion.sql",
+      "blob_sha": "9ff709a09d361cc8fb8708cc5fc1f1addb58d749",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261120234500_aureka_spo_storage_policy_alignment.sql",
+      "blob_sha": "aa0912c496dccf6271e31a8212c518da39ac0f5e",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261120235500_aureka_document_governance_hardening.sql",
+      "blob_sha": "936b32311650176f3eb043acea56f54070a8fe00",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261121000500_aureka_document_ingestion_worker_policies.sql",
+      "blob_sha": "6e2103c458458eaaaa3661a9135eb4c6a7327836",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261121001000_aureka_crossdomain_rls_guards.sql",
+      "blob_sha": "7d6b0a5854dd21f5eec5529fd74d259b75883b34",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261121001500_aureka_document_ingestion_atomic_claim.sql",
+      "blob_sha": "3f01a2c689b33c565f1176ffea34c5576732c553",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261121002000_aureka_realcost_signature_lifecycle.sql",
+      "blob_sha": "96044edf743c226ddf36fb0cb2dc35dfc46cae10",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261121070000_standard_operating_procedures.sql",
+      "blob_sha": "05242680b4eea9dc1bd8549e90b6e12cdb53778d",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261121073000_standard_operating_procedures_fk_indexes.sql",
+      "blob_sha": "be5ab6b6b6e8d4d78d426a95d0531e20eda2c6c8",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261121080000_realcost_audit_domain.sql",
+      "blob_sha": "e8f0e9dff8de8a205b6221c1d62e02608e6ca013",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261121083000_secretariat_document_register_reader.sql",
+      "blob_sha": "2f341e9f4217be5ba078e4f745ff4dcf86d5b995",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261121083500_secretariat_global_storage_scope.sql",
+      "blob_sha": "79c092ac5b0c147e440ee88816c61d7efa4e6f07",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261121090000_legal_signature_assets_and_qr.sql",
+      "blob_sha": "1ec6d4461c0e9500d1a9c25d7e7aa50bfe6640b8",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261121090500_legal_signature_asset_visual_quality.sql",
+      "blob_sha": "07e7cabca0bf064819c90d7639bd018caefd8412",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261121091000_legal_signature_asset_eva_fix.sql",
+      "blob_sha": "07e7cabca0bf064819c90d7639bd018caefd8412",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261121091500_legal_verification_authenticated_access.sql",
+      "blob_sha": "8cfdd4915bbf6564f00f8b90d3fcc5e397faf392",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261121120000_student_orientation_workspace.sql",
+      "blob_sha": "acbf3fff72803ca418df599bac91809fc4541ac1",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261121123000_quality_workbook_import_v2_and_safe_reset.sql",
+      "blob_sha": "a245acf1fccb9c0b27c7b917e579a4d83870ab58",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261121130000_student_orientation_constraint_scope.sql",
+      "blob_sha": "1129e5c6480666c85d7d8e2132278bf2469c5d2e",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261121140000_patient_linked_history.sql",
+      "blob_sha": "874086dc013cb8082c44b81f6a6980925c1f82ba",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261121143000_quality_import_restore_and_validation_hardening.sql",
+      "blob_sha": "9c94be0b1d52d02293510b09a403a4b0682861ab",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261121150000_in_house_training_certificates.sql",
+      "blob_sha": "93b9da74e6396cfe0dcd982b4321c0edcfe6b661",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261121150100_quality_import_staging_payload_retention.sql",
+      "blob_sha": "e939d600d3b41a7f96b540d79b3b3c3392c99bf7",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261121153000_quality_reset_restore_long_running.sql",
+      "blob_sha": "963320934cdff02abbf65b687c571b32760f5b2f",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261121160000_quality_reset_restore_fk_optimized.sql",
+      "blob_sha": "e1ad406510f2a6481c44d453ed40c06260fbbc86",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261121163000_quality_reset_restore_fk_compatible.sql",
+      "blob_sha": "526adc63dcc354e918d268512019db8c08738b18",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261121163332_worksheet_profile_autofill_missing_only.sql",
+      "blob_sha": "d4f77ea67df358f4aaf1264cc2c7ad29c912b4b3",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261121170000_certificate_template_layout_editor.sql",
+      "blob_sha": "ffa2f86d677886eebff94acf5b8c479ce7ec12e1",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261121171000_quality_domain_restore_exact_snapshot.sql",
+      "blob_sha": "1138ca50cbdf3e98e97e1bed574970f837f5ee18",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261121173000_quality_restore_verification_scan_optimization.sql",
+      "blob_sha": "9bfcf5649a54a825a0546d5b45c8c745eee47f1b",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261122001000_aureka_public_intelligence_portal.sql",
+      "blob_sha": "3c0fb6aeab95be1baeec16a5e10787874fc46756",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261122002000_aureka_public_portal_strict_grants.sql",
+      "blob_sha": "1fb99974ed89a4356f255d5e985ce292a5513218",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261122023253_quality_records_rls_password_rotation_initplan.sql",
+      "blob_sha": "95b011fcb6ee5f268fcec07ac3ee3be26750b92c",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261122100000_complete_blueprint_workflows.sql",
+      "blob_sha": "cbb8f87bad85036673bca5e5930927fd09f9394c",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261122130000_complete_workflow_write_guard.sql",
+      "blob_sha": "68eec81268a4e6d783a8bc97081751c49510152f",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261122140000_recommendation_code_sequence_integrity.sql",
+      "blob_sha": "1109e74ff610725bfbf4d1b65611426b52a809c2",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261122150000_signup_active_rooms_column_rls.sql",
+      "blob_sha": "a96f10f75da60b8b4bccfc3570368eb983997c0c",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261122160000_admin_password_reset_server_rate_limit.sql",
+      "blob_sha": "9642833d53eb3800714f0bd4e0668a804f3e6c60",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261122170000_quality_records_room_year_sort_performance.sql",
+      "blob_sha": "67e2834640cdb85f21a5cc632fc63460dfc62af3",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261122180000_zero_file_archive_schema.sql",
+      "blob_sha": "440ecd1375f6dbe5a6ae6f8c51706684287f5110",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261122180500_zero_file_certificate_snapshots.sql",
+      "blob_sha": "f94f2b8923c6e6aee902a54fef2ad4fbf918bc63",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261122181000_zero_file_storage_policies.sql",
+      "blob_sha": "2fcdbdbe2a9102ee22790e1cf83ee5c4e19099f7",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261122183000_icu_data_only_provenance_and_backfill.sql",
+      "blob_sha": "f4ed2d5a67fdc202b67a0ce65d06e134160d529a",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261122184500_zero_file_storage_legacy_quarantine.sql",
+      "blob_sha": "e6d7bfaa1201a0fc15a901297ec259cfb77cfdfc",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261126110000_repair_pediatric_workbook_indicators.sql",
+      "blob_sha": "c71802b933d9613ba1d28885a67222f7599251d3",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261126113000_reconcile_isolasi_workbook_choices.sql",
+      "blob_sha": "860062d0decc680775833b93006c853103f2c900",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261126130000_repair_room_workbook_imports.sql",
+      "blob_sha": "71cfad70f32c35071fa3f521cc42f73746bb1a4c",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261126131000_align_nifas_workbook_provenance_guard.sql",
+      "blob_sha": "f21769a26adfc149fd7011a605f312036e814eee",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261127090057_save_clinical_audits_atomically.sql",
+      "blob_sha": "7a059ce5d682524c8f346bec97701ad87256acc1",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261127090337_stage_realcost_batches_atomically.sql",
+      "blob_sha": "75224e83b39b9ae1a1b969aa7126f3eb8938bc4e",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261128131615_restrict_internal_trigger_execute_grants.sql",
+      "blob_sha": "4e076b553123e109b44463e0b68291934656b6ff",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261128132534_public_auth_gateway_rate_limit.sql",
+      "blob_sha": "56f6f8cdb8f747e9c30ae471bebfd5a23d4addb8",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261128132942_close_anonymous_username_email_lookup.sql",
+      "blob_sha": "383f15b6a6988725d2384db17adb7e65ebee0626",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261128133109_fail_closed_authorization_predicates.sql",
+      "blob_sha": "d65e7a9b1b2d98c3d12e9986fdc0c98e1fc06628",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261128133235_fail_closed_sensitive_rpc_guards.sql",
+      "blob_sha": "945cfb48679c499e133506b7a8bec52039740b28",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261128133628_quarantine_exposed_signature_assets_and_private_replacement.sql",
+      "blob_sha": "ce16549386e145fbc1f3e135428883d2a6712db3",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261128164426_aureka_care_pattern_summary.sql",
+      "blob_sha": "7e46a9a23cc79cff4f65f8370505ae4f1cd6298a",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261128165056_aureka_unified_improvement_sources_and_staff_education.sql",
+      "blob_sha": "9ad810a571ad6f6aa5e928f7d19ccb192da063a2",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261128165149_aureka_staff_education_attendance_status.sql",
+      "blob_sha": "e0afdec5489400c2deaaa491192e54cf8f7ff733",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261128165447_aureka_realcost_clinical_linkage.sql",
+      "blob_sha": "aa8b43d6acf1ef7ed16f27487f1a8a71fe5db9fd",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261128165911_aureka_reverse_improvement_source_links.sql",
+      "blob_sha": "214510127102a7942c4e7112cf46fbdfcc6afef0",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261128170603_aureka_operational_signals_episode_integrity.sql",
+      "blob_sha": "30a4dc9bf67cba69336a66f8a0a12ebbd479a093",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261128171231_aureka_patient_cross_module_history_scoped.sql",
+      "blob_sha": "473edfb2a2d80709d015a92602c1cc5d02c11d16",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261128171450_aureka_patient_episode_page_permission_guard.sql",
+      "blob_sha": "bc9d5895172e600a6f3a6d6722f1e15850f9860c",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261128172529_aureka_historical_episode_dpjp_evidence.sql",
+      "blob_sha": "d86ab42d166de2e9680623b3d1a48134e9984e44",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261128172837_aureka_multidiagnosis_case_mix_historical_evidence.sql",
+      "blob_sha": "b93c5849c49a28d7f6156031720f7aa999c7d5cd",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261128173121_aureka_diagnosis_dictionary_expanded_context_guards.sql",
+      "blob_sha": "c76e5339691ebb9de00b29412c53b2c454fe027c",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261128173246_aureka_connect_historical_care_and_split_icd_consumers.sql",
+      "blob_sha": "5ccb259dbfd30d6b47dd859a39f845c52827dac9",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261128173330_aureka_nara_individual_diagnosis_ranking.sql",
+      "blob_sha": "b9d0a9841be3796a3f44790edec7319be45fe3f2",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261128173628_aureka_diagnosis_segmentation_cache.sql",
+      "blob_sha": "c9301dbee662b88e9d720a4ddee6e9c658b48c42",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261128174351_aureka_patient_diagnosis_detail_and_age_case_mix.sql",
+      "blob_sha": "46423112ad1e3b566c5f2506c9f48427be55883b",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261128221230_aureka_superadmin_guarded_bulk_record_validation.sql",
+      "blob_sha": "4f4a10abc7e4adfb251a848ac83b5166a80baadd",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261128221826_aureka_clinical_journey_and_risk_control_effectiveness.sql",
+      "blob_sha": "0d574265021f7ee2bc3555748410d94028f40a78",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261128222425_aureka_superadmin_exact_response_reconciliation.sql",
+      "blob_sha": "4d8f8cfb534b34954ef8012451659b4e7c7e1c71",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261129020223_aureka_publication_source_contract_guard.sql",
+      "blob_sha": "2f8c9c6440d2553ff7d963b5bfe72636095e9af6",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261129020822_aureka_canonical_encounter_review.sql",
+      "blob_sha": "ebbc021a40f2abccb260ca5a8105741f455094bf",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261129020908_aureka_canonical_encounter_review_state_controls.sql",
+      "blob_sha": "37cdb5d7b84ff141b735b1585f4b3096ad9c0edd",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261129021148_aureka_canonical_encounter_coverage.sql",
+      "blob_sha": "a232b48c06b86c1da3be8c24b8095e9f25516dc3",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261129021401_aureka_action_closure_evidence.sql",
+      "blob_sha": "e77f9095abd62b4941cc2726f1afdd265d735691",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261129023208_aureka_inm_server_attestation_contract.sql",
+      "blob_sha": "75ccb80c733c690913d49f382a124ed52948ab86",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261129023220_aureka_quality_import_operation_history.sql",
+      "blob_sha": "8572e575551fa474634b600428b07181c8881b67",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261129024016_aureka_activate_inm_server_attestation.sql",
+      "blob_sha": "66f85b8e0ae66837aad1ba14f9a79786212b7eb5",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261129024705_aureka_spm_shared_metric_source_contract.sql",
+      "blob_sha": "bca68489a4337064fee168c92fbf0c062cc079c5",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261129054400_aureka_atomic_source_action_creation.sql",
+      "blob_sha": "454254402dbe070ea75f7e9835d4fc4463788d77",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261129054422_aureka_source_action_scope_metadata.sql",
+      "blob_sha": "47df80f773b5b7c3ed0c1f92932392a4035d54d1",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261129063149_aureka_approved_encounter_journey.sql",
+      "blob_sha": "e13d88ed8248658015a856bf965326f0cb0b0b06",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261129063334_aureka_quality_import_summary_background_jobs.sql",
+      "blob_sha": "8985652677749f651f140140a3304c430a418e72",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261129100426_aureka_approved_encounter_analytics.sql",
+      "blob_sha": "fd5e1a92d0daf0c76be88b16f21d922b80679d99",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261129100646_aureka_canonical_encounter_scope_and_overlap_integrity.sql",
+      "blob_sha": "5639ceaf4ce9599da800b3ababb266bed8762907",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261129102844_aureka_realcost_canonical_coverage.sql",
+      "blob_sha": "92178b2a8db44c9375440dc2ebbe7aa47e70e077",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261129175857_aureka_staff_learning_evidence_and_profile_access.sql",
+      "blob_sha": "df78614f1b6048d549304b0f2dd7b5fabed39758",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261129224322_aureka_action_effectiveness_closure_guard.sql",
+      "blob_sha": "d5e3406e664bb1f51b478042421ede308334d998",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261130013951_aureka_incident_improvement_trace.sql",
+      "blob_sha": "8dcb593cb03cd7d81cffbcbef221a4cf95670285",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261130015523_aureka_meeting_staff_evidence_links.sql",
+      "blob_sha": "9bb75e1c22c7a746b3f34877ddf593611c888d29",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261130015609_aureka_meeting_attendance_confirmation_digest.sql",
+      "blob_sha": "907387f5f07cf20d6017d1e72610e0ff1e3eab11",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261130021411_aureka_reviewed_clinical_event_observations.sql",
+      "blob_sha": "68f2ec312e908daec984546f41ec6a852455e8ca",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261130024745_aureka_canonical_internal_transfer.sql",
+      "blob_sha": "fcc62fe52e6acd4c1d206a3dac9d3ef9e3251989",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261130030730_aureka_spo_version_reference_history.sql",
+      "blob_sha": "75f77d1e21b5cf0ba2bdc14175d6e74efbaa30bb",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261130031936_aureka_final_minutes_decision_trace.sql",
+      "blob_sha": "e8dbe4d8101b4c73a434ee6c12ec6f9928aa9ac5",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261130031947_aureka_minutes_revision_current_state.sql",
+      "blob_sha": "0b7825221c76e1eba9884e6298be2c1d1c8ff42c",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261130033837_aureka_indicator_risk_training_review.sql",
+      "blob_sha": "7170f90fc6c8e9c6270d79b7b7fcdfd4ffe63f20",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261130081700_aureka_hot_quality_read_indexes_20261130.sql",
+      "blob_sha": "f2871f70ea85d2ddc7c301dd8111a2c17343fda4",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261130081840_aureka_quality_scope_and_aggregate_reads_20261130.sql",
+      "blob_sha": "fc240ffc4b77b4126edb11c4667bcc415900e0e6",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261130082327_aureka_reconciliation_compact_grouping_20261130.sql",
+      "blob_sha": "087724c734fd5e4fe0348a9b3ae9c556e65755a7",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261130083008_aureka_clinical_read_projection_20261130.sql",
+      "blob_sha": "f462df3079d3b0d485e93af52060c9662ce155f6",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261130083242_aureka_patient_analytics_compact_json_reads_20261130.sql",
+      "blob_sha": "ed727471cf26335d137d8096c7ef15a254dbd42d",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261130083402_aureka_patient_read_timeout_and_autovacuum_20261130.sql",
+      "blob_sha": "4bd8c2d8651a74aec86b24e83b83ce857b169bf3",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261130084729_quality_read_scope_and_cursor_performance.sql",
+      "blob_sha": "b7ff31303d49c11cd4d6e66de0f71b9afd5eaab2",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261130085023_infographics_single_scan_aggregate.sql",
+      "blob_sha": "e8a7a7a8614ded95c76aa42440ea451036f11b22",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261130085050_cover_confirmed_foreign_keys.sql",
+      "blob_sha": "7e5c671113bb50e4e76022c7a2a2206c64c4a5df",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261130085156_patient_analytics_reuse_scoped_diagnosis_projection.sql",
+      "blob_sha": "64c6fa3431bd1bb14272a67a4b1425e88fdaed91",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261130085415_patient_analytics_bounded_work_mem.sql",
+      "blob_sha": "4648fda634c222f6e95c5331b9fb75394f4006d8",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261130085453_patient_analytics_restore_default_work_mem.sql",
+      "blob_sha": "00738614bca7e46f85f5416be6812323d72e48cd",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261130085745_case_mix_set_based_authorization.sql",
+      "blob_sha": "4aab9879f1e1011602ab51ed2de68d0e67957d7f",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261130085945_historical_candidate_compact_json_projection.sql",
+      "blob_sha": "af2aea1f8eea85adf5bd1ca807bdddd341dfc9e1",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261130090206_case_mix_targeted_verified_evidence.sql",
+      "blob_sha": "cc0277203577ceaf3d351ec1191aa9e68ad8e793",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261130090329_case_mix_reuse_diagnosis_projection.sql",
+      "blob_sha": "969c587defa23e737357f5801cc3843e6518fe38",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261130090652_verified_episode_candidate_key_index.sql",
+      "blob_sha": "95494e588a35e1a80dc8d0b8ca81d330e842a201",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261130090727_case_mix_indexed_evidence_keys.sql",
+      "blob_sha": "fb14fb5ffd1153477c0134061db850164a17a5b5",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261130092425_actionable_dashboard_monthly_reporting_and_safety.sql",
+      "blob_sha": "c8d35e69c9107dc1e5ca984f7996f33435bc5916",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261130092529_actionable_dashboard_safety_draft_visibility.sql",
+      "blob_sha": "86ecdfc2d574e8efc97c9c3260709c5b2e665b99",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261130093626_case_mix_materialize_unique_episode_keys.sql",
+      "blob_sha": "cf67437e81c4752f1b34e07ad377315349e6f1cb",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261130093824_private_transactional_episode_diagnosis_projection.sql",
+      "blob_sha": "dc77eaa881c28aaaaab6ccfae38dcbd28a88cad8",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261130093848_case_mix_use_private_diagnosis_projection.sql",
+      "blob_sha": "d11077b9d3ff3f795ce4a1b136a2ba63e5eb45ef",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261130094022_case_mix_windowed_evidence_uniqueness.sql",
+      "blob_sha": "18fc66c439e8a545f8441c13118e0cfec79d118f",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261130094132_historical_diagnosis_view_use_private_projection.sql",
+      "blob_sha": "cbde69af2d5b39730a611d53b833c3b4a15f43b3",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261130094717_nara_single_pass_patient_ranking.sql",
+      "blob_sha": "113269da6936dca3220902898d322a9b7d4d33ea",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261130094838_private_episode_metrics_projection.sql",
+      "blob_sha": "4ec978c719e9730d8678b8869eb1ac6f238d1546",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261130094934_patient_analytics_use_private_metrics_projection.sql",
+      "blob_sha": "12e2531d1cf98bcd192e32a4a9453e40b8d257a1",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261130094947_nara_use_private_episode_metrics_projection.sql",
+      "blob_sha": "9bf13f99f3b4d2ecfa72de7f58e2c4dcca1a2f71",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261130095820_pic_monitoring_distinguish_accounts_from_staff_roster.sql",
+      "blob_sha": "c80cb7c3dfc136b3d8c686d38c23fd0b198b4248",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261201050621_pmkp_owner_mass_validation.sql",
+      "blob_sha": "2b0e874400b3255c3da95a2b383e34ccef794570",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261201061758_restrict_pmkp_validation_owner_setting.sql",
+      "blob_sha": "e37aa4fb36676abc63269ccbf5c9f436f9bd89b4",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261201123222_private_signature_asset_admin_staging_and_recovery_status.sql",
+      "blob_sha": "174e2fa340887fffa95cbb5fcc7696067df46d3b",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261201124356_diklat_wib_atomic_attendance_and_orientation_sync.sql",
+      "blob_sha": "91244a685d33f11a243bb1386443f8b43dbe0d73",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261201124420_diklat_orientation_source_trigger_local_year.sql",
+      "blob_sha": "f036bb4ca1cdafc3b323453534f125854e67ff4c",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261201130902_sdm_atomic_directory_import_and_identity_integrity.sql",
+      "blob_sha": "cf5586e11bded0ccf0f070af84780f36ade58da1",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261201150010_omit_empty_legacy_workbook_response_placeholders.sql",
+      "blob_sha": "5ac6a7ec4cc01022aaaa8b45bcd9517beef7f13b",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261201150538_quality_reconciliation_source_text_classification.sql",
+      "blob_sha": "d0e8abf2c0a197be78bb0621d7175fdcf5280b3d",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261201150612_quality_source_text_spm_visite_exclusion.sql",
+      "blob_sha": "3d646b3b50b3bb416eac07677dbcb0597ba8925d",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261201160033_quality_reconciliation_system_maintenance_provenance.sql",
+      "blob_sha": "9605523aa54f35ec6c3d8aedb6cbedea3a1bcd8f",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261201175542_unified_import_spm_atomic_receipts.sql",
+      "blob_sha": "ebe74e457d530dedc98bd14c2d15b8a7467920a4",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261201180138_unified_quality_import_retry_and_master_snapshot.sql",
+      "blob_sha": "239e63c98b70c2f3d7575035758afe1762655411",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261201224821_resolve_verified_master_at_legacy_import.sql",
+      "blob_sha": "e1650d7e36ff5e89a338c773c0011f27fee2c5cd",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261203144500_quality_reconciliation_delete_response.sql",
+      "blob_sha": "b9215be6230f839fcd0b71c58ad885d9aa8dd7c2",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261204072909_clinical_pathway_strict_patient_candidate_matching.sql",
+      "blob_sha": "5e592d174a0400ff28ea4d031eadba8238d6737a",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261204073154_clinical_pathway_match_explicit_procedure_evidence.sql",
+      "blob_sha": "1bac4c18b4396bb25b98f9c1b91186194eef4c18",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261207165502_indicator_result_read_page.sql",
+      "blob_sha": "6a071ed91ad880c8ef2c888c76a60cc163f4c163",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261208015134_indicator_result_batch_response_reads.sql",
+      "blob_sha": "2561ab32d8976480b1b54f9802352c21640fbf94",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261208015442_indicator_result_indexed_cursor_projection.sql",
+      "blob_sha": "08a0922b13c22ba9092d4afcda515b21cf86f273",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261208015618_indicator_result_custom_cursor_plan.sql",
+      "blob_sha": "3b8827b5b03ef0486a7e258ed40cc3601d5b1812",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261208015914_ensure_indicator_result_custom_cursor_plan.sql",
+      "blob_sha": "ee1fa08d75c8c8c82da9fa38b8dc1dd17f624fe5",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261208044048_nara_session_cache.sql",
+      "blob_sha": "59f4fe5810f5efce736e7ac048a01948aac7b15c",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261208044105_nara_private_originals.sql",
+      "blob_sha": "b73fd7298cf237c391c4759fe66f8f88b5ed50b7",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261208044107_nara_extra_attachment_formats.sql",
+      "blob_sha": "a9efc9df5bf33876ef5b453eae946ebdb94ef044",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261208090057_public_data_automatic_sync.sql",
+      "blob_sha": "4eceb1dc3d667a0878a86a3d25590c35acc9f584",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261208115227_public_live_dashboard.sql",
+      "blob_sha": "50bb25b5337dc71a14751c9c594b7c8bcb6b9e28",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261209141816_aureka_dpjp_icd10_workspace.sql",
+      "blob_sha": "4f020c3208a181c543beb1222e0017a9586a3cd7",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261209143651_patient_directory_workspace.sql",
+      "blob_sha": "8f169377bac000e91ae0ab8a8faf84dfacaecce9",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261209223105_selective_operational_reads.sql",
+      "blob_sha": "85bc2741dc779265f0fe5b347397a75fe6251d00",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/migrations/20261210000200_public_inm_minimal_source.sql",
+      "blob_sha": "ef0d5eee096c0313962538c8b7be0c55237a853d",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/tests/fail_closed_authorization.sql",
+      "blob_sha": "e951deb9a4dd6aab990d692e07009e7c39be8591",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    },
+    {
+      "path": "supabase/tests/sensitive_rpc_negative_authorization.sql",
+      "blob_sha": "542db23aba394f43a4ef99f8ac5775dd716a6441",
+      "classification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+    }
+  ]
+}

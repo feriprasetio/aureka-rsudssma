@@ -1,0 +1,67 @@
+name: Cloudflare edge foundation (no deploy)
+on:
+  push:
+    branches: ['main', 'feat/full-rust-cf']
+  pull_request:
+    branches: ['main']
+permissions:
+  contents: read
+jobs:
+  edge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: crates/aureka-worker
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Verify pinned Rust toolchain
+        run: rustc --version | grep -E '^rustc 1\.100\.1 '
+      - run: rustup target add wasm32-unknown-unknown
+      - name: Require exact committed isolated dependency lock
+        run: |
+          test -s Cargo.lock
+          echo '04a19dde63251978f5be4878dbdc3ee97ecab6748e141f63e280cd1c6910b3f3  Cargo.lock' | sha256sum --check
+      - run: cargo fmt --all --check
+      - run: cargo test --locked
+      - run: cargo check --locked --target wasm32-unknown-unknown
+      - run: cargo clippy --locked --target wasm32-unknown-unknown -- -D warnings
+      - name: Reject native crypto dependencies
+        run: |
+          set -euo pipefail
+          cargo tree --locked --target wasm32-unknown-unknown --prefix none > "$RUNNER_TEMP/edge-deps.txt"
+          if grep -E '^(ring|openssl|openssl-sys|native-tls|aws-lc-sys|aws-lc-rs) v' "$RUNNER_TEMP/edge-deps.txt"; then
+            exit 1
+          fi
+      - run: cargo install worker-build --version 0.8.4 --locked
+      - run: worker-build --release
+      - name: Require Wasm below 3 MB uncompressed
+        run: |
+          python3 - <<'PY'
+          import gzip
+          from pathlib import Path
+          files = sorted(Path('build').rglob('*.wasm'))
+          assert files, 'No WASM produced'
+          total = sum(p.stat().st_size for p in files)
+          print(f'WASM bytes: {total}')
+          compressed = sum(len(gzip.compress(p.read_bytes(), compresslevel=9, mtime=0)) for p in files)
+          print(f'WASM gzip bytes (local measurement): {compressed}')
+          assert total < 3_000_000, 'WASM exceeds requested limit'
+          PY
+      - name: Reject build-time lock mutation
+        run: git diff --exit-code -- Cargo.lock
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: edge-verified-lock
+          path: crates/aureka-worker/Cargo.lock
+          if-no-files-found: error
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: cargo test --locked --workspace

@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "observed_date": "2026-12-10",
+  "candidate_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+  "method": "Read-only PostgreSQL system catalog SELECT and Edge deployment metadata; no application records, no credentials, no private routine bodies exported.",
+  "scope": "public, seven aureka_* schemas, nara_legacy_reconciliation; excludes platform-managed schemas",
+  "counts": {
+    "schemas": 9,
+    "base_tables": 140,
+    "rls_enabled": 140,
+    "views": 9,
+    "routines": 360,
+    "indexes": 621,
+    "policies": 238,
+    "triggers": 59,
+    "base_table_columns": 1687,
+    "constraints": 875,
+    "sequences": 10,
+    "scoped_default_acls": 6
+  },
+  "legacy_baseline_column_count": 1793,
+  "column_comparison": "Historical column query scope not established; do not interpret difference as removed columns.",
+  "edge": {
+    "active_count": 11,
+    "all_source_entrypoint_names_present": true,
+    "digest_parity": "UNVERIFIED"
+  },
+  "delta": {
+    "operational_signals": {
+      "candidate_body_exact_match": true,
+      "migration_ledger_version_present": true
+    },
+    "public_inm": {
+      "candidate_body_exact_match": false,
+      "migration_ledger_version_present": false,
+      "status": "KNOWN_SOURCE_VERSION_DIVERGENCE_REBASELINE_PENDING",
+      "effective_source_path": "supabase/migrations/20261208115227_public_live_dashboard.sql",
+      "effective_source_blob_sha": "50bb25b5337dc71a14751c9c594b7c8bcb6b9e28",
+      "earlier_source_body_exact_match": true,
+      "whitespace_normalized_candidate_match": false
+    }
+  },
+  "limitations": [
+    "Metadata and exact body comparison only; no full private DDL exported.",
+    "No claim RLS correctness, clinical parity or absence of other live drift."
+  ],
+  "release_allowed": false,
+  "migration_version_reconciliation": {
+    "candidate_unique_versions": 332,
+    "matched_live_versions": 198,
+    "unmatched_candidate_versions": 134,
+    "interpretation": "Version membership only; no inference of effective object, missing migration, or replay eligibility."
+  }
+}

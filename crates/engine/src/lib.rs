@@ -9,6 +9,7 @@ pub mod encounter_trace;
 pub mod governance;
 pub mod incident_grading;
 pub mod indicator;
+pub mod inm_source_projection;
 pub mod logbook;
 pub mod oppe_score;
 pub mod patient_analytics;

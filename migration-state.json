@@ -648,5 +648,728 @@
     "status": "adapter_mock_passed_workspace_pending",
     "release_allowed": false,
     "scope": "Loopback-only staging session adapter and read tables; source username-auth Edge Function remains transitional."
+  },
+  "resume_delta_p00": {
+    "phase": "P00",
+    "batch": "P00-resume-delta-01",
+    "status": "partial_delta_inventory_and_targeted_source_tests_passed_full_gate_blocked",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "reviewed_target_sha": "9af00af4a57fd03f1d1abaa89460fdaa1f05485d",
+    "changed_files": [
+      "audit/source-drift.json",
+      "audit/verify-resume-delta.py",
+      ".github/workflows/resume-delta-audit.yml",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "tests": [
+      {
+        "name": "GitHub tree/manifest cross-check",
+        "result": "pass",
+        "scope": "Both full Git trees; all 1270 historical manifest paths/blob SHAs; candidate Supabase inventory; exact changed path coverage"
+      },
+      {
+        "name": "resume delta CI and targeted source tests",
+        "result": "pass",
+        "scope": "Exact source tree and manifest verification; synthetic source INM and selective operational read tests only, not target runtime parity",
+        "workflow": ".github/workflows/resume-delta-audit.yml",
+        "run_id": 48483630483,
+        "job_id": 148937056086,
+        "commit_sha": "7ad0b2f87aa536f999ff18afa137e88f016444b2",
+        "url": "https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48483630483"
+      }
+    ],
+    "prior_ci": {
+      "head_sha": "9af00af4a57fd03f1d1abaa89460fdaa1f05485d",
+      "worker_run": 48482702175,
+      "worker_wasm_bytes": 411940,
+      "synthetic_schema_run": 48482702122,
+      "pull_request_workflows": 18,
+      "conclusion": "success",
+      "scope": "prior checkpoint only"
+    },
+    "blockers": [
+      "Effective live catalog, deployed build identity and runtime/role reachability not independently revalidated.",
+      "65 historical UNVERIFIED blobs remain unresolved; candidate SQL semantics and consumer mapping require review.",
+      "Full source reference gates and target differential parity for public INM/operational RPC not established by this batch.",
+      "Worker isolated Cargo.lock generated in CI, not committed; P01 reproducibility pending.",
+      "Live Worker-Hyperdrive/R2 and full RLS not verified; default Wrangler config must not be deployed."
+    ],
+    "next": "Review effective source catalog, live build identity, unresolved runtime/role coverage and RPC consumers before rebaseline. P01 lock reproducibility and P02 live staging remain gated.",
+    "release_allowed": false,
+    "implementation_commit_sha": "7ad0b2f87aa536f999ff18afa137e88f016444b2",
+    "additional_ci": [
+      {
+        "run_id": 48483630484,
+        "status": "in_progress_at_observation",
+        "scope": "Neon synthetic"
+      },
+      {
+        "run_id": 48483630433,
+        "status": "in_progress_at_observation",
+        "scope": "Worker foundation"
+      },
+      {
+        "run_id": 48483636018,
+        "status": "in_progress_at_observation",
+        "scope": "PR source delta"
+      }
+    ],
+    "checkpoint_note": "Evidence refers to implementation commit above; this follow-up modifies only the two checkpoint JSON files. CI for follow-up commit is separate."
+  },
+  "effective_source_p00": {
+    "phase": "P00",
+    "batch": "P00-effective-source-02",
+    "status": "partial_source_reference_gates_passed_live_schema_and_classification_blocked",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "reviewed_target_sha": "11a0cd82d6b73d8bfc97126016e1f316df9c5171",
+    "changed_files": [
+      "audit/object-parity-ledger.json",
+      "audit/verify-effective-source.py",
+      "audit/source-catalog-observation.json",
+      ".github/workflows/effective-source-audit.yml",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "prior_ci": {
+      "head_sha": "11a0cd82d6b73d8bfc97126016e1f316df9c5171",
+      "pr_workflows_passed": 19,
+      "run_ids": [
+        48483725737,
+        48483725741,
+        48483725804
+      ],
+      "scope": "previous checkpoint"
+    },
+    "tests": [
+      {
+        "name": "read-only live metadata and routine comparison",
+        "result": "partial_pass_with_known_version_divergence",
+        "scope": "11 active Edge names; exact body match for Operational Signals and earlier INM migration; candidate INM differs; migration version membership 198/332"
+      },
+      {
+        "name": "partial ledger validation and reference discovery",
+        "result": "pass",
+        "run_id": 48486138237,
+        "job_id": 148945363591,
+        "scope": "332 migration paths, 11 edges, 2 delta routines, 65 unknowns scanned, 37 literal-reference leads; no exclusion approval"
+      },
+      {
+        "name": "source typecheck, unit tests, data checks and isolated build",
+        "result": "pass",
+        "run_id": 48486138237,
+        "job_id": 148945364665,
+        "scope": "candidate source, synthetic endpoint, no deploy"
+      },
+      {
+        "name": "public build identity",
+        "result": "pass",
+        "run_id": 48486138237,
+        "job_id": 148945363314,
+        "scope": "public HTML build metadata matches candidate source"
+      }
+    ],
+    "blockers": [
+      "Effective Public INM body matches earlier source migration, not candidate minimal projection; resolve two version contracts without production mutation or silent rebaseline.",
+      "134 candidate migration versions not matched by version membership; historical rename/supersession and effective schema require reconciliation, not replay.",
+      "65 unresolved classifications; 37 static reference leads, 28 without literal hits; absence of hits is not evidence of retirement.",
+      "Full private DDL/object mapping, runtime and role reachability, target differential parity still pending.",
+      "Worker lock reproducibility, staging RLS/Hyperdrive/R2 remain gated."
+    ],
+    "next": "Reconcile effective schema and historical migration lineage; review 65 classification leads; validate target/source contracts before acceptance of P00. No deployment or phase advancement.",
+    "release_allowed": false,
+    "implementation_commit_sha": "92a4a24edf3076144acce6001139f3dd5fdd62f8",
+    "ci_evidence": {
+      "implementation_commit_sha": "92a4a24edf3076144acce6001139f3dd5fdd62f8",
+      "run_id": 48486138237,
+      "url": "https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48486138237",
+      "jobs": "all three jobs completed successfully",
+      "additional_workflows": [
+        {
+          "run_id": 48486138097,
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "run_id": 48486138127,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "run_id": 48486138098,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "run_id": 48486138237,
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ]
+    },
+    "checkpoint_changed_files": [
+      "audit/source-catalog-observation.json",
+      "audit/object-parity-ledger.json",
+      "audit/unverified-reference-review.json",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ]
+  },
+  "migration_lineage_p00": {
+    "phase": "P00",
+    "batch": "P00-migration-lineage-03",
+    "status": "per_path_metadata_and_binding_guard_verified_effective_schema_open",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "reviewed_target_sha": "2a6e783a4d5fe8b151cdb89960479541f44562dd",
+    "changed_files": [
+      "audit/migration-lineage-summary.json",
+      "audit/verify-no-deploy-bindings.py",
+      ".github/workflows/effective-source-audit.yml",
+      "crates/aureka-worker/wrangler.toml",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "prior_ci": {
+      "head_sha": "2a6e783a4d5fe8b151cdb89960479541f44562dd",
+      "pr_workflows_passed": 20,
+      "effective_source_run": 48486443803,
+      "worker_run": 48486443785
+    },
+    "tests": [
+      {
+        "name": "Read-only migration lineage (332 source paths)",
+        "result": "completed_metadata_only",
+        "counts": {
+          "VERSION_PRESENT_CONTENT_UNPROVEN": 48,
+          "EXACT_CONTENT_SAME_VERSION": 150,
+          "NO_MATCHING_VERSION_NAME_OR_CONTENT": 29,
+          "NAME_ALIAS_CONTENT_UNPROVEN": 15,
+          "EXACT_CONTENT_DIFFERENT_VERSION": 89,
+          "AMBIGUOUS_CONTENT": 1
+        },
+        "observed_count": 332,
+        "scope": "All version/name/content candidates persisted; no replay, no DDL proof"
+      },
+      {
+        "name": "Aggregate consistency and no-deploy binding guard",
+        "result": "pass",
+        "commit_sha": "380da96fd2c22964a82f7a666090c097eadb9960",
+        "run_id": 48488206629,
+        "url": "https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48488206629"
+      },
+      {
+        "name": "Per-path consistency guard",
+        "result": "pass",
+        "commit_sha": "c14286ce4262bccc7f057a3465d878a03f056cd7",
+        "run_id": 48488428070,
+        "job_id": 148953028096,
+        "url": "https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48488428070",
+        "scope": "332 recorded paths, exact candidate blob match, lineage classification and counts, safe default Wrangler bindings; no replay or live schema proof"
+      }
+    ],
+    "blockers": [
+      "Effective DDL and role/runtime reachability unresolved.",
+      "Production Public INM body matches earlier migration, not candidate.",
+      "65 paths not fully classified; no approved exclusions.",
+      "Live staging and full parity remain gated."
+    ],
+    "next": "Review 93 ambiguous or unproven content matches and effective DDL, then validate runtime evidence; do not replay historical SQL.",
+    "release_allowed": false,
+    "additional_changed_files": [
+      "audit/migration-lineage.json",
+      "audit/migration-lineage-summary.json",
+      "migration-state.json",
+      "functional-parity-matrix.json",
+      "audit/verify-no-deploy-bindings.py"
+    ],
+    "implementation_commits": [
+      "380da96fd2c22964a82f7a666090c097eadb9960",
+      "ae823cd17fab99224c7a8f8a237ce3ff74f89723",
+      "c14286ce4262bccc7f057a3465d878a03f056cd7"
+    ],
+    "checkpoint_changed_files": [
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ]
+  },
+  "classification_overlay_p00": {
+    "phase": "P00",
+    "batch": "P00-classification-overlay-04",
+    "status": "provisional_classification_consistency_passed_runtime_gate_open",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "reviewed_target_sha": "c14286ce4262bccc7f057a3465d878a03f056cd7",
+    "changed_files": [
+      "audit/classification-overlay.json",
+      "audit/verify-no-deploy-bindings.py",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "tests": [
+      {
+        "name": "All historical unknown paths reviewed against source references and conventions",
+        "result": "provisional_disposition_only",
+        "counts": {
+          "REFERENCE": 29,
+          "CONDITIONAL": 9,
+          "TEST_ONLY": 19,
+          "UNVERIFIED": 8
+        }
+      },
+      {
+        "name": "CI overlay consistency and binding guard",
+        "result": "pass",
+        "commit_sha": "3be0efc952a2f0a86337c347d37fae1c386d96bb",
+        "run_id": 48488695216,
+        "job_id": 148953921358,
+        "url": "https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48488695216",
+        "scope": "All 65 historical paths covered; provisional classification, no approved exclusions or runtime verification"
+      }
+    ],
+    "blockers": [
+      "Runtime/role reachability and owner review still required; no exclusions approved.",
+      "NARA GLB actual loader not proved active; keep approved asset contract without restoring legacy runtime.",
+      "Full effective DDL and target parity remain open."
+    ],
+    "next": "Complete remaining effective DDL/object classification, role/runtime reachability and approved NARA asset contract; P00 remains blocked. Do not advance dependent phases or deploy.",
+    "release_allowed": false,
+    "implementation_commit_sha": "3be0efc952a2f0a86337c347d37fae1c386d96bb",
+    "ci_job_observation": [
+      {
+        "job_id": 148953921230,
+        "name": "public-build-identity",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "job_id": 148953921265,
+        "name": "reference-gates",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "job_id": 148953921358,
+        "name": "ledger",
+        "status": "completed",
+        "conclusion": "success"
+      }
+    ],
+    "checkpoint_changed_files": [
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ]
+  },
+  "inm_projection_p00": {
+    "phase": "P00",
+    "batch": "P00-independent-inm-projection-05",
+    "status": "synthetic_component_differential_verified_not_live_or_gate_complete",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "reviewed_target_sha": "40e206284060abdcae297c53b5ed81f9dc9acbaf",
+    "changed_files": [
+      "crates/engine/src/inm_source_projection.rs",
+      "crates/engine/src/lib.rs",
+      "crates/engine/tests/inm_source_projection_parity.rs",
+      "audit/inm-source-synthetic.sql",
+      "audit/generate-inm-source-fixture.py",
+      ".github/workflows/inm-source-projection-parity.yml",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "tests": [
+      {
+        "name": "Synthetic SQL fixture (exact source definitions)",
+        "result": "pass",
+        "run_id": 48492270482,
+        "job_id": 148965809760,
+        "scope": "Synthetic PostgreSQL reference generated, not yet Rust parity"
+      },
+      {
+        "name": "Rust formatting",
+        "result": "failed_corrected_pending_retest",
+        "run_id": 48492270482,
+        "job_id": 148965809760,
+        "scope": "Four formatting differences; corrected to rustfmt output"
+      },
+      {
+        "name": "Rust fmt, clippy, unit tests, both SQL differential projections and WASM release build",
+        "result": "pass",
+        "commit_sha": "8d7fcf350546840965d5bdb4cea49d6636c85734",
+        "run_id": 48492425016,
+        "job_id": 148966335256,
+        "url": "https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48492425016",
+        "synthetic_projected_row_comparisons": 18,
+        "scope": "Four pages from exact two SQL definitions against isolated PostgreSQL; no clinical result parity, no live source access"
+      }
+    ],
+    "scope": "Independent pure engine projection only; no actual source reader, SQL cohort selection, full calculator, public route or deployment. No P00 gate promotion.",
+    "blockers": [
+      "Effective vs candidate contracts remain distinct until rebaseline approval.",
+      "Full calculation and live role, schema, RLS and runtime evidence outstanding."
+    ],
+    "next": "Keep component isolated; wire only after dependent schema/authorization and source contract gates. P00 remains blocked.",
+    "release_allowed": false,
+    "implementation_commit_sha": "16ba05b911e43f3fd9af3fcaeb8a717b4f785909",
+    "verification_commit_sha": "8d7fcf350546840965d5bdb4cea49d6636c85734"
+  },
+  "policy_contract_p00": {
+    "phase": "P00",
+    "batch": "P00-policy-contracts-06",
+    "status": "source_policy_adapted_review_pending",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "reviewed_target_sha": "8d7fcf350546840965d5bdb4cea49d6636c85734",
+    "changed_files": [
+      "AGENTS.md",
+      "DESIGN.md",
+      "SECURITY.md",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "source_blobs": {
+      "AGENTS.md": "8936f37fff50319c8abfbafe4534e373f9858de1",
+      "DESIGN.md": "1f4bbd666ae2a6943f89434c5ebed5cac4ded9a2",
+      "SECURITY.md": "9ef70b61fe511699f8b155a7f0abded255b1d2c2"
+    },
+    "tests": [
+      {
+        "name": "Source policy read and manual adaptation",
+        "result": "draft_reviewed_against_source_not_acceptance"
+      }
+    ],
+    "blockers": [
+      "Owner review of adapted policies and complete P00 catalog/runtime evidence remain outstanding."
+    ],
+    "next": "Continue effective object and runtime parity; no deployment or phase promotion.",
+    "release_allowed": false
+  },
+  "worker_reproducibility_independent": {
+    "phase": "P00",
+    "batch": "P00-independent-worker-readiness-07",
+    "status": "lock_and_worker_checks_passed_release_build_pending_or_observed",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "reviewed_target_sha": "6574a8ee0d2d4cdfdb1a76dd53b54e99b54f2ff5",
+    "prior_ci": {
+      "head_sha": "6574a8ee0d2d4cdfdb1a76dd53b54e99b54f2ff5",
+      "pr_workflows_passed": 21
+    },
+    "changed_files": [
+      "crates/aureka-worker/src/lib.rs",
+      "crates/aureka-worker/src/clear_probe_context.sql",
+      "crates/aureka-worker/src/readiness_probe.sql",
+      "audit/verify-worker-readiness.py",
+      ".github/workflows/cloudflare-edge-foundation.yml",
+      ".github/workflows/neon-schema-foundation.yml",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "tests": [
+      {
+        "name": "One-time isolated lock generation",
+        "result": "pass",
+        "run_id": 48494743761,
+        "job_id": 148974130929
+      },
+      {
+        "name": "Worker formatting",
+        "result": "failed_corrected_pending_retest",
+        "run_id": 48494743761,
+        "job_id": 148974130929
+      },
+      {
+        "name": "Readiness SQL synthetic roles",
+        "result": "pass",
+        "run_id": 48494743755,
+        "job_id": 148974130522,
+        "scope": "Six synthetic PostgreSQL cases, no live Hyperdrive"
+      },
+      {
+        "name": "Committed lock checksum, formatting, locked native test, wasm32 check, Clippy and native crypto rejection",
+        "result": "pass",
+        "run_id": 48494904120,
+        "job_id": 148974664962,
+        "url": "https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48494904120"
+      },
+      {
+        "name": "Worker release build, WASM budget and immutable lock",
+        "result": "pass",
+        "run_id": 48494904120,
+        "job_id": 148974664962,
+        "wasm_bytes": 473493
+      },
+      {
+        "name": "Native workspace tests",
+        "result": "pass",
+        "run_id": 48494904120,
+        "job_id": 148974664315
+      }
+    ],
+    "scope": "Independent foundation work only; no deploy, no P00/P01/P02 phase promotion. One-time dependency lock bootstrap outputs only public registry metadata via CI, then removed.",
+    "blockers": [
+      "Commit the isolated lock and verify reproducibility; no actual Worker-Hyperdrive runtime probe or private R2 binding tested.",
+      "Effective schema, runtime evidence and full parity remain open."
+    ],
+    "next": "Verify exact pinned toolchain CI, supply-chain audit and final artifact evidence. Actual Hyperdrive path and release remain gated.",
+    "release_allowed": false,
+    "implementation_commit_sha": "f3d0cebbd772cab38a84807ff0979e9504823ecb",
+    "lock": {
+      "bytes": 31845,
+      "sha256": "04a19dde63251978f5be4878dbdc3ee97ecab6748e141f63e280cd1c6910b3f3",
+      "source_run_id": 48494743761,
+      "source_job_id": 148974130929,
+      "scope": "Generated by Cargo on CI; transferred programmatically with checksum verification in next CI; no lock contents exposed in assistant output."
+    },
+    "additional_changed_files": [
+      "crates/aureka-worker/Cargo.lock",
+      "crates/aureka-worker/src/lib.rs",
+      ".github/workflows/cloudflare-edge-foundation.yml",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "verification_commit_sha": "40ecc04356719a8f2a8a8ca6c411e4e7f320999a"
+  },
+  "worker_toolchain_independent": {
+    "phase": "P00",
+    "batch": "P00-independent-pinned-worker-08",
+    "status": "toolchain_pinned_supply_chain_and_size_measurement_ci_pending",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "reviewed_target_sha": "40ecc04356719a8f2a8a8ca6c411e4e7f320999a",
+    "changed_files": [
+      "rust-toolchain.toml",
+      ".github/workflows/cloudflare-edge-foundation.yml",
+      ".github/workflows/rust-foundation.yml",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "toolchain": {
+      "version": "1.100.1",
+      "evidence_run_id": 48494743761,
+      "evidence_job_id": 148974130929,
+      "scope": "Version observed from rustup update log on prior CI"
+    },
+    "tests": [
+      {
+        "name": "Root and Worker pinned Rust build, advisory checks, gzip measurement",
+        "result": "pending"
+      }
+    ],
+    "known_advisory": {
+      "id": "RUSTSEC-2024-0436",
+      "package": "paste 1.0.15",
+      "type": "unmaintained",
+      "source_run_id": 48492741462,
+      "source_job_id": 148967541784,
+      "status": "review_pending_no_suppression_or_dependency_change"
+    },
+    "blockers": [
+      "P00 effective schema and role/runtime evidence not complete; P01 not promoted.",
+      "Actual protected Worker-Hyperdrive and R2 tests not performed.",
+      "Review root unmaintained dependency chain and isolated Worker audit; no release waiver."
+    ],
+    "next": "Record exact CI outcomes and resolve dependency advisory through review or supported replacement; preserve no-deploy gate.",
+    "release_allowed": false
+  },
+  "production_only_consolidation": {
+    "date": "2026-12-10",
+    "decision": "Owner requests main and production only; no persistent staging",
+    "status": "production_schema_verified_persistent_staging_retired_main_merge_ci_pending",
+    "reviewed_target_sha": "4f8a8f668d0277120632f69eba58aa48888619fa",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "production_database": {
+      "applied_migration": "db/migrations/0001_identity_foundation.sql",
+      "source_blob": "55a5aca002a7edf0235630fb79042cd48055a059",
+      "transaction_statements": 29,
+      "identity_tables": 6,
+      "forced_rls_tables": 6,
+      "matched_columns": 44,
+      "matched_constraints": 55,
+      "matched_indexes": 19,
+      "matched_table_acl_rls": 6,
+      "business_rows": 0,
+      "probe_schema_absent": true
+    },
+    "cloudflare": {
+      "pages_production_branch": "main",
+      "pages_active_deployment": false,
+      "staging_hyperdrive_referenced_by_current_worker_or_pages": false,
+      "production_r2_unchanged": true
+    },
+    "prior_ci": {
+      "head_sha": "4f8a8f668d0277120632f69eba58aa48888619fa",
+      "pr_workflows_passed": 21
+    },
+    "changed_files": [
+      "AGENTS.md",
+      "SECURITY.md",
+      "crates/aureka-worker/wrangler.toml",
+      "audit/verify-no-deploy-bindings.py",
+      "migration-state.json",
+      "functional-parity-matrix.json",
+      ".github/workflows/cloudflare-edge-foundation.yml",
+      ".github/workflows/effective-source-audit.yml",
+      ".github/workflows/neon-schema-foundation.yml",
+      ".github/workflows/resume-delta-audit.yml",
+      ".github/workflows/inm-source-projection-parity.yml",
+      "docs/PRODUCTION_ONLY_CONSOLIDATION.md",
+      "crates/aureka-worker/wrangler.staging.toml (removed)"
+    ],
+    "blockers": [
+      "No release authorization; production runtime not connected, complete effective schema and clinical parity not established.",
+      "Protected runtime acceptance replacement still required.",
+      "Main code consolidation requires CI on the current commit; operational release remains blocked."
+    ],
+    "next": "Consolidate code to main through PR after CI. Continue using only ephemeral synthetic CI; no persistent staging. Create approved production-only restricted runtime connection after remaining authorization/schema gates.",
+    "release_allowed": false,
+    "implementation_commit_sha": "6ca394342dbd63346ba8a94a072b5ecc539c1cd6",
+    "infrastructure_retirement": {
+      "neon_staging_branch_deleted": true,
+      "neon_remaining_branch_names": [
+        "production"
+      ],
+      "production_default": true,
+      "production_identity_tables": 6,
+      "synthetic_probe_rows_not_migrated": 2,
+      "cloudflare_staging_hyperdrive_deleted": true,
+      "cloudflare_hyperdrive_count_after": 0,
+      "production_r2_unchanged": true,
+      "pages_no_active_deployment": true,
+      "notes": "No patient or business data migrated. Reserved postgres database is not an application database and connector does not expose it. No production connection created."
+    },
+    "ci_observation": {
+      "commit_sha": "6ca394342dbd63346ba8a94a072b5ecc539c1cd6",
+      "runs": [
+        {
+          "name": "Cloudflare edge foundation (no deploy)",
+          "run_id": 48497965376,
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "name": "Neon schema foundation (synthetic)",
+          "run_id": 48497965456,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Rust foundation",
+          "run_id": 48497965352,
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "name": "Access navigation source parity",
+          "run_id": 48497965308,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Source route parity",
+          "run_id": 48497965479,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Safety survey source parity",
+          "run_id": 48497965417,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Indicator metadata and coverage source parity",
+          "run_id": 48497965484,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Tabular import and CSV source parity",
+          "run_id": 48497965364,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Resume source delta audit (no deploy)",
+          "run_id": 48497965435,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Clinical and safety source parity",
+          "run_id": 48497965335,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Public publication source parity",
+          "run_id": 48497965391,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "SPM source parity",
+          "run_id": 48497965446,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Server auth adapter",
+          "run_id": 48497965369,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Effective source audit (no deploy)",
+          "run_id": 48497965542,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Public feed source parity",
+          "run_id": 48497965412,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Staging quality read adapter",
+          "run_id": 48497965468,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Governance and workforce source parity",
+          "run_id": 48497965438,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Import and clinical contract source parity",
+          "run_id": 48497965559,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Staging session adapter",
+          "run_id": 48497965474,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "INM internal source projection parity (synthetic)",
+          "run_id": 48497965482,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Source computation parity",
+          "run_id": 48497965504,
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ]
+    },
+    "checkpoint_changed_files": [
+      "migration-state.json",
+      "functional-parity-matrix.json",
+      "docs/PRODUCTION_ONLY_CONSOLIDATION.md"
+    ]
   }
 }
