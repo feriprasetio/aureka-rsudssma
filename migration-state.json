@@ -394,7 +394,9 @@
         "total": 3822,
         "result": "pass"
       },
-      "scope": "Governed measurement metadata, target and visit-window rules, continuous threshold comparisons and monthly profile coverage. Full quality result extraction and operational workflows pending."
+      "scope": "Governed measurement metadata, target and visit-window rules, continuous threshold comparisons and monthly profile coverage. Full quality result extraction and operational workflows pending.",
+      "merge_commit": "293b105cf78d37ce50b6b91b925a6f21c38ba1d6",
+      "full_workspace_ci": 48472098320
     }
   },
   "not_verified": [
@@ -562,13 +564,19 @@
     "browser": "pass"
   },
   "batch_quality_workspace": {
-    "status": "engine_parity_passed_full_workspace_pending",
+    "status": "merged_verified",
     "scope": [
       "indicator metadata",
       "monthly coverage",
       "synthetic quality workspace",
       "staging reporting status"
     ],
+    "release_allowed": false,
+    "merge_commit": "293b105cf78d37ce50b6b91b925a6f21c38ba1d6",
+    "workspace_ci": 48472098320
+  },
+  "batch_import_clinical_contracts": {
+    "status": "implemented_pending_ci",
     "release_allowed": false
   }
 }

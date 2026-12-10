@@ -64,3 +64,5 @@ Batch development: see [public/safety/data scope](docs/BATCH_PUBLIC_SAFETY_DATA.
 Staging quality read adapter [mock CI](https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48471082530) passed; live staging/RLS validation pending.
 
 Quality workspace batch: [3,822 synthetic source differential cases passed](https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48471927272). Full workspace/browser gate pending. See [scope](docs/BATCH_QUALITY_WORKSPACE.md).
+
+Quality workspace batch merged after [full native/WASM/browser CI](https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48472098320). New import and clinical contracts batch pending CI: [scope](docs/BATCH_IMPORT_CLINICAL_CONTRACTS.md).

@@ -3,18 +3,21 @@
 //! Pure computation kernels adapted from the verified Rust engine at source
 //! 2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311. No database or authorization access.
 
+pub mod clinical_contracts;
 pub mod clinical_pathway;
 pub mod incident_grading;
 pub mod indicator;
 pub mod logbook;
 pub mod patient_analytics;
 pub mod preview;
+pub mod profile_versions;
 pub mod public_feed;
 pub mod publication;
 pub mod realcost;
 pub mod safety_survey;
 pub mod source_snapshot;
 pub mod spm;
+pub mod workbook;
 
 pub const SPM_MONTH_VALUES: usize = 12 * 6;
 
