@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+pub mod access_token;
+
 #[cfg(target_arch = "wasm32")]
 pub mod identity;
 #[cfg(target_arch = "wasm32")]
