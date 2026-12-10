@@ -1,0 +1,12 @@
+[package]
+name = "aureka-workbook"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+aureka-engine = { path = "../../crates/engine" }
+calamine = { version = "=0.40.0", default-features = false }
+zip = { version = "=9.1.0", default-features = false, features = ["deflate"] }
+serde.workspace = true
+serde_json.workspace = true

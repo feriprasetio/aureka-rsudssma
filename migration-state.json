@@ -1172,7 +1172,7 @@
   "production_only_consolidation": {
     "date": "2026-12-10",
     "decision": "Owner requests main and production only; no persistent staging",
-    "status": "production_schema_verified_persistent_staging_retired_main_merge_ci_pending",
+    "status": "main_code_consolidated_no_operational_release",
     "reviewed_target_sha": "4f8a8f668d0277120632f69eba58aa48888619fa",
     "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
     "production_database": {
@@ -1370,6 +1370,123 @@
       "migration-state.json",
       "functional-parity-matrix.json",
       "docs/PRODUCTION_ONLY_CONSOLIDATION.md"
-    ]
+    ],
+    "main_merge_sha": "a75abd82439072e55c2b2d7afb264a839f0c7227",
+    "main_merge_pr": 24,
+    "main_tree_identical": true,
+    "ci_passed": 21
+  },
+  "main_rust_consolidation": {
+    "status": "all_known_rust_paths_present_legacy_history_reconciled_final_ci_pending",
+    "main_sha": "a75abd82439072e55c2b2d7afb264a839f0c7227",
+    "merged_pr": 24,
+    "integration_tree_equal": true,
+    "main_rust_files": 53,
+    "prior_ci_passed": 21,
+    "reviewed_legacy_branches": 23,
+    "additional_legacy_commit": "58ccb298b483cadc35262195c79144b0b80eba32",
+    "missing_rust_paths": [
+      "apps/workbook/src/main.rs",
+      "crates/engine/src/nara_artifacts.rs",
+      "crates/engine/src/workbook_routing.rs",
+      "crates/engine/tests/nara_workbook_parity.rs"
+    ],
+    "changed_files": [
+      "apps/workbook/src/main.rs",
+      "crates/engine/src/nara_artifacts.rs",
+      "crates/engine/src/workbook_routing.rs",
+      "crates/engine/tests/nara_workbook_parity.rs",
+      "Cargo.toml",
+      "Cargo.lock",
+      "apps/workbook/Cargo.toml",
+      "audit/generate-nara-workbook-fixture.mjs",
+      "audit/synthetic-workbook.py",
+      "audit/check-production-release.mjs",
+      "crates/engine/src/lib.rs",
+      ".github/workflows/native-workbook-nara.yml",
+      "docs/NATIVE_WORKBOOK_NARA_CONSOLIDATION.md",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "tests": [
+      {
+        "name": "Legacy branch CI",
+        "result": "format_failed_corrected_pending_retest",
+        "run_id": 48477525272
+      },
+      {
+        "name": "Native lock, synthetic baseline fixture, rustfmt",
+        "result": "pass",
+        "run_id": 48499354955,
+        "job_id": 148989504267
+      },
+      {
+        "name": "Clippy",
+        "result": "failed_corrected_pending_retest",
+        "run_id": 48499354955,
+        "job_id": 148989504267,
+        "detail": "Use archive.is_empty() instead of len()==0"
+      },
+      {
+        "name": "Source differential, XLSX inspection, native/WASM build",
+        "result": "pending"
+      },
+      {
+        "name": "Native workbook/NARA parity, XLSX inspection, release builds",
+        "result": "pass",
+        "run_id": 48499570356,
+        "job_id": 148990219558
+      },
+      {
+        "name": "Final reconciliation tree CI including header packaging",
+        "result": "pending"
+      }
+    ],
+    "release_allowed": false,
+    "blockers": [
+      "Final reconciled tree CI pending; protected runtime connection, complete clinical parity and production activation remain blocked."
+    ],
+    "next": "Verify final-head CI and exact PR ancestry; merge into main, then verify all historical PRs closed or marked merged. No operational release.",
+    "implementation_commit_sha": "734682a5b4cacbbc814c17e8af9358497f6bc6e8",
+    "prior_native_verification": {
+      "commit_sha": "212c83ea832aad3234e6bfb0118ad85d32f94cc0",
+      "run_id": 48499570356,
+      "job_id": 148990219558,
+      "table_cases": 480,
+      "visual_cases": 270,
+      "workbook_cases": 324,
+      "total": 1074,
+      "synthetic_xlsx": "pass",
+      "native_wasm_build": "pass"
+    },
+    "candidate_rust_files": 57,
+    "legacy_prs": [
+      1,
+      2,
+      3,
+      4,
+      23
+    ],
+    "additional_merge_parents": [
+      "03acbd40e4e4833e542fdab121e7b8c469d578ae",
+      "58ccb298b483cadc35262195c79144b0b80eba32",
+      "55a4fbf778ab8a1f625fbfc8f740e7f25263ab55",
+      "a1baf7fc38e04a70b3822a5b10f60a3fc751707e"
+    ],
+    "reconciliation_paths": [
+      "README.md",
+      ".github/workflows/rust-foundation.yml",
+      "apps/web/index.html",
+      "apps/web/_headers",
+      "docs/NATIVE_WORKBOOK_NARA_RELEASE.md",
+      "docs/NATIVE_WORKBOOK_NARA_CONSOLIDATION.md",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "legacy_tip_reconciliation": {
+      "pr2": "Unique observed-build logging already present in pinned-source-audit.yml",
+      "pr3": "Unique pinned Trunk, WASM clippy and cargo-audit gates already present in rust-foundation.yml",
+      "prior_reconciliation_commit": "b4744c0abc55d32faa706524359184b9ade9d8cd"
+    }
   }
 }
