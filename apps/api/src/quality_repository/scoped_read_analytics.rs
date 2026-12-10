@@ -152,3 +152,20 @@ impl QualityRepository {
     }
 
 }
+
+impl QualityRepository{
+    pub async fn quality_reconciliation_list(&self,actor:Uuid,year:i32,room:Option<i64>)->Result<Value>{self.reconciliation_read(actor,year,room,false).await}
+    pub async fn quality_reconciliation_list_v2(&self,actor:Uuid,year:i32,room:Option<i64>)->Result<Value>{self.reconciliation_read(actor,year,room,true).await}
+    async fn reconciliation_read(&self,actor:Uuid,year:i32,room:Option<i64>,v2:bool)->Result<Value>{
+        if !(2000..=2100).contains(&year){return Err(RpcError::Invalid);}
+        let mut tx=self.pool.begin().await?;let c=me(&mut tx,actor).await?;
+        if !matches!(c.role.as_str(),"ADMIN"|"PMKP"){return Err(RpcError::Forbidden);}
+        // Source labels and warning text can include clinical information.
+        require(&mut tx,&c,"quality.read.aggregate").await?;clinical_access(&mut tx,&c).await?;
+        let rooms=scoped_rooms(&mut tx,actor,&c,room).await?;
+        let sql=if v2{"SELECT aureka_private.native_read_quality_reconciliation_list_v2($1::text::uuid,$2,$3::bigint[],$4,$5)::text"}
+            else{"SELECT aureka_private.native_read_quality_reconciliation_list($1::text::uuid,$2,$3::bigint[],$4,$5)::text"};
+        let raw=sqlx::query_scalar::<_,String>(sql).bind(actor.to_string()).bind(&c.role).bind(rooms).bind(year).bind(room).fetch_one(&mut *tx).await?;
+        let result=serde_json::from_str(&raw).map_err(|_|RpcError::Database)?;tx.commit().await?;Ok(result)
+    }
+}
