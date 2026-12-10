@@ -3,8 +3,8 @@
   "scope": "Application schemas only; extension-owned routines excluded; live catalog distinct from pinned repository baseline. No application rows read.",
   "method": "Candidate links identified from this migration branch; not a verified parity assessment. Other existing Rust implementations may exist for unreconciled routines. Overloads are inventoried individually.",
   "total_routines": 359,
-  "identified_candidate_routine_links": 128,
-  "unreconciled_routine_entries": 231,
+  "identified_candidate_routine_links": 138,
+  "unreconciled_routine_entries": 221,
   "active_edge_functions": 11,
   "release_allowed": false,
   "routines": [
@@ -821,7 +821,9 @@
       "returns": "trigger",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/performance.rs",
+      "notes": "Explicit native repository write/authorization candidate; source trigger behavior across other writers, RLS and runtime integration pending."
     },
     {
       "schema": "aureka_quality",
@@ -830,7 +832,9 @@
       "returns": "trigger",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/performance.rs",
+      "notes": "Explicit native repository write/authorization candidate; source trigger behavior across other writers, RLS and runtime integration pending."
     },
     {
       "schema": "aureka_quality",
@@ -839,7 +843,9 @@
       "returns": "trigger",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/staff_assignment.rs",
+      "notes": "Explicit native repository write/authorization candidate; source trigger behavior across other writers, RLS and runtime integration pending."
     },
     {
       "schema": "aureka_quality",
@@ -1211,7 +1217,9 @@
       "returns": "boolean",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/staff_assignment.rs",
+      "notes": "Explicit native repository write/authorization candidate; source trigger behavior across other writers, RLS and runtime integration pending."
     },
     {
       "schema": "aureka_quality",
@@ -1220,7 +1228,9 @@
       "returns": "bigint",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/staff_assignment.rs",
+      "notes": "Explicit native repository write/authorization candidate; source trigger behavior across other writers, RLS and runtime integration pending."
     },
     {
       "schema": "aureka_quality",
@@ -1259,7 +1269,9 @@
       "returns": "trigger",
       "volatility": "v",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/performance.rs",
+      "notes": "Explicit native repository write/authorization candidate; source trigger behavior across other writers, RLS and runtime integration pending."
     },
     {
       "schema": "aureka_quality",
@@ -1268,7 +1280,9 @@
       "returns": "trigger",
       "volatility": "v",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/performance.rs",
+      "notes": "Explicit native repository write/authorization candidate; source trigger behavior across other writers, RLS and runtime integration pending."
     },
     {
       "schema": "aureka_quality",
@@ -1286,7 +1300,9 @@
       "returns": "trigger",
       "volatility": "v",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/staff_assignment.rs",
+      "notes": "Explicit native repository write/authorization candidate; source trigger behavior across other writers, RLS and runtime integration pending."
     },
     {
       "schema": "aureka_quality",
@@ -1295,7 +1311,9 @@
       "returns": "trigger",
       "volatility": "v",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/staff_assignment.rs",
+      "notes": "Explicit native repository write/authorization candidate; source trigger behavior across other writers, RLS and runtime integration pending."
     },
     {
       "schema": "aureka_quality",
@@ -1515,7 +1533,9 @@
       "returns": "boolean",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/performance.rs",
+      "notes": "Explicit native repository write/authorization candidate; source trigger behavior across other writers, RLS and runtime integration pending."
     },
     {
       "schema": "aureka_system",
