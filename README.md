@@ -5,7 +5,7 @@
 ## Source and scope
 
 - Source baseline: [2bf2b9c2332e](https://github.com/feriprasetio/AUREKA-Hospital-Quality-Intelligence/commit/2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311) (read only).
-- Published native Axum/Tokio/SQLx and Leptos CSR/WASM foundation, typed module/role/theme contracts, and independently tested route resolver.
+- Published native Axum/Tokio/SQLx and Leptos CSR/WASM foundation, typed module/role/theme contracts, independently tested route resolver, and safe pure Rust computation kernels.
 - The registry role matrix is **not** an authorization engine. Business endpoints, authentication, clinical formulas, UI parity, data migration and deployment remain incomplete.
 - The live source build differs from the pinned baseline; no automatic rebaseline.
 - No legacy application source, patient records, or credentials copied. JS in `audit/` is migration-only tooling.
@@ -19,6 +19,7 @@
 | WASM frontend | [apps/web/src/main.rs](apps/web/src/main.rs) |
 | Shared contracts | [crates/contracts/src/lib.rs](crates/contracts/src/lib.rs) |
 | Route resolver | [crates/contracts/src/navigation.rs](crates/contracts/src/navigation.rs) |
+| Computation kernels | [crates/engine](crates/engine) — ordered sum, SPM rollup, Realcost reconciliation, logbook evidence preview |
 | Migration checkpoint | [migration-state.json](migration-state.json) |
 
 ## Build and test (isolated development only)
@@ -38,6 +39,7 @@ Use only a dedicated synthetic PostgreSQL database for integration tests. Do not
 
 - [Native + WASM foundation and cargo-audit CI](https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48450184312). One allowed unmaintained-dependency advisory remains for review (RUSTSEC-2024-0436).
 - [Route differential CI](https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48450353408): 42,865 synthetic cases matched the pinned source implementation.
+- [Computation kernel differential CI](https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48452103894): 43 cases; 5,136 synthetic Realcost rows and 5,130 logbook rows. Native and WASM builds pass. Not full business workflow parity.
 - [Static dependency audit](https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48447479842): 1,270 source files inventoried.
 
 ## Remaining gates

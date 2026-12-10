@@ -430,7 +430,7 @@
   ],
   "engine": {
     "source": "crates/aureka-engine",
-    "status": "REUSE_CANDIDATE",
+    "status": "PARTIAL_TARGET_REUSE_VERIFIED",
     "evidence": {
       "native_default": "pass",
       "native_all_features": "pass",
@@ -439,7 +439,46 @@
       "run": 48447995190,
       "job": 148816600033
     },
-    "note": "Reuse still subject to Rust edition 2024 integration, safety review and broader clinical parity. No new runtime copied."
+    "note": "Reuse still subject to Rust edition 2024 integration, safety review and broader clinical parity. No new runtime copied.",
+    "target": "crates/engine",
+    "target_evidence": {
+      "source_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+      "code_commit": "63faf601b1825d388d7c5f296cd459c5176d5b05",
+      "ci_run": 48452103894,
+      "ci_job": 148830661253,
+      "scope": "Safe pure computation kernels; normalized numeric inputs, no authorization or persistence; not all indicator/clinical formulas.",
+      "differential": {
+        "ordered_sum_cases": 25,
+        "spm_cases": 6,
+        "realcost_batches": 6,
+        "realcost_synthetic_rows": 5136,
+        "logbook_batches": 6,
+        "logbook_synthetic_rows": 5130,
+        "total_cases": 43,
+        "result": "pass"
+      },
+      "unit_tests": 4,
+      "fmt": "pass",
+      "clippy": "pass",
+      "native_release": "pass",
+      "wasm_release": "pass",
+      "raw_pointer_abi_reused": false,
+      "target": "crates/engine",
+      "source_paths": [
+        "crates/aureka-engine/src/lib.rs",
+        "crates/aureka-engine/src/realcost.rs",
+        "crates/aureka-engine/src/logbook.rs",
+        "lib/aureka/wasm-observation-sum.ts",
+        "lib/aureka/realcost-engine.ts",
+        "lib/aureka/bulk-validation.ts"
+      ]
+    },
+    "remaining": [
+      "full indicator calculation and data ingestion",
+      "complete clinical pathways and patient analytics",
+      "full Realcost dashboard, import and storage",
+      "role/unit isolation and authorized write workflows"
+    ]
   },
   "special_cases": [
     {
