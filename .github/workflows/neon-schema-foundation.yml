@@ -33,6 +33,8 @@ jobs:
           psql -h 127.0.0.1 -U aureka_ci -d aureka_synthetic -v ON_ERROR_STOP=1 -f db/verification/identity_foundation_ci.sql
       - name: Verify Worker readiness SQL against isolated roles
         run: python3 audit/verify-worker-readiness.py
+      - name: Verify effective catalog structural observation (synthetic only)
+        run: python3 audit/verify-effective-catalog.py
       - name: Verify pinned inventory
         run: |
           python3 - <<'PY'

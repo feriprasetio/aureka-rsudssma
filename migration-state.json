@@ -1396,6 +1396,78 @@
     ],
     "release_allowed": false
   },
+  "effective_catalog_summary_p00": {
+    "phase": "P00",
+    "batch": "P00-effective-catalog-summary-09",
+    "status": "merged_verified_summary_and_synthetic_ci_not_full_parity",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "reviewed_target_sha": "a75abd82439072e55c2b2d7afb264a839f0c7227",
+    "changed_files": [
+      "audit/effective-catalog-summary.sql",
+      "audit/verify-effective-catalog.py",
+      ".github/workflows/neon-schema-foundation.yml",
+      "docs/EFFECTIVE_CATALOG_SUMMARY.md",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "prior_main_ci": {
+      "commit_sha": "a75abd82439072e55c2b2d7afb264a839f0c7227",
+      "passed_workflows": 19,
+      "worker_run": 48499024898
+    },
+    "tests": [
+      {
+        "name": "Read-only catalog query source PostgreSQL 17 and target PostgreSQL 18",
+        "result": "pass",
+        "scope": "10 object categories; aggregate counts only; no application rows or private DDL exported"
+      },
+      {
+        "name": "Deterministic replay and synthetic catalog mutation tests",
+        "result": "pending"
+      }
+    ],
+    "source_counts": {
+      "schema": 9,
+      "table": 140,
+      "column": 1687,
+      "constraint": 875,
+      "index": 621,
+      "policy": 238,
+      "routine": 360,
+      "trigger": 59,
+      "view": 9,
+      "sequence": 10,
+      "rls_tables": 140
+    },
+    "target_counts": {
+      "schema": 3,
+      "table": 6,
+      "column": 44,
+      "constraint": 55,
+      "index": 19,
+      "policy": 0,
+      "routine": 0,
+      "trigger": 0,
+      "view": 0,
+      "sequence": 1,
+      "rls_tables": 6
+    },
+    "limitations": [
+      "No cross-major fingerprint equivalence, object-by-object mapping, ACL or role closure, data or live clinical parity established.",
+      "Counts include legacy and platform-dependent application objects; no automatic replay or omission.",
+      "No production write, binding, deployment, gate promotion, or release."
+    ],
+    "next": "Run isolated synthetic catalog CI; reconcile individual active objects and authorize an equivalent protected runtime gate before production connection.",
+    "release_allowed": false,
+    "merge_commit_sha": "9ee90147f3f27b4551949dc2c0fb44ac5c1796f1",
+    "ci_evidence": {
+      "commit_sha": "2cd004d59c7f87857b10653b4701f8afa07e9c1d",
+      "workflows_passed": 21,
+      "neon_run_id": 48512562856,
+      "job_id": 149034271219,
+      "conclusion": "success"
+    }
+  },
   "rotation_metadata_p00": {
     "phase": "P00/P03",
     "status": "additive_rotation_timestamp_schema_candidate_ci_pending",
@@ -1431,6 +1503,12 @@
       "Actual credential change proof, transactional flag clearing, session invalidation, authorization and source lifecycle differential tests remain pending.",
       "No production migration applied; no grants, public routes or Hyperdrive changes."
     ],
-    "release_allowed": false
+    "release_allowed": false,
+    "prior_ci": {
+      "commit_sha": "2b52ecf95f6541df2b801bdcc90d5cd5413aa3e8",
+      "run_id": 48513418116,
+      "conclusion": "success",
+      "scope": "isolated password rotation metadata test at previous head"
+    }
   }
 }
