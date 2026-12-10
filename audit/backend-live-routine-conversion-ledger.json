@@ -3,8 +3,8 @@
   "scope": "Application schemas only; extension-owned routines excluded; live catalog distinct from pinned repository baseline. No application rows read.",
   "method": "Candidate links identified from this migration branch; not a verified parity assessment. Other existing Rust implementations may exist for unreconciled routines. Overloads are inventoried individually.",
   "total_routines": 359,
-  "identified_candidate_routine_links": 357,
-  "unreconciled_routine_entries": 2,
+  "identified_candidate_routine_links": 359,
+  "unreconciled_routine_entries": 0,
   "active_edge_functions": 11,
   "release_allowed": false,
   "routines": [
@@ -171,8 +171,9 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger",
-      "notes": "Intentionally unresolved: legacy destructive workflow modifies/deletes audit history and/or disables triggers and alters constraints. Replace with isolated branch-based recovery and retention policy; no production invocation or candidate claimed."
+      "conversion": "candidate_replaced_by_isolated_branch_workflow_unverified",
+      "notes": "Replacement design: offline Rust creates new branch from a Neon snapshot with finalize_restore=false. Source branch untouched; legacy row-archive restore not ported, verify manifest and separate cutover required. No production invocation.",
+      "target_path": "apps/api/src/bin/neon_recovery.rs"
     },
     {
       "schema": "aureka_private",
@@ -181,8 +182,9 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger",
-      "notes": "Intentionally unresolved: legacy destructive workflow modifies/deletes audit history and/or disables triggers and alters constraints. Replace with isolated branch-based recovery and retention policy; no production invocation or candidate claimed."
+      "conversion": "candidate_replaced_by_isolated_branch_workflow_unverified",
+      "notes": "Replacement design: offline Rust creates a new schema-only Neon branch. Original data and audit history remain unchanged; not an exact domain reset, seeding/cutover and parity pending. Explicit execute-isolated flag; no production invocation.",
+      "target_path": "apps/api/src/bin/neon_recovery.rs"
     },
     {
       "schema": "aureka_private",
@@ -3924,5 +3926,7 @@
       "source_digest": "03e21e837cb6a9f492b4f14e49d9e198529a5222ad0e3b81be452351f57c9d5c",
       "conversion": "not_reconciled_in_this_ledger"
     }
-  ]
+  ],
+  "replacement_workflow_candidates": 2,
+  "coverage_definition": "Every source routine has an identified candidate path or deliberate replacement. Coverage does not certify implementation parity, pure Rust, runtime integration or deployed migration."
 }
