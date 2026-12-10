@@ -49,19 +49,32 @@ mod tests {
     }
 }
 
-
 /// Source SQL: aureka_quality.spm_project_response(jsonb).
 /// Only the documented response fields are projected; non-objects map to SQL NULL.
 pub fn spm_project_response(value: &Value) -> Option<Value> {
     const KEYS: &[&str] = &[
-        "answer", "code", "code_only", "mapping_status", "source_code",
-        "review_required", "review_status", "source_value", "source_label",
-        "numerator", "denominator", "time", "start", "end", "minutes",
-        "value", "occurrence",
+        "answer",
+        "code",
+        "code_only",
+        "mapping_status",
+        "source_code",
+        "review_required",
+        "review_status",
+        "source_value",
+        "source_label",
+        "numerator",
+        "denominator",
+        "time",
+        "start",
+        "end",
+        "minutes",
+        "value",
+        "occurrence",
     ];
     let object = value.as_object()?;
     Some(Value::Object(
-        object.iter()
+        object
+            .iter()
             .filter(|(key, _)| KEYS.contains(&key.as_str()))
             .map(|(key, value)| (key.clone(), value.clone()))
             .collect(),
@@ -101,12 +114,17 @@ pub fn assert_active_workbook_indicator_response(
     let code = sql_json_text(response.get("response_code"));
     let source_code = sql_json_text(raw.get("source_code"));
     if raw.get("code") != response.get("response_code")
-        || code.as_deref().is_some_and(|c| !matches!(c, "1" | "2" | "3"))
+        || code
+            .as_deref()
+            .is_some_and(|c| !matches!(c, "1" | "2" | "3"))
     {
         return Err(InconsistentCode);
     }
     let review = sql_json_text(raw.get("review_required"));
-    if matches!(mapping.as_str(), "not_in_master" | "ambiguous_master" | "source_code_conflict") {
+    if matches!(
+        mapping.as_str(),
+        "not_in_master" | "ambiguous_master" | "source_code_conflict"
+    ) {
         if code.is_some()
             || status != "pending"
             || raw.get("numerator") != Some(&Value::Null)
@@ -145,7 +163,9 @@ pub fn assert_active_workbook_indicator_response(
                 && (status == "pending"
                     || (option.get("numerator").is_some_and(Value::is_boolean)
                         && sql_json_text(option.get("review_required"))
-                            .as_deref().unwrap_or("false") == "false"
+                            .as_deref()
+                            .unwrap_or("false")
+                            == "false"
                         && option.get("numerator") == raw.get("numerator")
                         && option.get("denominator") == raw.get("denominator")))
             {

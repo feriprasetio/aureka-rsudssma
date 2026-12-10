@@ -16,15 +16,22 @@ pub use import_batch::StageRow;
 
 #[derive(Debug)]
 pub enum RpcError {
-    Invalid, Forbidden, Conflict, Database,
+    Invalid,
+    Forbidden,
+    Conflict,
+    Database,
 }
 impl From<sqlx::Error> for RpcError {
-    fn from(_: sqlx::Error) -> Self { Self::Database }
+    fn from(_: sqlx::Error) -> Self {
+        Self::Database
+    }
 }
 type Result<T> = std::result::Result<T, RpcError>;
 
 #[derive(Clone)]
-pub struct QualityRepository { pool: PgPool }
+pub struct QualityRepository {
+    pool: PgPool,
+}
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SaveLogbook {
@@ -36,7 +43,9 @@ pub struct SaveLogbook {
     pub attributions: Vec<Value>,
 }
 #[derive(Serialize)]
-pub struct SavedRecord { pub record_id: Uuid }
+pub struct SavedRecord {
+    pub record_id: Uuid,
+}
 
 fn text<'a>(v: &'a Value, key: &str) -> Option<&'a str> {
     v.get(key).and_then(Value::as_str)
@@ -49,29 +58,39 @@ fn field(v: &Value, key: &str) -> Option<String> {
     }
 }
 fn integer(v: &Value, key: &str) -> Option<i64> {
-    let s = field(v,key)?;
-    if s.is_empty() || !s.bytes().all(|b| b.is_ascii_digit()) { return None; }
+    let s = field(v, key)?;
+    if s.is_empty() || !s.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
     s.parse().ok()
 }
-fn optional(v: &Value,key: &str) -> Option<String> {
-    field(v,key).filter(|s| !s.is_empty())
+fn optional(v: &Value, key: &str) -> Option<String> {
+    field(v, key).filter(|s| !s.is_empty())
 }
-fn object(v: &Value,key: &str) -> Result<String> {
+fn object(v: &Value, key: &str) -> Result<String> {
     match v.get(key) {
         None => Ok("{}".into()),
         Some(x) if x.is_object() => Ok(x.to_string()),
         _ => Err(RpcError::Invalid),
     }
 }
-fn id(v: &Value,key: &str) -> Result<Uuid> {
-    text(v,key).and_then(|s| Uuid::parse_str(s).ok()).filter(|u| !u.is_nil()).ok_or(RpcError::Invalid)
+fn id(v: &Value, key: &str) -> Result<Uuid> {
+    text(v, key)
+        .and_then(|s| Uuid::parse_str(s).ok())
+        .filter(|u| !u.is_nil())
+        .ok_or(RpcError::Invalid)
 }
 fn allowed_grain(grain: &str) -> bool {
-    matches!(grain,"patient_episode"|"provider_day"|"daily_metric"|"event"|"activity"|"aggregate")
+    matches!(
+        grain,
+        "patient_episode" | "provider_day" | "daily_metric" | "event" | "activity" | "aggregate"
+    )
 }
-fn date(v: &Value,key: &str) -> Result<Option<String>> {
-    let Some(s)=optional(v,key) else { return Ok(None); };
-    if s.len()!=10 || aureka_engine::encounter_trace::history_iso_day(&s).is_none() {
+fn date(v: &Value, key: &str) -> Result<Option<String>> {
+    let Some(s) = optional(v, key) else {
+        return Ok(None);
+    };
+    if s.len() != 10 || aureka_engine::encounter_trace::history_iso_day(&s).is_none() {
         return Err(RpcError::Invalid);
     }
     Ok(Some(s))
@@ -84,33 +103,74 @@ async fn lock_profile_year(tx: &mut Transaction<'_,Postgres>, year: i32) -> Resu
     Ok(())
 }
 
-async fn actor_role(tx: &mut Transaction<'_,Postgres>, actor: Uuid) -> Result<(String,Option<i64>)> {
-    if actor.is_nil() { return Err(RpcError::Forbidden); }
-    sqlx::query_as::<_,(String,Option<i64>)>(
+async fn actor_role(
+    tx: &mut Transaction<'_, Postgres>,
+    actor: Uuid,
+) -> Result<(String, Option<i64>)> {
+    if actor.is_nil() {
+        return Err(RpcError::Forbidden);
+    }
+    sqlx::query_as::<_, (String, Option<i64>)>(
         "SELECT r.code,p.primary_room_id FROM aureka_system.user_profiles p
          JOIN aureka_system.app_roles r ON r.id=p.role_id
          JOIN aureka_auth.auth_users u ON u.id=p.user_id
          WHERE p.user_id=$1::text::uuid AND p.is_active AND p.deactivated_at IS NULL
          AND NOT p.must_change_password AND r.is_active AND u.disabled_at IS NULL
-         FOR SHARE OF p,r,u")
-        .bind(actor.to_string()).fetch_optional(&mut **tx).await?.ok_or(RpcError::Forbidden)
+         FOR SHARE OF p,r,u",
+    )
+    .bind(actor.to_string())
+    .fetch_optional(&mut **tx)
+    .await?
+    .ok_or(RpcError::Forbidden)
 }
-async fn room_access(tx: &mut Transaction<'_,Postgres>, actor: Uuid, role: &str, primary: Option<i64>, room: i64) -> Result<()> {
-    if room<=0 { return Err(RpcError::Invalid); }
-    if matches!(role,"ADMIN"|"PMKP") || primary==Some(room) { return Ok(()); }
-    let assignment=sqlx::query_scalar::<_,String>(
+async fn room_access(
+    tx: &mut Transaction<'_, Postgres>,
+    actor: Uuid,
+    role: &str,
+    primary: Option<i64>,
+    room: i64,
+) -> Result<()> {
+    if room <= 0 {
+        return Err(RpcError::Invalid);
+    }
+    if matches!(role, "ADMIN" | "PMKP") || primary == Some(room) {
+        return Ok(());
+    }
+    let assignment = sqlx::query_scalar::<_, String>(
         "SELECT id::text FROM aureka_system.user_room_assignments
-         WHERE user_id=$1::text::uuid AND room_id=$2 AND is_active FOR SHARE")
-        .bind(actor.to_string()).bind(room).fetch_optional(&mut **tx).await?;
-    if assignment.is_some() { Ok(()) } else { Err(RpcError::Forbidden) }
+         WHERE user_id=$1::text::uuid AND room_id=$2 AND is_active FOR SHARE",
+    )
+    .bind(actor.to_string())
+    .bind(room)
+    .fetch_optional(&mut **tx)
+    .await?;
+    if assignment.is_some() {
+        Ok(())
+    } else {
+        Err(RpcError::Forbidden)
+    }
 }
-async fn record_lock(tx: &mut Transaction<'_,Postgres>, record: Uuid) -> Result<(i64,String,String)> {
-    sqlx::query_as::<_,(i64,String,String)>(
+async fn record_lock(
+    tx: &mut Transaction<'_, Postgres>,
+    record: Uuid,
+) -> Result<(i64, String, String)> {
+    sqlx::query_as::<_, (i64, String, String)>(
         "SELECT room_id,entered_by::text,status FROM aureka_quality.quality_records
-         WHERE id=$1::text::uuid FOR UPDATE")
-        .bind(record.to_string()).fetch_optional(&mut **tx).await?.ok_or(RpcError::Forbidden)
+         WHERE id=$1::text::uuid FOR UPDATE",
+    )
+    .bind(record.to_string())
+    .fetch_optional(&mut **tx)
+    .await?
+    .ok_or(RpcError::Forbidden)
 }
-async fn audit(tx: &mut Transaction<'_,Postgres>, actor: Uuid, record: Uuid, action: &str, before: Value, after: Value) -> Result<()> {
+async fn audit(
+    tx: &mut Transaction<'_, Postgres>,
+    actor: Uuid,
+    record: Uuid,
+    action: &str,
+    before: Value,
+    after: Value,
+) -> Result<()> {
     sqlx::query("INSERT INTO aureka_quality.audit_log(actor_id,action,table_name,record_id,before_json,after_json)
         VALUES($1::text::uuid,$2,'quality_records',$3::text::uuid,$4::text::jsonb,$5::text::jsonb)")
         .bind(actor.to_string()).bind(action).bind(record.to_string()).bind(before.to_string()).bind(after.to_string())
@@ -119,7 +179,9 @@ async fn audit(tx: &mut Transaction<'_,Postgres>, actor: Uuid, record: Uuid, act
 }
 
 impl QualityRepository {
-    pub fn new(pool: PgPool) -> Self { Self { pool } }
+    pub fn new(pool: PgPool) -> Self {
+        Self { pool }
+    }
 
     /// Source save_quality_logbook candidate. All record/response/attribution mutations
     /// and audit succeed or roll back together. Validated rows require explicit reopening.
@@ -232,36 +294,78 @@ impl QualityRepository {
         Ok(SavedRecord { record_id: record })
     }
 
-    pub async fn archive_quality_logbook(&self, verified_actor: Uuid, record: Uuid) -> Result<bool> {
-        let mut tx=self.pool.begin().await?;
-        let (role,primary)=actor_role(&mut tx,verified_actor).await?;
-        if !matches!(role.as_str(),"ADMIN"|"PMKP"|"PIC"|"MANAGEMENT"|"KABID"|"DIREKTUR"|"DEWAN_PENGAWAS") { return Err(RpcError::Forbidden); }
-        let (room,owner,status)=record_lock(&mut tx,record).await?;
-        room_access(&mut tx,verified_actor,&role,primary,room).await?;
-        if !matches!(status.as_str(),"draft"|"ready"|"reopened") || (role=="PIC" && owner!=verified_actor.to_string()) {
+    pub async fn archive_quality_logbook(
+        &self,
+        verified_actor: Uuid,
+        record: Uuid,
+    ) -> Result<bool> {
+        let mut tx = self.pool.begin().await?;
+        let (role, primary) = actor_role(&mut tx, verified_actor).await?;
+        if !matches!(
+            role.as_str(),
+            "ADMIN" | "PMKP" | "PIC" | "MANAGEMENT" | "KABID" | "DIREKTUR" | "DEWAN_PENGAWAS"
+        ) {
+            return Err(RpcError::Forbidden);
+        }
+        let (room, owner, status) = record_lock(&mut tx, record).await?;
+        room_access(&mut tx, verified_actor, &role, primary, room).await?;
+        if !matches!(status.as_str(), "draft" | "ready" | "reopened")
+            || (role == "PIC" && owner != verified_actor.to_string())
+        {
             return Err(RpcError::Forbidden);
         }
         sqlx::query("UPDATE aureka_quality.quality_records SET status='archived',archived_at=now(),updated_at=now() WHERE id=$1::text::uuid")
             .bind(record.to_string()).execute(&mut *tx).await?;
-        audit(&mut tx,verified_actor,record,"LOGBOOK_ARCHIVED",serde_json::json!({"status":status}),serde_json::json!({"status":"archived","room_id":room})).await?;
+        audit(
+            &mut tx,
+            verified_actor,
+            record,
+            "LOGBOOK_ARCHIVED",
+            serde_json::json!({"status":status}),
+            serde_json::json!({"status":"archived","room_id":room}),
+        )
+        .await?;
         tx.commit().await?;
         Ok(true)
     }
 
-    pub async fn validator_review_quality_record(&self, verified_actor: Uuid, record: Uuid, decision: &str, note: Option<&str>) -> Result<bool> {
-        if !matches!(decision,"validated"|"reopened") { return Err(RpcError::Invalid); }
-        let note=note.map(|s| s.trim_matches(' ')).filter(|s| !s.is_empty());
-        let mut tx=self.pool.begin().await?;
-        let (role,primary)=actor_role(&mut tx,verified_actor).await?;
-        if !matches!(role.as_str(),"VALIDATOR"|"ADMIN"|"PMKP") { return Err(RpcError::Forbidden); }
-        let (room,owner,status)=record_lock(&mut tx,record).await?;
-        room_access(&mut tx,verified_actor,&role,primary,room).await?;
-        if status=="archived" || (role=="VALIDATOR" && owner==verified_actor.to_string()) { return Err(RpcError::Forbidden); }
+    pub async fn validator_review_quality_record(
+        &self,
+        verified_actor: Uuid,
+        record: Uuid,
+        decision: &str,
+        note: Option<&str>,
+    ) -> Result<bool> {
+        if !matches!(decision, "validated" | "reopened") {
+            return Err(RpcError::Invalid);
+        }
+        let note = note.map(|s| s.trim_matches(' ')).filter(|s| !s.is_empty());
+        let mut tx = self.pool.begin().await?;
+        let (role, primary) = actor_role(&mut tx, verified_actor).await?;
+        if !matches!(role.as_str(), "VALIDATOR" | "ADMIN" | "PMKP") {
+            return Err(RpcError::Forbidden);
+        }
+        let (room, owner, status) = record_lock(&mut tx, record).await?;
+        room_access(&mut tx, verified_actor, &role, primary, room).await?;
+        if status == "archived" || (role == "VALIDATOR" && owner == verified_actor.to_string()) {
+            return Err(RpcError::Forbidden);
+        }
         sqlx::query("UPDATE aureka_quality.quality_records SET status=$2,review_required=($2<>'validated'),
             validated_by=$3::text::uuid,validated_at=now(),validation_note=$4,updated_at=now() WHERE id=$1::text::uuid")
             .bind(record.to_string()).bind(decision).bind(verified_actor.to_string()).bind(note).execute(&mut *tx).await?;
-        audit(&mut tx,verified_actor,record,if decision=="validated" {"UNIT_VALIDATED"} else {"UNIT_RETURNED_FOR_CORRECTION"},
-            serde_json::json!({"status":status}),serde_json::json!({"status":decision,"validation_note":note,"room_id":room})).await?;
+        audit(
+            &mut tx,
+            verified_actor,
+            record,
+            if decision == "validated" {
+                "UNIT_VALIDATED"
+            } else {
+                "UNIT_RETURNED_FOR_CORRECTION"
+            },
+            serde_json::json!({"status":status}),
+            serde_json::json!({"status":decision,"validation_note":note,"room_id":room}),
+        )
+        .await?;
         tx.commit().await?;
         Ok(true)
     }
@@ -322,7 +426,7 @@ impl QualityRepository {
             .bind(target).bind(optional(&p,"numerator_definition")).bind(optional(&p,"denominator_definition"))
             .bind(grain).bind(p["schema_json"].to_string()).bind(p["options_json"].to_string()).bind(version)
             .bind(&actor).fetch_one(&mut *tx).await?;
-        let id=Uuid::parse_str(&new_id).map_err(|_| RpcError::Database)?;
+        let id = Uuid::parse_str(&new_id).map_err(|_| RpcError::Database)?;
         sqlx::query("INSERT INTO aureka_quality.audit_log(actor_id,action,table_name,record_id,before_json,after_json)
             VALUES($1::text::uuid,'INDICATOR_VERSION_PUBLISHED','indicator_profiles',$2::text::uuid,$3::text::jsonb,$4::text::jsonb)")
             .bind(&actor).bind(&new_id)
@@ -349,36 +453,65 @@ pub struct CreateImportBatch {
 }
 
 impl QualityRepository {
-    pub async fn create_quality_import_batch(&self, verified_actor: Uuid, p: CreateImportBatch) -> Result<Value> {
-        let importer=p.importer_key.trim_matches(' ');
-        let file=p.file_name.trim_matches(' ');
-        if p.room_id<=0 || !(2000..=2100).contains(&p.profile_year)
-            || !(1..=80).contains(&importer.chars().count()) || !(1..=255).contains(&file.chars().count())
-            || p.file_sha256.len()!=64 || !p.file_sha256.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
-            || !matches!(p.import_mode.as_str(),"profiles_and_data"|"profiles_only"|"data_only")
-            || !matches!(p.data_mode.as_str(),"append"|"upsert") || !(0..=10000).contains(&p.expected_rows) {
+    pub async fn create_quality_import_batch(
+        &self,
+        verified_actor: Uuid,
+        p: CreateImportBatch,
+    ) -> Result<Value> {
+        let importer = p.importer_key.trim_matches(' ');
+        let file = p.file_name.trim_matches(' ');
+        if p.room_id <= 0
+            || !(2000..=2100).contains(&p.profile_year)
+            || !(1..=80).contains(&importer.chars().count())
+            || !(1..=255).contains(&file.chars().count())
+            || p.file_sha256.len() != 64
+            || !p
+                .file_sha256
+                .bytes()
+                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+            || !matches!(
+                p.import_mode.as_str(),
+                "profiles_and_data" | "profiles_only" | "data_only"
+            )
+            || !matches!(p.data_mode.as_str(), "append" | "upsert")
+            || !(0..=10000).contains(&p.expected_rows)
+        {
             return Err(RpcError::Invalid);
         }
-        let mut tx=self.pool.begin().await?;
-        let (role,primary)=actor_role(&mut tx,verified_actor).await?;
-        if !matches!(role.as_str(),"ADMIN"|"PMKP"|"PIC") { return Err(RpcError::Forbidden); }
-        room_access(&mut tx,verified_actor,&role,primary,p.room_id).await?;
-        if matches!(p.import_mode.as_str(),"profiles_and_data"|"profiles_only") {
-            if role!="ADMIN" { return Err(RpcError::Forbidden); }
-            if !(1..=500).contains(&p.profiles.len()) { return Err(RpcError::Invalid); }
-        } else if !p.profiles.is_empty() { return Err(RpcError::Invalid); }
-        if (p.import_mode=="profiles_only" && p.expected_rows!=0)
-            || (p.import_mode!="profiles_only" && p.expected_rows<1) { return Err(RpcError::Invalid); }
-        let actor=verified_actor.to_string();
-        let profile_count=p.profiles.len();
-        let payload=serde_json::to_string(&p.profiles).map_err(|_| RpcError::Invalid)?;
+        let mut tx = self.pool.begin().await?;
+        let (role, primary) = actor_role(&mut tx, verified_actor).await?;
+        if !matches!(role.as_str(), "ADMIN" | "PMKP" | "PIC") {
+            return Err(RpcError::Forbidden);
+        }
+        room_access(&mut tx, verified_actor, &role, primary, p.room_id).await?;
+        if matches!(
+            p.import_mode.as_str(),
+            "profiles_and_data" | "profiles_only"
+        ) {
+            if role != "ADMIN" {
+                return Err(RpcError::Forbidden);
+            }
+            if !(1..=500).contains(&p.profiles.len()) {
+                return Err(RpcError::Invalid);
+            }
+        } else if !p.profiles.is_empty() {
+            return Err(RpcError::Invalid);
+        }
+        if (p.import_mode == "profiles_only" && p.expected_rows != 0)
+            || (p.import_mode != "profiles_only" && p.expected_rows < 1)
+        {
+            return Err(RpcError::Invalid);
+        }
+        let actor = verified_actor.to_string();
+        let profile_count = p.profiles.len();
+        let payload = serde_json::to_string(&p.profiles).map_err(|_| RpcError::Invalid)?;
         let batch=sqlx::query_scalar::<_,String>("INSERT INTO aureka_quality.quality_import_batches
             (room_id,profile_year,importer_key,file_name,file_sha256,import_mode,data_mode,expected_rows,profile_payload,created_by)
             VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9::text::jsonb,$10::text::uuid) RETURNING id::text")
             .bind(p.room_id).bind(p.profile_year).bind(importer).bind(file).bind(&p.file_sha256)
             .bind(&p.import_mode).bind(&p.data_mode).bind(p.expected_rows).bind(payload).bind(&actor)
             .fetch_one(&mut *tx).await?;
-        let detail=serde_json::json!({"room_id":p.room_id,"profile_year":p.profile_year,"import_mode":p.import_mode,
+        let detail = serde_json::json!({"room_id":p.room_id,"profile_year":p.profile_year,"import_mode":p.import_mode,
             "data_mode":p.data_mode,"expected_rows":p.expected_rows,"profile_count":profile_count});
         sqlx::query("INSERT INTO aureka_quality.quality_import_batch_events(batch_id,event_type,actor_id,detail)
             VALUES($1::text::uuid,'created',$2::text::uuid,$3::text::jsonb)")
@@ -387,15 +520,27 @@ impl QualityRepository {
         Ok(serde_json::json!({"success":true,"batch_id":batch,"status":"staging"}))
     }
 
-    pub async fn cancel_quality_import_batch(&self, verified_actor: Uuid, batch: Uuid) -> Result<Value> {
-        let mut tx=self.pool.begin().await?;
-        let _=actor_role(&mut tx,verified_actor).await?;
-        let actor=verified_actor.to_string();
-        let batch=batch.to_string();
-        let status=sqlx::query_scalar::<_,String>("SELECT status FROM aureka_quality.quality_import_batches
-            WHERE id=$1::text::uuid AND created_by=$2::text::uuid FOR UPDATE")
-            .bind(&batch).bind(&actor).fetch_optional(&mut *tx).await?.ok_or(RpcError::Forbidden)?;
-        if !matches!(status.as_str(),"staging"|"validated") { return Err(RpcError::Forbidden); }
+    pub async fn cancel_quality_import_batch(
+        &self,
+        verified_actor: Uuid,
+        batch: Uuid,
+    ) -> Result<Value> {
+        let mut tx = self.pool.begin().await?;
+        let _ = actor_role(&mut tx, verified_actor).await?;
+        let actor = verified_actor.to_string();
+        let batch = batch.to_string();
+        let status = sqlx::query_scalar::<_, String>(
+            "SELECT status FROM aureka_quality.quality_import_batches
+            WHERE id=$1::text::uuid AND created_by=$2::text::uuid FOR UPDATE",
+        )
+        .bind(&batch)
+        .bind(&actor)
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or(RpcError::Forbidden)?;
+        if !matches!(status.as_str(), "staging" | "validated") {
+            return Err(RpcError::Forbidden);
+        }
         sqlx::query("UPDATE aureka_quality.quality_import_batches SET status='cancelled',updated_at=now() WHERE id=$1::text::uuid")
             .bind(&batch).execute(&mut *tx).await?;
         sqlx::query("INSERT INTO aureka_quality.quality_import_batch_events(batch_id,event_type,actor_id,detail)

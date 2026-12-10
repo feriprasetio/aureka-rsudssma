@@ -143,7 +143,6 @@ pub fn incident_trace(v: &Value, id: &str) -> bool {
     })
 }
 
-
 /// Candidate port of aureka_quality.history_iso_day(text).
 /// Accept only an ISO date followed by end of input, 'T', or an ASCII space.
 /// This extracts a calendar date; it does not parse a timestamp or infer a time zone.
@@ -152,7 +151,11 @@ pub fn history_iso_day(value: &str) -> Option<&str> {
     if bytes.len() < 10
         || (bytes.len() > 10 && !matches!(bytes[10], b'T' | b' '))
         || !bytes[..10].iter().enumerate().all(|(i, b)| {
-            if i == 4 || i == 7 { *b == b'-' } else { b.is_ascii_digit() }
+            if i == 4 || i == 7 {
+                *b == b'-'
+            } else {
+                b.is_ascii_digit()
+            }
         })
     {
         return None;
