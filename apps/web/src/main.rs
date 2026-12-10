@@ -10,6 +10,9 @@ mod risk_workspace;
 mod patient_aggregate;
 
 #[cfg(target_arch = "wasm32")]
+mod patient_patterns;
+
+#[cfg(target_arch = "wasm32")]
 mod public_preview;
 
 #[cfg(target_arch = "wasm32")]
@@ -242,6 +245,8 @@ mod preview {
                                     <p class="notice" role="status">
                                         "Rute dikenali. Alur kerja produksi untuk bagian ini belum tersedia."
                                     </p>
+                                    {(destination.module == Module::Patients && matches!(destination.section.as_str(), "directory" | "patterns" | "readmisi" | "visite" | "pemulangan" | "case-mix"))
+                                        .then(|| view! { <crate::patient_patterns::PatientPatterns section=destination.section.clone()/> })}
                                     {show_quality.then(|| view! { <QualityAggregate/> })}
                                     {(destination.module == Module::Patients && matches!(destination.section.as_str(), "icd" | "los"))
                                         .then(|| view! { <PatientAggregate/> })}

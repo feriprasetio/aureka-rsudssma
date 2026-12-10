@@ -60,6 +60,12 @@ pub fn preview_sections(module: Module) -> &'static [SectionLink] {
     const PATIENTS: &[SectionLink] = &[
         link("icd", "#/pasien/statistik/icd", "Distribusi ICD-10"),
         link("los", "#/pasien/statistik/los", "Lama rawat (LOS)"),
+        link("directory", "#/register-pasien", "Direktori pasien"),
+        link("patterns", "#/pasien/statistik/ringkasan", "Pola perawatan"),
+        link("readmisi", "#/pasien/statistik/readmisi", "Readmisi"),
+        link("visite", "#/pasien/statistik/visite", "Visite"),
+        link("pemulangan", "#/pasien/statistik/pemulangan", "Pemulangan"),
+        link("case-mix", "#/pasien/statistik/case-mix", "Case Mix"),
     ];
     const QUALITY: &[SectionLink] = &[
         link("quality-overview", "#/indikator-mutu", "Ringkasan mutu"),
