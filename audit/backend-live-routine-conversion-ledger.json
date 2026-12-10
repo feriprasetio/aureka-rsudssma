@@ -3,8 +3,8 @@
   "scope": "Application schemas only; extension-owned routines excluded; live catalog distinct from pinned repository baseline. No application rows read.",
   "method": "Candidate links identified from this migration branch; not a verified parity assessment. Other existing Rust implementations may exist for unreconciled routines. Overloads are inventoried individually.",
   "total_routines": 359,
-  "identified_candidate_routine_links": 277,
-  "unreconciled_routine_entries": 82,
+  "identified_candidate_routine_links": 313,
+  "unreconciled_routine_entries": 46,
   "active_edge_functions": 11,
   "release_allowed": false,
   "routines": [
@@ -160,7 +160,9 @@
       "returns": "text",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_hybrid_native_preparation_unverified",
+      "target_path": "db/neon/scoped_read_analytics_1_candidate.sql",
+      "notes": "Invoker-only helper uses native identity and active role/room assignment; no browser execution."
     },
     {
       "schema": "aureka_private",
@@ -196,7 +198,9 @@
       "returns": "trigger",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_hybrid_native_preparation_unverified",
+      "target_path": "db/neon/catalog_row_integrity_candidate.sql",
+      "notes": "Native database trigger candidate; enable only after data import, evidence retention, dependency/RLS and all-writer review. Not executed."
     },
     {
       "schema": "aureka_private",
@@ -295,7 +299,9 @@
       "returns": "boolean",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/workbook_mapping.rs",
+      "notes": "Native transactional candidate. Published definitions protected; use versioned publication for changes. Queue processor remains pending."
     },
     {
       "schema": "aureka_quality",
@@ -333,7 +339,9 @@
       "returns": "trigger",
       "volatility": "v",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_hybrid_native_preparation_unverified",
+      "target_path": "db/neon/catalog_row_integrity_candidate.sql",
+      "notes": "Native database trigger candidate; enable only after data import, evidence retention, dependency/RLS and all-writer review. Not executed."
     },
     {
       "schema": "aureka_quality",
@@ -425,7 +433,9 @@
       "returns": "uuid",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/workbook_mapping.rs",
+      "notes": "Native transactional candidate. Published definitions protected; use versioned publication for changes. Queue processor remains pending."
     },
     {
       "schema": "aureka_quality",
@@ -526,7 +536,9 @@
       "returns": "TABLE(record_id uuid, staff_id uuid)",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_hybrid_native_preparation_unverified",
+      "target_path": "apps/api/src/quality_repository/scoped_read_analytics.rs",
+      "notes": "Rust verified actor/permission/room context and static read dispatch, native invoker SQL in scoped_read_analytics_1..3_candidate.sql and reconciliation_read_dependencies_candidate.sql. No direct browser execution; source parity, RLS and runtime integration pending."
     },
     {
       "schema": "aureka_quality",
@@ -875,7 +887,9 @@
       "returns": "jsonb",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_hybrid_native_preparation_unverified",
+      "target_path": "apps/api/src/quality_repository/scoped_read_analytics.rs",
+      "notes": "Rust verified actor/permission/room context and static read dispatch, native invoker SQL in scoped_read_analytics_1..3_candidate.sql and reconciliation_read_dependencies_candidate.sql. No direct browser execution; source parity, RLS and runtime integration pending."
     },
     {
       "schema": "aureka_quality",
@@ -1009,7 +1023,9 @@
       "returns": "trigger",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_hybrid_native_preparation_unverified",
+      "target_path": "db/neon/catalog_row_integrity_candidate.sql",
+      "notes": "Native database trigger candidate; enable only after data import, evidence retention, dependency/RLS and all-writer review. Not executed."
     },
     {
       "schema": "aureka_quality",
@@ -1018,7 +1034,9 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/workbook_mapping.rs",
+      "notes": "Native transactional candidate. Published definitions protected; use versioned publication for changes. Queue processor remains pending."
     },
     {
       "schema": "aureka_quality",
@@ -1027,7 +1045,9 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_hybrid_native_preparation_unverified",
+      "target_path": "apps/api/src/quality_repository/scoped_read_analytics.rs",
+      "notes": "Rust verified actor/permission/room context and static read dispatch, native invoker SQL in scoped_read_analytics_1..3_candidate.sql and reconciliation_read_dependencies_candidate.sql. No direct browser execution; source parity, RLS and runtime integration pending."
     },
     {
       "schema": "aureka_quality",
@@ -1036,7 +1056,9 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/workbook_mapping.rs",
+      "notes": "Native transactional candidate. Published definitions protected; use versioned publication for changes. Queue processor remains pending."
     },
     {
       "schema": "aureka_quality",
@@ -1045,7 +1067,9 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/workbook_mapping.rs",
+      "notes": "Native transactional candidate. Published definitions protected; use versioned publication for changes. Queue processor remains pending."
     },
     {
       "schema": "aureka_quality",
@@ -1054,7 +1078,9 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_hybrid_native_preparation_unverified",
+      "target_path": "apps/api/src/quality_repository/scoped_read_analytics.rs",
+      "notes": "Rust verified actor/permission/room context and static read dispatch, native invoker SQL in scoped_read_analytics_1..3_candidate.sql and reconciliation_read_dependencies_candidate.sql. No direct browser execution; source parity, RLS and runtime integration pending."
     },
     {
       "schema": "aureka_quality",
@@ -1063,7 +1089,9 @@
       "returns": "jsonb",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_hybrid_native_preparation_unverified",
+      "target_path": "apps/api/src/quality_repository/scoped_read_analytics.rs",
+      "notes": "Rust verified actor/permission/room context and static read dispatch, native invoker SQL in scoped_read_analytics_1..3_candidate.sql and reconciliation_read_dependencies_candidate.sql. No direct browser execution; source parity, RLS and runtime integration pending."
     },
     {
       "schema": "aureka_quality",
@@ -1112,7 +1140,9 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_hybrid_native_preparation_unverified",
+      "target_path": "apps/api/src/quality_repository/scoped_read_analytics.rs",
+      "notes": "Rust verified actor/permission/room context and static read dispatch, native invoker SQL in scoped_read_analytics_1..3_candidate.sql and reconciliation_read_dependencies_candidate.sql. No direct browser execution; source parity, RLS and runtime integration pending."
     },
     {
       "schema": "aureka_quality",
@@ -1121,7 +1151,9 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_hybrid_native_preparation_unverified",
+      "target_path": "apps/api/src/quality_repository/scoped_read_analytics.rs",
+      "notes": "Rust verified actor/permission/room context and static read dispatch, native invoker SQL in scoped_read_analytics_1..3_candidate.sql and reconciliation_read_dependencies_candidate.sql. No direct browser execution; source parity, RLS and runtime integration pending."
     },
     {
       "schema": "aureka_quality",
@@ -1330,7 +1362,9 @@
       "returns": "trigger",
       "volatility": "v",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_hybrid_native_preparation_unverified",
+      "target_path": "db/neon/catalog_row_integrity_candidate.sql",
+      "notes": "Native database trigger candidate; enable only after data import, evidence retention, dependency/RLS and all-writer review. Not executed."
     },
     {
       "schema": "aureka_quality",
@@ -1372,7 +1406,9 @@
       "returns": "trigger",
       "volatility": "v",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_hybrid_native_preparation_unverified",
+      "target_path": "db/neon/catalog_row_integrity_candidate.sql",
+      "notes": "Native database trigger candidate; enable only after data import, evidence retention, dependency/RLS and all-writer review. Not executed."
     },
     {
       "schema": "aureka_quality",
@@ -1403,7 +1439,9 @@
       "returns": "jsonb",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_hybrid_native_preparation_unverified",
+      "target_path": "apps/api/src/quality_repository/scoped_read_analytics.rs",
+      "notes": "Rust verified actor/permission/room context and static read dispatch, native invoker SQL in scoped_read_analytics_1..3_candidate.sql and reconciliation_read_dependencies_candidate.sql. No direct browser execution; source parity, RLS and runtime integration pending."
     },
     {
       "schema": "aureka_quality",
@@ -1999,7 +2037,9 @@
       "returns": "trigger",
       "volatility": "v",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_hybrid_native_preparation_unverified",
+      "target_path": "db/neon/catalog_row_integrity_candidate.sql",
+      "notes": "Native database trigger candidate; enable only after data import, evidence retention, dependency/RLS and all-writer review. Not executed."
     },
     {
       "schema": "public",
@@ -2183,7 +2223,9 @@
       "returns": "jsonb",
       "volatility": "s",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_hybrid_native_preparation_unverified",
+      "target_path": "apps/api/src/quality_repository/scoped_read_analytics.rs",
+      "notes": "Rust verified actor/permission/room context and static read dispatch, native invoker SQL in scoped_read_analytics_1..3_candidate.sql and reconciliation_read_dependencies_candidate.sql. No direct browser execution; source parity, RLS and runtime integration pending."
     },
     {
       "schema": "public",
@@ -2236,7 +2278,9 @@
       "returns": "jsonb",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_hybrid_native_preparation_unverified",
+      "target_path": "apps/api/src/quality_repository/scoped_read_analytics.rs",
+      "notes": "Rust verified actor/permission/room context and static read dispatch, native invoker SQL in scoped_read_analytics_1..3_candidate.sql and reconciliation_read_dependencies_candidate.sql. No direct browser execution; source parity, RLS and runtime integration pending."
     },
     {
       "schema": "public",
@@ -2318,7 +2362,9 @@
       "returns": "jsonb",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_hybrid_native_preparation_unverified",
+      "target_path": "apps/api/src/quality_repository/scoped_read_analytics.rs",
+      "notes": "Rust verified actor/permission/room context and static read dispatch, native invoker SQL in scoped_read_analytics_1..3_candidate.sql and reconciliation_read_dependencies_candidate.sql. No direct browser execution; source parity, RLS and runtime integration pending."
     },
     {
       "schema": "public",
@@ -2565,7 +2611,9 @@
       "returns": "jsonb",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_hybrid_native_preparation_unverified",
+      "target_path": "apps/api/src/quality_repository/scoped_read_analytics.rs",
+      "notes": "Rust verified actor/permission/room context and static read dispatch, native invoker SQL in scoped_read_analytics_1..3_candidate.sql and reconciliation_read_dependencies_candidate.sql. No direct browser execution; source parity, RLS and runtime integration pending."
     },
     {
       "schema": "public",
@@ -2595,7 +2643,9 @@
       "returns": "jsonb",
       "volatility": "s",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_hybrid_native_preparation_unverified",
+      "target_path": "apps/api/src/quality_repository/scoped_read_analytics.rs",
+      "notes": "Rust verified actor/permission/room context and static read dispatch, native invoker SQL in scoped_read_analytics_1..3_candidate.sql and reconciliation_read_dependencies_candidate.sql. No direct browser execution; source parity, RLS and runtime integration pending."
     },
     {
       "schema": "public",
@@ -2817,7 +2867,9 @@
       "returns": "jsonb",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_hybrid_native_preparation_unverified",
+      "target_path": "apps/api/src/quality_repository/scoped_read_analytics.rs",
+      "notes": "Rust verified actor/permission/room context and static read dispatch, native invoker SQL in scoped_read_analytics_1..3_candidate.sql and reconciliation_read_dependencies_candidate.sql. No direct browser execution; source parity, RLS and runtime integration pending."
     },
     {
       "schema": "public",
@@ -3000,7 +3052,9 @@
       "returns": "jsonb",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_hybrid_native_preparation_unverified",
+      "target_path": "apps/api/src/quality_repository/scoped_read_analytics.rs",
+      "notes": "Rust verified actor/permission/room context and static read dispatch, native invoker SQL in scoped_read_analytics_1..3_candidate.sql and reconciliation_read_dependencies_candidate.sql. No direct browser execution; source parity, RLS and runtime integration pending."
     },
     {
       "schema": "public",
@@ -3018,7 +3072,9 @@
       "returns": "TABLE(user_id uuid, display_name text, email text, room_id bigint, room_name text, role_code text)",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_hybrid_native_preparation_unverified",
+      "target_path": "apps/api/src/quality_repository/scoped_read_analytics.rs",
+      "notes": "Rust verified actor/permission/room context and static read dispatch, native invoker SQL in scoped_read_analytics_1..3_candidate.sql and reconciliation_read_dependencies_candidate.sql. No direct browser execution; source parity, RLS and runtime integration pending."
     },
     {
       "schema": "public",
@@ -3240,7 +3296,9 @@
       "returns": "jsonb",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_hybrid_native_preparation_unverified",
+      "target_path": "apps/api/src/quality_repository/scoped_read_analytics.rs",
+      "notes": "Rust verified actor/permission/room context and static read dispatch, native invoker SQL in scoped_read_analytics_1..3_candidate.sql and reconciliation_read_dependencies_candidate.sql. No direct browser execution; source parity, RLS and runtime integration pending."
     },
     {
       "schema": "public",
@@ -3312,7 +3370,9 @@
       "returns": "TABLE(asset_id uuid, quarantined boolean, owner_ready boolean, replacement_exists boolean)",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_hybrid_native_preparation_unverified",
+      "target_path": "apps/api/src/quality_repository/scoped_read_analytics.rs",
+      "notes": "Rust verified actor/permission/room context and static read dispatch, native invoker SQL in scoped_read_analytics_1..3_candidate.sql and reconciliation_read_dependencies_candidate.sql. No direct browser execution; source parity, RLS and runtime integration pending."
     },
     {
       "schema": "public",
@@ -3392,7 +3452,9 @@
       "returns": "jsonb",
       "volatility": "s",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_hybrid_native_preparation_unverified",
+      "target_path": "apps/api/src/quality_repository/scoped_read_analytics.rs",
+      "notes": "Rust verified actor/permission/room context and static read dispatch, native invoker SQL in scoped_read_analytics_1..3_candidate.sql and reconciliation_read_dependencies_candidate.sql. No direct browser execution; source parity, RLS and runtime integration pending."
     },
     {
       "schema": "public",
@@ -3401,7 +3463,9 @@
       "returns": "jsonb",
       "volatility": "s",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_hybrid_native_preparation_unverified",
+      "target_path": "apps/api/src/quality_repository/scoped_read_analytics.rs",
+      "notes": "Rust verified actor/permission/room context and static read dispatch, native invoker SQL in scoped_read_analytics_1..3_candidate.sql and reconciliation_read_dependencies_candidate.sql. No direct browser execution; source parity, RLS and runtime integration pending."
     },
     {
       "schema": "public",
@@ -3491,7 +3555,9 @@
       "returns": "jsonb",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/unit_transfers.rs",
+      "notes": "Native Rust proposal/review transaction and scoped reads, with transfer_query_dependencies_candidate.sql. Live link visibility and writer lock ordering unverified."
     },
     {
       "schema": "public",
@@ -3500,7 +3566,9 @@
       "returns": "uuid",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/unit_transfers.rs",
+      "notes": "Native Rust proposal/review transaction and scoped reads, with transfer_query_dependencies_candidate.sql. Live link visibility and writer lock ordering unverified."
     },
     {
       "schema": "public",
@@ -3509,7 +3577,9 @@
       "returns": "uuid",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/unit_transfers.rs",
+      "notes": "Native Rust proposal/review transaction and scoped reads, with transfer_query_dependencies_candidate.sql. Live link visibility and writer lock ordering unverified."
     },
     {
       "schema": "public",
@@ -3518,7 +3588,9 @@
       "returns": "jsonb",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/unit_transfers.rs",
+      "notes": "Native Rust proposal/review transaction and scoped reads, with transfer_query_dependencies_candidate.sql. Live link visibility and writer lock ordering unverified."
     },
     {
       "schema": "public",
