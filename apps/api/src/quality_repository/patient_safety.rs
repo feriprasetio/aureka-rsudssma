@@ -277,3 +277,85 @@ impl QualityRepository {
         Ok(result)
     }
 }
+
+impl QualityRepository {
+    /// Direct-table incident write replacement. Patient identity linking is a
+    /// separate restricted workflow; this method cannot modify patient_index_id.
+    pub async fn save_safety_incident(&self,actor:Uuid,p:Value)->Result<Uuid>{
+        let id=uuid_opt(&p,"id")?;
+        let room=integer(&p,"room_id").filter(|r|*r>0).ok_or(RpcError::Invalid)?;
+        let day=date(&p,"incident_date")?;
+        let kind=required(&p,"incident_type",1)?;
+        let summary=required(&p,"summary",1)?;
+        let status=text(&p,"status").unwrap_or("draft");
+        if !matches!(status,"draft"|"submitted"|"under_review"|"investigation"|"closed"){return Err(RpcError::Invalid);}
+        let form=object(&p,"form_data")?;
+        if form.len()>65536{return Err(RpcError::Invalid);}
+        let time=optional(&p,"incident_time");
+        let mut tx=self.pool.begin().await?;
+        let c=me(&mut tx,actor).await?;
+        room_access(&mut tx,actor,&c.role,c.primary,room).await?;
+        let unit=sqlx::query_scalar::<_,String>("SELECT name FROM public.master_rooms WHERE id=$1 AND is_active FOR SHARE")
+            .bind(room).fetch_optional(&mut *tx).await?.ok_or(RpcError::Conflict)?;
+        let key=if let Some(id)=id{
+            let (creator,old_status,old_room)=sqlx::query_as::<_,(String,String,Option<i64>)>(
+                "SELECT created_by::text,status,room_id FROM aureka_patient_safety.incidents WHERE id=$1::text::uuid FOR UPDATE")
+                .bind(id.to_string()).fetch_optional(&mut *tx).await?.ok_or(RpcError::Forbidden)?;
+            scoped(&mut tx,actor,&c,old_room).await?;
+            if !can_manage(&c)&&(creator!=actor.to_string()||old_status!="draft"||!matches!(status,"draft"|"submitted")
+                ||old_room!=Some(room)){return Err(RpcError::Forbidden);}
+            if old_status=="closed"&&status=="draft"{return Err(RpcError::Conflict);}
+            let n=sqlx::query("UPDATE aureka_patient_safety.incidents SET room_id=$2,unit_name=$3,
+                incident_date=$4::text::date,incident_time=$5::text::time,incident_type=$6,summary=$7,status=$8,form_data=$9::text::jsonb,
+                submitted_at=CASE WHEN $8='submitted' THEN coalesce(submitted_at,now()) ELSE submitted_at END WHERE id=$1::text::uuid")
+                .bind(id.to_string()).bind(room).bind(unit).bind(day).bind(time).bind(kind).bind(summary).bind(status).bind(form)
+                .execute(&mut *tx).await?.rows_affected();
+            if n!=1{return Err(RpcError::Conflict);}
+            id
+        }else{
+            if !matches!(status,"draft"|"submitted"){return Err(RpcError::Invalid);}
+            let key=sqlx::query_scalar::<_,String>("INSERT INTO aureka_patient_safety.incidents
+                (room_id,unit_name,incident_date,incident_time,incident_type,summary,status,form_data,created_by,submitted_at)
+                VALUES($1,$2,$3::text::date,$4::text::time,$5,$6,$7,$8::text::jsonb,$9::text::uuid,
+                CASE WHEN $7='submitted' THEN now() ELSE NULL END) RETURNING id::text")
+                .bind(room).bind(unit).bind(day).bind(time).bind(kind).bind(summary).bind(status).bind(form).bind(actor.to_string())
+                .fetch_one(&mut *tx).await?;
+            Uuid::parse_str(&key).map_err(|_|RpcError::Database)?
+        };
+        touch_and_audit(&mut tx,actor,"incident",key,if id.is_some(){"UPDATE"}else{"INSERT"}).await?;
+        tx.commit().await?;
+        Ok(key)
+    }
+    /// Direct-table investigation write replacement. A report must already have
+    /// been submitted, and one investigation per incident is enforced by the DB.
+    pub async fn save_safety_investigation(&self,actor:Uuid,p:Value)->Result<Uuid>{
+        let id=uuid_opt(&p,"id")?;
+        let incident=uuid_opt(&p,"incident_id")?.ok_or(RpcError::Invalid)?;
+        let status=text(&p,"status").unwrap_or("draft");
+        if !matches!(status,"draft"|"active"|"action_planned"|"closed"){return Err(RpcError::Invalid);}
+        let form=object(&p,"form_data")?;
+        if form.len()>65536{return Err(RpcError::Invalid);}
+        let mut tx=self.pool.begin().await?;
+        let c=me(&mut tx,actor).await?;
+        if !can_manage(&c){return Err(RpcError::Forbidden);}
+        require_permission(&mut tx,&c,"incident.read.investigation_detail").await?;
+        incident_scope(&mut tx,actor,&c,incident).await?;
+        let key=if let Some(id)=id{
+            let n=sqlx::query("UPDATE aureka_patient_safety.investigations SET status=$3,form_data=$4::text::jsonb,
+                completed_at=CASE WHEN $3='closed' THEN coalesce(completed_at,now()) ELSE NULL END
+                WHERE id=$1::text::uuid AND incident_id=$2::text::uuid")
+                .bind(id.to_string()).bind(incident.to_string()).bind(status).bind(form).execute(&mut *tx).await?.rows_affected();
+            if n!=1{return Err(RpcError::Conflict);}
+            id
+        }else{
+            if !matches!(status,"draft"|"active"){return Err(RpcError::Invalid);}
+            let key=sqlx::query_scalar::<_,String>("INSERT INTO aureka_patient_safety.investigations
+                (incident_id,status,form_data,created_by) VALUES($1::text::uuid,$2,$3::text::jsonb,$4::text::uuid) RETURNING id::text")
+                .bind(incident.to_string()).bind(status).bind(form).bind(actor.to_string()).fetch_one(&mut *tx).await?;
+            Uuid::parse_str(&key).map_err(|_|RpcError::Database)?
+        };
+        touch_and_audit(&mut tx,actor,"investigation",key,if id.is_some(){"UPDATE"}else{"INSERT"}).await?;
+        tx.commit().await?;
+        Ok(key)
+    }
+}
