@@ -1,0 +1,35 @@
+name: Worker synthetic access tokens (no deploy)
+on:
+  pull_request:
+    paths:
+      - 'crates/aureka-worker/src/access_token.rs'
+      - 'crates/aureka-worker/src/identity*'
+      - 'crates/aureka-worker/Cargo.*'
+      - '.github/workflows/worker-token-verification.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: crates/aureka-worker
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: rustup target add wasm32-unknown-unknown
+      - run: cargo fmt --all --check
+      - run: cargo test --locked
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo check --locked --target wasm32-unknown-unknown
+      - run: cargo clippy --locked --target wasm32-unknown-unknown -- -D warnings
+      - name: Verify lock and WASM dependency graph
+        run: |
+          echo '38835f7fc0001d1e7011215901fa8ad3da2da158eaa14d616e62ade59a0f1eed  Cargo.lock' | sha256sum --check
+          cargo tree --locked --target wasm32-unknown-unknown --prefix none > "$RUNNER_TEMP/token-worker-deps.txt"
+          if grep -E '^(ring|openssl|openssl-sys|native-tls|aws-lc-sys|aws-lc-rs) v' "$RUNNER_TEMP/token-worker-deps.txt"; then
+            exit 1
+          fi
