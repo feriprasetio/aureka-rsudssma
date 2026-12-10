@@ -68,3 +68,7 @@ Quality workspace batch: [3,822 synthetic source differential cases passed](http
 Quality workspace batch merged after [full native/WASM/browser CI](https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48472098320). New import and clinical contracts batch pending CI: [scope](docs/BATCH_IMPORT_CLINICAL_CONTRACTS.md).
 
 Import and clinical contracts: [1,407 synthetic cases, full workspace CI passed](https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48473524957). Structured forms and tabular batch: [scope](docs/BATCH_WORKSPACE_FORMS.md), pending CI.
+
+Structured workspace and tabular batch merged after [full CI and browser checks](https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48474605934); 965 source differential cases passed. Governance/workforce batch pending verification: [scope](docs/BATCH_GOVERNANCE_WORKFORCE.md).
+
+Governance/workforce [3,308 source differential cases passed](https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48475343890); full workspace CI pending.

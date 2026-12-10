@@ -5,9 +5,12 @@
 
 pub mod clinical_contracts;
 pub mod clinical_pathway;
+pub mod encounter_trace;
+pub mod governance;
 pub mod incident_grading;
 pub mod indicator;
 pub mod logbook;
+pub mod oppe_score;
 pub mod patient_analytics;
 pub mod preview;
 pub mod profile_versions;
@@ -19,6 +22,7 @@ pub mod source_snapshot;
 pub mod spm;
 pub mod tabular;
 pub mod workbook;
+pub mod workforce_contracts;
 
 pub const SPM_MONTH_VALUES: usize = 12 * 6;
 

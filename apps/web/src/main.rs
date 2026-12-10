@@ -10,6 +10,9 @@ mod quality_preview;
 mod workspace_forms;
 
 #[cfg(target_arch = "wasm32")]
+mod governance_preview;
+
+#[cfg(target_arch = "wasm32")]
 mod preview {
     use aureka_contracts::Module;
     use aureka_engine::preview::{CALCULATORS, Failure, evaluate_text, example};
@@ -58,6 +61,8 @@ mod preview {
                             <a class="active-link" href="#incident-form">"Grading insiden (simulasi)"</a>
                             <a class="active-link" href="#spm-form">"SPM (simulasi)"</a>
                             <a class="active-link" href="#import-form">"Import Excel (simulasi)"</a>
+                            <a class="active-link" href="#governance-preview">"Tata kelola (simulasi)"</a>
+                            <a class="active-link" href="#oppe-preview">"OPPE (simulasi)"</a>
                             <a class="active-link" href="#public-preview">"Portal publik (simulasi)"</a>
                             {Module::ALL.into_iter().map(|module| view! {
                                 <div class="module-row"><span>{module.label()}</span><small>"Belum tersedia"</small></div>
@@ -137,6 +142,8 @@ mod preview {
                         <crate::workspace_forms::IncidentForm/>
                         <crate::workspace_forms::SpmForm/>
                         <crate::workspace_forms::ImportForm/>
+                        <crate::governance_preview::GovernancePreview/>
+                        <crate::governance_preview::OppePreview/>
                         <crate::public_preview::PublicPreview/>
                         <footer>"AUREKA · Pengembangan migrasi Rust · Belum siap produksi"</footer>
                     </main>
