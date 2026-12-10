@@ -185,3 +185,73 @@ impl QualityRepository {
         Ok(result)
     }
 }
+
+impl QualityRepository {
+    pub async fn canonical_encounter_coverage(&self,actor:Uuid,year:i32,room:Option<i64>)->Result<Value>{
+        if !(2000..=2100).contains(&year){return Err(RpcError::Invalid);}
+        let mut tx=self.pool.begin().await?;
+        let c=me(&mut tx,actor).await?;
+        require(&mut tx,&c,"quality.read.aggregate").await?;
+        require(&mut tx,&c,"patient.read.clinical_detail").await?;
+        let rooms=scoped_rooms(&mut tx,actor,&c,room).await?;
+        let raw=sqlx::query_scalar::<_,String>("WITH src AS MATERIALIZED(
+            SELECT id,room_id,status,episode_state,patient_index_id,admission_day,discharge_day
+            FROM aureka_quality.historical_record_candidates WHERE profile_year=$1 AND room_id=ANY($2::bigint[])
+        ), linked AS MATERIALIZED(
+            SELECT s.id,l.status link_status,e.id encounter_id,e.patient_id,
+            coalesce(s.status='validated' AND s.episode_state IN ('source_unique','repeated_key')
+            AND s.patient_index_id=e.patient_id AND s.admission_day=e.admission_day AND s.discharge_day=e.discharge_day,false) live
+            FROM src s JOIN aureka_quality.canonical_encounter_links l ON l.record_id=s.id AND l.status IN ('pending','approved')
+            JOIN aureka_quality.canonical_encounters e ON e.id=l.encounter_id
+        ), approved AS MATERIALIZED(SELECT id,encounter_id,patient_id FROM linked WHERE live AND link_status='approved')
+        SELECT jsonb_build_object('year',$1::integer,'room_id',$3::bigint,'basis','source_records_and_approved_links_v1',
+            'records',(SELECT count(*) FROM src),
+            'ready_technical',(SELECT count(*) FROM src WHERE status='ready' AND episode_state IN ('source_unique','repeated_key')),
+            'validated_technical',(SELECT count(*) FROM src WHERE status='validated' AND episode_state IN ('source_unique','repeated_key')),
+            'pending_live',(SELECT count(*) FROM linked WHERE live AND link_status='pending'),
+            'approved_records',(SELECT count(*) FROM approved),'canonical_encounters',(SELECT count(DISTINCT encounter_id) FROM approved),
+            'stale_links',(SELECT count(*) FROM linked WHERE NOT live),
+            'pathway_links',(SELECT count(*) FROM aureka_quality.clinical_pathway_audits a JOIN approved l ON l.id=a.source_quality_record_id
+                WHERE a.patient_index_id=l.patient_id AND a.status<>'archived' AND a.room_id=ANY($2::bigint[])),
+            'clinical_review_links',(SELECT count(*) FROM aureka_quality.clinical_death_audits a JOIN approved l ON l.id=a.source_record_id
+                WHERE a.patient_index_id=l.patient_id AND a.status<>'archived' AND a.room_id=ANY($2::bigint[])),
+            'consultation_links',(SELECT count(*) FROM aureka_quality.igd_consultation_audits a JOIN approved l ON l.id=a.linked_quality_record_id
+                WHERE 6::bigint=ANY($2::bigint[])))::text")
+            .bind(year).bind(rooms).bind(room).fetch_one(&mut *tx).await?;
+        let result=serde_json::from_str(&raw).map_err(|_|RpcError::Database)?;
+        tx.commit().await?;
+        Ok(result)
+    }
+    pub async fn approved_encounter_journey(&self,actor:Uuid,record:Uuid,room:Option<i64>)->Result<Value>{
+        let mut tx=self.pool.begin().await?;
+        let c=me(&mut tx,actor).await?;
+        clinical_access(&mut tx,&c).await?;
+        let rooms=scoped_rooms(&mut tx,actor,&c,room).await?;
+        let raw=sqlx::query_scalar::<_,String>("WITH anchor AS MATERIALIZED(
+            SELECT * FROM aureka_quality.approved_canonical_encounter_links WHERE record_id=$1::text::uuid AND room_id=ANY($2::bigint[])
+        ), links AS MATERIALIZED(
+            SELECT l.record_id,l.room_id FROM aureka_quality.approved_canonical_encounter_links l
+            JOIN anchor a ON a.encounter_id=l.encounter_id AND a.patient_id=l.patient_id WHERE l.room_id=ANY($2::bigint[])
+        ), events AS MATERIALIZED(
+            SELECT 'logbook'::text kind,r.id,r.id source_id,r.room_id,r.record_date::text event_date,'Tanggal record'::text date_basis,r.status
+            FROM links l JOIN aureka_quality.quality_records r ON r.id=l.record_id
+            UNION ALL SELECT 'pathway',a.id,l.record_id,a.room_id,a.admission_date::text,'Tanggal masuk pada audit',a.status
+            FROM links l JOIN aureka_quality.clinical_pathway_audits a ON a.source_quality_record_id=l.record_id
+            JOIN anchor x ON x.patient_id=a.patient_index_id WHERE a.status<>'archived' AND a.room_id=ANY($2::bigint[])
+            UNION ALL SELECT 'clinical_review',a.id,l.record_id,a.room_id,(a.created_at AT TIME ZONE 'Asia/Pontianak')::date::text,
+            'Tanggal pembuatan telaah',a.status FROM links l JOIN aureka_quality.clinical_death_audits a ON a.source_record_id=l.record_id
+            JOIN anchor x ON x.patient_id=a.patient_index_id WHERE a.status<>'archived' AND a.room_id=ANY($2::bigint[])
+            UNION ALL SELECT 'consultation',a.id,l.record_id,6::bigint,a.consultation_at::date::text,'Tanggal konsultasi tercatat',a.match_status
+            FROM links l JOIN aureka_quality.igd_consultation_audits a ON a.linked_quality_record_id=l.record_id WHERE 6::bigint=ANY($2::bigint[])
+        ), page AS (
+            SELECT e.*,m.name unit FROM events e LEFT JOIN public.master_rooms m ON m.id=e.room_id
+            ORDER BY event_date NULLS LAST,kind,id LIMIT 200
+        ) SELECT jsonb_build_object('record_id',$1::text::uuid,'room_id',$3::bigint,'encounter_id',a.encounter_id,
+            'basis','approved_exact_source_links_v1','admission_day',a.admission_day,'discharge_day',a.discharge_day,
+            'total',(SELECT count(*) FROM events),'events',coalesce((SELECT jsonb_agg(to_jsonb(page) ORDER BY event_date NULLS LAST,kind,id) FROM page),'[]'::jsonb))::text FROM anchor a")
+            .bind(record.to_string()).bind(rooms).bind(room).fetch_optional(&mut *tx).await?.ok_or(RpcError::Forbidden)?;
+        let result=serde_json::from_str(&raw).map_err(|_|RpcError::Database)?;
+        tx.commit().await?;
+        Ok(result)
+    }
+}
