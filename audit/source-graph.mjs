@@ -112,3 +112,6 @@ mkdirSync(output,{recursive:true});
 const write=(file,data)=>writeFileSync(path.join(output,file),JSON.stringify(data,null,2)+'\n');
 write('source-graph.json',{baseline,status:'static_graph_only_not_migration_gate',roots,edgeRoots,scanned_file_modes:visited.size,counts,entries,imports,unresolved,observations,limitations:['Static AST and CSS graph only; no runtime or production proof.','No inferred DEAD classification.','Computed paths, assets, feature flags, SQL and role access require manual review.','No source contents or data values exported.']});
 console.log(JSON.stringify({baseline,files:entries.length,scanned_file_modes:visited.size,counts,imports:imports.length,unresolved:unresolved.length,api_observations:observations.length}));
+
+// Persist compact metadata in CI logs for reproducible manifest checkpointing.
+for(let i=0;i<entries.length;i+=100) console.log('AUREKA_GRAPH_CHUNK '+JSON.stringify(entries.slice(i,i+100).map(e=>[e.path,e.sha,e.classification,e.application_graph,e.edge_candidate_graph])));
