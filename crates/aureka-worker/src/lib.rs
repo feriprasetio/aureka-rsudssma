@@ -1,6 +1,10 @@
 #![forbid(unsafe_code)]
 
 pub mod access_token;
+#[cfg(target_arch = "wasm32")]
+mod native_auth;
+#[cfg(target_arch = "wasm32")]
+mod native_auth_routes;
 
 #[cfg(any(target_arch = "wasm32", test))]
 pub mod identity;
@@ -69,6 +73,9 @@ mod edge {
 
     #[event(fetch)]
     async fn main(req: Request, env: Env, _ctx: Context) -> Result<Response> {
+        if crate::native_auth_routes::handles(&req.path()) {
+            return crate::native_auth_routes::dispatch(req, &env).await;
+        }
         match (req.method(), req.path().as_str()) {
             (Method::Get, "/healthz") => reply(r#"{"status":"ok"}"#, 200),
             (Method::Get, "/readyz") => match readiness(&env).await {
