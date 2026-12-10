@@ -315,3 +315,55 @@ impl QualityRepository {
         tx.commit().await?;Ok(next)
     }
 }
+
+impl QualityRepository {
+    /// Replace a draft audit's cost and revenue items in one transaction.
+    /// The parent row lock serializes all cooperating writers. PostgreSQL
+    /// generated numeric totals retain exact currency precision.
+    pub async fn replace_realcost_items(&self,actor:Uuid,audit:Uuid,cost:Vec<Value>,revenue:Vec<Value>)->Result<Value>{
+        if cost.len()+revenue.len()>2000{return Err(RpcError::Invalid);}
+        let mut tx=self.pool.begin().await?;
+        let c=me(&mut tx,actor).await?;
+        if !can_write(&c){return Err(RpcError::Forbidden);}
+        require(&mut tx,&c,"realcost.read.detail").await?;
+        let (room,status)=sqlx::query_as::<_,(i64,String)>("SELECT room_id,status FROM aureka_quality.realcost_audits WHERE id=$1::text::uuid FOR UPDATE")
+            .bind(audit.to_string()).fetch_optional(&mut *tx).await?.ok_or(RpcError::Forbidden)?;
+        room_access(&mut tx,actor,&c.role,c.primary,room).await?;
+        if status!="draft"{return Err(RpcError::Conflict);}
+        for (items,is_cost) in [(&cost,true),(&revenue,false)]{
+            for item in items{
+                let keys=if is_cost{&["cost_category","item_code","item_name","quantity","unit_name","unit_cost","source_reference"][..]}
+                    else{&["revenue_category","item_name","quantity","unit_price","source_reference"][..]};
+                if item.as_object().ok_or(RpcError::Invalid)?.keys().any(|k|!keys.contains(&k.as_str()))
+                    ||text(item,"item_name").is_none_or(|s|s.trim().is_empty()){return Err(RpcError::Invalid);}
+                for key in ["quantity",if is_cost{"unit_cost"}else{"unit_price"}]{
+                    let s=field(item,key).ok_or(RpcError::Invalid)?;
+                    if s.len()>24||!s.bytes().any(|b|b.is_ascii_digit())||!s.bytes().all(|b|b.is_ascii_digit()||b==b'.'){return Err(RpcError::Invalid);}
+                }
+            }
+            let payload=serde_json::to_string(items).map_err(|_|RpcError::Invalid)?;
+            if payload.len()>2_000_000{return Err(RpcError::Invalid);}
+            let (delete,insert)=if is_cost{
+                ("DELETE FROM aureka_quality.realcost_cost_items WHERE audit_id=$1::text::uuid",
+                 "INSERT INTO aureka_quality.realcost_cost_items(audit_id,cost_category,item_code,item_name,quantity,unit_name,unit_cost,source_reference,created_by)
+                  SELECT $1::text::uuid,x.cost_category,x.item_code,x.item_name,x.quantity,coalesce(x.unit_name,'unit'),x.unit_cost,x.source_reference,$3::text::uuid
+                  FROM jsonb_to_recordset($2::text::jsonb)x(cost_category text,item_code text,item_name text,quantity numeric,unit_name text,unit_cost numeric,source_reference text)")
+            }else{
+                ("DELETE FROM aureka_quality.realcost_revenue_items WHERE audit_id=$1::text::uuid",
+                 "INSERT INTO aureka_quality.realcost_revenue_items(audit_id,revenue_category,item_name,quantity,unit_price,source_reference,created_by)
+                  SELECT $1::text::uuid,x.revenue_category,x.item_name,x.quantity,x.unit_price,x.source_reference,$3::text::uuid
+                  FROM jsonb_to_recordset($2::text::jsonb)x(revenue_category text,item_name text,quantity numeric,unit_price numeric,source_reference text)")
+            };
+            sqlx::query(delete).bind(audit.to_string()).execute(&mut *tx).await?;
+            let n=sqlx::query(insert).bind(audit.to_string()).bind(payload).bind(actor.to_string()).execute(&mut *tx).await?.rows_affected();
+            if n!=items.len() as u64{return Err(RpcError::Conflict);}
+        }
+        let raw=sqlx::query_scalar::<_,String>("UPDATE aureka_quality.realcost_audits a SET total_cost=coalesce((
+            SELECT sum(i.total_cost) FROM aureka_quality.realcost_cost_items i WHERE i.audit_id=a.id),0),
+            total_revenue=coalesce((SELECT sum(i.total_revenue) FROM aureka_quality.realcost_revenue_items i WHERE i.audit_id=a.id),0),
+            updated_at=now(),updated_by=$2::text::uuid WHERE id=$1::text::uuid AND status='draft'
+            RETURNING jsonb_build_object('id',id,'total_cost',total_cost,'total_revenue',total_revenue,'cost_variance',cost_variance,'cost_to_revenue_ratio',cost_to_revenue_ratio)::text")
+            .bind(audit.to_string()).bind(actor.to_string()).fetch_optional(&mut *tx).await?.ok_or(RpcError::Conflict)?;
+        let result=parse(raw)?;tx.commit().await?;Ok(result)
+    }
+}
