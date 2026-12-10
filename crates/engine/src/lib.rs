@@ -3,6 +3,7 @@
 //! Pure computation kernels adapted from the verified Rust engine at source
 //! 2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311. No database or authorization access.
 
+pub mod catalog_rules;
 pub mod clinical_contracts;
 pub mod clinical_pathway;
 pub mod encounter_trace;
