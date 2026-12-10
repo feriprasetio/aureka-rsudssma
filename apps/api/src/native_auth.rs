@@ -109,7 +109,7 @@ impl NativeAuth {
             "SELECT u.id::text,r.code,p.primary_room_id,p.must_change_password
             FROM aureka_auth.access_sessions s JOIN aureka_auth.auth_users u ON u.id=s.user_id
             JOIN aureka_system.user_profiles p ON p.user_id=u.id JOIN aureka_system.app_roles r ON r.id=p.role_id
-            WHERE s.token_digest=sha256(convert_to($1,'UTF8')) AND s.revoked_at IS NULL AND s.expires_at>now()
+            WHERE s.token_digest=sha256(convert_to($1,'UTF8')) AND s.revoked_at IS NULL AND s.expires_at>now() AND s.created_at<=now()
             AND u.disabled_at IS NULL AND p.is_active AND p.deactivated_at IS NULL AND r.is_active")
             .bind(token).fetch_optional(&self.pool).await?.ok_or(NativeAuthError::Unauthenticated)?;
         parse_session(id,role,room,rotation)
@@ -129,6 +129,15 @@ impl NativeAuth {
         if !token_valid(token)||!password_valid(current)||!password_valid(new)||new.chars().count()<12||new==current {
             return Err(NativeAuthError::Invalid);
         }
+        let attempts=sqlx::query_scalar::<_,i32>("INSERT INTO aureka_auth.login_rate_windows AS w
+            (key_digest,attempts) SELECT sha256(convert_to('password-change:'||s.user_id::text,'UTF8')),1
+            FROM aureka_auth.access_sessions s
+            WHERE s.token_digest=sha256(convert_to($1,'UTF8')) AND s.revoked_at IS NULL AND s.expires_at>now()
+            ON CONFLICT(key_digest) DO UPDATE SET
+            attempts=CASE WHEN w.window_started_at<=now()-interval '15 minutes' THEN 1 ELSE least(w.attempts+1,1000000) END,
+            window_started_at=CASE WHEN w.window_started_at<=now()-interval '15 minutes' THEN now() ELSE w.window_started_at END
+            RETURNING attempts").bind(token).fetch_optional(&self.pool).await?.ok_or(NativeAuthError::Unauthenticated)?;
+        if attempts>8 {return Err(NativeAuthError::RateLimited);}
         let mut tx=self.pool.begin().await?;
         let user=sqlx::query_scalar::<_,String>("SELECT u.id::text
             FROM aureka_auth.access_sessions s JOIN aureka_auth.auth_users u ON u.id=s.user_id
@@ -141,7 +150,7 @@ impl NativeAuth {
             .fetch_optional(&mut *tx).await?.ok_or(NativeAuthError::Unauthenticated)?;
         sqlx::query("UPDATE aureka_auth.auth_users SET password_hash=extensions.crypt($2,extensions.gen_salt('bf',12)),
             updated_at=now() WHERE id=$1::text::uuid").bind(&user).bind(new).execute(&mut *tx).await?;
-        sqlx::query("UPDATE aureka_system.user_profiles SET must_change_password=false,updated_at=now()
+        sqlx::query("UPDATE aureka_system.user_profiles SET must_change_password=false,must_change_password_at=NULL,updated_at=now()
             WHERE user_id=$1::text::uuid").bind(&user).execute(&mut *tx).await?;
         sqlx::query("UPDATE aureka_auth.access_sessions SET revoked_at=now() WHERE user_id=$1::text::uuid AND revoked_at IS NULL")
             .bind(&user).execute(&mut *tx).await?;
