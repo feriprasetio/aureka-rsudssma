@@ -307,3 +307,38 @@ impl QualityRepository {
         let result=serde_json::from_str(&raw).map_err(|_|RpcError::Database)?;tx.commit().await?;Ok(result)
     }
 }
+
+impl QualityRepository{
+    pub async fn nara_icd10_upsert_mapping(&self,actor:Uuid,diagnosis:&str,code:Option<&str>,title:Option<&str>,status:&str,reference:Option<&str>,note:Option<&str>)->Result<Value>{
+        let key=aureka_engine::catalog_rules::nara_normalize_diagnosis(diagnosis).ok_or(RpcError::Invalid)?;
+        if !(2..=120).contains(&key.chars().count())||diagnosis.chars().count()>160||diagnosis.chars().any(char::is_control)
+            ||!matches!(status,"proposed"|"validated"|"rejected")
+            ||[title,reference,note].iter().flatten().any(|s|s.chars().count()>1000){return Err(RpcError::Invalid);}
+        // Do not persist obvious identifiers as reusable dictionary keys.
+        let identifiers=regex::Regex::new(r"(?i)[0-9]{6,}|@|\b(?:nik|mrn|no[. ]*rm|nomor rekam medis|telp|telepon|email)\b").map_err(|_|RpcError::Database)?;
+        if identifiers.is_match(diagnosis){return Err(RpcError::Invalid);}
+        let code=code.map(|s|s.trim_matches(' ').to_ascii_uppercase()).filter(|s|!s.is_empty());
+        let grammar=regex::Regex::new(r"^[A-Z][0-9]{2}(\.[0-9A-Z]{1,4})?$").map_err(|_|RpcError::Database)?;
+        if code.as_ref().is_some_and(|s|!grammar.is_match(s))||status=="validated"&&(code.is_none()||title.is_none_or(|s|s.trim().is_empty())||reference.is_none_or(|s|s.trim().is_empty())){return Err(RpcError::Invalid);}
+        let mut tx=self.pool.begin().await?;let c=me(&mut tx,actor).await?;
+        if !matches!(c.role.as_str(),"ADMIN"|"PMKP"){return Err(RpcError::Forbidden);}
+        clinical_access(&mut tx,&c).await?;
+        sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended('aureka.icd10:'||$1,0))").bind(&key).execute(&mut *tx).await?;
+        // Use exact PostgreSQL normalization to preserve dictionary identity.
+        let db_key=sqlx::query_scalar::<_,String>("SELECT aureka_quality.nara_normalize_diagnosis($1)").bind(diagnosis).fetch_one(&mut *tx).await?;
+        if db_key!=key{return Err(RpcError::Conflict);}
+        let prior=sqlx::query_as::<_,(String,String)>("SELECT mapping_status,updated_by::text FROM aureka_quality.nara_icd10_dictionary WHERE diagnosis_key=$1 FOR UPDATE")
+            .bind(&key).fetch_optional(&mut *tx).await?;
+        if status=="validated"&&prior.as_ref().is_none_or(|(s,by)|s!="proposed"||by==&actor.to_string()){return Err(RpcError::Forbidden);}
+        if prior.as_ref().is_some_and(|(s,_)|s=="validated"){return Err(RpcError::Conflict);}
+        sqlx::query("INSERT INTO aureka_quality.nara_icd10_dictionary AS d(diagnosis_key,diagnosis_label,icd10_code,icd10_title,code_set,mapping_status,
+            validation_reference,review_note,created_by,updated_by,validated_by,validated_at)
+            VALUES($1,upper(btrim($2)),$3,nullif(btrim($4),''),'WHO ICD-10 2019',$5,nullif(btrim($6),''),nullif(btrim($7),''),$8::text::uuid,$8::text::uuid,
+            CASE WHEN $5='validated' THEN $8::text::uuid END,CASE WHEN $5='validated' THEN now() END)
+            ON CONFLICT(diagnosis_key) DO UPDATE SET diagnosis_label=excluded.diagnosis_label,icd10_code=excluded.icd10_code,icd10_title=excluded.icd10_title,
+            mapping_status=excluded.mapping_status,validation_reference=excluded.validation_reference,review_note=excluded.review_note,
+            updated_by=excluded.updated_by,updated_at=now(),validated_by=excluded.validated_by,validated_at=excluded.validated_at")
+            .bind(&key).bind(diagnosis).bind(code).bind(title).bind(status).bind(reference).bind(note).bind(actor.to_string()).execute(&mut *tx).await?;
+        tx.commit().await?;Ok(serde_json::json!({"diagnosis_key":key,"status":status,"updated":true}))
+    }
+}
