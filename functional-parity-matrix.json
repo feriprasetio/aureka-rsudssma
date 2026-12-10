@@ -1108,7 +1108,7 @@
   "inm_projection_p00": {
     "phase": "P00",
     "batch": "P00-independent-inm-projection-05",
-    "status": "source_sql_fixture_passed_format_corrected_ci_pending",
+    "status": "synthetic_component_differential_verified_not_live_or_gate_complete",
     "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
     "reviewed_target_sha": "40e206284060abdcae297c53b5ed81f9dc9acbaf",
     "changed_files": [
@@ -1137,8 +1137,14 @@
         "scope": "Four formatting differences; corrected to rustfmt output"
       },
       {
-        "name": "Clippy, Rust tests, SQL differential, WASM",
-        "result": "pending"
+        "name": "Rust fmt, clippy, unit tests, both SQL differential projections and WASM release build",
+        "result": "pass",
+        "commit_sha": "8d7fcf350546840965d5bdb4cea49d6636c85734",
+        "run_id": 48492425016,
+        "job_id": 148966335256,
+        "url": "https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48492425016",
+        "synthetic_projected_row_comparisons": 18,
+        "scope": "Four pages from exact two SQL definitions against isolated PostgreSQL; no clinical result parity, no live source access"
       }
     ],
     "scope": "Independent pure engine projection only; no actual source reader, SQL cohort selection, full calculator, public route or deployment. No P00 gate promotion.",
@@ -1146,8 +1152,39 @@
       "Effective vs candidate contracts remain distinct until rebaseline approval.",
       "Full calculation and live role, schema, RLS and runtime evidence outstanding."
     ],
-    "next": "Verify new run; do not mark component verified until differential and build pass.",
+    "next": "Keep component isolated; wire only after dependent schema/authorization and source contract gates. P00 remains blocked.",
     "release_allowed": false,
-    "implementation_commit_sha": "16ba05b911e43f3fd9af3fcaeb8a717b4f785909"
+    "implementation_commit_sha": "16ba05b911e43f3fd9af3fcaeb8a717b4f785909",
+    "verification_commit_sha": "8d7fcf350546840965d5bdb4cea49d6636c85734"
+  },
+  "policy_contract_p00": {
+    "phase": "P00",
+    "batch": "P00-policy-contracts-06",
+    "status": "source_policy_adapted_review_pending",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "reviewed_target_sha": "8d7fcf350546840965d5bdb4cea49d6636c85734",
+    "changed_files": [
+      "AGENTS.md",
+      "DESIGN.md",
+      "SECURITY.md",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "source_blobs": {
+      "AGENTS.md": "8936f37fff50319c8abfbafe4534e373f9858de1",
+      "DESIGN.md": "1f4bbd666ae2a6943f89434c5ebed5cac4ded9a2",
+      "SECURITY.md": "9ef70b61fe511699f8b155a7f0abded255b1d2c2"
+    },
+    "tests": [
+      {
+        "name": "Source policy read and manual adaptation",
+        "result": "draft_reviewed_against_source_not_acceptance"
+      }
+    ],
+    "blockers": [
+      "Owner review of adapted policies and complete P00 catalog/runtime evidence remain outstanding."
+    ],
+    "next": "Continue effective object and runtime parity; no deployment or phase promotion.",
+    "release_allowed": false
   }
 }
