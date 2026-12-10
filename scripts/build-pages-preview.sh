@@ -22,4 +22,15 @@ rustup show active-toolchain
 rustup target add wasm32-unknown-unknown
 cd "$root/apps/web"
 "$trunk_bin" build --release --locked
+# Refuse incomplete, oversized or missing security-header distributions.
+test -s dist/index.html
+test -s dist/_headers
+cmp _headers dist/_headers
+test -s dist/models/nara-mascot.glb
+cmp models/nara-mascot.glb dist/models/nara-mascot.glb
+find dist -type f -name '*.wasm' -print -quit | grep -q .
+if find dist -type f -size +25M -print -quit | grep -q .; then
+  echo "Pages asset exceeds 25 MiB" >&2
+  exit 1
+fi
 printf '%s\n' "Static output: apps/web/dist (not deployed)"

@@ -470,7 +470,7 @@ mod preview {
                             .then(|| view! { <crate::governance_preview::GovernancePreview/> })}
                         {move || (!active_workspace().is_some_and(|d| d.module == Module::Staff && d.section == "oppe-fppe"))
                             .then(|| view! { <crate::governance_preview::OppePreview/> })}
-                        <crate::staging_session::StagingSession/>
+                        {crate::staging_session::local_origin().then(|| view! { <crate::staging_session::StagingSession/> })}
                         <crate::public_preview::PublicPreview/>
                         <crate::legal_workspace::PublicationDesk/>
                         </div>
