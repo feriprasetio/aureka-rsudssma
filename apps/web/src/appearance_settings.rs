@@ -3,7 +3,13 @@ use leptos::prelude::*;
 use serde_json::{Value, json};
 
 const KEY: &str = "aureka:appearance:v2";
-const FIELDS: &[(&str, &str, &str, &[(&str, &str)])] = &[
+type AppearanceField = (
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static [(&'static str, &'static str)],
+);
+const FIELDS: &[AppearanceField] = &[
     (
         "textSize",
         "Ukuran teks",
@@ -47,11 +53,40 @@ const FIELDS: &[(&str, &str, &str, &[(&str, &str)])] = &[
         "on",
         &[("on", "Aktif"), ("off", "Nonaktif")],
     ),
-    ("surface", "Latar ruang kerja", "canvas", &[("canvas", "Kanvas"), ("soft", "Lembut")]),
-    ("material", "Material", "acrylic", &[("solid", "Solid"), ("acrylic", "Akrilik"), ("aurora", "Aurora")]),
-    ("contrast", "Kontras", "standard", &[("standard", "Standar"), ("high", "Tinggi")]),
-    ("dividers", "Pemisah", "subtle", &[("subtle", "Halus"), ("none", "Tanpa garis")]),
-    ("header", "Header", "minimal", &[("minimal", "Minimal"), ("standard", "Standar")]),
+    (
+        "surface",
+        "Latar ruang kerja",
+        "canvas",
+        &[("canvas", "Kanvas"), ("soft", "Lembut")],
+    ),
+    (
+        "material",
+        "Material",
+        "acrylic",
+        &[
+            ("solid", "Solid"),
+            ("acrylic", "Akrilik"),
+            ("aurora", "Aurora"),
+        ],
+    ),
+    (
+        "contrast",
+        "Kontras",
+        "standard",
+        &[("standard", "Standar"), ("high", "Tinggi")],
+    ),
+    (
+        "dividers",
+        "Pemisah",
+        "subtle",
+        &[("subtle", "Halus"), ("none", "Tanpa garis")],
+    ),
+    (
+        "header",
+        "Header",
+        "minimal",
+        &[("minimal", "Minimal"), ("standard", "Standar")],
+    ),
 ];
 fn storage() -> Option<web_sys::Storage> {
     web_sys::window()?.local_storage().ok().flatten()
@@ -99,7 +134,10 @@ fn persist(prefs: RwSignal<Value>, key: &str, value: &str) {
 }
 
 #[component]
-pub fn AppearanceSettings(prefs: RwSignal<Value>, spatial: RwSignal<crate::spatial_settings::Spatial>) -> impl IntoView {
+pub fn AppearanceSettings(
+    prefs: RwSignal<Value>,
+    spatial: RwSignal<crate::spatial_settings::Spatial>,
+) -> impl IntoView {
     view! {
         <section id="appearance-settings" class="panel portal">
             <h2>"Preferensi tampilan"</h2>
