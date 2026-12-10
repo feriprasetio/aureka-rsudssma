@@ -3,8 +3,8 @@
   "scope": "Application schemas only; extension-owned routines excluded; live catalog distinct from pinned repository baseline. No application rows read.",
   "method": "Candidate links identified from this migration branch; not a verified parity assessment. Other existing Rust implementations may exist for unreconciled routines. Overloads are inventoried individually.",
   "total_routines": 359,
-  "identified_candidate_routine_links": 187,
-  "unreconciled_routine_entries": 172,
+  "identified_candidate_routine_links": 203,
+  "unreconciled_routine_entries": 156,
   "active_edge_functions": 11,
   "release_allowed": false,
   "routines": [
@@ -561,7 +561,9 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_hybrid_native_preparation_unverified",
+      "target_path": "apps/api/src/quality_repository/legacy_prepared_import.rs",
+      "notes": "Rust authorization, locks and all writes; source-specific read-only preparation retained in db/neon/legacy_logbook_prepare_1_candidate.sql. Pure Rust validator port, compile, runtime and differential parity pending."
     },
     {
       "schema": "aureka_quality",
@@ -581,7 +583,9 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_hybrid_native_preparation_unverified",
+      "target_path": "apps/api/src/quality_repository/legacy_prepared_import.rs",
+      "notes": "Rust authorization, locks and all writes; source-specific read-only preparation retained in db/neon/legacy_logbook_prepare_1_candidate.sql. Pure Rust validator port, compile, runtime and differential parity pending."
     },
     {
       "schema": "aureka_quality",
@@ -599,7 +603,9 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_hybrid_native_preparation_unverified",
+      "target_path": "apps/api/src/quality_repository/legacy_prepared_import.rs",
+      "notes": "Rust authorization, locks and all writes; source-specific read-only preparation retained in db/neon/legacy_logbook_prepare_1_candidate.sql. Pure Rust validator port, compile, runtime and differential parity pending."
     },
     {
       "schema": "aureka_quality",
@@ -608,7 +614,9 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_hybrid_native_preparation_unverified",
+      "target_path": "apps/api/src/quality_repository/legacy_prepared_import.rs",
+      "notes": "Rust authorization, locks and all writes; source-specific read-only preparation retained in db/neon/legacy_logbook_prepare_1_candidate.sql. Pure Rust validator port, compile, runtime and differential parity pending."
     },
     {
       "schema": "aureka_quality",
@@ -628,7 +636,9 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_hybrid_native_preparation_unverified",
+      "target_path": "apps/api/src/quality_repository/legacy_prepared_import.rs",
+      "notes": "Rust authorization, locks and all writes; source-specific read-only preparation retained in db/neon/legacy_logbook_prepare_2_candidate.sql. Pure Rust validator port, compile, runtime and differential parity pending."
     },
     {
       "schema": "aureka_quality",
@@ -637,7 +647,9 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_hybrid_native_preparation_unverified",
+      "target_path": "apps/api/src/quality_repository/legacy_prepared_import.rs",
+      "notes": "Rust authorization, locks and all writes; source-specific read-only preparation retained in db/neon/legacy_logbook_prepare_2_candidate.sql. Pure Rust validator port, compile, runtime and differential parity pending."
     },
     {
       "schema": "aureka_quality",
@@ -646,7 +658,9 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_hybrid_native_preparation_unverified",
+      "target_path": "apps/api/src/quality_repository/legacy_prepared_import.rs",
+      "notes": "Rust authorization, locks and all writes; source-specific read-only preparation retained in db/neon/legacy_logbook_prepare_2_candidate.sql. Pure Rust validator port, compile, runtime and differential parity pending."
     },
     {
       "schema": "aureka_quality",
@@ -666,7 +680,9 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_hybrid_native_preparation_unverified",
+      "target_path": "apps/api/src/quality_repository/legacy_prepared_import.rs",
+      "notes": "Rust authorization, locks and all writes; source-specific read-only preparation retained in db/neon/legacy_logbook_prepare_2_candidate.sql. Pure Rust validator port, compile, runtime and differential parity pending."
     },
     {
       "schema": "aureka_quality",
@@ -675,7 +691,9 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_hybrid_native_preparation_unverified",
+      "target_path": "apps/api/src/quality_repository/legacy_prepared_import.rs",
+      "notes": "Rust authorization, locks and all writes; source-specific read-only preparation retained in db/neon/legacy_logbook_prepare_3_candidate.sql. Pure Rust validator port, compile, runtime and differential parity pending."
     },
     {
       "schema": "aureka_quality",
@@ -684,7 +702,9 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_hybrid_native_preparation_unverified",
+      "target_path": "apps/api/src/quality_repository/legacy_prepared_import.rs",
+      "notes": "Rust authorization, locks and all writes; source-specific read-only preparation retained in db/neon/legacy_logbook_prepare_3_candidate.sql. Pure Rust validator port, compile, runtime and differential parity pending."
     },
     {
       "schema": "aureka_quality",
@@ -693,7 +713,9 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_hybrid_native_preparation_unverified",
+      "target_path": "apps/api/src/quality_repository/legacy_prepared_import.rs",
+      "notes": "Rust authorization, locks and all writes; source-specific read-only preparation retained in db/neon/legacy_logbook_prepare_3_candidate.sql. Pure Rust validator port, compile, runtime and differential parity pending."
     },
     {
       "schema": "aureka_quality",
@@ -702,7 +724,9 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_hybrid_native_preparation_unverified",
+      "target_path": "apps/api/src/quality_repository/legacy_prepared_import.rs",
+      "notes": "Rust authorization, locks and all writes; source-specific read-only preparation retained in db/neon/legacy_logbook_prepare_3_candidate.sql. Pure Rust validator port, compile, runtime and differential parity pending."
     },
     {
       "schema": "aureka_quality",
@@ -711,7 +735,9 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_hybrid_native_preparation_unverified",
+      "target_path": "apps/api/src/quality_repository/legacy_prepared_import.rs",
+      "notes": "Rust authorization, locks and all writes; source-specific read-only preparation retained in db/neon/legacy_logbook_prepare_4_candidate.sql. Pure Rust validator port, compile, runtime and differential parity pending."
     },
     {
       "schema": "aureka_quality",
@@ -751,7 +777,9 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_hybrid_native_preparation_unverified",
+      "target_path": "apps/api/src/quality_repository/legacy_prepared_import.rs",
+      "notes": "Rust authorization, locks and all writes; source-specific read-only preparation retained in db/neon/legacy_logbook_prepare_4_candidate.sql. Pure Rust validator port, compile, runtime and differential parity pending."
     },
     {
       "schema": "aureka_quality",
@@ -769,7 +797,9 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_hybrid_native_preparation_unverified",
+      "target_path": "apps/api/src/quality_repository/legacy_prepared_import.rs",
+      "notes": "Rust authorization, locks and all writes; source-specific read-only preparation retained in db/neon/legacy_logbook_prepare_4_candidate.sql. Pure Rust validator port, compile, runtime and differential parity pending."
     },
     {
       "schema": "aureka_quality",
@@ -778,7 +808,9 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_hybrid_native_preparation_unverified",
+      "target_path": "apps/api/src/quality_repository/legacy_prepared_import.rs",
+      "notes": "Rust authorization, locks and all writes; source-specific read-only preparation retained in db/neon/legacy_logbook_prepare_4_candidate.sql. Pure Rust validator port, compile, runtime and differential parity pending."
     },
     {
       "schema": "aureka_quality",
