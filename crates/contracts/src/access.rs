@@ -50,7 +50,8 @@ impl WorkspaceContext {
         match module {
             Module::Staff => {
                 let directory = self.flags.read_directory && admin;
-                let team = self.flags.read_directory && matches!(role, Admin | Pmkp | Pic | Validator);
+                let team =
+                    self.flags.read_directory && matches!(role, Admin | Pmkp | Pic | Validator);
                 let orientation = manager || (role == Pic && self.room_id == Some(30));
                 if section.is_empty() {
                     section = if directory {
@@ -100,7 +101,10 @@ impl WorkspaceContext {
                     if !self.flags.read_quality_aggregate
                         || matches!(
                             section,
-                            "profile-indicators" | "quality-reconciliation" | "quality-reporting" | "pic-performance"
+                            "profile-indicators"
+                                | "quality-reconciliation"
+                                | "quality-reporting"
+                                | "pic-performance"
                         )
                     {
                         return None;
@@ -207,7 +211,8 @@ mod tests {
         assert!(!ctx.can_open(Module::Quality, "quality-overview"));
         ctx.flags.read_quality_aggregate = true;
         assert_eq!(
-            ctx.accepted_section(Module::Quality, "audit-indicators").as_deref(),
+            ctx.accepted_section(Module::Quality, "audit-indicators")
+                .as_deref(),
             Some("quality-overview")
         );
     }
