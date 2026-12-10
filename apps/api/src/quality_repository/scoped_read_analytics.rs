@@ -7,7 +7,7 @@ use super::canonical_encounter::{require,granted,scoped_rooms,clinical_access};
 async fn context(tx:&mut Transaction<'_,Postgres>,actor:Uuid,c:&Caller,room:Option<i64>)->Result<(Vec<i64>,Vec<String>)>{
     let rooms=scoped_rooms(tx,actor,c,room).await?;
     let mut perms=Vec::new();
-    for p in ["quality.read.aggregate","patient.read.identifiable","patient.read.clinical_detail","patient.read.quality_profile","hr.read.performance","hr.read.directory","risk.read","incident.read.investigation_detail","dashboard.read.infographics","incident.read"]{
+    for p in ["quality.read.aggregate","patient.read.identifiable","patient.read.clinical_detail","patient.read.quality_profile","hr.read.performance","hr.read.directory","risk.read","incident.read.investigation_detail","dashboard.read.infographics","incident.read","hr.read.pic_performance"]{
         if granted(tx,c,p).await?{perms.push(p.to_owned());}
     }
     Ok((rooms,perms))
@@ -168,4 +168,59 @@ impl QualityRepository{
         let raw=sqlx::query_scalar::<_,String>(sql).bind(actor.to_string()).bind(&c.role).bind(rooms).bind(year).bind(room).fetch_one(&mut *tx).await?;
         let result=serde_json::from_str(&raw).map_err(|_|RpcError::Database)?;tx.commit().await?;Ok(result)
     }
+}
+
+impl QualityRepository {
+    pub async fn patient_directory_detail(&self,actor:Uuid,id:Uuid,room:Option<i64>,invalid:bool)->Result<Value>{
+        let mut tx=self.pool.begin().await?;let c=me(&mut tx,actor).await?;
+        clinical_access(&mut tx,&c).await?;
+        let (rooms,permissions)=context(&mut tx,actor,&c,room).await?;
+        let raw=sqlx::query_scalar::<_,String>(r#"SELECT coalesce(aureka_private.native_read_patient_directory_detail($1::text::uuid,$2,$3::bigint[],$4::text[],$5::text::uuid,$6,$7),'null'::jsonb)::text"#).bind(actor.to_string()).bind(&c.role).bind(rooms).bind(permissions).bind(id.to_string()).bind(room).bind(invalid).fetch_one(&mut *tx).await?;
+        let result=serde_json::from_str(&raw).map_err(|_|RpcError::Database)?;tx.commit().await?;Ok(result)
+    }
+    pub async fn patient_directory_page(&self,actor:Uuid,room:Option<i64>,from:Option<&str>,to:Option<&str>,invalid:bool,query:Option<&str>,limit:i64,offset:i64)->Result<Value>{
+        let mut tx=self.pool.begin().await?;let c=me(&mut tx,actor).await?;
+        clinical_access(&mut tx,&c).await?;
+        if !(1..=200).contains(&limit)||!(0..=100000).contains(&offset)||query.is_some_and(|s|s.chars().count()>200)||from.zip(to).is_some_and(|(a,b)|a>b){return Err(RpcError::Invalid);}
+        let (rooms,permissions)=context(&mut tx,actor,&c,room).await?;
+        let raw=sqlx::query_scalar::<_,String>(r#"SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.last_seen DESC NULLS LAST,x.id),'[]'::jsonb)::text FROM (SELECT * FROM aureka_private.native_read_patient_directory_page($1::text::uuid,$2,$3::bigint[],$4::text[],$5,$6::text::date,$7::text::date,$8,$9) ORDER BY last_seen DESC NULLS LAST,id LIMIT $10 OFFSET $11)x"#).bind(actor.to_string()).bind(&c.role).bind(rooms).bind(permissions).bind(room).bind(from).bind(to).bind(invalid).bind(query).bind(limit).bind(offset).fetch_one(&mut *tx).await?;
+        let result=serde_json::from_str(&raw).map_err(|_|RpcError::Database)?;tx.commit().await?;Ok(result)
+    }
+    pub async fn patient_cross_module_history(&self,actor:Uuid,mrn:&str,room:Option<i64>)->Result<Value>{
+        let mut tx=self.pool.begin().await?;let c=me(&mut tx,actor).await?;
+        clinical_access(&mut tx,&c).await?;
+        if mrn.len()>12{return Err(RpcError::Invalid);}
+        let (rooms,permissions)=context(&mut tx,actor,&c,room).await?;
+        let raw=sqlx::query_scalar::<_,String>(r#"SELECT coalesce(aureka_private.native_read_patient_cross_module_history($1::text::uuid,$2,$3::bigint[],$4::text[],$5,$6),'null'::jsonb)::text"#).bind(actor.to_string()).bind(&c.role).bind(rooms).bind(permissions).bind(mrn).bind(room).fetch_one(&mut *tx).await?;
+        let result=serde_json::from_str(&raw).map_err(|_|RpcError::Database)?;tx.commit().await?;Ok(result)
+    }
+    pub async fn patient_episode_stats(&self,actor:Uuid,room:i64,year:i32)->Result<Value>{
+        let mut tx=self.pool.begin().await?;let c=me(&mut tx,actor).await?;
+        clinical_access(&mut tx,&c).await?;
+        if !(2000..=2100).contains(&year){return Err(RpcError::Invalid);}require(&mut tx,&c,"quality.read.aggregate").await?;
+        let (rooms,permissions)=context(&mut tx,actor,&c,Some(room)).await?;
+        let raw=sqlx::query_scalar::<_,String>(r#"SELECT coalesce(aureka_private.native_read_patient_episode_stats($1::text::uuid,$2,$3::bigint[],$4::text[],$5,$6),'null'::jsonb)::text"#).bind(actor.to_string()).bind(&c.role).bind(rooms).bind(permissions).bind(room).bind(year).fetch_one(&mut *tx).await?;
+        let result=serde_json::from_str(&raw).map_err(|_|RpcError::Database)?;tx.commit().await?;Ok(result)
+    }
+    pub async fn staff_cross_module_profile(&self,actor:Uuid,staff:Uuid)->Result<Value>{
+        let mut tx=self.pool.begin().await?;let c=me(&mut tx,actor).await?;
+        let (rooms,permissions)=context(&mut tx,actor,&c,None).await?;
+        let raw=sqlx::query_scalar::<_,String>(r#"SELECT coalesce(aureka_private.native_read_staff_cross_module_profile($1::text::uuid,$2,$3::bigint[],$4::text[],$5::text::uuid),'null'::jsonb)::text"#).bind(actor.to_string()).bind(&c.role).bind(rooms).bind(permissions).bind(staff.to_string()).fetch_one(&mut *tx).await?;
+        let result=serde_json::from_str(&raw).map_err(|_|RpcError::Database)?;tx.commit().await?;Ok(result)
+    }
+    pub async fn pic_performance_dashboard(&self,actor:Uuid,days:i32)->Result<Value>{
+        let mut tx=self.pool.begin().await?;let c=me(&mut tx,actor).await?;
+        require(&mut tx,&c,"hr.read.pic_performance").await?;
+        let (rooms,permissions)=context(&mut tx,actor,&c,None).await?;
+        let raw=sqlx::query_scalar::<_,String>(r#"SELECT coalesce(aureka_private.native_read_pic_performance_dashboard($1::text::uuid,$2,$3::bigint[],$4::text[],$5),'null'::jsonb)::text"#).bind(actor.to_string()).bind(&c.role).bind(rooms).bind(permissions).bind(days).fetch_one(&mut *tx).await?;
+        let result=serde_json::from_str(&raw).map_err(|_|RpcError::Database)?;tx.commit().await?;Ok(result)
+    }
+    pub async fn actionable_pic_month(&self,actor:Uuid,month:&str,room:Option<i64>)->Result<Value>{
+        let mut tx=self.pool.begin().await?;let c=me(&mut tx,actor).await?;
+        require(&mut tx,&c,"hr.read.pic_performance").await?;
+        let (rooms,permissions)=context(&mut tx,actor,&c,room).await?;
+        let raw=sqlx::query_scalar::<_,String>(r#"SELECT coalesce(aureka_private.native_read_actionable_pic_month($1::text::uuid,$2,$3::bigint[],$4::text[],$5::text::date,$6),'null'::jsonb)::text"#).bind(actor.to_string()).bind(&c.role).bind(rooms).bind(permissions).bind(month).bind(room).fetch_one(&mut *tx).await?;
+        let result=serde_json::from_str(&raw).map_err(|_|RpcError::Database)?;tx.commit().await?;Ok(result)
+    }
+    pub async fn patient_linked_history(&self,actor:Uuid,mrn:&str)->Result<Value>{self.patient_cross_module_history(actor,mrn,None).await}
 }
