@@ -219,10 +219,46 @@ async fn month_counts(
     ))
 }
 
+#[derive(Debug, Deserialize, Serialize)]
+struct ReportingRow {
+    room_id: u64,
+    month: u8,
+    total: u64,
+    latest_report_at: Option<String>,
+    latest_period: Option<String>,
+}
+
+async fn reporting_status(
+    State(auth): State<AuthClient>,
+    headers: HeaderMap,
+    query: Result<Query<Scope>, QueryRejection>,
+) -> Result<impl IntoResponse, AuthError> {
+    let Query(query)=query.map_err(|_|AuthError::InvalidRequest)?;
+    let token=authorize(&auth,&headers,query.room_id,query.year).await?;
+    let rows:Vec<Value>=auth.request("/rest/v1/rpc/aureka_quality_room_reporting_status",token,Some(json!({"p_year":query.year}))).await?;
+    let mut items=Vec::new();
+    let mut months=std::collections::BTreeSet::new();
+    for row in rows{
+        let unit=row["room_id"].as_u64().filter(|id|*id>0).ok_or(AuthError::Unavailable)?;
+        if unit!=query.room_id{continue;}
+        let item:ReportingRow=serde_json::from_value(row).map_err(|_|AuthError::Unavailable)?;
+        if !(1..=12).contains(&item.month)||item.total>9_007_199_254_740_991
+          || !months.insert(item.month)
+          || item.latest_report_at.as_ref().is_some_and(|s|s.len()>40||!s.bytes().all(|b|b.is_ascii_digit()||b"-+:T.Z ".contains(&b)))
+          || item.latest_period.as_ref().is_some_and(|s|s.len()!=10||!s.bytes().all(|b|b.is_ascii_digit()||b==b'-')||!s.starts_with(&format!("{:04}-{:02}-",query.year,item.month))){
+            return Err(AuthError::Unavailable);
+        }
+        items.push(item);
+    }
+    items.sort_by_key(|r|r.month);
+    Ok(([(header::CACHE_CONTROL,"no-store")],Json(json!({"room_id":query.room_id,"year":query.year,"items":items}))))
+}
+
 pub fn routes(auth: AuthClient) -> Router {
     Router::new()
         .route("/api/v1/staging/quality/profiles", get(profiles))
         .route("/api/v1/staging/quality/month-counts", get(month_counts))
+        .route("/api/v1/staging/quality/reporting-status", get(reporting_status))
         .with_state(auth)
 }
 
@@ -279,6 +315,11 @@ mod tests {
                 assert_eq!(body["p_year"],2026);
                 m.calls.fetch_add(1,Ordering::SeqCst);
                 Json(json!([{"room_id":30,"month":1,"measurement_grain":"monthly","total":6},{"room_id":31,"month":1,"measurement_grain":"monthly","total":20}]))
+            }))
+            .route("/rest/v1/rpc/aureka_quality_room_reporting_status",post(|State(m):State<Mock>,Json(body):Json<Value>| async move{
+                assert_eq!(body["p_year"],2026);
+                m.calls.fetch_add(1,Ordering::SeqCst);
+                Json(json!([{"room_id":30,"month":1,"total":6,"latest_report_at":"2026-01-31T12:00:00Z","latest_period":"2026-01-31","private":"synthetic"},{"room_id":31,"month":1,"total":20}]))
             }))
             .with_state(Mock {profile:profile(force), rows,calls:calls.clone()});
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -395,6 +436,13 @@ mod tests {
         assert_eq!(status, StatusCode::OK);
         assert_eq!(v["items"].as_array().unwrap().len(), 1);
         assert_eq!(v["items"][0]["total"], 6);
+        let (app,_,report_task)=mock(json!([]),false).await;
+        let (status,v)=send(app,"/api/v1/staging/quality/reporting-status?room_id=30&year=2026",true).await;
+        assert_eq!(status,StatusCode::OK);
+        assert_eq!(v["items"].as_array().unwrap().len(),1);
+        assert_eq!(v["items"][0]["latest_period"],"2026-01-31");
+        assert!(v["items"][0].get("private").is_none());
+        report_task.abort();
         task.abort();
     }
 }

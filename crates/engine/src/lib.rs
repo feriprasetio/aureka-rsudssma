@@ -5,6 +5,7 @@
 
 pub mod clinical_pathway;
 pub mod incident_grading;
+pub mod indicator;
 pub mod logbook;
 pub mod patient_analytics;
 pub mod preview;

@@ -58,6 +58,15 @@ try {
  await page.click('#portal-inm');
  assert.match(await page.locator('#public-preview').innerText(),/sintetis/);
  console.log('AUREKA_PUBLIC_PREVIEW=13 indicators, KP, risk and unavailable certificate state');
+ assert.equal(await page.locator('[data-coverage=active]').innerText(),'6');
+ await page.selectOption('#quality-month','2');
+ assert.equal(await page.locator('[data-coverage=active]').innerText(),'6');
+ assert.equal(await page.locator('#quality-result').innerText(),'Memenuhi target');
+ await page.fill('#quality-actual','75');
+ assert.equal(await page.locator('#quality-result').innerText(),'Belum memenuhi target');
+ await page.fill('#quality-target','target belum ditetapkan pada sumber 2026');
+ assert.equal(await page.locator('#quality-result').innerText(),'Belum dapat dinilai');
+ console.log('AUREKA_QUALITY_PREVIEW=monthly coverage and governed target states');
  await page.setViewportSize({width:390,height:844});
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
  assert.deepEqual(errors,[]);
