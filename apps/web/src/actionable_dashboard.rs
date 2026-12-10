@@ -118,7 +118,9 @@ fn summarize_pic(assignments: &[(&str, bool)]) -> PicSummary {
     for &(person, reported) in assignments {
         let entry = people.entry(person).or_default();
         entry.0 += 1;
-        entry.1 += usize::from(reported);
+        if reported {
+            entry.1 += 1;
+        }
     }
     let total = people.len();
     let reported = people.values().filter(|(_, ready)| *ready > 0).count();
