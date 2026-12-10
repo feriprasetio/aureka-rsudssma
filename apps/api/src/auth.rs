@@ -12,6 +12,8 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 
+pub mod quality;
+
 const MAX_RESPONSE: usize = 64 * 1024;
 const MAX_TOKEN: usize = 8192;
 
@@ -24,6 +26,7 @@ pub struct AuthClient {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AuthError {
+    InvalidRequest,
     Unauthenticated,
     Forbidden,
     Unavailable,
@@ -32,6 +35,7 @@ pub enum AuthError {
 impl IntoResponse for AuthError {
     fn into_response(self) -> Response {
         let (status, code) = match self {
+            Self::InvalidRequest => (StatusCode::BAD_REQUEST, "invalid_request"),
             Self::Unauthenticated => (StatusCode::UNAUTHORIZED, "unauthenticated"),
             Self::Forbidden => (StatusCode::FORBIDDEN, "forbidden"),
             Self::Unavailable => (StatusCode::SERVICE_UNAVAILABLE, "unavailable"),
@@ -137,6 +141,16 @@ impl AuthClient {
         payload: Option<serde_json::Value>,
     ) -> Result<T, AuthError> {
         let url = self.origin.join(path).map_err(|_| AuthError::Unavailable)?;
+        self.request_url(url, token, payload, None).await
+    }
+
+    async fn request_url<T: serde::de::DeserializeOwned>(
+        &self,
+        url: reqwest::Url,
+        token: &str,
+        payload: Option<serde_json::Value>,
+        schema: Option<&'static str>,
+    ) -> Result<T, AuthError> {
         let mut auth = HeaderValue::from_str(&format!("Bearer {token}"))
             .map_err(|_| AuthError::Unauthenticated)?;
         auth.set_sensitive(true);
@@ -144,6 +158,11 @@ impl AuthClient {
             self.client.post(url).json(&body)
         } else {
             self.client.get(url)
+        };
+        let request = if let Some(schema) = schema {
+            request.header("Accept-Profile", schema)
+        } else {
+            request
         };
         let mut response = request
             .header("apikey", self.key.clone())

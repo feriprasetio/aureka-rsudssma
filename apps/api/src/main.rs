@@ -26,6 +26,11 @@ async fn run() -> Result<(), &'static str> {
         .await
         .map_err(|_| "Bind failed")?;
     let mut router = aureka_api::router(pool);
+    let staging_reads = match env::var("AUREKA_ENABLE_STAGING_QUALITY_READS") {
+        Ok(flag) if flag == "1" && addr.ip().is_loopback() => true,
+        Err(env::VarError::NotPresent) => false,
+        _ => return Err("Staging reads require explicit opt-in and loopback"),
+    };
     match (
         env::var("AUREKA_AUTH_ORIGIN"),
         env::var("AUREKA_AUTH_PUBLISHABLE_KEY"),
@@ -33,9 +38,12 @@ async fn run() -> Result<(), &'static str> {
         (Ok(origin), Ok(key)) => {
             let auth = aureka_api::auth::AuthClient::new(&origin, &key)
                 .map_err(|_| "Invalid authentication configuration")?;
+            if staging_reads {
+                router = router.merge(aureka_api::auth::quality::routes(auth.clone()));
+            }
             router = router.merge(aureka_api::auth::routes(auth));
         }
-        (Err(env::VarError::NotPresent), Err(env::VarError::NotPresent)) => {}
+        (Err(env::VarError::NotPresent), Err(env::VarError::NotPresent)) if !staging_reads => {}
         _ => return Err("Authentication configuration must be provided together"),
     }
     match env::var("AUREKA_ENABLE_SYNTHETIC_COMPUTE") {
