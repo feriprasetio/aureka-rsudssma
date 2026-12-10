@@ -19,6 +19,9 @@ mod quality_preview;
 mod workspace_forms;
 
 #[cfg(target_arch = "wasm32")]
+mod document_preview;
+
+#[cfg(target_arch = "wasm32")]
 mod governance_preview;
 
 #[cfg(target_arch = "wasm32")]
@@ -242,6 +245,8 @@ mod preview {
                                     <p class="notice" role="status">
                                         "Rute dikenali. Alur kerja produksi untuk bagian ini belum tersedia."
                                     </p>
+                                    {(destination.module == Module::Insights).then(|| view! { <crate::document_preview::ReportStudio/> })}
+                                    {(destination.module == Module::Staff && matches!(destination.section.as_str(),"training"|"student-orientation")).then(|| view! { <crate::document_preview::CertificateLayoutEditor orientation=destination.section=="student-orientation"/> })}
                                     {show_quality.then(|| view! { <QualityAggregate/> })}
                                     {(destination.module == Module::Patients && matches!(destination.section.as_str(), "icd" | "los"))
                                         .then(|| view! { <PatientAggregate/> })}
