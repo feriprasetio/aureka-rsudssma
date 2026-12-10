@@ -588,5 +588,29 @@
     "clippy": "pass",
     "unit_tests": "pass",
     "regression": "pass"
+  },
+  "server_auth_adapter": {
+    "source_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "code_commit": "5f84bbae4d620163a64a2a6a8bd0fdc9c55405ba",
+    "merge_commit": "930da9d65cd82a5a437b1a403597d2799a448170",
+    "ci_run": 48460942561,
+    "ci_job": 148860866715,
+    "workspace_regression_run": 48460942399,
+    "auth_tests": 5,
+    "backend_tests": 7,
+    "scope": "Optional server-verified session route and primary-unit permission prerequisite, tested using local synthetic mock HTTP service. No production auth test, full RBAC, patient endpoint, login UI, refresh or deployment.",
+    "target_paths": [
+      "apps/api/src/auth.rs",
+      "apps/api/src/main.rs",
+      "docs/SERVER_AUTH.md",
+      ".github/workflows/auth-bootstrap.yml"
+    ],
+    "dependency_audit": {
+      "dependencies": 312,
+      "result": "pass_with_warning",
+      "warning": "RUSTSEC-2024-0436 paste unmaintained"
+    },
+    "all_applicable_ci_jobs": "pass",
+    "production_enabled": false
   }
 }

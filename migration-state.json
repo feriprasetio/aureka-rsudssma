@@ -15,7 +15,7 @@
     "repo": "feriprasetio/aureka-rsudssma",
     "branch": "main",
     "initial_sha": "678abdefbdc4c3340325555442ba097aeff6aa9a",
-    "phase_branch": "migration/06-access-contracts",
+    "phase_branch": "migration/06-server-auth",
     "development_snapshot": {
       "branch": "main",
       "purpose": "Expose tested source files at default GitHub branch per owner request; development baseline only, not a completed phase merge or release.",
@@ -27,7 +27,7 @@
     }
   },
   "phase": "06-auth-rbac",
-  "status": "development_foundation_partial_engines_and_navigation_policy_verified_not_production_ready",
+  "status": "development_foundation_partial_engines_and_server_auth_adapter_verified_not_production_ready",
   "verified": {
     "source_sha_matches_main": true,
     "target_main_initial_commit": true,
@@ -273,6 +273,30 @@
       "clippy": "pass",
       "unit_tests": "pass",
       "regression": "pass"
+    },
+    "target_server_auth_adapter": {
+      "source_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+      "code_commit": "5f84bbae4d620163a64a2a6a8bd0fdc9c55405ba",
+      "merge_commit": "930da9d65cd82a5a437b1a403597d2799a448170",
+      "ci_run": 48460942561,
+      "ci_job": 148860866715,
+      "workspace_regression_run": 48460942399,
+      "auth_tests": 5,
+      "backend_tests": 7,
+      "scope": "Optional server-verified session route and primary-unit permission prerequisite, tested using local synthetic mock HTTP service. No production auth test, full RBAC, patient endpoint, login UI, refresh or deployment.",
+      "target_paths": [
+        "apps/api/src/auth.rs",
+        "apps/api/src/main.rs",
+        "docs/SERVER_AUTH.md",
+        ".github/workflows/auth-bootstrap.yml"
+      ],
+      "dependency_audit": {
+        "dependencies": 312,
+        "result": "pass_with_warning",
+        "warning": "RUSTSEC-2024-0436 paste unmaintained"
+      },
+      "all_applicable_ci_jobs": "pass",
+      "production_enabled": false
     }
   },
   "not_verified": [
@@ -331,7 +355,7 @@
     "03-rust-workspace": "draft_foundation_native_and_wasm_verified_audit_warning_pending_review",
     "04-domain-contracts": "draft_navigation_contract_verified_domain_entities_pending",
     "05-database-schema": "pending",
-    "06-auth-rbac": "partial_navigation_policy_and_scope_contract_verified_real_server_auth_and_rbac_pending",
+    "06-auth-rbac": "partial_session_adapter_and_navigation_policy_verified_mock_only_full_server_rbac_and_live_auth_pending",
     "07-rest-api": "pending",
     "08-data-access-optimization": "pending",
     "09-quality-engine": "partial_spm_monthly_aggregate_numeric_logbook_kernels_verified_full_quality_workflows_pending",
@@ -392,6 +416,10 @@
     "crates/contracts/src/access.rs",
     "crates/contracts/tests/access_parity.rs",
     "audit/generate-access-fixture.mjs",
-    ".github/workflows/access-parity.yml"
+    ".github/workflows/access-parity.yml",
+    "apps/api/src/auth.rs",
+    "apps/api/src/main.rs",
+    "docs/SERVER_AUTH.md",
+    ".github/workflows/auth-bootstrap.yml"
   ]
 }
