@@ -99,7 +99,12 @@ pub fn preview_sections(module: Module) -> &'static [SectionLink] {
         "#/program/recommendations",
         "Pemantauan RTL",
     )];
+    const SECRETARIAT: &[SectionLink] = &[
+        link("register", "#/sekretariat", "Register dokumen"),
+        link("invitations", "#/sekretariat/undangan", "Undangan PIC"),
+    ];
     match module {
+        Module::Secretariat => SECRETARIAT,
         Module::Patients => PATIENTS,
         Module::Quality => QUALITY,
         Module::Clinical => CLINICAL,
