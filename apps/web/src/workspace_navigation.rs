@@ -80,14 +80,18 @@ pub fn preview_sections(module: Module) -> &'static [SectionLink] {
         "#/peningkatan-kinerja-klinis/clinical-pathway",
         "Clinical Pathway",
     )];
-    const SAFETY: &[SectionLink] = &[link(
-        "incidents",
-        "#/keselamatan-pasien/incidents",
-        "Grading insiden",
-    )];
+    const SAFETY: &[SectionLink] = &[
+        link("overview", "#/keselamatan-pasien", "Ringkasan"),
+        link("incidents", "#/keselamatan-pasien/incidents", "Grading insiden"),
+        link("investigation", "#/keselamatan-pasien/investigation", "Investigasi IKP"),
+        link("fmea-reactive", "#/keselamatan-pasien/fmea-reactive", "FMEA Reaktif"),
+        link("survey", "#/keselamatan-pasien/survey", "Survei budaya keselamatan"),
+        link("responses", "#/keselamatan-pasien/responses", "Ringkasan survei"),
+    ];
     const RISK: &[SectionLink] = &[
         link("overview", "#/manajemen-risiko", "Ringkasan risiko"),
         link("register", "#/manajemen-risiko/register", "Matriks risiko"),
+        link("fmea", "#/manajemen-risiko/fmea", "FMEA Proaktif"),
     ];
     const STAFF: &[SectionLink] = &[link(
         "oppe-fppe",

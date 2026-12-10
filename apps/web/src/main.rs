@@ -6,6 +6,9 @@ mod actionable_dashboard;
 #[cfg(any(test, target_arch = "wasm32"))]
 mod risk_workspace;
 
+#[cfg(target_arch = "wasm32")]
+mod safety_workspace;
+
 #[cfg(any(test, target_arch = "wasm32"))]
 mod patient_aggregate;
 
@@ -242,6 +245,10 @@ mod preview {
                                     <p class="notice" role="status">
                                         "Rute dikenali. Alur kerja produksi untuk bagian ini belum tersedia."
                                     </p>
+                                    {(destination.module == Module::Safety && matches!(destination.section.as_str(), "overview" | "investigation" | "fmea-reactive" | "survey" | "responses"))
+                                        .then(|| view! { <crate::safety_workspace::SafetyWorkspace section=destination.section.clone()/> })}
+                                    {(destination.module == Module::Risk && matches!(destination.section.as_str(), "fmea" | "fmea-overview"))
+                                        .then(|| view! { <crate::safety_workspace::FmeaWorkspace reactive=false/> })}
                                     {show_quality.then(|| view! { <QualityAggregate/> })}
                                     {(destination.module == Module::Patients && matches!(destination.section.as_str(), "icd" | "los"))
                                         .then(|| view! { <PatientAggregate/> })}
