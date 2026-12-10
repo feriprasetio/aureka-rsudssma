@@ -648,5 +648,19 @@
       "result": "pass"
     },
     "scope": "Approved family palette token mapping and computed browser values, not full visual or accessibility parity."
+  },
+  "publication_engine": {
+    "source_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "code_commit": "0e6a2cb0176e38fd7ef30b40db8750d6545d0a20",
+    "ci_run": 48468888139,
+    "ci_job": 148887781907,
+    "differential": {
+      "titles": 34,
+      "partitions": 211,
+      "publications": 281,
+      "total": 526,
+      "result": "pass"
+    },
+    "scope": "Pure projection only; full workspace gate pending; no public feed, authorization or deployment."
   }
 }

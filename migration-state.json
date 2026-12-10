@@ -333,6 +333,20 @@
         "result": "pass"
       },
       "scope": "Approved family palette token mapping and computed browser values, not full visual or accessibility parity."
+    },
+    "target_publication_engine": {
+      "source_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+      "code_commit": "0e6a2cb0176e38fd7ef30b40db8750d6545d0a20",
+      "ci_run": 48468888139,
+      "ci_job": 148887781907,
+      "differential": {
+        "titles": 34,
+        "partitions": 211,
+        "publications": 281,
+        "total": 526,
+        "result": "pass"
+      },
+      "scope": "Pure projection only; full workspace gate pending; no public feed, authorization or deployment."
     }
   },
   "not_verified": [
@@ -403,7 +417,7 @@
     "15-nara-gateway": "pending",
     "16-leptos-foundation": "partial_local_synthetic_preview_verified_browser_no_live_session_or_operational_workspaces",
     "17-design-system": "partial_six_source_approved_palettes_verified_full_component_visual_and_accessibility_parity_pending",
-    "18-public-landing": "pending",
+    "18-public-landing": "partial_publication_projection_verified_full_live_feed_and_landing_pending",
     "19-frontend-workspaces": "pending",
     "20-frontend-optimization": "pending",
     "21-regression-parity": "pending",
@@ -463,6 +477,10 @@
     "apps/web/style.css",
     "apps/web/palette.css",
     "audit/browser-preview.mjs",
-    "docs/FRONTEND_PREVIEW.md"
+    "docs/FRONTEND_PREVIEW.md",
+    "crates/engine/src/publication.rs",
+    "crates/engine/tests/publication_parity.rs",
+    "audit/generate-publication-fixture.mjs",
+    ".github/workflows/publication-parity.yml"
   ]
 }

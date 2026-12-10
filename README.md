@@ -52,3 +52,5 @@ Use only a dedicated synthetic PostgreSQL database for integration tests. Do not
 ## Remaining gates
 
 See [migration-state.json](migration-state.json), [functional-parity-matrix.json](functional-parity-matrix.json), and draft PRs [#1](https://github.com/feriprasetio/aureka-rsudssma/pull/1), [#2](https://github.com/feriprasetio/aureka-rsudssma/pull/2), [#3](https://github.com/feriprasetio/aureka-rsudssma/pull/3), [#4](https://github.com/feriprasetio/aureka-rsudssma/pull/4). Publishing a development snapshot does not close or waive migration phase gates. Production cutover requires explicit approval after the full migration and tests.
+
+Public projection differential CI: [526 synthetic cases](https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48468888139). No production publication route.
