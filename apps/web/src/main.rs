@@ -6,6 +6,9 @@ mod actionable_dashboard;
 #[cfg(any(test, target_arch = "wasm32"))]
 mod risk_workspace;
 
+#[cfg(any(test, target_arch = "wasm32"))]
+mod patient_aggregate;
+
 #[cfg(target_arch = "wasm32")]
 mod public_preview;
 
@@ -37,6 +40,7 @@ mod appearance_settings;
 mod preview {
     use crate::actionable_dashboard::ActionableDashboard;
     use crate::clinical_workspace::{ClinicalWorkspace, diagnosis_slug};
+    use crate::patient_aggregate::PatientAggregate;
     use crate::quality_aggregate::QualityAggregate;
     use crate::risk_workspace::RiskWorkspace;
     use crate::workspace_navigation::{
@@ -255,6 +259,8 @@ mod preview {
                                     {(destination.module == Module::Settings && destination.section == "appearance")
                                         .then(|| view! { <crate::appearance_settings::AppearanceSettings prefs=appearance/> })}
                                     {show_quality.then(|| view! { <QualityAggregate/> })}
+                                    {(destination.module == Module::Patients && matches!(destination.section.as_str(), "icd" | "los"))
+                                        .then(|| view! { <PatientAggregate/> })}
                                     {(destination.module == Module::Quality && destination.section == "spm")
                                         .then(|| view! { <crate::workspace_forms::SpmForm/> })}
                                     {(destination.module == Module::Safety && destination.section == "incidents")

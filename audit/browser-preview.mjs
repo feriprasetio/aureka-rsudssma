@@ -350,6 +350,25 @@ try {
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
  }
  console.log('AUREKA_WORKSPACE_SECTION_NAV=5 module paths, active section and mobile width');
+
+ await page.goto('http://127.0.0.1:8765/#/register-pasien');
+ await page.locator('.workspace-section-link[href="#/pasien/statistik/icd"]').click();
+ await page.locator('#patient-ready').waitFor();
+ assert.equal(await page.locator('#patient-months tbody tr').count(),12);
+ assert.equal(await page.locator('#patient-codes tbody tr').count(),2);
+ assert.equal(await page.locator('#patient-los').innerText(),'3.4 hari');
+ await page.selectOption('#patient-scenario','empty');
+ assert.equal(await page.locator('#patient-los').innerText(),'—');
+ assert.equal(await page.locator('#patient-codes tbody tr').count(),0);
+ for(const scenario of ['denied','wrong']){
+   await page.selectOption('#patient-scenario',scenario);
+   await page.locator('#patient-unavailable').waitFor();
+   assert.equal(await page.locator('#patient-ready').count(),0);
+ }
+ await page.locator('.workspace-section-link[href="#/pasien/statistik/los"]').click();
+ await page.locator('#workspace-route[data-workspace-section="los"] #patient-ready').waitFor();
+ assert.equal(await page.locator('#patient-los').innerText(),'3.4 hari');
+ console.log('AUREKA_PATIENT_AGGREGATE=ICD and LOS routes, zero episodes, missing LOS, denied and wrong scope');
  assert.deepEqual(errors,[]);
  console.log('AUREKA_BROWSER_PREVIEW=7 calculators, 9 theme/mode selections, invalid input, reset, mobile width');
 }finally{await browser.close();}
