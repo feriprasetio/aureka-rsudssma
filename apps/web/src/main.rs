@@ -34,6 +34,12 @@ mod clinical_workspace;
 mod quality_aggregate;
 
 #[cfg(target_arch = "wasm32")]
+mod insights_workspace;
+
+#[cfg(target_arch = "wasm32")]
+mod nara_workspace;
+
+#[cfg(target_arch = "wasm32")]
 mod preview {
     use crate::actionable_dashboard::ActionableDashboard;
     use crate::clinical_workspace::{ClinicalWorkspace, diagnosis_slug};
@@ -242,6 +248,8 @@ mod preview {
                                     <p class="notice" role="status">
                                         "Rute dikenali. Alur kerja produksi untuk bagian ini belum tersedia."
                                     </p>
+                                    {(destination.module == Module::Insights).then(|| view! { <crate::insights_workspace::InsightsWorkspace/> })}
+                                    {(destination.module == Module::Nara).then(|| view! { <crate::nara_workspace::NaraWorkspace/> })}
                                     {show_quality.then(|| view! { <QualityAggregate/> })}
                                     {(destination.module == Module::Patients && matches!(destination.section.as_str(), "icd" | "los"))
                                         .then(|| view! { <PatientAggregate/> })}
