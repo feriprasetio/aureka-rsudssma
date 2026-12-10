@@ -141,16 +141,27 @@ impl PublicationError {
         match self {
             Self::Month => "Bulan tidak valid.",
             Self::Mapping => "Pemetaan profil INM belum lengkap. Tinjau master indikator.",
-            Self::Duplicate => "Profil INM ganda. Rekonsiliasi definisi dan unit sebelum publikasi.",
-            Self::Incomplete => "Cakupan 13 profil INM belum lengkap atau akses sumber tidak memadai.",
-            Self::NoPublishableResult => "Belum ada hasil INM tervalidasi yang memenuhi syarat publikasi pada periode ini.",
+            Self::Duplicate => {
+                "Profil INM ganda. Rekonsiliasi definisi dan unit sebelum publikasi."
+            }
+            Self::Incomplete => {
+                "Cakupan 13 profil INM belum lengkap atau akses sumber tidak memadai."
+            }
+            Self::NoPublishableResult => {
+                "Belum ada hasil INM tervalidasi yang memenuhi syarat publikasi pada periode ini."
+            }
         }
     }
 }
 
 fn is_inm(value: &str) -> bool {
-    value.get(..3).is_some_and(|p| p.eq_ignore_ascii_case("inm"))
-        && value.as_bytes().get(3).is_none_or(|b| !b.is_ascii_alphanumeric() && *b != b'_')
+    value
+        .get(..3)
+        .is_some_and(|p| p.eq_ignore_ascii_case("inm"))
+        && value
+            .as_bytes()
+            .get(3)
+            .is_none_or(|b| !b.is_ascii_alphanumeric() && *b != b'_')
 }
 
 // Support governed numeric targets, including the source's numeric string forms.
@@ -158,7 +169,13 @@ fn is_inm(value: &str) -> bool {
 fn target_value(value: &Value) -> Option<f64> {
     let result = match value {
         Value::Number(n) => n.as_f64()?,
-        Value::Bool(b) => if *b { 1.0 } else { 0.0 },
+        Value::Bool(b) => {
+            if *b {
+                1.0
+            } else {
+                0.0
+            }
+        }
         Value::String(s) => {
             let s = s.trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}');
             if s.is_empty() {
@@ -176,7 +193,8 @@ fn target_value(value: &Value) -> Option<f64> {
                     return None;
                 }
                 digits.chars().try_fold(0.0, |sum, c| {
-                    c.to_digit(radix).map(|n| sum * f64::from(radix) + f64::from(n))
+                    c.to_digit(radix)
+                        .map(|n| sum * f64::from(radix) + f64::from(n))
                 })?
             } else {
                 s.parse::<f64>().ok()?
@@ -247,12 +265,27 @@ pub fn build_public_inm(
             actual,
             target,
             operator: result.profile.target_operator.clone(),
-            unit: if result.continuous { result.unit.clone() } else { "%".to_owned() },
+            unit: if result.continuous {
+                result.unit.clone()
+            } else {
+                "%".to_owned()
+            },
             period: period.clone(),
             numerator: if result.continuous { None } else { m.numerator },
-            denominator: if result.continuous { None } else { m.denominator },
-            source: format!("Indikator Mutu tervalidasi · profil {} · {period}", result.profile.code),
-            status: if met { "Memenuhi target" } else { "Belum memenuhi target" },
+            denominator: if result.continuous {
+                None
+            } else {
+                m.denominator
+            },
+            source: format!(
+                "Indikator Mutu tervalidasi · profil {} · {period}",
+                result.profile.code
+            ),
+            status: if met {
+                "Memenuhi target"
+            } else {
+                "Belum memenuhi target"
+            },
         });
     }
     if indicators.is_empty() {
@@ -268,8 +301,14 @@ mod tests {
     #[test]
     fn small_cells_suppress_entire_partition() {
         let rows = [
-            PublicCount { label: "A".into(), count: 4.0 },
-            PublicCount { label: "B".into(), count: 100.0 },
+            PublicCount {
+                label: "A".into(),
+                count: 4.0,
+            },
+            PublicCount {
+                label: "B".into(),
+                count: 100.0,
+            },
         ];
         assert!(safe_partition(&rows).is_empty());
         assert_eq!(safe_partition(&rows[1..]), rows[1..]);
@@ -277,7 +316,10 @@ mod tests {
 
     #[test]
     fn incomplete_catalog_cannot_publish() {
-        assert_eq!(build_public_inm(&[], 2026, 1), Err(PublicationError::Incomplete));
+        assert_eq!(
+            build_public_inm(&[], 2026, 1),
+            Err(PublicationError::Incomplete)
+        );
         assert_eq!(build_public_inm(&[], 2026, 0), Err(PublicationError::Month));
     }
 }
