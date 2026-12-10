@@ -26,6 +26,7 @@ mod performance;
 mod staff_assignment;
 mod spm_repository;
 mod inm_repository;
+mod monthly_reporting;
 pub use spm_repository::SpmImportRow;
 pub use inm_repository::InmSourceRepository;
 pub use clinical_event::ClinicalEventInput;
