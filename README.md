@@ -44,6 +44,7 @@ Use only a dedicated synthetic PostgreSQL database for integration tests. Do not
 - [SPM differential CI](https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48458815256): 2,976/2,976 monthly and aggregation cases matched; native and WASM engine builds pass.
 - [Access navigation differential CI](https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48459725333): 29,952/29,952 source navigation cases; session gate and unit scope unit tests pass. No server auth or data authorization parity claimed.
 - [Server authentication adapter CI](https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48460942561): five authentication tests, seven total backend unit tests, full locked workspace regression pass. Optional development session endpoint; no live authentication or production clinical authorization claim. See [server auth documentation](docs/SERVER_AUTH.md).
+- [Local computation REST API CI](https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48461833150): seven synthetic calculators, HTTP validation and full workspace checks pass. No production business endpoints.
 - [Static dependency audit](https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48447479842): 1,270 source files inventoried.
 
 ## Remaining gates

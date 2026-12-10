@@ -67,6 +67,17 @@ jobs:
         run: |
           test -f apps/web/dist/index.html
           find apps/web/dist -name '*.wasm' -type f -print -quit | grep -q .
+      - name: Browser interaction smoke test (synthetic local preview)
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/aureka-browser"
+          cp audit/browser-preview.mjs "$RUNNER_TEMP/aureka-browser/"
+          npm install --prefix "$RUNNER_TEMP/aureka-browser" --ignore-scripts --no-audit --no-fund --save-exact playwright@1.58.2
+          "$RUNNER_TEMP/aureka-browser/node_modules/.bin/playwright" install chromium
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory apps/web/dist > "$RUNNER_TEMP/aureka-http.log" 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do if curl -fs http://127.0.0.1:8765/ >/dev/null; then break; fi; sleep 1; done
+          node "$RUNNER_TEMP/aureka-browser/browser-preview.mjs"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: aureka-rust-foundation-preview

@@ -143,7 +143,9 @@ name = "aureka-web"
 version = "0.1.0"
 dependencies = [
  "aureka-contracts",
+ "aureka-engine",
  "leptos",
+ "serde_json",
 ]
 
 [[package]]

@@ -612,5 +612,13 @@
     },
     "all_applicable_ci_jobs": "pass",
     "production_enabled": false
+  },
+  "computation_api": {
+    "code_commit": "2fd26f697b1f2c6d35e389d9bf8c053a08822f56",
+    "merge_commit": "88219402db1527ca32123fe9370cbf259d12ddd3",
+    "ci_run": 48461833150,
+    "ci_jobs_passed": 9,
+    "calculators": 7,
+    "scope": "Opt-in local-only synthetic REST computation; no production data, persistence or clinical workflow authorization."
   }
 }
