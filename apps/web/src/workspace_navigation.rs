@@ -74,6 +74,9 @@ pub fn preview_sections(module: Module) -> &'static [SectionLink] {
             "Capaian unit",
         ),
         link("spm", "#/indikator-mutu/spm", "SPM"),
+        link("profile-indicators", "#/indikator-mutu/profil-indikator", "Profil indikator"),
+        link("quality-reconciliation", "#/indikator-mutu/rekonsiliasi", "Rekonsiliasi bukti"),
+        link("audit-indicators", "#/indikator-mutu/form-logbook", "Telaah logbook"),
     ];
     const CLINICAL: &[SectionLink] = &[link(
         "audit-pathway",
@@ -88,6 +91,10 @@ pub fn preview_sections(module: Module) -> &'static [SectionLink] {
     const RISK: &[SectionLink] = &[
         link("overview", "#/manajemen-risiko", "Ringkasan risiko"),
         link("register", "#/manajemen-risiko/register", "Matriks risiko"),
+        link("mitigation", "#/manajemen-risiko/mitigation", "Rencana mitigasi"),
+        link("connections", "#/manajemen-risiko/connections", "Keterkaitan risiko"),
+        link("profile", "#/manajemen-risiko/profile", "Profil risiko"),
+        link("evaluation", "#/manajemen-risiko/evaluation", "Evaluasi pengendalian"),
     ];
     const STAFF: &[SectionLink] = &[link(
         "oppe-fppe",
