@@ -12,3 +12,7 @@ To run after the ephemeral native-to-Postgres harness publishes its actual loopb
 4. The driver forwards one reserved browser request to the real harness and checks exact displayed profile codes and projected counts/status; no mocked response is inserted. It separately proves the fixture mode sends zero harness requests.
 
 The independent PR check compiles/lints the feature and checks runner syntax. The normal Chromium regression checks wrong outer scope and proves that even an explicit CI query never activates the bridge in a normal build. Actual browser-to-native run remains pending until the verified HTTP harness is available.
+
+## Integrated execution candidate
+
+The authorized-quality CI job now builds the test-only frontend, starts a static server on an OS-selected IPv4 loopback port, and runs the ignored native browser test. That test starts its own ephemeral HTTP listener with the existing disposable PostgreSQL runtime role. A synthetic signed token is supplied only to the Node test driver, which authenticates the forwarded request; Chromium never receives the token and sends neither a cookie nor an Authorization header. Existing eight native permission tests remain independent. Both listener and credentials are fixture-only. No browser result is claimed before the integrated CI succeeds.
