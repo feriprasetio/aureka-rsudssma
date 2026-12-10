@@ -35,11 +35,14 @@ jobs:
         run: |
           cd "$RUNNER_TEMP/aureka-source"
           npm ci --ignore-scripts --no-audit --no-fund
+      - name: Install independent pinned audit parser
+        shell: bash
+        run: npm install --prefix "$RUNNER_TEMP/aureka-parser" --ignore-scripts --no-audit --no-fund --save-exact typescript@5.9.3
       - name: Scan source graph without running the legacy application
         shell: bash
         run: |
           node --check audit/source-graph.mjs
-          node audit/source-graph.mjs "$RUNNER_TEMP/aureka-source" "$RUNNER_TEMP/aureka-audit-output"
+          node audit/source-graph.mjs "$RUNNER_TEMP/aureka-source" "$RUNNER_TEMP/aureka-audit-output" "$RUNNER_TEMP/aureka-parser"
       - name: Upload metadata-only static audit report
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
