@@ -6,8 +6,14 @@ mod actionable_dashboard;
 #[cfg(any(test, target_arch = "wasm32"))]
 mod risk_workspace;
 
+#[cfg(target_arch = "wasm32")]
+mod safety_workspace;
+
 #[cfg(any(test, target_arch = "wasm32"))]
 mod patient_aggregate;
+
+#[cfg(target_arch = "wasm32")]
+mod patient_patterns;
 
 #[cfg(target_arch = "wasm32")]
 mod public_preview;
@@ -28,6 +34,12 @@ mod secretariat_workspace;
 mod account_workspace;
 
 #[cfg(target_arch = "wasm32")]
+mod program_workspace;
+
+#[cfg(target_arch = "wasm32")]
+mod workforce_workspace;
+
+#[cfg(target_arch = "wasm32")]
 mod staging_session;
 
 #[cfg(target_arch = "wasm32")]
@@ -35,6 +47,12 @@ mod workspace_navigation;
 
 #[cfg(target_arch = "wasm32")]
 mod clinical_workspace;
+
+#[cfg(target_arch = "wasm32")]
+mod clinical_audit_workspace;
+
+#[cfg(target_arch = "wasm32")]
+mod realcost_workspace;
 
 #[cfg(target_arch = "wasm32")]
 mod quality_aggregate;
@@ -298,6 +316,20 @@ mod preview {
                                     {(destination.module == Module::Nara).then(|| view! { <crate::nara_workspace::NaraWorkspace/> })}
                                     {(destination.module == Module::Settings && destination.section != "appearance")
                                         .then(|| view! { <crate::account_workspace::AccountWorkspace section=destination.section.clone()/> })}
+                                    {(destination.module == Module::Clinical && destination.section == "realcost")
+                                        .then(|| view! { <crate::realcost_workspace::RealcostWorkspace/> })}
+                                    {(destination.module == Module::Clinical && matches!(destination.section.as_str(), "audit-clinical" | "audit-death" | "result-clinical-death"))
+                                        .then(|| view! { <crate::clinical_audit_workspace::ClinicalAuditWorkspace section=destination.section.clone()/> })}
+                                    {(destination.module == Module::Safety && matches!(destination.section.as_str(), "overview" | "investigation" | "fmea-reactive" | "survey" | "responses"))
+                                        .then(|| view! { <crate::safety_workspace::SafetyWorkspace section=destination.section.clone()/> })}
+                                    {(destination.module == Module::Risk && matches!(destination.section.as_str(), "fmea" | "fmea-overview"))
+                                        .then(|| view! { <crate::safety_workspace::FmeaWorkspace reactive=false/> })}
+                                    {(destination.module == Module::Analytics)
+                                        .then(|| view! { <crate::program_workspace::ProgramWorkspace section=destination.section.clone()/> })}
+                                    {(destination.module == Module::Staff && matches!(destination.section.as_str(), "" | "directory" | "team" | "training" | "student-orientation" | "fppe"))
+                                        .then(|| view! { <crate::workforce_workspace::WorkforceWorkspace section=destination.section.clone()/> })}
+                                    {(destination.module == Module::Patients && matches!(destination.section.as_str(), "directory" | "patterns" | "readmisi" | "visite" | "pemulangan" | "case-mix"))
+                                        .then(|| view! { <crate::patient_patterns::PatientPatterns section=destination.section.clone()/> })}
                                     {show_quality.then(|| view! { <QualityAggregate/> })}
                                     {(destination.module == Module::Patients && matches!(destination.section.as_str(), "icd" | "los"))
                                         .then(|| view! { <PatientAggregate/> })}
