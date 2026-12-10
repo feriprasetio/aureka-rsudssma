@@ -80,12 +80,29 @@ pub fn preview_sections(module: Module) -> &'static [SectionLink] {
             "Capaian unit",
         ),
         link("spm", "#/indikator-mutu/spm", "SPM"),
+        link("pic-performance", "#/indikator-mutu/monitoring/kinerja-pic", "Kinerja PIC"),
+        link(
+            "result-category",
+            "#/indikator-mutu/hasil-capaian/kategori-indikator",
+            "Capaian kategori",
+        ),
+        link("sop", "#/indikator-mutu/spo", "SPO"),
         link("profile-indicators", "#/indikator-mutu/profil-indikator", "Profil indikator"),
         link("quality-reconciliation", "#/indikator-mutu/rekonsiliasi", "Rekonsiliasi bukti"),
         link("audit-indicators", "#/indikator-mutu/form-logbook", "Telaah logbook"),
     ];
     const CLINICAL: &[SectionLink] = &[
         link("audit-pathway", "#/peningkatan-kinerja-klinis/clinical-pathway", "Clinical Pathway"),
+        link(
+            "pathway-analysis",
+            "#/peningkatan-kinerja-klinis/clinical-pathway/hasil-capaian",
+            "Capaian Clinical Pathway",
+        ),
+        link(
+            "pathway-manual",
+            "#/peningkatan-kinerja-klinis/clinical-pathway/manual",
+            "Audit manual",
+        ),
         link("audit-clinical", "#/peningkatan-kinerja-klinis/audit-klinis", "Audit Klinis"),
         link("audit-death", "#/peningkatan-kinerja-klinis/audit-kematian", "Audit Kematian"),
         link("result-clinical-death", "#/peningkatan-kinerja-klinis/audit-klinis-dan-kematian/hasil-capaian", "Hasil capaian audit"),

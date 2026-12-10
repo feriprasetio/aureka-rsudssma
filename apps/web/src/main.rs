@@ -58,6 +58,9 @@ mod clinical_audit_workspace;
 mod realcost_workspace;
 
 #[cfg(target_arch = "wasm32")]
+mod extended_quality_workspace;
+
+#[cfg(target_arch = "wasm32")]
 mod quality_aggregate;
 
 #[cfg(target_arch = "wasm32")]
@@ -347,6 +350,10 @@ mod preview {
                                         .then(|| view! { <crate::quality_review_workspace::QualityReview section=destination.section.clone()/> })}
                                     {(destination.module == Module::Risk && matches!(destination.section.as_str(), "mitigation" | "connections" | "profile" | "evaluation"))
                                         .then(|| view! { <crate::quality_review_workspace::RiskEffectiveness/> })}
+                                    {(destination.module == Module::Quality && destination.section == "pic-performance").then(|| view! { <crate::extended_quality_workspace::PicReporting/> })}
+                                    {(destination.module == Module::Quality && destination.section == "sop").then(|| view! { <crate::extended_quality_workspace::SpoWorkspace/> })}
+                                    {(destination.module == Module::Clinical && matches!(destination.section.as_str(), "pathway-analysis" | "pathway-manual")).then(|| view! { <crate::extended_quality_workspace::PathwayReview manual=destination.section=="pathway-manual"/> })}
+                                    {(destination.module == Module::Quality && destination.section == "result-category").then(|| view! { <crate::extended_quality_workspace::CategoryResults/> })}
                                     {show_quality.then(|| view! { <QualityAggregate/> })}
                                     {(destination.module == Module::Patients && matches!(destination.section.as_str(), "icd" | "los"))
                                         .then(|| view! { <PatientAggregate/> })}
