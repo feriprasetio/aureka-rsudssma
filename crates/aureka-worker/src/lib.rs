@@ -13,25 +13,53 @@ mod quality_integration_tests;
 #[cfg(target_arch = "wasm32")]
 mod edge {
     use tokio_postgres::config::SslMode;
-    use worker::{postgres_tls::PassthroughTls, *};
+    #[cfg(not(feature = "ci-local-pg"))]
+    use worker::postgres_tls::PassthroughTls;
+    use worker::*;
 
     const CLEAR_CONTEXT: &str = include_str!("clear_probe_context.sql");
     const READY_PROBE: &str = include_str!("readiness_probe.sql");
 
     async fn readiness(env: &Env) -> Result<bool> {
         let binding = env.hyperdrive("HYPERDRIVE")?;
-        let socket = Socket::builder()
-            .secure_transport(SecureTransport::StartTls)
-            .connect(binding.host(), binding.port())?;
         let mut config = binding
             .connection_string()
             .parse::<tokio_postgres::Config>()
             .map_err(|_| Error::RustError("database configuration unavailable".into()))?;
-        config.ssl_mode(SslMode::Require);
-        let (mut client, connection) = config
-            .connect_raw(socket, PassthroughTls)
-            .await
-            .map_err(|_| Error::RustError("database unavailable".into()))?;
+        #[cfg(not(feature = "ci-local-pg"))]
+        let (mut client, connection) = {
+            let socket = Socket::builder()
+                .secure_transport(SecureTransport::StartTls)
+                .connect(binding.host(), binding.port())?;
+            config.ssl_mode(SslMode::Require);
+            config
+                .connect_raw(socket, PassthroughTls)
+                .await
+                .map_err(|_| Error::RustError("database unavailable".into()))?
+        };
+        #[cfg(feature = "ci-local-pg")]
+        let (mut client, connection) = {
+            // This fixture-only branch cannot be enabled in the default artifact.
+            // Force a literal loopback destination and dedicated database/user.
+            if env
+                .var("AUREKA_CI_LOCAL_PG")
+                .ok()
+                .map(|v| v.to_string())
+                .as_deref()
+                != Some("aureka-ci-local-probe-v1")
+                || binding.host() != "127.0.0.1"
+                || binding.database() != "aureka_ci"
+                || binding.user() != "aureka_ci_workerd_probe"
+            {
+                return Err(Error::RustError("local probe unavailable".into()));
+            }
+            let socket = Socket::builder().connect("127.0.0.1", binding.port())?;
+            config.ssl_mode(SslMode::Disable);
+            config
+                .connect_raw(socket, tokio_postgres::NoTls)
+                .await
+                .map_err(|_| Error::RustError("database unavailable".into()))?
+        };
         wasm_bindgen_futures::spawn_local(async move {
             // Never log wire errors, connection strings or credentials.
             let _ = connection.await;
