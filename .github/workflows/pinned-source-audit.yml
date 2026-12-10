@@ -1,0 +1,49 @@
+name: Pinned AUREKA source audit
+on:
+  push:
+    branches: ['migration/01-active-code-audit']
+  pull_request:
+    branches: ['migration/00-baseline-freeze']
+permissions:
+  contents: read
+concurrency:
+  group: source-audit-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  static-graph:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24'
+      - name: Fetch immutable public source into temporary directory
+        shell: bash
+        run: |
+          set -euo pipefail
+          source="$RUNNER_TEMP/aureka-source"
+          git init "$source"
+          git -C "$source" remote add origin https://github.com/feriprasetio/AUREKA-Hospital-Quality-Intelligence.git
+          git -C "$source" fetch --depth=1 origin 2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311
+          git -C "$source" checkout --detach FETCH_HEAD
+          test "$(git -C "$source" rev-parse HEAD)" = 2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311
+      - name: Install locked parser dependencies without lifecycle scripts
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/aureka-source"
+          npm ci --ignore-scripts --no-audit --no-fund
+      - name: Scan source graph without running the legacy application
+        shell: bash
+        run: |
+          node --check audit/source-graph.mjs
+          node audit/source-graph.mjs "$RUNNER_TEMP/aureka-source" "$RUNNER_TEMP/aureka-audit-output"
+      - name: Upload metadata-only static audit report
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: aureka-pinned-source-graph
+          path: ${{ runner.temp }}/aureka-audit-output/source-graph.json
+          if-no-files-found: error
+          retention-days: 7
