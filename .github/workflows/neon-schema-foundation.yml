@@ -31,6 +31,8 @@ jobs:
           psql -h 127.0.0.1 -U aureka_ci -d aureka_synthetic -v ON_ERROR_STOP=1 -f db/migrations/0001_identity_foundation.sql
           psql -h 127.0.0.1 -U aureka_ci -d aureka_synthetic -v ON_ERROR_STOP=1 -f db/verification/staging_unit_probe.sql
           psql -h 127.0.0.1 -U aureka_ci -d aureka_synthetic -v ON_ERROR_STOP=1 -f db/verification/identity_foundation_ci.sql
+      - name: Verify Worker readiness SQL against isolated roles
+        run: python3 audit/verify-worker-readiness.py
       - name: Verify pinned inventory
         run: |
           python3 - <<'PY'

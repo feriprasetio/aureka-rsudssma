@@ -20,7 +20,25 @@ jobs:
       - run: rustup target add wasm32-unknown-unknown
       - name: Resolve isolated development lock
         run: cargo generate-lockfile
+      - name: Transfer generated public registry lock (one-time bootstrap)
+        run: |
+          python3 - <<'PY'
+          import base64, hashlib
+          from pathlib import Path
+          data = Path('Cargo.lock').read_bytes()
+          assert b'source = "registry+https://github.com/rust-lang/crates.io-index"' in data
+          assert b'git+' not in data
+          encoded = base64.b64encode(data).decode()
+          chunks = [encoded[i:i+512] for i in range(0,len(encoded),512)]
+          print(f'EDGE_LOCK_BEGIN {len(data)} {len(chunks)} {hashlib.sha256(data).hexdigest()}')
+          for i,chunk in enumerate(chunks):
+              print(f'EDGE_LOCK_CHUNK {i:04} {chunk}')
+          print('EDGE_LOCK_END')
+          PY
+      - run: cargo fmt --all --check
+      - run: cargo test --locked
       - run: cargo check --locked --target wasm32-unknown-unknown
+      - run: cargo clippy --locked --target wasm32-unknown-unknown -- -D warnings
       - name: Reject native crypto dependencies
         run: |
           set -euo pipefail

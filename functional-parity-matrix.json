@@ -1186,5 +1186,43 @@
     ],
     "next": "Continue effective object and runtime parity; no deployment or phase promotion.",
     "release_allowed": false
+  },
+  "worker_reproducibility_independent": {
+    "phase": "P00",
+    "batch": "P00-independent-worker-readiness-07",
+    "status": "isolated_worker_probe_and_lock_bootstrap_ci_pending",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "reviewed_target_sha": "6574a8ee0d2d4cdfdb1a76dd53b54e99b54f2ff5",
+    "prior_ci": {
+      "head_sha": "6574a8ee0d2d4cdfdb1a76dd53b54e99b54f2ff5",
+      "pr_workflows_passed": 21
+    },
+    "changed_files": [
+      "crates/aureka-worker/src/lib.rs",
+      "crates/aureka-worker/src/clear_probe_context.sql",
+      "crates/aureka-worker/src/readiness_probe.sql",
+      "audit/verify-worker-readiness.py",
+      ".github/workflows/cloudflare-edge-foundation.yml",
+      ".github/workflows/neon-schema-foundation.yml",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "tests": [
+      {
+        "name": "Exact Worker read-only readiness SQL on isolated PostgreSQL",
+        "result": "pending"
+      },
+      {
+        "name": "Worker locked build, formatting, clippy and native tests",
+        "result": "pending"
+      }
+    ],
+    "scope": "Independent foundation work only; no deploy, no P00/P01/P02 phase promotion. One-time dependency lock bootstrap outputs only public registry metadata via CI, then removed.",
+    "blockers": [
+      "Commit the isolated lock and verify reproducibility; no actual Worker-Hyperdrive runtime probe or private R2 binding tested.",
+      "Effective schema, runtime evidence and full parity remain open."
+    ],
+    "next": "Capture verified generated lock from CI, remove bootstrap output, enforce immutable lock; save CI evidence.",
+    "release_allowed": false
   }
 }
