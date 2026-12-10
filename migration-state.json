@@ -960,5 +960,39 @@
       "migration-state.json",
       "functional-parity-matrix.json"
     ]
+  },
+  "inm_projection_p00": {
+    "phase": "P00",
+    "batch": "P00-independent-inm-projection-05",
+    "status": "rust_projection_implemented_ci_pending_no_runtime_activation",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "reviewed_target_sha": "40e206284060abdcae297c53b5ed81f9dc9acbaf",
+    "changed_files": [
+      "crates/engine/src/inm_source_projection.rs",
+      "crates/engine/src/lib.rs",
+      "crates/engine/tests/inm_source_projection_parity.rs",
+      "audit/inm-source-synthetic.sql",
+      "audit/generate-inm-source-fixture.py",
+      ".github/workflows/inm-source-projection-parity.yml",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "tests": [
+      {
+        "name": "Synthetic PostgreSQL comparison of both source definitions with pure Rust",
+        "result": "pending"
+      },
+      {
+        "name": "Rust fmt, clippy, tests, WASM build",
+        "result": "pending"
+      }
+    ],
+    "scope": "Independent pure engine projection only; no actual source reader, SQL cohort selection, full calculator, public route or deployment. No P00 gate promotion.",
+    "blockers": [
+      "Effective vs candidate contracts remain distinct until rebaseline approval.",
+      "Full calculation and live role, schema, RLS and runtime evidence outstanding."
+    ],
+    "next": "Observe CI results and fix any failures; maintain no-deploy gate.",
+    "release_allowed": false
   }
 }

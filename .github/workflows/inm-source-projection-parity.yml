@@ -1,0 +1,47 @@
+name: INM internal source projection parity (synthetic)
+on:
+  push:
+    branches: ['feat/full-rust-cf']
+  pull_request:
+    branches: ['main']
+permissions:
+  contents: read
+jobs:
+  projection:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: aureka_ci
+          POSTGRES_PASSWORD: synthetic_only
+          POSTGRES_DB: aureka_synthetic
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U aureka_ci -d aureka_synthetic"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGPASSWORD: synthetic_only
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Fetch pinned source and generate synthetic SQL reference
+        run: |
+          set -euo pipefail
+          source="$RUNNER_TEMP/aureka-inm-source"
+          git init "$source"
+          git -C "$source" remote add origin https://github.com/feriprasetio/AUREKA-Hospital-Quality-Intelligence.git
+          git -C "$source" fetch --depth=1 origin d25b6a335add22456e0f4bfc931d59f083d61952
+          git -C "$source" checkout --detach FETCH_HEAD
+          python3 audit/generate-inm-source-fixture.py "$source" "$RUNNER_TEMP/inm-source.json"
+      - run: cargo fmt --all --check
+      - run: cargo clippy --locked -p aureka-engine --all-targets -- -D warnings
+      - run: cargo test --locked -p aureka-engine
+      - name: Compare Rust projection with effective and candidate SQL
+        env:
+          AUREKA_INM_SOURCE_FIXTURE: ${{ runner.temp }}/inm-source.json
+        run: cargo test --locked -p aureka-engine --test inm_source_projection_parity -- --ignored --nocapture
+      - run: rustup target add wasm32-unknown-unknown
+      - run: cargo build --locked -p aureka-engine --target wasm32-unknown-unknown --release
