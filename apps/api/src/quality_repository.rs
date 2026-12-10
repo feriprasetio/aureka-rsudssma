@@ -73,6 +73,13 @@ fn date(v: &Value,key: &str) -> Result<Option<String>> {
     Ok(Some(s))
 }
 
+async fn lock_profile_year(tx: &mut Transaction<'_,Postgres>, year: i32) -> Result<()> {
+    let key=format!("aureka_quality.indicator_profile_set:{year}");
+    sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))")
+        .bind(key).execute(&mut **tx).await?;
+    Ok(())
+}
+
 async fn actor_role(tx: &mut Transaction<'_,Postgres>, actor: Uuid) -> Result<(String,Option<i64>)> {
     if actor.is_nil() { return Err(RpcError::Forbidden); }
     sqlx::query_as::<_,(String,Option<i64>)>(
@@ -284,6 +291,7 @@ impl QualityRepository {
         let mut tx=self.pool.begin().await?;
         let (role,_)=actor_role(&mut tx,verified_actor).await?;
         if role!="ADMIN" { return Err(RpcError::Forbidden); }
+        lock_profile_year(&mut tx,year).await?;
         let (old_version,old_year,old_room,old_code)=sqlx::query_as::<_,(i32,i32,i64,String)>(
             "SELECT version,profile_year,room_id,code FROM aureka_quality.indicator_profiles
              WHERE id=$1::text::uuid AND status IN ('published','draft') FOR UPDATE")
