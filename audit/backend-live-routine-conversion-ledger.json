@@ -3,8 +3,8 @@
   "scope": "Application schemas only; extension-owned routines excluded; live catalog distinct from pinned repository baseline. No application rows read.",
   "method": "Candidate links identified from this migration branch; not a verified parity assessment. Other existing Rust implementations may exist for unreconciled routines. Overloads are inventoried individually.",
   "total_routines": 359,
-  "identified_candidate_routine_links": 221,
-  "unreconciled_routine_entries": 138,
+  "identified_candidate_routine_links": 238,
+  "unreconciled_routine_entries": 121,
   "active_edge_functions": 11,
   "release_allowed": false,
   "routines": [
@@ -46,8 +46,9 @@
       "returns": "TABLE(source_id uuid, label text, source_status text, room_id bigint, source_date date)",
       "volatility": "s",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger",
-      "notes": "Specific-source lookup for all 13 kinds implemented in governance_rpc.rs; full catalog enumeration not ported. Excluded from linked count."
+      "conversion": "candidate_mapping_identified_unverified",
+      "notes": "Native candidate with stricter authorization, no production routes/grants; integration and source parity unverified.",
+      "target_path": "apps/api/src/quality_repository/spo_references.rs"
     },
     {
       "schema": "aureka_governance",
@@ -1559,7 +1560,9 @@
       "returns": "trigger",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/document_approvals.rs",
+      "notes": "Explicit transactional repository operation; all alternate writers or creation paths must be reconciled before activation."
     },
     {
       "schema": "aureka_system",
@@ -1678,7 +1681,9 @@
       "returns": "trigger",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/document_approvals.rs",
+      "notes": "Explicit transactional repository operation; all alternate writers or creation paths must be reconciled before activation."
     },
     {
       "schema": "aureka_system",
@@ -1687,7 +1692,9 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/document_knowledge.rs",
+      "notes": "Native candidate with stricter authorization, no production routes/grants; integration and source parity unverified."
     },
     {
       "schema": "aureka_system",
@@ -1742,7 +1749,9 @@
       "returns": "trigger",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/document_knowledge.rs",
+      "notes": "Explicit transactional repository operation; all alternate writers or creation paths must be reconciled before activation."
     },
     {
       "schema": "aureka_system",
@@ -1769,7 +1778,9 @@
       "returns": "trigger",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "db/neon/document_integrity_candidate.sql",
+      "notes": "Native candidate with stricter authorization, no production routes/grants; integration and source parity unverified."
     },
     {
       "schema": "aureka_system",
@@ -1923,7 +1934,9 @@
       "returns": "TABLE(chunk_id uuid, document_id uuid, document_version_id uuid, document_code text, document_title text, chunk_no integer, content text, source_version integer, score numeric)",
       "volatility": "s",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/document_knowledge.rs",
+      "notes": "Native candidate with stricter authorization, no production routes/grants; integration and source parity unverified."
     },
     {
       "schema": "aureka_system",
@@ -2263,7 +2276,9 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/document_approvals.rs",
+      "notes": "Native candidate with stricter authorization, no production routes/grants; integration and source parity unverified."
     },
     {
       "schema": "public",
@@ -2528,7 +2543,9 @@
       "returns": "jsonb",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/spo_references.rs",
+      "notes": "Native candidate with stricter authorization, no production routes/grants; integration and source parity unverified."
     },
     {
       "schema": "public",
@@ -2626,7 +2643,9 @@
       "returns": "TABLE(artifact_id uuid, artifact_code text, title text, artifact_type text, created_at timestamp with time zone, sha256 text, signatures jsonb)",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/document_approvals.rs",
+      "notes": "Native candidate with stricter authorization, no production routes/grants; integration and source parity unverified."
     },
     {
       "schema": "public",
@@ -2635,7 +2654,9 @@
       "returns": "TABLE(asset_id uuid, asset_code text, signer_name text, signer_position text, required_role text, status text, image_mime_type text, image_data_base64 text, image_sha256 text, authorized_at timestamp with time zone, authorized_user_id uuid)",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/document_approvals.rs",
+      "notes": "Native candidate with stricter authorization, no production routes/grants; integration and source parity unverified."
     },
     {
       "schema": "public",
@@ -3132,7 +3153,9 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/document_approvals.rs",
+      "notes": "Native candidate with stricter authorization, no production routes/grants; integration and source parity unverified."
     },
     {
       "schema": "public",
@@ -3141,7 +3164,9 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/document_approvals.rs",
+      "notes": "Native candidate with stricter authorization, no production routes/grants; integration and source parity unverified."
     },
     {
       "schema": "public",
@@ -3198,7 +3223,9 @@
       "returns": "boolean",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/spo_references.rs",
+      "notes": "Native candidate with stricter authorization, no production routes/grants; integration and source parity unverified."
     },
     {
       "schema": "public",
@@ -3207,7 +3234,9 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/document_approvals.rs",
+      "notes": "Native candidate with stricter authorization, no production routes/grants; integration and source parity unverified."
     },
     {
       "schema": "public",
@@ -3267,7 +3296,9 @@
       "returns": "jsonb",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/spo_references.rs",
+      "notes": "Native candidate with stricter authorization, no production routes/grants; integration and source parity unverified."
     },
     {
       "schema": "public",
@@ -3465,7 +3496,9 @@
       "returns": "jsonb",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/document_approvals.rs",
+      "notes": "Native candidate with stricter authorization, no production routes/grants; integration and source parity unverified."
     },
     {
       "schema": "public",
