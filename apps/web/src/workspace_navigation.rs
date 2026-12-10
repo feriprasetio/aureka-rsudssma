@@ -57,6 +57,10 @@ const fn link(section: &'static str, href: &'static str, label: &'static str) ->
 // Only routes with an implemented local preview are advertised here.
 // These links are navigation, never a permission decision.
 pub fn preview_sections(module: Module) -> &'static [SectionLink] {
+    const PATIENTS: &[SectionLink] = &[
+        link("icd", "#/pasien/statistik/icd", "Distribusi ICD-10"),
+        link("los", "#/pasien/statistik/los", "Lama rawat (LOS)"),
+    ];
     const QUALITY: &[SectionLink] = &[
         link("quality-overview", "#/indikator-mutu", "Ringkasan mutu"),
         link(
@@ -96,6 +100,7 @@ pub fn preview_sections(module: Module) -> &'static [SectionLink] {
         "Pemantauan RTL",
     )];
     match module {
+        Module::Patients => PATIENTS,
         Module::Quality => QUALITY,
         Module::Clinical => CLINICAL,
         Module::Safety => SAFETY,
