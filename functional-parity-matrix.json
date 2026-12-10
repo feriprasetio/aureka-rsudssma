@@ -704,5 +704,12 @@
     "differential_cases": 210,
     "result": "pass",
     "scope": "Governed synthetic rating aggregation, lexical synthetic labels; not full JS coercion or locale order parity."
+  },
+  "quality_read_adapter": {
+    "code_commit": "ab61fb491af165577b32b91680bd93e5bcd7adb3",
+    "ci_run": 48471082530,
+    "ci_job": 148895165077,
+    "result": "pass",
+    "scope": "Loopback-only staging profile metadata and unit monthly counts, synthetic mock HTTP only; live RLS/assignment parity pending."
   }
 }
