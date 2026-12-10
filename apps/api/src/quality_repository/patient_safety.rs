@@ -153,3 +153,127 @@ impl QualityRepository {
         Ok(())
     }
 }
+
+impl QualityRepository {
+    /// Public reporting candidate, not a registered route. Dedicated restricted
+    /// pool and edge rate limits required. Never log the token or report payload.
+    pub async fn public_submit_incident(&self,token:&str,payload:Value)->Result<Value>{
+        if !(16..=64).contains(&token.len())||!payload.is_object()||payload.to_string().len()>16000{
+            return Err(RpcError::Invalid);}
+        let mut clean=serde_json::Map::new();
+        for k in ["A1","A2","A3","A4","A7","A8","B1","D3","D6","reporter_name","reporter_contact"]{
+            if let Some(v)=payload.get(k){
+                let s=match v{Value::Null=>String::new(),Value::String(s)=>s.clone(),v=>v.to_string()};
+                clean.insert(k.to_owned(),Value::String(s.chars().take(4000).collect()));
+            }
+        }
+        let clean=Value::Object(clean);
+        required(&clean,"A1",10)?;
+        date(&clean,"A2")?.ok_or(RpcError::Invalid)?;
+        let mut tx=self.pool.begin().await?;
+        sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended('aureka.public_incident_rate_limit',0))")
+            .execute(&mut *tx).await?;
+        let (link,room)=sqlx::query_as::<_,(i64,i64)>("SELECT l.id,l.room_id
+            FROM aureka_patient_safety.public_report_links l JOIN public.master_rooms r ON r.id=l.room_id
+            WHERE l.token=$1 AND l.is_active AND r.is_active FOR SHARE OF l,r")
+            .bind(token).fetch_optional(&mut *tx).await?.ok_or(RpcError::Forbidden)?;
+        let (recent,global)=sqlx::query_as::<_,(i64,i64)>("SELECT count(*) FILTER(WHERE link_id=$1 AND created_at>now()-interval '10 minutes'),
+            count(*) FROM aureka_patient_safety.public_incident_reports WHERE created_at>now()-interval '1 hour'")
+            .bind(link).fetch_one(&mut *tx).await?;
+        if recent>=5||global>=60{return Err(RpcError::Conflict);}
+        let reference=sqlx::query_scalar::<_,String>("INSERT INTO aureka_patient_safety.public_incident_reports(link_id,room_id,payload)
+            VALUES($1,$2,$3::text::jsonb) RETURNING upper(left(replace(id::text,'-',''),8))")
+            .bind(link).bind(room).bind(clean.to_string()).fetch_one(&mut *tx).await?;
+        tx.commit().await?;
+        Ok(serde_json::json!({"ok":true,"reference":reference}))
+    }
+
+    pub async fn incident_improvement_trace(&self,actor:Uuid,incident:Uuid)->Result<Value>{
+        let mut tx=self.pool.begin().await?;
+        let c=me(&mut tx,actor).await?;
+        if !matches!(c.role.as_str(),"ADMIN"|"PMKP"){return Err(RpcError::Forbidden);}
+        for p in ["incident.read","incident.read.investigation_detail","risk.read"]{
+            require_permission(&mut tx,&c,p).await?;
+        }
+        let room=sqlx::query_scalar::<_,Option<i64>>("SELECT room_id FROM aureka_patient_safety.incidents
+            WHERE id=$1::text::uuid FOR SHARE").bind(incident.to_string()).fetch_optional(&mut *tx).await?.ok_or(RpcError::Forbidden)?;
+        scoped(&mut tx,actor,&c,room).await?;
+        // ADMIN/PMKP have all-room/global access by the source role contract.
+        // All relation traversals are explicit, never inferred from incident text.
+        let raw=sqlx::query_scalar::<_,String>("WITH i AS MATERIALIZED (
+            SELECT id,room_id,incident_type,incident_date,status,(now() AT TIME ZONE 'Asia/Pontianak')::date AS today
+            FROM aureka_patient_safety.incidents WHERE id=$1::text::uuid
+        ), investigations AS MATERIALIZED (
+            SELECT t.id,t.status FROM aureka_patient_safety.investigations t JOIN i ON i.id=t.incident_id
+        ), fmea AS MATERIALIZED (
+            SELECT f.id,f.risk_register_id FROM aureka_risk.fmea_analyses f JOIN i ON i.id=f.source_incident_id
+            LEFT JOIN aureka_risk.risk_register r ON r.id=f.risk_register_id
+            WHERE f.analysis_type='reactive' AND (f.risk_register_id IS NULL OR r.id IS NOT NULL)
+        ), risks AS MATERIALIZED (
+            SELECT DISTINCT r.id FROM fmea f JOIN aureka_risk.risk_register r ON r.id=f.risk_register_id
+        ), plans AS MATERIALIZED (
+            SELECT DISTINCT m.id FROM risks r JOIN aureka_risk.mitigation_plan_risks p ON p.risk_id=r.id
+            JOIN aureka_risk.mitigation_plans m ON m.id=p.plan_id
+        ), sources AS (
+            SELECT 'incident'::text kind,id FROM i UNION ALL SELECT 'investigation',id FROM investigations
+            UNION ALL SELECT 'fmea',id FROM fmea UNION ALL SELECT 'risk',id FROM risks UNION ALL SELECT 'mitigation',id FROM plans
+        ), linked AS MATERIALIZED (
+            SELECT DISTINCT a.id,a.status FROM sources s JOIN aureka_governance.action_source_links l
+            ON l.source_kind=s.kind AND l.source_id=s.id AND l.unlinked_at IS NULL JOIN aureka_governance.actions a ON a.id=l.action_id
+        ), evaluated AS (
+            SELECT a.*,e.result,e.decision,e.evaluated_at FROM linked a LEFT JOIN LATERAL
+            (SELECT result,decision,evaluated_at FROM aureka_governance.action_evaluations WHERE action_id=a.id
+             ORDER BY evaluated_at DESC,id DESC LIMIT 1)e ON true
+        ) SELECT jsonb_build_object('incident_id',i.id,'basis','explicit_incident_improvement_trace_v1','status',i.status,
+            'investigations',(SELECT count(*) FROM investigations),'investigations_closed',(SELECT count(*) FROM investigations WHERE status='closed'),
+            'reactive_fmea',(SELECT count(*) FROM fmea),'risks',(SELECT count(*) FROM risks),'mitigation_plans',(SELECT count(*) FROM plans),
+            'actions',(SELECT count(*) FROM linked),'actions_evaluated',(SELECT count(*) FROM evaluated WHERE evaluated_at IS NOT NULL),
+            'actions_verified_effective',(SELECT count(*) FROM evaluated WHERE status='terverifikasi' AND result='efektif' AND decision='ditutup'),
+            'similar_reports',CASE WHEN i.status<>'draft' AND i.room_id IS NOT NULL AND nullif(btrim(i.incident_type),'') IS NOT NULL
+            AND i.incident_date<=i.today THEN jsonb_build_object('window_days',90,
+                'observed_days',least(i.incident_date+90,i.today)-i.incident_date,'window_complete',i.incident_date+90<=i.today,
+                'similar_reports',(SELECT count(*) FROM aureka_patient_safety.incidents n
+                    WHERE n.id<>i.id AND n.room_id=i.room_id AND lower(btrim(n.incident_type))=lower(btrim(i.incident_type))
+                    AND n.status IN ('submitted','under_review','investigation','closed')
+                    AND n.incident_date>i.incident_date AND n.incident_date<=least(i.incident_date+90,i.today))) ELSE NULL END)::text FROM i")
+            .bind(incident.to_string()).fetch_one(&mut *tx).await?;
+        let result=serde_json::from_str(&raw).map_err(|_|RpcError::Database)?;
+        tx.commit().await?;
+        Ok(result)
+    }
+
+    pub async fn actionable_safety(&self,actor:Uuid,year:i32,room:Option<i64>,include_fmea:bool)->Result<Value>{
+        if !(2000..=2200).contains(&year){return Err(RpcError::Invalid);}
+        let mut tx=self.pool.begin().await?;
+        let c=me(&mut tx,actor).await?;
+        require_permission(&mut tx,&c,"incident.read").await?;
+        if let Some(room)=room{room_access(&mut tx,actor,&c.role,c.primary,room).await?;}
+        let fmea=include_fmea&&can_manage(&c);
+        let raw=sqlx::query_scalar::<_,String>("WITH incidents AS MATERIALIZED (
+            SELECT i.id,i.incident_code,i.incident_type,i.unit_name,i.incident_date,i.status,coalesce(i.submitted_at,i.created_at) reported_at,
+            CASE WHEN coalesce(i.summary,'') ~* '(hampir (jatuh|terjatuh)|nyaris (jatuh|terjatuh))' THEN 'Hampir terjatuh'
+                WHEN coalesce(i.summary,'') ~* '(jatuh|terjatuh)' THEN 'Kejadian terkait jatuh'
+                WHEN coalesce(i.summary,'') ~* '(obat|medikasi|dosis)' THEN 'Kejadian terkait obat'
+                WHEN coalesce(i.summary,'') ~* '(identitas|identifikasi|gelang)' THEN 'Kejadian terkait identifikasi'
+                WHEN coalesce(i.summary,'') ~* '(spesimen|sampel)' THEN 'Kejadian terkait spesimen'
+                WHEN coalesce(i.summary,'') ~* '(ular|hewan)' THEN 'Kejadian terkait lingkungan/hewan'
+                WHEN coalesce(i.summary,'') ~* '(infus|kateter)' THEN 'Kejadian terkait alat/tindakan' ELSE NULL END case_category
+            FROM aureka_patient_safety.incidents i WHERE ($2::bigint IS NULL OR i.room_id=$2)
+            AND ($3 IN ('ADMIN','PMKP') OR i.room_id=$4 OR EXISTS(SELECT 1 FROM aureka_system.user_room_assignments a
+                WHERE a.user_id=$5::text::uuid AND a.room_id=i.room_id AND a.is_active))
+            AND ($3 IN ('ADMIN','PMKP','MANAGEMENT') OR i.created_by=$5::text::uuid)
+            AND coalesce(i.incident_date,(i.created_at AT TIME ZONE 'Asia/Pontianak')::date)>=make_date($1,1,1)
+            AND coalesce(i.incident_date,(i.created_at AT TIME ZONE 'Asia/Pontianak')::date)<make_date($1+1,1,1)
+        ), latest AS (
+            SELECT * FROM incidents ORDER BY (status='draft'),incident_date DESC NULLS LAST,reported_at DESC NULLS LAST,id DESC LIMIT 1
+        ) SELECT jsonb_build_object('year',$1::integer,'generated_at',now(),'latest',(SELECT to_jsonb(l) FROM latest l),
+            'draft_count',(SELECT count(*) FROM incidents WHERE status='draft'),'submitted_count',(SELECT count(*) FROM incidents WHERE status<>'draft'),
+            'fmea_candidates',CASE WHEN $6::boolean THEN (SELECT count(*) FROM incidents i WHERE i.status<>'draft'
+                AND NOT EXISTS(SELECT 1 FROM aureka_risk.fmea_analyses f WHERE f.analysis_type='reactive' AND f.source_incident_id=i.id))
+                ELSE NULL END)::text")
+            .bind(year).bind(room).bind(&c.role).bind(c.primary).bind(actor.to_string()).bind(fmea).fetch_one(&mut *tx).await?;
+        let result=serde_json::from_str(&raw).map_err(|_|RpcError::Database)?;
+        tx.commit().await?;
+        Ok(result)
+    }
+}
