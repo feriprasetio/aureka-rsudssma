@@ -258,3 +258,25 @@ impl QualityRepository {
         let result=serde_json::from_str(&raw).map_err(|_|RpcError::Database)?;tx.commit().await?;Ok(result)
     }
 }
+
+impl QualityRepository{
+    pub async fn clinical_pathway_patient_candidates(&self,actor:Uuid,template:&str,room:Option<i64>)->Result<Value>{
+        if template.is_empty()||template.len()>100{return Err(RpcError::Invalid);}
+        let mut tx=self.pool.begin().await?;let c=me(&mut tx,actor).await?;
+        clinical_access(&mut tx,&c).await?;
+        let (rooms,permissions)=context(&mut tx,actor,&c,room).await?;
+        let raw=sqlx::query_scalar::<_,String>("SELECT coalesce(jsonb_agg(to_jsonb(r)),'[]'::jsonb)::text FROM aureka_private.native_read_clinical_pathway_patient_candidates($1::text::uuid,$2,$3::bigint[],$4::text[],$5,$6) r")
+            .bind(actor.to_string()).bind(&c.role).bind(rooms).bind(permissions).bind(template).bind(room).fetch_one(&mut *tx).await?;
+        let result=serde_json::from_str(&raw).map_err(|_|RpcError::Database)?;tx.commit().await?;Ok(result)
+    }
+    pub async fn indicator_review_workspace(&self,actor:Uuid,indicator:Uuid,search:&str)->Result<Value>{
+        if search.chars().count()>200{return Err(RpcError::Invalid);}
+        let mut tx=self.pool.begin().await?;let c=me(&mut tx,actor).await?;
+        if !matches!(c.role.as_str(),"ADMIN"|"PMKP"){return Err(RpcError::Forbidden);}
+        require(&mut tx,&c,"quality.read.aggregate").await?;
+        let (rooms,permissions)=context(&mut tx,actor,&c,None).await?;
+        let raw=sqlx::query_scalar::<_,String>("SELECT aureka_private.native_read_indicator_review_workspace($1::text::uuid,$2,$3::bigint[],$4::text[],$5::text::uuid,$6)::text")
+            .bind(actor.to_string()).bind(&c.role).bind(rooms).bind(permissions).bind(indicator.to_string()).bind(search).fetch_one(&mut *tx).await?;
+        let result=serde_json::from_str(&raw).map_err(|_|RpcError::Database)?;tx.commit().await?;Ok(result)
+    }
+}
