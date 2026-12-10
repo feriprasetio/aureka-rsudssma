@@ -74,3 +74,5 @@ Structured workspace and tabular batch merged after [full CI and browser checks]
 Governance/workforce [3,308 source differential cases passed](https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48475343890); full workspace CI pending.
 
 Governance/workforce merged after [full CI and browser forms](https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48475547265). Staging session UI batch pending verification: [scope](docs/STAGING_SESSION_UI.md).
+
+Staging session adapter: [mock CI passed](https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48476288511); full browser and workspace gate pending.

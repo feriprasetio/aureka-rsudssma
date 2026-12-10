@@ -444,6 +444,13 @@
       "scope": "Governed synthetic inputs, OPPE final scoring only, not operational authorization or clinical privileges.",
       "merge_commit": "f94e04c89629a6653dba44c869983db04b381451",
       "workspace_ci": 48475547265
+    },
+    "target_staging_session": {
+      "code_commit": "2f3d634c9bfd2f7eb315723d205311a35178dabc",
+      "ci_run": 48476288511,
+      "ci_job": 148912536037,
+      "result": "pass",
+      "scope": "Synthetic loopback login adapter HTTP tests; no real authentication or RLS validation."
     }
   },
   "not_verified": [
@@ -638,7 +645,7 @@
     "merge_commit": "f94e04c89629a6653dba44c869983db04b381451"
   },
   "batch_staging_session_ui": {
-    "status": "implemented_pending_ci",
+    "status": "adapter_mock_passed_workspace_pending",
     "release_allowed": false,
     "scope": "Loopback-only staging session adapter and read tables; source username-auth Edge Function remains transitional."
   }
