@@ -1,0 +1,5 @@
+# Internal Quality aggregate (synthetic)
+
+The workspace mounts for internal indicator overview, unit results, and report-monitoring routes. It displays the active published profile projection, monthly record count by grain, and monthly report status/period. Missing month, explicit zero, empty profile list, unavailable results, and wrong scope are distinguished. A scoped parser converts only displayed aggregate fields from the existing read-surface shape to frontend types, rejects mismatching room/year, and fails closed before rendering any of the three panels. Optional values do not invent targets or dates.
+
+Shared shape is the native adapter documented in `docs/QUALITY_STAGING_READS.md` and mirrored by the internal Worker read surfaces (#29). No endpoint is configured or used here. No login, network client, storage, dashboard auto-publication or patient records. Browser tests prove no API requests for this slice. Any real integration still requires approved authenticated Worker HTTP mapping, deployed role/unit rules, and acceptance testing with synthetic data.
