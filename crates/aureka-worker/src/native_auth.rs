@@ -90,3 +90,85 @@ pub async fn logout(client:&Client,token:&str)->Result<()>{
     client.execute("UPDATE aureka_auth.access_sessions SET revoked_at=now() WHERE token_digest=sha256(convert_to($1,'UTF8')) AND revoked_at IS NULL",&[&token]).await.map_err(|_|AuthError::Unavailable)?;
     Ok(())
 }
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ResetPassword {pub user_id:String,pub new_password:String}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ChangePassword {pub current_password:String,pub new_password:String}
+fn uuid_ok(s:&str)->bool{
+    s.len()==36&&s.bytes().enumerate().all(|(i,b)|if matches!(i,8|13|18|23){b==b'-'}else{b.is_ascii_hexdigit()})
+}
+fn strong(s:&str)->bool{(12..=72).contains(&s.len())&&!s.contains('\0')}
+async fn revoke(tx:&tokio_postgres::Transaction<'_>,user:&str)->Result<()>{
+    for sql in ["UPDATE aureka_auth.access_sessions SET revoked_at=now() WHERE user_id=$1::text::uuid AND revoked_at IS NULL",
+        "UPDATE aureka_auth.sessions SET revoked_at=now() WHERE user_id=$1::text::uuid AND revoked_at IS NULL"]{
+        tx.execute(sql,&[&user]).await.map_err(|_|AuthError::Unavailable)?;
+    }Ok(())
+}
+async fn locked_session(tx:&tokio_postgres::Transaction<'_>,token:&str)->Result<Session>{
+    if !valid_token(token){return Err(AuthError::Denied);}
+    let row=tx.query_opt("SELECT u.id::text,r.code,p.primary_room_id,p.must_change_password FROM aureka_auth.access_sessions s
+        JOIN aureka_auth.auth_users u ON u.id=s.user_id JOIN aureka_system.user_profiles p ON p.user_id=u.id
+        JOIN aureka_system.app_roles r ON r.id=p.role_id WHERE s.token_digest=sha256(convert_to($1,'UTF8')) AND s.revoked_at IS NULL
+        AND s.created_at<=now() AND s.expires_at>now() AND u.disabled_at IS NULL AND p.is_active AND p.deactivated_at IS NULL AND r.is_active
+        FOR UPDATE OF u,p FOR SHARE OF s,r",&[&token]).await.map_err(|_|AuthError::Unavailable)?.ok_or(AuthError::Denied)?;
+    decode(&row)
+}
+pub async fn reset_password(client:&mut Client,token:&str,p:ResetPassword)->Result<String>{
+    if !uuid_ok(&p.user_id)||!strong(&p.new_password){return Err(AuthError::Invalid);}
+    verify_role(client).await?;
+    let actor=session(client,token).await?;
+    if actor.role_code!="ADMIN"||actor.must_change_password||actor.user_id.eq_ignore_ascii_case(&p.user_id){return Err(AuthError::Denied);}
+    // Quota commits independently of a failing reset.
+    let count=client.query_one("INSERT INTO aureka_auth.login_rate_windows AS w(key_digest,attempts)
+        VALUES(sha256(convert_to('admin-reset:'||$1,'UTF8')),1) ON CONFLICT(key_digest) DO UPDATE SET
+        attempts=CASE WHEN w.window_started_at<=now()-interval '10 minutes' THEN 1 ELSE least(w.attempts+1,1000000) END,
+        window_started_at=CASE WHEN w.window_started_at<=now()-interval '10 minutes' THEN now() ELSE w.window_started_at END RETURNING attempts",
+        &[&actor.user_id]).await.map_err(|_|AuthError::Unavailable)?;
+    if count.try_get::<_,i32>(0).map_err(|_|AuthError::Unavailable)?>10{return Err(AuthError::Limited);}
+    let tx=client.transaction().await.map_err(|_|AuthError::Unavailable)?;
+    tx.query_one("SELECT pg_advisory_xact_lock(hashtextextended('aureka.admin.identity',0))",&[]).await.map_err(|_|AuthError::Unavailable)?;
+    let actual=locked_session(&tx,token).await?;
+    if actual.user_id!=actor.user_id||actual.role_code!="ADMIN"||actual.must_change_password{return Err(AuthError::Denied);}
+    let row=tx.query_opt("SELECT p.username FROM aureka_system.user_profiles p JOIN aureka_auth.auth_users u ON u.id=p.user_id
+        WHERE p.user_id=$1::text::uuid AND p.is_active AND p.deactivated_at IS NULL AND u.disabled_at IS NULL FOR UPDATE OF p,u",
+        &[&p.user_id]).await.map_err(|_|AuthError::Unavailable)?.ok_or(AuthError::Denied)?;
+    let name:Option<String>=row.try_get(0).map_err(|_|AuthError::Unavailable)?;
+    if tx.execute("UPDATE aureka_auth.auth_users SET password_hash=extensions.crypt($2,extensions.gen_salt('bf',12)),updated_at=now()
+        WHERE id=$1::text::uuid",&[&p.user_id,&p.new_password]).await.map_err(|_|AuthError::Unavailable)?!=1{return Err(AuthError::Unavailable);}
+    if tx.execute("UPDATE aureka_system.user_profiles SET must_change_password=true,must_change_password_at=now(),updated_at=now()
+        WHERE user_id=$1::text::uuid",&[&p.user_id]).await.map_err(|_|AuthError::Unavailable)?!=1{return Err(AuthError::Unavailable);}
+    revoke(&tx,&p.user_id).await?;
+    // Dedicated security audit contains no passwords, hashes or token values.
+    tx.execute("INSERT INTO aureka_auth.native_security_events(actor_id,target_id,event_kind) VALUES($1::text::uuid,$2::text::uuid,'admin_password_reset')",
+        &[&actor.user_id,&p.user_id]).await.map_err(|_|AuthError::Unavailable)?;
+    tx.commit().await.map_err(|_|AuthError::Unavailable)?;
+    Ok(name.unwrap_or_default())
+}
+pub async fn change_password(client:&mut Client,token:&str,p:ChangePassword)->Result<()>{
+    if !strong(&p.new_password)||p.current_password.is_empty()||p.current_password.len()>72||p.current_password.contains('\0')||p.current_password==p.new_password{return Err(AuthError::Invalid);}
+    verify_role(client).await?;
+    let actor=session(client,token).await?;
+    let count=client.query_one("INSERT INTO aureka_auth.login_rate_windows AS w(key_digest,attempts)
+        VALUES(sha256(convert_to('password-change:'||$1,'UTF8')),1) ON CONFLICT(key_digest) DO UPDATE SET
+        attempts=CASE WHEN w.window_started_at<=now()-interval '10 minutes' THEN 1 ELSE least(w.attempts+1,1000000) END,
+        window_started_at=CASE WHEN w.window_started_at<=now()-interval '10 minutes' THEN now() ELSE w.window_started_at END RETURNING attempts",
+        &[&actor.user_id]).await.map_err(|_|AuthError::Unavailable)?;
+    if count.try_get::<_,i32>(0).map_err(|_|AuthError::Unavailable)?>5{return Err(AuthError::Limited);}
+    let tx=client.transaction().await.map_err(|_|AuthError::Unavailable)?;
+    let actual=locked_session(&tx,token).await?;
+    if actual.user_id!=actor.user_id{return Err(AuthError::Denied);}
+    let row=tx.query_one("SELECT CASE WHEN password_hash ~ '^[$]2a[$](10|11|12|13|14)[$][./A-Za-z0-9]{53}$'
+        THEN extensions.crypt($2,password_hash)=password_hash ELSE false END FROM aureka_auth.auth_users WHERE id=$1::text::uuid",
+        &[&actor.user_id,&p.current_password]).await.map_err(|_|AuthError::Unavailable)?;
+    if row.try_get::<_,bool>(0).ok()!=Some(true){return Err(AuthError::Denied);}
+    if tx.execute("UPDATE aureka_auth.auth_users SET password_hash=extensions.crypt($2,extensions.gen_salt('bf',12)),updated_at=now() WHERE id=$1::text::uuid",
+        &[&actor.user_id,&p.new_password]).await.map_err(|_|AuthError::Unavailable)?!=1{return Err(AuthError::Unavailable);}
+    tx.execute("UPDATE aureka_system.user_profiles SET must_change_password=false,must_change_password_at=NULL,updated_at=now() WHERE user_id=$1::text::uuid",&[&actor.user_id]).await.map_err(|_|AuthError::Unavailable)?;
+    revoke(&tx,&actor.user_id).await?;
+    tx.execute("INSERT INTO aureka_auth.native_security_events(actor_id,target_id,event_kind) VALUES($1::text::uuid,$1::text::uuid,'password_change')",&[&actor.user_id]).await.map_err(|_|AuthError::Unavailable)?;
+    tx.commit().await.map_err(|_|AuthError::Unavailable)?;
+    Ok(())
+}
