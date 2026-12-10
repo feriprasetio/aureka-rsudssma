@@ -3,14 +3,14 @@
 use super::*;
 use aureka_engine::{catalog_rules::action_evaluation_contract,risk_workflow::can_manage_all};
 
-struct Caller {role:String,primary:Option<i64>,name:Option<String>}
-async fn me(tx:&mut Transaction<'_,Postgres>,actor:Uuid)->Result<Caller>{
+pub(super) struct Caller {pub(super) role:String,pub(super) primary:Option<i64>,pub(super) name:Option<String>}
+pub(super) async fn me(tx:&mut Transaction<'_,Postgres>,actor:Uuid)->Result<Caller>{
     let (role,primary)=actor_role(tx,actor).await?;
     let name=sqlx::query_scalar::<_,Option<String>>("SELECT full_name FROM aureka_system.user_profiles WHERE user_id=$1::text::uuid")
         .bind(actor.to_string()).fetch_one(&mut **tx).await?;
     Ok(Caller{role,primary,name})
 }
-async fn write_audit(tx:&mut Transaction<'_,Postgres>,actor:Uuid,c:&Caller,action:&str,kind:&str,id:Option<&str>,detail:Value)->Result<()>{
+pub(super) async fn write_audit(tx:&mut Transaction<'_,Postgres>,actor:Uuid,c:&Caller,action:&str,kind:&str,id:Option<&str>,detail:Value)->Result<()>{
     sqlx::query("INSERT INTO aureka_governance.audit_log(actor_user_id,actor_name,actor_role,action,object_type,object_id,detail)
         VALUES($1::text::uuid,$2,$3,$4,$5,$6,$7::text::jsonb)")
         .bind(actor.to_string()).bind(c.name.as_deref()).bind(&c.role).bind(action).bind(kind).bind(id)
@@ -21,12 +21,12 @@ async fn permission(tx:&mut Transaction<'_,Postgres>,c:&Caller,key:&str)->Result
     Ok(sqlx::query_scalar::<_,bool>("SELECT granted FROM aureka_governance.role_permissions WHERE role_code=$1 AND permission=$2 FOR SHARE")
         .bind(&c.role).bind(key).fetch_optional(&mut **tx).await?.unwrap_or(false))
 }
-async fn scoped(tx:&mut Transaction<'_,Postgres>,actor:Uuid,c:&Caller,room:Option<i64>)->Result<()>{
+pub(super) async fn scoped(tx:&mut Transaction<'_,Postgres>,actor:Uuid,c:&Caller,room:Option<i64>)->Result<()>{
     match room{Some(room)=>room_access(tx,actor,&c.role,c.primary,room).await,
         None if can_manage_all(&c.role)=>Ok(()),None=>Err(RpcError::Forbidden)}
 }
 fn admin(c:&Caller)->Result<()>{if c.role=="ADMIN"{Ok(())}else{Err(RpcError::Forbidden)}}
-fn source_role(c:&Caller)->Result<()>{if matches!(c.role.as_str(),"ADMIN"|"PMKP"){Ok(())}else{Err(RpcError::Forbidden)}}
+pub(super) fn source_role(c:&Caller)->Result<()>{if matches!(c.role.as_str(),"ADMIN"|"PMKP"){Ok(())}else{Err(RpcError::Forbidden)}}
 fn json(s:String)->Result<Value>{serde_json::from_str(&s).map_err(|_|RpcError::Database)}
 fn not_blank(s:Option<&str>)->bool{s.is_some_and(|s|!s.trim_matches(' ').is_empty())}
 fn active(status:&str)->bool{!matches!(status.to_ascii_lowercase().as_str(),"archived"|"dibatalkan"|"cancelled"|"canceled"|"withdrawn"|"revoked"|"inactive")}
@@ -69,7 +69,7 @@ async fn source_lookup(tx:&mut Transaction<'_,Postgres>,actor:Uuid,c:&Caller,kin
     scoped(tx,actor,c,room).await?;
     Ok(Source{label,status,room,date})
 }
-async fn lock_action(tx:&mut Transaction<'_,Postgres>,actor:Uuid,c:&Caller,id:Uuid)->Result<Option<i64>>{
+pub(super) async fn lock_action(tx:&mut Transaction<'_,Postgres>,actor:Uuid,c:&Caller,id:Uuid)->Result<Option<i64>>{
     let room=sqlx::query_scalar::<_,Option<i64>>("SELECT assigned_room_id FROM aureka_governance.actions WHERE id=$1::text::uuid FOR UPDATE")
         .bind(id.to_string()).fetch_optional(&mut **tx).await?.ok_or(RpcError::Forbidden)?;
     scoped(tx,actor,c,room).await?;
