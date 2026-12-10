@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "source_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+  "status": "synthetic_source_computation_verified_full_end_to_end_pending",
+  "evidence": {
+    "run_id": 48447995190,
+    "job_id": 148816600033,
+    "job_conclusion": "success",
+    "rustc": "1.100.1",
+    "native_default_tests": 2,
+    "native_all_features_tests": 3,
+    "wasm_quality_build": "pass",
+    "wasm_realcost_build": "pass",
+    "wasm_numeric_parity": "pass",
+    "realcost_logbook_wasm_tests": "pass"
+  },
+  "benchmark": {
+    "quality": {
+      "profiles": 189,
+      "rows": 25000,
+      "prior_ms": 148.065,
+      "memoized_ms": 87
+    },
+    "realcost": {
+      "episodes": 25000,
+      "full_dashboard_ms": 24.351,
+      "reconciliation_only_ms": 7.27
+    },
+    "numeric": {
+      "available": true,
+      "values": 25000,
+      "repetitions": 200,
+      "js_ms": 33.998,
+      "wasm_with_copy_ms": 7.357
+    }
+  },
+  "limitations": [
+    "Source benchmark uses deterministic synthetic fixtures, median of five samples after warmup; not a production SLA.",
+    "Realcost full dashboard and reconciliation-only workloads differ.",
+    "No end-to-end browser, network, API, PostgreSQL load or new Rust application benchmark has been run."
+  ]
+}

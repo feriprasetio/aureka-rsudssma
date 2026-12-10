@@ -1,0 +1,473 @@
+{
+  "schema_version": 2,
+  "source_repo": "feriprasetio/AUREKA-Hospital-Quality-Intelligence",
+  "baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+  "status": "source_static_contract_expanded_not_implementation_parity",
+  "modules": [
+    {
+      "id": "home",
+      "label": "Dashboard",
+      "group": "command_center",
+      "source_status": "available",
+      "visibility": "all-authenticated",
+      "source_roles_expression": "ALL_ROLES",
+      "route": "#beranda",
+      "parity": "UNVERIFIED",
+      "source": "lib/aureka/module-registry.ts",
+      "source_registry_roles": [
+        "ADMIN",
+        "PMKP",
+        "MANAGEMENT",
+        "KABID",
+        "DIREKTUR",
+        "DEWAN_PENGAWAS",
+        "PIC",
+        "VALIDATOR"
+      ],
+      "source_sections": [
+        "actionable dashboard"
+      ],
+      "source_sections_evidence": [
+        "lib/aureka/workspace-route.ts",
+        "components/HomeClient.tsx"
+      ],
+      "authorization_note": "Registry roles are navigation eligibility only; dynamic permission flags, unit checks, RPC policies and denial tests still required."
+    },
+    {
+      "id": "nara",
+      "label": "NARA AI",
+      "group": "command_center",
+      "source_status": "available",
+      "visibility": "all-authenticated",
+      "source_roles_expression": "ALL_ROLES",
+      "route": "#nara-ai",
+      "parity": "UNVERIFIED",
+      "source": "lib/aureka/module-registry.ts",
+      "source_registry_roles": [
+        "ADMIN",
+        "PMKP",
+        "MANAGEMENT",
+        "KABID",
+        "DIREKTUR",
+        "DEWAN_PENGAWAS",
+        "PIC",
+        "VALIDATOR"
+      ],
+      "source_sections": [
+        "NARA AI workspace",
+        "companion",
+        "artifact panel",
+        "ICD-10 review"
+      ],
+      "source_sections_evidence": [
+        "lib/aureka/workspace-route.ts",
+        "components/HomeClient.tsx"
+      ],
+      "authorization_note": "Registry roles are navigation eligibility only; dynamic permission flags, unit checks, RPC policies and denial tests still required."
+    },
+    {
+      "id": "patients",
+      "label": "Register Pasien",
+      "group": "patient_registry",
+      "source_status": "beta",
+      "visibility": "all-authenticated",
+      "source_roles_expression": "CLINICAL_ACCESS_ROLES",
+      "route": "#pasien",
+      "parity": "UNVERIFIED",
+      "source": "lib/aureka/module-registry.ts",
+      "source_registry_roles": [
+        "ADMIN",
+        "PMKP",
+        "MANAGEMENT",
+        "KABID",
+        "DIREKTUR",
+        "PIC",
+        "VALIDATOR"
+      ],
+      "source_sections": [
+        "directory",
+        "ICD",
+        "LOS",
+        "readmisi",
+        "visite",
+        "pemulangan",
+        "case-mix"
+      ],
+      "source_sections_evidence": [
+        "lib/aureka/workspace-route.ts",
+        "components/HomeClient.tsx"
+      ],
+      "authorization_note": "Registry roles are navigation eligibility only; dynamic permission flags, unit checks, RPC policies and denial tests still required."
+    },
+    {
+      "id": "quality",
+      "label": "Indikator Mutu",
+      "group": "quality_patient_safety",
+      "source_status": "beta",
+      "visibility": "all-authenticated",
+      "source_roles_expression": "QUALITY_ACCESS_ROLES",
+      "route": "#indikator-mutu",
+      "parity": "UNVERIFIED",
+      "source": "lib/aureka/module-registry.ts",
+      "source_registry_roles": [
+        "ADMIN",
+        "PMKP",
+        "MANAGEMENT",
+        "KABID",
+        "DIREKTUR",
+        "DEWAN_PENGAWAS",
+        "PIC",
+        "VALIDATOR"
+      ],
+      "source_sections": [
+        "audit-indicators",
+        "profile-indicators",
+        "result-unit",
+        "result-category",
+        "quality-reporting",
+        "pic-performance",
+        "quality-reconciliation",
+        "spm",
+        "sop"
+      ],
+      "source_sections_evidence": [
+        "lib/aureka/workspace-route.ts",
+        "components/HomeClient.tsx"
+      ],
+      "authorization_note": "Registry roles are navigation eligibility only; dynamic permission flags, unit checks, RPC policies and denial tests still required."
+    },
+    {
+      "id": "clinical",
+      "label": "Peningkatan Kinerja Klinis",
+      "group": "clinical_performance",
+      "source_status": "beta",
+      "visibility": "all-authenticated",
+      "source_roles_expression": "CLINICAL_ACCESS_ROLES",
+      "route": "#peningkatan-kinerja-klinis",
+      "parity": "UNVERIFIED",
+      "source": "lib/aureka/module-registry.ts",
+      "source_registry_roles": [
+        "ADMIN",
+        "PMKP",
+        "MANAGEMENT",
+        "KABID",
+        "DIREKTUR",
+        "PIC",
+        "VALIDATOR"
+      ],
+      "source_sections": [
+        "realcost",
+        "audit-pathway",
+        "pathway-analysis",
+        "pathway-manual",
+        "audit-death",
+        "audit-clinical",
+        "result-clinical-death"
+      ],
+      "source_sections_evidence": [
+        "lib/aureka/workspace-route.ts",
+        "components/HomeClient.tsx"
+      ],
+      "authorization_note": "Registry roles are navigation eligibility only; dynamic permission flags, unit checks, RPC policies and denial tests still required."
+    },
+    {
+      "id": "safety",
+      "label": "Keselamatan Pasien",
+      "group": "quality_patient_safety",
+      "source_status": "beta",
+      "visibility": "all-authenticated",
+      "source_roles_expression": "['ADMIN','PMKP','MANAGEMENT','KABID','DIREKTUR','PIC']",
+      "route": "#keselamatan-pasien",
+      "parity": "UNVERIFIED",
+      "source": "lib/aureka/module-registry.ts",
+      "source_registry_roles": [
+        "ADMIN",
+        "PMKP",
+        "MANAGEMENT",
+        "KABID",
+        "DIREKTUR",
+        "PIC"
+      ],
+      "source_sections": [
+        "overview",
+        "incidents",
+        "investigation",
+        "fmea-reactive",
+        "survey",
+        "responses"
+      ],
+      "source_sections_evidence": [
+        "lib/aureka/workspace-route.ts",
+        "components/HomeClient.tsx"
+      ],
+      "authorization_note": "Registry roles are navigation eligibility only; dynamic permission flags, unit checks, RPC policies and denial tests still required."
+    },
+    {
+      "id": "risk",
+      "label": "Manajemen Risiko",
+      "group": "quality_patient_safety",
+      "source_status": "beta",
+      "visibility": "all-authenticated",
+      "source_roles_expression": "GOVERNANCE_ROLES",
+      "route": "#manajemen-risiko",
+      "parity": "UNVERIFIED",
+      "source": "lib/aureka/module-registry.ts",
+      "source_registry_roles": [
+        "ADMIN",
+        "PMKP",
+        "MANAGEMENT",
+        "KABID",
+        "DIREKTUR",
+        "DEWAN_PENGAWAS",
+        "PIC"
+      ],
+      "source_sections": [
+        "overview",
+        "register",
+        "mitigation",
+        "connections",
+        "fmea",
+        "fmea-overview",
+        "profile",
+        "evaluation"
+      ],
+      "source_sections_evidence": [
+        "lib/aureka/workspace-route.ts",
+        "components/HomeClient.tsx"
+      ],
+      "authorization_note": "Registry roles are navigation eligibility only; dynamic permission flags, unit checks, RPC policies and denial tests still required."
+    },
+    {
+      "id": "insights",
+      "label": "Analitik Rumah Sakit",
+      "group": "command_center",
+      "source_status": "available",
+      "visibility": "all-authenticated",
+      "source_roles_expression": "['ADMIN','PMKP','MANAGEMENT','KABID','DIREKTUR','DEWAN_PENGAWAS','PIC','VALIDATOR']",
+      "route": "#analitik-rumah-sakit",
+      "parity": "UNVERIFIED",
+      "source": "lib/aureka/module-registry.ts",
+      "source_registry_roles": [
+        "ADMIN",
+        "PMKP",
+        "MANAGEMENT",
+        "KABID",
+        "DIREKTUR",
+        "DEWAN_PENGAWAS",
+        "PIC",
+        "VALIDATOR"
+      ],
+      "source_sections": [
+        "hospital analytics / infographics"
+      ],
+      "source_sections_evidence": [
+        "lib/aureka/workspace-route.ts",
+        "components/HomeClient.tsx"
+      ],
+      "authorization_note": "Registry roles are navigation eligibility only; dynamic permission flags, unit checks, RPC policies and denial tests still required."
+    },
+    {
+      "id": "analytics",
+      "label": "Program & RTL",
+      "group": "quality_patient_safety",
+      "source_status": "beta",
+      "visibility": "all-authenticated",
+      "source_roles_expression": "['ADMIN','PMKP','MANAGEMENT','KABID','DIREKTUR','DEWAN_PENGAWAS','PIC','VALIDATOR']",
+      "route": "#program",
+      "parity": "UNVERIFIED",
+      "source": "lib/aureka/module-registry.ts",
+      "source_registry_roles": [
+        "ADMIN",
+        "PMKP",
+        "MANAGEMENT",
+        "KABID",
+        "DIREKTUR",
+        "DEWAN_PENGAWAS",
+        "PIC",
+        "VALIDATOR"
+      ],
+      "source_sections": [
+        "programs",
+        "priorities",
+        "proposals",
+        "timeline",
+        "recommendations"
+      ],
+      "source_sections_evidence": [
+        "lib/aureka/workspace-route.ts",
+        "components/HomeClient.tsx"
+      ],
+      "authorization_note": "Registry roles are navigation eligibility only; dynamic permission flags, unit checks, RPC policies and denial tests still required."
+    },
+    {
+      "id": "secretariat",
+      "label": "Sekretariat",
+      "group": "quality_patient_safety",
+      "source_status": "beta",
+      "visibility": "all-authenticated",
+      "source_roles_expression": "GOVERNANCE_ROLES",
+      "route": "#sekretariat",
+      "parity": "UNVERIFIED",
+      "source": "lib/aureka/module-registry.ts",
+      "source_registry_roles": [
+        "ADMIN",
+        "PMKP",
+        "MANAGEMENT",
+        "KABID",
+        "DIREKTUR",
+        "DEWAN_PENGAWAS",
+        "PIC"
+      ],
+      "source_sections": [
+        "register",
+        "invitations"
+      ],
+      "source_sections_evidence": [
+        "lib/aureka/workspace-route.ts",
+        "components/HomeClient.tsx"
+      ],
+      "authorization_note": "Registry roles are navigation eligibility only; dynamic permission flags, unit checks, RPC policies and denial tests still required."
+    },
+    {
+      "id": "staff",
+      "label": "Sumber Daya Manusia",
+      "group": "hospital_management",
+      "source_status": "beta",
+      "visibility": "all-authenticated",
+      "source_roles_expression": "CLINICAL_ACCESS_ROLES",
+      "route": "#sumber-daya-manusia",
+      "parity": "UNVERIFIED",
+      "source": "lib/aureka/module-registry.ts",
+      "source_registry_roles": [
+        "ADMIN",
+        "PMKP",
+        "MANAGEMENT",
+        "KABID",
+        "DIREKTUR",
+        "PIC",
+        "VALIDATOR"
+      ],
+      "source_sections": [
+        "directory",
+        "team",
+        "oppe-fppe",
+        "fppe",
+        "training",
+        "student-orientation"
+      ],
+      "source_sections_evidence": [
+        "lib/aureka/workspace-route.ts",
+        "components/HomeClient.tsx"
+      ],
+      "authorization_note": "Registry roles are navigation eligibility only; dynamic permission flags, unit checks, RPC policies and denial tests still required."
+    },
+    {
+      "id": "settings",
+      "label": "Pengaturan",
+      "group": "settings",
+      "source_status": "beta",
+      "visibility": "all-authenticated",
+      "source_roles_expression": "ALL_ROLES",
+      "route": "#pengaturan",
+      "parity": "UNVERIFIED",
+      "source": "lib/aureka/module-registry.ts",
+      "source_registry_roles": [
+        "ADMIN",
+        "PMKP",
+        "MANAGEMENT",
+        "KABID",
+        "DIREKTUR",
+        "DEWAN_PENGAWAS",
+        "PIC",
+        "VALIDATOR"
+      ],
+      "source_sections": [
+        "profile",
+        "security",
+        "users",
+        "units",
+        "appearance",
+        "system",
+        "permissions",
+        "mydata",
+        "legal",
+        "audit"
+      ],
+      "source_sections_evidence": [
+        "lib/aureka/workspace-route.ts",
+        "components/HomeClient.tsx"
+      ],
+      "authorization_note": "Registry roles are navigation eligibility only; dynamic permission flags, unit checks, RPC policies and denial tests still required."
+    }
+  ],
+  "public_routes": [
+    {
+      "route": "/",
+      "source": "components/PublicLandingPage.tsx",
+      "required_content": [
+        "INM",
+        "KP",
+        "Manrisk",
+        "Sertifikat"
+      ],
+      "parity": "UNVERIFIED"
+    },
+    {
+      "route": "/lapor",
+      "source": "app/lapor/page.tsx",
+      "required": "Token-scoped incident reporting",
+      "parity": "UNVERIFIED"
+    }
+  ],
+  "required_tests": [
+    "role_unit_isolation",
+    "clinical_formula_parity",
+    "route_navigation",
+    "import_export",
+    "accessibility",
+    "browser_e2e",
+    "public_data_minimization"
+  ],
+  "engine": {
+    "source": "crates/aureka-engine",
+    "status": "REUSE_CANDIDATE",
+    "evidence": {
+      "native_default": "pass",
+      "native_all_features": "pass",
+      "wasm_numeric": "pass",
+      "logbook_realcost": "pass",
+      "run": 48447995190,
+      "job": 148816600033
+    },
+    "note": "Reuse still subject to Rust edition 2024 integration, safety review and broader clinical parity. No new runtime copied."
+  },
+  "special_cases": [
+    {
+      "feature": "student orientation",
+      "source": "components/HomeClient.tsx",
+      "constraint": "PIC requires room.id === 30; ADMIN, PMKP, MANAGEMENT, KABID, DIREKTUR eligible",
+      "parity": "UNVERIFIED"
+    },
+    {
+      "feature": "Realcost",
+      "source": "components/HomeClient.tsx",
+      "constraint": "manager or DEWAN_PENGAWAS",
+      "parity": "UNVERIFIED"
+    },
+    {
+      "feature": "NARA 3D",
+      "constraint": "on demand, approved GLB asset, fallback",
+      "parity": "UNVERIFIED"
+    },
+    {
+      "feature": "themes",
+      "constraint": "Alkadrie, Minimalis, Modern; light/dark/system",
+      "parity": "UNVERIFIED"
+    }
+  ],
+  "deployed_edge_entrypoints": {
+    "count": 11,
+    "status": "active_in_production_metadata",
+    "digest_parity": "UNVERIFIED"
+  }
+}
