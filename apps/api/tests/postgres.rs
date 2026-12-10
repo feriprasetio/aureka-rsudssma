@@ -1,6 +1,9 @@
 #![forbid(unsafe_code)]
 
-use axum::{body::Body, http::{Request, StatusCode}};
+use axum::{
+    body::Body,
+    http::{Request, StatusCode},
+};
 use tower::ServiceExt;
 
 #[tokio::test]
@@ -12,7 +15,12 @@ async fn ready_with_synthetic_database() {
     assert!(matches!(options.get_host(), "localhost" | "127.0.0.1"));
     let pool = aureka_api::connect_pool(&url).await.unwrap();
     let response = aureka_api::router(pool)
-        .oneshot(Request::builder().uri("/readyz").body(Body::empty()).unwrap())
+        .oneshot(
+            Request::builder()
+                .uri("/readyz")
+                .body(Body::empty())
+                .unwrap(),
+        )
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);

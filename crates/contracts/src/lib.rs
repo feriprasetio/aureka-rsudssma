@@ -131,18 +131,8 @@ mod tests {
         ];
         // Each row follows the source registry order in Module::ALL.
         let expected = [
-            "11111111",
-            "11111111",
-            "11111011",
-            "11111111",
-            "11111011",
-            "11111010",
-            "11111110",
-            "11111111",
-            "11111111",
-            "11111110",
-            "11111011",
-            "11111111",
+            "11111111", "11111111", "11111011", "11111111", "11111011", "11111010", "11111110",
+            "11111111", "11111111", "11111110", "11111011", "11111111",
         ];
         for (module, row) in Module::ALL.into_iter().zip(expected) {
             for (role, expected) in roles.into_iter().zip(row.bytes()) {
