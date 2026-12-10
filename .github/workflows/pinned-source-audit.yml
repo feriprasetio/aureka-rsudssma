@@ -119,6 +119,10 @@ jobs:
           with open(sys.argv[1], encoding='utf-8') as f:
               p.feed(f.read())
           expected = '2bf2b9c2332e'
+          import re
+          observed = p.value if p.value and re.fullmatch(r'[0-9a-f]{12}', p.value) else 'missing_or_invalid'
+          print('Observed public build:', observed)
+          print('Pinned source build:', expected)
           if p.value != expected:
               raise SystemExit('Public deployment build metadata missing or different from pinned baseline')
           print('Public landing build identifier matches pinned baseline:', expected)
