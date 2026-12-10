@@ -1,6 +1,7 @@
 //! Native Neon authentication candidate. Not wired into production.
 //! TLS with verified server identity and a dedicated least-privilege pool are
 //! required before activation; database logs must never include bound values.
+pub mod http;
 use serde::Serialize;
 use sqlx::{PgPool,Postgres,Transaction};
 use uuid::Uuid;
