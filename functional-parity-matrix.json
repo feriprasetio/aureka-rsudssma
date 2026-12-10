@@ -1976,5 +1976,33 @@
       "No release or deployment."
     ],
     "release_allowed": false
+  },
+  "quality_concurrent_importer_candidate": {
+    "phase": "independent synthetic importer concurrency verification",
+    "status": "candidate_concurrency_ci_pending",
+    "source_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "reviewed_target_sha": "c1540bf57bf7d735aaa73f663b33881d713b6f32",
+    "changed_files": [
+      "db/neon/ci_quality_concurrent_importer.py",
+      ".github/workflows/quality-concurrent-importer.yml",
+      "docs/QUALITY_CONCURRENT_IMPORTER.md",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "prior_main_ci": {
+      "commit_sha": "c1540bf57bf7d735aaa73f663b33881d713b6f32",
+      "workflows_passed": 21
+    },
+    "tests": [
+      {
+        "name": "PostgreSQL restricted concurrent replay, generation conflict, rollback and separate unit",
+        "result": "pending",
+        "command": "python3 db/neon/ci_quality_concurrent_importer.py"
+      }
+    ],
+    "limitations": [
+      "Only synthetic READ COMMITTED, no live data, trusted provenance, approved runtime acceptance or release."
+    ],
+    "release_allowed": false
   }
 }
