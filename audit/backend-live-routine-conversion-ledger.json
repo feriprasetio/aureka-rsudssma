@@ -3,8 +3,8 @@
   "scope": "Application schemas only; extension-owned routines excluded; live catalog distinct from pinned repository baseline. No application rows read.",
   "method": "Candidate links identified from this migration branch; not a verified parity assessment. Other existing Rust implementations may exist for unreconciled routines. Overloads are inventoried individually.",
   "total_routines": 359,
-  "identified_candidate_routine_links": 161,
-  "unreconciled_routine_entries": 198,
+  "identified_candidate_routine_links": 182,
+  "unreconciled_routine_entries": 177,
   "active_edge_functions": 11,
   "release_allowed": false,
   "routines": [
@@ -260,7 +260,9 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/profile_maintenance.rs",
+      "notes": "Native repository or database integrity candidate; no route/grant, compile, runtime or differential verification."
     },
     {
       "schema": "aureka_quality",
@@ -385,7 +387,9 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/profile_maintenance.rs",
+      "notes": "Native repository or database integrity candidate; no route/grant, compile, runtime or differential verification."
     },
     {
       "schema": "aureka_quality",
@@ -467,7 +471,9 @@
       "returns": "trigger",
       "volatility": "v",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "db/neon/realcost_patient_link_candidate.sql",
+      "notes": "Native repository or database integrity candidate; no route/grant, compile, runtime or differential verification."
     },
     {
       "schema": "aureka_quality",
@@ -643,7 +649,9 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/outpatient_import.rs",
+      "notes": "Native repository or database integrity candidate; no route/grant, compile, runtime or differential verification."
     },
     {
       "schema": "aureka_quality",
@@ -809,7 +817,9 @@
       "returns": "TABLE(id uuid, employee_code text, display_name text, normalized_name text, profession_group text, position_title text, source_unit text, staff_group text, directory_status text, already_locked_here boolean)",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/system_capabilities.rs",
+      "notes": "Native repository or database integrity candidate; no route/grant, compile, runtime or differential verification."
     },
     {
       "schema": "aureka_quality",
@@ -929,7 +939,9 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/profile_maintenance.rs",
+      "notes": "Native repository or database integrity candidate; no route/grant, compile, runtime or differential verification."
     },
     {
       "schema": "aureka_quality",
@@ -1110,7 +1122,9 @@
       "returns": "trigger",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/realcost_repository.rs",
+      "notes": "Explicit parent-locked draft item replacement recalculates totals; other item insert/update/delete writers must be routed through shared transaction before activation."
     },
     {
       "schema": "aureka_quality",
@@ -1510,7 +1524,9 @@
       "returns": "boolean",
       "volatility": "s",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/system_capabilities.rs",
+      "notes": "Native repository or database integrity candidate; no route/grant, compile, runtime or differential verification."
     },
     {
       "schema": "aureka_system",
@@ -1519,7 +1535,9 @@
       "returns": "boolean",
       "volatility": "s",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/system_capabilities.rs",
+      "notes": "Native repository or database integrity candidate; no route/grant, compile, runtime or differential verification."
     },
     {
       "schema": "aureka_system",
@@ -1528,7 +1546,9 @@
       "returns": "boolean",
       "volatility": "s",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/system_capabilities.rs",
+      "notes": "Native repository or database integrity candidate; no route/grant, compile, runtime or differential verification."
     },
     {
       "schema": "aureka_system",
@@ -1537,7 +1557,9 @@
       "returns": "boolean",
       "volatility": "s",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/system_capabilities.rs",
+      "notes": "Native repository or database integrity candidate; no route/grant, compile, runtime or differential verification."
     },
     {
       "schema": "aureka_system",
@@ -1546,7 +1568,9 @@
       "returns": "boolean",
       "volatility": "s",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/system_capabilities.rs",
+      "notes": "Native repository or database integrity candidate; no route/grant, compile, runtime or differential verification."
     },
     {
       "schema": "aureka_system",
@@ -1566,7 +1590,9 @@
       "returns": "boolean",
       "volatility": "s",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/system_capabilities.rs",
+      "notes": "Native repository or database integrity candidate; no route/grant, compile, runtime or differential verification."
     },
     {
       "schema": "aureka_system",
@@ -1575,7 +1601,9 @@
       "returns": "boolean",
       "volatility": "s",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/system_capabilities.rs",
+      "notes": "Native repository or database integrity candidate; no route/grant, compile, runtime or differential verification."
     },
     {
       "schema": "aureka_system",
@@ -1584,7 +1612,9 @@
       "returns": "boolean",
       "volatility": "s",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/realcost_repository.rs",
+      "notes": "Native repository or database integrity candidate; no route/grant, compile, runtime or differential verification."
     },
     {
       "schema": "aureka_system",
@@ -1593,7 +1623,9 @@
       "returns": "boolean",
       "volatility": "s",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/realcost_repository.rs",
+      "notes": "Native repository or database integrity candidate; no route/grant, compile, runtime or differential verification."
     },
     {
       "schema": "aureka_system",
@@ -2527,7 +2559,9 @@
       "returns": "TABLE(id uuid, code text, name text, description text)",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/system_capabilities.rs",
+      "notes": "Native repository or database integrity candidate; no route/grant, compile, runtime or differential verification."
     },
     {
       "schema": "public",
@@ -2985,7 +3019,9 @@
       "returns": "jsonb",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/realcost_repository.rs",
+      "notes": "Native repository or database integrity candidate; no route/grant, compile, runtime or differential verification."
     },
     {
       "schema": "public",
@@ -2994,7 +3030,9 @@
       "returns": "jsonb",
       "volatility": "s",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/realcost_repository.rs",
+      "notes": "Native repository or database integrity candidate; no route/grant, compile, runtime or differential verification."
     },
     {
       "schema": "public",
@@ -3003,7 +3041,9 @@
       "returns": "jsonb",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/realcost_repository.rs",
+      "notes": "Native repository or database integrity candidate; no route/grant, compile, runtime or differential verification."
     },
     {
       "schema": "public",
@@ -3230,7 +3270,9 @@
       "returns": "integer",
       "volatility": "v",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/realcost_repository.rs",
+      "notes": "Native repository or database integrity candidate; no route/grant, compile, runtime or differential verification."
     },
     {
       "schema": "public",
