@@ -2166,5 +2166,34 @@
     "integration_pr": "https://github.com/feriprasetio/aureka-rsudssma/pull/76",
     "next_gate": "Verify native, WASM, browser and synthetic database checks on the PR head, then complete effective source and object-level reconciliation before promoting parity.",
     "release_allowed": false
+  },
+  "frontend_preview_hardening_2026_12_10": {
+    "status": "frontend_preview_hardening_validation_pending",
+    "source_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "base_target_sha": "59ab59d3cd34b918378ca9eab2da4e8e6e63b491",
+    "implementation_sha": "536d4a6a8884e133504421b6d54a3bc32dce1dff",
+    "changed_files": [
+      ".github/workflows/rust-foundation.yml",
+      "apps/web/Trunk.toml",
+      "apps/web/index.html",
+      "apps/web/palette.css",
+      "apps/web/src/main.rs",
+      "apps/web/src/nara_mascot.rs",
+      "apps/web/src/patient_aggregate.rs",
+      "apps/web/src/staging_session.rs",
+      "apps/web/style.css",
+      "apps/web/theme-init.js",
+      "apps/web/write-csp.py",
+      "audit/browser-preview.mjs"
+    ],
+    "tested_preceding_sha": "ed2dce738261d86b6dcdba2e0310655e98aa5128",
+    "tests": [
+      "cargo test --locked -p aureka-web patient_aggregate",
+      "cargo clippy --locked -p aureka-web --target wasm32-unknown-unknown --all-targets -- -D warnings",
+      "trunk build --release --locked and audit/browser-preview.mjs under generated CSP"
+    ],
+    "ci_pr": "https://github.com/feriprasetio/aureka-rsudssma/pull/76/checks",
+    "next_gate": "Verify the final frontend SHA. Production session authorization, typed routes, approved public contracts and operational parity remain open.",
+    "release_allowed": false
   }
 }
