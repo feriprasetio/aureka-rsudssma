@@ -28,6 +28,9 @@ mod workspace_forms;
 mod workbook_workspace;
 
 #[cfg(target_arch = "wasm32")]
+mod document_preview;
+
+#[cfg(target_arch = "wasm32")]
 mod governance_preview;
 
 #[cfg(target_arch = "wasm32")]
@@ -362,6 +365,8 @@ mod preview {
                                     {(destination.module == Module::Quality && destination.section == "sop").then(|| view! { <crate::extended_quality_workspace::SpoWorkspace/> })}
                                     {(destination.module == Module::Clinical && matches!(destination.section.as_str(), "pathway-analysis" | "pathway-manual")).then(|| view! { <crate::extended_quality_workspace::PathwayReview manual=destination.section=="pathway-manual"/> })}
                                     {(destination.module == Module::Quality && destination.section == "result-category").then(|| view! { <crate::extended_quality_workspace::CategoryResults/> })}
+                                    {(destination.module == Module::Insights).then(|| view! { <crate::document_preview::ReportStudio/> })}
+                                    {(destination.module == Module::Staff && matches!(destination.section.as_str(),"training"|"student-orientation")).then(|| view! { <crate::document_preview::CertificateLayoutEditor orientation=destination.section=="student-orientation"/> })}
                                     {show_quality.then(|| view! { <QualityAggregate/> })}
                                     {(destination.module == Module::Patients && matches!(destination.section.as_str(), "icd" | "los"))
                                         .then(|| view! { <PatientAggregate/> })}
