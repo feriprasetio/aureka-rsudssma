@@ -144,6 +144,25 @@ try {
  console.log('AUREKA_STAGING_UI=capability, login, three read tables, cursor, logout (mock)');
  await page.setViewportSize({width:390,height:844});
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
+ await page.locator('a.workspace-link[href="#/peningkatan-kinerja-klinis"]').click();
+ await page.locator('#workspace-route').waitFor();
+ assert.equal(await page.locator('#workspace-route').getAttribute('data-workspace-section'),'audit-pathway');
+ assert.equal(await page.locator('a.workspace-link[aria-current=page]').count(),1);
+ assert.equal(await page.locator('#calculate').isVisible(),false);
+ await page.locator('#workspace-route a[href="#clinical-form"]').click();
+ await page.locator('#clinical-form').waitFor({state:'visible'});
+ await page.goBack();
+ await page.locator('#workspace-route').waitFor();
+ await page.goto('http://127.0.0.1:8765/#/mutu-klinis/clinical-pathway/hasil-capaian');
+ await page.locator('#workspace-route[data-workspace-section="pathway-analysis"]').waitFor();
+ assert.equal(await page.locator('#workspace-route a[href="#clinical-form"]').count(),0);
+ await page.reload();
+ await page.locator('#workspace-route[data-workspace-section="pathway-analysis"]').waitFor();
+ const moduleLinks=await page.locator('a.workspace-link').count();
+ assert.equal(moduleLinks,12);
+ await page.locator('#workspace-route a[href="#/dashboard"]').click();
+ await page.locator('#calculate').waitFor({state:'visible'});
+ console.log('AUREKA_WORKSPACE_ROUTES=12 links, fixture navigation, history, reload, legacy CP alias, no fabricated clinical route');
  assert.deepEqual(errors,[]);
  console.log('AUREKA_BROWSER_PREVIEW=7 calculators, 9 theme/mode selections, invalid input, reset, mobile width');
 }finally{await browser.close();}

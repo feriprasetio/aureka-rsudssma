@@ -38,3 +38,10 @@ button{background:var(--accent);color:var(--on-accent);border-color:var(--accent
 .workspace-form input,.workspace-form select{width:100%;min-width:0;padding:9px;background:var(--field);color:var(--text);border:1px solid var(--border);border-radius:5px;font:inherit}.workspace-form .portal-grid{margin:12px 0}.workspace-form .table-scroll{max-width:100%;overflow:auto}.workspace-form .portal-table input{min-width:64px;max-width:140px}.workspace-form textarea{height:160px;min-height:120px}.workspace-form a{color:var(--accent);font-weight:650}.workspace-form [hidden]{display:none!important}
 
 #staging-session .portal-table{overflow-wrap:anywhere}#staging-session .portal-table td{max-width:320px}#staging-session [hidden]{display:none!important}button:disabled{opacity:.55;cursor:not-allowed}
+
+/* Workspace navigation is independent of signed-in authorization. */
+.workspace-link{display:block;border:1px solid transparent;border-radius:7px;color:var(--nav-text);text-decoration:none;padding:7px 10px;font-size:.86rem;line-height:1.4;overflow-wrap:anywhere}
+.workspace-link:hover,.workspace-link[aria-current=page]{background:var(--surface);border-color:var(--border)}
+.workspace-link[aria-current=page]{font-weight:700;box-shadow:inset 3px 0 var(--accent)}
+.workspace-shortcut{color:var(--accent);font-weight:650}
+.preview-content[hidden]{display:none!important}

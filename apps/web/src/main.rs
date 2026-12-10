@@ -16,7 +16,11 @@ mod governance_preview;
 mod staging_session;
 
 #[cfg(target_arch = "wasm32")]
+mod workspace_navigation;
+
+#[cfg(target_arch = "wasm32")]
 mod preview {
+    use crate::workspace_navigation::{current_workspace, related_preview, workspace_href};
     use aureka_contracts::Module;
     use aureka_engine::preview::{CALCULATORS, Failure, evaluate_text, example};
     use leptos::prelude::*;
@@ -61,8 +65,20 @@ mod preview {
         serde_json::to_string_pretty(&example(kind)).unwrap_or_default()
     }
 
+    fn browser_route() -> Option<aureka_contracts::navigation::Destination> {
+        web_sys::window()
+            .and_then(|window| window.location().hash().ok())
+            .and_then(|hash| current_workspace(&hash))
+    }
+
     #[component]
     pub fn App() -> impl IntoView {
+        let route = RwSignal::new(browser_route());
+        let active_workspace = move || route.get().filter(|value| value.module != Module::Home);
+        let listener = window_event_listener_untyped("hashchange", move |_| {
+            route.set(browser_route());
+        });
+        on_cleanup(move || listener.remove());
         let theme = RwSignal::new(saved_theme());
         let mode = RwSignal::new(saved_mode());
         let selected = RwSignal::new("sum".to_owned());
@@ -109,8 +125,16 @@ mod preview {
                 <div class="layout">
                     <aside class="sidebar">
                         <nav aria-label="Daftar modul sumber">
-                            <p class="eyebrow">"PETA MODUL SUMBER"</p>
-                            <a class="active-link" href="#preview" aria-current="page">"Laboratorium kalkulasi"</a>
+                            <p class="eyebrow">"MODUL AUREKA"</p>
+                            {Module::ALL.into_iter().map(|module| view! {
+                                <a class="workspace-link" href=workspace_href(module)
+                                    aria-current=move || (route.get().map(|value| value.module).unwrap_or(Module::Home) == module)
+                                        .then_some("page")>
+                                    {module.label()}
+                                </a>
+                            }).collect_view()}
+                            <p class="eyebrow">"LABORATORIUM SINTETIS"</p>
+                            <a class="active-link" href="#preview">"Laboratorium kalkulasi"</a>
                             <a class="active-link" href="#quality-preview">"Indikator mutu (simulasi)"</a>
                             <a class="active-link" href="#clinical-form">"Clinical Pathway (simulasi)"</a>
                             <a class="active-link" href="#incident-form">"Grading insiden (simulasi)"</a>
@@ -120,12 +144,27 @@ mod preview {
                             <a class="active-link" href="#oppe-preview">"OPPE (simulasi)"</a>
                             <a class="active-link" href="#staging-session">"Sesi dan data staging"</a>
                             <a class="active-link" href="#public-preview">"Portal publik (simulasi)"</a>
-                            {Module::ALL.into_iter().map(|module| view! {
-                                <div class="module-row"><span>{module.label()}</span><small>"Belum tersedia"</small></div>
-                            }).collect_view()}
                         </nav>
                     </aside>
-                    <main id="preview" class="main">
+                    <main id="main-content" class="main" tabindex="-1">
+                        {move || active_workspace().map(|destination| {
+                            let related = related_preview(&destination);
+                            view! {
+                                <section id="workspace-route" class="panel"
+                                    data-workspace-section=destination.section.clone()>
+                                    <p class="eyebrow">"RUANG KERJA AUREKA / MIGRASI"</p>
+                                    <h1>{destination.module.label()}</h1>
+                                    <p class="notice" role="status">
+                                        "Rute dikenali. Alur kerja produksi untuk bagian ini belum tersedia."
+                                    </p>
+                                    {related.map(|(href, label)| view! {
+                                        <p><a class="workspace-shortcut" href=href>{label}</a></p>
+                                    })}
+                                    <p><a class="workspace-shortcut" href="#/dashboard">"Kembali ke Dashboard"</a></p>
+                                </section>
+                            }
+                        })}
+                        <div id="preview" class="preview-content" hidden=move || active_workspace().is_some()>
                         <p class="eyebrow">"WORKSPACE / PENGEMBANGAN"</p>
                         <h1>"Laboratorium kalkulasi Rust"</h1>
                         <p class="intro">"RSUD Sultan Syarif Mohamad Alkadrie Pontianak"</p>
@@ -202,6 +241,7 @@ mod preview {
                         <crate::governance_preview::OppePreview/>
                         <crate::staging_session::StagingSession/>
                         <crate::public_preview::PublicPreview/>
+                        </div>
                         <footer>"AUREKA · Pengembangan migrasi Rust · Belum siap produksi"</footer>
                     </main>
                 </div>
