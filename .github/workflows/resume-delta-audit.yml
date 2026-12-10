@@ -1,0 +1,36 @@
+name: Resume source delta audit (no deploy)
+on:
+  push:
+    branches: ['feat/full-rust-cf']
+  pull_request:
+    branches: ['main']
+permissions:
+  contents: read
+jobs:
+  source-delta:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24'
+      - name: Fetch exact source revisions read-only
+        run: |
+          set -euo pipefail
+          source="$RUNNER_TEMP/aureka-delta-source"
+          git init "$source"
+          git -C "$source" remote add origin https://github.com/feriprasetio/AUREKA-Hospital-Quality-Intelligence.git
+          git -C "$source" fetch --depth=1 origin 2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311
+          git -C "$source" fetch --depth=1 origin d25b6a335add22456e0f4bfc931d59f083d61952
+          git -C "$source" checkout --detach d25b6a335add22456e0f4bfc931d59f083d61952
+          test "$(git -C "$source" rev-parse HEAD)" = d25b6a335add22456e0f4bfc931d59f083d61952
+          python3 audit/verify-resume-delta.py "$source"
+      - name: Run targeted source regression tests with synthetic fixtures
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/aureka-delta-source"
+          npm ci --ignore-scripts --no-audit --no-fund
+          node --experimental-strip-types --test tests/public-inm-minimal-source.test.mjs tests/selective-operational-reads.test.mjs

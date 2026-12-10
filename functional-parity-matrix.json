@@ -792,5 +792,50 @@
     "ci_job": 148912536037,
     "result": "pass",
     "scope": "Synthetic loopback login adapter HTTP tests; no real authentication or RLS validation."
+  },
+  "resume_delta_p00": {
+    "phase": "P00",
+    "batch": "P00-resume-delta-01",
+    "status": "partial_delta_inventory_verified_ci_pending",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "reviewed_target_sha": "9af00af4a57fd03f1d1abaa89460fdaa1f05485d",
+    "changed_files": [
+      "audit/source-drift.json",
+      "audit/verify-resume-delta.py",
+      ".github/workflows/resume-delta-audit.yml",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "tests": [
+      {
+        "name": "GitHub tree/manifest cross-check",
+        "result": "pass",
+        "scope": "Both full Git trees; all 1270 historical manifest paths/blob SHAs; candidate Supabase inventory; exact changed path coverage"
+      },
+      {
+        "name": "resume delta CI and targeted source tests",
+        "result": "pending",
+        "workflow": ".github/workflows/resume-delta-audit.yml"
+      }
+    ],
+    "prior_ci": {
+      "head_sha": "9af00af4a57fd03f1d1abaa89460fdaa1f05485d",
+      "worker_run": 48482702175,
+      "worker_wasm_bytes": 411940,
+      "synthetic_schema_run": 48482702122,
+      "pull_request_workflows": 18,
+      "conclusion": "success",
+      "scope": "prior checkpoint only"
+    },
+    "blockers": [
+      "Effective live catalog, deployed build identity and runtime/role reachability not independently revalidated.",
+      "65 historical UNVERIFIED blobs remain unresolved; candidate SQL semantics and consumer mapping require review.",
+      "Full source reference gates and target differential parity for public INM/operational RPC not established by this batch.",
+      "Worker isolated Cargo.lock generated in CI, not committed; P01 reproducibility pending.",
+      "Live Worker-Hyperdrive/R2 and full RLS not verified; default Wrangler config must not be deployed."
+    ],
+    "next": "Run new CI; reconcile source consumer contracts, effective catalog and runtime coverage; retain old baseline until acceptance.",
+    "release_allowed": false
   }
 }

@@ -1,0 +1,129 @@
+{
+  "schema_version": 1,
+  "phase": "P00",
+  "status": "partial_delta_inventory_verified_rebaseline_blocked",
+  "source_repo": "feriprasetio/AUREKA-Hospital-Quality-Intelligence",
+  "baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+  "candidate_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+  "reviewed_target_sha": "9af00af4a57fd03f1d1abaa89460fdaa1f05485d",
+  "baseline_unchanged": true,
+  "release_allowed": false,
+  "comparison": {
+    "ahead_by": 2,
+    "behind_by": 0,
+    "baseline_counts": {
+      "blobs": 1270,
+      "migrations": 331,
+      "edge_entrypoints": 11
+    },
+    "candidate_counts": {
+      "blobs": 1273,
+      "migrations": 332,
+      "edge_entrypoints": 11
+    },
+    "changes": [
+      {
+        "path": "docs/engineering/PUBLIC_INM_MINIMAL_SOURCE.md",
+        "previous_path": null,
+        "status": "added",
+        "old_blob": null,
+        "new_blob": "3b33bacc43f05de39a3b788b4ffeef5fff24f358",
+        "classification": "REFERENCE",
+        "verification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+      },
+      {
+        "path": "docs/engineering/SELECTIVE_LOADING_PERFORMANCE.md",
+        "previous_path": null,
+        "status": "modified",
+        "old_blob": "503d9e994344cdcad299712c363a847d38ffaf10",
+        "new_blob": "2639c125b4ba56378af008e220a6e0ad3a759fb6",
+        "classification": "REFERENCE",
+        "verification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+      },
+      {
+        "path": "supabase/migrations/20261209223105_selective_operational_reads.sql",
+        "previous_path": "supabase/migrations/20261210000100_selective_operational_reads.sql",
+        "status": "renamed",
+        "old_blob": "008f1cf82aae499a1826f0f5114680cee36f5339",
+        "new_blob": "85bc2741dc779265f0fe5b347397a75fe6251d00",
+        "classification": "CONDITIONAL",
+        "verification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+      },
+      {
+        "path": "supabase/migrations/20261210000200_public_inm_minimal_source.sql",
+        "previous_path": null,
+        "status": "added",
+        "old_blob": null,
+        "new_blob": "ef0d5eee096c0313962538c8b7be0c55237a853d",
+        "classification": "CONDITIONAL",
+        "verification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+      },
+      {
+        "path": "tests/public-inm-minimal-source.test.mjs",
+        "previous_path": null,
+        "status": "added",
+        "old_blob": null,
+        "new_blob": "584115ef71f73aaa4abd63b51cf14a247de102d5",
+        "classification": "TEST_ONLY",
+        "verification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+      },
+      {
+        "path": "tests/selective-operational-reads.test.mjs",
+        "previous_path": null,
+        "status": "modified",
+        "old_blob": "311d2295d16f20f191ccce18ad5e10d639748f74",
+        "new_blob": "e51f9b739764e02b6c4e1e0a47d37d2f4819935b",
+        "classification": "TEST_ONLY",
+        "verification": "PENDING_EFFECTIVE_CONTRACT_REVIEW"
+      }
+    ]
+  },
+  "historical_manifest_verification": {
+    "unique_paths": 1270,
+    "all_blob_shas_match": true,
+    "unverified": 65
+  },
+  "candidate_supabase_inventory": {
+    "paths": 374,
+    "all_blob_shas_match": true,
+    "classification_pending": true
+  },
+  "contracts": [
+    {
+      "source": "public.aureka_operational_signals_scoped(integer,bigint,boolean)",
+      "classification": "CONDITIONAL",
+      "phase": "P10",
+      "change": "Migration filename and terminator corrected; preserve security invoker, authorized scope, password rotation and optional episode scan. Historical filename is not a second migration.",
+      "verification_status": "MAPPED",
+      "test_ids": [
+        "tests/selective-operational-reads.test.mjs"
+      ]
+    },
+    {
+      "source": "public.aureka_live_dashboard_inm_page(integer,integer,integer)",
+      "classification": "CONDITIONAL",
+      "phase": "P07/P13",
+      "change": "Bounded validated cohort, stable ordering, active published INM profiles; preserve stored indicator objects, review fallback, date and outpatient forms, exclusion flag. Internal calculator only; no public raw access or broad service-role equivalent.",
+      "verification_status": "MAPPED",
+      "test_ids": [
+        "tests/public-inm-minimal-source.test.mjs"
+      ]
+    }
+  ],
+  "ci_baseline": {
+    "head_sha": "9af00af4a57fd03f1d1abaa89460fdaa1f05485d",
+    "worker_run": 48482702175,
+    "worker_wasm_bytes": 411940,
+    "synthetic_schema_run": 48482702122,
+    "pull_request_workflows": 18,
+    "conclusion": "success",
+    "scope": "prior checkpoint only"
+  },
+  "blockers": [
+    "Effective live catalog, deployed build identity and runtime/role reachability not independently revalidated.",
+    "65 historical UNVERIFIED blobs remain unresolved; candidate SQL semantics and consumer mapping require review.",
+    "Full source reference gates and target differential parity for public INM/operational RPC not established by this batch.",
+    "Worker isolated Cargo.lock generated in CI, not committed; P01 reproducibility pending.",
+    "Live Worker-Hyperdrive/R2 and full RLS not verified; default Wrangler config must not be deployed."
+  ]
+}
