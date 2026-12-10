@@ -1,0 +1,35 @@
+name: Tabular import and CSV source parity
+on:
+  push:
+    branches: ['main', 'migration/batch-workspace-forms']
+  pull_request:
+    branches: ['main']
+permissions:
+  contents: read
+jobs:
+  tabular-parity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24'
+      - name: Generate exact source fixtures
+        run: |
+          set -euo pipefail
+          source="$RUNNER_TEMP/aureka-source"
+          git init "$source"
+          git -C "$source" remote add origin https://github.com/feriprasetio/AUREKA-Hospital-Quality-Intelligence.git
+          git -C "$source" fetch --depth=1 origin 2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311
+          git -C "$source" checkout --detach FETCH_HEAD
+          node --experimental-strip-types audit/generate-tabular-fixture.mjs "$source" "$RUNNER_TEMP/tabular-fixture.json"
+      - run: cargo fmt --all --check
+      - run: cargo clippy --locked -p aureka-engine --all-targets -- -D warnings
+      - run: cargo test --locked -p aureka-engine
+      - name: Compare source tabular functions
+        env:
+          AUREKA_TABULAR_FIXTURE: ${{ runner.temp }}/tabular-fixture.json
+        run: cargo test --locked -p aureka-engine --test tabular_parity -- --ignored --nocapture

@@ -7,6 +7,9 @@ mod public_preview;
 mod quality_preview;
 
 #[cfg(target_arch = "wasm32")]
+mod workspace_forms;
+
+#[cfg(target_arch = "wasm32")]
 mod preview {
     use aureka_contracts::Module;
     use aureka_engine::preview::{CALCULATORS, Failure, evaluate_text, example};
@@ -51,6 +54,10 @@ mod preview {
                             <p class="eyebrow">"PETA MODUL SUMBER"</p>
                             <a class="active-link" href="#preview" aria-current="page">"Laboratorium kalkulasi"</a>
                             <a class="active-link" href="#quality-preview">"Indikator mutu (simulasi)"</a>
+                            <a class="active-link" href="#clinical-form">"Clinical Pathway (simulasi)"</a>
+                            <a class="active-link" href="#incident-form">"Grading insiden (simulasi)"</a>
+                            <a class="active-link" href="#spm-form">"SPM (simulasi)"</a>
+                            <a class="active-link" href="#import-form">"Import Excel (simulasi)"</a>
                             <a class="active-link" href="#public-preview">"Portal publik (simulasi)"</a>
                             {Module::ALL.into_iter().map(|module| view! {
                                 <div class="module-row"><span>{module.label()}</span><small>"Belum tersedia"</small></div>
@@ -126,6 +133,10 @@ mod preview {
                             </div>
                         </section>
                         <crate::quality_preview::QualityPreview/>
+                        <crate::workspace_forms::ClinicalForm/>
+                        <crate::workspace_forms::IncidentForm/>
+                        <crate::workspace_forms::SpmForm/>
+                        <crate::workspace_forms::ImportForm/>
                         <crate::public_preview::PublicPreview/>
                         <footer>"AUREKA · Pengembangan migrasi Rust · Belum siap produksi"</footer>
                     </main>

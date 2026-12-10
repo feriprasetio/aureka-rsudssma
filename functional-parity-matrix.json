@@ -738,5 +738,19 @@
     "release_allowed": false,
     "merge_commit": "293b105cf78d37ce50b6b91b925a6f21c38ba1d6",
     "workspace_ci": 48472098320
+  },
+  "integration_contracts": {
+    "code_commit": "b5973eadc2470628404129d5e381e37666e48587",
+    "merge_commit": "d56eb36ce369eab62ae0e9878e79db545c735d3d",
+    "ci_run": 48473525005,
+    "workspace_ci": 48473524957,
+    "differential": {
+      "workbook": 484,
+      "versions": 143,
+      "contracts": 780,
+      "total": 1407,
+      "result": "pass"
+    },
+    "scope": "Governed JSON validation and aggregate contracts only."
   }
 }
