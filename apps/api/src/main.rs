@@ -38,6 +38,16 @@ async fn run() -> Result<(), &'static str> {
         (Err(env::VarError::NotPresent), Err(env::VarError::NotPresent)) => {}
         _ => return Err("Authentication configuration must be provided together"),
     }
+    match env::var("AUREKA_ENABLE_SYNTHETIC_COMPUTE") {
+        Ok(flag) if flag == "1" => {
+            if !addr.ip().is_loopback() || env::var_os("AUREKA_AUTH_ORIGIN").is_some() {
+                return Err("Synthetic compute requires loopback and no auth configuration");
+            }
+            router = router.merge(aureka_api::computation::routes());
+        }
+        Err(env::VarError::NotPresent) => {}
+        _ => return Err("Invalid synthetic compute configuration"),
+    }
     axum::serve(listener, router)
         .with_graceful_shutdown(async {
             let _ = tokio::signal::ctrl_c().await;

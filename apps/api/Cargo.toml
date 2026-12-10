@@ -6,6 +6,7 @@ publish.workspace = true
 
 [dependencies]
 aureka-contracts.workspace = true
+aureka-engine = { path = "../../crates/engine" }
 axum.workspace = true
 tokio.workspace = true
 sqlx.workspace = true
