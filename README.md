@@ -19,7 +19,7 @@
 | WASM frontend | [apps/web/src/main.rs](apps/web/src/main.rs) |
 | Shared contracts | [crates/contracts/src/lib.rs](crates/contracts/src/lib.rs) |
 | Route resolver | [crates/contracts/src/navigation.rs](crates/contracts/src/navigation.rs) |
-| Computation kernels | [crates/engine](crates/engine) — ordered sum, SPM rollup, Realcost reconciliation, logbook evidence preview |
+| Computation kernels | [crates/engine](crates/engine) — ordered sum, SPM rollup, Realcost reconciliation, logbook evidence preview, CP rates, incident grading, patient aggregate validation |
 | Migration checkpoint | [migration-state.json](migration-state.json) |
 
 ## Build and test (isolated development only)
@@ -40,6 +40,7 @@ Use only a dedicated synthetic PostgreSQL database for integration tests. Do not
 - [Native + WASM foundation and cargo-audit CI](https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48450184312). One allowed unmaintained-dependency advisory remains for review (RUSTSEC-2024-0436).
 - [Route differential CI](https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48450353408): 42,865 synthetic cases matched the pinned source implementation.
 - [Computation kernel differential CI](https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48452103894): 43 cases; 5,136 synthetic Realcost rows and 5,130 logbook rows. Native and WASM builds pass. Not full business workflow parity.
+- [Clinical and safety differential CI](https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48457987724): 570/570 synthetic cases, native/WASM engine builds pass. No clinical workflow or authorization parity claimed.
 - [Static dependency audit](https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48447479842): 1,270 source files inventoried.
 
 ## Remaining gates
