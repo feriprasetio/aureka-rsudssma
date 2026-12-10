@@ -313,3 +313,76 @@ impl QualityRepository {
         Ok(id)
     }
 }
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CreateImportBatch {
+    pub room_id: i64,
+    pub profile_year: i32,
+    pub importer_key: String,
+    pub file_name: String,
+    pub file_sha256: String,
+    pub import_mode: String,
+    pub data_mode: String,
+    pub profiles: Vec<Value>,
+    pub expected_rows: i32,
+}
+
+impl QualityRepository {
+    pub async fn create_quality_import_batch(&self, verified_actor: Uuid, p: CreateImportBatch) -> Result<Value> {
+        let importer=p.importer_key.trim_matches(' ');
+        let file=p.file_name.trim_matches(' ');
+        if p.room_id<=0 || !(2000..=2100).contains(&p.profile_year)
+            || !(1..=80).contains(&importer.chars().count()) || !(1..=255).contains(&file.chars().count())
+            || p.file_sha256.len()!=64 || !p.file_sha256.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+            || !matches!(p.import_mode.as_str(),"profiles_and_data"|"profiles_only"|"data_only")
+            || !matches!(p.data_mode.as_str(),"append"|"upsert") || !(0..=10000).contains(&p.expected_rows) {
+            return Err(RpcError::Invalid);
+        }
+        let mut tx=self.pool.begin().await?;
+        let (role,primary)=actor_role(&mut tx,verified_actor).await?;
+        if !matches!(role.as_str(),"ADMIN"|"PMKP"|"PIC") { return Err(RpcError::Forbidden); }
+        room_access(&mut tx,verified_actor,&role,primary,p.room_id).await?;
+        if matches!(p.import_mode.as_str(),"profiles_and_data"|"profiles_only") {
+            if role!="ADMIN" { return Err(RpcError::Forbidden); }
+            if !(1..=500).contains(&p.profiles.len()) { return Err(RpcError::Invalid); }
+        } else if !p.profiles.is_empty() { return Err(RpcError::Invalid); }
+        if (p.import_mode=="profiles_only" && p.expected_rows!=0)
+            || (p.import_mode!="profiles_only" && p.expected_rows<1) { return Err(RpcError::Invalid); }
+        let actor=verified_actor.to_string();
+        let profile_count=p.profiles.len();
+        let payload=serde_json::to_string(&p.profiles).map_err(|_| RpcError::Invalid)?;
+        let batch=sqlx::query_scalar::<_,String>("INSERT INTO aureka_quality.quality_import_batches
+            (room_id,profile_year,importer_key,file_name,file_sha256,import_mode,data_mode,expected_rows,profile_payload,created_by)
+            VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9::text::jsonb,$10::text::uuid) RETURNING id::text")
+            .bind(p.room_id).bind(p.profile_year).bind(importer).bind(file).bind(&p.file_sha256)
+            .bind(&p.import_mode).bind(&p.data_mode).bind(p.expected_rows).bind(payload).bind(&actor)
+            .fetch_one(&mut *tx).await?;
+        let detail=serde_json::json!({"room_id":p.room_id,"profile_year":p.profile_year,"import_mode":p.import_mode,
+            "data_mode":p.data_mode,"expected_rows":p.expected_rows,"profile_count":profile_count});
+        sqlx::query("INSERT INTO aureka_quality.quality_import_batch_events(batch_id,event_type,actor_id,detail)
+            VALUES($1::text::uuid,'created',$2::text::uuid,$3::text::jsonb)")
+            .bind(&batch).bind(&actor).bind(detail.to_string()).execute(&mut *tx).await?;
+        tx.commit().await?;
+        Ok(serde_json::json!({"success":true,"batch_id":batch,"status":"staging"}))
+    }
+
+    pub async fn cancel_quality_import_batch(&self, verified_actor: Uuid, batch: Uuid) -> Result<Value> {
+        let mut tx=self.pool.begin().await?;
+        let _=actor_role(&mut tx,verified_actor).await?;
+        let actor=verified_actor.to_string();
+        let batch=batch.to_string();
+        let status=sqlx::query_scalar::<_,String>("SELECT status FROM aureka_quality.quality_import_batches
+            WHERE id=$1::text::uuid AND created_by=$2::text::uuid FOR UPDATE")
+            .bind(&batch).bind(&actor).fetch_optional(&mut *tx).await?.ok_or(RpcError::Forbidden)?;
+        if !matches!(status.as_str(),"staging"|"validated") { return Err(RpcError::Forbidden); }
+        sqlx::query("UPDATE aureka_quality.quality_import_batches SET status='cancelled',updated_at=now() WHERE id=$1::text::uuid")
+            .bind(&batch).execute(&mut *tx).await?;
+        sqlx::query("INSERT INTO aureka_quality.quality_import_batch_events(batch_id,event_type,actor_id,detail)
+            VALUES($1::text::uuid,'cancelled',$2::text::uuid,$3::text::jsonb)")
+            .bind(&batch).bind(&actor).bind(serde_json::json!({"reason":"Cancelled by owner"}).to_string())
+            .execute(&mut *tx).await?;
+        tx.commit().await?;
+        Ok(serde_json::json!({"success":true,"status":"cancelled"}))
+    }
+}
