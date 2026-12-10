@@ -403,6 +403,37 @@ try {
  await page.locator('#workspace-route[data-workspace-section="los"] #patient-ready').waitFor();
  assert.equal(await page.locator('#patient-los').innerText(),'3.4 hari');
  console.log('AUREKA_PATIENT_AGGREGATE=ICD and LOS routes, zero episodes, missing LOS, denied and wrong scope');
+
+ await page.goto('http://127.0.0.1:8765/#/analitik-rumah-sakit');
+ const studio=page.locator('#aggregate-report-studio');
+ await studio.waitFor();
+ assert.equal(await studio.getByRole('link',{name:'Unduh CSV'}).count(),0);
+ await studio.getByRole('button',{name:'Tinjau draf contoh'}).click();
+ for(const [label,extension] of [['Unduh CSV','csv'],['Unduh HTML','html']]){
+   const link=studio.getByRole('link',{name:label});
+   assert.equal(await link.getAttribute('download'),'aureka-draf-sintetis.'+extension);
+   assert.match(await link.getAttribute('href'),new RegExp('^data:text/'+extension));
+ }
+ await studio.getByRole('button',{name:'Siapkan cetak PDF'}).click();
+ assert.equal(await studio.locator('.aureka-print-draft').getAttribute('data-print-active'),'yes');
+ await studio.getByRole('checkbox',{name:'Rincian per unit'}).uncheck();
+ assert.equal(await studio.getByRole('link',{name:'Unduh CSV'}).count(),0);
+ assert.equal(await studio.locator('.aureka-print-draft').getAttribute('data-print-active'),'no');
+
+ for(const [section,title] of [['training','Tata letak in-house training'],['student-orientation','Tata letak orientasi mahasiswa']]){
+   await page.goto('http://127.0.0.1:8765/#/sumber-daya-manusia/'+section);
+   const editor=page.locator('#certificate-layout-preview');
+   await editor.getByRole('heading',{name:title}).waitFor();
+   await editor.getByRole('combobox',{name:'Elemen'}).selectOption('10');
+   const x=editor.locator('input[type=range]').first();
+   const initial=section==='training'?'25':'22';
+   assert.equal(await x.inputValue(),initial);
+   await x.press('End');
+   assert.equal(await x.inputValue(),'98');
+   await editor.getByRole('button',{name:'Reset tata letak'}).click();
+   assert.equal(await x.inputValue(),initial);
+ }
+ console.log('AUREKA_DOCUMENT_PREVIEW=review invalidation, local exports, print state and both certificate layouts');
  assert.deepEqual(errors,[]);
  console.log('AUREKA_BROWSER_PREVIEW=7 calculators, 9 theme/mode selections, invalid input, reset, mobile width');
 }finally{await browser.close();}
