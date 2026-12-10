@@ -22,6 +22,9 @@ mod workspace_forms;
 mod governance_preview;
 
 #[cfg(target_arch = "wasm32")]
+mod workforce_workspace;
+
+#[cfg(target_arch = "wasm32")]
 mod staging_session;
 
 #[cfg(target_arch = "wasm32")]
@@ -242,6 +245,8 @@ mod preview {
                                     <p class="notice" role="status">
                                         "Rute dikenali. Alur kerja produksi untuk bagian ini belum tersedia."
                                     </p>
+                                    {(destination.module == Module::Staff && matches!(destination.section.as_str(), "" | "directory" | "team" | "training" | "student-orientation" | "fppe"))
+                                        .then(|| view! { <crate::workforce_workspace::WorkforceWorkspace section=destination.section.clone()/> })}
                                     {show_quality.then(|| view! { <QualityAggregate/> })}
                                     {(destination.module == Module::Patients && matches!(destination.section.as_str(), "icd" | "los"))
                                         .then(|| view! { <PatientAggregate/> })}

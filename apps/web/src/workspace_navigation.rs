@@ -89,11 +89,14 @@ pub fn preview_sections(module: Module) -> &'static [SectionLink] {
         link("overview", "#/manajemen-risiko", "Ringkasan risiko"),
         link("register", "#/manajemen-risiko/register", "Matriks risiko"),
     ];
-    const STAFF: &[SectionLink] = &[link(
-        "oppe-fppe",
-        "#/sumber-daya-manusia/oppe-fppe",
-        "Penilaian OPPE",
-    )];
+    const STAFF: &[SectionLink] = &[
+        link("directory", "#/sumber-daya-manusia/directory", "Direktori SDM"),
+        link("team", "#/sumber-daya-manusia/team", "Tim unit"),
+        link("oppe-fppe", "#/sumber-daya-manusia/oppe-fppe", "Penilaian OPPE"),
+        link("fppe", "#/sumber-daya-manusia/fppe", "Evaluasi FPPE"),
+        link("training", "#/sumber-daya-manusia/training", "In-house training"),
+        link("student-orientation", "#/sumber-daya-manusia/student-orientation", "Orientasi mahasiswa"),
+    ];
     const ANALYTICS: &[SectionLink] = &[link(
         "recommendations",
         "#/program/recommendations",
