@@ -166,7 +166,7 @@ pub fn SecretariatWorkspace(invitations: bool) -> impl IntoView {
             <p class="hint">"Simulasi lokal menggunakan data contoh. Jangan masukkan informasi RS atau pribadi. Tidak ada unggah, pengiriman maupun penyimpanan ke server."</p>
             <div class="actions">
                 <label>"Cari register"<input type="search" prop:value=move||query.get() on:input=move|ev|query.set(event_target_value(&ev)) placeholder="Judul, nomor, jenis atau unit"/></label>
-                <button type="button" on:click=move|_|{adding.update(|v|*v=!*v);status.set(String::new());}>"Tambah register simulasi"</button>
+                <button type="button" on:click=move|_|{adding.update(|v|*v = !*v);status.set(String::new());}>"Tambah register simulasi"</button>
             </div>
             <div class="portal-grid" hidden=move||!adding.get()>
                 <label>"Tanggal dokumen"<input type="date" prop:value=move||date.get() on:input=move|ev|date.set(event_target_value(&ev))/></label>
@@ -197,7 +197,7 @@ pub fn SecretariatWorkspace(invitations: bool) -> impl IntoView {
                     if name.is_empty()||name.chars().count()>150{return;}
                     let key=category.get_untracked();
                     if let Some((cat,_))=CATEGORIES.iter().copied().find(|(k,_)|*k==key.as_str()){
-                        rows.update(|rs|{if let Some(r)=rs.iter_mut().find(|r|r.id==id){if r.documents.len()<100{r.documents.push(Document{category:cat,name});}}});
+                        rows.update(|rs|{if let Some(r)=rs.iter_mut().find(|r|r.id==id).filter(|r|r.documents.len()<100){r.documents.push(Document{category:cat,name});}});
                     }doc_name.set(String::new());
                 }>"Tambah metadata contoh"</button>
                 <button type="button" class="secondary" on:click=move|_|active.set(None)>"Tutup detail"</button></article>}

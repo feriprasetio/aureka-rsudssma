@@ -109,7 +109,7 @@ struct FmeaRow {
 }
 #[component]
 fn Factor(label: &'static str, value: RwSignal<u16>) -> impl IntoView {
-    view! {<label>{label}<select prop:value=move||value.get().to_string() on:change=move|ev|{if let Ok(n)=event_target_value(&ev).parse::<u16>(){if (1..=5).contains(&n){value.set(n);}}}>{(1..=5).map(|n|view!{<option value=n.to_string()>{n}</option>}).collect_view()}</select></label>}
+    view! {<label>{label}<select prop:value=move||value.get().to_string() on:change=move|ev|{if let Some(n)=event_target_value(&ev).parse::<u16>().ok().filter(|n|(1..=5).contains(n)){value.set(n);}}>{(1..=5).map(|n|view!{<option value=n.to_string()>{n}</option>}).collect_view()}</select></label>}
 }
 #[component]
 pub fn FmeaWorkspace(reactive: bool) -> impl IntoView {
@@ -181,7 +181,7 @@ fn SurveyAggregate() -> impl IntoView {
                 <label>"Unit contoh"<select prop:value=move||unit.get() on:change=move|ev|unit.set(event_target_value(&ev))><option value="Unit A">"Unit A"</option><option value="Unit B">"Unit B"</option></select></label>
                 <label>"Rating E1 (1–5)"<select prop:value=move||rating.get() on:change=move|ev|rating.set(event_target_value(&ev))>{(1..=5).map(|n|view!{<option value=n.to_string()>{n}</option>}).collect_view()}</select></label>
             </div>
-            <button type="button" disabled=move||samples.get().len()>=250 on:click=move|_|{if let Ok(n)=rating.get_untracked().parse::<u8>(){if (1..=5).contains(&n)&&samples.get_untracked().len()<250{samples.update(|rs|rs.push((period.get_untracked(),unit.get_untracked(),n)));}}}>"Tambah respons contoh"</button>
+            <button type="button" disabled=move||samples.get().len()>=250 on:click=move|_|{if let Some(n)=rating.get_untracked().parse::<u8>().ok().filter(|n|(1..=5).contains(n)&&samples.get_untracked().len()<250){samples.update(|rs|rs.push((period.get_untracked(),unit.get_untracked(),n)));}}>"Tambah respons contoh"</button>
             <div class="table-scroll"><table class="portal-table"><thead><tr><th>"Periode"</th><th>"Unit"</th><th>"Responden"</th><th>"Rata-rata E1"</th></tr></thead><tbody>
             {move||{let rs=samples.get().into_iter().map(|(p,u,n)|Response{survey_period:p,unit_name:u,answers:Some(json!({"E1":n}))}).collect::<Vec<_>>();safety_survey::aggregate(&rs,5).unwrap_or_default().into_iter().map(|r|view!{<tr><td>{r.period}</td><td>{r.unit}</td><td>{r.respondent_count.map(|n|n.to_string()).unwrap_or_else(||"Disembunyikan".into())}</td><td>{r.mean_safety_rating.map(|n|format!("{n:.2}")).unwrap_or_else(||"Disembunyikan".into())}</td></tr>}).collect_view()}}
             </tbody></table></div>

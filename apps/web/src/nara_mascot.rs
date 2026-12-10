@@ -25,9 +25,10 @@ fn walk(j:&Value,b:&[u8],id:usize,parent:Mat,depth:u8,out:&mut Vec<Tri>)->Option
         let pos=accessor(j,b,uv(&p["attributes"]["POSITION"])?,5126,"VEC3",12)?;let idx=accessor(j,b,uv(&p["indices"])?,5123,"SCALAR",2)?;
         if idx.len()%6!=0||out.len().checked_add(idx.len()/6)?>80_000{return None;}
         let c=vecn(&j["materials"].get(uv(&p["material"])?)?["pbrMetallicRoughness"]["baseColorFactor"],[1.,1.,1.,1.])?;let color=[c[0],c[1],c[2]];
-        let mut vs=Vec::new();for a in pos.chunks_exact(12){let p=point(m,[f32::from_le_bytes(a[0..4].try_into().ok()?)as f64,f32::from_le_bytes(a[4..8].try_into().ok()?)as f64,f32::from_le_bytes(a[8..12].try_into().ok()?)as f64]);if !p.iter().all(|x|x.is_finite()&&x.abs()<100.){return None;}vs.push(p);}
-        for a in idx.chunks_exact(6){let get=|i:usize|vs.get(u16::from_le_bytes([a[i],a[i+1]])as usize).copied();out.push(Tri{p:[get(0)?,get(2)?,get(4)?],c:color});}
-    }}if let Some(children)=n["children"].as_array(){for child in children{walk(j,b,uv(child)?,m,depth+1,out)?;}}Some(())
+        let mut vs=Vec::new();for a in pos.as_chunks::<12>().0{let p=point(m,[f32::from_le_bytes(a[0..4].try_into().ok()?)as f64,f32::from_le_bytes(a[4..8].try_into().ok()?)as f64,f32::from_le_bytes(a[8..12].try_into().ok()?)as f64]);if !p.iter().all(|x|x.is_finite()&&x.abs()<100.){return None;}vs.push(p);}
+        for a in idx.as_chunks::<6>().0{let get=|i:usize|vs.get(u16::from_le_bytes([a[i],a[i+1]])as usize).copied();out.push(Tri{p:[get(0)?,get(2)?,get(4)?],c:color});}
+    }}
+    if let Some(children)=n["children"].as_array(){for child in children{walk(j,b,uv(child)?,m,depth+1,out)?;}}Some(())
 }
 fn decode(b:&[u8])->Option<Vec<Tri>>{if b.len()!=93_216||b.get(..4)?!=b"glTF"||u32at(b,4)?!=2||u32at(b,8)?!=b.len(){return None;}let end=20usize.checked_add(u32at(b,12)?)?;if b.get(16..20)?!=b"JSON"{return None;}let j:Value=serde_json::from_slice(b.get(20..end)?).ok()?;let bin_start=end.checked_add(8)?;if b.get(end+4..bin_start)?!=b"BIN\0"{return None;}let bin=b.get(bin_start..bin_start.checked_add(u32at(b,end)?)?)?;let mut out=Vec::new();let scene=uv(&j["scene"]).unwrap_or(0);for id in j["scenes"].get(scene)?["nodes"].as_array()?{walk(&j,bin,uv(id)?,identity(),0,&mut out)?;}(!out.is_empty()).then_some(out)}
 fn render(tris:&[Tri],angle:i32)->String{

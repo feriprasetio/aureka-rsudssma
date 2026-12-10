@@ -46,19 +46,19 @@ fn csv_url(table: &Table) -> String {
     url
 }
 #[component]
-pub fn NaraWorkspace()->impl IntoView{
-    view!{ <ConversationWorkspace/><ArtifactWorkspace/> }
+pub fn NaraWorkspace() -> impl IntoView {
+    view! { <ConversationWorkspace/><ArtifactWorkspace/> }
 }
 #[component]
-fn ArtifactWorkspace()->impl IntoView{
-    let input=RwSignal::new(EXAMPLE.to_owned());
-    let answer=RwSignal::new(EXAMPLE.to_owned());
-    let mode=RwSignal::new("table".to_owned());
-    let index=RwSignal::new(0usize);
-    let open=RwSignal::new(true);
-    let notice=RwSignal::new(String::new());
-    let parsed=move||artifact_tables(&answer.get());
-    view!{
+fn ArtifactWorkspace() -> impl IntoView {
+    let input = RwSignal::new(EXAMPLE.to_owned());
+    let answer = RwSignal::new(EXAMPLE.to_owned());
+    let mode = RwSignal::new("table".to_owned());
+    let index = RwSignal::new(0usize);
+    let open = RwSignal::new(true);
+    let notice = RwSignal::new(String::new());
+    let parsed = move || artifact_tables(&answer.get());
+    view! {
         <section class="panel portal workspace-form" id="nara-artifact-workspace">
             <h2>"NARA AI · Artefak jawaban"</h2>
             <p class="hint">"Pratinjau parser lokal untuk respons contoh. Tidak menghubungi model AI, tidak menyimpan percakapan, dan tidak mengakses data RS. Jangan masukkan data pribadi atau klinis."</p>
@@ -70,7 +70,7 @@ fn ArtifactWorkspace()->impl IntoView{
             }>"Baca artefak"</button>
             <button type="button" class="secondary" on:click=move|_|{input.set(EXAMPLE.into());answer.set(EXAMPLE.into());index.set(0);open.set(true);notice.set(String::new());}>"Reset contoh"</button></div>
             <p role="status">{move||notice.get()}</p>
-            <button type="button" class="secondary" aria-expanded=move||open.get().to_string() on:click=move|_|open.update(|v|*v=!*v)>{move||if open.get(){"Tutup artefak"}else{"Buka artefak"}}</button>
+            <button type="button" class="secondary" aria-expanded=move||open.get().to_string() on:click=move|_|open.update(|v|*v = !*v)>{move||if open.get(){"Tutup artefak"}else{"Buka artefak"}}</button>
             <article class="portal-card" hidden=move||!open.get()>
                 <h3>"Artefak jawaban"</h3>
                 <div class="portal-tabs">
@@ -86,7 +86,7 @@ fn ArtifactWorkspace()->impl IntoView{
                     let url=csv_url(&table);
                     view!{
                         {visual.map(|title|view!{<p class="hint">{title}" — representasi tabel tervalidasi"</p>})}
-                        <label>"Pilih tabel"<select prop:value=move||index.get().to_string() on:change=move|ev|{if let Ok(i)=event_target_value(&ev).parse::<usize>(){if i<count{index.set(i);}}}>
+                        <label>"Pilih tabel"<select prop:value=move||index.get().to_string() on:change=move|ev|{if let Some(i)=event_target_value(&ev).parse::<usize>().ok().filter(|i|*i<count){index.set(i);}}>
                             {(0..count).map(|i|view!{<option value=i.to_string()>{format!("Tabel {}",i+1)}</option>}).collect_view()}
                         </select></label>
                         <div class="table-scroll"><table class="portal-table"><thead><tr>{table.columns.into_iter().map(|c|view!{<th scope="col">{c}</th>}).collect_view()}</tr></thead><tbody>
@@ -113,7 +113,7 @@ fn ConversationWorkspace()->impl IntoView{
         <div class="portal-tabs"><button type="button" aria-pressed=move||(tab.get()=="chat").to_string() on:click=move|_|tab.set("chat")>"Percakapan"</button><button type="button" aria-pressed=move||(tab.get()=="icd").to_string() on:click=move|_|tab.set("icd")>"Telaah ICD-10"</button></div>
         <p role="status">"Provider AI: belum terhubung · Sesi produksi: belum tersedia"</p>
         <div hidden=move||tab.get()!="chat" class="nara-session-layout"><aside class="portal-card">
-            <button type="button" class="secondary" aria-expanded=move||history.get().to_string() on:click=move|_|history.update(|v|*v=!*v)>{move||if history.get(){"Ciutkan riwayat"}else{"Tampilkan riwayat"}}</button>
+            <button type="button" class="secondary" aria-expanded=move||history.get().to_string() on:click=move|_|history.update(|v|*v = !*v)>{move||if history.get(){"Ciutkan riwayat"}else{"Tampilkan riwayat"}}</button>
             <div hidden=move||!history.get()>
             <button type="button" disabled=move||sessions.get().len()>=50 on:click=move|_|{let id=next.get_untracked();next.set(id.saturating_add(1));sessions.update(|s|s.insert(0,Session{id,title:"Sesi contoh baru".into(),messages:vec![]}));current.set(id);prompt.set(String::new());status.set(String::new());}>"Sesi baru"</button>
             <label>"Cari sesi"<input type="search" prop:value=move||query.get() on:input=move|ev|query.set(event_target_value(&ev))/></label>
@@ -121,7 +121,8 @@ fn ConversationWorkspace()->impl IntoView{
             </div></aside><article class="portal-card">
             {move||{let id=current.get();sessions.get().into_iter().find(|s|s.id==id).map(|s|view!{<h3>{s.title}</h3><div class="nara-message-list">{s.messages.into_iter().map(|m|view!{<article class="portal-card"><strong>"Pertanyaan contoh"</strong><p>{m}</p><p class="hint">"Tidak dikirim: provider AI belum tersedia."</p></article>}).collect_view()}</div>})}}
             <label>"Pertanyaan fiktif"<textarea maxlength="1000" prop:value=move||prompt.get() on:input=move|ev|prompt.set(event_target_value(&ev))/></label>
-            <button type="button" disabled=move||current.get()==0||prompt.get().trim().is_empty() on:click=move|_|{let value=prompt.get_untracked();let id=current.get_untracked();if value.trim().is_empty()||value.len()>4000{return;}if sessions.get_untracked().iter().any(|s|s.id==id&&s.messages.len()>=30){status.set("Batas 30 pertanyaan per sesi contoh.".into());return;}sessions.update(|all|{if let Some(s)=all.iter_mut().find(|s|s.id==id){if s.messages.is_empty(){s.title=value.chars().take(60).collect();}s.messages.push(value);}});prompt.set(String::new());status.set("Pertanyaan dicatat dalam sesi contoh, tidak dikirim ke AI.".into());}>"Catat pertanyaan contoh"</button><p role="status">{move||status.get()}</p>
+            <button type="button" disabled=move||current.get()==0||prompt.get().trim().is_empty() on:click=move|_|{let value=prompt.get_untracked();let id=current.get_untracked();if value.trim().is_empty()||value.len()>4000{return;}
+                    if sessions.get_untracked().iter().any(|s|s.id==id&&s.messages.len()>=30){status.set("Batas 30 pertanyaan per sesi contoh.".into());return;}sessions.update(|all|{if let Some(s)=all.iter_mut().find(|s|s.id==id){if s.messages.is_empty(){s.title=value.chars().take(60).collect();}s.messages.push(value);}});prompt.set(String::new());status.set("Pertanyaan dicatat dalam sesi contoh, tidak dikirim ke AI.".into());}>"Catat pertanyaan contoh"</button><p role="status">{move||status.get()}</p>
         </article></div>
         <div hidden=move||tab.get()!="icd"><h3>"Telaah diagnosis ICD-10"</h3><p>"Daftar diagnosis, usulan kode dan persetujuan klinis tidak tersedia tanpa API terotorisasi."</p><a href="#/pasien/statistik/icd">"Lihat contoh agregat ICD-10"</a></div>
     </section>}

@@ -50,15 +50,20 @@ fn LogbookReview()->impl IntoView{
         <p>"Perubahan pemetaan sumber, koreksi respons, audit trail dan konfirmasi validasi memerlukan API berwenang."</p>
     </section>}
 }
-fn risk_fixture(scenario:&str)->Value{
-    let evaluated=scenario=="evaluated"||scenario=="invalid";
+fn risk_fixture(scenario: &str) -> Value {
+    let evaluated = scenario == "evaluated" || scenario == "invalid";
     json!({"risk_id":"SYN-RISK","basis":"linked_evaluation_evidence_v1","baseline":18,"residual":if evaluated{json!(9)}else{Value::Null},"fmea_count":1,"action_count":1,"evaluated_count":if evaluated{1}else{0},"effective_count":if scenario=="invalid"{2}else if evaluated{1}else{0},"plans":[{"id":"SYN-RTP","plan_code":"RTP-CONTOH","status":"Open","target_likelihood":2,"target_impact":3}],"actions":[{"id":"SYN-ACT","title":"Perbaikan proses contoh","status":if evaluated{"terverifikasi"}else{"berjalan"},"improvement_method":"PDSA","due_date":"2026-12-31","result":if evaluated{json!("efektif")}else{Value::Null},"decision":if evaluated{json!("ditutup")}else{Value::Null},"evaluated_at":if evaluated{json!("2026-12-10")}else{Value::Null},"sources":[{"kind":"risk","id":"SYN-RISK"},{"kind":"mitigation","id":"SYN-RTP"}]}]})
 }
-fn display(v:&Value)->String{v.as_str().map(str::to_owned).or_else(||v.as_u64().map(|n|n.to_string())).unwrap_or_else(||"—".into())}
+fn display(v: &Value) -> String {
+    v.as_str()
+        .map(str::to_owned)
+        .or_else(|| v.as_u64().map(|n| n.to_string()))
+        .unwrap_or_else(|| "—".into())
+}
 #[component]
-pub fn RiskEffectiveness()->impl IntoView{
-    let scenario=RwSignal::new("pending".to_owned());
-    view!{<section class="portal workspace-form" id="risk-effectiveness"><h2>"Evaluasi efektivitas pengendalian risiko"</h2><p class="hint">"Relasi eksplisit risiko–FMEA–RTP–RTL menggunakan contoh sintetis. Penurunan skor tidak membuktikan efektivitas tanpa evaluasi."</p>
+pub fn RiskEffectiveness() -> impl IntoView {
+    let scenario = RwSignal::new("pending".to_owned());
+    view! {<section class="portal workspace-form" id="risk-effectiveness"><h2>"Evaluasi efektivitas pengendalian risiko"</h2><p class="hint">"Relasi eksplisit risiko–FMEA–RTP–RTL menggunakan contoh sintetis. Penurunan skor tidak membuktikan efektivitas tanpa evaluasi."</p>
         <label>"Skenario"<select prop:value=move||scenario.get() on:change=move|ev|scenario.set(event_target_value(&ev))><option value="pending">"Belum dievaluasi"</option><option value="evaluated">"Evaluasi contoh tersedia"</option><option value="invalid">"Agregat inkonsisten"</option></select></label>
         {move||{let v=risk_fixture(&scenario.get());if !clinical_contracts::risk_effectiveness(&v,"SYN-RISK"){return view!{<p role="status">"Agregat ditolak karena tidak konsisten."</p>}.into_any();}
             let plans=v["plans"].as_array().cloned().unwrap_or_default();let acts=v["actions"].as_array().cloned().unwrap_or_default();
@@ -70,4 +75,10 @@ pub fn RiskEffectiveness()->impl IntoView{
     </section>}
 }
 #[component]
-pub fn QualityReview(section:String)->impl IntoView{if section=="profile-indicators"{view!{<ProfileReview/>}.into_any()}else{view!{<LogbookReview/>}.into_any()}}
+pub fn QualityReview(section: String) -> impl IntoView {
+    if section == "profile-indicators" {
+        view! {<ProfileReview/>}.into_any()
+    } else {
+        view! {<LogbookReview/>}.into_any()
+    }
+}

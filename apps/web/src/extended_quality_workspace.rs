@@ -15,7 +15,8 @@ struct Person{name:String,rooms:Vec<String>,records:u32,reported:u32,first:Optio
 fn summarize(rows:impl Iterator<Item=Assignment>)->Vec<Person>{
     let mut groups=BTreeMap::<&str,Person>::new();
     for r in rows{let p=groups.entry(r.id).or_default();p.name=r.name.into();p.rooms.push(r.unit.into());p.records+=r.records;
-        if r.records>0{p.reported+=1;if let Some(t)=r.first{p.first=Some(p.first.map_or(t,|v|v.min(t)));}if let Some(t)=r.last{p.last=Some(p.last.map_or(t,|v|v.max(t)));}}
+        if r.records>0{p.reported+=1;if let Some(t)=r.first{p.first=Some(p.first.map_or(t,|v|v.min(t)));}
+        if let Some(t)=r.last{p.last=Some(p.last.map_or(t,|v|v.max(t)));}}
     }groups.into_values().collect()
 }
 #[component]
@@ -28,7 +29,7 @@ pub fn PicReporting()->impl IntoView{
         <label>"Cari"<input type="search" prop:value=move||query.get() on:input=move|ev|query.set(event_target_value(&ev))/></label>
         <label class="form-check"><input type="checkbox" prop:checked=move||complete.get() on:change=move|ev|complete.set(event_target_checked(&ev))/>"Cakupan contoh lengkap"</label></div>
         {move||{
-            if period.get()<"2027-01".to_owned(){return view!{<p role="status">"Monitoring kewajiban PIC belum aktif pada periode transisi."</p>}.into_any();}
+            if period.get().as_str() < "2027-01"{return view!{<p role="status">"Monitoring kewajiban PIC belum aktif pada periode transisi."</p>}.into_any();}
             let u=unit.get();let people=summarize(PIC.into_iter().filter(|p|u=="all"||p.unit==u));
             let total=people.len();let reported=people.iter().filter(|p|p.reported>0).count();let partial=people.iter().filter(|p|p.reported>0&&(p.reported as usize)<p.rooms.len()).count();
             let missing=if complete.get()&&total>0{(total-reported).to_string()}else{"Belum diketahui".into()};
@@ -75,6 +76,6 @@ pub fn SpoWorkspace()->impl IntoView{
     </section>}
 }
 #[component]
-pub fn CategoryResults()->impl IntoView{
-    view!{<section class="portal"><h2>"Capaian menurut kategori indikator"</h2><p role="status">"Agregat kategori terotorisasi belum tersedia. Tidak menampilkan nol atau mencampur jenis pengukuran berbeda."</p><a href="#/indikator-mutu/hasil-capaian">"Lihat ringkasan capaian unit contoh"</a></section>}
+pub fn CategoryResults() -> impl IntoView {
+    view! {<section class="portal"><h2>"Capaian menurut kategori indikator"</h2><p role="status">"Agregat kategori terotorisasi belum tersedia. Tidak menampilkan nol atau mencampur jenis pengukuran berbeda."</p><a href="#/indikator-mutu/hasil-capaian">"Lihat ringkasan capaian unit contoh"</a></section>}
 }
