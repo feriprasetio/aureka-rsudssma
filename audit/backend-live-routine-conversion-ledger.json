@@ -3,8 +3,8 @@
   "scope": "Application schemas only; extension-owned routines excluded; live catalog distinct from pinned repository baseline. No application rows read.",
   "method": "Candidate links identified from this migration branch; not a verified parity assessment. Other existing Rust implementations may exist for unreconciled routines. Overloads are inventoried individually.",
   "total_routines": 359,
-  "identified_candidate_routine_links": 258,
-  "unreconciled_routine_entries": 101,
+  "identified_candidate_routine_links": 277,
+  "unreconciled_routine_entries": 82,
   "active_edge_functions": 11,
   "release_allowed": false,
   "routines": [
@@ -149,7 +149,9 @@
       "returns": "TABLE(mrn_normalized text, is_inpatient boolean, discharge_present boolean, los_days numeric)",
       "volatility": "s",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_hybrid_native_preparation_unverified",
+      "target_path": "db/neon/patient_analytics_dependencies_candidate.sql",
+      "notes": "Native patient projection candidate; scope, privacy, compile and differential verification pending. Legacy 30-day successive record gap is not confirmed clinical readmission."
     },
     {
       "schema": "aureka_private",
@@ -975,7 +977,9 @@
       "returns": "TABLE(no_rm text, readmisi_30 integer, readmisi_terakhir date)",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_hybrid_native_preparation_unverified",
+      "target_path": "db/neon/patient_analytics_dependencies_candidate.sql",
+      "notes": "Native patient projection candidate; scope, privacy, compile and differential verification pending. Legacy 30-day successive record gap is not confirmed clinical readmission."
     },
     {
       "schema": "aureka_quality",
@@ -1746,7 +1750,9 @@
       "returns": "trigger",
       "volatility": "v",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_hybrid_native_preparation_unverified",
+      "target_path": "apps/api/src/quality_repository/public_portal.rs",
+      "notes": "Rust lifecycle and source validation candidate; INM numeric contract retained in db/neon/publication_integrity_candidate.sql. Attestation helper invoked in transaction; complete source visibility and trusted calculation integration pending."
     },
     {
       "schema": "aureka_system",
@@ -1918,8 +1924,9 @@
       "returns": "trigger",
       "volatility": "v",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger",
-      "notes": "consume_inm_attestation helper implemented in inm_repository.rs; not yet wired into publication transaction; intentionally not counted."
+      "conversion": "candidate_mapping_identified_unverified",
+      "notes": "Rust lifecycle and source validation candidate; INM numeric contract retained in db/neon/publication_integrity_candidate.sql. Attestation helper invoked in transaction; complete source visibility and trusted calculation integration pending.",
+      "target_path": "apps/api/src/quality_repository/public_portal.rs"
     },
     {
       "schema": "aureka_system",
@@ -2121,7 +2128,9 @@
       "returns": "boolean",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/public_portal.rs",
+      "notes": "Rust lifecycle and source validation candidate; INM numeric contract retained in db/neon/publication_integrity_candidate.sql. Attestation helper invoked in transaction; complete source visibility and trusted calculation integration pending."
     },
     {
       "schema": "public",
@@ -2152,7 +2161,9 @@
       "returns": "text",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/public_portal.rs",
+      "notes": "Rust lifecycle and source validation candidate; INM numeric contract retained in db/neon/publication_integrity_candidate.sql. Attestation helper invoked in transaction; complete source visibility and trusted calculation integration pending."
     },
     {
       "schema": "public",
@@ -2751,7 +2762,9 @@
       "returns": "jsonb",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/public_portal.rs",
+      "notes": "Rust lifecycle and source validation candidate; INM numeric contract retained in db/neon/publication_integrity_candidate.sql. Attestation helper invoked in transaction; complete source visibility and trusted calculation integration pending."
     },
     {
       "schema": "public",
@@ -2903,7 +2916,9 @@
       "returns": "TABLE(id uuid, room_id bigint, unit text, record_date date, status text, nama_pasien text, no_rm text, no_rm_norm text, masuk text, keluar text, diagnosis text, dpjp text, los text, rawat_inap boolean, total_count bigint)",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/patient_directory.rs",
+      "notes": "Native patient projection candidate; scope, privacy, compile and differential verification pending. Legacy 30-day successive record gap is not confirmed clinical readmission."
     },
     {
       "schema": "public",
@@ -2912,7 +2927,9 @@
       "returns": "TABLE(record_id uuid, room_name text, record_date date, no_rm_asli text)",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/patient_directory.rs",
+      "notes": "Native patient projection candidate; scope, privacy, compile and differential verification pending. Legacy 30-day successive record gap is not confirmed clinical readmission."
     },
     {
       "schema": "public",
@@ -2921,7 +2938,9 @@
       "returns": "jsonb",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/patient_directory.rs",
+      "notes": "Native patient projection candidate; scope, privacy, compile and differential verification pending. Legacy 30-day successive record gap is not confirmed clinical readmission."
     },
     {
       "schema": "public",
@@ -2930,7 +2949,9 @@
       "returns": "TABLE(no_rm text, nama_pasien text, nik text, no_ihs text, simrs_patient_id text, tanggal_lahir date, jenis_kelamin text, first_seen date, last_seen date, total_episode integer, unit_terakhir text, diagnosis_terakhir text, bridging_status text, bridging_at timestamp with time zone, total_count bigint)",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/patient_directory.rs",
+      "notes": "Native patient projection candidate; scope, privacy, compile and differential verification pending. Legacy 30-day successive record gap is not confirmed clinical readmission."
     },
     {
       "schema": "public",
@@ -2939,7 +2960,9 @@
       "returns": "TABLE(no_rm text, nama_pasien text, nik text, no_ihs text, simrs_patient_id text, tanggal_lahir date, jenis_kelamin text, first_seen date, last_seen date, total_episode integer, unit_terakhir text, diagnosis_terakhir text, bridging_status text, bridging_at timestamp with time zone, readmisi_30 integer, readmisi_terakhir date, total_count bigint)",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/patient_directory.rs",
+      "notes": "Native patient projection candidate; scope, privacy, compile and differential verification pending. Legacy 30-day successive record gap is not confirmed clinical readmission."
     },
     {
       "schema": "public",
@@ -2948,7 +2971,9 @@
       "returns": "jsonb",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/patient_directory.rs",
+      "notes": "Native patient projection candidate; scope, privacy, compile and differential verification pending. Legacy 30-day successive record gap is not confirmed clinical readmission."
     },
     {
       "schema": "public",
@@ -3044,7 +3069,9 @@
       "returns": "jsonb",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/public_portal.rs",
+      "notes": "Rust lifecycle and source validation candidate; INM numeric contract retained in db/neon/publication_integrity_candidate.sql. Attestation helper invoked in transaction; complete source visibility and trusted calculation integration pending."
     },
     {
       "schema": "public",
@@ -3053,7 +3080,9 @@
       "returns": "jsonb",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/public_portal.rs",
+      "notes": "Rust lifecycle and source validation candidate; INM numeric contract retained in db/neon/publication_integrity_candidate.sql. Attestation helper invoked in transaction; complete source visibility and trusted calculation integration pending."
     },
     {
       "schema": "public",
@@ -3083,7 +3112,9 @@
       "returns": "jsonb",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/public_portal.rs",
+      "notes": "Rust lifecycle and source validation candidate; INM numeric contract retained in db/neon/publication_integrity_candidate.sql. Attestation helper invoked in transaction; complete source visibility and trusted calculation integration pending."
     },
     {
       "schema": "public",
@@ -3248,7 +3279,9 @@
       "returns": "boolean",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/public_portal.rs",
+      "notes": "Rust lifecycle and source validation candidate; INM numeric contract retained in db/neon/publication_integrity_candidate.sql. Attestation helper invoked in transaction; complete source visibility and trusted calculation integration pending."
     },
     {
       "schema": "public",
@@ -3388,7 +3421,9 @@
       "returns": "uuid",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/public_portal.rs",
+      "notes": "Rust lifecycle and source validation candidate; INM numeric contract retained in db/neon/publication_integrity_candidate.sql. Attestation helper invoked in transaction; complete source visibility and trusted calculation integration pending."
     },
     {
       "schema": "public",
@@ -3556,7 +3591,9 @@
       "returns": "boolean",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/public_portal.rs",
+      "notes": "Rust lifecycle and source validation candidate; INM numeric contract retained in db/neon/publication_integrity_candidate.sql. Attestation helper invoked in transaction; complete source visibility and trusted calculation integration pending."
     },
     {
       "schema": "public",
