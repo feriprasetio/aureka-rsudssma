@@ -30,15 +30,31 @@ fn source_spm_parity() {
             case["month"].as_u64().unwrap() as u8,
         );
         let actual = serde_json::to_value(result).unwrap();
-        assert!(same_json(&actual, &case["expected"]), "case: {case}; actual: {actual}");
+        assert!(
+            same_json(&actual, &case["expected"]),
+            "case: {case}; actual: {actual}"
+        );
     }
     let annual = fixture["annual"].as_array().unwrap();
     for case in annual {
-        let months: Vec<_> = case["months"].as_array().unwrap().iter().map(|m| {
-            calculate_month(&case["indicator"], &m["input"], &m["summary"], m["month"].as_u64().unwrap() as u8)
-        }).collect();
+        let months: Vec<_> = case["months"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|m| {
+                calculate_month(
+                    &case["indicator"],
+                    &m["input"],
+                    &m["summary"],
+                    m["month"].as_u64().unwrap() as u8,
+                )
+            })
+            .collect();
         let actual = serde_json::to_value(aggregate_months(&case["indicator"], &months)).unwrap();
-        assert!(same_json(&actual, &case["expected"]), "annual: {case}; actual: {actual}");
+        assert!(
+            same_json(&actual, &case["expected"]),
+            "annual: {case}; actual: {actual}"
+        );
     }
     assert!(cases.len() > 100 && annual.len() > 20);
     println!("AUREKA_SPM_PARITY=[{}, {}]", cases.len(), annual.len());
