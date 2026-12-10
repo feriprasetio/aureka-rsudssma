@@ -428,6 +428,20 @@
         "result": "pass"
       },
       "scope": "Synthetic structured CP, incident, SPM, Excel paste and aggregate validation CSV download; no live business workflow or native XLSX."
+    },
+    "target_governance_workforce": {
+      "code_commit": "54ffcc57a5feb315d3e441b4e0d3c85a97e3ffb4",
+      "ci_run": 48475343890,
+      "ci_job": 148909413548,
+      "differential": {
+        "governance": 324,
+        "oppe": 2250,
+        "contracts": 702,
+        "relations": 32,
+        "total": 3308,
+        "result": "pass"
+      },
+      "scope": "Governed synthetic inputs, OPPE final scoring only, not operational authorization or clinical privileges."
     }
   },
   "not_verified": [
@@ -492,8 +506,8 @@
     "09-quality-engine": "partial_indicator_metadata_monthly_coverage_spm_numeric_logbook_verified_full_quality_result_engine_pending",
     "10-patient-clinical-engine": "partial_cp_realcost_patient_aggregate_and_clinical_contracts_verified",
     "11-safety-risk-engine": "partial_incident_grading_and_governed_safety_survey_aggregation_verified_workflows_pending",
-    "12-governance-workforce": "pending",
-    "13-analytics-engine": "pending",
+    "12-governance-workforce": "partial_governance_oppe_training_contracts_verified",
+    "13-analytics-engine": "partial_encounter_and_incident_trace_contracts_verified",
     "14-import-export": "partial_excel_paste_column_mapping_csv_and_retry_verified_native_xlsx_and_persistence_pending",
     "15-nara-gateway": "pending",
     "16-leptos-foundation": "partial_local_synthetic_preview_verified_browser_no_live_session_or_operational_workspaces",
@@ -617,7 +631,7 @@
     "release_allowed": false
   },
   "batch_governance_workforce": {
-    "status": "implemented_pending_ci",
+    "status": "source_parity_passed_workspace_pending",
     "release_allowed": false
   }
 }

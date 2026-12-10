@@ -769,5 +769,19 @@
       "result": "pass"
     },
     "scope": "Synthetic structured CP, incident, SPM, Excel paste and aggregate validation CSV download; no live business workflow or native XLSX."
+  },
+  "governance_workforce": {
+    "code_commit": "54ffcc57a5feb315d3e441b4e0d3c85a97e3ffb4",
+    "ci_run": 48475343890,
+    "ci_job": 148909413548,
+    "differential": {
+      "governance": 324,
+      "oppe": 2250,
+      "contracts": 702,
+      "relations": 32,
+      "total": 3308,
+      "result": "pass"
+    },
+    "scope": "Governed synthetic inputs, OPPE final scoring only, not operational authorization or clinical privileges."
   }
 }
