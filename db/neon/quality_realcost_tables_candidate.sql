@@ -19,8 +19,8 @@ CREATE TABLE aureka_quality."realcost_audits" (
     "claim_amount" numeric(18,2) DEFAULT 0 NOT NULL,
     "total_revenue" numeric(18,2) DEFAULT 0 NOT NULL,
     "total_cost" numeric(18,2) DEFAULT 0 NOT NULL,
-    "cost_variance" numeric(18,2),
-    "cost_to_revenue_ratio" numeric(10,4),
+    "cost_variance" numeric(18,2) GENERATED ALWAYS AS (total_revenue - total_cost) STORED,
+    "cost_to_revenue_ratio" numeric(10,4) GENERATED ALWAYS AS (CASE WHEN total_revenue > 0 THEN total_cost / total_revenue ELSE NULL::numeric END) STORED,
     "analysis_json" jsonb DEFAULT '{}'::jsonb NOT NULL,
     "source_row" jsonb DEFAULT '{}'::jsonb NOT NULL,
     "status" text DEFAULT 'draft'::text NOT NULL,
@@ -48,7 +48,7 @@ CREATE TABLE aureka_quality."realcost_cost_items" (
     "quantity" numeric(16,4) DEFAULT 1 NOT NULL,
     "unit_name" text DEFAULT 'unit'::text NOT NULL,
     "unit_cost" numeric(18,2) DEFAULT 0 NOT NULL,
-    "total_cost" numeric(18,2),
+    "total_cost" numeric(18,2) GENERATED ALWAYS AS (round(quantity * unit_cost, 2)) STORED,
     "source_reference" text,
     "created_by" uuid NOT NULL,
     "created_at" timestamp with time zone DEFAULT now() NOT NULL,
@@ -170,7 +170,7 @@ CREATE TABLE aureka_quality."realcost_revenue_items" (
     "item_name" text NOT NULL,
     "quantity" numeric(16,4) DEFAULT 1 NOT NULL,
     "unit_price" numeric(18,2) DEFAULT 0 NOT NULL,
-    "total_revenue" numeric(18,2),
+    "total_revenue" numeric(18,2) GENERATED ALWAYS AS (round(quantity * unit_price, 2)) STORED,
     "source_reference" text,
     "created_by" uuid NOT NULL,
     "created_at" timestamp with time zone DEFAULT now() NOT NULL,
@@ -184,15 +184,12 @@ REVOKE ALL ON aureka_quality."realcost_revenue_items" FROM PUBLIC;
 COMMIT;
 
 -- Deferred definitions, not executed by this candidate:
--- realcost_audits.cost_variance: generated expression (total_revenue - total_cost)
--- realcost_audits.cost_to_revenue_ratio: generated expression  CASE     WHEN (total_revenue > (0)::numeric) THEN (total_cost / total_revenue)     ELSE NULL::numeric END
 -- realcost_audits.created_by: default auth.uid()
 -- realcost_audits: realcost_audits_created_by_fkey FOREIGN KEY (created_by) REFERENCES auth.users(id)
 -- realcost_audits: realcost_audits_import_batch_id_fkey FOREIGN KEY (import_batch_id) REFERENCES aureka_quality.realcost_import_batches(id) ON DELETE SET NULL
 -- realcost_audits: realcost_audits_patient_index_id_fkey FOREIGN KEY (patient_index_id) REFERENCES aureka_quality.patient_index(patient_id) ON DELETE SET NULL
 -- realcost_audits: realcost_audits_room_id_fkey FOREIGN KEY (room_id) REFERENCES master_rooms(id) ON DELETE RESTRICT
 -- realcost_audits: realcost_audits_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES auth.users(id)
--- realcost_cost_items.total_cost: generated expression round((quantity * unit_cost), 2)
 -- realcost_cost_items.created_by: default auth.uid()
 -- realcost_cost_items: realcost_cost_items_audit_id_fkey FOREIGN KEY (audit_id) REFERENCES aureka_quality.realcost_audits(id) ON DELETE CASCADE
 -- realcost_cost_items: realcost_cost_items_created_by_fkey FOREIGN KEY (created_by) REFERENCES auth.users(id)
@@ -203,7 +200,6 @@ COMMIT;
 -- realcost_imports.imported_by: default auth.uid()
 -- realcost_imports: realcost_imports_imported_by_fkey FOREIGN KEY (imported_by) REFERENCES auth.users(id)
 -- realcost_patient_identity: realcost_patient_identity_episode_id_fkey FOREIGN KEY (episode_id) REFERENCES aureka_quality.realcost_episodes(id) ON DELETE CASCADE
--- realcost_revenue_items.total_revenue: generated expression round((quantity * unit_price), 2)
 -- realcost_revenue_items.created_by: default auth.uid()
 -- realcost_revenue_items: realcost_revenue_items_audit_id_fkey FOREIGN KEY (audit_id) REFERENCES aureka_quality.realcost_audits(id) ON DELETE CASCADE
 -- realcost_revenue_items: realcost_revenue_items_created_by_fkey FOREIGN KEY (created_by) REFERENCES auth.users(id)
