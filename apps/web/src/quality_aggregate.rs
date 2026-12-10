@@ -8,7 +8,7 @@ struct Scope {
     year: u64,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 struct Profile {
     code: String,
     title: String,
@@ -16,21 +16,21 @@ struct Profile {
     target: Option<String>,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 struct Count {
     month: u64,
     grain: String,
     total: u64,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 struct Report {
     month: u64,
     total: u64,
     period: Option<String>,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 struct Projection {
     profiles: Vec<Profile>,
     has_more_profiles: bool,
@@ -63,6 +63,22 @@ fn scoped(value: &Value, scope: Scope) -> Option<()> {
 }
 
 impl Projection {
+    fn decode_envelope(scope: Scope, value: &Value) -> Option<Self> {
+        let returned = Scope {
+            room_id: value["room_id"].as_u64()?,
+            year: value["year"].as_u64()?,
+        };
+        if returned != scope {
+            return None;
+        }
+        Self::decode(
+            scope,
+            &value["profiles"],
+            &value["month_counts"],
+            &value["reporting_status"],
+        )
+    }
+
     fn decode(scope: Scope, profiles: &Value, counts: &Value, reports: &Value) -> Option<Self> {
         let mut seen_counts = std::collections::BTreeSet::new();
         let mut seen_reports = std::collections::BTreeSet::new();
@@ -136,6 +152,7 @@ enum Fixture {
     NoData,
     Unavailable,
     WrongScope,
+    WrongEnvelope,
 }
 
 fn fixture(input: Fixture) -> Option<Projection> {
@@ -148,7 +165,13 @@ fn fixture(input: Fixture) -> Option<Projection> {
     }
     if input == Fixture::NoData {
         let empty = json!({"room_id":30,"year":2026,"items":[]});
-        return Projection::decode(scope, &empty, &empty, &empty);
+        return Projection::decode_envelope(
+            scope,
+            &json!({
+                "room_id": 30, "year": 2026,
+                "profiles": empty, "month_counts": empty, "reporting_status": empty
+            }),
+        );
     }
     let source_room = if input == Fixture::WrongScope { 31 } else { 30 };
     let profiles = json!({
@@ -169,24 +192,98 @@ fn fixture(input: Fixture) -> Option<Projection> {
             {"room_id":30,"month":2,"total":0,"latest_report_at":null,"latest_period":null}
         ]
     });
-    Projection::decode(scope, &profiles, &counts, &reports)
+    let envelope_year = if input == Fixture::WrongEnvelope {
+        2027
+    } else {
+        2026
+    };
+    Projection::decode_envelope(
+        scope,
+        &json!({
+            "room_id": 30, "year": envelope_year,
+            "profiles": profiles, "month_counts": counts, "reporting_status": reports
+        }),
+    )
+}
+
+#[cfg(feature = "quality-ci")]
+#[derive(Clone)]
+enum IntegrationState {
+    Loading,
+    Complete(Option<Projection>),
+}
+
+#[cfg(feature = "quality-ci")]
+fn requested_loopback_probe() -> bool {
+    web_sys::window().is_some_and(|window| {
+        let location = window.location();
+        location.protocol().ok().as_deref() == Some("http:")
+            && location.hostname().ok().as_deref() == Some("127.0.0.1")
+            && location.search().ok().as_deref() == Some("?quality-ci=1")
+    })
+}
+
+#[cfg(feature = "quality-ci")]
+async fn load_loopback_probe() -> Option<Projection> {
+    // A reserved path intercepted by the isolated browser harness, never an API
+    // contract, a user-supplied address, or a path exposed by the Worker.
+    let response = gloo_net::http::Request::get("/__ci/quality-browser-bridge")
+        .credentials(web_sys::RequestCredentials::Omit)
+        .mode(web_sys::RequestMode::SameOrigin)
+        .redirect(web_sys::RequestRedirect::Error)
+        .header("Cache-Control", "no-store")
+        .send()
+        .await
+        .ok()?;
+    if !response.ok() {
+        return None;
+    }
+    let envelope = response.json::<Value>().await.ok()?;
+    Projection::decode_envelope(
+        Scope {
+            room_id: 30,
+            year: 2027,
+        },
+        &envelope,
+    )
 }
 
 #[component]
 pub fn QualityAggregate() -> impl IntoView {
     let scenario = RwSignal::new(Fixture::Standard);
     let selected_month = RwSignal::new(1_u64);
+    #[cfg(feature = "quality-ci")]
+    let integration = requested_loopback_probe();
+    #[cfg(not(feature = "quality-ci"))]
+    let integration = false;
+
+    #[cfg(feature = "quality-ci")]
+    let probe = RwSignal::new(IntegrationState::Loading);
+    #[cfg(feature = "quality-ci")]
+    if integration {
+        leptos::task::spawn_local(async move {
+            let result = load_loopback_probe().await;
+            let _ = probe.try_set(IntegrationState::Complete(result));
+        });
+    }
     view! {
         <section id="quality-aggregate" class="portal">
             <h2>"Ringkasan internal indikator mutu"</h2>
-            <p class="hint">"Unit contoh IGD · 2026 · Data sintetis. Tidak terhubung ke sistem rumah sakit."</p>
+            <p class="hint" data-quality-mode=if integration { "ci-loopback" } else { "fixtures" }>
+                {if integration {
+                    "Pemeriksaan integrasi CI dengan data sintetis; bukan koneksi sistem rumah sakit."
+                } else {
+                    "Unit contoh IGD · 2026 · Data sintetis. Tidak terhubung ke sistem rumah sakit."
+                }}
+            </p>
             <div class="portal-grid">
-                <label for="qa-scenario">"Skenario uji"
+                <label for="qa-scenario" hidden=integration>"Skenario uji"
                     <select id="qa-scenario" on:change=move |event| {
                         scenario.set(match event_target_value(&event).as_str() {
                             "empty" => Fixture::NoData,
                             "unavailable" => Fixture::Unavailable,
                             "scope" => Fixture::WrongScope,
+                            "envelope" => Fixture::WrongEnvelope,
                             _ => Fixture::Standard,
                         });
                     }>
@@ -194,6 +291,7 @@ pub fn QualityAggregate() -> impl IntoView {
                         <option value="empty">"Unit tanpa data"</option>
                         <option value="unavailable">"Sumber tidak tersedia"</option>
                         <option value="scope">"Respons di luar cakupan"</option>
+                        <option value="envelope">"Cakupan induk salah"</option>
                     </select>
                 </label>
                 <label for="qa-month">"Bulan laporan"
@@ -210,8 +308,23 @@ pub fn QualityAggregate() -> impl IntoView {
             </div>
             {move || {
                 let select = scenario.get();
-                let Some(data) = fixture(select) else {
-                    let reason = if select == Fixture::WrongScope {
+                #[cfg(not(feature = "quality-ci"))]
+                let source = fixture(select);
+                #[cfg(feature = "quality-ci")]
+                let source = if integration {
+                    match probe.get() {
+                        IntegrationState::Loading => {
+                            return view! { <p id="qa-loading" role="status">"Memuat hasil uji integrasi…"</p> }.into_any();
+                        }
+                        IntegrationState::Complete(result) => result,
+                    }
+                } else {
+                    fixture(select)
+                };
+                let Some(data) = source else {
+                    let reason = if integration {
+                        "Respons uji integrasi tidak tersedia atau tidak sesuai cakupan."
+                    } else if matches!(select, Fixture::WrongScope | Fixture::WrongEnvelope) {
                         "Respons simulasi di luar cakupan unit. Tidak ada data ditampilkan."
                     } else {
                         "Sumber simulasi tidak tersedia. Tidak ada data ditampilkan."

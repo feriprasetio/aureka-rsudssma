@@ -1,0 +1,39 @@
+name: Quality snapshot materialization (synthetic)
+on:
+  pull_request:
+    paths:
+      - 'db/neon/**'
+      - 'db/migrations/**'
+      - '.github/workflows/quality-snapshot-materialization.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ephemeral-ci-admin
+          POSTGRES_DB: aureka_ci
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d aureka_ci"
+          --health-interval 3s --health-timeout 3s --health-retries 10
+    env:
+      PGPASSWORD: ephemeral-ci-admin
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Verify candidate snapshot replacement in disposable database
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d aureka_ci \
+            -f db/migrations/0001_identity_foundation.sql \
+            -f db/neon/0001_quality_read_model.sql \
+            -f db/neon/ci_quality_fixture.sql \
+            -f db/neon/quality_snapshot_materialization_candidate.sql \
+            -f db/neon/ci_quality_snapshot_materialization.sql

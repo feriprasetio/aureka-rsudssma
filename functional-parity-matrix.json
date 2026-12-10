@@ -134,7 +134,12 @@
         "lib/aureka/workspace-route.ts",
         "components/HomeClient.tsx"
       ],
-      "authorization_note": "Registry roles are navigation eligibility only; dynamic permission flags, unit checks, RPC policies and denial tests still required."
+      "authorization_note": "Registry roles are navigation eligibility only; dynamic permission flags, unit checks, RPC policies and denial tests still required.",
+      "continuation_evidence": {
+        "scope": "Read-model role-scoped PostgreSQL; two exact source SQL projections compared on synthetic data. Not mounted behind HTTP.",
+        "pg18_run": 48504851182,
+        "differential_run": 48505241430
+      }
     },
     {
       "id": "clinical",
@@ -168,7 +173,11 @@
         "lib/aureka/workspace-route.ts",
         "components/HomeClient.tsx"
       ],
-      "authorization_note": "Registry roles are navigation eligibility only; dynamic permission flags, unit checks, RPC policies and denial tests still required."
+      "authorization_note": "Registry roles are navigation eligibility only; dynamic permission flags, unit checks, RPC policies and denial tests still required.",
+      "continuation_evidence": {
+        "scope": "Synthetic Clinical Pathway list/detail/hash/back/forward/reload; no API or clinical result parity.",
+        "workflow_run": 48505204334
+      }
     },
     {
       "id": "safety",
@@ -1316,7 +1325,7 @@
   "production_only_consolidation": {
     "date": "2026-12-10",
     "decision": "Owner requests main and production only; no persistent staging",
-    "status": "production_schema_verified_persistent_staging_retired_main_merge_ci_pending",
+    "status": "main_code_consolidated_no_operational_release",
     "reviewed_target_sha": "4f8a8f668d0277120632f69eba58aa48888619fa",
     "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
     "production_database": {
@@ -1514,7 +1523,160 @@
       "migration-state.json",
       "functional-parity-matrix.json",
       "docs/PRODUCTION_ONLY_CONSOLIDATION.md"
-    ]
+    ],
+    "main_merge_sha": "a75abd82439072e55c2b2d7afb264a839f0c7227",
+    "main_merge_pr": 24,
+    "main_tree_identical": true,
+    "ci_passed": 21
+  },
+  "main_rust_consolidation": {
+    "status": "all_known_rust_paths_present_legacy_history_reconciled_final_ci_pending",
+    "main_sha": "a75abd82439072e55c2b2d7afb264a839f0c7227",
+    "merged_pr": 24,
+    "integration_tree_equal": true,
+    "main_rust_files": 53,
+    "prior_ci_passed": 21,
+    "reviewed_legacy_branches": 23,
+    "additional_legacy_commit": "58ccb298b483cadc35262195c79144b0b80eba32",
+    "missing_rust_paths": [
+      "apps/workbook/src/main.rs",
+      "crates/engine/src/nara_artifacts.rs",
+      "crates/engine/src/workbook_routing.rs",
+      "crates/engine/tests/nara_workbook_parity.rs"
+    ],
+    "changed_files": [
+      "apps/workbook/src/main.rs",
+      "crates/engine/src/nara_artifacts.rs",
+      "crates/engine/src/workbook_routing.rs",
+      "crates/engine/tests/nara_workbook_parity.rs",
+      "Cargo.toml",
+      "Cargo.lock",
+      "apps/workbook/Cargo.toml",
+      "audit/generate-nara-workbook-fixture.mjs",
+      "audit/synthetic-workbook.py",
+      "audit/check-production-release.mjs",
+      "crates/engine/src/lib.rs",
+      ".github/workflows/native-workbook-nara.yml",
+      "docs/NATIVE_WORKBOOK_NARA_CONSOLIDATION.md",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "tests": [
+      {
+        "name": "Legacy branch CI",
+        "result": "format_failed_corrected_pending_retest",
+        "run_id": 48477525272
+      },
+      {
+        "name": "Native lock, synthetic baseline fixture, rustfmt",
+        "result": "pass",
+        "run_id": 48499354955,
+        "job_id": 148989504267
+      },
+      {
+        "name": "Clippy",
+        "result": "failed_corrected_pending_retest",
+        "run_id": 48499354955,
+        "job_id": 148989504267,
+        "detail": "Use archive.is_empty() instead of len()==0"
+      },
+      {
+        "name": "Source differential, XLSX inspection, native/WASM build",
+        "result": "pending"
+      },
+      {
+        "name": "Native workbook/NARA parity, XLSX inspection, release builds",
+        "result": "pass",
+        "run_id": 48499570356,
+        "job_id": 148990219558
+      },
+      {
+        "name": "Final reconciliation tree CI including header packaging",
+        "result": "pending"
+      }
+    ],
+    "release_allowed": false,
+    "blockers": [
+      "Final reconciled tree CI pending; protected runtime connection, complete clinical parity and production activation remain blocked."
+    ],
+    "next": "Verify final-head CI and exact PR ancestry; merge into main, then verify all historical PRs closed or marked merged. No operational release.",
+    "implementation_commit_sha": "734682a5b4cacbbc814c17e8af9358497f6bc6e8",
+    "prior_native_verification": {
+      "commit_sha": "212c83ea832aad3234e6bfb0118ad85d32f94cc0",
+      "run_id": 48499570356,
+      "job_id": 148990219558,
+      "table_cases": 480,
+      "visual_cases": 270,
+      "workbook_cases": 324,
+      "total": 1074,
+      "synthetic_xlsx": "pass",
+      "native_wasm_build": "pass"
+    },
+    "candidate_rust_files": 57,
+    "legacy_prs": [
+      1,
+      2,
+      3,
+      4,
+      23
+    ],
+    "additional_merge_parents": [
+      "03acbd40e4e4833e542fdab121e7b8c469d578ae",
+      "58ccb298b483cadc35262195c79144b0b80eba32",
+      "55a4fbf778ab8a1f625fbfc8f740e7f25263ab55",
+      "a1baf7fc38e04a70b3822a5b10f60a3fc751707e"
+    ],
+    "reconciliation_paths": [
+      "README.md",
+      ".github/workflows/rust-foundation.yml",
+      "apps/web/index.html",
+      "apps/web/_headers",
+      "docs/NATIVE_WORKBOOK_NARA_RELEASE.md",
+      "docs/NATIVE_WORKBOOK_NARA_CONSOLIDATION.md",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "legacy_tip_reconciliation": {
+      "pr2": "Unique observed-build logging already present in pinned-source-audit.yml",
+      "pr3": "Unique pinned Trunk, WASM clippy and cargo-audit gates already present in rust-foundation.yml",
+      "prior_reconciliation_commit": "b4744c0abc55d32faa706524359184b9ade9d8cd"
+    }
+  },
+  "continuation_synthetic_evidence": {
+    "frontend_commit": "55be9e840c4626d9db76419d1a89707f1323a980",
+    "backend_differential_commit": "2e09fc416c18a08edaf6b84e9be242f9fcd37e6e",
+    "composition": "Separate verified slices. No joined runtime or production parity."
+  },
+  "integrated_rust_slices": {
+    "local_evidence": {
+      "browser": "Trunk release build and Chromium synthetic regression passed on e518454",
+      "worker": "Four native Worker token tests passed on e33c814",
+      "audit": "Effective-source verifier and no-deploy binding guard passed"
+    },
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "status": "combined_synthetic_ci_pending",
+    "integration_pr": 27,
+    "component_prs": [
+      26,
+      33,
+      34
+    ],
+    "scope": [
+      "Leptos legacy theme restoration and cross-tab synchronization",
+      "Synthetic internal quality aggregate workspace",
+      "Internal Worker identity proof and Neon session resolution"
+    ],
+    "verification": [
+      "Run full Rust foundation and browser workflow on the integration commit",
+      "Run isolated Worker edge, session resolver and identity proof workflows",
+      "Run synthetic Neon quality projection and authorization checks"
+    ],
+    "remaining": [
+      "Effective source reconciliation and live runtime binding evidence",
+      "Complete modules, authenticated frontend API integration and UAT"
+    ],
+    "release_allowed": false
   },
   "identity_source_reconciliation_p00": {
     "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
@@ -1567,7 +1729,8 @@
       },
       {
         "name": "Deterministic replay and synthetic catalog mutation tests",
-        "result": "pending"
+        "result": "pass",
+        "run_id": 48512562856
       }
     ],
     "source_counts": {
@@ -1614,7 +1777,7 @@
   },
   "rotation_metadata_p00": {
     "phase": "P00/P03",
-    "status": "additive_rotation_timestamp_schema_candidate_ci_pending",
+    "status": "merged_synthetic_ci_verified_not_production_applied",
     "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
     "reviewed_target_sha": "f9a72b3f84af32f3b6d7df1983a5a8ba7aabf369",
     "source_path": "supabase/migrations/20261022080000_unit_accounts_username_validator_first_password.sql",
@@ -1653,6 +1816,117 @@
       "run_id": 48513418116,
       "conclusion": "success",
       "scope": "isolated password rotation metadata test at previous head"
+    },
+    "merge_commit_sha": "b4ed5423b68b7dbaaf6727067e64ce38b34129fa",
+    "ci_evidence": {
+      "commit_sha": "1321c3292494c82061273bea07d11f76652de6db",
+      "workflows_passed": 22,
+      "password_rotation_run_id": 48513891523,
+      "conclusion": "success"
     }
+  },
+  "pr_conflict_consolidation_2026_12_10": {
+    "status": "combined_ci_pending",
+    "base_main_sha": "9ee90147f3f27b4551949dc2c0fb44ac5c1796f1",
+    "prior_integration_sha": "f11c63741a8d2e999f8b76b389603dccb6649634",
+    "frontend_sha": "7e48255ba052593696428cb8a0d91cb316e4461d",
+    "dashboard_sha": "f8042003d528ee205649c47ddeba6fe767cc3cd0",
+    "rotation_metadata_sha": "1321c3292494c82061273bea07d11f76652de6db",
+    "prs": [
+      27,
+      36,
+      38,
+      39
+    ],
+    "scope": "Code integration only; synthetic dashboard and additive password rotation metadata. Preserve merged theme, source catalog evidence, and release gates.",
+    "release_allowed": false
+  },
+  "cloudflare_preview_reconciliation": {
+    "observed_date": "2026-12-10",
+    "scope": "Worker build configuration only",
+    "status": "previews_disabled_verified",
+    "previous_previews_enabled": true,
+    "previews_enabled": false,
+    "production_build_command_unchanged": true,
+    "production_automatic_build_enabled": true,
+    "release_allowed": false,
+    "remaining": "Separate approval and protected acceptance required before production runtime activation; no deployment performed."
+  },
+  "pr_conflict_consolidation_2026_12_10_followup": {
+    "status": "combined_ci_pending",
+    "prior_integration_sha": "7a78967ea9110f25b2bca1688781ad5edacc2590",
+    "frontend_quality_ci_sha": "7fe04493f4138bf62a6878b01ef5716633471c35",
+    "authorized_quality_sha": "5713c3533d800130df70aa4a3b670a65b085b5ed",
+    "dashboard_kpi_sha": "c0255e39de9a9f7adc0b5d4b2b4eb54af7fec7cd",
+    "prs": [
+      40,
+      41,
+      42
+    ],
+    "scope": "Synthetic code and test integration preserving default fixture-only frontend, native ephemeral PostgreSQL harness, both browser regression sets and corrected dashboard formatting. No production runtime or release promotion.",
+    "release_allowed": false
+  },
+  "authorized_quality_lock_reconciliation": {
+    "status": "lock_checksum_reconciled_ci_pending",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "reviewed_target_sha": "bd79f5965b553ce8fde03b63644119f30f183624",
+    "authorized_quality_pr": 41,
+    "fix_commit_sha": "2462c8550f2c4bf538a692278ebe5d6bc8648197",
+    "lock_blob": "b41df8f27ba9e0de846c6174b02be8484b6401de",
+    "sha256": "85fb23bd5523865b6c8a701534a1424de88d200d4c46e9fd31e8c1d236113991",
+    "prior_ci": {
+      "commit_sha": "5713c3533d800130df70aa4a3b670a65b085b5ed",
+      "loopback_run_id": 48514838509,
+      "loopback_result": "success",
+      "token_run_id": 48514838459,
+      "token_result": "failure_stale_lock_checksum",
+      "token_tests": "4 passed; one ignored integration test"
+    },
+    "changed_files": [
+      ".github/workflows/worker-token-verification.yml",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "next": "Verify integrated CI on exact head; no production endpoints, data migration or release authorization.",
+    "release_allowed": false
+  },
+  "quality_snapshot_materialization_candidate": {
+    "phase": "P00/P03 independent synthetic candidate",
+    "status": "candidate_materialization_ci_pending",
+    "source_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "reviewed_target_sha": "d2d7c3ea5ac5835e84dfb5b12339e6333efdce3f",
+    "changed_files": [
+      "db/neon/quality_snapshot_materialization_candidate.sql",
+      "db/neon/ci_quality_snapshot_materialization.sql",
+      ".github/workflows/quality-snapshot-materialization.yml",
+      "docs/QUALITY_SNAPSHOT_MATERIALIZATION.md",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "tests": [
+      {
+        "name": "Isolated PostgreSQL scoped replacement and rejection/rollback",
+        "result": "pending"
+      }
+    ],
+    "limitations": [
+      "No real source export, provenance/freshness proof, approved importer role, runtime writes, production migration or deployment.",
+      "Completeness assertion requires an independently verified manifest; no release gate promoted."
+    ],
+    "release_allowed": false
+  },
+  "pr_conflict_consolidation_risk_mobile_2026_12_10": {
+    "status": "combined_ci_pending",
+    "base_main_sha": "cdd241e9681b7127dd07813901a84665e28e0bc1",
+    "prior_integration_sha": "2fc422ec8c1a44ee42c252833c9c76d579dfe627",
+    "materialization_sha": "2b1a9f77edcf2532445bdea0f20541d9b9f4d43f",
+    "mobile_sha": "d1bf3df24a0d5805925f105c8991f47a1a2f48df",
+    "prs": [
+      43,
+      44,
+      45
+    ],
+    "scope": "Preserve merged risk workspace, synthetic offline materialization and responsive mobile navigation. Preserve all browser regressions. No production deployment or release promotion.",
+    "release_allowed": false
   }
 }

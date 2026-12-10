@@ -282,9 +282,20 @@ try {
  await page.selectOption('#qa-scenario','scope');
  await page.getByText('Respons simulasi di luar cakupan unit.',{exact:false}).waitFor();
  assert.equal(await page.locator('#qa-profiles').count(),0);
+ await page.selectOption('#qa-scenario','envelope');
+ await page.locator('#qa-unavailable').waitFor();
+ assert.equal(await page.locator('#qa-ready').count(),0);
  await page.selectOption('#qa-scenario','standard');
  await page.selectOption('#qa-month','1');
  assert.match(await page.locator('#qa-counts').innerText(),/monthly: 12/);
+ let testBridgeCalls=0;
+ page.on('request',request=>{
+   if(new URL(request.url()).pathname==='/__ci/quality-browser-bridge')testBridgeCalls++;
+ });
+ await page.goto('http://127.0.0.1:8765/?quality-ci=1#/indikator-mutu/monitoring');
+ await page.locator('#qa-ready').waitFor();
+ assert.equal(await page.locator('[data-quality-mode]').getAttribute('data-quality-mode'),'fixtures');
+ assert.equal(testBridgeCalls,0,'normal build has no CI bridge');
  assert.equal(stageCalls,priorStageCalls);
  assert.equal(unexpectedQualityRequests,0);
  console.log('AUREKA_QUALITY_AGGREGATE=typed projection, monthly zero vs missing, empty profiles, unavailable and wrong scope; zero API requests');

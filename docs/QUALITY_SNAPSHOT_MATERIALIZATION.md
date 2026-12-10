@@ -1,0 +1,7 @@
+# Candidate aggregate snapshot materialization (not released)
+
+The pinned aggregate projection emits counts and reporting arrays. This candidate adds a SECURITY INVOKER offline replacement function with PUBLIC EXECUTE revoked and no runtime grants. It replaces a single unit/year atomically, serializes cooperating writers by locking the canonical room row, and rejects mismatched scope, missing/null mandatory fields, duplicate groups and constraint violations rather than discarding them. The synthetic administrator is not a proposed production importer. Rollback of the statement preserves the prior snapshot on failure. No production SQL has been applied.
+
+The caller must prove source provenance, consistent snapshot boundaries, completeness and freshness independently. A true flag is not proof; an explicitly complete empty snapshot can clear a scope and must not be constructed from failed or partial exports. This function is only a candidate: ingestion authorization, non-BYPASSRLS writer role, immutable batch manifest/replay and ordering protections, source profile import, backup/restore, full source reconciliation and runtime acceptance remain open. Do not grant the Worker write access or apply the candidate to production.
+
+Synthetic CI checks idempotence, scope isolation, rejection and rollback for malformed/duplicate groups, timestamp round-trip, explicit completeness and absence of reader write/execute privileges. No real records or cloud credentials are used.

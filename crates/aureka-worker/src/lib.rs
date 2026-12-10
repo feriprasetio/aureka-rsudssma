@@ -1,5 +1,15 @@
 #![forbid(unsafe_code)]
 
+pub mod access_token;
+
+#[cfg(any(target_arch = "wasm32", test))]
+pub mod identity;
+#[cfg(any(target_arch = "wasm32", test))]
+pub mod quality;
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod quality_integration_tests;
+
 #[cfg(target_arch = "wasm32")]
 mod edge {
     use tokio_postgres::config::SslMode;
