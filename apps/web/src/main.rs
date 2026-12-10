@@ -224,6 +224,14 @@ mod preview {
                                         "Rute dikenali. Alur kerja produksi untuk bagian ini belum tersedia."
                                     </p>
                                     {show_quality.then(|| view! { <QualityAggregate/> })}
+                                    {(destination.module == Module::Quality && destination.section == "spm")
+                                        .then(|| view! { <crate::workspace_forms::SpmForm/> })}
+                                    {(destination.module == Module::Safety && destination.section == "incidents")
+                                        .then(|| view! { <crate::workspace_forms::IncidentForm/> })}
+                                    {(destination.module == Module::Staff && destination.section == "oppe-fppe")
+                                        .then(|| view! { <crate::governance_preview::OppePreview/> })}
+                                    {(destination.module == Module::Analytics && destination.section == "recommendations")
+                                        .then(|| view! { <crate::governance_preview::GovernancePreview/> })}
                                     {(destination.module == Module::Risk && matches!(destination.section.as_str(), "overview" | "register"))
                                         .then(|| view! { <RiskWorkspace/> })}
                                     {clinical.map(|slug| view! {
@@ -306,11 +314,15 @@ mod preview {
                         </section>
                         <crate::quality_preview::QualityPreview/>
                         <crate::workspace_forms::ClinicalForm/>
-                        <crate::workspace_forms::IncidentForm/>
-                        <crate::workspace_forms::SpmForm/>
+                        {move || (!active_workspace().is_some_and(|d| d.module == Module::Safety && d.section == "incidents"))
+                            .then(|| view! { <crate::workspace_forms::IncidentForm/> })}
+                        {move || (!active_workspace().is_some_and(|d| d.module == Module::Quality && d.section == "spm"))
+                            .then(|| view! { <crate::workspace_forms::SpmForm/> })}
                         <crate::workspace_forms::ImportForm/>
-                        <crate::governance_preview::GovernancePreview/>
-                        <crate::governance_preview::OppePreview/>
+                        {move || (!active_workspace().is_some_and(|d| d.module == Module::Analytics && d.section == "recommendations"))
+                            .then(|| view! { <crate::governance_preview::GovernancePreview/> })}
+                        {move || (!active_workspace().is_some_and(|d| d.module == Module::Staff && d.section == "oppe-fppe"))
+                            .then(|| view! { <crate::governance_preview::OppePreview/> })}
                         <crate::staging_session::StagingSession/>
                         <crate::public_preview::PublicPreview/>
                         </div>
