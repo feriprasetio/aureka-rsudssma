@@ -3,6 +3,9 @@
 #[cfg(any(test, target_arch = "wasm32"))]
 mod actionable_dashboard;
 
+#[cfg(any(test, target_arch = "wasm32"))]
+mod risk_workspace;
+
 #[cfg(target_arch = "wasm32")]
 mod public_preview;
 
@@ -32,6 +35,7 @@ mod preview {
     use crate::actionable_dashboard::ActionableDashboard;
     use crate::clinical_workspace::{ClinicalWorkspace, diagnosis_slug};
     use crate::quality_aggregate::QualityAggregate;
+    use crate::risk_workspace::RiskWorkspace;
     use crate::workspace_navigation::{current_workspace, related_preview, workspace_href};
     use aureka_contracts::Module;
     use aureka_engine::preview::{CALCULATORS, Failure, evaluate_text, example};
@@ -211,6 +215,8 @@ mod preview {
                                         "Rute dikenali. Alur kerja produksi untuk bagian ini belum tersedia."
                                     </p>
                                     {show_quality.then(|| view! { <QualityAggregate/> })}
+                                    {(destination.module == Module::Risk && matches!(destination.section.as_str(), "overview" | "register"))
+                                        .then(|| view! { <RiskWorkspace/> })}
                                     {clinical.map(|slug| view! {
                                         <ClinicalWorkspace slug=slug/>
                                     })}
