@@ -7,6 +7,7 @@ pub mod clinical_pathway;
 pub mod incident_grading;
 pub mod logbook;
 pub mod patient_analytics;
+pub mod preview;
 pub mod realcost;
 pub mod spm;
 

@@ -1,17 +1,134 @@
 #![forbid(unsafe_code)]
 
 #[cfg(target_arch = "wasm32")]
+mod preview {
+    use aureka_contracts::Module;
+    use aureka_engine::preview::{CALCULATORS, Failure, evaluate_text, example};
+    use leptos::prelude::*;
+
+    fn sample(kind: &str) -> String {
+        serde_json::to_string_pretty(&example(kind)).unwrap_or_default()
+    }
+
+    #[component]
+    pub fn App() -> impl IntoView {
+        let theme = RwSignal::new("alkadrie".to_owned());
+        let mode = RwSignal::new("system".to_owned());
+        let selected = RwSignal::new("sum".to_owned());
+        let input = RwSignal::new(sample("sum"));
+        let result = RwSignal::new(String::new());
+        let error = RwSignal::new(false);
+        view! {
+            <div class="shell" data-theme=move || theme.get() data-mode=move || mode.get()>
+                <header class="topbar">
+                    <div class="brand"><span class="brandmark" aria-hidden="true">"A"</span><div><strong>"AUREKA"</strong><small>"Hospital Quality Intelligence"</small></div></div>
+                    <div class="preferences">
+                        <label>"Tema"
+                            <select id="theme" prop:value=move || theme.get() on:change=move |ev| theme.set(event_target_value(&ev))>
+                                <option value="alkadrie">"Alkadrie"</option>
+                                <option value="minimalis">"Minimalis"</option>
+                                <option value="modern">"Modern"</option>
+                            </select>
+                        </label>
+                        <label>"Mode"
+                            <select id="mode" prop:value=move || mode.get() on:change=move |ev| mode.set(event_target_value(&ev))>
+                                <option value="system">"Sistem"</option>
+                                <option value="light">"Terang"</option>
+                                <option value="dark">"Gelap"</option>
+                            </select>
+                        </label>
+                    </div>
+                </header>
+                <div class="layout">
+                    <aside class="sidebar">
+                        <nav aria-label="Daftar modul sumber">
+                            <p class="eyebrow">"PETA MODUL SUMBER"</p>
+                            <a class="active-link" href="#preview" aria-current="page">"Laboratorium kalkulasi"</a>
+                            {Module::ALL.into_iter().map(|module| view! {
+                                <div class="module-row"><span>{module.label()}</span><small>"Belum tersedia"</small></div>
+                            }).collect_view()}
+                        </nav>
+                    </aside>
+                    <main id="preview" class="main">
+                        <p class="eyebrow">"WORKSPACE / PENGEMBANGAN"</p>
+                        <h1>"Laboratorium kalkulasi Rust"</h1>
+                        <p class="intro">"RSUD Sultan Syarif Mohamad Alkadrie Pontianak"</p>
+                        <div class="notice" role="note">
+                            <strong>"Pratinjau sintetis — bukan aplikasi produksi."</strong>
+                            <span>" Gunakan contoh atau angka sintetis. Jangan memasukkan data pasien. Tidak ada login, koneksi database, atau pengiriman input ke server."</span>
+                        </div>
+                        <section class="panel" aria-label="Kalkulator">
+                            <div class="panel-heading"><h2>"Pilih engine"</h2><span class="tag">"Rust / WASM lokal"</span></div>
+                            <label for="calculator">"Jenis kalkulasi"</label>
+                            <select id="calculator" prop:value=move || selected.get() on:change=move |ev| {
+                                let kind = event_target_value(&ev);
+                                input.set(sample(&kind));
+                                selected.set(kind);
+                                result.set(String::new());
+                                error.set(false);
+                            }>
+                                {CALCULATORS.into_iter().map(|(kind, label)| view! {
+                                    <option value=kind>{label}</option>
+                                }).collect_view()}
+                            </select>
+                            <div class="editor-grid">
+                                <div class="editor">
+                                    <label for="synthetic-input">"Input sintetis (JSON)"</label>
+                                    <textarea id="synthetic-input" maxlength="524288" spellcheck="false"
+                                        prop:value=move || input.get()
+                                        on:input=move |ev| {
+                                            input.set(event_target_value(&ev));
+                                            result.set(String::new());
+                                            error.set(false);
+                                        }></textarea>
+                                    <div class="actions">
+                                        <button id="calculate" type="button" on:click=move |_| {
+                                            match evaluate_text(&selected.get_untracked(), &input.get_untracked()) {
+                                                Ok(value) => {
+                                                    error.set(false);
+                                                    result.set(serde_json::to_string_pretty(&value).unwrap_or_default());
+                                                }
+                                                Err(failure) => {
+                                                    error.set(true);
+                                                    result.set(match failure {
+                                                        Failure::Invalid => "Input tidak valid. Periksa struktur JSON, nilai, dan field.",
+                                                        Failure::TooLarge => "Input melebihi batas ukuran.",
+                                                        Failure::Unknown => "Kalkulator tidak tersedia.",
+                                                    }.to_owned());
+                                                }
+                                            }
+                                        }>"Hitung"</button>
+                                        <button id="reset" class="secondary" type="button" on:click=move |_| {
+                                            input.set(sample(&selected.get_untracked()));
+                                            result.set(String::new());
+                                            error.set(false);
+                                        }>"Reset contoh"</button>
+                                    </div>
+                                </div>
+                                <div class="editor">
+                                    <p class="output-label">"Hasil kalkulasi"</p>
+                                    <pre id="result" class:error=move || error.get() aria-live="polite" role="status">
+                                        {move || {
+                                            let value = result.get();
+                                            if value.is_empty() { "Belum dihitung.".to_owned() } else { value }
+                                        }}
+                                    </pre>
+                                    <p class="hint">"Hasil merupakan simulasi, bukan capaian klinis yang telah divalidasi."</p>
+                                </div>
+                            </div>
+                        </section>
+                        <footer>"AUREKA · Pengembangan migrasi Rust · Belum siap produksi"</footer>
+                    </main>
+                </div>
+            </div>
+        }
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
 fn main() {
     use leptos::{mount::mount_to_body, prelude::*};
-
-    mount_to_body(|| {
-        view! {
-            <main aria-label="AUREKA">
-                <h1>"AUREKA"</h1>
-                <p>"Hospital Quality Intelligence"</p>
-            </main>
-        }
-    });
+    mount_to_body(|| view! { <preview::App/> });
 }
 
 #[cfg(not(target_arch = "wasm32"))]
