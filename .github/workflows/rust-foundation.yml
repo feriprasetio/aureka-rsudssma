@@ -66,6 +66,8 @@ jobs:
       - name: Verify static build artifacts
         run: |
           test -f apps/web/dist/index.html
+          test -f apps/web/dist/_headers
+          test -z "$(find apps/web/dist -type f -size +25M -print -quit)"
           find apps/web/dist -name '*.wasm' -type f -print -quit | grep -q .
       - name: Browser interaction smoke test (synthetic local preview)
         run: |
