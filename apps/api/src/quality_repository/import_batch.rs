@@ -1,6 +1,7 @@
 //! Workbook import transactions. Child of quality_repository so all write paths
 //! share a single transaction; no independent commits or HTTP exposure.
 use super::*;
+mod profile_set;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -47,6 +48,7 @@ async fn event(tx: &mut Transaction<'_,Postgres>, batch: Uuid, actor: Uuid, kind
 }
 
 async fn scope_lock(tx: &mut Transaction<'_,Postgres>, b: &Batch) -> Result<()> {
+    lock_profile_year(tx,b.year).await?;
     let key=format!("aureka_quality.workbook_import:{}:{}",b.room,b.year);
     sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))")
         .bind(key).execute(&mut **tx).await?;
@@ -146,16 +148,21 @@ impl QualityRepository {
         Ok(serde_json::json!({"success":true,"staged_count":added+unchanged,"added_count":added,"unchanged_count":unchanged}))
     }
 
-    /// Data-only validation. Profile replacement modes fail closed until their full
-    /// historical response and JSON rekeying semantics are integrated.
+    /// Validate staged data and optional scoped master replacement.
     pub async fn validate_quality_import_batch(&self, actor: Uuid, batch: Uuid) -> Result<Value> {
         let mut tx=self.pool.begin().await?;
-        let (b,_)=load_batch(&mut tx,actor,batch).await?;
+        let (b,role)=load_batch(&mut tx,actor,batch).await?;
         if !matches!(b.status.as_str(),"staging"|"validated") { return Err(RpcError::Forbidden); }
-        if b.mode!="data_only" || profile_count(&b)?!=0 { return Err(RpcError::Invalid); }
+        let nprofiles=profile_count(&b)?;
+        if b.mode=="data_only" {
+            if nprofiles!=0 { return Err(RpcError::Invalid); }
+        } else {
+            if role!="ADMIN" { return Err(RpcError::Forbidden); }
+            profile_set::validate_profiles(&b)?;
+        }
         if b.status=="validated" {
             return Ok(serde_json::json!({"success":true,"batch_id":batch,"status":"validated",
-                "staged_rows":b.expected,"profile_count":0,"replayed":true}));
+                "staged_rows":b.expected,"profile_count":nprofiles,"replayed":true}));
         }
         scope_lock(&mut tx,&b).await?;
         let rows=staged_rows(&mut tx,batch).await?;
@@ -165,7 +172,13 @@ impl QualityRepository {
             check_row(&v,&b)?;
             let grain=text(&v["record_payload"],"measurement_grain").ok_or(RpcError::Invalid)?;
             for r in responses(&v)? {
-                resolve_profile(&mut tx,&b,text(r,"indicator_code").ok_or(RpcError::Invalid)?.trim(),grain).await?;
+                let code=text(r,"indicator_code").ok_or(RpcError::Invalid)?.trim();
+                if b.mode=="profiles_and_data" {
+                    if !b.profiles.as_array().ok_or(RpcError::Invalid)?.iter().any(|p|
+                        text(p,"code").map(str::trim)==Some(code) && text(p,"measurement_grain")==Some(grain)) {
+                        return Err(RpcError::Invalid);
+                    }
+                } else { resolve_profile(&mut tx,&b,code,grain).await?; }
             }
             if let Some(existing)=existing_source(&mut tx,&b,key).await? {
                 if b.data_mode=="append" { return Err(RpcError::Conflict); }
@@ -178,30 +191,38 @@ impl QualityRepository {
         }
         let master=fingerprint(&mut tx,&b).await?;
         sqlx::query("UPDATE aureka_quality.quality_import_batches SET status='validated',updated_at=now(),
-            summary_json=summary_json||jsonb_build_object('staged_rows',$2::integer,'profile_count',0,
+            summary_json=summary_json||jsonb_build_object('staged_rows',$2::integer,'profile_count',$4::integer,
             'validated_at',now(),'master_fingerprint',$3::text) WHERE id=$1::text::uuid")
-            .bind(batch.to_string()).bind(b.expected).bind(master).execute(&mut *tx).await?;
+            .bind(batch.to_string()).bind(b.expected).bind(master).bind(nprofiles as i32).execute(&mut *tx).await?;
         event(&mut tx,batch,actor,"validated",serde_json::json!({"rows":b.expected})).await?;
         tx.commit().await?;
-        Ok(serde_json::json!({"success":true,"batch_id":batch,"status":"validated","staged_rows":b.expected,"profile_count":0}))
+        Ok(serde_json::json!({"success":true,"batch_id":batch,"status":"validated","staged_rows":b.expected,"profile_count":nprofiles}))
     }
 
-    /// Entire data-only commit is atomic. Retries return the recorded outcome.
+    /// Entire scoped workbook commit is atomic. Retries return the recorded outcome.
     pub async fn commit_quality_import_batch(&self, actor: Uuid, batch: Uuid) -> Result<Value> {
         let mut tx=self.pool.begin().await?;
-        let (b,_)=load_batch(&mut tx,actor,batch).await?;
+        let (b,role)=load_batch(&mut tx,actor,batch).await?;
         if !matches!(b.status.as_str(),"validated"|"committed") { return Err(RpcError::Forbidden); }
-        if b.mode!="data_only" || profile_count(&b)?!=0 { return Err(RpcError::Invalid); }
+        let nprofiles=profile_count(&b)?;
+        if b.mode=="data_only" {
+            if nprofiles!=0 { return Err(RpcError::Invalid); }
+        } else {
+            if role!="ADMIN" { return Err(RpcError::Forbidden); }
+            profile_set::validate_profiles(&b)?;
+        }
         if b.status=="committed" {
             return Ok(serde_json::json!({"success":true,"batch_id":batch,"status":"committed",
                 "imported_rows":b.summary.get("committed_rows").and_then(Value::as_i64).unwrap_or(i64::from(b.expected)),
-                "profile_count":0,"profile_result":{},"replayed":true}));
+                "profile_count":nprofiles,"profile_result":b.summary.get("profile_result").cloned().unwrap_or_else(|| serde_json::json!({})),"replayed":true}));
         }
         scope_lock(&mut tx,&b).await?;
         let master=fingerprint(&mut tx,&b).await?;
         if text(&b.summary,"master_fingerprint")!=Some(master.as_str()) { return Err(RpcError::Conflict); }
         let rows=staged_rows(&mut tx,batch).await?;
         if rows.len()!=b.expected as usize { return Err(RpcError::Conflict); }
+        let profile_result=if b.mode=="data_only" { serde_json::json!({}) }
+            else { profile_set::replace_profiles(&mut tx,&b,actor).await? };
         for (key,sheet,number,payload) in rows {
             let v:Value=serde_json::from_str(&payload).map_err(|_| RpcError::Database)?;
             check_row(&v,&b)?;
@@ -247,10 +268,10 @@ impl QualityRepository {
         }
         sqlx::query("UPDATE aureka_quality.quality_import_batches SET status='committed',committed_by=$2::text::uuid,
             committed_at=now(),updated_at=now(),summary_json=summary_json||jsonb_build_object(
-            'committed_rows',$3::integer,'committed_at',now(),'profile_result','{}'::jsonb) WHERE id=$1::text::uuid")
-            .bind(batch.to_string()).bind(actor.to_string()).bind(b.expected).execute(&mut *tx).await?;
-        event(&mut tx,batch,actor,"committed",serde_json::json!({"rows":b.expected,"profiles":0,"data_mode":b.data_mode})).await?;
+            'committed_rows',$3::integer,'committed_at',now(),'profile_result',$4::text::jsonb) WHERE id=$1::text::uuid")
+            .bind(batch.to_string()).bind(actor.to_string()).bind(b.expected).bind(profile_result.to_string()).execute(&mut *tx).await?;
+        event(&mut tx,batch,actor,"committed",serde_json::json!({"rows":b.expected,"profiles":nprofiles,"data_mode":b.data_mode})).await?;
         tx.commit().await?;
-        Ok(serde_json::json!({"success":true,"batch_id":batch,"status":"committed","imported_rows":b.expected,"profile_count":0,"profile_result":{}}))
+        Ok(serde_json::json!({"success":true,"batch_id":batch,"status":"committed","imported_rows":b.expected,"profile_count":nprofiles,"profile_result":profile_result}))
     }
 }
