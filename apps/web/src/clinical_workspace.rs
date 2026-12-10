@@ -6,6 +6,8 @@ use leptos::prelude::*;
 struct Diagnosis {
     slug: &'static str,
     label: &'static str,
+    code: &'static str,
+    icd10: &'static str,
     href: &'static str,
     counts: [usize; 8],
 }
@@ -15,12 +17,16 @@ const DIAGNOSES: [Diagnosis; 2] = [
     Diagnosis {
         slug: "stroke",
         label: "Stroke — contoh sintetis",
+        code: "SIM-CP-01",
+        icd10: "I63",
         href: "#/peningkatan-kinerja-klinis/clinical-pathway/stroke",
         counts: [8, 2, 1, 1, 9, 1, 4, 1],
     },
     Diagnosis {
         slug: "mastektomi",
         label: "Mastektomi — contoh sintetis",
+        code: "SIM-CP-02",
+        icd10: "C50",
         href: "#/peningkatan-kinerja-klinis/clinical-pathway/mastektomi",
         counts: [3, 2, 2, 0, 4, 1, 2, 2],
     },
@@ -96,25 +102,59 @@ fn aggregate(diagnosis: Diagnosis) -> [(cp::Rate, &'static str); 3] {
 }
 
 #[component]
+fn DiagnosisLibrary() -> impl IntoView {
+    let search = RwSignal::new(String::new());
+    view! {
+        <section id="cp-diagnosis-list" class="workspace-form">
+            <h2>"Daftar diagnosis Clinical Pathway"</h2>
+            <p>"Pilih contoh agregat sintetis. Tidak ada rekam medis maupun penyimpanan hasil."</p>
+            <label for="cp-diagnosis-search">"Cari nama, kode pathway, atau ICD-10 contoh"</label>
+            <input id="cp-diagnosis-search" type="search" maxlength="100"
+                prop:value=move || search.get()
+                on:input=move |event| search.set(event_target_value(&event))/>
+            <button type="button" class="secondary" id="cp-diagnosis-clear"
+                disabled=move || search.get().is_empty()
+                on:click=move |_| search.set(String::new())>"Hapus pencarian"</button>
+            {move || {
+                let query = search.get().trim().to_lowercase();
+                let rows: Vec<_> = DIAGNOSES.into_iter()
+                    .filter(|item| {
+                        // Match the active source's name, ICD-10 and pathway-code search.
+                        format!("{} {} {}", item.label, item.icd10, item.code)
+                            .to_lowercase()
+                            .contains(&query)
+                    })
+                    .collect();
+                let total = rows.len();
+                view! {
+                    <p id="cp-diagnosis-result-count" role="status">
+                        {if total == 0 {
+                            "Tidak ada diagnosis contoh yang cocok.".to_owned()
+                        } else {
+                            format!("{total} diagnosis contoh ditemukan.")
+                        }}
+                    </p>
+                    <ul class="portal-grid">
+                        {rows.into_iter().map(|item| view! {
+                            <li class="portal-card" data-cp-code=item.code>
+                                <a class="workspace-shortcut" href=item.href>{item.label}</a>
+                                <p>{format!("Kode contoh: {} · ICD-10 contoh: {}", item.code, item.icd10)}</p>
+                            </li>
+                        }).collect_view()}
+                    </ul>
+                }
+            }}
+        </section>
+    }
+}
+
+#[component]
 pub fn ClinicalWorkspace(slug: Option<String>) -> impl IntoView {
     let diagnosis = slug
         .as_deref()
         .and_then(|slug| DIAGNOSES.into_iter().find(|item| item.slug == slug));
     match (slug, diagnosis) {
-        (None, _) => view! {
-            <section id="cp-diagnosis-list">
-                <h2>"Daftar diagnosis Clinical Pathway"</h2>
-                <p>"Pilih contoh agregat sintetis. Tidak ada rekam medis maupun penyimpanan hasil."</p>
-                <ul class="portal-grid">
-                    {DIAGNOSES.into_iter().map(|item| view! {
-                        <li class="portal-card">
-                            <a class="workspace-shortcut" href=item.href>{item.label}</a>
-                        </li>
-                    }).collect_view()}
-                </ul>
-            </section>
-        }
-        .into_any(),
+        (None, _) => view! { <DiagnosisLibrary/> }.into_any(),
         (Some(_), None) => view! {
             <section id="cp-diagnosis-missing">
                 <h2>"Contoh diagnosis tidak ditemukan"</h2>

@@ -272,6 +272,22 @@ try {
  console.log('AUREKA_WORKSPACE_ROUTES=12 links, fixture navigation, history, reload, legacy CP alias, no fabricated clinical route');
  await page.goto('http://127.0.0.1:8765/#/peningkatan-kinerja-klinis/clinical-pathway');
  await page.locator('#cp-diagnosis-list').waitFor();
+ await page.locator('#cp-diagnosis-search').fill('  i63  ');
+ await page.locator('#cp-diagnosis-list [data-cp-code=SIM-CP-01]').waitFor();
+ assert.equal(await page.locator('#cp-diagnosis-list [data-cp-code]').count(),1);
+ await page.locator('#cp-diagnosis-search').fill('sim-cp-02');
+ await page.locator('#cp-diagnosis-list [data-cp-code=SIM-CP-02]').waitFor();
+ assert.equal(await page.locator('#cp-diagnosis-list [data-cp-code]').count(),1);
+ await page.locator('#cp-diagnosis-search').fill('tidak ditemukan');
+ await page.getByText('Tidak ada diagnosis contoh yang cocok.').waitFor();
+ assert.equal(await page.locator('#cp-diagnosis-list [data-cp-code]').count(),0);
+ await page.locator('#cp-diagnosis-clear').click();
+ await page.locator('#cp-diagnosis-list [data-cp-code=SIM-CP-02]').waitFor();
+ assert.equal(await page.locator('#cp-diagnosis-list [data-cp-code]').count(),2);
+ await page.locator('#cp-diagnosis-search').fill('stroke');
+ await page.locator('#cp-diagnosis-list [data-cp-code=SIM-CP-02]').waitFor({state:'detached'});
+ console.log('AUREKA_CP_LIBRARY_SEARCH=name, ICD-10, pathway code, no matches, clear');
+
  await page.getByRole('link',{name:'Stroke — contoh sintetis'}).click();
  await page.locator('#cp-diagnosis-detail[data-diagnosis=stroke]').waitFor();
  assert.equal(await page.locator('#cp-diagnosis-detail .portal-value').first().innerText(),'80.00%');
