@@ -183,3 +183,48 @@ impl QualityRepository{
     }
 }
 fn id_value(v:&Value,k:&str)->Result<Uuid>{text(v,k).and_then(|s|Uuid::parse_str(s).ok()).ok_or(RpcError::Database)}
+
+impl QualityRepository {
+    pub async fn create_source_action(&self,actor:Uuid,kind:&str,source:Uuid,request:Uuid,input:Value)->Result<Value>{
+        let allowed=["title","description","responsible_level","assigned_to_name","assigned_room_id","due_date","expected_output","improvement_method","cycle_plan","cycle_do","cycle_study_check","cycle_act"];
+        if source.is_nil()||request.is_nil()||input.to_string().len()>24000||input.as_object().is_none_or(|o|o.keys().any(|k|!allowed.contains(&k.as_str()))){return Err(RpcError::Invalid);}
+        for k in ["title","expected_output","cycle_plan","cycle_do","cycle_study_check","cycle_act"]{
+            if !text(&input,k).is_some_and(|s|(5..=4000).contains(&s.trim_matches(' ').chars().count())){return Err(RpcError::Invalid);}
+        }
+        let level=text(&input,"responsible_level").filter(|s|matches!(*s,"DEWAN_PENGAWAS"|"DIREKTUR"|"KABID"|"UNIT")).ok_or(RpcError::Invalid)?;
+        let method=text(&input,"improvement_method").filter(|s|matches!(*s,"PDCA"|"PDSA")).ok_or(RpcError::Invalid)?;
+        let room=if optional(&input,"assigned_room_id").is_none(){None}else{Some(integer(&input,"assigned_room_id").filter(|r|*r>0).ok_or(RpcError::Invalid)?)};
+        if level=="UNIT"&&room.is_none(){return Err(RpcError::Invalid);}
+        let due=date(&input,"due_date")?.ok_or(RpcError::Invalid)?;
+        let mut tx=self.pool.begin().await?;let c=me(&mut tx,actor).await?;
+        if !matches!(c.role.as_str(),"ADMIN"|"PMKP"){return Err(RpcError::Forbidden);}
+        if let Some(room)=room{
+            room_access(&mut tx,actor,&c.role,c.primary,room).await?;
+            if sqlx::query_scalar::<_,i64>("SELECT id FROM public.master_rooms WHERE id=$1 AND is_active FOR SHARE").bind(room).fetch_optional(&mut *tx).await?.is_none(){return Err(RpcError::Conflict);}
+        }
+        let src=visible_source(&mut tx,actor,&c,kind,source).await?.ok_or(RpcError::Forbidden)?;
+        sqlx::query("SELECT pg_advisory_xact_lock(hashtext($1),hashtext($2))").bind(actor.to_string()).bind(request.to_string()).execute(&mut *tx).await?;
+        let hash=sqlx::query_scalar::<_,String>("SELECT encode(sha256(convert_to(jsonb_build_object('kind',$1::text,'source_id',$2::text::uuid,'action',$3::text::jsonb)::text,'UTF8')),'hex')")
+            .bind(kind).bind(source.to_string()).bind(input.to_string()).fetch_one(&mut *tx).await?;
+        if let Some((old,key))=sqlx::query_as::<_,(String,String)>("SELECT request_digest,action_id::text FROM aureka_governance.source_action_requests WHERE actor_id=$1::text::uuid AND request_id=$2::text::uuid")
+            .bind(actor.to_string()).bind(request.to_string()).fetch_optional(&mut *tx).await?{
+            if old!=hash{return Err(RpcError::Conflict);}
+            super::governance_rpc::lock_action(&mut tx,actor,&c,Uuid::parse_str(&key).map_err(|_|RpcError::Database)?).await?;
+            tx.commit().await?;return Ok(serde_json::json!({"action_id":key,"source_kind":kind,"source_id":source,"replayed":true}));
+        }
+        if !text(&src,"source_status").is_some_and(active){return Err(RpcError::Conflict);}
+        let key=sqlx::query_scalar::<_,String>("INSERT INTO aureka_governance.actions(title,description,responsible_level,assigned_to_name,assigned_room_id,due_date,
+            expected_output,improvement_method,cycle_plan,cycle_do,cycle_study_check,cycle_act,status,created_by)
+            VALUES($1,$2,$3,$4,$5,$6::text::date,$7,$8,$9,$10,$11,$12,'terbuka',$13::text::uuid) RETURNING id::text")
+            .bind(text(&input,"title")).bind(text(&input,"description").unwrap_or("")).bind(level).bind(optional(&input,"assigned_to_name")).bind(room).bind(due)
+            .bind(text(&input,"expected_output")).bind(method).bind(text(&input,"cycle_plan")).bind(text(&input,"cycle_do")).bind(text(&input,"cycle_study_check"))
+            .bind(text(&input,"cycle_act")).bind(actor.to_string()).fetch_one(&mut *tx).await?;
+        sqlx::query("INSERT INTO aureka_governance.action_source_links(action_id,source_kind,source_id,linked_by)
+            VALUES($1::text::uuid,$2,$3::text::uuid,$4::text::uuid)").bind(&key).bind(kind).bind(source.to_string()).bind(actor.to_string()).execute(&mut *tx).await?;
+        sqlx::query("INSERT INTO aureka_governance.source_action_requests(actor_id,request_id,source_kind,source_id,request_digest,action_id)
+            VALUES($1::text::uuid,$2::text::uuid,$3,$4::text::uuid,$5,$6::text::uuid)").bind(actor.to_string()).bind(request.to_string()).bind(kind)
+            .bind(source.to_string()).bind(hash).bind(&key).execute(&mut *tx).await?;
+        write_audit(&mut tx,actor,&c,"create","action",Some(&key),serde_json::json!({"source_kind":kind,"source_id":source,"request_id":request})).await?;
+        tx.commit().await?;Ok(serde_json::json!({"action_id":key,"source_kind":kind,"source_id":source,"replayed":false}))
+    }
+}
