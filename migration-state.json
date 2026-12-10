@@ -1168,5 +1168,57 @@
     ],
     "next": "Record exact CI outcomes and resolve dependency advisory through review or supported replacement; preserve no-deploy gate.",
     "release_allowed": false
+  },
+  "production_only_consolidation": {
+    "date": "2026-12-10",
+    "decision": "Owner requests main and production only; no persistent staging",
+    "status": "production_identity_foundation_verified_configuration_retirement_pending_ci",
+    "reviewed_target_sha": "4f8a8f668d0277120632f69eba58aa48888619fa",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "production_database": {
+      "applied_migration": "db/migrations/0001_identity_foundation.sql",
+      "source_blob": "55a5aca002a7edf0235630fb79042cd48055a059",
+      "transaction_statements": 29,
+      "identity_tables": 6,
+      "forced_rls_tables": 6,
+      "matched_columns": 44,
+      "matched_constraints": 55,
+      "matched_indexes": 19,
+      "matched_table_acl_rls": 6,
+      "business_rows": 0,
+      "probe_schema_absent": true
+    },
+    "cloudflare": {
+      "pages_production_branch": "main",
+      "pages_active_deployment": false,
+      "staging_hyperdrive_referenced_by_current_worker_or_pages": false,
+      "production_r2_unchanged": true
+    },
+    "prior_ci": {
+      "head_sha": "4f8a8f668d0277120632f69eba58aa48888619fa",
+      "pr_workflows_passed": 21
+    },
+    "changed_files": [
+      "AGENTS.md",
+      "SECURITY.md",
+      "crates/aureka-worker/wrangler.toml",
+      "audit/verify-no-deploy-bindings.py",
+      "migration-state.json",
+      "functional-parity-matrix.json",
+      ".github/workflows/cloudflare-edge-foundation.yml",
+      ".github/workflows/effective-source-audit.yml",
+      ".github/workflows/neon-schema-foundation.yml",
+      ".github/workflows/resume-delta-audit.yml",
+      ".github/workflows/inm-source-projection-parity.yml",
+      "docs/PRODUCTION_ONLY_CONSOLIDATION.md",
+      "crates/aureka-worker/wrangler.staging.toml (removed)"
+    ],
+    "blockers": [
+      "No release authorization; production runtime not connected, complete effective schema and clinical parity not established.",
+      "Persistent staging retirement and main merge must be verified independently.",
+      "Protected runtime acceptance replacement still required."
+    ],
+    "next": "Verify CI, retire unused staging resources after confirming no dependency, merge code to main per owner direction; do not deploy.",
+    "release_allowed": false
   }
 }

@@ -1,7 +1,7 @@
 name: Cloudflare edge foundation (no deploy)
 on:
   push:
-    branches: ['feat/full-rust-cf']
+    branches: ['main', 'feat/full-rust-cf']
   pull_request:
     branches: ['main']
 permissions:

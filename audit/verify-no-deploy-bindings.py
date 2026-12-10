@@ -62,13 +62,14 @@ def main():
     require(all(r["prior_classification"] == "UNVERIFIED" and r["exclusion_approved"] is False and r["runtime_verification"] == "PENDING" and r["evidence_paths"] for r in entries), "Premature exclusion or verification")
     require(overlay["release_allowed"] is False, "Classification cannot authorize release")
 
-    for name in ("wrangler.toml", "wrangler.staging.toml"):
-        cfg = tomllib.loads((ROOT / "crates/aureka-worker" / name).read_text(encoding="utf-8"))
-        require(cfg.get("workers_dev") is False and cfg.get("preview_urls") is False, "Public preview enabled: " + name)
-        require(not cfg.get("routes") and not cfg.get("route") and not cfg.get("r2_buckets"), "Unapproved route or storage: " + name)
-        if name == "wrangler.toml":
-            require("account_id" not in cfg, "Default config must not select an account")
-            require(len(cfg.get("hyperdrive", [])) == 1 and cfg["hyperdrive"][0]["id"] == "0" * 32, "Default config must retain placeholder")
+    worker = ROOT / "crates/aureka-worker"
+    require(not (worker / "wrangler.staging.toml").exists(), "Persistent staging config forbidden")
+    cfg = tomllib.loads((worker / "wrangler.toml").read_text(encoding="utf-8"))
+    require(cfg.get("name") == "aureka-rsudssma", "Unexpected production target")
+    require(cfg.get("workers_dev") is False and cfg.get("preview_urls") is False, "Public preview enabled")
+    require(not cfg.get("routes") and not cfg.get("route") and not cfg.get("r2_buckets"), "Unapproved route or storage")
+    require("account_id" not in cfg, "Committed config must not select an account")
+    require(len(cfg.get("hyperdrive", [])) == 1 and cfg["hyperdrive"][0]["id"] == "0" * 32, "Committed config must retain non-deployable placeholder")
     print("Migration lineage per-path consistency and no-deploy binding guard: PASS.")
 
 if __name__ == "__main__":

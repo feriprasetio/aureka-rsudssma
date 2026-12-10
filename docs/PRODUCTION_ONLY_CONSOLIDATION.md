@@ -1,0 +1,10 @@
+# Production-only consolidation decision — 2026-12-10
+
+Owner requested moving existing staging work into main/production and removing the persistent staging environment. This changes the environment topology, not the clinical or security acceptance criteria.
+
+- GitHub main is the sole intended code integration and production release branch. Code consolidation is not permission to activate incomplete services. No deploy job is introduced.
+- Neon production previously had zero application tables. Applied the existing versioned identity foundation DDL (29 statements in one transaction); verified six empty tables, all with forced RLS, against the previous staging schema: 44 column definitions, 55 constraints, 19 indexes, six table ACL/RLS fingerprints matched. No synthetic probe schema or rows were transferred; source Supabase was not changed. No production user or patient data was migrated.
+- Cloudflare Pages production branch is already main, direct-upload project without an active deployment. The existing Worker has an R2 binding, not the staging Hyperdrive. The production R2 bucket is left unchanged.
+- Remove the committed persistent staging Wrangler configuration. The remaining default Wrangler config targets the intended production Worker name but contains a placeholder Hyperdrive, no routes, no public preview and no R2 binding; this is intentionally non-deployable. Do not repurpose test-role credentials.
+- Persistent staging infrastructure retirement must be recorded only after successful API verification; no claim of removal before that. Historic evidence/test names remain for auditability. All test fixtures run only in ephemeral CI.
+- Still blocked: effective schema, actual authorized production connection, data migration, 12 modules and 2 public routes end-to-end parity, RLS and auth, storage, NARA, UAT, backup/restore and release gates. The protected-runtime acceptance phase needs an owner-approved safe equivalent without persistent staging. Keep release_allowed false.

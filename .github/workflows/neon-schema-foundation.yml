@@ -1,7 +1,7 @@
 name: Neon schema foundation (synthetic)
 on:
   push:
-    branches: ['feat/full-rust-cf']
+    branches: ['main', 'feat/full-rust-cf']
   pull_request:
     branches: ['main']
 permissions:
