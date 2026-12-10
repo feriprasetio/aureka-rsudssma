@@ -3,8 +3,8 @@
   "scope": "Application schemas only; extension-owned routines excluded; live catalog distinct from pinned repository baseline. No application rows read.",
   "method": "Candidate links identified from this migration branch; not a verified parity assessment. Other existing Rust implementations may exist for unreconciled routines. Overloads are inventoried individually.",
   "total_routines": 359,
-  "identified_candidate_routine_links": 88,
-  "unreconciled_routine_entries": 271,
+  "identified_candidate_routine_links": 100,
+  "unreconciled_routine_entries": 259,
   "active_edge_functions": 11,
   "release_allowed": false,
   "routines": [
@@ -54,7 +54,8 @@
       "returns": "trigger",
       "volatility": "v",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "db/neon/governance_proposal_dependencies_candidate.sql"
     },
     {
       "schema": "aureka_governance",
@@ -63,7 +64,8 @@
       "returns": "void",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/governance_proposals.rs"
     },
     {
       "schema": "aureka_governance",
@@ -2168,7 +2170,8 @@
       "returns": "uuid",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/governance_proposals.rs"
     },
     {
       "schema": "public",
@@ -2177,7 +2180,8 @@
       "returns": "jsonb",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/governance_proposals.rs"
     },
     {
       "schema": "public",
@@ -2186,7 +2190,8 @@
       "returns": "void",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/governance_proposals.rs"
     },
     {
       "schema": "public",
@@ -2195,7 +2200,8 @@
       "returns": "uuid",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/governance_proposals.rs"
     },
     {
       "schema": "public",
@@ -2252,7 +2258,8 @@
       "returns": "jsonb",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/governance_program.rs"
     },
     {
       "schema": "public",
@@ -2261,7 +2268,8 @@
       "returns": "uuid",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/governance_program.rs"
     },
     {
       "schema": "public",
@@ -2270,7 +2278,8 @@
       "returns": "jsonb",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/governance_program.rs"
     },
     {
       "schema": "public",
@@ -2279,7 +2288,8 @@
       "returns": "uuid",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/governance_actions.rs"
     },
     {
       "schema": "public",
@@ -2288,7 +2298,8 @@
       "returns": "uuid",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/governance_program.rs"
     },
     {
       "schema": "public",
@@ -2297,7 +2308,8 @@
       "returns": "uuid",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/governance_program.rs"
     },
     {
       "schema": "public",

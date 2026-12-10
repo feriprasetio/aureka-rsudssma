@@ -15,6 +15,9 @@ mod reconciliation;
 mod reconciliation_bulk;
 mod risk_workflow;
 mod governance_rpc;
+mod governance_proposals;
+mod governance_program;
+mod governance_actions;
 pub use risk_workflow::RiskRatingInput;
 pub use reconciliation_bulk::BulkScope;
 pub use reconciliation::WarningReview;
@@ -205,43 +208,84 @@ impl QualityRepository {
         Ok(result)
     }
 
-    async fn save_logbook_in_transaction(tx: &mut Transaction<'_,Postgres>, verified_actor: Uuid, input: SaveLogbook) -> Result<SavedRecord> {
-        let p=&input.payload;
-        if !p.is_object() || input.responses.len()>1000 || input.attributions.len()>1000 { return Err(RpcError::Invalid); }
-        let room=integer(p,"room_id").filter(|n| *n>0).ok_or(RpcError::Invalid)?;
-        let year=i32::try_from(integer(p,"profile_year").ok_or(RpcError::Invalid)?).map_err(|_| RpcError::Invalid)?;
-        let grain=text(p,"measurement_grain").filter(|s| allowed_grain(s)).ok_or(RpcError::Invalid)?;
-        let status=text(p,"status").filter(|s| matches!(*s,"draft"|"ready"|"reopened")).ok_or(RpcError::Invalid)?;
-        let record_date=date(p,"record_date")?;
-        let subject=object(p,"subject_json")?;
-        let core=object(p,"core_data")?;
-        let review=match p.get("review_required") { None=>false, Some(v)=>v.as_bool().ok_or(RpcError::Invalid)? };
-        if room==11 && grain=="provider_day" {
-            let form=&p["core_data"]["form_fields"];
-            if ["Klinik","Dokter"].iter().any(|k| !text(form,k).is_some_and(|s| !s.trim().is_empty())) {
+    async fn save_logbook_in_transaction(
+        tx: &mut Transaction<'_, Postgres>,
+        verified_actor: Uuid,
+        input: SaveLogbook,
+    ) -> Result<SavedRecord> {
+        let p = &input.payload;
+        if !p.is_object() || input.responses.len() > 1000 || input.attributions.len() > 1000 {
+            return Err(RpcError::Invalid);
+        }
+        let room = integer(p, "room_id")
+            .filter(|n| *n > 0)
+            .ok_or(RpcError::Invalid)?;
+        let year = i32::try_from(integer(p, "profile_year").ok_or(RpcError::Invalid)?)
+            .map_err(|_| RpcError::Invalid)?;
+        let grain = text(p, "measurement_grain")
+            .filter(|s| allowed_grain(s))
+            .ok_or(RpcError::Invalid)?;
+        let status = text(p, "status")
+            .filter(|s| matches!(*s, "draft" | "ready" | "reopened"))
+            .ok_or(RpcError::Invalid)?;
+        let record_date = date(p, "record_date")?;
+        let subject = object(p, "subject_json")?;
+        let core = object(p, "core_data")?;
+        let review = match p.get("review_required") {
+            None => false,
+            Some(v) => v.as_bool().ok_or(RpcError::Invalid)?,
+        };
+        if room == 11 && grain == "provider_day" {
+            let form = &p["core_data"]["form_fields"];
+            if ["Klinik", "Dokter"]
+                .iter()
+                .any(|k| !text(form, k).is_some_and(|s| !s.trim().is_empty()))
+            {
                 return Err(RpcError::Invalid);
             }
-            let wait=field(form,"Waktu Tunggu Rawat Jalan (Menit)").ok_or(RpcError::Invalid)?;
-            let valid=wait.split_once('.').map_or_else(
+            let wait = field(form, "Waktu Tunggu Rawat Jalan (Menit)").ok_or(RpcError::Invalid)?;
+            let valid = wait.split_once('.').map_or_else(
                 || !wait.is_empty() && wait.bytes().all(|b| b.is_ascii_digit()),
-                |(a,b)| !a.is_empty() && !b.is_empty() && a.bytes().all(|x| x.is_ascii_digit()) && b.bytes().all(|x| x.is_ascii_digit()));
-            if !valid || !wait.parse::<f64>().is_ok_and(|n| n.is_finite() && (0.0..=1440.0).contains(&n)) { return Err(RpcError::Invalid); }
+                |(a, b)| {
+                    !a.is_empty()
+                        && !b.is_empty()
+                        && a.bytes().all(|x| x.is_ascii_digit())
+                        && b.bytes().all(|x| x.is_ascii_digit())
+                },
+            );
+            if !valid
+                || !wait
+                    .parse::<f64>()
+                    .is_ok_and(|n| n.is_finite() && (0.0..=1440.0).contains(&n))
+            {
+                return Err(RpcError::Invalid);
+            }
         }
-        let (role,primary)=actor_role(tx,verified_actor).await?;
-        if !matches!(role.as_str(),"ADMIN"|"PMKP"|"PIC") { return Err(RpcError::Forbidden); }
-        room_access(tx,verified_actor,&role,primary,room).await?;
-        let actor=verified_actor.to_string();
-        let prior=if let Some(record)=input.record_id {
-            let (old_room,owner,old_status)=record_lock(tx,record).await?;
-            if old_room!=room || !matches!(old_status.as_str(),"draft"|"ready"|"reopened")
-                || (role=="PIC" && owner!=actor) { return Err(RpcError::Forbidden); }
+        let (role, primary) = actor_role(tx, verified_actor).await?;
+        if !matches!(role.as_str(), "ADMIN" | "PMKP" | "PIC") {
+            return Err(RpcError::Forbidden);
+        }
+        room_access(tx, verified_actor, &role, primary, room).await?;
+        let actor = verified_actor.to_string();
+        let prior = if let Some(record) = input.record_id {
+            let (old_room, owner, old_status) = record_lock(tx, record).await?;
+            if old_room != room
+                || !matches!(old_status.as_str(), "draft" | "ready" | "reopened")
+                || (role == "PIC" && owner != actor)
+            {
+                return Err(RpcError::Forbidden);
+            }
             Some(old_status)
-        } else { None };
+        } else {
+            None
+        };
         reconciliation::guard_source_reconciliation_decision(tx, &role, &input).await?;
-        let mut indicators=HashSet::new();
+        let mut indicators = HashSet::new();
         for response in &input.responses {
-            let indicator=id(response,"indicator_id")?;
-            if !indicators.insert(indicator) { return Err(RpcError::Invalid); }
+            let indicator = id(response, "indicator_id")?;
+            if !indicators.insert(indicator) {
+                return Err(RpcError::Invalid);
+            }
             let active=sqlx::query_scalar::<_,String>("SELECT id::text FROM aureka_quality.indicator_profiles
                 WHERE id=$1::text::uuid AND room_id=$2 AND profile_year=$3 AND is_active AND status='published' FOR SHARE")
                 .bind(indicator.to_string()).bind(room).bind(year).fetch_optional(&mut **tx).await?;

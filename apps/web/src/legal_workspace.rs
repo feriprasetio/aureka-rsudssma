@@ -1,22 +1,64 @@
 //! Legal metadata presentation only. Never load signature images, real verification codes or issue credentials.
+use aureka_engine::public_feed::{self, Domain};
 use leptos::prelude::*;
-use aureka_engine::public_feed::{self,Domain};
 use serde_json::json;
-#[derive(Clone,Copy)]
-struct Asset{code:&'static str,owner:&'static str,position:&'static str,role:&'static str,status:&'static str,quarantined:bool}
-const ASSETS:[Asset;4]=[
-    Asset{code:"SYN-ASSET-01",owner:"Pejabat Contoh A",position:"Direktur contoh",role:"DIREKTUR",status:"pending_authorization",quarantined:false},
-    Asset{code:"SYN-ASSET-02",owner:"Pejabat Contoh B",position:"Pengelola contoh",role:"PMKP",status:"active",quarantined:false},
-    Asset{code:"SYN-ASSET-03",owner:"Pejabat Contoh C",position:"Pengelola contoh",role:"MANAGEMENT",status:"revoked",quarantined:false},
-    Asset{code:"SYN-ASSET-04",owner:"Pejabat Contoh D",position:"Pengelola contoh",role:"PMKP",status:"pending_authorization",quarantined:true},
+#[derive(Clone, Copy)]
+struct Asset {
+    code: &'static str,
+    owner: &'static str,
+    position: &'static str,
+    role: &'static str,
+    status: &'static str,
+    quarantined: bool,
+}
+const ASSETS: [Asset; 4] = [
+    Asset {
+        code: "SYN-ASSET-01",
+        owner: "Pejabat Contoh A",
+        position: "Direktur contoh",
+        role: "DIREKTUR",
+        status: "pending_authorization",
+        quarantined: false,
+    },
+    Asset {
+        code: "SYN-ASSET-02",
+        owner: "Pejabat Contoh B",
+        position: "Pengelola contoh",
+        role: "PMKP",
+        status: "active",
+        quarantined: false,
+    },
+    Asset {
+        code: "SYN-ASSET-03",
+        owner: "Pejabat Contoh C",
+        position: "Pengelola contoh",
+        role: "MANAGEMENT",
+        status: "revoked",
+        quarantined: false,
+    },
+    Asset {
+        code: "SYN-ASSET-04",
+        owner: "Pejabat Contoh D",
+        position: "Pengelola contoh",
+        role: "PMKP",
+        status: "pending_authorization",
+        quarantined: true,
+    },
 ];
-fn label(a:Asset)->&'static str{
-    if a.quarantined{return "Karantina keamanan";}
-    match a.status{"pending_authorization"=>"Menunggu otorisasi pemilik","active"=>"Aktif (contoh)","revoked"=>"Dicabut (contoh)",_=>"Belum diketahui"}
+fn label(a: Asset) -> &'static str {
+    if a.quarantined {
+        return "Karantina keamanan";
+    }
+    match a.status {
+        "pending_authorization" => "Menunggu otorisasi pemilik",
+        "active" => "Aktif (contoh)",
+        "revoked" => "Dicabut (contoh)",
+        _ => "Belum diketahui",
+    }
 }
 #[component]
-pub fn DocumentVerification()->impl IntoView{
-    view!{<section class="panel portal" id="document-verification" aria-live="polite">
+pub fn DocumentVerification() -> impl IntoView {
+    view! {<section class="panel portal" id="document-verification" aria-live="polite">
         <p class="eyebrow">"AUREKA · VERIFIKASI DOKUMEN"</p><h1>"Verifikasi belum tersedia"</h1>
         <p role="status">"Endpoint verifikasi terautentikasi belum terhubung. Keabsahan maupun status pencabutan dokumen tidak dapat dipastikan."</p>
         <p>"Tidak ada isi dokumen, gambar tanda tangan, identitas penanda tangan, atau kode verifikasi yang ditampilkan maupun dikirim. Persetujuan internal AUREKA bukan tanda tangan elektronik tersertifikasi dari PSrE."</p>
@@ -24,9 +66,11 @@ pub fn DocumentVerification()->impl IntoView{
     </section>}
 }
 #[component]
-pub fn LegalWorkspace()->impl IntoView{
-    let query=RwSignal::new(String::new());let status=RwSignal::new("all".to_owned());let tab=RwSignal::new("assets");
-    view!{<section class="panel portal workspace-form" id="legal-assets">
+pub fn LegalWorkspace() -> impl IntoView {
+    let query = RwSignal::new(String::new());
+    let status = RwSignal::new("all".to_owned());
+    let tab = RwSignal::new("assets");
+    view! {<section class="panel portal workspace-form" id="legal-assets">
         <h2>"Legal dan Asset"</h2><p class="notice">"Register sintetis, bukan data pejabat atau dokumen RS. Tidak ada penerbitan, otorisasi, penggantian aset, maupun persetujuan resmi."</p>
         <div class="portal-tabs"><button type="button" aria-pressed=move||(tab.get()=="assets").to_string() on:click=move|_|tab.set("assets")>"Aset tanda tangan"</button><button type="button" aria-pressed=move||(tab.get()=="artifacts").to_string() on:click=move|_|tab.set("artifacts")>"Lembar persetujuan"</button><button type="button" aria-pressed=move||(tab.get()=="verify").to_string() on:click=move|_|tab.set("verify")>"Verifikasi"</button></div>
         {move||match tab.get(){
@@ -45,9 +89,9 @@ pub fn LegalWorkspace()->impl IntoView{
     </section>}
 }
 #[component]
-pub fn PublicationDesk()->impl IntoView{
-    let scenario=RwSignal::new("safe");
-    view!{<section class="panel portal workspace-form" id="public-source-status"><h2>"Data publik AUREKA · Status sumber"</h2>
+pub fn PublicationDesk() -> impl IntoView {
+    let scenario = RwSignal::new("safe");
+    view! {<section class="panel portal workspace-form" id="public-source-status"><h2>"Data publik AUREKA · Status sumber"</h2>
         <p class="hint">"Contoh lokal guard publikasi. Landing page produksi seharusnya membaca agregat sumber langsung, bukan snapshot lama. Tidak ada data yang dipublikasikan di sini."</p>
         <label>"Skenario partisi sintetis"<select prop:value=move||scenario.get() on:change=move|ev|scenario.set(if event_target_value(&ev)=="small"{"small"}else{"safe"})><option value="safe">"Kelompok memenuhi ambang"</option><option value="small">"Kelompok kecil"</option></select></label>
         <div class="portal-grid">
