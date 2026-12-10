@@ -158,6 +158,8 @@ try {
  assert.equal(await page.locator('#workspace-route a[href="#clinical-form"]').count(),0);
  await page.reload();
  await page.locator('#workspace-route[data-workspace-section="pathway-analysis"]').waitFor();
+ assert.equal(await page.locator('.shell').getAttribute('data-theme'),'modern');
+ assert.equal(await page.locator('.shell').getAttribute('data-mode'),'system');
  const moduleLinks=await page.locator('a.workspace-link').count();
  assert.equal(moduleLinks,12);
  await page.locator('#workspace-route a[href="#/dashboard"]').click();
