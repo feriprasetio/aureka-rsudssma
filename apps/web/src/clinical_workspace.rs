@@ -41,7 +41,16 @@ pub fn diagnosis_slug(hash: &str) -> Option<&str> {
 }
 
 fn aggregate(diagnosis: Diagnosis) -> [(cp::Rate, &'static str); 3] {
-    let [pass, fail, pending, excluded, complete, incomplete, ok, not_ok] = diagnosis.counts;
+    let [
+        pass,
+        fail,
+        pending,
+        excluded,
+        complete,
+        incomplete,
+        ok,
+        not_ok,
+    ] = diagnosis.counts;
     let service = |status, exclusion_validated| cp::ServiceObservation {
         status,
         exclusion_validated,
