@@ -1928,5 +1928,29 @@
     ],
     "scope": "Preserve merged risk workspace, synthetic offline materialization and responsive mobile navigation. Preserve all browser regressions. No production deployment or release promotion.",
     "release_allowed": false
+  },
+  "quality_snapshot_manifest_candidate": {
+    "phase": "independent synthetic migration candidate",
+    "status": "manifest_candidate_ci_pending",
+    "reviewed_target_sha": "88819819ca902aa1da27196a34d08eff1d632167",
+    "changed_files": [
+      "db/neon/quality_snapshot_manifest_candidate.sql",
+      "db/neon/ci_quality_snapshot_manifest.sql",
+      ".github/workflows/quality-snapshot-manifest.yml",
+      "docs/QUALITY_SNAPSHOT_MANIFEST.md",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "tests": [
+      {
+        "name": "Synthetic batch replay, ordering, rejection, rollback and reader isolation",
+        "result": "pending"
+      }
+    ],
+    "limitations": [
+      "Trusted capture/provenance not established; direct privileged replacement bypass remains; concurrent verification and restricted importer pending.",
+      "No source/production writes, deployment or release."
+    ],
+    "release_allowed": false
   }
 }
