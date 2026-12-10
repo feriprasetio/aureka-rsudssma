@@ -157,7 +157,7 @@ fn pic_reporting_active(month: &str) -> bool {
                 | b"11"
                 | b"12"
         )
-        && &bytes[..7] >= b"2027-01"
+        && &bytes[..7] >= b"2027-01".as_slice()
 }
 
 const TARGETS: [Option<bool>; 6] = [
