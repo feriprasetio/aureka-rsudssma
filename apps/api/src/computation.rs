@@ -1,5 +1,7 @@
 //! Local development-only calculator. No database, patient identifiers or persistence.
-use aureka_engine::{clinical_pathway, incident_grading, logbook, patient_analytics, realcost, spm};
+use aureka_engine::{
+    clinical_pathway, incident_grading, logbook, patient_analytics, realcost, spm,
+};
 use axum::{
     Json, Router,
     extract::{DefaultBodyLimit, Path, State, rejection::JsonRejection},
@@ -102,10 +104,29 @@ fn evaluate(kind: &str, value: Value) -> Result<Value, Failure> {
             output(json!({"sum":aureka_engine::ordered_sum(&values)}))
         }
         "clinical-pathway" => {
-            keys(&value, &["ppaServiceObservations", "requiredComponents", "patientEpisodes"])?;
+            keys(
+                &value,
+                &[
+                    "ppaServiceObservations",
+                    "requiredComponents",
+                    "patientEpisodes",
+                ],
+            )?;
             for (name, fields) in [
-                ("ppaServiceObservations", &["status", "exclusionValidated"][..]),
-                ("requiredComponents", &["required", "status", "validated", "clinicallyExcluded", "exclusionValidated"][..]),
+                (
+                    "ppaServiceObservations",
+                    &["status", "exclusionValidated"][..],
+                ),
+                (
+                    "requiredComponents",
+                    &[
+                        "required",
+                        "status",
+                        "validated",
+                        "clinicallyExcluded",
+                        "exclusionValidated",
+                    ][..],
+                ),
                 ("patientEpisodes", &["eligibility", "compliance"][..]),
             ] {
                 if let Some(v) = value.get(name) {
@@ -117,8 +138,28 @@ fn evaluate(kind: &str, value: Value) -> Result<Value, Failure> {
         "incident-grading" => {
             keys(&value, &["A7", "D4", "D7"])?;
             if !one_of(&value["A7"], &["", "KTD", "KNC", "KTC", "KPC", "Sentinel"])
-                || !one_of(&value["D4"], &["", "sangat jarang", "jarang", "mungkin", "sering", "sangat sering"])
-                || !one_of(&value["D7"], &["", "tidak signifikan", "minor", "moderat", "mayor", "katastropik"])
+                || !one_of(
+                    &value["D4"],
+                    &[
+                        "",
+                        "sangat jarang",
+                        "jarang",
+                        "mungkin",
+                        "sering",
+                        "sangat sering",
+                    ],
+                )
+                || !one_of(
+                    &value["D7"],
+                    &[
+                        "",
+                        "tidak signifikan",
+                        "minor",
+                        "moderat",
+                        "mayor",
+                        "katastropik",
+                    ],
+                )
             {
                 return Err(Failure::Invalid);
             }
@@ -132,15 +173,48 @@ fn evaluate(kind: &str, value: Value) -> Result<Value, Failure> {
         }
         "realcost" => {
             keys(&value, &["episodes"])?;
-            rows(&value["episodes"], &["tarif_rs", "tariff_inacbg", "total_tarif", "tarif_poli_eks", "billing_group_total_tarif_rs", "has_billing_group", "costs", "billing"])?;
+            rows(
+                &value["episodes"],
+                &[
+                    "tarif_rs",
+                    "tariff_inacbg",
+                    "total_tarif",
+                    "tarif_poli_eks",
+                    "billing_group_total_tarif_rs",
+                    "has_billing_group",
+                    "costs",
+                    "billing",
+                ],
+            )?;
             let episodes: Vec<realcost::EpisodeFacts> = decode(value["episodes"].clone())?;
             output(realcost::reconcile_episodes(&episodes))
         }
         "logbook" => {
             keys(&value, &["year", "records"])?;
-            rows(&value["records"], &["status", "archived", "review_required", "has_record_date", "active_room", "response_pending", "profile_mismatch", "source_warning", "has_response_evidence", "verified_provider_day"])?;
+            rows(
+                &value["records"],
+                &[
+                    "status",
+                    "archived",
+                    "review_required",
+                    "has_record_date",
+                    "active_room",
+                    "response_pending",
+                    "profile_mismatch",
+                    "source_warning",
+                    "has_response_evidence",
+                    "verified_provider_day",
+                ],
+            )?;
             let input: logbook::EvidenceBatch = decode(value)?;
-            if !(2000..=2100).contains(&input.year) || input.records.iter().any(|r| !matches!(r.status.as_str(), "ready" | "validated" | "archived" | "draft" | "unknown")) {
+            if !(2000..=2100).contains(&input.year)
+                || input.records.iter().any(|r| {
+                    !matches!(
+                        r.status.as_str(),
+                        "ready" | "validated" | "archived" | "draft" | "unknown"
+                    )
+                })
+            {
                 return Err(Failure::Invalid);
             }
             output(logbook::preview_evidence(&input))
@@ -152,7 +226,10 @@ fn evaluate(kind: &str, value: Value) -> Result<Value, Failure> {
 
 fn numeric_fields(value: &Value, allowed: &[&str]) -> Result<(), Failure> {
     keys(value, allowed)?;
-    if value.as_object().is_some_and(|o| o.values().all(|v| v.is_null() || v.is_number())) {
+    if value
+        .as_object()
+        .is_some_and(|o| o.values().all(|v| v.is_null() || v.is_number()))
+    {
         Ok(())
     } else {
         Err(Failure::Invalid)
@@ -162,15 +239,53 @@ fn numeric_fields(value: &Value, allowed: &[&str]) -> Result<(), Failure> {
 fn calculate_spm(value: &Value) -> Result<Value, Failure> {
     keys(value, &["indicator", "months"])?;
     let indicator = &value["indicator"];
-    keys(indicator, &["source_mode", "calculation_config", "target_operator", "target_value"])?;
+    keys(
+        indicator,
+        &[
+            "source_mode",
+            "calculation_config",
+            "target_operator",
+            "target_value",
+        ],
+    )?;
     let config = &indicator["calculation_config"];
-    keys(config, &["method", "aggregation", "multiplier", "scale_max", "result_unit"])?;
-    if !one_of(&config["method"], &["ratio", "time_average", "score_to_percent", "manual_value", "no_event_rate"])
-        || !one_of(&config["aggregation"], &["weighted_ratio", "monthly_average", "weighted_mean", "derived_ratio"])
-        || !one_of(&config["result_unit"], &["%", "menit", "jam", "hari", "angka"])
-        || !one_of(&indicator["source_mode"], &["manual", "quality_linked", "quality_denominator_linked"])
-        || !one_of(&indicator["target_operator"], &["=", ">", ">=", "<", "<=", "≥", "≤"])
-        || !indicator["target_value"].is_number()
+    keys(
+        config,
+        &[
+            "method",
+            "aggregation",
+            "multiplier",
+            "scale_max",
+            "result_unit",
+        ],
+    )?;
+    if !one_of(
+        &config["method"],
+        &[
+            "ratio",
+            "time_average",
+            "score_to_percent",
+            "manual_value",
+            "no_event_rate",
+        ],
+    ) || !one_of(
+        &config["aggregation"],
+        &[
+            "weighted_ratio",
+            "monthly_average",
+            "weighted_mean",
+            "derived_ratio",
+        ],
+    ) || !one_of(
+        &config["result_unit"],
+        &["%", "menit", "jam", "hari", "angka"],
+    ) || !one_of(
+        &indicator["source_mode"],
+        &["manual", "quality_linked", "quality_denominator_linked"],
+    ) || !one_of(
+        &indicator["target_operator"],
+        &["=", ">", ">=", "<", "<=", "≥", "≤"],
+    ) || !indicator["target_value"].is_number()
         || !config["multiplier"].as_f64().is_some_and(|n| n > 0.0)
         || !config["scale_max"].as_f64().is_some_and(|n| n > 0.0)
     {
@@ -189,7 +304,16 @@ fn calculate_spm(value: &Value) -> Result<Value, Failure> {
             return Err(Failure::Invalid);
         }
         seen[usize::from(month - 1)] = true;
-        numeric_fields(&row["input"], &["numerator", "denominator", "score_mean", "respondents", "value"])?;
+        numeric_fields(
+            &row["input"],
+            &[
+                "numerator",
+                "denominator",
+                "score_mean",
+                "respondents",
+                "value",
+            ],
+        )?;
         if !row["summary"].is_null() {
             keys(&row["summary"], &["visite", "falls"])?;
             for name in ["visite", "falls"] {
@@ -207,10 +331,18 @@ fn calculate_spm(value: &Value) -> Result<Value, Failure> {
                 }
             }
         }
-        calculated.push(spm::calculate_month(indicator, &row["input"], &row["summary"], month));
+        calculated.push(spm::calculate_month(
+            indicator,
+            &row["input"],
+            &row["summary"],
+            month,
+        ));
     }
     let totals = spm::aggregate_months(indicator, &calculated);
-    let monthly: Vec<_> = calculated.iter().map(|m| json!({"month":m.month,"source":m.source,"totals":m.totals})).collect();
+    let monthly: Vec<_> = calculated
+        .iter()
+        .map(|m| json!({"month":m.month,"source":m.source,"totals":m.totals}))
+        .collect();
     output(json!({"monthly":monthly,"aggregate":totals}))
 }
 
