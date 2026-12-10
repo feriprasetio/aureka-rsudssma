@@ -23,6 +23,10 @@ worker = { version = "=0.8.7", features = ["tokio-postgres"] }
 tokio-postgres = { version = "=0.7.18", default-features = false, features = ["js"] }
 wasm-bindgen-futures = "0.4"
 
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+tokio = { version = "=1.54.1", features = ["rt", "net", "io-util", "time"] }
+tokio-postgres = "=0.7.18"
+
 [profile.release]
 opt-level = "z"
 lto = true
