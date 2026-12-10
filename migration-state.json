@@ -15,7 +15,7 @@
     "repo": "feriprasetio/aureka-rsudssma",
     "branch": "main",
     "initial_sha": "678abdefbdc4c3340325555442ba097aeff6aa9a",
-    "phase_branch": "migration/10-clinical-safety-metrics",
+    "phase_branch": "migration/09-spm-calculation",
     "development_snapshot": {
       "branch": "main",
       "purpose": "Expose tested source files at default GitHub branch per owner request; development baseline only, not a completed phase merge or release.",
@@ -26,8 +26,8 @@
       "pure_computation_kernels": "crates/engine"
     }
   },
-  "phase": "10-patient-clinical-engine",
-  "status": "development_foundation_and_partial_clinical_computation_verified_not_production_ready",
+  "phase": "09-quality-engine",
+  "status": "development_foundation_partial_quality_clinical_safety_engines_verified_not_production_ready",
   "verified": {
     "source_sha_matches_main": true,
     "target_main_initial_commit": true,
@@ -220,6 +220,33 @@
         "crates/engine/src/clinical_pathway.rs",
         "crates/engine/src/incident_grading.rs",
         "crates/engine/src/patient_analytics.rs"
+      ],
+      "merge_commit": "3e8d81577ab65ba3d21e19774fb48ac8df173a89"
+    },
+    "target_spm_calculation": {
+      "source_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+      "code_commit": "e85addb59bcc079d16db5fff9f5c7ba9ed2554e4",
+      "merge_commit": "716e2b4a7abf1ad8380a0e600ecdde91b3625d3d",
+      "ci_run": 48458815256,
+      "ci_job": 148853681075,
+      "workspace_regression_run": 48458838773,
+      "scope": "SPM monthly calculations and multi-month aggregation for already-scoped governed inputs only; ingestion, storage, UI, authorization and production verification outstanding.",
+      "differential": {
+        "monthly": 2852,
+        "aggregate": 124,
+        "total": 2976,
+        "result": "pass"
+      },
+      "native_release": "pass",
+      "wasm_release": "pass",
+      "fmt": "pass",
+      "clippy": "pass",
+      "source_paths": [
+        "lib/aureka/spm-engine.ts"
+      ],
+      "target_paths": [
+        "crates/engine/src/spm.rs",
+        "crates/engine/tests/spm_parity.rs"
       ]
     }
   },
@@ -282,7 +309,7 @@
     "06-auth-rbac": "pending",
     "07-rest-api": "pending",
     "08-data-access-optimization": "pending",
-    "09-quality-engine": "partial_numeric_spm_logbook_kernels_verified_full_quality_engine_pending",
+    "09-quality-engine": "partial_spm_monthly_aggregate_numeric_logbook_kernels_verified_full_quality_workflows_pending",
     "10-patient-clinical-engine": "partial_cp_realcost_patient_aggregate_kernels_verified_workflows_pending",
     "11-safety-risk-engine": "partial_incident_grading_verified_investigation_risk_and_survey_pending",
     "12-governance-workforce": "pending",
@@ -332,6 +359,10 @@
     "crates/engine/src/patient_analytics.rs",
     "crates/engine/tests/clinical_safety_parity.rs",
     "audit/generate-clinical-fixture.mjs",
-    ".github/workflows/clinical-safety-parity.yml"
+    ".github/workflows/clinical-safety-parity.yml",
+    "crates/engine/src/spm.rs",
+    "crates/engine/tests/spm_parity.rs",
+    "audit/generate-spm-fixture.mjs",
+    ".github/workflows/spm-parity.yml"
   ]
 }

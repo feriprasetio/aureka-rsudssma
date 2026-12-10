@@ -537,5 +537,31 @@
       "crates/engine/src/incident_grading.rs",
       "crates/engine/src/patient_analytics.rs"
     ]
+  },
+  "spm_calculation": {
+    "source_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "code_commit": "e85addb59bcc079d16db5fff9f5c7ba9ed2554e4",
+    "merge_commit": "716e2b4a7abf1ad8380a0e600ecdde91b3625d3d",
+    "ci_run": 48458815256,
+    "ci_job": 148853681075,
+    "workspace_regression_run": 48458838773,
+    "scope": "SPM monthly calculations and multi-month aggregation for already-scoped governed inputs only; ingestion, storage, UI, authorization and production verification outstanding.",
+    "differential": {
+      "monthly": 2852,
+      "aggregate": 124,
+      "total": 2976,
+      "result": "pass"
+    },
+    "native_release": "pass",
+    "wasm_release": "pass",
+    "fmt": "pass",
+    "clippy": "pass",
+    "source_paths": [
+      "lib/aureka/spm-engine.ts"
+    ],
+    "target_paths": [
+      "crates/engine/src/spm.rs",
+      "crates/engine/tests/spm_parity.rs"
+    ]
   }
 }
