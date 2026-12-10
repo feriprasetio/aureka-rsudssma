@@ -12,10 +12,10 @@
     "repo": "feriprasetio/aureka-rsudssma",
     "branch": "main",
     "initial_sha": "678abdefbdc4c3340325555442ba097aeff6aa9a",
-    "phase_branch": "migration/00-baseline-freeze"
+    "phase_branch": "migration/01-active-code-audit"
   },
-  "phase": "00-baseline-freeze",
-  "status": "checkpoint_pending_review",
+  "phase": "01-active-code-audit",
+  "status": "partial_static_audit_blocked",
   "verified": {
     "source_sha_matches_main": true,
     "target_main_initial_commit": true,
@@ -36,15 +36,41 @@
         "conclusion": "success"
       }
     ],
-    "source_package_json_blob": "0e69310c93f9a0864f1abef0d593a5bea3ae3129"
+    "source_package_json_blob": "0e69310c93f9a0864f1abef0d593a5bea3ae3129",
+    "full_git_tree_inventory": {
+      "blob_count": 1270,
+      "tree_entries": 1333,
+      "classification_counts": {
+        "UNVERIFIED": 374,
+        "REFERENCE": 450,
+        "ACTIVE": 16,
+        "CONDITIONAL": 123,
+        "TEST": 307
+      },
+      "graph_edges": 120,
+      "graph_scan_roots": [
+        "app/page.tsx",
+        "app/layout.tsx",
+        "app/lapor/page.tsx",
+        "components/HomeClient.tsx",
+        "app/aureka-global.css",
+        "lib/aureka/module-registry.ts"
+      ],
+      "registry_module_count": 12,
+      "manifest_readback_unique_paths": 1270
+    }
   },
   "not_verified": [
     "live production response and deployed artifact identity",
     "database schema baseline and backup/restore readiness",
     "runtime coverage",
     "performance baseline",
-    "full source inventory",
-    "Rust quality gates"
+    "Rust quality gates",
+    "full transitive dependency graph",
+    "runtime coverage by role and unit",
+    "deployed Edge Function version and caller map",
+    "clinical formula parity",
+    "approved asset/data sensitivity review"
   ],
   "constraints": {
     "source_mutation": false,
@@ -56,7 +82,7 @@
     "no_patient_data_or_secrets_in_git": true
   },
   "next": "01-active-code-audit",
-  "next_gate": "Complete pinned source tree inventory, trace entrypoints and conditional reachability; classify unknown files UNVERIFIED, never DEAD without evidence.",
+  "next_gate": "Complete transitive graph, role/unit/feature-flag coverage, production and schema/performance baselines; no merge or Rust implementation before applicable gates pass.",
   "phases": [
     "00-baseline-freeze",
     "01-active-code-audit",
@@ -83,5 +109,15 @@
     "22-performance-uat",
     "23-deployment-cutover"
   ],
-  "merge_policy": "No merge before applicable phase gates pass; no production cutover without approval."
+  "merge_policy": "No merge before applicable phase gates pass; no production cutover without approval.",
+  "phase_status": {
+    "00-baseline-freeze": "checkpoint_pending_live_and_database_verification",
+    "01-active-code-audit": "partial_inventory_complete_not_gate_passed",
+    "02-functional-parity-matrix": "seed_only"
+  },
+  "blockers": [
+    "Local sandbox DNS cannot resolve github.com, and cargo is unavailable on PATH; no local source clone/build/test.",
+    "Production database schema, backup and performance verification outstanding.",
+    "Backend hosting is not yet specified; production cutover requires approval."
+  ]
 }
