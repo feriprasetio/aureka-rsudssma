@@ -43,8 +43,7 @@ struct LogbookCase {
 #[ignore = "requires synthetic fixtures generated from the exact pinned source in CI"]
 fn source_kernel_parity() {
     let path = std::env::var("AUREKA_ENGINE_FIXTURE").expect("fixture path required");
-    let fixture: Fixture =
-        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let fixture: Fixture = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
     assert!(fixture.sums.len() >= 10);
     assert!(fixture.spm.len() >= 5);
     assert!(fixture.realcost.len() >= 5);
