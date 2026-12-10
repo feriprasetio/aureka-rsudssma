@@ -63,7 +63,7 @@ async fn scoped_tx(client: &mut Client, room: i64) -> Result<Transaction<'_>, Re
         return Err(ReadError::Unavailable);
     }
     tx.query_one(
-        "SELECT set_config('aureka.verified_room_id', $1, true)",
+        "SELECT set_config('app.current_unit_id', $1, true)",
         &[&room.to_string()],
     )
     .await
