@@ -2,7 +2,7 @@
   "schema_version": 1,
   "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
   "observed_date": "2026-12-10",
-  "status": "aggregate_observed_per_path_checkpoint_incomplete",
+  "status": "aggregate_and_per_path_metadata_persisted",
   "method": "Read-only server-side Git blob SHA-1 comparison against ledger statements reconstructed in four variants: newline joined, newline joined plus terminal newline, semicolon-newline joined plus terminal semicolon, same plus terminal newline. No production SQL exported.",
   "production_ledger_count_observed": 336,
   "candidate_count": 332,
@@ -17,9 +17,9 @@
     "AMBIGUOUS_CONTENT": 1
   },
   "limitations": [
-    "All candidate paths queried and response shape validated in one execution; per-path evidence was not persisted because tool-call limit interrupted checkpoint.",
-    "Unique byte matches prove lineage, not effective DDL, order, authorization or replay eligibility.",
-    "Do not infer retirement or absence of application from unmatched content."
+    "Byte match proves lineage only, not effective DDL, order, authorization or replay eligibility.",
+    "No content match is not proof of missing migration or retirement."
   ],
-  "release_allowed": false
+  "release_allowed": false,
+  "per_path_evidence": "audit/migration-lineage.json"
 }
