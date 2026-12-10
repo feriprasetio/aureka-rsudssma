@@ -19,6 +19,7 @@ mod governance_proposals;
 mod governance_program;
 mod governance_actions;
 mod patient_safety;
+mod clinical_audit;
 pub use risk_workflow::RiskRatingInput;
 pub use reconciliation_bulk::BulkScope;
 pub use reconciliation::WarningReview;
