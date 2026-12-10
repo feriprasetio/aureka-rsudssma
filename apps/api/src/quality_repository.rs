@@ -32,6 +32,8 @@ mod system_capabilities;
 mod profile_maintenance;
 mod outpatient_import;
 mod legacy_unit_import;
+mod legacy_prepared_import;
+pub use legacy_prepared_import::LegacyPreparedUnit;
 pub use legacy_unit_import::LegacyLogbookRow;
 pub use outpatient_import::OutpatientImportRow;
 pub use spm_repository::SpmImportRow;
