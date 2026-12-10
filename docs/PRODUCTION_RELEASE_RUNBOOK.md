@@ -17,6 +17,12 @@ Record the exact source baseline, candidate SHA, immutable artifact digests and 
 
 Keep production blocked if any gate is missing, inconclusive or applies to an older candidate. Run `node audit/check-production-release.mjs` against the candidate before any release step. The script is an operator check and does not intercept Cloudflare builds.
 
+### Recovery evidence already collected (synthetic only)
+
+- [Quality restore rehearsal](https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48528726851): PostgreSQL 18 logical backup restored into a disposable database. The checks cover the snapshot boundary, replay and next generation, forced RLS and function permissions.
+- [Identity restore rehearsal](https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48528832328): synthetic identity schema and rows restored in isolated CI, including scope checks, sequence continuity and dump comparison.
+- Neither rehearses the running Cloudflare deployment pair, an actual Neon recovery point, or switching service back to legacy. Record a timed rehearsal with a compatible artifact pair and scoped authorized data-recovery verification before marking the production rollback gate passed.
+
 ## 2. Verify the deploy path before touching main or production
 
 - Confirm how Cloudflare Pages is wired and whether it has a previous approved production deployment. A Direct Upload project does not need automatic deployments for migration commits. Use only the approved release build for the intended production project.
