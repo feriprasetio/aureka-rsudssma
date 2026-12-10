@@ -187,6 +187,36 @@ try {
  await page.locator('#cp-diagnosis-missing').waitFor();
  assert.equal(await page.locator('#cp-diagnosis-detail').count(),0);
  console.log('AUREKA_CP_WORKSPACE=synthetic diagnosis list, distinct audit summaries, back/forward/reload and unknown-route isolation');
+ const priorStageCalls=stageCalls;
+ let unexpectedQualityRequests=0;
+ page.on('request',request=>{
+   if(new URL(request.url()).pathname.startsWith('/api/'))unexpectedQualityRequests++;
+ });
+ await page.goto('http://127.0.0.1:8765/#/indikator-mutu/monitoring');
+ await page.locator('#quality-aggregate').waitFor();
+ assert.equal(await page.locator('#qa-profiles li').count(),2);
+ assert.match(await page.locator('#qa-counts').innerText(),/monthly: 12/);
+ assert.match(await page.locator('#qa-reports').innerText(),/Jumlah laporan: 8/);
+ assert.match(await page.locator('#qa-profiles').innerText(),/Target: Belum ditetapkan/);
+ await page.selectOption('#qa-month','2');
+ assert.match(await page.locator('#qa-counts').innerText(),/monthly: 0/);
+ assert.match(await page.locator('#qa-reports').innerText(),/Periode terakhir: Belum tercatat/);
+ await page.selectOption('#qa-month','3');
+ assert.match(await page.locator('#qa-counts').innerText(),/Belum ada rekaman/);
+ await page.selectOption('#qa-scenario','empty');
+ await page.locator('#qa-empty-profiles').waitFor();
+ await page.selectOption('#qa-scenario','unavailable');
+ await page.locator('#qa-unavailable').waitFor();
+ assert.equal(await page.locator('#qa-ready').count(),0);
+ await page.selectOption('#qa-scenario','scope');
+ await page.getByText('Respons simulasi di luar cakupan unit.',{exact:false}).waitFor();
+ assert.equal(await page.locator('#qa-profiles').count(),0);
+ await page.selectOption('#qa-scenario','standard');
+ await page.selectOption('#qa-month','1');
+ assert.match(await page.locator('#qa-counts').innerText(),/monthly: 12/);
+ assert.equal(stageCalls,priorStageCalls);
+ assert.equal(unexpectedQualityRequests,0);
+ console.log('AUREKA_QUALITY_AGGREGATE=typed projection, monthly zero vs missing, empty profiles, unavailable and wrong scope; zero API requests');
  assert.deepEqual(errors,[]);
  console.log('AUREKA_BROWSER_PREVIEW=7 calculators, 9 theme/mode selections, invalid input, reset, mobile width');
 }finally{await browser.close();}

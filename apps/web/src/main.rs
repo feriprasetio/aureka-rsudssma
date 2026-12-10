@@ -22,8 +22,12 @@ mod workspace_navigation;
 mod clinical_workspace;
 
 #[cfg(target_arch = "wasm32")]
+mod quality_aggregate;
+
+#[cfg(target_arch = "wasm32")]
 mod preview {
     use crate::clinical_workspace::{ClinicalWorkspace, diagnosis_slug};
+    use crate::quality_aggregate::QualityAggregate;
     use crate::workspace_navigation::{current_workspace, related_preview, workspace_href};
     use aureka_contracts::Module;
     use aureka_engine::preview::{CALCULATORS, Failure, evaluate_text, example};
@@ -154,6 +158,11 @@ mod preview {
                     <main id="main-content" class="main" tabindex="-1">
                         {move || active_workspace().map(|destination| {
                             let related = related_preview(&destination);
+                            let show_quality = destination.module == Module::Quality
+                                && matches!(
+                                    destination.section.as_str(),
+                                    "quality-overview" | "quality-reporting" | "result-unit"
+                                );
                             let clinical = (destination.module == Module::Clinical
                                 && destination.section == "audit-pathway")
                                 .then(|| diagnosis_slug(&route_hash.get()).map(str::to_owned));
@@ -165,6 +174,7 @@ mod preview {
                                     <p class="notice" role="status">
                                         "Rute dikenali. Alur kerja produksi untuk bagian ini belum tersedia."
                                     </p>
+                                    {show_quality.then(|| view! { <QualityAggregate/> })}
                                     {clinical.map(|slug| view! {
                                         <ClinicalWorkspace slug=slug/>
                                     })}
