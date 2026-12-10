@@ -111,6 +111,7 @@ name = "aureka-api"
 version = "0.1.0"
 dependencies = [
  "aureka-contracts",
+ "aureka-engine",
  "axum",
  "reqwest",
  "serde",
