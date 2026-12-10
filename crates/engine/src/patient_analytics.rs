@@ -44,17 +44,13 @@ fn count(value: &Value) -> bool {
 }
 
 fn nullable_nonnegative(value: Option<&Value>) -> bool {
-    value.is_some_and(|v| {
-        v.is_null() || v.as_f64().is_some_and(|n| n.is_finite() && n >= 0.0)
-    })
+    value.is_some_and(|v| v.is_null() || v.as_f64().is_some_and(|n| n.is_finite() && n >= 0.0))
 }
 
 fn rows(value: &Value, validate: impl Fn(&Value) -> bool) -> bool {
-    value.as_array().is_some_and(|items| {
-        items
-            .iter()
-            .all(|item| item.is_object() && validate(item))
-    })
+    value
+        .as_array()
+        .is_some_and(|items| items.iter().all(|item| item.is_object() && validate(item)))
 }
 
 pub fn coverage(observed: f64, eligible: f64) -> Option<f64> {
@@ -64,11 +60,7 @@ pub fn coverage(observed: f64, eligible: f64) -> Option<f64> {
 
 /// Requires a server-provided allowed flag and exact scope. Never treats this flag
 /// as proof that the caller is entitled to query the source.
-pub fn validate(
-    result: &Value,
-    year: i32,
-    room_id: Option<i64>,
-) -> Result<(), ValidationError> {
+pub fn validate(result: &Value, year: i32, room_id: Option<i64>) -> Result<(), ValidationError> {
     use ValidationError::*;
     if result.get("allowed").and_then(Value::as_bool) == Some(false) {
         return Err(Denied);

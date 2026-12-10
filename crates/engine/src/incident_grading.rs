@@ -48,11 +48,23 @@ pub fn grade(input: &IncidentInput) -> Option<Grade> {
     use Color::*;
     let likelihood = score(
         &input.likelihood,
-        &["sangat jarang", "jarang", "mungkin", "sering", "sangat sering"],
+        &[
+            "sangat jarang",
+            "jarang",
+            "mungkin",
+            "sering",
+            "sangat sering",
+        ],
     );
     let impact = score(
         &input.impact,
-        &["tidak signifikan", "minor", "moderat", "mayor", "katastropik"],
+        &[
+            "tidak signifikan",
+            "minor",
+            "moderat",
+            "mayor",
+            "katastropik",
+        ],
     );
     let sentinel = input.incident_type.to_lowercase().contains("sentinel");
     let matrix = [

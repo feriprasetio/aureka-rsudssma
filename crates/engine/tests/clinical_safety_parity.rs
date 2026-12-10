@@ -1,6 +1,23 @@
 use aureka_engine::{clinical_pathway, incident_grading, patient_analytics};
 use serde_json::Value;
 
+// JSON numeric types are representation-independent (e.g. 80 and 80.0).
+// Compare exact numeric values, not a widened tolerance.
+fn same_json(a: &Value, b: &Value) -> bool {
+    match (a, b) {
+        (Value::Number(a), Value::Number(b)) => a.as_f64() == b.as_f64(),
+        (Value::Object(a), Value::Object(b)) => {
+            a.len() == b.len()
+                && a.iter()
+                    .all(|(k, v)| b.get(k).is_some_and(|w| same_json(v, w)))
+        }
+        (Value::Array(a), Value::Array(b)) => {
+            a.len() == b.len() && a.iter().zip(b).all(|(v, w)| same_json(v, w))
+        }
+        _ => a == b,
+    }
+}
+
 #[test]
 #[ignore = "requires generated synthetic fixture from pinned source"]
 fn clinical_safety_source_parity() {
@@ -8,10 +25,8 @@ fn clinical_safety_source_parity() {
     let fixture: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
     for case in fixture["pathway"].as_array().unwrap() {
         let input = serde_json::from_value(case["input"].clone()).unwrap();
-        assert_eq!(
-            serde_json::to_value(clinical_pathway::calculate(&input)).unwrap(),
-            case["expected"]
-        );
+        let actual = serde_json::to_value(clinical_pathway::calculate(&input)).unwrap();
+        assert!(same_json(&actual, &case["expected"]), "pathway: {case}");
     }
     for case in fixture["grading"].as_array().unwrap() {
         let input = serde_json::from_value(case["input"].clone()).unwrap();
