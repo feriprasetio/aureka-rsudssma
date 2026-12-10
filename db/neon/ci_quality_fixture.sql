@@ -14,7 +14,8 @@ CREATE ROLE aureka_quality_ci_reader LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEROLE 
 GRANT USAGE ON SCHEMA aureka_quality_v1 TO aureka_quality_ci_reader;
 GRANT SELECT ON aureka_quality_v1.indicator_profile, aureka_quality_v1.month_count,
     aureka_quality_v1.reporting_status TO aureka_quality_ci_reader;
-INSERT INTO aureka_quality_v1.unit VALUES (30),(31);
+INSERT INTO public.master_rooms (id,code,name,sort_order) OVERRIDING SYSTEM VALUE VALUES
+    (30,'SYN-U30','Synthetic unit 30',30),(31,'SYN-U31','Synthetic unit 31',31);
 INSERT INTO aureka_quality_v1.indicator_profile
     (id,room_id,profile_year,code,title,target_value,status,is_active) VALUES
     ('00000000-0000-4000-8000-000000000001',30,2027,'SYN-A','Synthetic A','98.5','published',true),
