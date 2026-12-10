@@ -2,6 +2,8 @@
 
 use serde::{Deserialize, Serialize};
 
+pub mod navigation;
+
 /// Source registry navigation eligibility only. Never use as database authorization.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]

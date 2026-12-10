@@ -1,0 +1,213 @@
+//! Hash-route compatibility with the pinned AUREKA source.
+//! Route resolution selects a view only; it never authorizes data access.
+
+use crate::Module;
+use serde::Serialize;
+
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+pub struct Destination {
+    pub module: Module,
+    pub section: String,
+}
+
+pub fn resolve_workspace_hash(hash: &str) -> Destination {
+    use Module::*;
+    let input = hash
+        .strip_prefix("#/")
+        .or_else(|| hash.strip_prefix('#'))
+        .unwrap_or(hash)
+        .to_lowercase();
+    let mut pieces = input.split('/');
+    let root = pieces.next().unwrap_or_default();
+    let part = pieces.next().unwrap_or_default();
+    let detail = pieces.next().unwrap_or_default();
+    let extra = pieces.next().unwrap_or_default();
+
+    let (module, section) = match root {
+        "pasien" | "register-pasien" => patient_route(part, detail, extra),
+        "peningkatan-kinerja-klinis" => clinical_route(part, detail),
+        "metadata" => (Quality, "profile-indicators"),
+        "indikator-mutu" | "mutu-klinis" => quality_route(root, part, detail),
+        "sumber-daya-manusia" | "tenaga-klinis" | "pendidikan-dan-pelatihan" => {
+            match part {
+                "kinerja-pic" => (Quality, "pic-performance"),
+                "oppe" | "oppe-fppe" => (Staff, "oppe-fppe"),
+                "training" | "in-house-training" => (Staff, "training"),
+                "student-orientation" | "orientasi-mahasiswa" => (Staff, "student-orientation"),
+                "directory" | "team" | "fppe" => (Staff, part),
+                _ => (Staff, ""),
+            }
+        }
+        "sekretariat" | "secretariat" => match part {
+            "program-kerja" => (
+                Analytics,
+                match detail {
+                    "area-prioritas" => "priorities",
+                    "usulan-indikator" => "proposals",
+                    "timeline" => "timeline",
+                    _ => "programs",
+                },
+            ),
+            "undangan" | "invitations" | "kirim-undangan" => (Secretariat, "invitations"),
+            _ => (Secretariat, "register"),
+        },
+        "program" | "program-indikator" => (
+            Analytics,
+            match part {
+                "recommendations" | "rtl" | "rtl-dewas" | "rtl-direktur" | "rtl-kabid" => {
+                    "recommendations"
+                }
+                _ => "programs",
+            },
+        ),
+        "pengaturan" | "administrasi" => (
+            Settings,
+            match part {
+                "audit-log" => "audit",
+                "profile" | "security" | "users" | "units" | "appearance" | "system"
+                | "permissions" | "mydata" | "legal" => part,
+                _ => "profile",
+            },
+        ),
+        "keselamatan-pasien" => (
+            Safety,
+            match part {
+                "incidents" | "investigation" | "fmea-reactive" | "survey" | "responses" => part,
+                _ => "overview",
+            },
+        ),
+        "manajemen-risiko" => (
+            Risk,
+            match part {
+                "register" | "mitigation" | "connections" | "fmea" | "fmea-overview" | "profile"
+                | "evaluation" => part,
+                _ => "overview",
+            },
+        ),
+        "analitik-rumah-sakit" => (Insights, ""),
+        "nara" | "nara-ai" => (Nara, ""),
+        _ => (Home, ""),
+    };
+    Destination {
+        module,
+        section: section.to_owned(),
+    }
+}
+
+fn patient_route<'a>(part: &'a str, detail: &'a str, extra: &'a str) -> (Module, &'a str) {
+    let target = match part {
+        "register-pasien" | "metadata-pasien" | "database-pasien" => detail,
+        _ => part,
+    };
+    if target == "tambah-pasien" {
+        return (Module::Quality, "audit-indicators");
+    }
+    if matches!(target, "direktori-pasien" | "rekapan-pasien")
+        || matches!(part, "metadata-pasien" | "database-pasien")
+    {
+        return (Module::Patients, "directory");
+    }
+    let section = if matches!(
+        target,
+        "pola-perawatan" | "analisis-rekam-medis" | "statistik" | "stats"
+    ) {
+        let tab = if part == "register-pasien" { extra } else { detail };
+        match tab {
+            "icd-10" => "icd",
+            "icd" | "los" | "readmisi" | "visite" | "pemulangan" | "case-mix" => tab,
+            "ringkasan" => "patterns",
+            _ => "icd",
+        }
+    } else {
+        "directory"
+    };
+    (Module::Patients, section)
+}
+
+fn clinical_route(part: &str, detail: &str) -> (Module, &'static str) {
+    let section = match part {
+        "realcost" => "realcost",
+        "clinical-pathway" => match detail {
+            "hasil-capaian" => "pathway-analysis",
+            "manual" => "pathway-manual",
+            _ => "audit-pathway",
+        },
+        "audit-kematian" | "audit-death" | "audit-klinis" | "clinical-audit"
+        | "audit-klinis-dan-kematian" => {
+            if detail == "hasil-capaian" {
+                "result-clinical-death"
+            } else if matches!(part, "audit-kematian" | "audit-death") {
+                "audit-death"
+            } else {
+                "audit-clinical"
+            }
+        }
+        _ => "audit-pathway",
+    };
+    (Module::Clinical, section)
+}
+
+fn quality_route(root: &str, part: &str, detail: &str) -> (Module, &'static str) {
+    use Module::*;
+    if root == "mutu-klinis" {
+        match part {
+            "oppe-fppe" => return (Staff, "oppe-fppe"),
+            "clinical-pathway" => {
+                return (
+                    Clinical,
+                    if detail == "hasil-capaian" {
+                        "pathway-analysis"
+                    } else {
+                        "audit-pathway"
+                    },
+                );
+            }
+            "audit-klinis-dan-kematian" => {
+                return (
+                    Clinical,
+                    if detail == "hasil-capaian" {
+                        "result-clinical-death"
+                    } else {
+                        "audit-clinical"
+                    },
+                );
+            }
+            "audit-indikator" => {
+                return (
+                    Quality,
+                    if detail == "hasil-capaian" {
+                        "result-unit"
+                    } else {
+                        "audit-indicators"
+                    },
+                );
+            }
+            _ => {}
+        }
+    }
+    match part {
+        "usulan-indikator" => (Analytics, "proposals"),
+        "hasil-capaian" => (
+            Quality,
+            if detail == "kategori-indikator" {
+                "result-category"
+            } else {
+                "result-unit"
+            },
+        ),
+        "monitoring" => (
+            Quality,
+            if detail == "kinerja-pic" {
+                "pic-performance"
+            } else {
+                "quality-reporting"
+            },
+        ),
+        "form-logbook" => (Quality, "audit-indicators"),
+        "profil-indikator" => (Quality, "profile-indicators"),
+        "rekonsiliasi" => (Quality, "quality-reconciliation"),
+        "spm" => (Quality, "spm"),
+        "spo" => (Quality, "sop"),
+        _ => (Quality, "quality-overview"),
+    }
+}

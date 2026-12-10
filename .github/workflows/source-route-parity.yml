@@ -1,0 +1,38 @@
+name: Source route parity
+on:
+  push:
+    branches: ['migration/04-domain-contracts']
+  pull_request:
+    branches: ['migration/03-rust-workspace']
+permissions:
+  contents: read
+concurrency:
+  group: source-route-parity-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  route-parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24'
+      - name: Read pinned source and generate synthetic route fixture
+        run: |
+          set -euo pipefail
+          source="$RUNNER_TEMP/aureka-source"
+          git init "$source"
+          git -C "$source" remote add origin https://github.com/feriprasetio/AUREKA-Hospital-Quality-Intelligence.git
+          git -C "$source" fetch --depth=1 origin 2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311
+          git -C "$source" checkout --detach FETCH_HEAD
+          node --experimental-strip-types audit/generate-route-fixture.mjs "$source" "$RUNNER_TEMP/source-routes.json"
+      - run: cargo fmt --all --check
+      - run: cargo clippy --locked -p aureka-contracts --all-targets -- -D warnings
+      - run: cargo test --locked -p aureka-contracts
+      - name: Compare Rust resolver against actual source implementation
+        env:
+          AUREKA_ROUTE_FIXTURE: ${{ runner.temp }}/source-routes.json
+        run: cargo test --locked -p aureka-contracts --test source_navigation pinned_source_routes_match -- --ignored --nocapture
