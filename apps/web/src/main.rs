@@ -1,5 +1,8 @@
 #![forbid(unsafe_code)]
 
+#[cfg(any(test, target_arch = "wasm32"))]
+mod actionable_dashboard;
+
 #[cfg(target_arch = "wasm32")]
 mod public_preview;
 
@@ -26,6 +29,7 @@ mod quality_aggregate;
 
 #[cfg(target_arch = "wasm32")]
 mod preview {
+    use crate::actionable_dashboard::ActionableDashboard;
     use crate::clinical_workspace::{ClinicalWorkspace, diagnosis_slug};
     use crate::quality_aggregate::QualityAggregate;
     use crate::workspace_navigation::{current_workspace, related_preview, workspace_href};
@@ -94,6 +98,7 @@ mod preview {
         let route_hash = RwSignal::new(browser_hash());
         let route = move || current_workspace(&route_hash.get());
         let active_workspace = move || route().filter(|value| value.module != Module::Home);
+        let show_dashboard = move || route().is_some_and(|value| value.module == Module::Home);
         let listener = window_event_listener_untyped("hashchange", move |_| {
             route_hash.set(browser_hash());
         });
@@ -186,6 +191,7 @@ mod preview {
                         </nav>
                     </aside>
                     <main id="main-content" class="main" tabindex="-1">
+                        {move || show_dashboard().then(|| view! { <ActionableDashboard/> })}
                         {move || active_workspace().map(|destination| {
                             let related = related_preview(&destination);
                             let show_quality = destination.module == Module::Quality
@@ -215,7 +221,7 @@ mod preview {
                                 </section>
                             }
                         })}
-                        <div id="preview" class="preview-content" hidden=move || active_workspace().is_some()>
+                        <div id="preview" class="preview-content" hidden=move || active_workspace().is_some() || show_dashboard()>
                         <p class="eyebrow">"WORKSPACE / PENGEMBANGAN"</p>
                         <h1>"Laboratorium kalkulasi Rust"</h1>
                         <p class="intro">"RSUD Sultan Syarif Mohamad Alkadrie Pontianak"</p>

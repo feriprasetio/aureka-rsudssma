@@ -69,8 +69,8 @@ try {
  await peer.waitForFunction(() => document.querySelector('.shell')?.dataset.theme === 'modern'
    && document.querySelector('.shell')?.dataset.mode === 'light');
  await peer.close();
- await page.selectOption('#mode', 'system');
  console.log('AUREKA_THEME_PREFERENCES=reload, cross-tab synchronization, legacy theme and mode');
+ await page.selectOption('#mode','system');
  console.log('AUREKA_APPROVED_PALETTES=6 palettes, 18 tokens each, system mode light and dark');
  assert.equal(await page.locator('#portal-inm-panel [data-indicator]').count(),13);
  await page.click('#portal-kp');
@@ -189,7 +189,25 @@ try {
  const moduleLinks=await page.locator('a.workspace-link').count();
  assert.equal(moduleLinks,12);
  await page.locator('#workspace-route a[href="#/dashboard"]').click();
+ await page.locator('#actionable-dashboard').waitFor();
+ assert.equal(await page.locator('#calculate').isVisible(),false);
+ assert.equal(await page.locator('.dashboard-action').count(),4);
+ await page.getByRole('button',{name:'Semua 8',exact:true}).click();
+ assert.equal(await page.locator('.dashboard-action').count(),8);
+ await page.getByRole('button',{name:'Belum tersedia 2',exact:true}).click();
+ assert.equal(await page.locator('.dashboard-action').count(),2);
+ assert.deepEqual(await page.locator('.dashboard-action .portal-value').allInnerTexts(),['—','—']);
+ await page.getByRole('button',{name:'Nihil 2',exact:true}).click();
+ assert.deepEqual(await page.locator('.dashboard-action .portal-value').allInnerTexts(),['0','0']);
+ await page.locator('.dashboard-action a[href="#/manajemen-risiko/register"]').click();
+ await page.locator('#workspace-route[data-workspace-section="register"]').waitFor();
+ await page.goBack();
+ await page.locator('#actionable-dashboard').waitFor();
+ await page.reload();
+ await page.locator('#actionable-dashboard').waitFor();
+ await page.locator('#actionable-dashboard a[href="#preview"]').click();
  await page.locator('#calculate').waitFor({state:'visible'});
+ console.log('AUREKA_ACTIONABLE_DASHBOARD=8 synthetic categories, filter order, unknown vs zero, route/history/reload');
  console.log('AUREKA_WORKSPACE_ROUTES=12 links, fixture navigation, history, reload, legacy CP alias, no fabricated clinical route');
  await page.goto('http://127.0.0.1:8765/#/peningkatan-kinerja-klinis/clinical-pathway');
  await page.locator('#cp-diagnosis-list').waitFor();
