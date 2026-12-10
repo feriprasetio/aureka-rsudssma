@@ -13,6 +13,8 @@ mod admin_rooms;
 mod indicator_review;
 mod reconciliation;
 mod reconciliation_bulk;
+mod risk_workflow;
+pub use risk_workflow::RiskRatingInput;
 pub use reconciliation_bulk::BulkScope;
 pub use reconciliation::WarningReview;
 pub use admin_rooms::RoomInput;
