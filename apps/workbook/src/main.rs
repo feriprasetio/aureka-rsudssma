@@ -32,7 +32,7 @@ fn preflight(bytes: &[u8]) -> Result<(), &'static str> {
     let mut names = std::collections::BTreeSet::new();
     for i in 0..archive.len() {
         let mut entry = archive.by_index(i).map_err(|_|"Invalid archive entry")?;
-        let name = entry.name().map_err(|_| "Invalid archive entry name")?.to_owned();
+        let name = entry.name().map_err(|_| "Invalid archive entry name")?.to_string();
         if entry.enclosed_name().is_none() || !names.insert(name.clone()) || name.to_ascii_lowercase().contains("vbaproject") || name.starts_with("xl/externalLinks/") {
             return Err("Unsafe or unsupported archive content");
         }
