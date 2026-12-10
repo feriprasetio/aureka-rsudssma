@@ -74,9 +74,7 @@ fn ordinary_date(value: &Value) -> bool {
     let days = match month {
         1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
         4 | 6 | 9 | 11 => 30,
-        2 if year.is_multiple_of(4)
-            && (!year.is_multiple_of(100) || year.is_multiple_of(400)) =>
-        {
+        2 if year.is_multiple_of(4) && (!year.is_multiple_of(100) || year.is_multiple_of(400)) => {
             29
         }
         2 => 28,
@@ -102,9 +100,7 @@ pub fn project_internal_page(
             .as_str()
             .filter(|s| !s.is_empty())
             .ok_or(ProjectionError::InvalidProfiles)?;
-        let code = p["code"]
-            .as_str()
-            .ok_or(ProjectionError::InvalidProfiles)?;
+        let code = p["code"].as_str().ok_or(ProjectionError::InvalidProfiles)?;
         if codes.insert(id, code).is_some() {
             return Err(ProjectionError::InvalidProfiles);
         }
@@ -184,7 +180,8 @@ mod tests {
             "form_fields":{"synthetic":1},
             "review_rows":[{"record_id":"r","indicator_id":"p","raw_value":3}]
         }]);
-        let full = project_internal_page(&rows, &profiles, SourceProjection::EffectiveFull).unwrap();
+        let full =
+            project_internal_page(&rows, &profiles, SourceProjection::EffectiveFull).unwrap();
         let slim =
             project_internal_page(&rows, &profiles, SourceProjection::CandidateMinimal).unwrap();
         assert_eq!(full[0]["form_fields"], json!({"synthetic":1}));
@@ -203,7 +200,11 @@ mod tests {
             Err(ProjectionError::InvalidRows)
         );
         assert_eq!(
-            project_internal_page(&json!(vec![Value::Null; 401]), &profiles, SourceProjection::EffectiveFull),
+            project_internal_page(
+                &json!(vec![Value::Null; 401]),
+                &profiles,
+                SourceProjection::EffectiveFull
+            ),
             Err(ProjectionError::InvalidRows)
         );
     }

@@ -1108,7 +1108,7 @@
   "inm_projection_p00": {
     "phase": "P00",
     "batch": "P00-independent-inm-projection-05",
-    "status": "rust_projection_implemented_ci_pending_no_runtime_activation",
+    "status": "source_sql_fixture_passed_format_corrected_ci_pending",
     "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
     "reviewed_target_sha": "40e206284060abdcae297c53b5ed81f9dc9acbaf",
     "changed_files": [
@@ -1123,11 +1123,21 @@
     ],
     "tests": [
       {
-        "name": "Synthetic PostgreSQL comparison of both source definitions with pure Rust",
-        "result": "pending"
+        "name": "Synthetic SQL fixture (exact source definitions)",
+        "result": "pass",
+        "run_id": 48492270482,
+        "job_id": 148965809760,
+        "scope": "Synthetic PostgreSQL reference generated, not yet Rust parity"
       },
       {
-        "name": "Rust fmt, clippy, tests, WASM build",
+        "name": "Rust formatting",
+        "result": "failed_corrected_pending_retest",
+        "run_id": 48492270482,
+        "job_id": 148965809760,
+        "scope": "Four formatting differences; corrected to rustfmt output"
+      },
+      {
+        "name": "Clippy, Rust tests, SQL differential, WASM",
         "result": "pending"
       }
     ],
@@ -1136,7 +1146,8 @@
       "Effective vs candidate contracts remain distinct until rebaseline approval.",
       "Full calculation and live role, schema, RLS and runtime evidence outstanding."
     ],
-    "next": "Observe CI results and fix any failures; maintain no-deploy gate.",
-    "release_allowed": false
+    "next": "Verify new run; do not mark component verified until differential and build pass.",
+    "release_allowed": false,
+    "implementation_commit_sha": "16ba05b911e43f3fd9af3fcaeb8a717b4f785909"
   }
 }
