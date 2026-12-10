@@ -1648,6 +1648,11 @@
     "composition": "Separate verified slices. No joined runtime or production parity."
   },
   "integrated_rust_slices": {
+    "local_evidence": {
+      "browser": "Trunk release build and Chromium synthetic regression passed on e518454",
+      "worker": "Four native Worker token tests passed on e33c814",
+      "audit": "Effective-source verifier and no-deploy binding guard passed"
+    },
     "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
     "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
     "status": "combined_synthetic_ci_pending",
