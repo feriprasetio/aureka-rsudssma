@@ -11,6 +11,12 @@ command = "worker-build --release"
 binding = "HYPERDRIVE"
 id = "00000000000000000000000000000000"
 
-# Production-only target. R2 intentionally absent until authorization and storage parity pass.
-# JWT_SECRET and AI_API_KEY must be set with Wrangler secrets, never [vars].
+# Native auth is fail-closed until a dedicated AUTH_HYPERDRIVE binding is
+# provisioned with aureka_native_auth_runtime, query caching disabled, RLS and
+# verified TLS. Do not reuse HYPERDRIVE readiness or a database owner role.
+# R2 remains absent until authorization and storage parity pass.
+# Do not commit secrets or provider credentials.
+
+[vars]
+AUREKA_NATIVE_AUTH_ENABLED = "0"
 # Non-deployable placeholder. Provision approved production Hyperdrive separately after the release gates pass.
