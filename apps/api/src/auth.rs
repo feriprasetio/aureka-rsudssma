@@ -457,6 +457,27 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn rejects_forged_token_and_malformed_profile() {
+        let (auth, task) = mock(identity(), serde_json::json!({"role_code":"ADMIN"}), true).await;
+        assert!(matches!(
+            auth.session("forged.header.signature").await,
+            Err(AuthError::Unauthenticated)
+        ));
+        assert!(matches!(
+            auth.session(TOKEN).await,
+            Err(AuthError::Unavailable)
+        ));
+        task.abort();
+        let (auth, task) = mock(identity(), profile(), true).await;
+        task.abort();
+        let _ = task.await;
+        assert!(matches!(
+            auth.session(TOKEN).await,
+            Err(AuthError::Unavailable)
+        ));
+    }
+
+    #[tokio::test]
     async fn rejects_cross_unit_denied_permission_and_forced_password_change() {
         for (unit, allowed, forced, expected) in [
             (30, true, false, Ok(())),
