@@ -11,6 +11,8 @@ mod import_batch;
 mod patient_index;
 mod admin_rooms;
 mod indicator_review;
+mod reconciliation;
+pub use reconciliation::WarningReview;
 pub use admin_rooms::RoomInput;
 pub use import_batch::StageRow;
 
@@ -162,6 +164,7 @@ impl QualityRepository {
                 || (role=="PIC" && owner!=actor) { return Err(RpcError::Forbidden); }
             Some(old_status)
         } else { None };
+        reconciliation::guard_source_reconciliation_decision(tx,&role,&input).await?;
         let mut indicators=HashSet::new();
         for response in &input.responses {
             let indicator=id(response,"indicator_id")?;
