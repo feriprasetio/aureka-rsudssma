@@ -1,0 +1,14 @@
+# Neon quality read-model checkpoint (not released)
+
+Base target: a75abd82439072e55c2b2d7afb264a839f0c7227. Source parity baseline: 2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311. The source is read-only. This first narrow slice mirrors the existing Rust harness shapes for indicator profiles, room month counts and reporting status. It does not copy source application rows or reconstruct production DDL.
+
+- Quality read model: `db/neon/0001_quality_read_model.sql`. Reuses the canonical `public.master_rooms` catalog from `db/migrations/0001_identity_foundation.sql`. Forced RLS with no default grants and a closed room context; supplying the same transaction context from an untrusted request does not establish identity or authorization.
+- Worker Rust adapter: `crates/aureka-worker/src/quality.rs`. Read-only rollback, server-authorized room/scope, deterministic cursor order, bound values, bounded rows, sanitized errors. An HTTP route is deliberately not registered.
+- Verification: ephemeral GitHub CI PostgreSQL 18, local synthetic data, actual Worker query files, non-owner/non-BYPASSRLS role, pagination, room isolation, no-context/rollback behavior, and month/status projections. No persistent staging and no deployment in this workflow.
+- Before this batch can support release: map source published-profile enums, cohort/RPC semantics, and grant ownership with object-level evidence. Complete session and permission checks, audited import and reconciliation, restore/rollback rehearsal and end-to-end Worker/Hyperdrive validation. Do not apply this migration to production or expose routes from this checkpoint. `release_allowed` remains false.
+
+## Differential producer contract
+
+The isolated projection query `db/neon/quality_aggregate_projection.sql` models the pinned source RPCs `20261111120000_quality_room_month_counts_fast.sql` and `20261113190000_quality_room_reporting_status.sql`. Counts use the year of the profile, with no calendar-year restriction on effective dates, and may be filtered by grain. Reporting adds an effective-date year restriction, ignores the grain filter, and obtains independent maxima for report timestamp and effective date. Both exclude archived rows based on either archival marker and use record date before period start. The test compares JSON from both exact source SQL functions against the new projection across 45 combinations using 142 synthetic rows, including duplicate date groups, inactive/unknown status, different scope, archive, fallback dates, nulls and timezone cases. It uses only ephemeral PostgreSQL and a stubbed authorization helper; it is not a test of legacy RLS parity.
+
+Intermediate results deliberately preserve source NULL month/grain groups. Such rows cannot be persisted to the stricter read model without resolving a source data-quality mismatch; do not silently discard or coerce them. No ingestion, writes, deployment, or exposure of this intermediate query are enabled.

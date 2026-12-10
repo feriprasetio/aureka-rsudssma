@@ -1,6 +1,9 @@
 #![forbid(unsafe_code)]
 
 #[cfg(target_arch = "wasm32")]
+pub mod quality;
+
+#[cfg(target_arch = "wasm32")]
 mod edge {
     use tokio_postgres::config::SslMode;
     use worker::{postgres_tls::PassthroughTls, *};

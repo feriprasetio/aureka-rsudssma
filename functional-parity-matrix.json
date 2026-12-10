@@ -134,7 +134,12 @@
         "lib/aureka/workspace-route.ts",
         "components/HomeClient.tsx"
       ],
-      "authorization_note": "Registry roles are navigation eligibility only; dynamic permission flags, unit checks, RPC policies and denial tests still required."
+      "authorization_note": "Registry roles are navigation eligibility only; dynamic permission flags, unit checks, RPC policies and denial tests still required.",
+      "continuation_evidence": {
+        "scope": "Read-model role-scoped PostgreSQL; two exact source SQL projections compared on synthetic data. Not mounted behind HTTP.",
+        "pg18_run": 48504851182,
+        "differential_run": 48505241430
+      }
     },
     {
       "id": "clinical",
@@ -168,7 +173,11 @@
         "lib/aureka/workspace-route.ts",
         "components/HomeClient.tsx"
       ],
-      "authorization_note": "Registry roles are navigation eligibility only; dynamic permission flags, unit checks, RPC policies and denial tests still required."
+      "authorization_note": "Registry roles are navigation eligibility only; dynamic permission flags, unit checks, RPC policies and denial tests still required.",
+      "continuation_evidence": {
+        "scope": "Synthetic Clinical Pathway list/detail/hash/back/forward/reload; no API or clinical result parity.",
+        "workflow_run": 48505204334
+      }
     },
     {
       "id": "safety",
@@ -1632,5 +1641,10 @@
       "pr3": "Unique pinned Trunk, WASM clippy and cargo-audit gates already present in rust-foundation.yml",
       "prior_reconciliation_commit": "b4744c0abc55d32faa706524359184b9ade9d8cd"
     }
+  },
+  "continuation_synthetic_evidence": {
+    "frontend_commit": "55be9e840c4626d9db76419d1a89707f1323a980",
+    "backend_differential_commit": "2e09fc416c18a08edaf6b84e9be242f9fcd37e6e",
+    "composition": "Separate verified slices. No joined runtime or production parity."
   }
 }

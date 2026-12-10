@@ -1488,5 +1488,33 @@
       "pr3": "Unique pinned Trunk, WASM clippy and cargo-audit gates already present in rust-foundation.yml",
       "prior_reconciliation_commit": "b4744c0abc55d32faa706524359184b9ade9d8cd"
     }
+  },
+  "continuation_integration_2026_12_10": {
+    "status": "combined_ci_pending_not_release",
+    "integration_previous": "2b163e03766204ef8f91bb57e712a2ae7e627ebc",
+    "frontend": {
+      "commit": "55be9e840c4626d9db76419d1a89707f1323a980",
+      "ref": "PR #30",
+      "verified": "native, WASM/Trunk and Chromium; theme persistence, route shell and synthetic Clinical Pathway navigation",
+      "run": 48505204334
+    },
+    "neon_read_model": {
+      "commit": "0c700ac0429b3955f014bff3ca4610d719480dc3",
+      "ref": "PR #29",
+      "pg18_run": 48504851182,
+      "worker_wasm_run": 48504851076,
+      "raw_worker_wasm_bytes": 473428,
+      "http_routes_registered": false
+    },
+    "neon_aggregate_differential": {
+      "commit": "2e09fc416c18a08edaf6b84e9be242f9fcd37e6e",
+      "ref": "PR #31",
+      "run": 48505241430,
+      "matched": 45,
+      "combinations": 45,
+      "synthetic_rows": 142
+    },
+    "next_gate": "Joined authenticated browser–Worker–ephemeral PostgreSQL read; subsequent provider runtime and release gates independently verified.",
+    "release_allowed": false
   }
 }

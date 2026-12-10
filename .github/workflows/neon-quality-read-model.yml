@@ -1,0 +1,56 @@
+name: Neon quality model (ephemeral PostgreSQL)
+on:
+  pull_request:
+    paths:
+      - 'db/neon/**'
+      - 'db/migrations/0001_identity_foundation.sql'
+      - 'crates/aureka-worker/src/quality*'
+      - 'crates/aureka-worker/src/quality/**'
+      - '.github/workflows/neon-quality-read-model.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ephemeral-ci-admin
+          POSTGRES_DB: aureka_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d aureka_ci"
+          --health-interval 3s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Apply schema and synthetic data
+        env:
+          PGPASSWORD: ephemeral-ci-admin
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d aureka_ci \
+            -f db/migrations/0001_identity_foundation.sql \
+            -f db/neon/0001_quality_read_model.sql -f db/neon/ci_quality_fixture.sql
+      - name: Verify worker SQL with a limited runtime role
+        env:
+          PGPASSWORD: ci-only-synthetic
+        run: bash db/neon/ci_quality_assertions.sh
+      - name: Checkout immutable source SQL for synthetic comparison
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: feriprasetio/AUREKA-Hospital-Quality-Intelligence
+          ref: 2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311
+          path: pinned-source
+          persist-credentials: false
+      - name: Compare candidate and pinned aggregate semantics
+        env:
+          PGPASSWORD: ephemeral-ci-admin
+        run: python3 db/neon/ci_quality_projection.py pinned-source
