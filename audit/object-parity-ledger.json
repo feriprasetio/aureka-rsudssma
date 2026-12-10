@@ -6210,7 +6210,8 @@
       "evidence": [
         "source delta reviewed",
         "read-only live catalog observation",
-        "candidate body mismatch; effective definition unresolved"
+        "candidate body mismatch; effective definition unresolved",
+        "Effective body exactly matches earlier public source migration 20261208115227; candidate minimal projection not deployed; preserve two distinct evidence states."
       ],
       "target_path_or_route": null,
       "phase": "P07/P13",

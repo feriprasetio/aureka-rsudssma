@@ -865,7 +865,7 @@
   "effective_source_p00": {
     "phase": "P00",
     "batch": "P00-effective-source-02",
-    "status": "partial_ledger_and_live_metadata_review_ci_pending",
+    "status": "partial_source_reference_gates_passed_live_schema_and_classification_blocked",
     "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
     "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
     "reviewed_target_sha": "11a0cd82d6b73d8bfc97126016e1f316df9c5171",
@@ -890,22 +890,75 @@
     "tests": [
       {
         "name": "read-only live metadata and routine comparison",
-        "result": "partial_pass_with_blocker",
-        "scope": "11 active Edge names, catalog counts, two routine comparisons; one candidate body mismatch"
+        "result": "partial_pass_with_known_version_divergence",
+        "scope": "11 active Edge names; exact body match for Operational Signals and earlier INM migration; candidate INM differs; migration version membership 198/332"
       },
       {
-        "name": "effective source ledger and reference gates",
-        "result": "pending",
-        "workflow": ".github/workflows/effective-source-audit.yml"
+        "name": "partial ledger validation and reference discovery",
+        "result": "pass",
+        "run_id": 48486138237,
+        "job_id": 148945363591,
+        "scope": "332 migration paths, 11 edges, 2 delta routines, 65 unknowns scanned, 37 literal-reference leads; no exclusion approval"
+      },
+      {
+        "name": "source typecheck, unit tests, data checks and isolated build",
+        "result": "pass",
+        "run_id": 48486138237,
+        "job_id": 148945364665,
+        "scope": "candidate source, synthetic endpoint, no deploy"
+      },
+      {
+        "name": "public build identity",
+        "result": "pass",
+        "run_id": 48486138237,
+        "job_id": 148945363314,
+        "scope": "public HTML build metadata matches candidate source"
       }
     ],
     "blockers": [
-      "Public INM effective definition and migration ledger diverge from source candidate; no production write permitted.",
-      "Full private DDL/object classification and role/runtime reachability outstanding.",
-      "Historical unknown file references are not proof of active or retired status.",
-      "Worker/DB/R2 runtime acceptance and isolated lock reproducibility remain gated."
+      "Effective Public INM body matches earlier source migration, not candidate minimal projection; resolve two version contracts without production mutation or silent rebaseline.",
+      "134 candidate migration versions not matched by version membership; historical rename/supersession and effective schema require reconciliation, not replay.",
+      "65 unresolved classifications; 37 static reference leads, 28 without literal hits; absence of hits is not evidence of retirement.",
+      "Full private DDL/object mapping, runtime and role reachability, target differential parity still pending.",
+      "Worker lock reproducibility, staging RLS/Hyperdrive/R2 remain gated."
     ],
-    "next": "Inspect CI and save exact test evidence; resolve candidate/live routine difference without source mutation, review full private DDL and runtime evidence.",
-    "release_allowed": false
+    "next": "Reconcile effective schema and historical migration lineage; review 65 classification leads; validate target/source contracts before acceptance of P00. No deployment or phase advancement.",
+    "release_allowed": false,
+    "implementation_commit_sha": "92a4a24edf3076144acce6001139f3dd5fdd62f8",
+    "ci_evidence": {
+      "implementation_commit_sha": "92a4a24edf3076144acce6001139f3dd5fdd62f8",
+      "run_id": 48486138237,
+      "url": "https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48486138237",
+      "jobs": "all three jobs completed successfully",
+      "additional_workflows": [
+        {
+          "run_id": 48486138097,
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "run_id": 48486138127,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "run_id": 48486138098,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "run_id": 48486138237,
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ]
+    },
+    "checkpoint_changed_files": [
+      "audit/source-catalog-observation.json",
+      "audit/object-parity-ledger.json",
+      "audit/unverified-reference-review.json",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ]
   }
 }

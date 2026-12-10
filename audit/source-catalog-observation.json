@@ -33,12 +33,22 @@
     "public_inm": {
       "candidate_body_exact_match": false,
       "migration_ledger_version_present": false,
-      "status": "BLOCKED_EFFECTIVE_DEFINITION_RECONCILIATION"
+      "status": "KNOWN_SOURCE_VERSION_DIVERGENCE_REBASELINE_PENDING",
+      "effective_source_path": "supabase/migrations/20261208115227_public_live_dashboard.sql",
+      "effective_source_blob_sha": "50bb25b5337dc71a14751c9c594b7c8bcb6b9e28",
+      "earlier_source_body_exact_match": true,
+      "whitespace_normalized_candidate_match": false
     }
   },
   "limitations": [
     "Metadata and exact body comparison only; no full private DDL exported.",
     "No claim RLS correctness, clinical parity or absence of other live drift."
   ],
-  "release_allowed": false
+  "release_allowed": false,
+  "migration_version_reconciliation": {
+    "candidate_unique_versions": 332,
+    "matched_live_versions": 198,
+    "unmatched_candidate_versions": 134,
+    "interpretation": "Version membership only; no inference of effective object, missing migration, or replay eligibility."
+  }
 }
