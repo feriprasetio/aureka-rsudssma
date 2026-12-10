@@ -57,45 +57,51 @@ const fn link(section: &'static str, href: &'static str, label: &'static str) ->
 // Only routes with an implemented local preview are advertised here.
 // These links are navigation, never a permission decision.
 pub fn preview_sections(module: Module) -> &'static [SectionLink] {
+    const QUALITY: &[SectionLink] = &[
+        link("quality-overview", "#/indikator-mutu", "Ringkasan mutu"),
+        link(
+            "quality-reporting",
+            "#/indikator-mutu/monitoring",
+            "Monitoring pelaporan",
+        ),
+        link(
+            "result-unit",
+            "#/indikator-mutu/hasil-capaian",
+            "Capaian unit",
+        ),
+        link("spm", "#/indikator-mutu/spm", "SPM"),
+    ];
+    const CLINICAL: &[SectionLink] = &[link(
+        "audit-pathway",
+        "#/peningkatan-kinerja-klinis/clinical-pathway",
+        "Clinical Pathway",
+    )];
+    const SAFETY: &[SectionLink] = &[link(
+        "incidents",
+        "#/keselamatan-pasien/incidents",
+        "Grading insiden",
+    )];
+    const RISK: &[SectionLink] = &[
+        link("overview", "#/manajemen-risiko", "Ringkasan risiko"),
+        link("register", "#/manajemen-risiko/register", "Matriks risiko"),
+    ];
+    const STAFF: &[SectionLink] = &[link(
+        "oppe-fppe",
+        "#/sumber-daya-manusia/oppe-fppe",
+        "Penilaian OPPE",
+    )];
+    const ANALYTICS: &[SectionLink] = &[link(
+        "recommendations",
+        "#/program/recommendations",
+        "Pemantauan RTL",
+    )];
     match module {
-        Module::Quality => const { &[
-            link("quality-overview", "#/indikator-mutu", "Ringkasan mutu"),
-            link(
-                "quality-reporting",
-                "#/indikator-mutu/monitoring",
-                "Monitoring pelaporan",
-            ),
-            link(
-                "result-unit",
-                "#/indikator-mutu/hasil-capaian",
-                "Capaian unit",
-            ),
-            link("spm", "#/indikator-mutu/spm", "SPM"),
-        ] },
-        Module::Clinical => const { &[link(
-            "audit-pathway",
-            "#/peningkatan-kinerja-klinis/clinical-pathway",
-            "Clinical Pathway",
-        )] },
-        Module::Safety => const { &[link(
-            "incidents",
-            "#/keselamatan-pasien/incidents",
-            "Grading insiden",
-        )] },
-        Module::Risk => const { &[
-            link("overview", "#/manajemen-risiko", "Ringkasan risiko"),
-            link("register", "#/manajemen-risiko/register", "Matriks risiko"),
-        ] },
-        Module::Staff => const { &[link(
-            "oppe-fppe",
-            "#/sumber-daya-manusia/oppe-fppe",
-            "Penilaian OPPE",
-        )] },
-        Module::Analytics => const { &[link(
-            "recommendations",
-            "#/program/recommendations",
-            "Pemantauan RTL",
-        )] },
+        Module::Quality => QUALITY,
+        Module::Clinical => CLINICAL,
+        Module::Safety => SAFETY,
+        Module::Risk => RISK,
+        Module::Staff => STAFF,
+        Module::Analytics => ANALYTICS,
         _ => &[],
     }
 }
