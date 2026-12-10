@@ -19,16 +19,27 @@ fn spo_kind(s: &str) -> bool {
         "indicator" | "pathway" | "fmea" | "education" | "clinical_audit"
     )
 }
+struct CatalogQuery<'a> {
+    kind: &'a str,
+    search: &'a str,
+    target: Option<Uuid>,
+    limit: i64,
+    active_only: bool,
+}
+
 async fn catalog(
     tx: &mut Transaction<'_, Postgres>,
     actor: Uuid,
     c: &Caller,
-    kind: &str,
-    search: &str,
-    target: Option<Uuid>,
-    limit: i64,
-    active_only: bool,
+    input: CatalogQuery<'_>,
 ) -> Result<Vec<Value>> {
+    let CatalogQuery {
+        kind,
+        search,
+        target,
+        limit,
+        active_only,
+    } = input;
     if !matches!(c.role.as_str(), "ADMIN" | "PMKP") {
         return Err(RpcError::Forbidden);
     }
@@ -150,7 +161,19 @@ impl QualityRepository {
         if search.chars().count() > 100 {
             return Err(RpcError::Invalid);
         }
-        let rows = catalog(&mut tx, actor, &c, kind, search, None, limit, false).await?;
+        let rows = catalog(
+            &mut tx,
+            actor,
+            &c,
+            CatalogQuery {
+                kind,
+                search,
+                target: None,
+                limit,
+                active_only: false,
+            },
+        )
+        .await?;
         tx.commit().await?;
         Ok(serde_json::json!(rows))
     }
@@ -173,7 +196,19 @@ impl QualityRepository {
         if text(&sop(&mut tx, id).await?, "status") != Some("approved") {
             return Err(RpcError::Conflict);
         }
-        let rows = catalog(&mut tx, actor, &c, kind, search, None, 50, true).await?;
+        let rows = catalog(
+            &mut tx,
+            actor,
+            &c,
+            CatalogQuery {
+                kind,
+                search,
+                target: None,
+                limit: 50,
+                active_only: true,
+            },
+        )
+        .await?;
         tx.commit().await?;
         Ok(serde_json::json!({"sop_id":id,"kind":kind,"rows":rows}))
     }
@@ -196,7 +231,19 @@ impl QualityRepository {
         }
         let row = sop(&mut tx, id).await?;
         let status = text(&row, "status").ok_or(RpcError::Database)?;
-        let rows = catalog(&mut tx, actor, &c, kind, "", Some(target), 2, false).await?;
+        let rows = catalog(
+            &mut tx,
+            actor,
+            &c,
+            CatalogQuery {
+                kind,
+                search: "",
+                target: Some(target),
+                limit: 2,
+                active_only: false,
+            },
+        )
+        .await?;
         if rows.len() != 1 {
             return Err(RpcError::Forbidden);
         }

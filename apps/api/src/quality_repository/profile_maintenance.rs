@@ -58,26 +58,24 @@ fn valid_profile(
     if !matches!(op.as_str(), "=" | ">=" | "<=" | ">" | "<") {
         return Err(RpcError::Invalid);
     }
-    if let Some(s) = clean(p, "target_value") {
-        if s.len() > 128
+    if let Some(s) = clean(p, "target_value")
+        && (s.len() > 128
             || !s.bytes().any(|b| b.is_ascii_digit())
             || !s
                 .bytes()
-                .all(|b| b.is_ascii_digit() || matches!(b, b'.' | b'-'))
-        {
-            return Err(RpcError::Invalid);
-        }
+                .all(|b| b.is_ascii_digit() || matches!(b, b'.' | b'-')))
+    {
+        return Err(RpcError::Invalid);
     }
     if autofill {
         if grain != "patient_episode" {
             return Err(RpcError::Invalid);
         }
-        if let Some((prefix, _)) = code.split_once('.') {
-            if prefix.bytes().all(|b| b.is_ascii_digit())
-                && prefix.parse::<i64>().ok() != Some(room)
-            {
-                return Err(RpcError::Invalid);
-            }
+        if let Some((prefix, _)) = code.split_once('.')
+            && prefix.bytes().all(|b| b.is_ascii_digit())
+            && prefix.parse::<i64>().ok() != Some(room)
+        {
+            return Err(RpcError::Invalid);
         }
     } else if !matches!(
         text(&p["schema_json"], "measurement_type"),
@@ -90,18 +88,32 @@ fn valid_profile(
     }
     Ok((code, title, grain))
 }
+struct ProfileInsert<'a> {
+    room: i64,
+    year: i32,
+    unit: &'a str,
+    payload: &'a Value,
+    version: i32,
+    code: &'a str,
+    title: &'a str,
+    grain: &'a str,
+}
+
 async fn insert_profile(
     tx: &mut Transaction<'_, Postgres>,
     actor: Uuid,
-    room: i64,
-    year: i32,
-    unit: &str,
-    p: &Value,
-    version: i32,
-    code: &str,
-    title: &str,
-    grain: &str,
+    input: ProfileInsert<'_>,
 ) -> Result<Uuid> {
+    let ProfileInsert {
+        room,
+        year,
+        unit,
+        payload: p,
+        version,
+        code,
+        title,
+        grain,
+    } = input;
     let key=sqlx::query_scalar::<_,String>("INSERT INTO aureka_quality.indicator_profiles
         (profile_year,code,room_id,unit_name,title,indicator_type,category,unit_of_measure,target_text,target_operator,target_value,
         numerator_definition,denominator_definition,measurement_grain,schema_json,options_json,version,status,is_active,created_by,updated_by)
@@ -150,7 +162,18 @@ impl QualityRepository {
             let version=sqlx::query_scalar::<_,i32>("SELECT coalesce(max(version),0)+1 FROM aureka_quality.indicator_profiles WHERE profile_year=$1 AND code=$2")
                 .bind(year).bind(&code).fetch_one(&mut *tx).await?;
             insert_profile(
-                &mut tx, actor, room, year, &unit, p, version, &code, &title, &grain,
+                &mut tx,
+                actor,
+                ProfileInsert {
+                    room,
+                    year,
+                    unit: &unit,
+                    payload: p,
+                    version,
+                    code: &code,
+                    title: &title,
+                    grain: &grain,
+                },
             )
             .await?;
             inserted += 1;
@@ -199,7 +222,18 @@ impl QualityRepository {
             if sqlx::query("UPDATE aureka_quality.indicator_profiles SET status='retired',is_active=false,updated_by=$2::text::uuid,updated_at=now()
                 WHERE id=$1::text::uuid AND status='published' AND is_active").bind(prior.to_string()).bind(actor.to_string()).execute(&mut *tx).await?.rows_affected()!=1{return Err(RpcError::Conflict);}
             let key = insert_profile(
-                &mut tx, actor, room, year, &unit, p, version, &code, &title, &grain,
+                &mut tx,
+                actor,
+                ProfileInsert {
+                    room,
+                    year,
+                    unit: &unit,
+                    payload: p,
+                    version,
+                    code: &code,
+                    title: &title,
+                    grain: &grain,
+                },
             )
             .await?;
             results

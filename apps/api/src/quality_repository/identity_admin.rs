@@ -74,17 +74,16 @@ impl QualityRepository {
         if user == actor && (!active || next_role != "ADMIN") {
             return Err(RpcError::Forbidden);
         }
-        if let Some(room) = room {
-            if sqlx::query_scalar::<_, i64>(
+        if let Some(room) = room
+            && sqlx::query_scalar::<_, i64>(
                 "SELECT id FROM public.master_rooms WHERE id=$1 AND is_active FOR SHARE",
             )
             .bind(room)
             .fetch_optional(&mut *tx)
             .await?
             .is_none()
-            {
-                return Err(RpcError::Invalid);
-            }
+        {
+            return Err(RpcError::Invalid);
         }
         let before=sqlx::query_scalar::<_,String>("SELECT jsonb_build_object('full_name',p.full_name,'primary_room_id',p.primary_room_id,
             'role_id',p.role_id,'is_active',p.is_active,'deactivated_at',p.deactivated_at)::text FROM aureka_system.user_profiles p
