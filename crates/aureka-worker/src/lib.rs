@@ -40,25 +40,28 @@ mod edge {
         #[cfg(feature = "ci-local-pg")]
         let (mut client, connection) = {
             // This fixture-only branch cannot be enabled in the default artifact.
-            // Force a literal loopback destination and dedicated database/user.
+            // Wrangler resolves a virtual Hyperdrive host to the CI loopback URL.
             if env
                 .var("AUREKA_CI_LOCAL_PG")
                 .ok()
                 .map(|v| v.to_string())
                 .as_deref()
                 != Some("aureka-ci-local-probe-v1")
-                || binding.host() != "127.0.0.1"
                 || binding.database() != "aureka_ci"
                 || binding.user() != "aureka_ci_workerd_probe"
             {
+                console_log!("local readiness fixture gate rejected");
                 return Err(Error::RustError("local probe unavailable".into()));
             }
-            let socket = Socket::builder().connect("127.0.0.1", binding.port())?;
+            let socket = binding.connect()?;
             config.ssl_mode(SslMode::Disable);
             config
                 .connect_raw(socket, tokio_postgres::NoTls)
                 .await
-                .map_err(|_| Error::RustError("database unavailable".into()))?
+                .map_err(|_| {
+                    console_log!("local readiness database connection denied");
+                    Error::RustError("database unavailable".into())
+                })?
         };
         wasm_bindgen_futures::spawn_local(async move {
             // Never log wire errors, connection strings or credentials.
@@ -97,6 +100,15 @@ mod edge {
 
     #[event(fetch)]
     async fn main(req: Request, env: Env, _ctx: Context) -> Result<Response> {
+        #[cfg(feature = "ci-local-pg")]
+        if req.path() == "/readyz"
+            && !req
+                .url()
+                .ok()
+                .is_some_and(|url| url.host_str() == Some("127.0.0.1"))
+        {
+            return reply(r#"{"status":"unavailable"}"#, 503);
+        }
         match (req.method(), req.path().as_str()) {
             (Method::Get, "/healthz") => reply(r#"{"status":"ok"}"#, 200),
             (Method::Get, "/readyz") => match readiness(&env).await {
