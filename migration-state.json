@@ -15,10 +15,10 @@
     "repo": "feriprasetio/aureka-rsudssma",
     "branch": "main",
     "initial_sha": "678abdefbdc4c3340325555442ba097aeff6aa9a",
-    "phase_branch": "migration/01-active-code-audit"
+    "phase_branch": "migration/04-domain-contracts"
   },
-  "phase": "01-active-code-audit",
-  "status": "static_graph_and_source_engine_passed_production_baseline_blocked",
+  "phase": "04-domain-contracts",
+  "status": "draft_rust_foundation_and_navigation_verified_production_gates_blocked",
   "verified": {
     "source_sha_matches_main": true,
     "target_main_initial_commit": true,
@@ -80,17 +80,80 @@
       "policies": 238,
       "edge_functions_active": 11,
       "structural_fingerprints": "audit/database-schema-baseline.json"
+    },
+    "public_build_identity": {
+      "observed": "d25b6a335add",
+      "expected": "2bf2b9c2332e",
+      "matches_pinned": false,
+      "matches_observed_source_head": true,
+      "run_id": 48449684493,
+      "job_id": 148822381996,
+      "source_compare": {
+        "ahead_by": 2,
+        "behind_by": 0,
+        "changed_files": 6,
+        "scope": "documentation, migration ledger timestamp rename, public INM minimal payload SQL and tests"
+      },
+      "decision": "Do not silently rebaseline; no source or production mutation."
+    },
+    "foundation": {
+      "code_commit": "bd9547efcd758de7b98fdb5724694052eec5db30",
+      "run_id": 48449385189,
+      "native_job": 148821462248,
+      "wasm_job": 148821462533,
+      "fmt": "pass",
+      "clippy_native": "pass",
+      "unit_tests_passed": 5,
+      "synthetic_postgres_tests_passed": 1,
+      "native_release": "pass",
+      "wasm_release": "pass",
+      "trunk_distribution": "pass",
+      "preview_artifact_id": 16354834311,
+      "preview_deployed": false,
+      "dependency_audit": {
+        "commit": "a1baf7fc38e04a70b3822a5b10f60a3fc751707e",
+        "run_id": 48450184312,
+        "job_id": 148824112933,
+        "result": "pass_with_warning",
+        "dependencies_scanned": 292,
+        "warning": "RUSTSEC-2024-0436 paste unmaintained"
+      },
+      "scope": "Foundation only. No business endpoints, clinical data, authentication implementation or frontend parity."
+    },
+    "navigation": {
+      "commit": "94f695c249c19f3b83deeaf9616d3ab417ea7b82",
+      "run_id": 48450017062,
+      "job_id": 148823537074,
+      "synthetic_differential_cases": 42865,
+      "passed": 42865,
+      "authorization_verified": false
+    },
+    "production_advisor_summary": {
+      "security": {
+        "rls_enabled_no_policy": 32,
+        "anon_security_definer_function_executable": 6,
+        "authenticated_security_definer_function_executable": 134,
+        "auth_leaked_password_protection": 1
+      },
+      "performance": {
+        "unindexed_foreign_keys": 1,
+        "auth_rls_initplan": 4,
+        "unused_index": 215,
+        "multiple_permissive_policies": 1
+      },
+      "note": "Advisory flags only, not proof of exploits; no changes to production."
     }
   },
   "not_verified": [
-    "Public deployment identity: pinned baseline meta check failed, run 48447995190 job 148816599577",
-    "Complete production schema DDL, grants, backup/restore readiness",
+    "Pinned source/public deployment discrepancy; no silent rebaseline",
+    "Private full schema export, grants and backup/restore readiness",
     "Runtime reachability and role/unit isolation",
     "Edge Function source digest parity",
     "Approved asset/data sensitivity",
-    "Clinical formula coverage beyond source engine tests",
-    "End-to-end API/database/browser performance",
-    "Target Rust workspace and quality gates"
+    "Full clinical formula and feature parity",
+    "Target full E2E browser and API/DB benchmarks",
+    "All business module implementation and deployment",
+    "Cargo audit allowed unmaintained dependency warning requires disposition"
   ],
   "constraints": {
     "source_mutation": false,
@@ -102,7 +165,7 @@
     "no_patient_data_or_secrets_in_git": true
   },
   "next": "01-active-code-audit",
-  "next_gate": "Resolve pinned/public build discrepancy without changing source; obtain full private schema-only export and restore evidence; finish role/unit/feature-flag and runtime coverage; only then mark phases 00/01 passed and advance.",
+  "next_gate": "Resolve source baseline versus current production explicitly; complete private schema-only backup/restore, runtime role/unit evidence; keep foundation and navigation drafts unmerged until predecessor gates pass.",
   "phases": [
     "00-baseline-freeze",
     "01-active-code-audit",
@@ -131,15 +194,37 @@
   ],
   "merge_policy": "No merge before applicable phase gates pass; no production cutover without approval.",
   "phase_status": {
-    "00-baseline-freeze": "partial_public_build_mismatch_database_ddl_restore_and_e2e_pending",
-    "01-active-code-audit": "static_graph_passed_runtime_role_feature_flags_pending",
-    "02-functional-parity-matrix": "expanded_static_contract_no_target_implementation"
+    "00-baseline-freeze": "blocked_public_build_drift_full_private_schema_and_restore",
+    "01-active-code-audit": "static_graph_passed_runtime_role_flags_pending",
+    "02-functional-parity-matrix": "partial_source_contracts",
+    "03-rust-workspace": "draft_foundation_native_and_wasm_verified_audit_warning_pending_review",
+    "04-domain-contracts": "draft_navigation_contract_verified_domain_entities_pending",
+    "05-database-schema": "pending",
+    "06-auth-rbac": "pending",
+    "07-rest-api": "pending",
+    "08-data-access-optimization": "pending",
+    "09-quality-engine": "pending",
+    "10-patient-clinical-engine": "pending",
+    "11-safety-risk-engine": "pending",
+    "12-governance-workforce": "pending",
+    "13-analytics-engine": "pending",
+    "14-import-export": "pending",
+    "15-nara-gateway": "pending",
+    "16-leptos-foundation": "pending",
+    "17-design-system": "pending",
+    "18-public-landing": "pending",
+    "19-frontend-workspaces": "pending",
+    "20-frontend-optimization": "pending",
+    "21-regression-parity": "pending",
+    "22-performance-uat": "pending",
+    "23-deployment-cutover": "pending"
   },
   "blockers": [
-    "Source main drifted from pinned SHA; keep baseline unchanged pending explicit approval of any rebaseline.",
-    "Public build identity check failed; do not mark phase 00 complete or merge.",
-    "Full production schema/restore and role/runtime evidence remain outstanding.",
-    "Backend host and deployment credentials not specified."
+    "Pinned source SHA differs from current deployed build, verified; explicit rebaseline or approved pinned scope required.",
+    "Full private schema export and backup/restore not available from current read-only metadata.",
+    "Production role/unit authorization and clinical workflow parity not verified.",
+    "External backend hosting not specified; production cutover requires approval.",
+    "Remaining business modules not yet implemented."
   ],
   "evidence_paths": [
     "active-code-manifest.json",
@@ -148,6 +233,14 @@
     "audit/database-schema-baseline.json",
     "audit/performance-baseline.json",
     "audit/source-graph.mjs",
-    ".github/workflows/pinned-source-audit.yml"
+    ".github/workflows/pinned-source-audit.yml",
+    "Cargo.toml",
+    "Cargo.lock",
+    "apps/api/src/lib.rs",
+    "apps/web/src/main.rs",
+    "crates/contracts/src/lib.rs",
+    "crates/contracts/src/navigation.rs",
+    ".github/workflows/rust-foundation.yml",
+    ".github/workflows/source-route-parity.yml"
   ]
 }
