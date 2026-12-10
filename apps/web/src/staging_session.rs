@@ -1,73 +1,158 @@
 //! Same-origin loopback staging client. No browser persistence of tokens.
 use gloo_net::http::Request;
 use leptos::{prelude::*, task::spawn_local};
-use serde_json::{Value,json};
+use serde_json::{Value, json};
 
-fn local_origin()->bool{
-    web_sys::window().and_then(|w|w.location().hostname().ok()).is_some_and(|h|h=="127.0.0.1"||h=="localhost")
+fn local_origin() -> bool {
+    web_sys::window()
+        .and_then(|w| w.location().hostname().ok())
+        .is_some_and(|h| h == "127.0.0.1" || h == "localhost")
 }
-fn text(v:&Value)->String{
-    match v{Value::String(s)=>s.clone(),Value::Number(n)=>n.to_string(),_=>"—".into()}
+fn text(v: &Value) -> String {
+    match v {
+        Value::String(s) => s.clone(),
+        Value::Number(n) => n.to_string(),
+        _ => "—".into(),
+    }
 }
-fn error(status:u16)->&'static str{
-    match status{400=>"Permintaan tidak valid.",401=>"Sesi atau kredensial tidak valid.",403=>"Akses ditolak.",429=>"Batas percobaan tercapai.",_=>"Layanan staging tidak tersedia."}
+fn error(status: u16) -> &'static str {
+    match status {
+        400 => "Permintaan tidak valid.",
+        401 => "Sesi atau kredensial tidak valid.",
+        403 => "Akses ditolak.",
+        429 => "Batas percobaan tercapai.",
+        _ => "Layanan staging tidak tersedia.",
+    }
 }
-async fn response(r:Result<gloo_net::http::Response,gloo_net::Error>)->Result<Value,&'static str>{
-    let r=r.map_err(|_|"Layanan staging tidak tersedia.")?;
-    if !r.ok(){return Err(error(r.status()));}
-    r.json::<Value>().await.map_err(|_|"Respons staging tidak valid.")
+async fn response(
+    r: Result<gloo_net::http::Response, gloo_net::Error>,
+) -> Result<Value, &'static str> {
+    let r = r.map_err(|_| "Layanan staging tidak tersedia.")?;
+    if !r.ok() {
+        return Err(error(r.status()));
+    }
+    r.json::<Value>()
+        .await
+        .map_err(|_| "Respons staging tidak valid.")
 }
-async fn read(path:&str,token:&str)->Result<Value,&'static str>{
-    response(Request::get(path).header("Authorization",&format!("Bearer {token}")).header("Cache-Control","no-store").send().await).await
+async fn read(path: &str, token: &str) -> Result<Value, &'static str> {
+    response(
+        Request::get(path)
+            .header("Authorization", &format!("Bearer {token}"))
+            .header("Cache-Control", "no-store")
+            .send()
+            .await,
+    )
+    .await
 }
 
 #[component]
-pub fn StagingSession()->impl IntoView{
-    let allowed=RwSignal::new(false);
-    let busy=RwSignal::new(false);
-    let message=RwSignal::new(String::new());
-    let username=RwSignal::new(String::new());
-    let password=RwSignal::new(String::new());
-    let token=RwSignal::new(String::new());
-    let session=RwSignal::new(Value::Null);
-    let year=RwSignal::new("2026".to_owned());
-    let data=RwSignal::new(Value::Null);
-    let counts=RwSignal::new(Value::Null);
-    let reports=RwSignal::new(Value::Null);
-    let clear=move||{token.set(String::new());session.set(Value::Null);data.set(Value::Null);counts.set(Value::Null);reports.set(Value::Null);password.set(String::new());};
-    let load=move|next:bool|{
-        if busy.get_untracked(){return;}
-        let s=session.get_untracked();
-        let Some(room)=s["primary_room_id"].as_u64()else{message.set("Unit utama belum tersedia.".into());return;};
-        if s["must_change_password"]==true {message.set("Penggantian kata sandi wajib dilakukan di aplikasi sumber.".into());return;}
-        let Some(y)=year.get_untracked().parse::<i32>().ok().filter(|y|(2000..=2100).contains(y))else{message.set("Tahun tidak valid.".into());return;};
-        let bearer=token.get_untracked();
-        if bearer.is_empty(){return;}
-        let cursor=if next{data.get_untracked()["next_cursor"].as_str().filter(|s|s.len()==36&&s.bytes().all(|b|b.is_ascii_hexdigit()||b==b'-')).map(str::to_owned)}else{None};
-        if next&&cursor.is_none(){return;}
+pub fn StagingSession() -> impl IntoView {
+    let allowed = RwSignal::new(false);
+    let busy = RwSignal::new(false);
+    let message = RwSignal::new(String::new());
+    let username = RwSignal::new(String::new());
+    let password = RwSignal::new(String::new());
+    let token = RwSignal::new(String::new());
+    let session = RwSignal::new(Value::Null);
+    let year = RwSignal::new("2026".to_owned());
+    let data = RwSignal::new(Value::Null);
+    let counts = RwSignal::new(Value::Null);
+    let reports = RwSignal::new(Value::Null);
+    let clear = move || {
+        token.set(String::new());
+        session.set(Value::Null);
+        data.set(Value::Null);
+        counts.set(Value::Null);
+        reports.set(Value::Null);
+        password.set(String::new());
+    };
+    let load = move |next: bool| {
+        if busy.get_untracked() {
+            return;
+        }
+        let s = session.get_untracked();
+        let Some(room) = s["primary_room_id"].as_u64() else {
+            message.set("Unit utama belum tersedia.".into());
+            return;
+        };
+        if s["must_change_password"] == true {
+            message.set("Penggantian kata sandi wajib dilakukan di aplikasi sumber.".into());
+            return;
+        }
+        let Some(y) = year
+            .get_untracked()
+            .parse::<i32>()
+            .ok()
+            .filter(|y| (2000..=2100).contains(y))
+        else {
+            message.set("Tahun tidak valid.".into());
+            return;
+        };
+        let bearer = token.get_untracked();
+        if bearer.is_empty() {
+            return;
+        }
+        let cursor = if next {
+            data.get_untracked()["next_cursor"]
+                .as_str()
+                .filter(|s| s.len() == 36 && s.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-'))
+                .map(str::to_owned)
+        } else {
+            None
+        };
+        if next && cursor.is_none() {
+            return;
+        }
         busy.set(true);
         message.set("Memuat data staging…".into());
-        data.set(Value::Null);counts.set(Value::Null);reports.set(Value::Null);
-        spawn_local(async move{
-            let scope=format!("room_id={room}&year={y}");
-            let path=format!("/api/v1/staging/quality/profiles?{scope}&limit=20{}",cursor.map(|c|format!("&after={c}")).unwrap_or_default());
-            let result=async{
-                let profiles=read(&path,&bearer).await?;
-                let c=read(&format!("/api/v1/staging/quality/month-counts?{scope}"),&bearer).await?;
-                let r=read(&format!("/api/v1/staging/quality/reporting-status?{scope}"),&bearer).await?;
-                if [&profiles,&c,&r].iter().any(|v|v["room_id"].as_u64()!=Some(room)||v["year"].as_i64()!=Some(i64::from(y))||!v["items"].is_array()){
+        data.set(Value::Null);
+        counts.set(Value::Null);
+        reports.set(Value::Null);
+        spawn_local(async move {
+            let scope = format!("room_id={room}&year={y}");
+            let path = format!(
+                "/api/v1/staging/quality/profiles?{scope}&limit=20{}",
+                cursor.map(|c| format!("&after={c}")).unwrap_or_default()
+            );
+            let result = async {
+                let profiles = read(&path, &bearer).await?;
+                let c = read(
+                    &format!("/api/v1/staging/quality/month-counts?{scope}"),
+                    &bearer,
+                )
+                .await?;
+                let r = read(
+                    &format!("/api/v1/staging/quality/reporting-status?{scope}"),
+                    &bearer,
+                )
+                .await?;
+                if [&profiles, &c, &r].iter().any(|v| {
+                    v["room_id"].as_u64() != Some(room)
+                        || v["year"].as_i64() != Some(i64::from(y))
+                        || !v["items"].is_array()
+                }) {
                     return Err("Cakupan respons tidak sesuai.");
                 }
-                Ok((profiles,c,r))
-            }.await;
-            match result{
-                Ok((p,c,r))=>{data.set(p);counts.set(c);reports.set(r);message.set("Data staging dimuat.".into());}
-                Err(e)=>{clear();message.set(e.into());}
+                Ok((profiles, c, r))
+            }
+            .await;
+            match result {
+                Ok((p, c, r)) => {
+                    data.set(p);
+                    counts.set(c);
+                    reports.set(r);
+                    message.set("Data staging dimuat.".into());
+                }
+                Err(e) => {
+                    clear();
+                    message.set(e.into());
+                }
             }
             busy.set(false);
         });
     };
-    view!{
+    view! {
         <section id="staging-session" class="panel portal workspace-form">
             <h2>"Sesi dan data mutu — staging terisolasi"</h2>
             <p class="hint">"Hanya untuk server loopback dan akun uji. Jangan gunakan akun atau data produksi. Sesi tidak disimpan dalam browser."</p>

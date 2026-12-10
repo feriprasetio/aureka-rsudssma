@@ -782,6 +782,8 @@
       "total": 3308,
       "result": "pass"
     },
-    "scope": "Governed synthetic inputs, OPPE final scoring only, not operational authorization or clinical privileges."
+    "scope": "Governed synthetic inputs, OPPE final scoring only, not operational authorization or clinical privileges.",
+    "merge_commit": "f94e04c89629a6653dba44c869983db04b381451",
+    "workspace_ci": 48475547265
   }
 }

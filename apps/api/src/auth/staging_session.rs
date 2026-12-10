@@ -32,18 +32,28 @@ struct Login {
 
 fn credentials_valid(username: &str, password: &str) -> bool {
     (3..=30).contains(&username.len())
-        && username.as_bytes().first().is_some_and(u8::is_ascii_alphanumeric)
-        && username.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"._-".contains(&b))
+        && username
+            .as_bytes()
+            .first()
+            .is_some_and(u8::is_ascii_alphanumeric)
+        && username
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"._-".contains(&b))
         && !password.is_empty()
         && password.encode_utf16().count() <= 128
 }
 
 fn same_origin(headers: &HeaderMap) -> bool {
-    headers.get("sec-fetch-site").is_none_or(|v| v == "same-origin" || v == "none")
+    headers
+        .get("sec-fetch-site")
+        .is_none_or(|v| v == "same-origin" || v == "none")
 }
 
 async fn capabilities() -> impl IntoResponse {
-    ([(header::CACHE_CONTROL, "no-store")], Json(json!({"staging_session":true,"quality_reads":true})))
+    (
+        [(header::CACHE_CONTROL, "no-store")],
+        Json(json!({"staging_session":true,"quality_reads":true})),
+    )
 }
 
 async fn login(
@@ -59,7 +69,10 @@ async fn login(
     if !credentials_valid(&credentials.username, &credentials.password) {
         return Err(AuthError::InvalidRequest);
     }
-    let url = auth.origin.join("/functions/v1/aureka-username-auth").map_err(|_| AuthError::Unavailable)?;
+    let url = auth
+        .origin
+        .join("/functions/v1/aureka-username-auth")
+        .map_err(|_| AuthError::Unavailable)?;
     let mut response = auth.client.post(url)
         .header("apikey", auth.key.clone())
         .header(header::CACHE_CONTROL, "no-store")
@@ -79,49 +92,88 @@ async fn login(
         }
         bytes.extend_from_slice(&chunk);
     }
-    let upstream: UpstreamLogin = serde_json::from_slice(&bytes).map_err(|_| AuthError::Unavailable)?;
+    let upstream: UpstreamLogin =
+        serde_json::from_slice(&bytes).map_err(|_| AuthError::Unavailable)?;
     let mut token_headers = HeaderMap::new();
-    let mut value = HeaderValue::from_str(&format!("Bearer {}",upstream.access_token)).map_err(|_|AuthError::Unavailable)?;
+    let mut value = HeaderValue::from_str(&format!("Bearer {}", upstream.access_token))
+        .map_err(|_| AuthError::Unavailable)?;
     value.set_sensitive(true);
-    token_headers.insert(header::AUTHORIZATION,value);
-    let token=bearer(&token_headers).map_err(|_|AuthError::Unavailable)?;
-    let session=auth.session(token).await?;
-    Ok(([(header::CACHE_CONTROL,"no-store")],Json(Login{access_token:upstream.access_token,session})))
+    token_headers.insert(header::AUTHORIZATION, value);
+    let token = bearer(&token_headers).map_err(|_| AuthError::Unavailable)?;
+    let session = auth.session(token).await?;
+    Ok((
+        [(header::CACHE_CONTROL, "no-store")],
+        Json(Login {
+            access_token: upstream.access_token,
+            session,
+        }),
+    ))
 }
 
-async fn logout(State(auth):State<AuthClient>,headers:HeaderMap)->Result<impl IntoResponse,AuthError>{
-    if !same_origin(&headers){return Err(AuthError::Forbidden);}
-    let token=bearer(&headers)?;
-    let mut value=HeaderValue::from_str(&format!("Bearer {token}")).map_err(|_|AuthError::Unauthenticated)?;
+async fn logout(
+    State(auth): State<AuthClient>,
+    headers: HeaderMap,
+) -> Result<impl IntoResponse, AuthError> {
+    if !same_origin(&headers) {
+        return Err(AuthError::Forbidden);
+    }
+    let token = bearer(&headers)?;
+    let mut value = HeaderValue::from_str(&format!("Bearer {token}"))
+        .map_err(|_| AuthError::Unauthenticated)?;
     value.set_sensitive(true);
-    let url=auth.origin.join("/auth/v1/logout?scope=local").map_err(|_|AuthError::Unavailable)?;
-    let response=auth.client.post(url).header("apikey",auth.key.clone()).header(header::AUTHORIZATION,value).header(header::CACHE_CONTROL,"no-store").send().await.map_err(|_|AuthError::Unavailable)?;
-    if !response.status().is_success(){return Err(AuthError::Unavailable);}
-    Ok(([(header::CACHE_CONTROL,"no-store")],Json(json!({"signed_out":true}))))
+    let url = auth
+        .origin
+        .join("/auth/v1/logout?scope=local")
+        .map_err(|_| AuthError::Unavailable)?;
+    let response = auth
+        .client
+        .post(url)
+        .header("apikey", auth.key.clone())
+        .header(header::AUTHORIZATION, value)
+        .header(header::CACHE_CONTROL, "no-store")
+        .send()
+        .await
+        .map_err(|_| AuthError::Unavailable)?;
+    if !response.status().is_success() {
+        return Err(AuthError::Unavailable);
+    }
+    Ok((
+        [(header::CACHE_CONTROL, "no-store")],
+        Json(json!({"signed_out":true})),
+    ))
 }
 
-pub fn routes(auth:AuthClient)->Router{
+pub fn routes(auth: AuthClient) -> Router {
     Router::new()
-        .route("/api/v1/staging/capabilities",get(capabilities))
-        .route("/api/v1/staging/login",post(login))
-        .route("/api/v1/staging/logout",post(logout))
+        .route("/api/v1/staging/capabilities", get(capabilities))
+        .route("/api/v1/staging/login", post(login))
+        .route("/api/v1/staging/logout", post(logout))
         .layer(DefaultBodyLimit::max(4096))
         .with_state(auth)
 }
 
 #[cfg(test)]
-mod tests{
+mod tests {
     use super::*;
-    use axum::{body::{Body,to_bytes},http::Request};
-    use std::sync::{Arc,atomic::{AtomicUsize,Ordering}};
-    use tower::ServiceExt;
+    use axum::{
+        body::{Body, to_bytes},
+        http::Request,
+    };
     use serde_json::Value;
+    use std::sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    };
+    use tower::ServiceExt;
 
-    const ID:&str="00000000-0000-4000-8000-000000000001";
-    const TOKEN:&str="synthetic.header.signature";
-    async fn mock(status:StatusCode,rotation:bool)->(Router,Arc<AtomicUsize>,tokio::task::JoinHandle<()>){
-        let calls=Arc::new(AtomicUsize::new(0));
-        let count=calls.clone();
+    const ID: &str = "00000000-0000-4000-8000-000000000001";
+    const TOKEN: &str = "synthetic.header.signature";
+    async fn mock(
+        status: StatusCode,
+        rotation: bool,
+    ) -> (Router, Arc<AtomicUsize>, tokio::task::JoinHandle<()>) {
+        let calls = Arc::new(AtomicUsize::new(0));
+        let count = calls.clone();
         let upstream=Router::new()
             .route("/functions/v1/aureka-username-auth",post(move|headers:HeaderMap,Json(body):Json<Value>|{
                 let count=count.clone();
@@ -140,47 +192,107 @@ mod tests{
                 assert_eq!(headers["authorization"],"Bearer synthetic.header.signature");
                 StatusCode::NO_CONTENT
             }));
-        let listener=tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let addr=listener.local_addr().unwrap();
-        let task=tokio::spawn(async move{axum::serve(listener,upstream).await.unwrap()});
-        (routes(AuthClient::build(&format!("http://{addr}"),"sb_publishable_synthetic",true).unwrap()),calls,task)
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let task = tokio::spawn(async move { axum::serve(listener, upstream).await.unwrap() });
+        (
+            routes(
+                AuthClient::build(&format!("http://{addr}"), "sb_publishable_synthetic", true)
+                    .unwrap(),
+            ),
+            calls,
+            task,
+        )
     }
-    async fn send(app:Router,body:Value,cross:bool)->(StatusCode,Value){
-        let r=app.oneshot(Request::builder().method("POST").uri("/api/v1/staging/login")
-            .header("content-type","application/json").header("sec-fetch-site",if cross{"cross-site"}else{"same-origin"})
-            .body(Body::from(body.to_string())).unwrap()).await.unwrap();
-        assert_eq!(r.headers()["cache-control"],"no-store");
-        let status=r.status();
-        (status,serde_json::from_slice(&to_bytes(r.into_body(),65536).await.unwrap()).unwrap())
+    async fn send(app: Router, body: Value, cross: bool) -> (StatusCode, Value) {
+        let r = app
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/staging/login")
+                    .header("content-type", "application/json")
+                    .header(
+                        "sec-fetch-site",
+                        if cross { "cross-site" } else { "same-origin" },
+                    )
+                    .body(Body::from(body.to_string()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(r.headers()["cache-control"], "no-store");
+        let status = r.status();
+        (
+            status,
+            serde_json::from_slice(&to_bytes(r.into_body(), 65536).await.unwrap()).unwrap(),
+        )
     }
     #[tokio::test]
-    async fn login_projects_verified_session_without_refresh_token(){
-        let (app,calls,task)=mock(StatusCode::OK,true).await;
-        let (status,body)=send(app.clone(),json!({"username":" UNIT.TEST ","password":"synthetic"}),false).await;
-        assert_eq!(status,StatusCode::OK);
-        assert_eq!(body["access_token"],TOKEN);
+    async fn login_projects_verified_session_without_refresh_token() {
+        let (app, calls, task) = mock(StatusCode::OK, true).await;
+        let (status, body) = send(
+            app.clone(),
+            json!({"username":" UNIT.TEST ","password":"synthetic"}),
+            false,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body["access_token"], TOKEN);
         assert!(body.get("refresh_token").is_none());
-        assert_eq!(body["session"]["primary_room_id"],30);
-        assert_eq!(body["session"]["must_change_password"],true);
-        assert_eq!(calls.load(Ordering::SeqCst),1);
-        let r=app.oneshot(Request::builder().method("POST").uri("/api/v1/staging/logout").header("authorization",format!("Bearer {TOKEN}")).body(Body::empty()).unwrap()).await.unwrap();
-        assert_eq!(r.status(),StatusCode::OK);
+        assert_eq!(body["session"]["primary_room_id"], 30);
+        assert_eq!(body["session"]["must_change_password"], true);
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+        let r = app
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/staging/logout")
+                    .header("authorization", format!("Bearer {TOKEN}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(r.status(), StatusCode::OK);
         task.abort();
     }
     #[tokio::test]
-    async fn invalid_and_cross_site_requests_never_reach_upstream(){
-        let (app,calls,task)=mock(StatusCode::OK,false).await;
-        assert_eq!(send(app.clone(),json!({"username":"bad name","password":"synthetic"}),false).await.0,StatusCode::BAD_REQUEST);
-        assert_eq!(send(app,json!({"username":"unit.test","password":"synthetic"}),true).await.0,StatusCode::FORBIDDEN);
-        assert_eq!(calls.load(Ordering::SeqCst),0);
+    async fn invalid_and_cross_site_requests_never_reach_upstream() {
+        let (app, calls, task) = mock(StatusCode::OK, false).await;
+        assert_eq!(
+            send(
+                app.clone(),
+                json!({"username":"bad name","password":"synthetic"}),
+                false
+            )
+            .await
+            .0,
+            StatusCode::BAD_REQUEST
+        );
+        assert_eq!(
+            send(
+                app,
+                json!({"username":"unit.test","password":"synthetic"}),
+                true
+            )
+            .await
+            .0,
+            StatusCode::FORBIDDEN
+        );
+        assert_eq!(calls.load(Ordering::SeqCst), 0);
         task.abort();
     }
     #[tokio::test]
-    async fn preserves_rate_limit_and_hides_upstream_error(){
-        let (app,_,task)=mock(StatusCode::TOO_MANY_REQUESTS,false).await;
-        let (status,body)=send(app,json!({"username":"unit.test","password":"synthetic"}),false).await;
-        assert_eq!(status,StatusCode::TOO_MANY_REQUESTS);
-        assert_eq!(body,json!({"error":"rate_limited"}));
+    async fn preserves_rate_limit_and_hides_upstream_error() {
+        let (app, _, task) = mock(StatusCode::TOO_MANY_REQUESTS, false).await;
+        let (status, body) = send(
+            app,
+            json!({"username":"unit.test","password":"synthetic"}),
+            false,
+        )
+        .await;
+        assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
+        assert_eq!(body, json!({"error":"rate_limited"}));
         task.abort();
     }
 }
