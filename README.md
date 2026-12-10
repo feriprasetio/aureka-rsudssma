@@ -51,7 +51,7 @@ Use only a dedicated synthetic PostgreSQL database for integration tests. Do not
 
 ## Remaining gates
 
-See [migration-state.json](migration-state.json), [functional-parity-matrix.json](functional-parity-matrix.json), and draft PRs [#1](https://github.com/feriprasetio/aureka-rsudssma/pull/1), [#2](https://github.com/feriprasetio/aureka-rsudssma/pull/2), [#3](https://github.com/feriprasetio/aureka-rsudssma/pull/3), [#4](https://github.com/feriprasetio/aureka-rsudssma/pull/4). Publishing a development snapshot does not close or waive migration phase gates. Production cutover requires explicit approval after the full migration and tests.
+See [migration-state.json](migration-state.json), [functional-parity-matrix.json](functional-parity-matrix.json), and historical phase PRs [#1](https://github.com/feriprasetio/aureka-rsudssma/pull/1), [#2](https://github.com/feriprasetio/aureka-rsudssma/pull/2), [#3](https://github.com/feriprasetio/aureka-rsudssma/pull/3), [#4](https://github.com/feriprasetio/aureka-rsudssma/pull/4). Publishing a development snapshot does not close or waive migration phase gates. Production cutover requires explicit approval after the full migration and tests.
 
 Public projection differential CI: [526 synthetic cases](https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48468888139). No production publication route.
 
@@ -76,3 +76,7 @@ Governance/workforce [3,308 source differential cases passed](https://github.com
 Governance/workforce merged after [full CI and browser forms](https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48475547265). Staging session UI batch pending verification: [scope](docs/STAGING_SESSION_UI.md).
 
 Staging session adapter: [mock CI passed](https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48476288511); full browser and workspace gate pending.
+
+## Production-only consolidation (2026-12-10)
+
+PR #24 was merged to main after 21 CI workflows passed. The previously omitted native XLSX inspection and pure NARA artifact/routing components were recovered in PR #25; the corrected predecessor passed [native workbook/NARA parity](https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48499570356) (480 table cases, 270 visual cases, 324 workbook routing cases, and synthetic XLSX inspection). This is not a production import or AI runtime. See [consolidation scope](docs/NATIVE_WORKBOOK_NARA_CONSOLIDATION.md), [release preparation](docs/NATIVE_WORKBOOK_NARA_RELEASE.md), and [production-only environment decision](docs/PRODUCTION_ONLY_CONSOLIDATION.md). Historical PRs #1–4 and #23 are reconciled as merge ancestry, retaining the newer verified implementation and audit checkpoints; phase acceptance remains separate. No automatic deployment.

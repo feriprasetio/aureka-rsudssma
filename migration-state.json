@@ -1377,7 +1377,7 @@
     "ci_passed": 21
   },
   "main_rust_consolidation": {
-    "status": "four_missing_rust_paths_recovered_fmt_passed_clippy_corrected_pending",
+    "status": "all_known_rust_paths_present_legacy_history_reconciled_final_ci_pending",
     "main_sha": "a75abd82439072e55c2b2d7afb264a839f0c7227",
     "merged_pr": 24,
     "integration_tree_equal": true,
@@ -1430,13 +1430,56 @@
       {
         "name": "Source differential, XLSX inspection, native/WASM build",
         "result": "pending"
+      },
+      {
+        "name": "Native workbook/NARA parity, XLSX inspection, release builds",
+        "result": "pass",
+        "run_id": 48499570356,
+        "job_id": 148990219558
+      },
+      {
+        "name": "Final reconciliation tree CI including header packaging",
+        "result": "pending"
       }
     ],
     "release_allowed": false,
     "blockers": [
-      "Additional batch requires CI and review before merge; full conversion and production activation remain blocked."
+      "Final reconciled tree CI pending; protected runtime connection, complete clinical parity and production activation remain blocked."
     ],
-    "next": "Verify PR #25 on corrected head; merge only when CI passes.",
-    "implementation_commit_sha": "734682a5b4cacbbc814c17e8af9358497f6bc6e8"
+    "next": "Merge final PR only after complete final-head CI; verify all five historical PR heads are ancestors and no source paths missing. Keep operational release blocked.",
+    "implementation_commit_sha": "734682a5b4cacbbc814c17e8af9358497f6bc6e8",
+    "prior_native_verification": {
+      "commit_sha": "212c83ea832aad3234e6bfb0118ad85d32f94cc0",
+      "run_id": 48499570356,
+      "job_id": 148990219558,
+      "table_cases": 480,
+      "visual_cases": 270,
+      "workbook_cases": 324,
+      "total": 1074,
+      "synthetic_xlsx": "pass",
+      "native_wasm_build": "pass"
+    },
+    "candidate_rust_files": 57,
+    "legacy_prs": [
+      1,
+      2,
+      3,
+      4,
+      23
+    ],
+    "additional_merge_parents": [
+      "03acbd40e4e4833e542fdab121e7b8c469d578ae",
+      "58ccb298b483cadc35262195c79144b0b80eba32"
+    ],
+    "reconciliation_paths": [
+      "README.md",
+      ".github/workflows/rust-foundation.yml",
+      "apps/web/index.html",
+      "apps/web/_headers",
+      "docs/NATIVE_WORKBOOK_NARA_RELEASE.md",
+      "docs/NATIVE_WORKBOOK_NARA_CONSOLIDATION.md",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ]
   }
 }
