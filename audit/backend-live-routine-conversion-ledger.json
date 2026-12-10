@@ -3,8 +3,8 @@
   "scope": "Application schemas only; extension-owned routines excluded; live catalog distinct from pinned repository baseline. No application rows read.",
   "method": "Candidate links identified from this migration branch; not a verified parity assessment. Other existing Rust implementations may exist for unreconciled routines. Overloads are inventoried individually.",
   "total_routines": 359,
-  "identified_candidate_routine_links": 109,
-  "unreconciled_routine_entries": 250,
+  "identified_candidate_routine_links": 116,
+  "unreconciled_routine_entries": 243,
   "active_edge_functions": 11,
   "release_allowed": false,
   "routines": [
@@ -274,7 +274,8 @@
       "returns": "TABLE(term text, review_required boolean)",
       "volatility": "s",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/clinical_audit.rs"
     },
     {
       "schema": "aureka_quality",
@@ -340,7 +341,8 @@
       "returns": "text",
       "volatility": "i",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "crates/engine/src/clinical_diagnoses.rs"
     },
     {
       "schema": "aureka_quality",
@@ -424,7 +426,9 @@
       "returns": "TABLE(term text, review_required boolean)",
       "volatility": "s",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "crates/engine/src/clinical_diagnoses.rs",
+      "notes": "Pure dictionary expansion and scoped metadata lookup in clinical_audit.rs."
     },
     {
       "schema": "aureka_quality",
@@ -1079,7 +1083,9 @@
       "returns": "trigger",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "crates/engine/src/clinical_pathway_audit.rs",
+      "notes": "Pure scoring in engine, immutable snapshot and actor/timestamp handling in clinical_audit.rs; other writers must be reconciled."
     },
     {
       "schema": "aureka_quality",
@@ -1117,7 +1123,8 @@
       "returns": "TABLE(term text, review_required boolean)",
       "volatility": "i",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "crates/engine/src/clinical_diagnoses.rs"
     },
     {
       "schema": "aureka_quality",
@@ -1237,7 +1244,9 @@
       "returns": "trigger",
       "volatility": "v",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/clinical_audit.rs",
+      "notes": "Explicit updated_by and updated_at in clinical audit write candidate; other writers must be reconciled."
     },
     {
       "schema": "aureka_quality",
@@ -2965,7 +2974,8 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/clinical_audit.rs"
     },
     {
       "schema": "public",
