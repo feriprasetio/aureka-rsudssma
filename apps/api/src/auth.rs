@@ -159,7 +159,11 @@ impl AuthClient {
         } else {
             self.client.get(url)
         };
-        let request = if let Some(schema) = schema { request.header("Accept-Profile", schema) } else { request };
+        let request = if let Some(schema) = schema {
+            request.header("Accept-Profile", schema)
+        } else {
+            request
+        };
         let mut response = request
             .header("apikey", self.key.clone())
             .header(header::AUTHORIZATION, auth)

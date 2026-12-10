@@ -27,7 +27,7 @@
     }
   },
   "phase": "17-design-system",
-  "status": "development_foundation_partial_engines_auth_rest_preview_and_palettes_verified_not_production_ready",
+  "status": "development_batch_verified_not_production_ready",
   "verified": {
     "source_sha_matches_main": true,
     "target_main_initial_commit": true,
@@ -433,7 +433,7 @@
     "05-database-schema": "pending",
     "06-auth-rbac": "partial_session_adapter_and_navigation_policy_verified_mock_only_full_server_rbac_and_live_auth_pending",
     "07-rest-api": "partial_local_synthetic_computation_api_verified_business_endpoints_pending",
-    "08-data-access-optimization": "partial_snapshot_guard_unit_tests_passed_live_reader_pending",
+    "08-data-access-optimization": "partial_snapshot_guard_verified_live_reader_pending",
     "09-quality-engine": "partial_spm_monthly_aggregate_numeric_logbook_kernels_verified_full_quality_workflows_pending",
     "10-patient-clinical-engine": "partial_cp_realcost_patient_aggregate_kernels_verified_workflows_pending",
     "11-safety-risk-engine": "partial_incident_grading_and_governed_safety_survey_aggregation_verified_workflows_pending",
@@ -443,7 +443,7 @@
     "15-nara-gateway": "pending",
     "16-leptos-foundation": "partial_local_synthetic_preview_verified_browser_no_live_session_or_operational_workspaces",
     "17-design-system": "partial_six_source_approved_palettes_verified_full_component_visual_and_accessibility_parity_pending",
-    "18-public-landing": "partial_public_projection_verified_synthetic_portal_batch_unverified",
+    "18-public-landing": "partial_synthetic_public_portal_and_feed_projections_verified_live_source_and_certificate_pending",
     "19-frontend-workspaces": "pending",
     "20-frontend-optimization": "pending",
     "21-regression-parity": "pending",
@@ -514,7 +514,7 @@
     ".github/workflows/public-feed-parity.yml"
   ],
   "batch": {
-    "status": "engine_tests_passed_workspace_browser_pending",
+    "status": "merged_verified",
     "scope": [
       "synthetic public portal",
       "internal safety survey",
@@ -529,6 +529,9 @@
       "result": "pass",
       "scope": "Governed synthetic rating aggregation, lexical synthetic labels; not full JS coercion or locale order parity."
     },
-    "snapshot_guard": "unit_tests_passed"
+    "snapshot_guard": "unit_tests_passed",
+    "merge_commit": "439188498791b59fcd5318461907a346b1d48a29",
+    "workspace_ci": 48470366278,
+    "browser": "pass"
   }
 }
