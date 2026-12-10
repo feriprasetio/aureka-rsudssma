@@ -23,6 +23,7 @@ jobs:
           git -C "$source" fetch --depth=1 origin d25b6a335add22456e0f4bfc931d59f083d61952
           git -C "$source" checkout --detach FETCH_HEAD
           python3 audit/verify-effective-source.py "$source"
+          python3 audit/verify-no-deploy-bindings.py
   reference-gates:
     runs-on: ubuntu-24.04
     timeout-minutes: 25

@@ -1,5 +1,4 @@
 name = "aureka-rsudssma-api-dev"
-account_id = "321e60751eb12c993adbe08ea5b563db"
 main = "build/worker/shim.mjs"
 compatibility_date = "2026-12-10"
 workers_dev = false
@@ -12,9 +11,6 @@ command = "worker-build --release"
 binding = "HYPERDRIVE"
 id = "00000000000000000000000000000000"
 
-[[r2_buckets]]
-binding = "STORAGE"
-bucket_name = "aureka-rsudssma-storage"
-
+# R2 intentionally absent: no approved isolated staging storage binding.
 # JWT_SECRET and AI_API_KEY must be set with Wrangler secrets, never [vars].
 # No deploy is authorized by this configuration; replace placeholder on staging only.

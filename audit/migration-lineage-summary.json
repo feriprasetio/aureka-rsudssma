@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+  "observed_date": "2026-12-10",
+  "status": "aggregate_observed_per_path_checkpoint_incomplete",
+  "method": "Read-only server-side Git blob SHA-1 comparison against ledger statements reconstructed in four variants: newline joined, newline joined plus terminal newline, semicolon-newline joined plus terminal semicolon, same plus terminal newline. No production SQL exported.",
+  "production_ledger_count_observed": 336,
+  "candidate_count": 332,
+  "observed_count": 332,
+  "version_membership_matches": 198,
+  "counts": {
+    "VERSION_PRESENT_CONTENT_UNPROVEN": 48,
+    "EXACT_CONTENT_SAME_VERSION": 150,
+    "NO_MATCHING_VERSION_NAME_OR_CONTENT": 29,
+    "NAME_ALIAS_CONTENT_UNPROVEN": 15,
+    "EXACT_CONTENT_DIFFERENT_VERSION": 89,
+    "AMBIGUOUS_CONTENT": 1
+  },
+  "limitations": [
+    "All candidate paths queried and response shape validated in one execution; per-path evidence was not persisted because tool-call limit interrupted checkpoint.",
+    "Unique byte matches prove lineage, not effective DDL, order, authorization or replay eligibility.",
+    "Do not infer retirement or absence of application from unmatched content."
+  ],
+  "release_allowed": false
+}

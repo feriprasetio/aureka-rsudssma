@@ -816,5 +816,56 @@
       "migration-state.json",
       "functional-parity-matrix.json"
     ]
+  },
+  "migration_lineage_p00": {
+    "phase": "P00",
+    "batch": "P00-migration-lineage-03",
+    "status": "aggregate_lineage_observed_default_binding_safety_ci_pending",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "reviewed_target_sha": "2a6e783a4d5fe8b151cdb89960479541f44562dd",
+    "changed_files": [
+      "audit/migration-lineage-summary.json",
+      "audit/verify-no-deploy-bindings.py",
+      ".github/workflows/effective-source-audit.yml",
+      "crates/aureka-worker/wrangler.toml",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "prior_ci": {
+      "head_sha": "2a6e783a4d5fe8b151cdb89960479541f44562dd",
+      "pr_workflows_passed": 20,
+      "effective_source_run": 48486443803,
+      "worker_run": 48486443785
+    },
+    "tests": [
+      {
+        "name": "read-only migration content lineage",
+        "result": "aggregate_observed_per_path_checkpoint_incomplete",
+        "counts": {
+          "VERSION_PRESENT_CONTENT_UNPROVEN": 48,
+          "EXACT_CONTENT_SAME_VERSION": 150,
+          "NO_MATCHING_VERSION_NAME_OR_CONTENT": 29,
+          "NAME_ALIAS_CONTENT_UNPROVEN": 15,
+          "EXACT_CONTENT_DIFFERENT_VERSION": 89,
+          "AMBIGUOUS_CONTENT": 1
+        },
+        "observed_count": 332,
+        "scope": "No SQL application; byte-equivalence only"
+      },
+      {
+        "name": "CI no-deploy binding guard and aggregate consistency",
+        "result": "pending"
+      }
+    ],
+    "blockers": [
+      "Per-path query results not persisted due tool-call limit; aggregate does not establish individual migration mappings.",
+      "Effective DDL and role/runtime reachability unresolved.",
+      "Production Public INM body matches earlier migration, not candidate.",
+      "65 paths not fully classified; no approved exclusions.",
+      "Live staging and full parity remain gated."
+    ],
+    "next": "Persist individual migration lineage results, reconcile effective object definitions, and verify classification/runtime evidence. No deployment or gate promotion.",
+    "release_allowed": false
   }
 }
