@@ -164,59 +164,218 @@ pub fn SpoWorkspace() -> impl IntoView {
         <h3>"Referensi versi lintas modul"</h3><p>"Relasi menunjuk revisi tertentu, bukan otomatis revisi terbaru."</p><div class="table-scroll"><table class="portal-table"><thead><tr><th>"Target contoh"</th><th>"Revisi saat ditautkan"</th><th>"Status relasi contoh"</th></tr></thead><tbody><tr><td>"Indikator mutu"</td><td>"1"</td><td>"Aktif · isi berubah, periksa ulang"</td></tr><tr><td>"Audit Clinical Pathway"</td><td>"1"</td><td>"Ditarik"</td></tr><tr><td>"RTL"</td><td>"1"</td><td>"Kelola melalui relasi RTL"</td></tr></tbody></table></div><p>"Tidak ada tautan, perubahan status, pengesahan atau distribusi dokumen ke server."</p>
     </section>}
 }
-const CATEGORY_CATALOG:[(&str,&str,&str,&str);19]=[
-    ("inm","INM","Indikator Nasional Mutu","inm"),
-    ("imp-rs-perbaikan-sistem","IMP-RS","Perbaikan Sistem","hospital"),
-    ("imp-rs-klinis-prioritas","IMP-RS","Pelayanan Klinis Prioritas","hospital"),
-    ("imp-rs-skp","IMP-RS","Sasaran Keselamatan Pasien","hospital"),
-    ("imp-rs-manajemen-risiko","IMP-RS","Manajemen Risiko","hospital"),
-    ("imp-rs-penelitian-pendidikan","IMP-RS","Penelitian Klinis dan Pendidikan Kedokteran","hospital"),
-    ("imp-rs-renstra","IMP-RS","Rencana Strategis Rumah Sakit","hospital"),
-    ("imp-unit-lokal","IMP-Unit","Lokal Unit Pelayanan","unit"),
-    ("imp-unit-oppe","IMP-Unit","Audit OPPE","oppe"),
-    ("imp-unit-program-nasional","IMP-Unit","Program Nasional","program"),
-    ("audit-sc","IMP-Unit","Audit Medis Sectio Caesarea Elektif","audit"),
-    ("audit-asfiksia","IMP-Unit","Audit Medis Asfiksia Neonatorum","audit"),
-    ("audit-tb","IMP-Unit","Audit Medis Tuberkulosis","audit"),
-    ("audit-sirosis","IMP-Unit","Audit Medis Sirosis","audit"),
-    ("audit-pgta","IMP-Unit","Audit Medis Penyakit Ginjal Tahap Akhir","audit"),
-    ("audit-stemi","IMP-Unit","Audit Medis STEMI","audit"),
-    ("audit-stroke","IMP-Unit","Audit Medis Stroke","audit"),
-    ("audit-dm","IMP-Unit","Audit Medis Diabetes Mellitus","audit"),
-    ("audit-mammae","IMP-Unit","Audit Medis Carcinoma Mammae","audit"),
+const CATEGORY_CATALOG: [(&str, &str, &str, &str); 19] = [
+    ("inm", "INM", "Indikator Nasional Mutu", "inm"),
+    (
+        "imp-rs-perbaikan-sistem",
+        "IMP-RS",
+        "Perbaikan Sistem",
+        "hospital",
+    ),
+    (
+        "imp-rs-klinis-prioritas",
+        "IMP-RS",
+        "Pelayanan Klinis Prioritas",
+        "hospital",
+    ),
+    (
+        "imp-rs-skp",
+        "IMP-RS",
+        "Sasaran Keselamatan Pasien",
+        "hospital",
+    ),
+    (
+        "imp-rs-manajemen-risiko",
+        "IMP-RS",
+        "Manajemen Risiko",
+        "hospital",
+    ),
+    (
+        "imp-rs-penelitian-pendidikan",
+        "IMP-RS",
+        "Penelitian Klinis dan Pendidikan Kedokteran",
+        "hospital",
+    ),
+    (
+        "imp-rs-renstra",
+        "IMP-RS",
+        "Rencana Strategis Rumah Sakit",
+        "hospital",
+    ),
+    ("imp-unit-lokal", "IMP-Unit", "Lokal Unit Pelayanan", "unit"),
+    ("imp-unit-oppe", "IMP-Unit", "Audit OPPE", "oppe"),
+    (
+        "imp-unit-program-nasional",
+        "IMP-Unit",
+        "Program Nasional",
+        "program",
+    ),
+    (
+        "audit-sc",
+        "IMP-Unit",
+        "Audit Medis Sectio Caesarea Elektif",
+        "audit",
+    ),
+    (
+        "audit-asfiksia",
+        "IMP-Unit",
+        "Audit Medis Asfiksia Neonatorum",
+        "audit",
+    ),
+    ("audit-tb", "IMP-Unit", "Audit Medis Tuberkulosis", "audit"),
+    ("audit-sirosis", "IMP-Unit", "Audit Medis Sirosis", "audit"),
+    (
+        "audit-pgta",
+        "IMP-Unit",
+        "Audit Medis Penyakit Ginjal Tahap Akhir",
+        "audit",
+    ),
+    ("audit-stemi", "IMP-Unit", "Audit Medis STEMI", "audit"),
+    ("audit-stroke", "IMP-Unit", "Audit Medis Stroke", "audit"),
+    (
+        "audit-dm",
+        "IMP-Unit",
+        "Audit Medis Diabetes Mellitus",
+        "audit",
+    ),
+    (
+        "audit-mammae",
+        "IMP-Unit",
+        "Audit Medis Carcinoma Mammae",
+        "audit",
+    ),
 ];
-#[derive(Clone,Copy)]
-struct CategoryExample{category:&'static str,unit:&'static str,code:&'static str,continuous:bool,target:Option<f64>,operator:&'static str,values:[Option<f64>;3]}
-const CATEGORY_EXAMPLES:[CategoryExample;7]=[
-    CategoryExample{category:"inm",unit:"Unit A",code:"SYN-01",continuous:false,target:Some(90.),operator:">=",values:[Some(92.),Some(89.),Some(95.)]},
-    CategoryExample{category:"inm",unit:"Unit B",code:"SYN-02",continuous:false,target:Some(80.),operator:">=",values:[Some(80.),None,Some(87.)]},
-    CategoryExample{category:"imp-rs-perbaikan-sistem",unit:"Unit A",code:"SYN-03",continuous:true,target:Some(30.),operator:"<=",values:[Some(27.),Some(34.),Some(29.)]},
-    CategoryExample{category:"imp-unit-lokal",unit:"Unit B",code:"SYN-04",continuous:false,target:Some(95.),operator:">=",values:[None,Some(91.),Some(97.)]},
-    CategoryExample{category:"audit-stroke",unit:"Unit A",code:"SYN-05",continuous:false,target:None,operator:">=",values:[Some(90.),Some(85.),None]},
-    CategoryExample{category:"audit-stroke",unit:"Unit B",code:"SYN-06",continuous:false,target:Some(80.),operator:">=",values:[Some(0.),Some(82.),Some(88.)]},
-    CategoryExample{category:"custom-belum-dipetakan",unit:"Unit A",code:"SYN-07",continuous:true,target:Some(20.),operator:"<=",values:[Some(15.),None,Some(22.)]},
+#[derive(Clone, Copy)]
+struct CategoryExample {
+    category: &'static str,
+    unit: &'static str,
+    code: &'static str,
+    continuous: bool,
+    target: Option<f64>,
+    operator: &'static str,
+    values: [Option<f64>; 3],
+}
+const CATEGORY_EXAMPLES: [CategoryExample; 7] = [
+    CategoryExample {
+        category: "inm",
+        unit: "Unit A",
+        code: "SYN-01",
+        continuous: false,
+        target: Some(90.),
+        operator: ">=",
+        values: [Some(92.), Some(89.), Some(95.)],
+    },
+    CategoryExample {
+        category: "inm",
+        unit: "Unit B",
+        code: "SYN-02",
+        continuous: false,
+        target: Some(80.),
+        operator: ">=",
+        values: [Some(80.), None, Some(87.)],
+    },
+    CategoryExample {
+        category: "imp-rs-perbaikan-sistem",
+        unit: "Unit A",
+        code: "SYN-03",
+        continuous: true,
+        target: Some(30.),
+        operator: "<=",
+        values: [Some(27.), Some(34.), Some(29.)],
+    },
+    CategoryExample {
+        category: "imp-unit-lokal",
+        unit: "Unit B",
+        code: "SYN-04",
+        continuous: false,
+        target: Some(95.),
+        operator: ">=",
+        values: [None, Some(91.), Some(97.)],
+    },
+    CategoryExample {
+        category: "audit-stroke",
+        unit: "Unit A",
+        code: "SYN-05",
+        continuous: false,
+        target: None,
+        operator: ">=",
+        values: [Some(90.), Some(85.), None],
+    },
+    CategoryExample {
+        category: "audit-stroke",
+        unit: "Unit B",
+        code: "SYN-06",
+        continuous: false,
+        target: Some(80.),
+        operator: ">=",
+        values: [Some(0.), Some(82.), Some(88.)],
+    },
+    CategoryExample {
+        category: "custom-belum-dipetakan",
+        unit: "Unit A",
+        code: "SYN-07",
+        continuous: true,
+        target: Some(20.),
+        operator: "<=",
+        values: [Some(15.), None, Some(22.)],
+    },
 ];
-fn example_value(r:CategoryExample,month:usize)->Option<f64>{r.values.get(month.checked_sub(1)?).copied().flatten()}
-fn example_status(r:CategoryExample,month:usize)->Option<bool>{
-    let profile=serde_json::json!({"target_value":r.target,"target_operator":r.operator,"schema_json":{"measurement_type":if r.continuous{"minutes"}else{"ratio"}}});
-    aureka_engine::indicator::compare_target(&profile,example_value(r,month),r.operator)
+fn example_value(r: CategoryExample, month: usize) -> Option<f64> {
+    r.values.get(month.checked_sub(1)?).copied().flatten()
+}
+fn example_status(r: CategoryExample, month: usize) -> Option<bool> {
+    let profile = serde_json::json!({"target_value":r.target,"target_operator":r.operator,"schema_json":{"measurement_type":if r.continuous{"minutes"}else{"ratio"}}});
+    aureka_engine::indicator::compare_target(&profile, example_value(r, month), r.operator)
 }
 #[derive(Default)]
-struct CategoryCount{configured:usize,assessed:usize,met:usize,without_data:usize,without_target:usize}
-fn category_count(rows:&[CategoryExample],month:usize)->CategoryCount{
-    let mut c=CategoryCount::default();
-    for &r in rows{c.configured+=1;if example_value(r,month).is_none(){c.without_data+=1;}else if let Some(met)=example_status(r,month){c.assessed+=1;if met{c.met+=1;}}else{c.without_target+=1;}}
+struct CategoryCount {
+    configured: usize,
+    assessed: usize,
+    met: usize,
+    without_data: usize,
+    without_target: usize,
+}
+fn category_count(rows: &[CategoryExample], month: usize) -> CategoryCount {
+    let mut c = CategoryCount::default();
+    for &r in rows {
+        c.configured += 1;
+        if example_value(r, month).is_none() {
+            c.without_data += 1;
+        } else if let Some(met) = example_status(r, month) {
+            c.assessed += 1;
+            if met {
+                c.met += 1;
+            }
+        } else {
+            c.without_target += 1;
+        }
+    }
     c
 }
 #[component]
-pub fn CategoryResults()->impl IntoView{
-    let program=RwSignal::new("all".to_owned());let category=RwSignal::new("all".to_owned());let room=RwSignal::new("all".to_owned());let month=RwSignal::new(1usize);let status=RwSignal::new("all".to_owned());
-    let categories=move||CATEGORY_CATALOG.into_iter().chain([("custom-belum-dipetakan","Lainnya","Kategori contoh belum dipetakan","unit")]).filter(|(_,p,_,_)|program.get()=="all"||program.get()==*p).collect::<Vec<_>>();
-    view!{<section class="portal workspace-form" id="category-results"><h2>"Capaian menurut kategori indikator"</h2><p class="hint">"Katalog klasifikasi 2026 memuat 19 kategori sumber. Seluruh nilai contoh di bawah ini fiktif. Jumlah indikator bukan jumlah pasien, dan satuan menit tidak dirata-ratakan dengan persen."</p>
+pub fn CategoryResults() -> impl IntoView {
+    let program = RwSignal::new("all".to_owned());
+    let category = RwSignal::new("all".to_owned());
+    let room = RwSignal::new("all".to_owned());
+    let month = RwSignal::new(1usize);
+    let status = RwSignal::new("all".to_owned());
+    let categories = move || {
+        CATEGORY_CATALOG
+            .into_iter()
+            .chain([(
+                "custom-belum-dipetakan",
+                "Lainnya",
+                "Kategori contoh belum dipetakan",
+                "unit",
+            )])
+            .filter(|(_, p, _, _)| program.get() == "all" || program.get() == *p)
+            .collect::<Vec<_>>()
+    };
+    view! {<section class="portal workspace-form" id="category-results"><h2>"Capaian menurut kategori indikator"</h2><p class="hint">"Katalog klasifikasi 2026 memuat 19 kategori sumber. Seluruh nilai contoh di bawah ini fiktif. Jumlah indikator bukan jumlah pasien, dan satuan menit tidak dirata-ratakan dengan persen."</p>
         <div class="portal-grid"><label>"Program"<select prop:value=move||program.get() on:change=move|ev|{program.set(event_target_value(&ev));category.set("all".into());}>{["all","INM","IMP-RS","IMP-Unit","Lainnya"].into_iter().map(|p|view!{<option value=p>{p}</option>}).collect_view()}</select></label>
         <label>"Kategori"<select prop:value=move||category.get() on:change=move|ev|category.set(event_target_value(&ev))><option value="all">"Semua kategori"</option>{move||categories().into_iter().map(|(id,_,name,_)|view!{<option value=id>{name}</option>}).collect_view()}</select></label>
         <label>"Unit contoh"<select prop:value=move||room.get() on:change=move|ev|room.set(event_target_value(&ev))>{["all","Unit A","Unit B"].into_iter().map(|u|view!{<option value=u>{u}</option>}).collect_view()}</select></label>
-        <label>"Bulan contoh 2026"<select prop:value=move||month.get().to_string() on:change=move|ev|{if let Ok(n)=event_target_value(&ev).parse::<usize>(){if (1..=12).contains(&n){month.set(n);}}}>{(1..=12).map(|n|view!{<option value=n.to_string()>{n}</option>}).collect_view()}</select></label>
+        <label>"Bulan contoh 2026"<select prop:value=move||month.get().to_string() on:change=move|ev|{if let Ok(n)=event_target_value(&ev).parse::<usize>()&&(1..=12).contains(&n){month.set(n);}}>{(1..=12).map(|n|view!{<option value=n.to_string()>{n}</option>}).collect_view()}</select></label>
         <label>"Status capaian"<select prop:value=move||status.get() on:change=move|ev|status.set(event_target_value(&ev))>{[("all","Semua"),("met","Memenuhi"),("miss","Belum memenuhi"),("missing","Belum ada data"),("unknown","Target belum ditetapkan")].into_iter().map(|(v,l)|view!{<option value=v>{l}</option>}).collect_view()}</select></label></div>
         {move||{let m=month.get();let cat=category.get();let u=room.get();let f=status.get();let catalogue=categories();
             let rows=CATEGORY_EXAMPLES.into_iter().filter(|r|(cat=="all"||cat==r.category)&&(u=="all"||u==r.unit)&&catalogue.iter().any(|(id,_,_,_)|*id==r.category)).collect::<Vec<_>>();
