@@ -75,11 +75,13 @@ pub fn preview_sections(module: Module) -> &'static [SectionLink] {
         ),
         link("spm", "#/indikator-mutu/spm", "SPM"),
     ];
-    const CLINICAL: &[SectionLink] = &[link(
-        "audit-pathway",
-        "#/peningkatan-kinerja-klinis/clinical-pathway",
-        "Clinical Pathway",
-    )];
+    const CLINICAL: &[SectionLink] = &[
+        link("audit-pathway", "#/peningkatan-kinerja-klinis/clinical-pathway", "Clinical Pathway"),
+        link("audit-clinical", "#/peningkatan-kinerja-klinis/audit-klinis", "Audit Klinis"),
+        link("audit-death", "#/peningkatan-kinerja-klinis/audit-kematian", "Audit Kematian"),
+        link("result-clinical-death", "#/peningkatan-kinerja-klinis/audit-klinis-dan-kematian/hasil-capaian", "Hasil capaian audit"),
+        link("realcost", "#/peningkatan-kinerja-klinis/realcost", "Realcost"),
+    ];
     const SAFETY: &[SectionLink] = &[link(
         "incidents",
         "#/keselamatan-pasien/incidents",

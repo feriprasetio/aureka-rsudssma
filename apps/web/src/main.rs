@@ -31,6 +31,12 @@ mod workspace_navigation;
 mod clinical_workspace;
 
 #[cfg(target_arch = "wasm32")]
+mod clinical_audit_workspace;
+
+#[cfg(target_arch = "wasm32")]
+mod realcost_workspace;
+
+#[cfg(target_arch = "wasm32")]
 mod quality_aggregate;
 
 #[cfg(target_arch = "wasm32")]
@@ -242,6 +248,10 @@ mod preview {
                                     <p class="notice" role="status">
                                         "Rute dikenali. Alur kerja produksi untuk bagian ini belum tersedia."
                                     </p>
+                                    {(destination.module == Module::Clinical && destination.section == "realcost")
+                                        .then(|| view! { <crate::realcost_workspace::RealcostWorkspace/> })}
+                                    {(destination.module == Module::Clinical && matches!(destination.section.as_str(), "audit-clinical" | "audit-death" | "result-clinical-death"))
+                                        .then(|| view! { <crate::clinical_audit_workspace::ClinicalAuditWorkspace section=destination.section.clone()/> })}
                                     {show_quality.then(|| view! { <QualityAggregate/> })}
                                     {(destination.module == Module::Patients && matches!(destination.section.as_str(), "icd" | "los"))
                                         .then(|| view! { <PatientAggregate/> })}
