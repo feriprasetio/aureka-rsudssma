@@ -146,3 +146,38 @@ impl QualityRepository{
         tx.commit().await?;Ok(serde_json::json!({"success":true,"profile_id":profile,"indicator_code":code,"version":version}))
     }
 }
+
+/// Dedicated maintenance worker. Do not instantiate with general API pool or
+/// expose as a user endpoint. Runtime grants must limit access to summary fields.
+pub struct ImportSummaryWorker{pool:PgPool}
+impl ImportSummaryWorker{
+    pub fn new_internal(pool:PgPool)->Self{Self{pool}}
+    pub async fn run_quality_import_summary_jobs(&self)->Result<usize>{
+        let mut completed=0;
+        for _ in 0..5{
+            let mut tx=self.pool.begin().await?;
+            let job=sqlx::query_as::<_,(String,String,i64,i32)>("SELECT id::text,owner_id::text,room_id,profile_year FROM aureka_private.quality_import_summary_jobs
+                WHERE status='queued' ORDER BY created_at,id LIMIT 1 FOR UPDATE SKIP LOCKED").fetch_optional(&mut *tx).await?;
+            let Some((id,owner,room,year))=job else{tx.commit().await?;break;};
+            let role=sqlx::query_scalar::<_,Option<String>>("SELECT aureka_private.quality_import_summary_role($1::text::uuid,$2)")
+                .bind(&owner).bind(room).fetch_one(&mut *tx).await?;
+            let result=if let Some(role)=role{
+                // Job owner visibility is reevaluated when processing. The
+                // restricted worker must never return underlying source data.
+                let raw=sqlx::query_scalar::<_,String>("SELECT jsonb_build_object('scope',CASE WHEN $4='ADMIN' THEN 'all_modes' ELSE 'data_only' END,
+                    'sample_limit',50,'sample_count',count(*),'staging',count(*) FILTER(WHERE b.status='staging'),
+                    'validated',count(*) FILTER(WHERE b.status='validated'),'committed',count(*) FILTER(WHERE b.status='committed'),
+                    'cancelled',count(*) FILTER(WHERE b.status='cancelled'),'snapshot_at',clock_timestamp())::text FROM(
+                    SELECT status FROM aureka_quality.quality_import_batches WHERE created_by=$1::text::uuid AND room_id=$2 AND profile_year=$3
+                    AND (import_mode='data_only' OR $4='ADMIN') ORDER BY created_at DESC,id DESC LIMIT 50)b")
+                    .bind(&owner).bind(room).bind(year).bind(role).fetch_one(&mut *tx).await?;
+                Some(raw)
+            }else{None};
+            let status=if result.is_some(){"completed"}else{"failed"};
+            if sqlx::query("UPDATE aureka_private.quality_import_summary_jobs SET status=$2,finished_at=now(),result=$3::text::jsonb
+                WHERE id=$1::text::uuid AND status='queued'").bind(id).bind(status).bind(result).execute(&mut *tx).await?.rows_affected()!=1{return Err(RpcError::Conflict);}
+            tx.commit().await?;completed+=1;
+        }
+        Ok(completed)
+    }
+}
