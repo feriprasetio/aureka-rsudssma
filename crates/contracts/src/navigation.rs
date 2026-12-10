@@ -28,16 +28,14 @@ pub fn resolve_workspace_hash(hash: &str) -> Destination {
         "peningkatan-kinerja-klinis" => clinical_route(part, detail),
         "metadata" => (Quality, "profile-indicators"),
         "indikator-mutu" | "mutu-klinis" => quality_route(root, part, detail),
-        "sumber-daya-manusia" | "tenaga-klinis" | "pendidikan-dan-pelatihan" => {
-            match part {
-                "kinerja-pic" => (Quality, "pic-performance"),
-                "oppe" | "oppe-fppe" => (Staff, "oppe-fppe"),
-                "training" | "in-house-training" => (Staff, "training"),
-                "student-orientation" | "orientasi-mahasiswa" => (Staff, "student-orientation"),
-                "directory" | "team" | "fppe" => (Staff, part),
-                _ => (Staff, ""),
-            }
-        }
+        "sumber-daya-manusia" | "tenaga-klinis" | "pendidikan-dan-pelatihan" => match part {
+            "kinerja-pic" => (Quality, "pic-performance"),
+            "oppe" | "oppe-fppe" => (Staff, "oppe-fppe"),
+            "training" | "in-house-training" => (Staff, "training"),
+            "student-orientation" | "orientasi-mahasiswa" => (Staff, "student-orientation"),
+            "directory" | "team" | "fppe" => (Staff, part),
+            _ => (Staff, ""),
+        },
         "sekretariat" | "secretariat" => match part {
             "program-kerja" => (
                 Analytics,
@@ -79,8 +77,8 @@ pub fn resolve_workspace_hash(hash: &str) -> Destination {
         "manajemen-risiko" => (
             Risk,
             match part {
-                "register" | "mitigation" | "connections" | "fmea" | "fmea-overview" | "profile"
-                | "evaluation" => part,
+                "register" | "mitigation" | "connections" | "fmea" | "fmea-overview"
+                | "profile" | "evaluation" => part,
                 _ => "overview",
             },
         ),
@@ -111,7 +109,11 @@ fn patient_route<'a>(part: &'a str, detail: &'a str, extra: &'a str) -> (Module,
         target,
         "pola-perawatan" | "analisis-rekam-medis" | "statistik" | "stats"
     ) {
-        let tab = if part == "register-pasien" { extra } else { detail };
+        let tab = if part == "register-pasien" {
+            extra
+        } else {
+            detail
+        };
         match tab {
             "icd-10" => "icd",
             "icd" | "los" | "readmisi" | "visite" | "pemulangan" | "case-mix" => tab,
@@ -132,7 +134,10 @@ fn clinical_route(part: &str, detail: &str) -> (Module, &'static str) {
             "manual" => "pathway-manual",
             _ => "audit-pathway",
         },
-        "audit-kematian" | "audit-death" | "audit-klinis" | "clinical-audit"
+        "audit-kematian"
+        | "audit-death"
+        | "audit-klinis"
+        | "clinical-audit"
         | "audit-klinis-dan-kematian" => {
             if detail == "hasil-capaian" {
                 "result-clinical-death"
