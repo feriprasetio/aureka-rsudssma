@@ -38,6 +38,7 @@ pub(super) async fn replace_profiles(tx: &mut Transaction<'_,Postgres>, b: &Batc
     let profiles=b.profiles.as_array().ok_or(RpcError::Invalid)?;
     let mut prepared=Vec::new();
     let mut matched=HashSet::new();
+    let mut matched_codes=HashSet::new();
     let mut code_map=HashMap::new();
     for p in profiles {
         let code=trimmed(p,"code").ok_or(RpcError::Invalid)?;
@@ -47,7 +48,7 @@ pub(super) async fn replace_profiles(tx: &mut Transaction<'_,Postgres>, b: &Batc
             .or_else(|| active.iter().find(|a| a.1==source_code))
             .or_else(|| active.iter().find(|a| a.1==code));
         if let Some(old)=prior {
-            if !matched.insert(old.0.clone()) { return Err(RpcError::Conflict); }
+            if !matched.insert(old.0.clone()) || !matched_codes.insert(old.1.clone()) { return Err(RpcError::Conflict); }
             if old.1!=code && code_map.insert(old.1.clone(),code.clone()).is_some() { return Err(RpcError::Conflict); }
         }
         prepared.push((p,code,prior.map(|a| a.1.clone())));
