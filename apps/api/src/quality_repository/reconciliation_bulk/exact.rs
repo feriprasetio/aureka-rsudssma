@@ -89,20 +89,24 @@ fn count_records(rows:&[Candidate])->usize{
     rows.iter().map(|r|r.pending.record.as_str()).collect::<BTreeSet<_>>().len()
 }
 impl QualityRepository {
-    pub async fn superadmin_exact_reconciliation_preview(&self,actor:Uuid,year:i32,room:Option<i64>)->Result<Value>{
+    pub async fn superadmin_exact_reconciliation_preview(&self,actor:Uuid,year:i32,room:Option<i64>)->Result<Value>{self.exact_preview_internal(actor,year,room,false).await}
+    pub(in crate::quality_repository) async fn exact_preview_internal(&self,actor:Uuid,year:i32,room:Option<i64>,owner_only:bool)->Result<Value>{
         let mut tx=self.pool.begin().await?;
         authorize(&mut tx,actor,year,room).await?;
+        if owner_only&&!crate::quality_repository::bulk_validation::mass_owner(&mut tx,actor).await?{return Err(RpcError::Forbidden);}
         let rows=collect(&mut tx,year,room,None,false).await?;
         let result=serde_json::json!({"year":year,"room_id":room,"eligible_responses":rows.len(),"eligible_records":count_records(&rows)});
         tx.rollback().await?;
         Ok(result)
     }
-    pub async fn superadmin_exact_reconciliation_batch(&self,actor:Uuid,year:i32,room:Option<i64>,limit:usize,reason:&str)->Result<Value>{
+    pub async fn superadmin_exact_reconciliation_batch(&self,actor:Uuid,year:i32,room:Option<i64>,limit:usize,reason:&str)->Result<Value>{self.exact_batch_internal(actor,year,room,limit,reason,false).await}
+    pub(in crate::quality_repository) async fn exact_batch_internal(&self,actor:Uuid,year:i32,room:Option<i64>,limit:usize,reason:&str,owner_only:bool)->Result<Value>{
         let reason=reason.trim_matches(' ');
         if !(1..=150).contains(&limit)||!(10..=500).contains(&reason.chars().count()){return Err(RpcError::Invalid);}
         let reason=format!("Kecocokan unik sumber dan master tanpa konflik; {reason}");
         let mut tx=self.pool.begin().await?;
         authorize(&mut tx,actor,year,room).await?;
+        if owner_only&&!crate::quality_repository::bulk_validation::mass_owner(&mut tx,actor).await?{return Err(RpcError::Forbidden);}
         let snapshot=collect(&mut tx,year,room,None,false).await?;
         let selected:BTreeSet<_>=snapshot.iter().map(|c|c.pending.record.clone()).collect::<BTreeSet<_>>()
             .into_iter().take(limit).collect();
