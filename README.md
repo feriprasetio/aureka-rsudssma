@@ -42,6 +42,7 @@ Use only a dedicated synthetic PostgreSQL database for integration tests. Do not
 - [Computation kernel differential CI](https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48452103894): 43 cases; 5,136 synthetic Realcost rows and 5,130 logbook rows. Native and WASM builds pass. Not full business workflow parity.
 - [Clinical and safety differential CI](https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48457987724): 570/570 synthetic cases, native/WASM engine builds pass. No clinical workflow or authorization parity claimed.
 - [SPM differential CI](https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48458815256): 2,976/2,976 monthly and aggregation cases matched; native and WASM engine builds pass.
+- [Access navigation differential CI](https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48459725333): 29,952/29,952 source navigation cases; session gate and unit scope unit tests pass. No server auth or data authorization parity claimed.
 - [Static dependency audit](https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48447479842): 1,270 source files inventoried.
 
 ## Remaining gates

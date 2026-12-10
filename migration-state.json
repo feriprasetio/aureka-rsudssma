@@ -15,7 +15,7 @@
     "repo": "feriprasetio/aureka-rsudssma",
     "branch": "main",
     "initial_sha": "678abdefbdc4c3340325555442ba097aeff6aa9a",
-    "phase_branch": "migration/09-spm-calculation",
+    "phase_branch": "migration/06-access-contracts",
     "development_snapshot": {
       "branch": "main",
       "purpose": "Expose tested source files at default GitHub branch per owner request; development baseline only, not a completed phase merge or release.",
@@ -26,8 +26,8 @@
       "pure_computation_kernels": "crates/engine"
     }
   },
-  "phase": "09-quality-engine",
-  "status": "development_foundation_partial_quality_clinical_safety_engines_verified_not_production_ready",
+  "phase": "06-auth-rbac",
+  "status": "development_foundation_partial_engines_and_navigation_policy_verified_not_production_ready",
   "verified": {
     "source_sha_matches_main": true,
     "target_main_initial_commit": true,
@@ -248,6 +248,31 @@
         "crates/engine/src/spm.rs",
         "crates/engine/tests/spm_parity.rs"
       ]
+    },
+    "target_navigation_policy": {
+      "source_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+      "code_commit": "0e75bbbaf9b545074bb49cad48a6296eedd07575",
+      "merge_commit": "b06cd3fa58a729726d41bbcc3613c9ff2809c76d",
+      "ci_run": 48459725333,
+      "ci_job": 148856744896,
+      "workspace_regression_run": 48459725386,
+      "differential": {
+        "navigation_cases": 29952,
+        "result": "pass"
+      },
+      "scope": "Navigation policy, fail-closed session gate, explicit unit scope contract only. No authentication provider, server-side access enforcement, production data or endpoints.",
+      "source_paths": [
+        "components/HomeClient.tsx",
+        "lib/aureka/module-registry.ts"
+      ],
+      "target_paths": [
+        "crates/contracts/src/access.rs",
+        "crates/contracts/tests/access_parity.rs"
+      ],
+      "fmt": "pass",
+      "clippy": "pass",
+      "unit_tests": "pass",
+      "regression": "pass"
     }
   },
   "not_verified": [
@@ -306,7 +331,7 @@
     "03-rust-workspace": "draft_foundation_native_and_wasm_verified_audit_warning_pending_review",
     "04-domain-contracts": "draft_navigation_contract_verified_domain_entities_pending",
     "05-database-schema": "pending",
-    "06-auth-rbac": "pending",
+    "06-auth-rbac": "partial_navigation_policy_and_scope_contract_verified_real_server_auth_and_rbac_pending",
     "07-rest-api": "pending",
     "08-data-access-optimization": "pending",
     "09-quality-engine": "partial_spm_monthly_aggregate_numeric_logbook_kernels_verified_full_quality_workflows_pending",
@@ -363,6 +388,10 @@
     "crates/engine/src/spm.rs",
     "crates/engine/tests/spm_parity.rs",
     "audit/generate-spm-fixture.mjs",
-    ".github/workflows/spm-parity.yml"
+    ".github/workflows/spm-parity.yml",
+    "crates/contracts/src/access.rs",
+    "crates/contracts/tests/access_parity.rs",
+    "audit/generate-access-fixture.mjs",
+    ".github/workflows/access-parity.yml"
   ]
 }

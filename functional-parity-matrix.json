@@ -563,5 +563,30 @@
       "crates/engine/src/spm.rs",
       "crates/engine/tests/spm_parity.rs"
     ]
+  },
+  "navigation_policy": {
+    "source_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "code_commit": "0e75bbbaf9b545074bb49cad48a6296eedd07575",
+    "merge_commit": "b06cd3fa58a729726d41bbcc3613c9ff2809c76d",
+    "ci_run": 48459725333,
+    "ci_job": 148856744896,
+    "workspace_regression_run": 48459725386,
+    "differential": {
+      "navigation_cases": 29952,
+      "result": "pass"
+    },
+    "scope": "Navigation policy, fail-closed session gate, explicit unit scope contract only. No authentication provider, server-side access enforcement, production data or endpoints.",
+    "source_paths": [
+      "components/HomeClient.tsx",
+      "lib/aureka/module-registry.ts"
+    ],
+    "target_paths": [
+      "crates/contracts/src/access.rs",
+      "crates/contracts/tests/access_parity.rs"
+    ],
+    "fmt": "pass",
+    "clippy": "pass",
+    "unit_tests": "pass",
+    "regression": "pass"
   }
 }
