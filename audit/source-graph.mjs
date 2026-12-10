@@ -5,8 +5,8 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 
 const baseline = '2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311';
-const [sourceArg, outputArg] = process.argv.slice(2);
-if (!sourceArg || !outputArg) throw new Error('Usage: node audit/source-graph.mjs SOURCE OUTPUT');
+const [sourceArg, outputArg, parserArg] = process.argv.slice(2);
+if (!sourceArg || !outputArg || !parserArg) throw new Error('Usage: node audit/source-graph.mjs SOURCE OUTPUT PARSER_DIR');
 const source = path.resolve(sourceArg), output = path.resolve(outputArg);
 if (output === source || output.startsWith(source + path.sep)) throw new Error('Report must be outside source checkout');
 const git = (...args) => execFileSync('git', args, {cwd: source, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024});
@@ -18,8 +18,9 @@ const tracked = git('ls-tree', '-r', '-z', 'HEAD').split('\0').filter(Boolean).m
 const blobs = tracked.filter(x => x.type === 'blob');
 const known = new Set(blobs.map(x => x.path));
 if (blobs.length !== 1270 || known.size !== blobs.length || tracked.length !== blobs.length) throw new Error('Pinned inventory mismatch');
-const require = createRequire(path.join(source, 'package.json'));
+const require = createRequire(path.join(path.resolve(parserArg), 'package.json'));
 const ts = require('typescript');
+if (ts.version !== '5.9.3' || !ts.sys || typeof ts.createSourceFile !== 'function') throw new Error('Unexpected TypeScript audit parser version/API');
 const config = ts.readConfigFile(path.join(source, 'tsconfig.json'), ts.sys.readFile);
 if (config.error) throw new Error('Unable to read source tsconfig');
 const parsed = ts.parseJsonConfigFileContent(config.config, ts.sys, source);
