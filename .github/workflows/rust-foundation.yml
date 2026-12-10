@@ -56,7 +56,18 @@ jobs:
       - run: |
           if test ! -f Cargo.lock; then cargo generate-lockfile; fi
           cargo build --locked --release --target wasm32-unknown-unknown -p aureka-web
-      - run: cargo install trunk --version 0.22.1 --locked
+      - run: cargo clippy --locked -p aureka-web --target wasm32-unknown-unknown --all-targets -- -D warnings
+      - name: Install checksum-pinned Trunk release
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/trunk-bin" "$HOME/.cargo/bin"
+          curl --fail --silent --show-error --location --retry 3 --output "$RUNNER_TEMP/trunk.tar.gz" https://github.com/trunk-rs/trunk/releases/download/v0.22.1/trunk-x86_64-unknown-linux-gnu.tar.gz
+          echo "2ab8d548fd5ed9cda50906f61fd8654204e7893bd52ebbfd90533862b7d71ee1  $RUNNER_TEMP/trunk.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/trunk.tar.gz" -C "$RUNNER_TEMP/trunk-bin"
+          binary="$(find "$RUNNER_TEMP/trunk-bin" -type f -name trunk -print -quit)"
+          test -n "$binary"
+          install -m 755 "$binary" "$HOME/.cargo/bin/trunk"
+          trunk --version
       - name: Build static WASM distribution (not deployed)
         working-directory: apps/web
         run: trunk build --release --locked
@@ -70,3 +81,22 @@ jobs:
           path: apps/web/dist/
           if-no-files-found: error
           retention-days: 7
+  dependency-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install checksum-pinned cargo-audit
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/audit-bin" "$HOME/.cargo/bin"
+          curl --fail --silent --show-error --location --retry 3 --output "$RUNNER_TEMP/cargo-audit.tgz" https://github.com/rustsec/rustsec/releases/download/cargo-audit/v0.23.0/cargo-audit-x86_64-unknown-linux-gnu-v0.23.0.tgz
+          echo "b77993532b253fcbf550996d7716465ec3d734d4e74e7f87bfb65a19add0fb59  $RUNNER_TEMP/cargo-audit.tgz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/cargo-audit.tgz" -C "$RUNNER_TEMP/audit-bin"
+          binary="$(find "$RUNNER_TEMP/audit-bin" -type f -name cargo-audit -print -quit)"
+          test -n "$binary"
+          install -m 755 "$binary" "$HOME/.cargo/bin/cargo-audit"
+          cargo audit --version
+      - run: cargo audit
