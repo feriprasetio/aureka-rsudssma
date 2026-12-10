@@ -3,8 +3,8 @@
   "scope": "Application schemas only; extension-owned routines excluded; live catalog distinct from pinned repository baseline. No application rows read.",
   "method": "Candidate links identified from this migration branch; not a verified parity assessment. Other existing Rust implementations may exist for unreconciled routines. Overloads are inventoried individually.",
   "total_routines": 359,
-  "identified_candidate_routine_links": 45,
-  "unreconciled_routine_entries": 314,
+  "identified_candidate_routine_links": 46,
+  "unreconciled_routine_entries": 313,
   "active_edge_functions": 11,
   "release_allowed": false,
   "routines": [
@@ -2018,7 +2018,9 @@
       "returns": "boolean",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/native_auth.rs",
+      "notes": "Equivalent intent via one atomic current-password verification, password update, flag/timestamp clear and session revocation; not same legacy RPC contract."
     },
     {
       "schema": "public",
