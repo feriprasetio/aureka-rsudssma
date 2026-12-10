@@ -1,66 +1,128 @@
 //! Read-only reference settings migrated from the pinned legacy governance schema.
 //! Defaults are not current grants. No authentication, account changes or server writes.
-use aureka_contracts::{Role, Module};
 use aureka_contracts::access::{PermissionFlags, WorkspaceContext};
+use aureka_contracts::{Module, Role};
 use leptos::prelude::*;
-use std::collections::BTreeMap;
 use serde_json::Value;
+use std::collections::BTreeMap;
 
-const ROLES: [(&str,&str,Role);8] = [
-    ("DIREKTUR","Direktur",Role::Direktur),
-    ("PMKP","Komite PMKP",Role::Pmkp),
-    ("ADMIN","Super Admin",Role::Admin),
-    ("MANAGEMENT","Manajemen",Role::Management),
-    ("KABID","Kepala Bidang",Role::Kabid),
-    ("DEWAN_PENGAWAS","Dewan Pengawas",Role::DewanPengawas),
-    ("PIC","PIC Unit",Role::Pic),
-    ("VALIDATOR","Validator",Role::Validator),
+const ROLES: [(&str, &str, Role); 8] = [
+    ("DIREKTUR", "Direktur", Role::Direktur),
+    ("PMKP", "Komite PMKP", Role::Pmkp),
+    ("ADMIN", "Super Admin", Role::Admin),
+    ("MANAGEMENT", "Manajemen", Role::Management),
+    ("KABID", "Kepala Bidang", Role::Kabid),
+    ("DEWAN_PENGAWAS", "Dewan Pengawas", Role::DewanPengawas),
+    ("PIC", "PIC Unit", Role::Pic),
+    ("VALIDATOR", "Validator", Role::Validator),
 ];
-const PERMS: [(&str,&str,bool);15] = [
-    ("patient.read.identifiable","Melihat identitas pasien dan profil longitudinal",true),
-    ("patient.read.clinical_detail","Melihat rincian klinis/episode",true),
-    ("patient.read.quality_profile","Melihat ringkasan mutu pasien",false),
-    ("incident.read","Melihat register insiden",false),
-    ("incident.read.investigation_detail","Melihat rincian investigasi/RCA",true),
-    ("survey.read.aggregate","Melihat hasil survei agregat",false),
-    ("survey.read.named_response","Melihat respons & identitas responden survei",true),
-    ("hr.read.directory","Melihat direktori SDM",false),
-    ("hr.read.performance","Melihat OPPE/FPPE",true),
-    ("risk.read","Melihat risiko",false),
-    ("risk.write","Mengelola risiko",false),
-    ("risk.assign","Menugaskan pengendalian risiko",false),
-    ("risk.evaluate","Mengevaluasi efektivitas kontrol",false),
-    ("audit_log.read","Melihat audit log",true),
-    ("data.export.sensitive","Mengekspor data pasien/insiden/survei bernama/OPPE",true),
+const PERMS: [(&str, &str, bool); 15] = [
+    (
+        "patient.read.identifiable",
+        "Melihat identitas pasien dan profil longitudinal",
+        true,
+    ),
+    (
+        "patient.read.clinical_detail",
+        "Melihat rincian klinis/episode",
+        true,
+    ),
+    (
+        "patient.read.quality_profile",
+        "Melihat ringkasan mutu pasien",
+        false,
+    ),
+    ("incident.read", "Melihat register insiden", false),
+    (
+        "incident.read.investigation_detail",
+        "Melihat rincian investigasi/RCA",
+        true,
+    ),
+    (
+        "survey.read.aggregate",
+        "Melihat hasil survei agregat",
+        false,
+    ),
+    (
+        "survey.read.named_response",
+        "Melihat respons & identitas responden survei",
+        true,
+    ),
+    ("hr.read.directory", "Melihat direktori SDM", false),
+    ("hr.read.performance", "Melihat OPPE/FPPE", true),
+    ("risk.read", "Melihat risiko", false),
+    ("risk.write", "Mengelola risiko", false),
+    ("risk.assign", "Menugaskan pengendalian risiko", false),
+    ("risk.evaluate", "Mengevaluasi efektivitas kontrol", false),
+    ("audit_log.read", "Melihat audit log", true),
+    (
+        "data.export.sensitive",
+        "Mengekspor data pasien/insiden/survei bernama/OPPE",
+        true,
+    ),
 ];
 // Historical defaults filtered to the effective catalog after E-Regulasi retirement; never actual permissions.
-const DEFAULT_GRANTS: [[bool;15];8] = [
-    [true,true,true,true,true,true,true,true,true,true,true,true,true,true,true],
-    [true,true,true,true,true,true,false,true,false,true,true,true,true,true,false],
-    [false,false,true,true,false,true,false,true,false,true,true,true,false,true,false],
-    [false,false,true,true,false,true,false,true,false,true,true,true,false,false,false],
-    [false,false,true,true,false,true,false,true,false,true,true,true,false,false,false],
-    [false,false,false,false,false,true,false,false,false,true,false,false,false,false,false],
-    [true,true,true,true,false,false,false,true,false,true,true,false,false,false,false],
-    [true,true,true,false,false,false,false,false,false,true,false,false,false,false,false],
+const DEFAULT_GRANTS: [[bool; 15]; 8] = [
+    [
+        true, true, true, true, true, true, true, true, true, true, true, true, true, true, true,
+    ],
+    [
+        true, true, true, true, true, true, false, true, false, true, true, true, true, true, false,
+    ],
+    [
+        false, false, true, true, false, true, false, true, false, true, true, true, false, true,
+        false,
+    ],
+    [
+        false, false, true, true, false, true, false, true, false, true, true, true, false, false,
+        false,
+    ],
+    [
+        false, false, true, true, false, true, false, true, false, true, true, true, false, false,
+        false,
+    ],
+    [
+        false, false, false, false, false, true, false, false, false, true, false, false, false,
+        false, false,
+    ],
+    [
+        true, true, true, true, false, false, false, true, false, true, true, false, false, false,
+        false,
+    ],
+    [
+        true, true, true, false, false, false, false, false, false, true, false, false, false,
+        false, false,
+    ],
 ];
-const SETTINGS: [(&str,&str,&str);7] = [
-    ("hospital_name","Nama rumah sakit","Contoh rumah sakit"),
-    ("active_program_year","Tahun program aktif","2026"),
-    ("logbook_deadline_day","Batas input logbook","10"),
-    ("shared_account_allowed","Akun bersama diizinkan","true"),
-    ("tte_provider","Penyedia TTE tersertifikasi",""),
-    ("director_acting_name","Pejabat Plt. Direktur",""),
-    ("sensitive_access_requires_purpose","Wajib isi tujuan akses sensitif","true"),
+const SETTINGS: [(&str, &str, &str); 7] = [
+    ("hospital_name", "Nama rumah sakit", "Contoh rumah sakit"),
+    ("active_program_year", "Tahun program aktif", "2026"),
+    ("logbook_deadline_day", "Batas input logbook", "10"),
+    ("shared_account_allowed", "Akun bersama diizinkan", "true"),
+    ("tte_provider", "Penyedia TTE tersertifikasi", ""),
+    ("director_acting_name", "Pejabat Plt. Direktur", ""),
+    (
+        "sensitive_access_requires_purpose",
+        "Wajib isi tujuan akses sensitif",
+        "true",
+    ),
 ];
 // Missing, malformed and duplicate cells must remain unknown, not false.
-fn cell_states(rows:&[Value])->BTreeMap<(String,String),Option<bool>>{
-    let mut result=BTreeMap::new();
+fn cell_states(rows: &[Value]) -> BTreeMap<(String, String), Option<bool>> {
+    let mut result = BTreeMap::new();
     for row in rows {
-        let (Some(role),Some(permission))=(row["role_code"].as_str(),row["permission"].as_str()) else {continue;};
-        let key=(role.to_owned(),permission.to_owned());
-        let state=if result.contains_key(&key){None}else{row["granted"].as_bool()};
-        result.insert(key,state);
+        let (Some(role), Some(permission)) =
+            (row["role_code"].as_str(), row["permission"].as_str())
+        else {
+            continue;
+        };
+        let key = (role.to_owned(), permission.to_owned());
+        let state = if result.contains_key(&key) {
+            None
+        } else {
+            row["granted"].as_bool()
+        };
+        result.insert(key, state);
     }
     result
 }
@@ -129,11 +191,20 @@ fn SystemReference() -> impl IntoView {
     </tbody></table></div></section>}
 }
 #[component]
-pub fn AccountWorkspace(section:String)->impl IntoView{
-    let permissions=section=="permissions";
-    let system=section=="system";
-    let label=match section.as_str(){"profile"=>"Profil akun","security"=>"Keamanan dan kata sandi","users"=>"Manajemen pengguna","units"=>"Unit kerja","mydata"=>"Data saya","audit"=>"Audit akses","legal"=>"Legal dan Asset",_=>"Administrasi akun"};
-    view!{
+pub fn AccountWorkspace(section: String) -> impl IntoView {
+    let permissions = section == "permissions";
+    let system = section == "system";
+    let label = match section.as_str() {
+        "profile" => "Profil akun",
+        "security" => "Keamanan dan kata sandi",
+        "users" => "Manajemen pengguna",
+        "units" => "Unit kerja",
+        "mydata" => "Data saya",
+        "audit" => "Audit akses",
+        "legal" => "Legal dan Asset",
+        _ => "Administrasi akun",
+    };
+    view! {
         {permissions.then(||view!{<PermissionReference/><NavigationReference/>})}
         {system.then(||view!{<SystemReference/>})}
         {(!permissions&&!system).then(||view!{

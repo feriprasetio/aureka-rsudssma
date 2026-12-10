@@ -101,13 +101,26 @@ fn ArtifactWorkspace() -> impl IntoView {
 }
 
 #[derive(Clone)]
-struct Session{id:u32,title:String,messages:Vec<String>}
+struct Session {
+    id: u32,
+    title: String,
+    messages: Vec<String>,
+}
 #[component]
-fn ConversationWorkspace()->impl IntoView{
-    let sessions=RwSignal::new(vec![Session{id:1,title:"Sesi contoh baru".into(),messages:vec![]}]);
-    let current=RwSignal::new(1u32);let next=RwSignal::new(2u32);
-    let query=RwSignal::new(String::new());let prompt=RwSignal::new(String::new());let history=RwSignal::new(true);let tab=RwSignal::new("chat");let status=RwSignal::new(String::new());
-    view!{<section class="panel portal workspace-form" id="nara-conversation">
+fn ConversationWorkspace() -> impl IntoView {
+    let sessions = RwSignal::new(vec![Session {
+        id: 1,
+        title: "Sesi contoh baru".into(),
+        messages: vec![],
+    }]);
+    let current = RwSignal::new(1u32);
+    let next = RwSignal::new(2u32);
+    let query = RwSignal::new(String::new());
+    let prompt = RwSignal::new(String::new());
+    let history = RwSignal::new(true);
+    let tab = RwSignal::new("chat");
+    let status = RwSignal::new(String::new());
+    view! {<section class="panel portal workspace-form" id="nara-conversation">
         <h2>"NARA AI · Percakapan"</h2><p class="hint">"Mode migrasi lokal: tidak menghubungi AI, tidak menyimpan riwayat antar kunjungan, dan tidak menerima data klinis. Gunakan hanya pertanyaan fiktif."</p>
         <crate::nara_mascot::Mascot/>
         <div class="portal-tabs"><button type="button" aria-pressed=move||(tab.get()=="chat").to_string() on:click=move|_|tab.set("chat")>"Percakapan"</button><button type="button" aria-pressed=move||(tab.get()=="icd").to_string() on:click=move|_|tab.set("icd")>"Telaah ICD-10"</button></div>

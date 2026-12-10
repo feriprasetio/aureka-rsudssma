@@ -1,25 +1,33 @@
 //! Local XLSX metadata, no upload.
-use aureka_workbook::{inspect_bytes,MAX_FILE};
 use aureka_engine::tabular;
-use leptos::prelude::*;
-use serde_json::{Value,json};
-use wasm_bindgen_futures::JsFuture;
+use aureka_workbook::{MAX_FILE, inspect_bytes};
 use js_sys::Uint8Array;
+use leptos::prelude::*;
+use serde_json::{Value, json};
 use std::fmt::Write;
-fn data_url(text:&str)->String{
-    let mut out=String::from("data:text/csv;charset=utf-8,");
-    for byte in text.bytes(){let _=write!(out,"%{byte:02X}");}out
+use wasm_bindgen_futures::JsFuture;
+fn data_url(text: &str) -> String {
+    let mut out = String::from("data:text/csv;charset=utf-8,");
+    for byte in text.bytes() {
+        let _ = write!(out, "%{byte:02X}");
+    }
+    out
 }
 #[component]
-pub fn WorkbookWorkspace()->impl IntoView{
-    let room=RwSignal::new("6".to_owned());
-    let selected=NodeRef::<leptos::html::Input>::new();
-    let report=RwSignal::new(None::<Value>);
-    let status=RwSignal::new(String::new());
-    let busy=RwSignal::new(false);
-    let generation=RwSignal::new(0u32);
-    let invalidate=move||{generation.update(|n|*n=n.wrapping_add(1));report.set(None);status.set(String::new());busy.set(false);};
-    view!{<section class="panel portal workspace-form" id="workbook-inspector">
+pub fn WorkbookWorkspace() -> impl IntoView {
+    let room = RwSignal::new("6".to_owned());
+    let selected = NodeRef::<leptos::html::Input>::new();
+    let report = RwSignal::new(None::<Value>);
+    let status = RwSignal::new(String::new());
+    let busy = RwSignal::new(false);
+    let generation = RwSignal::new(0u32);
+    let invalidate = move || {
+        generation.update(|n| *n = n.wrapping_add(1));
+        report.set(None);
+        status.set(String::new());
+        busy.set(false);
+    };
+    view! {<section class="panel portal workspace-form" id="workbook-inspector">
         <h2>"Inspeksi file XLSX lokal"</h2>
         <p class="notice">"Gunakan workbook sintetis. Maksimal 5 MiB. File dibaca di perangkat, tidak dikirim ke server. Hanya metadata lembar kerja ditampilkan; bukan izin impor."</p>
         <label>"ID unit contoh"<input type="number" min="1" max="100000" prop:value=move||room.get() on:input=move|ev|{room.set(event_target_value(&ev));invalidate();}/></label>

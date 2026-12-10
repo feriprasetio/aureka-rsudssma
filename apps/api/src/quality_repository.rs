@@ -5,31 +5,31 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sqlx::{PgPool, Postgres, Transaction};
-use uuid::Uuid;
 use std::collections::HashSet;
-mod import_batch;
-mod patient_index;
+use uuid::Uuid;
 mod admin_rooms;
+mod canonical_encounter;
+mod clinical_audit;
+mod clinical_event;
+mod governance_actions;
+mod governance_program;
+mod governance_proposals;
+mod governance_rpc;
+mod import_batch;
 mod indicator_review;
+mod patient_index;
+mod patient_safety;
+mod performance;
 mod reconciliation;
 mod reconciliation_bulk;
 mod risk_workflow;
-mod governance_rpc;
-mod governance_proposals;
-mod governance_program;
-mod governance_actions;
-mod patient_safety;
-mod clinical_audit;
-mod canonical_encounter;
-mod clinical_event;
-mod performance;
 mod staff_assignment;
-pub use clinical_event::ClinicalEventInput;
-pub use risk_workflow::RiskRatingInput;
-pub use reconciliation_bulk::BulkScope;
-pub use reconciliation::WarningReview;
 pub use admin_rooms::RoomInput;
+pub use clinical_event::ClinicalEventInput;
 pub use import_batch::StageRow;
+pub use reconciliation::WarningReview;
+pub use reconciliation_bulk::BulkScope;
+pub use risk_workflow::RiskRatingInput;
 
 #[derive(Debug)]
 pub enum RpcError {

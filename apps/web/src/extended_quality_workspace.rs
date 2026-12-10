@@ -1,28 +1,86 @@
 //! Synthetic read-only previews; no clinical, employee or document data.
-use leptos::prelude::*;
 use aureka_engine::clinical_pathway as cp;
+use leptos::prelude::*;
 use std::collections::BTreeMap;
-#[derive(Clone,Copy)]
-struct Assignment{id:&'static str,name:&'static str,unit:&'static str,records:u32,first:Option<&'static str>,last:Option<&'static str>}
-const PIC:[Assignment;4]=[
-    Assignment{id:"SYN-A",name:"PIC contoh A",unit:"Unit A",records:4,first:Some("2027-01-03 08:00"),last:Some("2027-01-06 09:00")},
-    Assignment{id:"SYN-A",name:"PIC contoh A",unit:"Unit B",records:0,first:None,last:None},
-    Assignment{id:"SYN-B",name:"PIC contoh B",unit:"Unit B",records:8,first:Some("2027-01-02 10:00"),last:Some("2027-01-07 11:00")},
-    Assignment{id:"SYN-C",name:"PIC contoh C",unit:"Unit A",records:0,first:None,last:None}
+#[derive(Clone, Copy)]
+struct Assignment {
+    id: &'static str,
+    name: &'static str,
+    unit: &'static str,
+    records: u32,
+    first: Option<&'static str>,
+    last: Option<&'static str>,
+}
+const PIC: [Assignment; 4] = [
+    Assignment {
+        id: "SYN-A",
+        name: "PIC contoh A",
+        unit: "Unit A",
+        records: 4,
+        first: Some("2027-01-03 08:00"),
+        last: Some("2027-01-06 09:00"),
+    },
+    Assignment {
+        id: "SYN-A",
+        name: "PIC contoh A",
+        unit: "Unit B",
+        records: 0,
+        first: None,
+        last: None,
+    },
+    Assignment {
+        id: "SYN-B",
+        name: "PIC contoh B",
+        unit: "Unit B",
+        records: 8,
+        first: Some("2027-01-02 10:00"),
+        last: Some("2027-01-07 11:00"),
+    },
+    Assignment {
+        id: "SYN-C",
+        name: "PIC contoh C",
+        unit: "Unit A",
+        records: 0,
+        first: None,
+        last: None,
+    },
 ];
 #[derive(Default)]
-struct Person{name:String,rooms:Vec<String>,records:u32,reported:u32,first:Option<&'static str>,last:Option<&'static str>}
-fn summarize(rows:impl Iterator<Item=Assignment>)->Vec<Person>{
-    let mut groups=BTreeMap::<&str,Person>::new();
-    for r in rows{let p=groups.entry(r.id).or_default();p.name=r.name.into();p.rooms.push(r.unit.into());p.records+=r.records;
-        if r.records>0{p.reported+=1;if let Some(t)=r.first{p.first=Some(p.first.map_or(t,|v|v.min(t)));}
-        if let Some(t)=r.last{p.last=Some(p.last.map_or(t,|v|v.max(t)));}}
-    }groups.into_values().collect()
+struct Person {
+    name: String,
+    rooms: Vec<String>,
+    records: u32,
+    reported: u32,
+    first: Option<&'static str>,
+    last: Option<&'static str>,
+}
+fn summarize(rows: impl Iterator<Item = Assignment>) -> Vec<Person> {
+    let mut groups = BTreeMap::<&str, Person>::new();
+    for r in rows {
+        let p = groups.entry(r.id).or_default();
+        p.name = r.name.into();
+        p.rooms.push(r.unit.into());
+        p.records += r.records;
+        if r.records > 0 {
+            p.reported += 1;
+            if let Some(t) = r.first {
+                p.first = Some(p.first.map_or(t, |v| v.min(t)));
+            }
+            if let Some(t) = r.last {
+                p.last = Some(p.last.map_or(t, |v| v.max(t)));
+            }
+        }
+    }
+    groups.into_values().collect()
 }
 #[component]
-pub fn PicReporting()->impl IntoView{
-    let period=RwSignal::new("2027-01".to_owned());let unit=RwSignal::new("all".to_owned());let filter=RwSignal::new("all".to_owned());let query=RwSignal::new(String::new());let complete=RwSignal::new(true);
-    view!{<section class="portal workspace-form" id="pic-reporting"><h2>"Monitoring bulanan PIC"</h2><p class="hint">"Simulasi periode Januari 2027. Tahun 2026 adalah masa transisi PMKP, bukan periode kepatuhan PIC. Tidak ada penilaian pegawai aktual."</p>
+pub fn PicReporting() -> impl IntoView {
+    let period = RwSignal::new("2027-01".to_owned());
+    let unit = RwSignal::new("all".to_owned());
+    let filter = RwSignal::new("all".to_owned());
+    let query = RwSignal::new(String::new());
+    let complete = RwSignal::new(true);
+    view! {<section class="portal workspace-form" id="pic-reporting"><h2>"Monitoring bulanan PIC"</h2><p class="hint">"Simulasi periode Januari 2027. Tahun 2026 adalah masa transisi PMKP, bukan periode kepatuhan PIC. Tidak ada penilaian pegawai aktual."</p>
         <div class="portal-grid"><label>"Periode contoh"<select prop:value=move||period.get() on:change=move|ev|period.set(event_target_value(&ev))><option value="2026-12">"Desember 2026"</option><option value="2027-01">"Januari 2027"</option></select></label>
         <label>"Unit contoh"<select prop:value=move||unit.get() on:change=move|ev|unit.set(event_target_value(&ev))>{["all","Unit A","Unit B"].into_iter().map(|x|view!{<option value=x>{x}</option>}).collect_view()}</select></label>
         <label>"Filter PIC"<select prop:value=move||filter.get() on:change=move|ev|filter.set(event_target_value(&ev))>{[("all","Semua"),("reported","Sudah input"),("missing","Belum input"),("partial","Sebagian penugasan")].into_iter().map(|(v,l)|view!{<option value=v>{l}</option>}).collect_view()}</select></label>
@@ -41,10 +99,21 @@ pub fn PicReporting()->impl IntoView{
     </section>}
 }
 #[component]
-pub fn PathwayReview(manual:bool)->impl IntoView{
-    let service=RwSignal::new("pending".to_owned());let exclusion=RwSignal::new(false);let component=RwSignal::new("pending".to_owned());let validated=RwSignal::new(false);let clinical_excluded=RwSignal::new(false);let component_exclusion=RwSignal::new(false);let eligibility=RwSignal::new("pending".to_owned());let compliance=RwSignal::new("pending".to_owned());
-    let input=RwSignal::new((Vec::<cp::ServiceObservation>::new(),Vec::<cp::ComponentObservation>::new(),Vec::<cp::EpisodeObservation>::new()));
-    view!{<section class="portal workspace-form" id="pathway-extended"><h2>{if manual{"Audit Clinical Pathway manual"}else{"Hasil capaian Clinical Pathway"}}</h2><p class="hint">"Pratinjau kalkulasi sintetis, bukan audit pasien. Ketiga metrik berbeda satuan analisis dan tidak boleh digabung."</p>
+pub fn PathwayReview(manual: bool) -> impl IntoView {
+    let service = RwSignal::new("pending".to_owned());
+    let exclusion = RwSignal::new(false);
+    let component = RwSignal::new("pending".to_owned());
+    let validated = RwSignal::new(false);
+    let clinical_excluded = RwSignal::new(false);
+    let component_exclusion = RwSignal::new(false);
+    let eligibility = RwSignal::new("pending".to_owned());
+    let compliance = RwSignal::new("pending".to_owned());
+    let input = RwSignal::new((
+        Vec::<cp::ServiceObservation>::new(),
+        Vec::<cp::ComponentObservation>::new(),
+        Vec::<cp::EpisodeObservation>::new(),
+    ));
+    view! {<section class="portal workspace-form" id="pathway-extended"><h2>{if manual{"Audit Clinical Pathway manual"}else{"Hasil capaian Clinical Pathway"}}</h2><p class="hint">"Pratinjau kalkulasi sintetis, bukan audit pasien. Ketiga metrik berbeda satuan analisis dan tidak boleh digabung."</p>
         <div class="portal-grid">
             <label>"Pelayanan PPA"<select prop:value=move||service.get() on:change=move|ev|service.set(event_target_value(&ev))>{["compliant","non_compliant","pending","excluded"].into_iter().map(|v|view!{<option value=v>{v}</option>}).collect_view()}</select></label>
             <label class="form-check"><input type="checkbox" prop:checked=move||exclusion.get() on:change=move|ev|exclusion.set(event_target_checked(&ev))/>"Eksklusi PPA tervalidasi (contoh)"</label>
@@ -62,12 +131,32 @@ pub fn PathwayReview(manual:bool)->impl IntoView{
         <p>"Template diagnosis, audit SOAP, variasi klinis dan persetujuan produksi belum terintegrasi."</p><a href="#/peningkatan-kinerja-klinis/clinical-pathway">"Kembali ke daftar diagnosis"</a>
     </section>}
 }
-const FIELDS:[(&str,&str,&str);10]=[
-    ("Judul","SPO contoh","SPO contoh"),("Status tersimpan","Diarsipkan","Draf contoh"),("Tanggal terbit","2026-01-01",""),("Jumlah halaman","2","3"),("Pengertian","Proses fiktif","Proses fiktif"),("Tujuan","Dokumentasi contoh","Dokumentasi dan verifikasi contoh"),("Kebijakan","Contoh A","Contoh A"),("Prosedur (urutan tersimpan)","1. Catat contoh","1. Catat contoh\n2. Tinjau contoh"),("Unit terkait","Unit A","Unit A\nUnit B"),("Flowchart","Belum tercatat","Belum tercatat")];
+const FIELDS: [(&str, &str, &str); 10] = [
+    ("Judul", "SPO contoh", "SPO contoh"),
+    ("Status tersimpan", "Diarsipkan", "Draf contoh"),
+    ("Tanggal terbit", "2026-01-01", ""),
+    ("Jumlah halaman", "2", "3"),
+    ("Pengertian", "Proses fiktif", "Proses fiktif"),
+    (
+        "Tujuan",
+        "Dokumentasi contoh",
+        "Dokumentasi dan verifikasi contoh",
+    ),
+    ("Kebijakan", "Contoh A", "Contoh A"),
+    (
+        "Prosedur (urutan tersimpan)",
+        "1. Catat contoh",
+        "1. Catat contoh\n2. Tinjau contoh",
+    ),
+    ("Unit terkait", "Unit A", "Unit A\nUnit B"),
+    ("Flowchart", "Belum tercatat", "Belum tercatat"),
+];
 #[component]
-pub fn SpoWorkspace()->impl IntoView{
-    let only=RwSignal::new(true);let reverse=RwSignal::new(false);let ambiguous=RwSignal::new(false);
-    view!{<section class="portal workspace-form" id="spo-revision"><h2>"SPO · Riwayat revisi dan referensi"</h2><p class="hint">"Dokumen fiktif; bukan prosedur pelayanan klinis atau SPO yang telah disahkan. E-Regulasi tidak dihidupkan kembali."</p>
+pub fn SpoWorkspace() -> impl IntoView {
+    let only = RwSignal::new(true);
+    let reverse = RwSignal::new(false);
+    let ambiguous = RwSignal::new(false);
+    view! {<section class="portal workspace-form" id="spo-revision"><h2>"SPO · Riwayat revisi dan referensi"</h2><p class="hint">"Dokumen fiktif; bukan prosedur pelayanan klinis atau SPO yang telah disahkan. E-Regulasi tidak dihidupkan kembali."</p>
         <label class="form-check"><input type="checkbox" prop:checked=move||only.get() on:change=move|ev|only.set(event_target_checked(&ev))/>"Hanya perubahan"</label>
         <label class="form-check"><input type="checkbox" prop:checked=move||reverse.get() on:change=move|ev|reverse.set(event_target_checked(&ev))/>"Balik urutan revisi"</label>
         <label class="form-check"><input type="checkbox" prop:checked=move||ambiguous.get() on:change=move|ev|ambiguous.set(event_target_checked(&ev))/>"Simulasi identitas revisi ganda"</label>

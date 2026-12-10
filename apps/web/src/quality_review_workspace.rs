@@ -1,18 +1,29 @@
 //! Read-only synthetic quality and linked risk evidence reviews.
-use aureka_engine::{profile_versions,logbook::{self,Evidence,EvidenceBatch},clinical_contracts};
+use aureka_engine::{
+    clinical_contracts,
+    logbook::{self, Evidence, EvidenceBatch},
+    profile_versions,
+};
 use leptos::prelude::*;
-use serde_json::{Value,json};
-fn profiles(ambiguous:bool)->Vec<Value>{
-    let mut rows=vec![
+use serde_json::{Value, json};
+fn profiles(ambiguous: bool) -> Vec<Value> {
+    let mut rows = vec![
         json!({"id":"SYN-V1","code":"SYN-Q01","room_id":30,"profile_year":2026,"version":1,"title":"Kelengkapan dokumentasi contoh","indicator_type":"IMP-Unit","category":"Dokumentasi","unit_of_measure":"%","target_text":"90%","target_operator":">=","target_value":90,"numerator_definition":"Dokumen contoh lengkap","denominator_definition":"Dokumen contoh diperiksa","measurement_grain":"activity","schema_json":{"measurement_type":"ratio","indicator_direction":"positive"},"status":"archived","is_active":false}),
-        json!({"id":"SYN-V2","code":"SYN-Q01","room_id":30,"profile_year":2026,"version":2,"title":"Kelengkapan dokumentasi contoh","indicator_type":"IMP-Unit","category":"Dokumentasi","unit_of_measure":"%","target_text":"95%","target_operator":">=","target_value":95,"numerator_definition":"Dokumen contoh lengkap dan diverifikasi","denominator_definition":"Dokumen contoh diperiksa","measurement_grain":"activity","schema_json":{"measurement_type":"ratio","indicator_direction":"positive"},"status":"published","is_active":true})
+        json!({"id":"SYN-V2","code":"SYN-Q01","room_id":30,"profile_year":2026,"version":2,"title":"Kelengkapan dokumentasi contoh","indicator_type":"IMP-Unit","category":"Dokumentasi","unit_of_measure":"%","target_text":"95%","target_operator":">=","target_value":95,"numerator_definition":"Dokumen contoh lengkap dan diverifikasi","denominator_definition":"Dokumen contoh diperiksa","measurement_grain":"activity","schema_json":{"measurement_type":"ratio","indicator_direction":"positive"},"status":"published","is_active":true}),
     ];
-    if ambiguous{let mut duplicate=rows[1].clone();duplicate["id"]=json!("SYN-DUP");rows.push(duplicate);}rows
+    if ambiguous {
+        let mut duplicate = rows[1].clone();
+        duplicate["id"] = json!("SYN-DUP");
+        rows.push(duplicate);
+    }
+    rows
 }
 #[component]
-fn ProfileReview()->impl IntoView{
-    let changes=RwSignal::new(true);let ambiguous=RwSignal::new(false);let reverse=RwSignal::new(false);
-    view!{<section class="portal workspace-form" id="profile-version-review">
+fn ProfileReview() -> impl IntoView {
+    let changes = RwSignal::new(true);
+    let ambiguous = RwSignal::new(false);
+    let reverse = RwSignal::new(false);
+    view! {<section class="portal workspace-form" id="profile-version-review">
         <h2>"Profil indikator · Perbandingan versi"</h2><p class="hint">"Metadata fiktif. Tidak membuat atau menerbitkan profil indikator resmi."</p>
         <div class="portal-grid">
             <label class="form-check"><input type="checkbox" prop:checked=move||changes.get() on:change=move|ev|changes.set(event_target_checked(&ev))/>"Hanya perubahan"</label>
@@ -30,14 +41,42 @@ fn ProfileReview()->impl IntoView{
         }}
     </section>}
 }
-fn evidence(state:&str)->Evidence{
-    Evidence{status:if state=="validated"{"validated"}else if state=="draft"{"draft"}else{"ready"}.into(),archived:state=="archived",review_required:if state=="review_unknown"{None}else{Some(state=="review")},has_record_date:state!="missing_date",active_room:state!="inactive_room",response_pending:state=="pending",profile_mismatch:state=="profile_mismatch",source_warning:state=="source_warning",has_response_evidence:state!="no_evidence"&&state!="provider_day",verified_provider_day:state=="provider_day"}
+fn evidence(state: &str) -> Evidence {
+    Evidence {
+        status: if state == "validated" {
+            "validated"
+        } else if state == "draft" {
+            "draft"
+        } else {
+            "ready"
+        }
+        .into(),
+        archived: state == "archived",
+        review_required: if state == "review_unknown" {
+            None
+        } else {
+            Some(state == "review")
+        },
+        has_record_date: state != "missing_date",
+        active_room: state != "inactive_room",
+        response_pending: state == "pending",
+        profile_mismatch: state == "profile_mismatch",
+        source_warning: state == "source_warning",
+        has_response_evidence: state != "no_evidence" && state != "provider_day",
+        verified_provider_day: state == "provider_day",
+    }
 }
 #[component]
-fn LogbookReview()->impl IntoView{
-    let records=RwSignal::new(vec!["ready".to_owned(),"validated".into(),"review".into(),"source_warning".into(),"archived".into()]);
-    let choice=RwSignal::new("ready".to_owned());
-    view!{<section class="portal workspace-form" id="logbook-evidence-review">
+fn LogbookReview() -> impl IntoView {
+    let records = RwSignal::new(vec![
+        "ready".to_owned(),
+        "validated".into(),
+        "review".into(),
+        "source_warning".into(),
+        "archived".into(),
+    ]);
+    let choice = RwSignal::new("ready".to_owned());
+    view! {<section class="portal workspace-form" id="logbook-evidence-review">
         <h2>"Rekonsiliasi bukti logbook"</h2><p class="hint">"Pratinjau kelayakan teknis bukti sintetis; bukan validasi otomatis atau perubahan respons sumber."</p>
         <label>"Skenario bukti"<select prop:value=move||choice.get() on:change=move|ev|choice.set(event_target_value(&ev))>
             {["ready","validated","draft","review","review_unknown","missing_date","inactive_room","pending","profile_mismatch","source_warning","no_evidence","provider_day","archived"].into_iter().map(|s|view!{<option value=s>{s}</option>}).collect_view()}

@@ -1,27 +1,49 @@
 //! Local navigation search and non-sensitive route sharing.
 //! Uses implemented navigation entries, never indexes records or grants permission.
+use crate::workspace_navigation::{preview_sections, workspace_href};
 use aureka_contracts::Module;
-use crate::workspace_navigation::{preview_sections,workspace_href};
 use leptos::prelude::*;
-#[derive(Clone,Copy)]
-struct Entry{module:&'static str,label:&'static str,href:&'static str}
-fn entries()->Vec<Entry>{
-    let mut list=Vec::new();
-    for module in Module::ALL{
-        let label=module.label();let href=workspace_href(module);
-        list.push(Entry{module:label,label,href});
-        for section in preview_sections(module){
-            if !list.iter().any(|e|e.href==section.href){list.push(Entry{module:label,label:section.label,href:section.href});}
+#[derive(Clone, Copy)]
+struct Entry {
+    module: &'static str,
+    label: &'static str,
+    href: &'static str,
+}
+fn entries() -> Vec<Entry> {
+    let mut list = Vec::new();
+    for module in Module::ALL {
+        let label = module.label();
+        let href = workspace_href(module);
+        list.push(Entry {
+            module: label,
+            label,
+            href,
+        });
+        for section in preview_sections(module) {
+            if !list.iter().any(|e| e.href == section.href) {
+                list.push(Entry {
+                    module: label,
+                    label: section.label,
+                    href: section.href,
+                });
+            }
         }
     }
     list
 }
-fn normalize(s:&str)->String{s.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase()}
+fn normalize(s: &str) -> String {
+    s.split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_lowercase()
+}
 #[component]
-pub fn WorkspaceTools()->impl IntoView{
-    let open=RwSignal::new(false);let query=RwSignal::new(String::new());let route_only=RwSignal::new(String::new());
-    let share_open=RwSignal::new(false);
-    view!{<section class="workspace-utility" aria-label="Alat navigasi lokal">
+pub fn WorkspaceTools() -> impl IntoView {
+    let open = RwSignal::new(false);
+    let query = RwSignal::new(String::new());
+    let route_only = RwSignal::new(String::new());
+    let share_open = RwSignal::new(false);
+    view! {<section class="workspace-utility" aria-label="Alat navigasi lokal">
         <div class="workspace-utility-actions">
             <button type="button" class="secondary" aria-controls="workspace-search-panel" aria-expanded=move||open.get().to_string() on:click=move|_|{open.update(|v|*v=!*v);query.set(String::new());}>"Cari modul / halaman"</button>
             <button type="button" class="secondary" aria-controls="workspace-share-panel" aria-expanded=move||share_open.get().to_string() on:click=move|_|{
