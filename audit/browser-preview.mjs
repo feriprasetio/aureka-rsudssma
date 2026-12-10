@@ -165,6 +165,28 @@ try {
  await page.locator('#workspace-route a[href="#/dashboard"]').click();
  await page.locator('#calculate').waitFor({state:'visible'});
  console.log('AUREKA_WORKSPACE_ROUTES=12 links, fixture navigation, history, reload, legacy CP alias, no fabricated clinical route');
+ await page.goto('http://127.0.0.1:8765/#/peningkatan-kinerja-klinis/clinical-pathway');
+ await page.locator('#cp-diagnosis-list').waitFor();
+ await page.getByRole('link',{name:'Stroke — contoh sintetis'}).click();
+ await page.locator('#cp-diagnosis-detail[data-diagnosis=stroke]').waitFor();
+ assert.equal(await page.locator('#cp-diagnosis-detail .portal-value').first().innerText(),'80.00%');
+ await page.getByRole('link',{name:'Kembali ke daftar diagnosis'}).click();
+ await page.locator('#cp-diagnosis-list').waitFor();
+ await page.getByRole('link',{name:'Mastektomi — contoh sintetis'}).click();
+ await page.locator('#cp-diagnosis-detail[data-diagnosis=mastektomi]').waitFor();
+ assert.equal(await page.locator('#cp-diagnosis-detail .portal-value').first().innerText(),'60.00%');
+ await page.goBack();
+ await page.locator('#cp-diagnosis-list').waitFor();
+ await page.goForward();
+ await page.locator('#cp-diagnosis-detail[data-diagnosis=mastektomi]').waitFor();
+ await page.reload();
+ await page.locator('#cp-diagnosis-detail[data-diagnosis=mastektomi]').waitFor();
+ assert.equal(await page.locator('#cp-diagnosis-detail .portal-value').first().innerText(),'60.00%');
+ assert.equal(await page.locator('#cp-diagnosis-detail[data-diagnosis=stroke]').count(),0);
+ await page.goto('http://127.0.0.1:8765/#/peningkatan-kinerja-klinis/clinical-pathway/contoh-tidak-ada');
+ await page.locator('#cp-diagnosis-missing').waitFor();
+ assert.equal(await page.locator('#cp-diagnosis-detail').count(),0);
+ console.log('AUREKA_CP_WORKSPACE=synthetic diagnosis list, distinct audit summaries, back/forward/reload and unknown-route isolation');
  assert.deepEqual(errors,[]);
  console.log('AUREKA_BROWSER_PREVIEW=7 calculators, 9 theme/mode selections, invalid input, reset, mobile width');
 }finally{await browser.close();}

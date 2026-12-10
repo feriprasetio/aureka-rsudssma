@@ -19,7 +19,11 @@ mod staging_session;
 mod workspace_navigation;
 
 #[cfg(target_arch = "wasm32")]
+mod clinical_workspace;
+
+#[cfg(target_arch = "wasm32")]
 mod preview {
+    use crate::clinical_workspace::{ClinicalWorkspace, diagnosis_slug};
     use crate::workspace_navigation::{current_workspace, related_preview, workspace_href};
     use aureka_contracts::Module;
     use aureka_engine::preview::{CALCULATORS, Failure, evaluate_text, example};
@@ -65,18 +69,19 @@ mod preview {
         serde_json::to_string_pretty(&example(kind)).unwrap_or_default()
     }
 
-    fn browser_route() -> Option<aureka_contracts::navigation::Destination> {
+    fn browser_hash() -> String {
         web_sys::window()
             .and_then(|window| window.location().hash().ok())
-            .and_then(|hash| current_workspace(&hash))
+            .unwrap_or_default()
     }
 
     #[component]
     pub fn App() -> impl IntoView {
-        let route = RwSignal::new(browser_route());
-        let active_workspace = move || route.get().filter(|value| value.module != Module::Home);
+        let route_hash = RwSignal::new(browser_hash());
+        let route = move || current_workspace(&route_hash.get());
+        let active_workspace = move || route().filter(|value| value.module != Module::Home);
         let listener = window_event_listener_untyped("hashchange", move |_| {
-            route.set(browser_route());
+            route_hash.set(browser_hash());
         });
         on_cleanup(move || listener.remove());
         let theme = RwSignal::new(saved_theme());
@@ -128,7 +133,7 @@ mod preview {
                             <p class="eyebrow">"MODUL AUREKA"</p>
                             {Module::ALL.into_iter().map(|module| view! {
                                 <a class="workspace-link" href=workspace_href(module)
-                                    aria-current=move || (route.get().map(|value| value.module).unwrap_or(Module::Home) == module)
+                                    aria-current=move || (route().map(|value| value.module).unwrap_or(Module::Home) == module)
                                         .then_some("page")>
                                     {module.label()}
                                 </a>
@@ -149,6 +154,9 @@ mod preview {
                     <main id="main-content" class="main" tabindex="-1">
                         {move || active_workspace().map(|destination| {
                             let related = related_preview(&destination);
+                            let clinical = (destination.module == Module::Clinical
+                                && destination.section == "audit-pathway")
+                                .then(|| diagnosis_slug(&route_hash.get()).map(str::to_owned));
                             view! {
                                 <section id="workspace-route" class="panel"
                                     data-workspace-section=destination.section.clone()>
@@ -157,6 +165,9 @@ mod preview {
                                     <p class="notice" role="status">
                                         "Rute dikenali. Alur kerja produksi untuk bagian ini belum tersedia."
                                     </p>
+                                    {clinical.map(|slug| view! {
+                                        <ClinicalWorkspace slug=slug/>
+                                    })}
                                     {related.map(|(href, label)| view! {
                                         <p><a class="workspace-shortcut" href=href>{label}</a></p>
                                     })}
