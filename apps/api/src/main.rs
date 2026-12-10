@@ -40,6 +40,7 @@ async fn run() -> Result<(), &'static str> {
                 .map_err(|_| "Invalid authentication configuration")?;
             if staging_reads {
                 router = router.merge(aureka_api::auth::quality::routes(auth.clone()));
+                router = router.merge(aureka_api::auth::staging_session::routes(auth.clone()));
             }
             router = router.merge(aureka_api::auth::routes(auth));
         }

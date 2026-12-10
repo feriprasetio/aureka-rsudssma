@@ -36,3 +36,5 @@ button{background:var(--accent);color:var(--on-accent);border-color:var(--accent
 #quality-preview input,#quality-preview select{width:100%;min-width:0;padding:9px;background:var(--field);color:var(--text);border:1px solid var(--border);border-radius:5px}#quality-preview h3{margin-top:24px}#quality-month{max-width:240px;margin-bottom:12px}#quality-result{font-weight:700;color:var(--accent)}
 
 .workspace-form input,.workspace-form select{width:100%;min-width:0;padding:9px;background:var(--field);color:var(--text);border:1px solid var(--border);border-radius:5px;font:inherit}.workspace-form .portal-grid{margin:12px 0}.workspace-form .table-scroll{max-width:100%;overflow:auto}.workspace-form .portal-table input{min-width:64px;max-width:140px}.workspace-form textarea{height:160px;min-height:120px}.workspace-form a{color:var(--accent);font-weight:650}.workspace-form [hidden]{display:none!important}
+
+#staging-session .portal-table{overflow-wrap:anywhere}#staging-session .portal-table td{max-width:320px}#staging-session [hidden]{display:none!important}button:disabled{opacity:.55;cursor:not-allowed}

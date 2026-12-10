@@ -13,6 +13,7 @@ use axum::{
 use serde::{Deserialize, Serialize};
 
 pub mod quality;
+pub mod staging_session;
 
 const MAX_RESPONSE: usize = 64 * 1024;
 const MAX_TOKEN: usize = 8192;
@@ -27,6 +28,7 @@ pub struct AuthClient {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AuthError {
     InvalidRequest,
+    RateLimited,
     Unauthenticated,
     Forbidden,
     Unavailable,
@@ -36,6 +38,7 @@ impl IntoResponse for AuthError {
     fn into_response(self) -> Response {
         let (status, code) = match self {
             Self::InvalidRequest => (StatusCode::BAD_REQUEST, "invalid_request"),
+            Self::RateLimited => (StatusCode::TOO_MANY_REQUESTS, "rate_limited"),
             Self::Unauthenticated => (StatusCode::UNAUTHORIZED, "unauthenticated"),
             Self::Forbidden => (StatusCode::FORBIDDEN, "forbidden"),
             Self::Unavailable => (StatusCode::SERVICE_UNAVAILABLE, "unavailable"),
