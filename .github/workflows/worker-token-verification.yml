@@ -28,7 +28,7 @@ jobs:
       - run: cargo clippy --locked --target wasm32-unknown-unknown -- -D warnings
       - name: Verify lock and WASM dependency graph
         run: |
-          echo '38835f7fc0001d1e7011215901fa8ad3da2da158eaa14d616e62ade59a0f1eed  Cargo.lock' | sha256sum --check
+          echo '85fb23bd5523865b6c8a701534a1424de88d200d4c46e9fd31e8c1d236113991  Cargo.lock' | sha256sum --check
           cargo tree --locked --target wasm32-unknown-unknown --prefix none > "$RUNNER_TEMP/token-worker-deps.txt"
           if grep -E '^(ring|openssl|openssl-sys|native-tls|aws-lc-sys|aws-lc-rs) v' "$RUNNER_TEMP/token-worker-deps.txt"; then
             exit 1
