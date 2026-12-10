@@ -27,7 +27,7 @@
     }
   },
   "phase": "17-design-system",
-  "status": "development_batch_verified_not_production_ready",
+  "status": "quality_batch_pending_verification_not_production_ready",
   "verified": {
     "source_sha_matches_main": true,
     "target_main_initial_commit": true,
@@ -379,7 +379,9 @@
       "ci_run": 48471082530,
       "ci_job": 148895165077,
       "result": "pass",
-      "scope": "Loopback-only staging profile metadata and unit monthly counts, synthetic mock HTTP only; live RLS/assignment parity pending."
+      "scope": "Loopback-only staging profile metadata and unit monthly counts, synthetic mock HTTP only; live RLS/assignment parity pending.",
+      "merge_commit": "f63f17ff5a076c50dcf2430bc4e0506449cbed1f",
+      "full_workspace_ci": 48471436887
     }
   },
   "not_verified": [
@@ -439,7 +441,7 @@
     "04-domain-contracts": "draft_navigation_contract_verified_domain_entities_pending",
     "05-database-schema": "pending",
     "06-auth-rbac": "partial_session_adapter_and_navigation_policy_verified_mock_only_full_server_rbac_and_live_auth_pending",
-    "07-rest-api": "partial_staging_quality_profiles_and_month_counts_mock_verified_full_regression_pending",
+    "07-rest-api": "partial_staging_quality_reads_mock_verified_live_RLS_pending",
     "08-data-access-optimization": "partial_snapshot_guard_verified_live_reader_pending",
     "09-quality-engine": "partial_spm_monthly_aggregate_numeric_logbook_kernels_verified_full_quality_workflows_pending",
     "10-patient-clinical-engine": "partial_cp_realcost_patient_aggregate_kernels_verified_workflows_pending",

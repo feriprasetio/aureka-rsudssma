@@ -1,20 +1,26 @@
-use aureka_engine::indicator::{compare_observation, compare_target, measurement_kind, monthly_coverage};
+use aureka_engine::indicator::{
+    compare_observation, compare_target, measurement_kind, monthly_coverage,
+};
 use leptos::prelude::*;
-use serde_json::{Value,json};
+use serde_json::{Value, json};
 
-fn samples()->Vec<Value>{
+fn samples() -> Vec<Value> {
     (0..6).map(|i|json!({"continuous":i%2==0,"monthly":(1..=12).filter(|m|(m+i)%4!=0).map(|m|json!({"month":m,"observations":if (m+i)%3==0{0}else{5},"validatedRecords":4,"mean":if i%3==0{None}else{Some(42)},"rate":if i%3==0{None}else{Some(85)}})).collect::<Vec<_>>() })).collect()
 }
 
 #[component]
-pub fn QualityPreview()->impl IntoView{
-    let month=RwSignal::new(1u8);
-    let target=RwSignal::new("80".to_owned());
-    let actual=RwSignal::new("85".to_owned());
-    let kind=RwSignal::new("ratio".to_owned());
-    let operator=RwSignal::new(">=".to_owned());
-    let metrics=move||monthly_coverage(&samples(),month.get()).map(|c|json!(c)).unwrap_or(Value::Null);
-    view!{
+pub fn QualityPreview() -> impl IntoView {
+    let month = RwSignal::new(1u8);
+    let target = RwSignal::new("80".to_owned());
+    let actual = RwSignal::new("85".to_owned());
+    let kind = RwSignal::new("ratio".to_owned());
+    let operator = RwSignal::new(">=".to_owned());
+    let metrics = move || {
+        monthly_coverage(&samples(), month.get())
+            .map(|c| json!(c))
+            .unwrap_or(Value::Null)
+    };
+    view! {
         <section id="quality-preview" class="panel portal" aria-label="Workspace indikator mutu">
             <h2>"Indikator mutu — workspace simulasi"</h2>
             <p class="hint">"Contoh sintetis. Tidak membaca database atau menyimpan data klinis."</p>
