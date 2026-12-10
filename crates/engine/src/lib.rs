@@ -1,0 +1,47 @@
+#![forbid(unsafe_code)]
+
+//! Pure computation kernels adapted from the verified Rust engine at source
+//! 2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311. No database or authorization access.
+
+pub mod logbook;
+pub mod realcost;
+
+pub const SPM_MONTH_VALUES: usize = 12 * 6;
+
+/// Preserve IEEE-754 addition order, including cancellation and nonfinite values.
+pub fn ordered_sum(values: &[f64]) -> f64 {
+    values.iter().fold(0.0, |sum, value| sum + value)
+}
+
+/// Accumulate the six monthly SPM metrics across profiles in source order.
+pub fn rollup_spm(profiles: &[[f64; SPM_MONTH_VALUES]]) -> [f64; SPM_MONTH_VALUES] {
+    let mut totals = [0.0; SPM_MONTH_VALUES];
+    for profile in profiles {
+        for (total, value) in totals.iter_mut().zip(profile) {
+            *total += *value;
+        }
+    }
+    totals
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ordered_numeric_semantics() {
+        assert_eq!(ordered_sum(&[]).to_bits(), 0.0_f64.to_bits());
+        assert_eq!(ordered_sum(&[1e16, 1.0, -1e16]), 0.0);
+        assert!(ordered_sum(&[f64::INFINITY, f64::NEG_INFINITY]).is_nan());
+        assert_eq!(ordered_sum(&[1.25, 2.5, -0.5]), 3.25);
+    }
+
+    #[test]
+    fn rollup_preserves_order_and_slots() {
+        assert_eq!(rollup_spm(&[]), [0.0; SPM_MONTH_VALUES]);
+        let mut profile = [0.0; SPM_MONTH_VALUES];
+        profile[71] = 3.25;
+        assert_eq!(rollup_spm(&[profile, profile])[71], 6.5);
+        assert_eq!(rollup_spm(&[profile, profile])[0], 0.0);
+    }
+}
