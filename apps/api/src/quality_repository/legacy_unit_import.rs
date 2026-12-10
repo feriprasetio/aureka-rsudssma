@@ -133,18 +133,95 @@ fn rehab(row:&LegacyLogbookRow,m:&[Master],year:i32)->Result<()>{
     }
     Ok(())
 }
+
+fn ibs(row:&LegacyLogbookRow,m:&[Master])->Result<()>{
+    base(row,4,"patient_episode","Instalasi Bedah Sentral",2026)?;
+    let p=&row.payload;let c=&p["core_data"];let f=&c["form_fields"];let s=&c["source_import"];
+    let values=&s["source_indicator_values"];
+    if p["review_required"]!=true||row.responses.len()!=5||!values.is_object()||!s["source_warnings"].is_array(){return Err(RpcError::Invalid);}
+    let n=integer(s,"source_excel_row").filter(|n|(3..=5003).contains(n)).ok_or(RpcError::Invalid)?;
+    let day=required(p,"record_date")?;
+    let cross=!day.starts_with("2026-");
+    if integer(s,"source_excel_no")!=Some(n-2)||text(p,"subject_key")!=Some(format!("excel-pmkp-ibs-2026:row:{n}").as_str())
+        ||!eq(c,"patient_name",f,"Nama Pasien")||!eq(c,"medical_record_no",f,"No. Rekam Medis")
+        ||text(c,"admission_at")!=Some(day)||text(f,"Tanggal Masuk")!=Some(day)
+        ||flag(s,"allow_cross_year")?!=cross||flag(s,"exclude_from_profile_year_metrics")?!=cross{return Err(RpcError::Invalid);}
+    let suffix=regex::Regex::new(r"(?i)\s*\(code\s*([1-3])\)$").map_err(|_|RpcError::Database)?;
+    let mut seen=HashSet::new();
+    for r in &row.responses{
+        let id=id(r,"indicator_id")?;let master=m.iter().find(|m|m.id==id).ok_or(RpcError::Invalid)?;
+        if !seen.insert(id){return Err(RpcError::Invalid);}
+        let label=required(r,"response_label")?;
+        let code=field(r,"response_code").ok_or(RpcError::Invalid)?;
+        let source=required(values,&master.code)?;
+        let captures=suffix.captures(source).ok_or(RpcError::Invalid)?;
+        if captures.get(1).map(|m|m.as_str())!=Some(code.as_str())
+            ||suffix.replace(source,"").as_ref()!=label{return Err(RpcError::Invalid);}
+        for v in [&r["raw_value"],&c["indicator_values"][&master.code]]{
+            if text(v,"answer")!=Some(label)||field(v,"code").as_deref()!=Some(code.as_str())
+                ||text(v,"source_value")!=Some(source){return Err(RpcError::Invalid);}
+        }
+        option(master,r)?;
+    }
+    Ok(())
+}
+fn rekam_medis(row:&LegacyLogbookRow,m:&[Master])->Result<()>{
+    base(row,13,"event","Instalasi Rekam Medis",2026)?;
+    let p=&row.payload;let c=&p["core_data"];let f=&c["form_fields"];let s=&c["source_import"];
+    let n=integer(s,"source_excel_row").filter(|n|(3..=5003).contains(n)).ok_or(RpcError::Invalid)?;
+    let no=field(s,"source_excel_no").ok_or(RpcError::Invalid)?;
+    let sha=required(s,"source_file_sha256")?;
+    let day=required(p,"record_date")?;
+    if row.responses.len()!=2||text(c,"measurement_grain")!=Some("event")||no.is_empty()||no.starts_with('0')
+        ||!no.bytes().all(|b|b.is_ascii_digit())||sha.len()!=64||!sha.bytes().all(|b|b.is_ascii_digit()||(b'a'..=b'f').contains(&b))
+        ||text(p,"subject_key")!=Some(format!("excel-pmkp-rekam-medis-2026:row:{n}").as_str())
+        ||field(f,"No.").as_deref()!=Some(no.as_str())||!day.starts_with("2026-")
+        ||text(c,"admission_at")!=Some(format!("{day}T00:00:00").as_str())||text(f,"Tanggal Masuk")!=Some(day)
+        ||!eq(c,"patient_name",f,"Nama Pasien")||!eq(c,"medical_record_no",f,"No. Rekam Medis"){return Err(RpcError::Invalid);}
+    for k in ["Nama Pasien","No. Rekam Medis","Tanggal Masuk","SEP","DPJP","Klaim","KLPCM"]{required(f,k)?;}
+    let mut seen=HashSet::new();let mut any_review=false;
+    for r in &row.responses{
+        let id=id(r,"indicator_id")?;let master=m.iter().find(|m|m.id==id).ok_or(RpcError::Invalid)?;
+        if !seen.insert(id){return Err(RpcError::Invalid);}
+        let label=required(r,"response_label")?;let raw=&r["raw_value"];let code=field(r,"response_code");
+        let source=required(f,if master.code=="13.1"{"Klaim"}else{"KLPCM"})?;
+        if !raw.is_object()||!raw["source_option"].is_boolean()||!raw["review_required"].is_boolean()
+            ||text(raw,"answer")!=Some(label)||text(raw,"source_value")!=Some(source)||text(raw,"source_label")!=Some(source)
+            ||field(raw,"code")!=code||c["indicator_values"][&master.code]!=*raw{return Err(RpcError::Invalid);}
+        let source_only=flag(raw,"source_option")?;
+        let review=if let Some(code)=code.as_deref(){
+            if source_only||!matches!(code,"1"|"2"|"3"){return Err(RpcError::Invalid);}
+            flag(option(master,r)?,"review_required")?
+        }else if source_only{
+            if !flag(raw,"review_required")?||required(r,"other_text").is_err()||label!=source{return Err(RpcError::Invalid);}
+            true
+        }else{
+            let opt=option(master,r)?;
+            if opt["review_required"].is_null(){true}else{flag(opt,"review_required")?}
+        };
+        if flag(raw,"review_required")?!=review||text(r,"review_status").unwrap_or("not_required")!=if review{"pending"}else{"not_required"}{
+            return Err(RpcError::Invalid);}
+        any_review|=review;
+    }
+    if flag(p,"review_required")?!=any_review{return Err(RpcError::Invalid);}
+    Ok(())
+}
+
 impl QualityRepository {
     pub async fn import_ambulance_logbook_batch(&self,actor:Uuid,rows:Vec<LegacyLogbookRow>)->Result<Value>{self.import_legacy_unit(actor,3,rows).await}
     pub async fn import_it_logbook_batch(&self,actor:Uuid,rows:Vec<LegacyLogbookRow>)->Result<Value>{self.import_legacy_unit(actor,2,rows).await}
     pub async fn import_rehab_medik_logbook_batch(&self,actor:Uuid,rows:Vec<LegacyLogbookRow>)->Result<Value>{self.import_legacy_unit(actor,12,rows).await}
+    pub async fn import_ibs_logbook_batch(&self,actor:Uuid,rows:Vec<LegacyLogbookRow>)->Result<Value>{self.import_legacy_unit(actor,4,rows).await}
+    pub async fn import_rekam_medis_logbook_batch(&self,actor:Uuid,rows:Vec<LegacyLogbookRow>)->Result<Value>{self.import_legacy_unit(actor,13,rows).await}
     async fn import_legacy_unit(&self,actor:Uuid,room:i64,mut rows:Vec<LegacyLogbookRow>)->Result<Value>{
-        let (limit,grain,codes):(usize,&str,&[&str])=match room{3=>(500,"event",&["3.1"]),2=>(100,"activity",&["2.1"]),12=>(20,"patient_episode",&["12.1","12.2","12.3","12.4","12.5","12.6"]),_=>return Err(RpcError::Invalid)};
+        let (limit,grain,codes):(usize,&str,&[&str])=match room{3=>(500,"event",&["3.1"]),2=>(100,"activity",&["2.1"]),12=>(20,"patient_episode",&["12.1","12.2","12.3","12.4","12.5","12.6"]),4=>(500,"patient_episode",&["4.1","4.2","4.3","4.4","4.5"]),13=>(100,"event",&["13.1","13.2"]),_=>return Err(RpcError::Invalid)};
         if !(1..=limit).contains(&rows.len()){return Err(RpcError::Invalid);}
-        let mut years=std::collections::BTreeSet::new();let mut seen=HashSet::new();
+        let mut years=std::collections::BTreeSet::new();let mut seen=HashSet::new();let mut source_nos=HashSet::new();
         for row in &rows{
             let year=integer(&row.payload,"profile_year").filter(|y|(2026..=2100).contains(y)).ok_or(RpcError::Invalid)? as i32;
             if room!=12&&year!=2026{return Err(RpcError::Invalid);}
             years.insert(year);
+            if room==13&&!source_nos.insert(field(&row.payload["core_data"]["form_fields"],"No.").ok_or(RpcError::Invalid)?){return Err(RpcError::Invalid);}
             if !seen.insert(required(&row.payload,"subject_key")?.to_owned()){return Err(RpcError::Invalid);}
         }
         let mut tx=self.pool.begin().await?;
@@ -156,14 +233,14 @@ impl QualityRepository {
         for row in &mut rows{
             let year=integer(&row.payload,"profile_year").ok_or(RpcError::Invalid)? as i32;
             let m=catalog.get(&year).ok_or(RpcError::Conflict)?;
-            match room{3=>ambulance(row,m)?,2=>it(row,m)?,12=>rehab(row,m,year)?,_=>return Err(RpcError::Invalid)}
+            match room{3=>ambulance(row,m)?,2=>it(row,m)?,12=>rehab(row,m,year)?,4=>ibs(row,m)?,13=>rekam_medis(row,m)?,_=>return Err(RpcError::Invalid)}
         }
         let received=rows.len();let mut imported=Vec::new();let mut skipped=0;
         for row in rows{
             let key=required(&row.payload,"subject_key")?.to_owned();
             let year=integer(&row.payload,"profile_year").ok_or(RpcError::Invalid)? as i32;
             let exists=sqlx::query_scalar::<_,bool>("SELECT EXISTS(SELECT 1 FROM aureka_quality.quality_records
-                WHERE room_id=$1 AND profile_year=$2 AND subject_key=$3 AND ($1=3 OR (measurement_grain=$4 AND status<>'archived' AND ($1<>2 OR archived_at IS NULL))))")
+                WHERE room_id=$1 AND profile_year=$2 AND subject_key=$3 AND ($1 IN (3,4,13) OR (measurement_grain=$4 AND status<>'archived' AND ($1<>2 OR archived_at IS NULL))))")
                 .bind(room).bind(year).bind(&key).bind(grain).fetch_one(&mut *tx).await?;
             if exists{skipped+=1;continue;}
             let saved=Self::save_logbook_in_transaction(&mut tx,actor,SaveLogbook{record_id:None,payload:row.payload,responses:row.responses,attributions:row.attributions}).await?;
