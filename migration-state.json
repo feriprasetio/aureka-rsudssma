@@ -6,7 +6,10 @@
     "branch": "main",
     "baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
     "head_verified": true,
-    "access_policy": "read-only"
+    "access_policy": "read-only",
+    "last_observed_main_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "baseline_changed": false,
+    "main_drift_detected": true
   },
   "target": {
     "repo": "feriprasetio/aureka-rsudssma",
@@ -15,7 +18,7 @@
     "phase_branch": "migration/01-active-code-audit"
   },
   "phase": "01-active-code-audit",
-  "status": "partial_static_audit_blocked",
+  "status": "static_graph_and_source_engine_passed_production_baseline_blocked",
   "verified": {
     "source_sha_matches_main": true,
     "target_main_initial_commit": true,
@@ -41,36 +44,53 @@
       "blob_count": 1270,
       "tree_entries": 1333,
       "classification_counts": {
-        "UNVERIFIED": 374,
+        "UNVERIFIED": 65,
         "REFERENCE": 450,
-        "ACTIVE": 16,
-        "CONDITIONAL": 123,
+        "CONDITIONAL": 448,
         "TEST": 307
       },
-      "graph_edges": 120,
-      "graph_scan_roots": [
-        "app/page.tsx",
-        "app/layout.tsx",
-        "app/lapor/page.tsx",
-        "components/HomeClient.tsx",
-        "app/aureka-global.css",
-        "lib/aureka/module-registry.ts"
-      ],
-      "registry_module_count": 12,
-      "manifest_readback_unique_paths": 1270
+      "manifest_readback_unique_paths": 1270,
+      "static_graph": {
+        "scanned_file_modes": 432,
+        "imports": 1221,
+        "unresolved_scanner": 0,
+        "api_observations": 772,
+        "run_id": 48447732822,
+        "job_id": 148815727540
+      }
+    },
+    "source_engine": {
+      "run_id": 48447995190,
+      "job_id": 148816600033,
+      "conclusion": "success",
+      "native_default": 2,
+      "native_all_features": 3,
+      "wasm_numeric_parity": "pass",
+      "synthetic_benchmark": "pass",
+      "reuse_candidate": true
+    },
+    "database_catalog_summary": {
+      "read_only": true,
+      "schemas": 9,
+      "tables": 140,
+      "rls_enabled": 140,
+      "views": 9,
+      "routines": 360,
+      "indexes": 621,
+      "policies": 238,
+      "edge_functions_active": 11,
+      "structural_fingerprints": "audit/database-schema-baseline.json"
     }
   },
   "not_verified": [
-    "live production response and deployed artifact identity",
-    "database schema baseline and backup/restore readiness",
-    "runtime coverage",
-    "performance baseline",
-    "Rust quality gates",
-    "full transitive dependency graph",
-    "runtime coverage by role and unit",
-    "deployed Edge Function version and caller map",
-    "clinical formula parity",
-    "approved asset/data sensitivity review"
+    "Public deployment identity: pinned baseline meta check failed, run 48447995190 job 148816599577",
+    "Complete production schema DDL, grants, backup/restore readiness",
+    "Runtime reachability and role/unit isolation",
+    "Edge Function source digest parity",
+    "Approved asset/data sensitivity",
+    "Clinical formula coverage beyond source engine tests",
+    "End-to-end API/database/browser performance",
+    "Target Rust workspace and quality gates"
   ],
   "constraints": {
     "source_mutation": false,
@@ -82,7 +102,7 @@
     "no_patient_data_or_secrets_in_git": true
   },
   "next": "01-active-code-audit",
-  "next_gate": "Complete transitive graph, role/unit/feature-flag coverage, production and schema/performance baselines; no merge or Rust implementation before applicable gates pass.",
+  "next_gate": "Resolve pinned/public build discrepancy without changing source; obtain full private schema-only export and restore evidence; finish role/unit/feature-flag and runtime coverage; only then mark phases 00/01 passed and advance.",
   "phases": [
     "00-baseline-freeze",
     "01-active-code-audit",
@@ -111,13 +131,23 @@
   ],
   "merge_policy": "No merge before applicable phase gates pass; no production cutover without approval.",
   "phase_status": {
-    "00-baseline-freeze": "checkpoint_pending_live_and_database_verification",
-    "01-active-code-audit": "partial_inventory_complete_not_gate_passed",
-    "02-functional-parity-matrix": "seed_only"
+    "00-baseline-freeze": "partial_public_build_mismatch_database_ddl_restore_and_e2e_pending",
+    "01-active-code-audit": "static_graph_passed_runtime_role_feature_flags_pending",
+    "02-functional-parity-matrix": "expanded_static_contract_no_target_implementation"
   },
   "blockers": [
-    "Local sandbox DNS cannot resolve github.com, and cargo is unavailable on PATH; no local source clone/build/test.",
-    "Production database schema, backup and performance verification outstanding.",
-    "Backend hosting is not yet specified; production cutover requires approval."
+    "Source main drifted from pinned SHA; keep baseline unchanged pending explicit approval of any rebaseline.",
+    "Public build identity check failed; do not mark phase 00 complete or merge.",
+    "Full production schema/restore and role/runtime evidence remain outstanding.",
+    "Backend host and deployment credentials not specified."
+  ],
+  "evidence_paths": [
+    "active-code-manifest.json",
+    "excluded-code-manifest.json",
+    "functional-parity-matrix.json",
+    "audit/database-schema-baseline.json",
+    "audit/performance-baseline.json",
+    "audit/source-graph.mjs",
+    ".github/workflows/pinned-source-audit.yml"
   ]
 }
