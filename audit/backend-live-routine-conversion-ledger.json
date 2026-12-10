@@ -3,8 +3,8 @@
   "scope": "Application schemas only; extension-owned routines excluded; live catalog distinct from pinned repository baseline. No application rows read.",
   "method": "Candidate links identified from this migration branch; not a verified parity assessment. Other existing Rust implementations may exist for unreconciled routines. Overloads are inventoried individually.",
   "total_routines": 359,
-  "identified_candidate_routine_links": 203,
-  "unreconciled_routine_entries": 156,
+  "identified_candidate_routine_links": 221,
+  "unreconciled_routine_entries": 138,
   "active_edge_functions": 11,
   "release_allowed": false,
   "routines": [
@@ -35,7 +35,9 @@
       "returns": "text",
       "volatility": "i",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/identity_admin.rs",
+      "notes": "Native candidate; runtime authorization, compatibility and differential verification pending."
     },
     {
       "schema": "aureka_governance",
@@ -2032,7 +2034,9 @@
       "returns": "TABLE(user_id uuid, full_name text, email text, primary_room_id bigint, role_id uuid, is_active boolean, created_at timestamp with time zone, role_code text, role_name text)",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/identity_admin.rs",
+      "notes": "Native candidate; runtime authorization, compatibility and differential verification pending."
     },
     {
       "schema": "public",
@@ -2041,7 +2045,9 @@
       "returns": "TABLE(user_id uuid, full_name text, email text, primary_room_id bigint, role_id uuid, is_active boolean, created_at timestamp with time zone, deactivated_at timestamp with time zone)",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/identity_admin.rs",
+      "notes": "Native candidate; runtime authorization, compatibility and differential verification pending."
     },
     {
       "schema": "public",
@@ -2050,7 +2056,9 @@
       "returns": "TABLE(user_id uuid, full_name text, email text, username text, primary_room_id bigint, role_id uuid, is_active boolean, created_at timestamp with time zone, deactivated_at timestamp with time zone, must_change_password boolean)",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/identity_admin.rs",
+      "notes": "Native candidate; runtime authorization, compatibility and differential verification pending."
     },
     {
       "schema": "public",
@@ -2069,7 +2077,9 @@
       "returns": "boolean",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/identity_admin.rs",
+      "notes": "Native candidate; runtime authorization, compatibility and differential verification pending."
     },
     {
       "schema": "public",
@@ -2211,7 +2221,9 @@
       "returns": "boolean",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/identity_admin.rs",
+      "notes": "Native candidate; runtime authorization, compatibility and differential verification pending."
     },
     {
       "schema": "public",
@@ -2220,7 +2232,9 @@
       "returns": "boolean",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/identity_admin.rs",
+      "notes": "Native candidate; runtime authorization, compatibility and differential verification pending."
     },
     {
       "schema": "public",
@@ -2674,7 +2688,9 @@
       "returns": "void",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/identity_admin.rs",
+      "notes": "Native candidate; runtime authorization, compatibility and differential verification pending."
     },
     {
       "schema": "public",
@@ -2991,7 +3007,9 @@
       "returns": "jsonb",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/identity_admin.rs",
+      "notes": "Native candidate; runtime authorization, compatibility and differential verification pending."
     },
     {
       "schema": "public",
@@ -3426,7 +3444,9 @@
       "returns": "boolean",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/identity_admin.rs",
+      "notes": "Native candidate; runtime authorization, compatibility and differential verification pending."
     },
     {
       "schema": "public",
@@ -3472,7 +3492,9 @@
       "returns": "boolean",
       "volatility": "v",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/nara_sessions.rs",
+      "notes": "Native session/lifecycle candidate; trusted R2 adapter, verified object reconciliation and runtime RLS pending."
     },
     {
       "schema": "public",
@@ -3481,7 +3503,9 @@
       "returns": "void",
       "volatility": "v",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/nara_sessions.rs",
+      "notes": "Native session/lifecycle candidate; trusted R2 adapter, verified object reconciliation and runtime RLS pending."
     },
     {
       "schema": "public",
@@ -3490,7 +3514,9 @@
       "returns": "trigger",
       "volatility": "v",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "db/neon/nara_original_lifecycle_candidate.sql",
+      "notes": "Native session/lifecycle candidate; trusted R2 adapter, verified object reconciliation and runtime RLS pending."
     },
     {
       "schema": "public",
@@ -3499,7 +3525,9 @@
       "returns": "TABLE(file_name text, storage_path text)",
       "volatility": "v",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/nara_sessions.rs",
+      "notes": "Native session/lifecycle candidate; trusted R2 adapter, verified object reconciliation and runtime RLS pending."
     },
     {
       "schema": "public",
@@ -3508,7 +3536,9 @@
       "returns": "TABLE(response_text text, artifact_json jsonb, saved_tokens integer, hit_count bigint)",
       "volatility": "v",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/nara_sessions.rs",
+      "notes": "Native session/lifecycle candidate; trusted R2 adapter, verified object reconciliation and runtime RLS pending."
     },
     {
       "schema": "public",
@@ -3517,7 +3547,9 @@
       "returns": "void",
       "volatility": "v",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/nara_sessions.rs",
+      "notes": "Native session/lifecycle candidate; trusted R2 adapter, verified object reconciliation and runtime RLS pending."
     },
     {
       "schema": "public",
@@ -3526,7 +3558,9 @@
       "returns": "text[]",
       "volatility": "v",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/nara_sessions.rs",
+      "notes": "Native session/lifecycle candidate; trusted R2 adapter, verified object reconciliation and runtime RLS pending."
     },
     {
       "schema": "public",
@@ -3535,7 +3569,9 @@
       "returns": "text",
       "volatility": "v",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/nara_sessions.rs",
+      "notes": "Native session/lifecycle candidate; trusted R2 adapter, verified object reconciliation and runtime RLS pending."
     }
   ],
   "edge_functions": [
