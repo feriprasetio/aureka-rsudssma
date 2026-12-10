@@ -6236,7 +6236,7 @@
       "target_path_or_route": "db/migrations/0001_identity_foundation.sql",
       "phase": "P00/P03",
       "access_contract": "Source policies observed; policy semantics and unit scope still require verification.",
-      "data_semantics": "Same-name source and target; columns, constraints and migration semantics require detailed comparison.",
+      "data_semantics": "All seven column names, formatted types and nullability match the target DDL.",
       "test_ids": [],
       "verification_status": "DISCOVERED",
       "approved_exception": null
@@ -6254,7 +6254,7 @@
       "target_path_or_route": "db/migrations/0001_identity_foundation.sql",
       "phase": "P00/P03",
       "access_contract": "Source policies observed; policy semantics and unit scope still require verification.",
-      "data_semantics": "Same-name source and target; columns, constraints and migration semantics require detailed comparison.",
+      "data_semantics": "Eleven columns match by name, formatted type and nullability. Source also has nullable timestamptz must_change_password_at from 20261022080000_unit_accounts_username_validator_first_password.sql. Forced-rotation timestamp lifecycle remains open.",
       "test_ids": [],
       "verification_status": "DISCOVERED",
       "approved_exception": null
@@ -6272,7 +6272,7 @@
       "target_path_or_route": "db/migrations/0001_identity_foundation.sql",
       "phase": "P00/P03",
       "access_contract": "Source policies observed; policy semantics and unit scope still require verification.",
-      "data_semantics": "Same-name source and target; columns, constraints and migration semantics require detailed comparison.",
+      "data_semantics": "All six column names, formatted types and nullability match the target DDL.",
       "test_ids": [],
       "verification_status": "DISCOVERED",
       "approved_exception": null
@@ -6290,7 +6290,7 @@
       "target_path_or_route": "db/migrations/0001_identity_foundation.sql",
       "phase": "P00/P03",
       "access_contract": "Source policies observed; policy semantics and unit scope still require verification.",
-      "data_semantics": "Same-name source and target; columns, constraints and migration semantics require detailed comparison.",
+      "data_semantics": "All seven column names, formatted types and nullability match the target DDL.",
       "test_ids": [],
       "verification_status": "DISCOVERED",
       "approved_exception": null

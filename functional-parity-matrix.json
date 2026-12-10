@@ -1528,12 +1528,14 @@
       "functional-parity-matrix.json"
     ],
     "matching_table_names": 4,
+    "matching_column_names_types_and_nullability": 31,
+    "source_only_column": "aureka_system.user_profiles.must_change_password_at",
     "target_auth_tables_without_same_name_source": [
       "aureka_auth.auth_users",
       "aureka_auth.sessions"
     ],
     "remaining": [
-      "Compare effective identity columns, constraints, triggers, policies and grants.",
+      "Compare effective defaults, constraints, triggers, policies and grants. Verify the forced password rotation timestamp lifecycle.",
       "Map managed auth, credentials and session lifecycle to the Rust replacement."
     ],
     "release_allowed": false
