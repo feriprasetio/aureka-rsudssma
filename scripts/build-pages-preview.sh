@@ -21,7 +21,16 @@ chmod +x "$trunk_bin"
 rustup show active-toolchain
 rustup target add wasm32-unknown-unknown
 cd "$root/apps/web"
-"$trunk_bin" build --release --locked
+# Retry only a transient upstream download timeout. Never bypass wasm-opt or build checks.
+for attempt in 1 2 3; do
+  if "$trunk_bin" build --release --locked 2>&1 | tee "$tmp/build.log"; then
+    break
+  fi
+  if [ "$attempt" -eq 3 ] || ! grep -Eq '504 Gateway Timeout|Client\(504\)' "$tmp/build.log"; then
+    exit 1
+  fi
+  sleep "$((attempt * 10))"
+done
 # Refuse incomplete, oversized or missing security-header distributions.
 test -s dist/index.html
 test -s dist/_headers
