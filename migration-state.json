@@ -1759,5 +1759,30 @@
     ],
     "next": "Verify integrated CI on exact head; no production endpoints, data migration or release authorization.",
     "release_allowed": false
+  },
+  "quality_snapshot_materialization_candidate": {
+    "phase": "P00/P03 independent synthetic candidate",
+    "status": "candidate_materialization_ci_pending",
+    "source_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "reviewed_target_sha": "d2d7c3ea5ac5835e84dfb5b12339e6333efdce3f",
+    "changed_files": [
+      "db/neon/quality_snapshot_materialization_candidate.sql",
+      "db/neon/ci_quality_snapshot_materialization.sql",
+      ".github/workflows/quality-snapshot-materialization.yml",
+      "docs/QUALITY_SNAPSHOT_MATERIALIZATION.md",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "tests": [
+      {
+        "name": "Isolated PostgreSQL scoped replacement and rejection/rollback",
+        "result": "pending"
+      }
+    ],
+    "limitations": [
+      "No real source export, provenance/freshness proof, approved importer role, runtime writes, production migration or deployment.",
+      "Completeness assertion requires an independently verified manifest; no release gate promoted."
+    ],
+    "release_allowed": false
   }
 }
