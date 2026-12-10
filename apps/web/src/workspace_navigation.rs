@@ -99,7 +99,19 @@ pub fn preview_sections(module: Module) -> &'static [SectionLink] {
         "#/program/recommendations",
         "Pemantauan RTL",
     )];
+    const SETTINGS: &[SectionLink] = &[
+        link("profile", "#/pengaturan/profile", "Profil akun"),
+        link("security", "#/pengaturan/security", "Keamanan"),
+        link("users", "#/pengaturan/users", "Pengguna"),
+        link("units", "#/pengaturan/units", "Unit kerja"),
+        link("system", "#/pengaturan/system", "Konfigurasi sistem"),
+        link("permissions", "#/pengaturan/permissions", "Hak akses"),
+        link("mydata", "#/pengaturan/mydata", "Data saya"),
+        link("audit", "#/pengaturan/audit-log", "Audit akses"),
+        link("legal", "#/pengaturan/legal", "Legal"),
+    ];
     match module {
+        Module::Settings => SETTINGS,
         Module::Patients => PATIENTS,
         Module::Quality => QUALITY,
         Module::Clinical => CLINICAL,
