@@ -247,3 +247,69 @@ impl QualityRepository {
         Ok(true)
     }
 }
+
+impl QualityRepository {
+    /// Source publish_indicator_profile_version. Numeric target is passed as text
+    /// directly to PostgreSQL numeric rather than converting it to an f64.
+    pub async fn publish_indicator_profile_version(&self, verified_actor: Uuid, prior: Uuid, p: Value) -> Result<Uuid> {
+        if prior.is_nil() || !p.is_object() { return Err(RpcError::Invalid); }
+        let code=text(&p,"code").filter(|s| !s.is_empty()).ok_or(RpcError::Invalid)?;
+        let title=text(&p,"title").filter(|s| !s.is_empty()).ok_or(RpcError::Invalid)?;
+        let room=integer(&p,"room_id").filter(|n| *n>0).ok_or(RpcError::Invalid)?;
+        let year_text=field(&p,"profile_year").ok_or(RpcError::Invalid)?;
+        if year_text.len()!=4 || !year_text.bytes().all(|b| b.is_ascii_digit()) { return Err(RpcError::Invalid); }
+        let year=year_text.parse::<i32>().map_err(|_| RpcError::Invalid)?;
+        let version=i32::try_from(integer(&p,"version").ok_or(RpcError::Invalid)?).map_err(|_| RpcError::Invalid)?;
+        if text(&p,"status")!=Some("published") || p.get("is_active").and_then(Value::as_bool)!=Some(true)
+            || !p.get("schema_json").is_some_and(Value::is_object) || !p.get("options_json").is_some_and(Value::is_array) {
+            return Err(RpcError::Invalid);
+        }
+        let grain=text(&p,"measurement_grain").filter(|s| !s.is_empty()).unwrap_or("activity");
+        if !allowed_grain(grain) { return Err(RpcError::Invalid); }
+        // Require numeric input as a string to prevent serde_json rounding prior to the DB cast.
+        let target=match p.get("target_value") {
+            None | Some(Value::Null) => None,
+            Some(Value::String(s)) if s.is_empty()=>None,
+            Some(Value::String(s)) if s.len()<=128 && s.bytes().any(|b| b.is_ascii_digit())
+                && s.bytes().all(|b| b.is_ascii_digit() || matches!(b,b'.'|b'+'|b'-'|b'e'|b'E')) => Some(s.as_str()),
+            _=>return Err(RpcError::Invalid),
+        };
+        let mut tx=self.pool.begin().await?;
+        let (role,_)=actor_role(&mut tx,verified_actor).await?;
+        if role!="ADMIN" { return Err(RpcError::Forbidden); }
+        let (old_version,old_year,old_room,old_code)=sqlx::query_as::<_,(i32,i32,i64,String)>(
+            "SELECT version,profile_year,room_id,code FROM aureka_quality.indicator_profiles
+             WHERE id=$1::text::uuid AND status IN ('published','draft') FOR UPDATE")
+            .bind(prior.to_string()).fetch_optional(&mut *tx).await?.ok_or(RpcError::Conflict)?;
+        // Retiring a profile must not move its identity to a different room/year/code.
+        if old_version.checked_add(1)!=Some(version) || old_year!=year || old_room!=room || old_code!=code {
+            return Err(RpcError::Conflict);
+        }
+        let actor=verified_actor.to_string();
+        sqlx::query("UPDATE aureka_quality.indicator_profiles SET status='retired',is_active=false,
+            updated_by=$2::text::uuid,updated_at=now() WHERE id=$1::text::uuid")
+            .bind(prior.to_string()).bind(&actor).execute(&mut *tx).await?;
+        let new_id=sqlx::query_scalar::<_,String>("INSERT INTO aureka_quality.indicator_profiles
+            (profile_year,code,room_id,unit_name,title,indicator_type,category,unit_of_measure,target_text,
+             target_operator,target_value,numerator_definition,denominator_definition,measurement_grain,
+             schema_json,options_json,version,status,is_active,created_by,updated_by)
+            VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::text::numeric,$12,$13,$14,
+                   $15::text::jsonb,$16::text::jsonb,$17,'published',true,$18::text::uuid,$18::text::uuid)
+            RETURNING id::text")
+            .bind(year).bind(code).bind(room).bind(field(&p,"unit_name").unwrap_or_default()).bind(title)
+            .bind(optional(&p,"indicator_type")).bind(optional(&p,"category")).bind(optional(&p,"unit_of_measure"))
+            .bind(optional(&p,"target_text")).bind(optional(&p,"target_operator").unwrap_or_else(|| "=".into()))
+            .bind(target).bind(optional(&p,"numerator_definition")).bind(optional(&p,"denominator_definition"))
+            .bind(grain).bind(p["schema_json"].to_string()).bind(p["options_json"].to_string()).bind(version)
+            .bind(&actor).fetch_one(&mut *tx).await?;
+        let id=Uuid::parse_str(&new_id).map_err(|_| RpcError::Database)?;
+        sqlx::query("INSERT INTO aureka_quality.audit_log(actor_id,action,table_name,record_id,before_json,after_json)
+            VALUES($1::text::uuid,'INDICATOR_VERSION_PUBLISHED','indicator_profiles',$2::text::uuid,$3::text::jsonb,$4::text::jsonb)")
+            .bind(&actor).bind(&new_id)
+            .bind(serde_json::json!({"id":prior,"version":old_version}).to_string())
+            .bind(serde_json::json!({"id":id,"version":version,"room_id":room}).to_string())
+            .execute(&mut *tx).await?;
+        tx.commit().await?;
+        Ok(id)
+    }
+}
