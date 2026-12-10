@@ -73,6 +73,12 @@ mod insights_workspace;
 mod nara_workspace;
 
 #[cfg(target_arch = "wasm32")]
+mod nara_mascot;
+
+#[cfg(target_arch = "wasm32")]
+mod quality_review_workspace;
+
+#[cfg(target_arch = "wasm32")]
 mod preview {
     use crate::actionable_dashboard::ActionableDashboard;
     use crate::clinical_workspace::{ClinicalWorkspace, diagnosis_slug};
@@ -337,6 +343,10 @@ mod preview {
                                         .then(|| view! { <crate::patient_patterns::PatientPatterns section=destination.section.clone()/> })}
                                     {(destination.module == Module::Settings && destination.section == "legal")
                                         .then(|| view! { <crate::legal_workspace::LegalWorkspace/> })}
+                                    {(destination.module == Module::Quality && matches!(destination.section.as_str(), "profile-indicators" | "quality-reconciliation" | "audit-indicators"))
+                                        .then(|| view! { <crate::quality_review_workspace::QualityReview section=destination.section.clone()/> })}
+                                    {(destination.module == Module::Risk && matches!(destination.section.as_str(), "mitigation" | "connections" | "profile" | "evaluation"))
+                                        .then(|| view! { <crate::quality_review_workspace::RiskEffectiveness/> })}
                                     {show_quality.then(|| view! { <QualityAggregate/> })}
                                     {(destination.module == Module::Patients && matches!(destination.section.as_str(), "icd" | "los"))
                                         .then(|| view! { <PatientAggregate/> })}

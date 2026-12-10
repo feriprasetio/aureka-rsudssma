@@ -3,8 +3,8 @@
   "scope": "Application schemas only; extension-owned routines excluded; live catalog distinct from pinned repository baseline. No application rows read.",
   "method": "Candidate links identified from this migration branch; not a verified parity assessment. Other existing Rust implementations may exist for unreconciled routines. Overloads are inventoried individually.",
   "total_routines": 359,
-  "identified_candidate_routine_links": 59,
-  "unreconciled_routine_entries": 300,
+  "identified_candidate_routine_links": 88,
+  "unreconciled_routine_entries": 271,
   "active_edge_functions": 11,
   "release_allowed": false,
   "routines": [
@@ -25,7 +25,8 @@
       "returns": "trigger",
       "volatility": "v",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "db/neon/governance_audit_immutable_candidate.sql"
     },
     {
       "schema": "aureka_governance",
@@ -43,7 +44,8 @@
       "returns": "TABLE(source_id uuid, label text, source_status text, room_id bigint, source_date date)",
       "volatility": "s",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "not_reconciled_in_this_ledger",
+      "notes": "Specific-source lookup for all 13 kinds implemented in governance_rpc.rs; full catalog enumeration not ported. Excluded from linked count."
     },
     {
       "schema": "aureka_governance",
@@ -70,7 +72,8 @@
       "returns": "TABLE(user_id uuid, full_name text, role_code text, room_id bigint)",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/governance_rpc.rs"
     },
     {
       "schema": "aureka_governance",
@@ -79,7 +82,8 @@
       "returns": "void",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/governance_rpc.rs"
     },
     {
       "schema": "aureka_patient_safety",
@@ -290,7 +294,8 @@
       "returns": "jsonb",
       "volatility": "i",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "crates/engine/src/encounter_cohort.rs"
     },
     {
       "schema": "aureka_quality",
@@ -317,7 +322,8 @@
       "returns": "boolean",
       "volatility": "i",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "crates/engine/src/encounter_cohort.rs"
     },
     {
       "schema": "aureka_quality",
@@ -987,7 +993,8 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/reconciliation_bulk.rs"
     },
     {
       "schema": "aureka_quality",
@@ -996,7 +1003,8 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/reconciliation_bulk.rs"
     },
     {
       "schema": "aureka_quality",
@@ -1005,7 +1013,8 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/reconciliation_bulk.rs"
     },
     {
       "schema": "aureka_quality",
@@ -1321,7 +1330,8 @@
       "returns": "boolean",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "crates/engine/src/risk_workflow.rs"
     },
     {
       "schema": "aureka_risk",
@@ -1330,7 +1340,8 @@
       "returns": "boolean",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "crates/engine/src/risk_workflow.rs"
     },
     {
       "schema": "aureka_risk",
@@ -1339,7 +1350,8 @@
       "returns": "bigint",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository.rs"
     },
     {
       "schema": "aureka_risk",
@@ -1348,7 +1360,8 @@
       "returns": "text",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository.rs"
     },
     {
       "schema": "aureka_risk",
@@ -1357,7 +1370,8 @@
       "returns": "trigger",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "crates/engine/src/risk_workflow.rs"
     },
     {
       "schema": "aureka_risk",
@@ -1366,7 +1380,8 @@
       "returns": "trigger",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "crates/engine/src/risk_workflow.rs"
     },
     {
       "schema": "aureka_risk",
@@ -1375,7 +1390,8 @@
       "returns": "trigger",
       "volatility": "v",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "crates/engine/src/risk_workflow.rs"
     },
     {
       "schema": "aureka_risk",
@@ -1384,7 +1400,8 @@
       "returns": "trigger",
       "volatility": "v",
       "security_definer": false,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "crates/engine/src/risk_workflow.rs"
     },
     {
       "schema": "aureka_risk",
@@ -1403,7 +1420,8 @@
       "returns": "text",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/risk_workflow.rs"
     },
     {
       "schema": "aureka_risk",
@@ -1412,7 +1430,8 @@
       "returns": "text",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/risk_workflow.rs"
     },
     {
       "schema": "aureka_system",
@@ -1816,7 +1835,8 @@
       "returns": "jsonb",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/governance_rpc.rs"
     },
     {
       "schema": "public",
@@ -2128,7 +2148,8 @@
       "returns": "jsonb",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/governance_rpc.rs"
     },
     {
       "schema": "public",
@@ -2137,7 +2158,8 @@
       "returns": "uuid",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/governance_rpc.rs"
     },
     {
       "schema": "public",
@@ -2200,7 +2222,8 @@
       "returns": "void",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/governance_rpc.rs"
     },
     {
       "schema": "public",
@@ -2209,7 +2232,8 @@
       "returns": "jsonb",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/governance_rpc.rs"
     },
     {
       "schema": "public",
@@ -2218,7 +2242,8 @@
       "returns": "void",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/governance_rpc.rs"
     },
     {
       "schema": "public",
@@ -2281,7 +2306,8 @@
       "returns": "jsonb",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/governance_rpc.rs"
     },
     {
       "schema": "public",
@@ -2290,7 +2316,8 @@
       "returns": "void",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/governance_rpc.rs"
     },
     {
       "schema": "public",
@@ -2924,7 +2951,8 @@
       "returns": "boolean",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/governance_rpc.rs"
     },
     {
       "schema": "public",
@@ -3087,7 +3115,8 @@
       "returns": "jsonb",
       "volatility": "v",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/reconciliation_bulk/exact.rs"
     },
     {
       "schema": "public",
@@ -3096,7 +3125,8 @@
       "returns": "jsonb",
       "volatility": "s",
       "security_definer": true,
-      "conversion": "not_reconciled_in_this_ledger"
+      "conversion": "candidate_mapping_identified_unverified",
+      "target_path": "apps/api/src/quality_repository/reconciliation_bulk/exact.rs"
     },
     {
       "schema": "public",
