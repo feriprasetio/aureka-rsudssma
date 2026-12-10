@@ -1,6 +1,8 @@
 #![forbid(unsafe_code)]
 
 #[cfg(target_arch = "wasm32")]
+pub mod identity;
+#[cfg(target_arch = "wasm32")]
 pub mod quality;
 
 #[cfg(target_arch = "wasm32")]
