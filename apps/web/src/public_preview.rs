@@ -1,5 +1,8 @@
 //! Local synthetic public portal preview. No network or production data.
-use aureka_engine::{publication::{IndicatorResult, NATIONAL}, public_feed::{Domain, public_aggregate, public_inm}};
+use aureka_engine::{
+    public_feed::{Domain, public_aggregate, public_inm},
+    publication::{IndicatorResult, NATIONAL},
+};
 use leptos::prelude::*;
 use serde_json::{Value, json};
 
@@ -9,41 +12,56 @@ fn sample_feed() -> (Value, Value, Value) {
         "continuous":false,"unit":"%",
         "monthly":[{"month":1,"validatedRecords":1,"mean":null,"rate":85,"numerator":17,"denominator":20,"observations":20}]
     })).collect();
-    let inm=serde_json::from_value::<Vec<IndicatorResult>>(json!(rows)).ok()
-        .and_then(|rows|public_inm(&rows,2026,1).ok()).unwrap_or(Value::Null);
-    let safety=public_aggregate(&json!({"period":"2026","payload":{
-        "classifications":[{"label":"KTD","count":6},{"label":"KNC","count":10}],
-        "actions":[{"label":"Terbuka","count":5},{"label":"Ditutup","count":11}]
-    }}),Domain::Safety).unwrap_or(Value::Null);
+    let inm = serde_json::from_value::<Vec<IndicatorResult>>(json!(rows))
+        .ok()
+        .and_then(|rows| public_inm(&rows, 2026, 1).ok())
+        .unwrap_or(Value::Null);
+    let safety = public_aggregate(
+        &json!({"period":"2026","payload":{
+            "classifications":[{"label":"KTD","count":6},{"label":"KNC","count":10}],
+            "actions":[{"label":"Terbuka","count":5},{"label":"Ditutup","count":11}]
+        }}),
+        Domain::Safety,
+    )
+    .unwrap_or(Value::Null);
     let risk=public_aggregate(&json!({"period":"Posisi 2026-01-31 / tren 2026","payload":{
         "levels":[{"label":"Rendah","count":10},{"label":"Sedang","count":7}],
         "controls":[{"label":"Terkendali/diterima","count":12},{"label":"Belum terkendali","count":5}]
     }}),Domain::Risk).unwrap_or(Value::Null);
-    (inm,safety,risk)
+    (inm, safety, risk)
 }
 
 fn display(v: &Value) -> String {
     match v {
-        Value::String(s)=>s.clone(),
-        Value::Number(n)=>n.to_string(),
-        _=>"Belum tersedia".to_owned(),
+        Value::String(s) => s.clone(),
+        Value::Number(n) => n.to_string(),
+        _ => "Belum tersedia".to_owned(),
     }
 }
 
-fn aggregate_rows(feed: &Value, key: &str) -> Vec<(String,String)> {
-    feed["payload"][key].as_array().into_iter().flatten()
-        .map(|row|(display(&row["label"]),display(&row["count"]))).collect()
+fn aggregate_rows(feed: &Value, key: &str) -> Vec<(String, String)> {
+    feed["payload"][key]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|row| (display(&row["label"]), display(&row["count"])))
+        .collect()
 }
 
 #[component]
 pub fn PublicPreview() -> impl IntoView {
-    let tab=RwSignal::new("inm");
-    let (inm,safety,risk)=sample_feed();
-    let indicators:Vec<_>=inm["payload"]["indicators"].as_array().into_iter().flatten().cloned().collect();
-    let classifications=aggregate_rows(&safety,"classifications");
-    let actions=aggregate_rows(&safety,"actions");
-    let levels=aggregate_rows(&risk,"levels");
-    let controls=aggregate_rows(&risk,"controls");
+    let tab = RwSignal::new("inm");
+    let (inm, safety, risk) = sample_feed();
+    let indicators: Vec<_> = inm["payload"]["indicators"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .cloned()
+        .collect();
+    let classifications = aggregate_rows(&safety, "classifications");
+    let actions = aggregate_rows(&safety, "actions");
+    let levels = aggregate_rows(&risk, "levels");
+    let controls = aggregate_rows(&risk, "controls");
     view! {
         <section id="public-preview" class="panel portal" aria-label="Pratinjau portal publik">
             <h2>"Portal publik — simulasi"</h2>
@@ -88,7 +106,7 @@ pub fn PublicPreview() -> impl IntoView {
 }
 
 #[component]
-fn AggregateTable(title: &'static str, rows: Vec<(String,String)>) -> impl IntoView {
+fn AggregateTable(title: &'static str, rows: Vec<(String, String)>) -> impl IntoView {
     view! {
         <h4>{title}</h4>
         <table class="portal-table"><thead><tr><th scope="col">"Kategori"</th><th scope="col">"Jumlah contoh"</th></tr></thead>

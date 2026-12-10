@@ -362,7 +362,9 @@
         "total": 694,
         "result": "pass"
       },
-      "scope": "Pure projection and trusted-current-month selection only; no actual source reader, publication authorization, certificate verification or public route. Full workspace checks required."
+      "scope": "Pure projection and trusted-current-month selection only; no actual source reader, publication authorization, certificate verification or public route. Full workspace checks required.",
+      "merge_commit": "c726d2f10dd9f58a25fb81026dff6e0387bc986b",
+      "full_workspace_ci": 48469652862
     }
   },
   "not_verified": [

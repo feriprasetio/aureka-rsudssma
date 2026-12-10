@@ -64,16 +64,20 @@ pub fn aggregate(rows: &[Response], minimum: usize) -> Result<Vec<Aggregate>, In
             group.sum += n;
         }
     }
-    Ok(groups.into_iter().map(|((period, unit), g)| {
-        let suppressed = g.count < minimum || g.rated < minimum;
-        Aggregate {
-            period: period.to_owned(),
-            unit: unit.to_owned(),
-            respondent_count: (!suppressed).then_some(g.count),
-            mean_safety_rating: (!suppressed).then(|| (g.sum / g.rated as f64 * 100.0).round() / 100.0),
-            suppressed,
-        }
-    }).collect())
+    Ok(groups
+        .into_iter()
+        .map(|((period, unit), g)| {
+            let suppressed = g.count < minimum || g.rated < minimum;
+            Aggregate {
+                period: period.to_owned(),
+                unit: unit.to_owned(),
+                respondent_count: (!suppressed).then_some(g.count),
+                mean_safety_rating: (!suppressed)
+                    .then(|| (g.sum / g.rated as f64 * 100.0).round() / 100.0),
+                suppressed,
+            }
+        })
+        .collect())
 }
 
 #[cfg(test)]
@@ -87,12 +91,16 @@ mod tests {
             {"survey_period":"2026","unit_name":"A","answers":{"E1":5}},
             {"survey_period":"2026","unit_name":"A","answers":{"E1":4}},
             {"survey_period":"2026","unit_name":"A","answers":null}
-        ])).unwrap();
+        ]))
+        .unwrap();
         let result = aggregate(&rows, 3).unwrap();
         assert!(result[0].suppressed);
         assert_eq!(result[0].respondent_count, None);
         assert_eq!(result[0].mean_safety_rating, None);
         assert!(aggregate(&rows, 1).is_err());
-        assert_eq!(aggregate(&rows, 2).unwrap()[0].mean_safety_rating, Some(4.5));
+        assert_eq!(
+            aggregate(&rows, 2).unwrap()[0].mean_safety_rating,
+            Some(4.5)
+        );
     }
 }

@@ -24,15 +24,26 @@ pub struct Snapshot {
 
 impl Snapshot {
     pub fn begin(scope: &Value) -> Result<Self, SnapshotError> {
-        let fingerprint = scope["fingerprint"].as_str().filter(|s| !s.is_empty() && s.len() <= 256)
+        let fingerprint = scope["fingerprint"]
+            .as_str()
+            .filter(|s| !s.is_empty() && s.len() <= 256)
             .ok_or(SnapshotError::InvalidScope)?;
-        let total = scope["records"].as_u64().filter(|n| *n <= MAX_RECORDS as u64)
+        let total = scope["records"]
+            .as_u64()
+            .filter(|n| *n <= MAX_RECORDS as u64)
             .ok_or(SnapshotError::InvalidScope)? as usize;
         if scope["profiles"].as_u64() != Some(13)
-            || scope["profile_rows"].as_array().is_none_or(|a| a.len() != 13) {
+            || scope["profile_rows"]
+                .as_array()
+                .is_none_or(|a| a.len() != 13)
+        {
             return Err(SnapshotError::InvalidScope);
         }
-        Ok(Self { fingerprint: fingerprint.to_owned(), total, seen: BTreeSet::new() })
+        Ok(Self {
+            fingerprint: fingerprint.to_owned(),
+            total,
+            seen: BTreeSet::new(),
+        })
     }
 
     /// Request only the next bounded page, never the full source dataset.
@@ -44,13 +55,18 @@ impl Snapshot {
     /// A rejected page never mutates snapshot state. No row content retained.
     pub fn accept_page(&mut self, offset: usize, rows: &Value) -> Result<(), SnapshotError> {
         let (expected_offset, limit) = self.next_page().ok_or(SnapshotError::InvalidPage)?;
-        let rows = rows.as_array().filter(|a| a.len() == limit).ok_or(SnapshotError::InvalidPage)?;
+        let rows = rows
+            .as_array()
+            .filter(|a| a.len() == limit)
+            .ok_or(SnapshotError::InvalidPage)?;
         if offset != expected_offset {
             return Err(SnapshotError::InvalidPage);
         }
         let mut ids = BTreeSet::new();
         for row in rows {
-            let id = row["id"].as_str().filter(|s| !s.is_empty() && s.len() <= 128)
+            let id = row["id"]
+                .as_str()
+                .filter(|s| !s.is_empty() && s.len() <= 128)
                 .ok_or(SnapshotError::InvalidPage)?;
             if row["status"] != "validated" || !row["review_rows"].is_array() {
                 return Err(SnapshotError::InvalidPage);
@@ -86,28 +102,51 @@ mod tests {
     }
 
     fn page(start: usize, n: usize) -> Value {
-        json!((start..start+n).map(|i| json!({"id":format!("synthetic-{i}"),"status":"validated","review_rows":[]})).collect::<Vec<_>>())
+        json!(
+            (start..start + n)
+                .map(
+                    |i| json!({"id":format!("synthetic-{i}"),"status":"validated","review_rows":[]})
+                )
+                .collect::<Vec<_>>()
+        )
     }
 
     #[test]
     fn exact_pagination_and_snapshot_consistency() {
-        let mut read = Snapshot::begin(&scope(401,"a")).unwrap();
-        assert_eq!(read.next_page(), Some((0,400)));
-        assert_eq!(read.accept_page(0,&page(0,399)), Err(SnapshotError::InvalidPage));
-        read.accept_page(0,&page(0,400)).unwrap();
-        assert_eq!(read.next_page(), Some((400,1)));
-        assert_eq!(read.accept_page(400,&page(399,1)),Err(SnapshotError::Duplicate));
-        read.accept_page(400,&page(400,1)).unwrap();
-        assert_eq!(read.next_page(),None);
-        assert_eq!(read.finish(&scope(401,"b")),Err(SnapshotError::Changed));
+        let mut read = Snapshot::begin(&scope(401, "a")).unwrap();
+        assert_eq!(read.next_page(), Some((0, 400)));
+        assert_eq!(
+            read.accept_page(0, &page(0, 399)),
+            Err(SnapshotError::InvalidPage)
+        );
+        read.accept_page(0, &page(0, 400)).unwrap();
+        assert_eq!(read.next_page(), Some((400, 1)));
+        assert_eq!(
+            read.accept_page(400, &page(399, 1)),
+            Err(SnapshotError::Duplicate)
+        );
+        read.accept_page(400, &page(400, 1)).unwrap();
+        assert_eq!(read.next_page(), None);
+        assert_eq!(read.finish(&scope(401, "b")), Err(SnapshotError::Changed));
     }
 
     #[test]
     fn rejects_unvalidated_and_incomplete_sources() {
-        let mut read = Snapshot::begin(&scope(1,"a")).unwrap();
-        assert_eq!(read.accept_page(0,&json!([{"id":"test","status":"ready","review_rows":[]} ])), Err(SnapshotError::InvalidPage));
-        assert_eq!(read.finish(&scope(1,"a")),Err(SnapshotError::Incomplete));
-        assert!(Snapshot::begin(&scope(MAX_RECORDS+1,"a")).is_err());
-        assert_eq!(Snapshot::begin(&scope(0,"a")).unwrap().finish(&scope(0,"a")),Ok(()));
+        let mut read = Snapshot::begin(&scope(1, "a")).unwrap();
+        assert_eq!(
+            read.accept_page(
+                0,
+                &json!([{"id":"test","status":"ready","review_rows":[]} ])
+            ),
+            Err(SnapshotError::InvalidPage)
+        );
+        assert_eq!(read.finish(&scope(1, "a")), Err(SnapshotError::Incomplete));
+        assert!(Snapshot::begin(&scope(MAX_RECORDS + 1, "a")).is_err());
+        assert_eq!(
+            Snapshot::begin(&scope(0, "a"))
+                .unwrap()
+                .finish(&scope(0, "a")),
+            Ok(())
+        );
     }
 }
