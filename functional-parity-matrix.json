@@ -861,5 +861,51 @@
       }
     ],
     "checkpoint_note": "Evidence refers to implementation commit above; this follow-up modifies only the two checkpoint JSON files. CI for follow-up commit is separate."
+  },
+  "effective_source_p00": {
+    "phase": "P00",
+    "batch": "P00-effective-source-02",
+    "status": "partial_ledger_and_live_metadata_review_ci_pending",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "reviewed_target_sha": "11a0cd82d6b73d8bfc97126016e1f316df9c5171",
+    "changed_files": [
+      "audit/object-parity-ledger.json",
+      "audit/verify-effective-source.py",
+      "audit/source-catalog-observation.json",
+      ".github/workflows/effective-source-audit.yml",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "prior_ci": {
+      "head_sha": "11a0cd82d6b73d8bfc97126016e1f316df9c5171",
+      "pr_workflows_passed": 19,
+      "run_ids": [
+        48483725737,
+        48483725741,
+        48483725804
+      ],
+      "scope": "previous checkpoint"
+    },
+    "tests": [
+      {
+        "name": "read-only live metadata and routine comparison",
+        "result": "partial_pass_with_blocker",
+        "scope": "11 active Edge names, catalog counts, two routine comparisons; one candidate body mismatch"
+      },
+      {
+        "name": "effective source ledger and reference gates",
+        "result": "pending",
+        "workflow": ".github/workflows/effective-source-audit.yml"
+      }
+    ],
+    "blockers": [
+      "Public INM effective definition and migration ledger diverge from source candidate; no production write permitted.",
+      "Full private DDL/object classification and role/runtime reachability outstanding.",
+      "Historical unknown file references are not proof of active or retired status.",
+      "Worker/DB/R2 runtime acceptance and isolated lock reproducibility remain gated."
+    ],
+    "next": "Inspect CI and save exact test evidence; resolve candidate/live routine difference without source mutation, review full private DDL and runtime evidence.",
+    "release_allowed": false
   }
 }
