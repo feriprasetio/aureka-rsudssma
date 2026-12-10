@@ -19,6 +19,9 @@ mod quality_preview;
 mod workspace_forms;
 
 #[cfg(target_arch = "wasm32")]
+mod workbook_workspace;
+
+#[cfg(target_arch = "wasm32")]
 mod governance_preview;
 
 #[cfg(target_arch = "wasm32")]
@@ -203,6 +206,7 @@ mod preview {
                             <a class="active-link" href="#incident-form">"Grading insiden (simulasi)"</a>
                             <a class="active-link" href="#spm-form">"SPM (simulasi)"</a>
                             <a class="active-link" href="#import-form">"Import Excel (simulasi)"</a>
+                            <a class="active-link" href="#workbook-inspector">"Inspeksi XLSX lokal"</a>
                             <a class="active-link" href="#governance-preview">"Tata kelola (simulasi)"</a>
                             <a class="active-link" href="#oppe-preview">"OPPE (simulasi)"</a>
                             <a class="active-link" href="#staging-session">"Sesi dan data staging"</a>
@@ -340,6 +344,7 @@ mod preview {
                         {move || (!active_workspace().is_some_and(|d| d.module == Module::Quality && d.section == "spm"))
                             .then(|| view! { <crate::workspace_forms::SpmForm/> })}
                         <crate::workspace_forms::ImportForm/>
+                        <crate::workbook_workspace::WorkbookWorkspace/>
                         {move || (!active_workspace().is_some_and(|d| d.module == Module::Analytics && d.section == "recommendations"))
                             .then(|| view! { <crate::governance_preview::GovernancePreview/> })}
                         {move || (!active_workspace().is_some_and(|d| d.module == Module::Staff && d.section == "oppe-fppe"))
