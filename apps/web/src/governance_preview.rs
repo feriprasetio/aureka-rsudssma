@@ -1,16 +1,39 @@
 //! Synthetic OPPE and governance scoring, no staff identity or database.
-use aureka_engine::{governance::{Action,review},oppe_score::{ManualItem,ClinicalItem,build}};
+use aureka_engine::{
+    governance::{Action, review},
+    oppe_score::{ClinicalItem, ManualItem, build},
+};
 use leptos::prelude::*;
 
 #[component]
-pub fn GovernancePreview()->impl IntoView{
-    let state=RwSignal::new("terbuka".to_owned());
-    let due=RwSignal::new("2026-12-01".to_owned());
-    let completed=RwSignal::new(false);
-    let result=move||{
-        review(&[Action{recommendation_id:Some("synthetic".into()),status:state.get(),due_date:Some(due.get()),improvement_method:"PDSA".into(),cycle_plan:"Contoh".into(),cycle_do:"Contoh".into(),cycle_study_check:if completed.get(){"Contoh".into()}else{String::new()},cycle_act:if completed.get(){"Contoh".into()}else{String::new()}}],"2026-12-10")
+pub fn GovernancePreview() -> impl IntoView {
+    let state = RwSignal::new("terbuka".to_owned());
+    let due = RwSignal::new("2026-12-01".to_owned());
+    let completed = RwSignal::new(false);
+    let result = move || {
+        review(
+            &[Action {
+                recommendation_id: Some("synthetic".into()),
+                status: state.get(),
+                due_date: Some(due.get()),
+                improvement_method: "PDSA".into(),
+                cycle_plan: "Contoh".into(),
+                cycle_do: "Contoh".into(),
+                cycle_study_check: if completed.get() {
+                    "Contoh".into()
+                } else {
+                    String::new()
+                },
+                cycle_act: if completed.get() {
+                    "Contoh".into()
+                } else {
+                    String::new()
+                },
+            }],
+            "2026-12-10",
+        )
     };
-    view!{
+    view! {
         <section id="governance-preview" class="panel portal workspace-form">
             <h2>"Tata kelola — tinjauan PDSA sintetis"</h2><p class="hint">"Tanggal contoh: 10 Desember 2026. Tidak mengubah tindak lanjut RS."</p>
             <div class="portal-grid">
@@ -24,12 +47,12 @@ pub fn GovernancePreview()->impl IntoView{
 }
 
 #[component]
-pub fn OppePreview()->impl IntoView{
-    let behavior=RwSignal::new("good".to_owned());
-    let professional=RwSignal::new("good".to_owned());
-    let clinical=RwSignal::new("met".to_owned());
-    let critical=RwSignal::new("standard".to_owned());
-    view!{
+pub fn OppePreview() -> impl IntoView {
+    let behavior = RwSignal::new("good".to_owned());
+    let professional = RwSignal::new("good".to_owned());
+    let clinical = RwSignal::new("met".to_owned());
+    let critical = RwSignal::new("standard".to_owned());
+    view! {
         <section id="oppe-preview" class="panel portal workspace-form">
             <h2>"OPPE — skor tiga ranah sintetis"</h2><p class="hint">"Ringkasan contoh, bukan penilaian staf atau keputusan kewenangan klinis."</p>
             <div class="portal-grid">

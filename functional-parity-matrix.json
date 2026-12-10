@@ -752,5 +752,22 @@
       "result": "pass"
     },
     "scope": "Governed JSON validation and aggregate contracts only."
+  },
+  "tabular": {
+    "code_commit": "6924189db6ffdad19ca3096c0040410e3fc4bc91",
+    "merge_commit": "723ec351923ad30e16efdffa6eaf5b26a9c31055",
+    "ci_run": 48474605876,
+    "ci_job": 148906983040,
+    "workspace_ci": 48474605934,
+    "browser_job": 148907093981,
+    "differential": {
+      "paste": 274,
+      "columns": 210,
+      "retry": 192,
+      "csv": 289,
+      "total": 965,
+      "result": "pass"
+    },
+    "scope": "Synthetic structured CP, incident, SPM, Excel paste and aggregate validation CSV download; no live business workflow or native XLSX."
   }
 }
