@@ -1,5 +1,6 @@
 //! Internal Worker session/quality permission resolver. No HTTP routes.
-//! Cryptographic verification of access tokens is an external prerequisite.
+//! Accepts only freshly verified claims; no route or provider is registered.
+use crate::access_token::VerifiedAccessClaims;
 use tokio_postgres::Client;
 
 const QUERY: &str = include_str!("identity/resolve.sql");
@@ -26,33 +27,18 @@ impl ResolvedSession {
     }
 }
 
-fn non_nil_uuid(s: &str) -> bool {
-    s.len() == 36
-        && s != "00000000-0000-0000-0000-000000000000"
-        && s.bytes().enumerate().all(|(i, b)| {
-            if matches!(i, 8 | 13 | 18 | 23) {
-                b == b'-'
-            } else {
-                b.is_ascii_digit() || (b'a'..=b'f').contains(&b)
-            }
-        })
-}
-
-/// Only call after cryptographic token validation, including signature,
-/// issuer, audience, expiry and protected claims. This does not validate a
-/// token by itself, mint sessions, or authorize a later business transaction.
-pub async fn resolve_preverified(
+/// Resolve newly verified claims for this request. Do not cache the proof or
+/// rely on its permission for a later business transaction.
+pub async fn resolve_verified(
     client: &mut Client,
-    verified_subject: &str,
-    verified_session_id: &str,
+    claims: &VerifiedAccessClaims,
     requested_room: Option<i64>,
 ) -> Result<ResolvedSession, ResolveError> {
-    if !non_nil_uuid(verified_subject)
-        || !non_nil_uuid(verified_session_id)
-        || requested_room.is_some_and(|id| !(1..=9_007_199_254_740_991).contains(&id))
-    {
+    if requested_room.is_some_and(|id| !(1..=9_007_199_254_740_991).contains(&id)) {
         return Err(ResolveError::Denied);
     }
+    let verified_subject = claims.subject();
+    let verified_session_id = claims.session_id();
     let tx = client
         .build_transaction()
         .read_only(true)
