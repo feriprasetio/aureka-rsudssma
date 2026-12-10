@@ -92,6 +92,18 @@ try {
  assert.match(await page.locator('#paste-status').innerText(),/header yang tidak cocok/);
  assert.equal(await page.locator('#paste-export').isVisible(),false);
  console.log('AUREKA_STRUCTURED_FORMS=clinical, incident, SPM, paste validation and CSV download');
+ assert.match(await page.locator('#gov-summary').innerText(),/Lewat tenggat: 1/);
+ await page.selectOption('#gov-status','selesai');
+ assert.match(await page.locator('#gov-summary').innerText(),/Lewat tenggat: 0/);
+ await page.check('#gov-complete');
+ assert.match(await page.locator('#gov-summary').innerText(),/Siklus belum lengkap: 0/);
+ assert.match(await page.locator('#oppe-summary').innerText(),/100\.00%/);
+ await page.selectOption('#oppe-clinical','not_met');
+ await page.selectOption('#oppe-critical','critical');
+ assert.match(await page.locator('#oppe-summary').innerText(),/Perlu tinjauan/);
+ await page.selectOption('#oppe-behavior','pending');
+ assert.match(await page.locator('#oppe-summary').innerText(),/Belum dapat dihitung/);
+ console.log('AUREKA_GOVERNANCE_FORMS=PDSA review and OPPE completeness/criticality');
  await page.setViewportSize({width:390,height:844});
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
  assert.deepEqual(errors,[]);

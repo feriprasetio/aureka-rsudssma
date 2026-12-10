@@ -1,0 +1,3 @@
+# Governance/workforce/analytics batch
+
+Source ports of PDSA/PDCA governance review and visible action/risk relations, final OPPE domain scores, training/orientation snapshot integrity, education history, improvement-source link validation, approved encounter aggregate consistency and explicit incident improvement trace. Governed JSON inputs only, no live data, no record attribution, no staff identity authorization, no certificates issued or verified, no clinical privileges decided. OPPE final scoring does not implement the full upstream individual indicator calculation. Synthetic Leptos forms demonstrate review and domain scoring. Source differential and full workspace/browser gates required.

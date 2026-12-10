@@ -1,0 +1,35 @@
+name: Governance and workforce source parity
+on:
+  push:
+    branches: ['main', 'migration/batch-governance-workforce']
+  pull_request:
+    branches: ['main']
+permissions:
+  contents: read
+jobs:
+  governance-workforce-parity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24'
+      - name: Generate governed synthetic fixtures
+        run: |
+          set -euo pipefail
+          source="$RUNNER_TEMP/aureka-source"
+          git init "$source"
+          git -C "$source" remote add origin https://github.com/feriprasetio/AUREKA-Hospital-Quality-Intelligence.git
+          git -C "$source" fetch --depth=1 origin 2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311
+          git -C "$source" checkout --detach FETCH_HEAD
+          node --experimental-strip-types audit/generate-governance-workforce-fixture.mjs "$source" "$RUNNER_TEMP/governance-fixture.json"
+      - run: cargo fmt --all --check
+      - run: cargo clippy --locked -p aureka-engine --all-targets -- -D warnings
+      - run: cargo test --locked -p aureka-engine
+      - name: Compare source governance, OPPE and integrity checks
+        env:
+          AUREKA_GOVERNANCE_FIXTURE: ${{ runner.temp }}/governance-fixture.json
+        run: cargo test --locked -p aureka-engine --test governance_workforce_parity -- --ignored --nocapture
