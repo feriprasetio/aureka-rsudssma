@@ -280,3 +280,30 @@ impl QualityRepository{
         let result=serde_json::from_str(&raw).map_err(|_|RpcError::Database)?;tx.commit().await?;Ok(result)
     }
 }
+
+impl QualityRepository {
+    pub async fn gov_infographics_summary(&self,actor:Uuid,year:i32,room:Option<i64>)->Result<Value>{self.infographics(actor,year,room,false).await}
+    pub async fn gov_infographics_summary_secure(&self,actor:Uuid,year:i32,room:Option<i64>)->Result<Value>{self.infographics(actor,year,room,true).await}
+    async fn infographics(&self,actor:Uuid,year:i32,room:Option<i64>,secure:bool)->Result<Value>{
+        if !(2000..=2100).contains(&year){return Err(RpcError::Invalid);}
+        let mut tx=self.pool.begin().await?;let c=me(&mut tx,actor).await?;
+        // Legacy unscoped aggregates are only allowed for global ADMIN/PMKP
+        // with all domain permissions. Other roles use scoped operational signals.
+        if !matches!(c.role.as_str(),"ADMIN"|"PMKP"){return Err(RpcError::Forbidden);}
+        for p in ["dashboard.read.infographics","quality.read.aggregate","incident.read","risk.read"]{require(&mut tx,&c,p).await?;}
+        let (rooms,permissions)=context(&mut tx,actor,&c,room).await?;
+        let query=if secure{"SELECT aureka_private.native_read_gov_infographics_summary_secure($1::text::uuid,$2,$3::bigint,$4::bigint[],$5::text[],$6,$7)::text"}
+            else{"SELECT aureka_private.native_read_gov_infographics_summary($1::text::uuid,$2,$3::bigint,$4::bigint[],$5::text[],$6,$7)::text"};
+        let raw=sqlx::query_scalar::<_,String>(query).bind(actor.to_string()).bind(&c.role).bind(c.primary).bind(rooms).bind(permissions).bind(year).bind(room).fetch_one(&mut *tx).await?;
+        let result=serde_json::from_str(&raw).map_err(|_|RpcError::Database)?;tx.commit().await?;Ok(result)
+    }
+    pub async fn operational_signals(&self,actor:Uuid,year:i32,room:Option<i64>)->Result<Value>{self.operational_signals_scoped(actor,year,room,true).await}
+    pub async fn operational_signals_scoped(&self,actor:Uuid,year:i32,room:Option<i64>,include_episode:bool)->Result<Value>{
+        if !(2000..=2100).contains(&year){return Err(RpcError::Invalid);}
+        let mut tx=self.pool.begin().await?;let c=me(&mut tx,actor).await?;
+        let (rooms,permissions)=context(&mut tx,actor,&c,room).await?;
+        let raw=sqlx::query_scalar::<_,String>("SELECT aureka_private.native_read_operational_signals_scoped($1::text::uuid,$2,$3::bigint,$4::bigint[],$5::text[],$6,$7,$8)::text")
+            .bind(actor.to_string()).bind(&c.role).bind(c.primary).bind(rooms).bind(permissions).bind(year).bind(room).bind(include_episode).fetch_one(&mut *tx).await?;
+        let result=serde_json::from_str(&raw).map_err(|_|RpcError::Database)?;tx.commit().await?;Ok(result)
+    }
+}
