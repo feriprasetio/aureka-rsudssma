@@ -4,7 +4,7 @@
   "candidate_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
   "status": "partial_provenance_and_edge_mapping_not_full_object_ledger",
   "release_allowed": false,
-  "scope": "332 source migration paths, 11 deployed Edge names, 2 delta routines; migration paths are not counts of effective database objects. Full private DDL mapping outstanding.",
+  "scope": "332 source migration paths, 11 deployed Edge names, 2 delta routines; migration paths are not counts of effective database objects. Full private DDL mapping outstanding. Four same-name identity tables have catalog observations; counts do not establish parity.",
   "entries": [
     {
       "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
@@ -6221,6 +6221,78 @@
         "tests/public-inm-minimal-source.test.mjs"
       ],
       "verification_status": "BLOCKED",
+      "approved_exception": null
+    },
+    {
+      "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+      "source_path_or_catalog_id": "supabase/migrations/20260911060211_foundation_clean_rebuild.sql",
+      "object_type": "table",
+      "qualified_name_or_signature": "aureka_system.app_roles",
+      "classification": "UNVERIFIED",
+      "evidence": [
+        "Source creation: git blob 971af65f12136ec860726d4b4c6e702edbcd1ff7",
+        "Live source catalog, 2026-12-10: 7 columns, 3 constraints, 3 indexes, 1 policies, 0 user triggers. Metadata only."
+      ],
+      "target_path_or_route": "db/migrations/0001_identity_foundation.sql",
+      "phase": "P00/P03",
+      "access_contract": "Source policies observed; policy semantics and unit scope still require verification.",
+      "data_semantics": "All seven column names, formatted types and nullability match the target DDL.",
+      "test_ids": [],
+      "verification_status": "DISCOVERED",
+      "approved_exception": null
+    },
+    {
+      "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+      "source_path_or_catalog_id": "supabase/migrations/20260911060211_foundation_clean_rebuild.sql",
+      "object_type": "table",
+      "qualified_name_or_signature": "aureka_system.user_profiles",
+      "classification": "UNVERIFIED",
+      "evidence": [
+        "Source creation: git blob 971af65f12136ec860726d4b4c6e702edbcd1ff7",
+        "Live source catalog, 2026-12-10: 12 columns, 4 constraints, 4 indexes, 2 policies, 3 user triggers. Metadata only."
+      ],
+      "target_path_or_route": "db/migrations/0001_identity_foundation.sql",
+      "phase": "P00/P03",
+      "access_contract": "Source policies observed; policy semantics and unit scope still require verification.",
+      "data_semantics": "Eleven columns match by name, formatted type and nullability. Source also has nullable timestamptz must_change_password_at from 20261022080000_unit_accounts_username_validator_first_password.sql. Forced-rotation timestamp lifecycle remains open.",
+      "test_ids": [],
+      "verification_status": "DISCOVERED",
+      "approved_exception": null
+    },
+    {
+      "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+      "source_path_or_catalog_id": "supabase/migrations/20260911060211_foundation_clean_rebuild.sql",
+      "object_type": "table",
+      "qualified_name_or_signature": "aureka_system.user_room_assignments",
+      "classification": "UNVERIFIED",
+      "evidence": [
+        "Source creation: git blob 971af65f12136ec860726d4b4c6e702edbcd1ff7",
+        "Live source catalog, 2026-12-10: 6 columns, 4 constraints, 4 indexes, 1 policies, 0 user triggers. Metadata only."
+      ],
+      "target_path_or_route": "db/migrations/0001_identity_foundation.sql",
+      "phase": "P00/P03",
+      "access_contract": "Source policies observed; policy semantics and unit scope still require verification.",
+      "data_semantics": "All six column names, formatted types and nullability match the target DDL.",
+      "test_ids": [],
+      "verification_status": "DISCOVERED",
+      "approved_exception": null
+    },
+    {
+      "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+      "source_path_or_catalog_id": "supabase/migrations/20260911060211_foundation_clean_rebuild.sql",
+      "object_type": "table",
+      "qualified_name_or_signature": "public.master_rooms",
+      "classification": "UNVERIFIED",
+      "evidence": [
+        "Source creation: git blob 971af65f12136ec860726d4b4c6e702edbcd1ff7",
+        "Live source catalog, 2026-12-10: 7 columns, 4 constraints, 4 indexes, 2 policies, 0 user triggers. Metadata only."
+      ],
+      "target_path_or_route": "db/migrations/0001_identity_foundation.sql",
+      "phase": "P00/P03",
+      "access_contract": "Source policies observed; policy semantics and unit scope still require verification.",
+      "data_semantics": "All seven column names, formatted types and nullability match the target DDL.",
+      "test_ids": [],
+      "verification_status": "DISCOVERED",
       "approved_exception": null
     }
   ]

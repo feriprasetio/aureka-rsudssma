@@ -19,7 +19,12 @@ const frontend=loopback('AUREKA_QUALITY_BROWSER_FRONTEND_URL');
 const backend=loopback('AUREKA_QUALITY_BROWSER_HARNESS_URL');
 assert.notEqual(frontend.origin,backend.origin,'isolated frontend and backend listeners required');
 assert.equal(frontend.search,'');
-assert.equal(backend.search,'');
+if(backend.search){
+  assert.deepEqual([...backend.searchParams.keys()].sort(),['limit','room_id','year']);
+  assert.equal(backend.searchParams.get('room_id'),'30');
+  assert.equal(backend.searchParams.get('year'),'2027');
+  assert.equal(backend.searchParams.get('limit'),'1');
+}
 const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
 try {
   const context=await browser.newContext({serviceWorkers:'block'});
@@ -63,7 +68,7 @@ try {
   assert.equal(bridged.length,1);
   const result=bridged[0];
   assert.equal(result.room_id,30);
-  assert.equal(result.year,2026);
+  assert.equal(result.year,2027);
   for(const key of ['profiles','month_counts','reporting_status']){
     assert.equal(result[key].room_id,result.room_id);
     assert.equal(result[key].year,result.year);

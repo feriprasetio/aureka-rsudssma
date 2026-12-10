@@ -1,5 +1,8 @@
 #![forbid(unsafe_code)]
 
+#[cfg(any(test, target_arch = "wasm32"))]
+mod actionable_dashboard;
+
 #[cfg(target_arch = "wasm32")]
 mod public_preview;
 
@@ -26,6 +29,7 @@ mod quality_aggregate;
 
 #[cfg(target_arch = "wasm32")]
 mod preview {
+    use crate::actionable_dashboard::ActionableDashboard;
     use crate::clinical_workspace::{ClinicalWorkspace, diagnosis_slug};
     use crate::quality_aggregate::QualityAggregate;
     use crate::workspace_navigation::{current_workspace, related_preview, workspace_href};
@@ -35,6 +39,7 @@ mod preview {
 
     const THEME_KEY: &str = "aureka-theme";
     const MODE_KEY: &str = "aureka-mode-preference";
+    const LEGACY_MODE_KEY: &str = "aureka-mode";
 
     fn storage() -> Option<web_sys::Storage> {
         web_sys::window()?.local_storage().ok().flatten()
@@ -46,8 +51,8 @@ mod preview {
 
     fn saved_theme() -> String {
         match read_preference(THEME_KEY).as_deref() {
-            Some("minimalis") => "minimalis",
-            Some("modern") => "modern",
+            Some("minimalis" | "warm-silk") => "minimalis",
+            Some("modern" | "velvet-onyx") => "modern",
             _ => "alkadrie",
         }
         .to_owned()
@@ -57,7 +62,16 @@ mod preview {
         match read_preference(MODE_KEY).as_deref() {
             Some("terang") => "light",
             Some("gelap") => "dark",
-            _ => "system",
+            Some("system") => "system",
+            _ => match read_preference(THEME_KEY).as_deref() {
+                Some("velvet-onyx") => "dark",
+                Some("porcelain" | "warm-silk") => "light",
+                _ => match read_preference(LEGACY_MODE_KEY).as_deref() {
+                    Some("terang") => "light",
+                    Some("gelap") => "dark",
+                    _ => "system",
+                },
+            },
         }
         .to_owned()
     }
@@ -84,12 +98,26 @@ mod preview {
         let route_hash = RwSignal::new(browser_hash());
         let route = move || current_workspace(&route_hash.get());
         let active_workspace = move || route().filter(|value| value.module != Module::Home);
+        let show_dashboard = move || route().is_some_and(|value| value.module == Module::Home);
         let listener = window_event_listener_untyped("hashchange", move |_| {
             route_hash.set(browser_hash());
         });
         on_cleanup(move || listener.remove());
         let theme = RwSignal::new(saved_theme());
         let mode = RwSignal::new(saved_mode());
+        let storage_listener = window_event_listener(leptos::ev::storage, move |event| {
+            if event.storage_area() == storage()
+                && matches!(
+                    event.key().as_deref(),
+                    None | Some(THEME_KEY | MODE_KEY | LEGACY_MODE_KEY)
+                )
+            {
+                theme.set(saved_theme());
+                mode.set(saved_mode());
+            }
+        });
+        on_cleanup(move || storage_listener.remove());
+
         let selected = RwSignal::new("sum".to_owned());
         let input = RwSignal::new(sample("sum"));
         let result = RwSignal::new(String::new());
@@ -103,6 +131,13 @@ mod preview {
                             <select id="theme" prop:value=move || theme.get() on:change=move |ev| {
                                 let value = event_target_value(&ev);
                                 if matches!(value.as_str(), "alkadrie" | "minimalis" | "modern") {
+                                    // Preserve the inferred appearance before replacing a legacy theme.
+                                    let appearance = match mode.get_untracked().as_str() {
+                                        "light" => "terang",
+                                        "dark" => "gelap",
+                                        _ => "system",
+                                    };
+                                    save_preference(MODE_KEY, appearance);
                                     save_preference(THEME_KEY, &value);
                                     theme.set(value);
                                 }
@@ -156,6 +191,7 @@ mod preview {
                         </nav>
                     </aside>
                     <main id="main-content" class="main" tabindex="-1">
+                        {move || show_dashboard().then(|| view! { <ActionableDashboard/> })}
                         {move || active_workspace().map(|destination| {
                             let related = related_preview(&destination);
                             let show_quality = destination.module == Module::Quality
@@ -185,7 +221,7 @@ mod preview {
                                 </section>
                             }
                         })}
-                        <div id="preview" class="preview-content" hidden=move || active_workspace().is_some()>
+                        <div id="preview" class="preview-content" hidden=move || active_workspace().is_some() || show_dashboard()>
                         <p class="eyebrow">"WORKSPACE / PENGEMBANGAN"</p>
                         <h1>"Laboratorium kalkulasi Rust"</h1>
                         <p class="intro">"RSUD Sultan Syarif Mohamad Alkadrie Pontianak"</p>

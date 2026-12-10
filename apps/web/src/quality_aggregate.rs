@@ -242,7 +242,7 @@ async fn load_loopback_probe() -> Option<Projection> {
     Projection::decode_envelope(
         Scope {
             room_id: 30,
-            year: 2026,
+            year: 2027,
         },
         &envelope,
     )
