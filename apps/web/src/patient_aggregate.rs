@@ -38,12 +38,11 @@ fn validated(scenario: Scenario) -> Result<Value, ValidationError> {
     Ok(value)
 }
 
-fn number(value: &Value, key: &str) -> f64 {
-    value[key].as_f64().unwrap_or(0.0)
-}
-
 fn coverage_label(value: &Value, numerator: &str, denominator: &str) -> String {
-    coverage(number(value, numerator), number(value, denominator))
+    value[numerator]
+        .as_f64()
+        .zip(value[denominator].as_f64())
+        .and_then(|(observed, eligible)| coverage(observed, eligible))
         .map_or_else(|| "—".to_owned(), |v| format!("{v:.1}%"))
 }
 
@@ -146,6 +145,28 @@ mod tests {
         assert_eq!(
             validated(Scenario::WrongScope),
             Err(ValidationError::InvalidScopeOrShape)
+        );
+    }
+
+    #[test]
+    fn invalid_count_is_distinct_from_zero() {
+        for invalid in [Value::Null, json!("0"), json!(9_007_199_254_740_992_u64)] {
+            assert_eq!(
+                coverage_label(
+                    &json!({"observed": invalid, "eligible": 10}),
+                    "observed",
+                    "eligible"
+                ),
+                "—"
+            );
+        }
+        assert_eq!(
+            coverage_label(
+                &json!({"observed": 0, "eligible": 10}),
+                "observed",
+                "eligible"
+            ),
+            "0.0%"
         );
     }
 }

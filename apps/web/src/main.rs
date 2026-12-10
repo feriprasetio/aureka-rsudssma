@@ -177,6 +177,14 @@ mod preview {
         let spatial = RwSignal::new(crate::spatial_settings::load());
         let theme = RwSignal::new(saved_theme());
         let mode = RwSignal::new(saved_mode());
+        Effect::new(move |_| {
+            let theme = theme.get();
+            let mode = mode.get();
+            if let Some(root) = window().document().and_then(|doc| doc.document_element()) {
+                let _ = root.set_attribute("data-theme", &theme);
+                let _ = root.set_attribute("data-mode", &mode);
+            }
+        });
         let storage_listener = window_event_listener(leptos::ev::storage, move |event| {
             if event.storage_area() == storage()
                 && matches!(
@@ -470,7 +478,8 @@ mod preview {
                             .then(|| view! { <crate::governance_preview::GovernancePreview/> })}
                         {move || (!active_workspace().is_some_and(|d| d.module == Module::Staff && d.section == "oppe-fppe"))
                             .then(|| view! { <crate::governance_preview::OppePreview/> })}
-                        {crate::staging_session::local_origin().then(|| view! { <crate::staging_session::StagingSession/> })}
+                        {move || (crate::staging_session::local_origin() && active_workspace().is_none() && !show_dashboard() && !verification_route())
+                            .then(|| view! { <crate::staging_session::StagingSession/> })}
                         <crate::public_preview::PublicPreview/>
                         <crate::legal_workspace::PublicationDesk/>
                         </div>
