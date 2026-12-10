@@ -4,19 +4,59 @@ use serde_json::{Value, json};
 
 const KEY: &str = "aureka:appearance:v2";
 const FIELDS: &[(&str, &str, &str, &[(&str, &str)])] = &[
-    ("textSize", "Ukuran teks", "m", &[("xs","Sangat kecil"),("s","Kecil"),("m","Normal"),("l","Besar")]),
-    ("density", "Kepadatan ruang kerja", "comfortable", &[("compact","Ringkas"),("comfortable","Nyaman"),("spacious","Lapang")]),
-    ("tableDensity", "Kepadatan tabel", "regular", &[("compact","Ringkas"),("regular","Normal"),("relaxed","Lapang")]),
-    ("readingWidth", "Lebar baca", "fluid", &[("fluid","Penuh"),("focused","Fokus")]),
-    ("motion", "Animasi", "on", &[("on","Aktif"),("off","Nonaktif")]),
+    (
+        "textSize",
+        "Ukuran teks",
+        "m",
+        &[
+            ("xs", "Sangat kecil"),
+            ("s", "Kecil"),
+            ("m", "Normal"),
+            ("l", "Besar"),
+        ],
+    ),
+    (
+        "density",
+        "Kepadatan ruang kerja",
+        "comfortable",
+        &[
+            ("compact", "Ringkas"),
+            ("comfortable", "Nyaman"),
+            ("spacious", "Lapang"),
+        ],
+    ),
+    (
+        "tableDensity",
+        "Kepadatan tabel",
+        "regular",
+        &[
+            ("compact", "Ringkas"),
+            ("regular", "Normal"),
+            ("relaxed", "Lapang"),
+        ],
+    ),
+    (
+        "readingWidth",
+        "Lebar baca",
+        "fluid",
+        &[("fluid", "Penuh"), ("focused", "Fokus")],
+    ),
+    (
+        "motion",
+        "Animasi",
+        "on",
+        &[("on", "Aktif"), ("off", "Nonaktif")],
+    ),
 ];
 fn storage() -> Option<web_sys::Storage> {
     web_sys::window()?.local_storage().ok().flatten()
 }
 fn read_raw() -> Value {
-    storage().and_then(|s| s.get_item(KEY).ok().flatten())
+    storage()
+        .and_then(|s| s.get_item(KEY).ok().flatten())
         .and_then(|s| serde_json::from_str::<Value>(&s).ok())
-        .filter(Value::is_object).unwrap_or_else(|| json!({}))
+        .filter(Value::is_object)
+        .unwrap_or_else(|| json!({}))
 }
 pub fn load() -> Value {
     let mut value = read_raw();
@@ -24,10 +64,14 @@ pub fn load() -> Value {
         let candidate = value.get(key).and_then(Value::as_str);
         if !options.iter().any(|(id, _)| Some(*id) == candidate) {
             let legacy = match key {
-                "textSize" => storage().and_then(|s| s.get_item("aureka-text-size").ok().flatten())
-                    .filter(|s| matches!(s.as_str(), "besar" | "sangat-besar")).map(|_| "l"),
-                "motion" => storage().and_then(|s| s.get_item("aureka-motion").ok().flatten())
-                    .filter(|s| s == "off").map(|_| "off"),
+                "textSize" => storage()
+                    .and_then(|s| s.get_item("aureka-text-size").ok().flatten())
+                    .filter(|s| matches!(s.as_str(), "besar" | "sangat-besar"))
+                    .map(|_| "l"),
+                "motion" => storage()
+                    .and_then(|s| s.get_item("aureka-motion").ok().flatten())
+                    .filter(|s| s == "off")
+                    .map(|_| "off"),
                 _ => None,
             };
             value[key] = json!(legacy.unwrap_or(default));
@@ -36,7 +80,11 @@ pub fn load() -> Value {
     value
 }
 pub fn selected(value: &Value, key: &str) -> String {
-    value.get(key).and_then(Value::as_str).unwrap_or_default().to_owned()
+    value
+        .get(key)
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned()
 }
 fn persist(prefs: RwSignal<Value>, key: &str, value: &str) {
     prefs.update(|p| p[key] = json!(value));

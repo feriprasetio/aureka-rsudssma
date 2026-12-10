@@ -95,7 +95,11 @@ pub fn preview_sections(module: Module) -> &'static [SectionLink] {
         "#/program/recommendations",
         "Pemantauan RTL",
     )];
-    const SETTINGS: &[SectionLink] = &[link("appearance", "#/pengaturan/appearance", "Preferensi tampilan")];
+    const SETTINGS: &[SectionLink] = &[link(
+        "appearance",
+        "#/pengaturan/appearance",
+        "Preferensi tampilan",
+    )];
     match module {
         Module::Settings => SETTINGS,
         Module::Quality => QUALITY,
