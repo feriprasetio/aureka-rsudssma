@@ -215,6 +215,7 @@ mod preview {
         let input = RwSignal::new(sample("sum"));
         let result = RwSignal::new(String::new());
         let error = RwSignal::new(false);
+        let main_content = NodeRef::<leptos::html::Main>::new();
         view! {
             <div class="shell" data-theme=move || theme.get() data-mode=move || mode.get()
                 data-aureka-text-size=move || crate::appearance_settings::selected(&appearance.get(), "textSize")
@@ -230,6 +231,12 @@ mod preview {
                 data-spatial-position=move || spatial.get().position
                 data-spatial-mode=move || spatial.get().mode
                 data-spatial-dock=move || spatial.get().dock.to_string()>
+                <a class="skip-link" href="#main-content" on:click=move |event| {
+                    event.prevent_default();
+                    if let Some(main) = main_content.get_untracked() {
+                        let _ = main.focus();
+                    }
+                }>"Lewati ke konten utama"</a>
                 <header class="topbar">
                     <div class="brand"><span class="brandmark" aria-hidden="true">"A"</span><div><strong>"AUREKA"</strong><small>"Hospital Quality Intelligence"</small></div></div>
                     <div class="preferences">
@@ -306,7 +313,7 @@ mod preview {
                             <a class="active-link" href="#public-preview">"Portal publik (simulasi)"</a>
                         </nav>
                     </aside>
-                    <main id="main-content" class="main" tabindex="-1">
+                    <main id="main-content" class="main" tabindex="-1" node_ref=main_content>
                         {move || (!verification_route()).then(|| view! { <crate::workspace_tools::WorkspaceTools/> })}
                         {move || verification_route().then(|| view! { <crate::legal_workspace::DocumentVerification/> })}
                         {move || show_dashboard().then(|| view! { <ActionableDashboard/> })}

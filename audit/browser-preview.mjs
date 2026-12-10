@@ -32,6 +32,11 @@ try {
  await firstPaint.close();
  await page.goto('http://127.0.0.1:8765/',{waitUntil:'networkidle'});
  await page.locator('#calculate').waitFor();
+ await page.keyboard.press('Tab');
+ assert.equal(await page.evaluate(()=>document.activeElement?.className),'skip-link');
+ await page.keyboard.press('Enter');
+ assert.equal(await page.evaluate(()=>document.activeElement?.id),'main-content');
+ assert.equal(new URL(page.url()).hash,'');
  const blockedScript=await page.evaluate(()=>new Promise(resolve=>{
    setTimeout(()=>resolve(null),5000);
    addEventListener('securitypolicyviolation',event=>resolve(event.effectiveDirective),{once:true});
@@ -511,6 +516,15 @@ try {
  assert.ok(await mascot.getByRole('img',{name:'Avatar fallback NARA'}).isVisible());
  assert.equal(mascotRequests,2);
  console.log('AUREKA_NARA_MASCOT=lazy local load and unavailable-model fallback');
+ for(const width of [320,390,768,1024,1280]){
+   await page.setViewportSize({width,height:844});
+   await page.goto(localUrl+'#/dashboard');
+   await page.locator('#actionable-dashboard').waitFor();
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,`dashboard ${width}px`);
+   await page.goto(localUrl+'#/peningkatan-kinerja-klinis/clinical-pathway');
+   await page.locator('#cp-diagnosis-list').waitFor();
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,`clinical pathway ${width}px`);
+ }
  assert.deepEqual(errors,[]);
  console.log('AUREKA_BROWSER_PREVIEW=7 calculators, 9 theme/mode selections, invalid input, reset, mobile width');
 }finally{await browser.close();}
