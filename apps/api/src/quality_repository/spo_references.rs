@@ -102,3 +102,84 @@ impl QualityRepository {
         tx.commit().await?;Ok(true)
     }
 }
+
+async fn visible_source(tx:&mut Transaction<'_,Postgres>,actor:Uuid,c:&Caller,kind:&str,id:Uuid)->Result<Option<Value>>{
+    match catalog(tx,actor,c,kind,"",Some(id),2,false).await{
+        Ok(mut rows) if rows.len()==1=>Ok(rows.pop()),
+        Ok(rows) if rows.is_empty()=>Ok(None),
+        Ok(_)=>Err(RpcError::Conflict),
+        Err(RpcError::Forbidden)=>Ok(None),
+        Err(e)=>Err(e),
+    }
+}
+impl QualityRepository{
+    pub async fn source_linked_actions(&self,actor:Uuid,kind:&str,source:Uuid)->Result<Value>{
+        let mut tx=self.pool.begin().await?;let c=me(&mut tx,actor).await?;
+        let src=visible_source(&mut tx,actor,&c,kind,source).await?.ok_or(RpcError::Forbidden)?;
+        let rooms=scoped_rooms(&mut tx,actor,&c,None).await?;
+        let raw=sqlx::query_scalar::<_,String>("SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.due_date NULLS LAST,x.id),'[]')::text FROM
+            (SELECT a.id,a.title,a.status,a.due_date,a.improvement_method,l.linked_at FROM aureka_governance.action_source_links l JOIN aureka_governance.actions a ON a.id=l.action_id
+            WHERE l.source_kind=$1 AND l.source_id=$2::text::uuid AND l.unlinked_at IS NULL AND (a.assigned_room_id IS NULL OR a.assigned_room_id=ANY($3::bigint[]))
+            ORDER BY a.due_date NULLS LAST,a.id LIMIT 100)x").bind(kind).bind(source.to_string()).bind(rooms).fetch_one(&mut *tx).await?;
+        let result=serde_json::json!({"source_kind":kind,"source_id":source,"actions":parse(raw)?,"limit":100,"source_room_id":src["room_id"],
+            "source_status":src["source_status"],"can_create":text(&src,"source_status").is_some_and(active)});
+        tx.commit().await?;Ok(result)
+    }
+    pub async fn action_closure_evidence(&self,actor:Uuid,id:Uuid)->Result<Value>{
+        let mut tx=self.pool.begin().await?;let c=me(&mut tx,actor).await?;
+        if !matches!(c.role.as_str(),"ADMIN"|"PMKP"){return Err(RpcError::Forbidden);}
+        let rooms=scoped_rooms(&mut tx,actor,&c,None).await?;
+        let raw=sqlx::query_scalar::<_,String>("SELECT jsonb_build_object('status',a.status,'method',a.improvement_method,
+            'expected_output',nullif(btrim(a.expected_output),'') IS NOT NULL,'action_evidence',nullif(btrim(a.evidence_url),'') IS NOT NULL,
+            'cycle',jsonb_build_object('plan',nullif(btrim(a.cycle_plan),'') IS NOT NULL,'do',nullif(btrim(a.cycle_do),'') IS NOT NULL,
+            'study_check',nullif(btrim(a.cycle_study_check),'') IS NOT NULL,'act',nullif(btrim(a.cycle_act),'') IS NOT NULL),
+            'evaluation',(SELECT jsonb_build_object('result',e.result,'decision',e.decision,'evaluated_at',e.evaluated_at,'has_evidence',nullif(btrim(e.evidence_url),'') IS NOT NULL)
+            FROM aureka_governance.action_evaluations e WHERE e.action_id=a.id ORDER BY e.evaluated_at DESC,e.id DESC LIMIT 1))::text
+            FROM aureka_governance.actions a WHERE a.id=$1::text::uuid AND (a.assigned_room_id IS NULL OR a.assigned_room_id=ANY($2::bigint[])) FOR SHARE")
+            .bind(id.to_string()).bind(rooms).fetch_optional(&mut *tx).await?.ok_or(RpcError::Forbidden)?;
+        let mut out=parse(raw)?;
+        let links=sqlx::query_as::<_,(String,String)>("SELECT source_kind,source_id::text FROM aureka_governance.action_source_links WHERE action_id=$1::text::uuid AND unlinked_at IS NULL ORDER BY source_kind,source_id LIMIT 1001")
+            .bind(id.to_string()).fetch_all(&mut *tx).await?;
+        if links.len()>1000{return Err(RpcError::Conflict);}
+        let mut visible=0;let mut inactive=0;
+        for (kind,key) in &links{
+            let src=Uuid::parse_str(key).map_err(|_|RpcError::Database)?;
+            if let Some(row)=visible_source(&mut tx,actor,&c,kind,src).await?{
+                visible+=1;if !text(&row,"source_status").is_some_and(active){inactive+=1;}
+            }
+        }
+        let total=links.len();let e=&out["evaluation"];
+        let needs=text(&out,"status")==Some("terverifikasi")&&(e.is_null()||text(e,"decision")!=Some("ditutup")||text(e,"result")!=Some("efektif")
+            ||total==0||visible!=total||inactive>0||out["expected_output"]!=true
+            ||(e["has_evidence"]!=true&&out["action_evidence"]!=true)
+            ||["plan","do","study_check","act"].iter().any(|k|out["cycle"][*k]!=true));
+        out["action_id"]=serde_json::json!(id);out["sources_total"]=serde_json::json!(total);out["sources_visible"]=serde_json::json!(visible);
+        out["sources_inactive"]=serde_json::json!(inactive);out["sources_unavailable"]=serde_json::json!(total-visible);out["closure_review_required"]=serde_json::json!(needs);
+        tx.commit().await?;Ok(out)
+    }
+    pub async fn spo_reference_history(&self,actor:Uuid,id:Uuid)->Result<Value>{
+        let mut tx=self.pool.begin().await?;let c=me(&mut tx,actor).await?;
+        if !matches!(c.role.as_str(),"ADMIN"|"PMKP"){return Err(RpcError::Forbidden);}
+        require(&mut tx,&c,"quality.read.aggregate").await?;
+        let s=sop(&mut tx,id).await?;let snapshot=spo_content_snapshot(&s).to_string();
+        let rooms=scoped_rooms(&mut tx,actor,&c,None).await?;
+        let raw=sqlx::query_scalar::<_,String>("SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.linked_at DESC,x.id),'[]')::text FROM(
+            SELECT h.id,h.target_kind,h.target_id,h.linked_at,h.withdrawn_at,h.status_at_link,h.snapshot->>'revision_number' revision,
+            h.snapshot=$2::text::jsonb content_matches FROM aureka_quality.spo_reference_history h WHERE h.sop_id=$1::text::uuid ORDER BY h.linked_at DESC,h.id LIMIT 1001)x")
+            .bind(id.to_string()).bind(snapshot).fetch_one(&mut *tx).await?;
+        let rows:Vec<Value>=serde_json::from_str(&raw).map_err(|_|RpcError::Database)?;
+        if rows.len()>1000{return Err(RpcError::Conflict);}
+        let mut visible=Vec::new();let mut total=0;
+        for mut row in rows{
+            let kind=text(&row,"target_kind").ok_or(RpcError::Database)?;
+            let target=id_value(&row,"target_id")?;
+            let label=if kind=="action"{
+                sqlx::query_scalar::<_,String>("SELECT title FROM aureka_governance.actions WHERE id=$1::text::uuid AND (assigned_room_id IS NULL OR assigned_room_id=ANY($2::bigint[]))")
+                    .bind(target.to_string()).bind(&rooms).fetch_optional(&mut *tx).await?
+            }else{visible_source(&mut tx,actor,&c,kind,target).await?.and_then(|s|field(&s,"label"))};
+            if let Some(label)=label{total+=1;if visible.len()<100{row["label"]=serde_json::json!(label);visible.push(row);}}
+        }
+        tx.commit().await?;Ok(serde_json::json!({"sop_id":id,"status":s["status"],"revision":s["revision_number"],"total":total,"rows":visible}))
+    }
+}
+fn id_value(v:&Value,k:&str)->Result<Uuid>{text(v,k).and_then(|s|Uuid::parse_str(s).ok()).ok_or(RpcError::Database)}
