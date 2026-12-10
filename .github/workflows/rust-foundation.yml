@@ -103,3 +103,8 @@ jobs:
           install -m 755 "$binary" "$HOME/.cargo/bin/cargo-audit"
           cargo audit --version
       - run: cargo audit
+      - name: Audit isolated Worker lock
+        working-directory: crates/aureka-worker
+        run: cargo audit
+      - name: Trace unmaintained root dependency for review (no suppression)
+        run: cargo tree --locked --workspace --target all -i paste@1.0.15

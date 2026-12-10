@@ -1046,7 +1046,7 @@
   "worker_reproducibility_independent": {
     "phase": "P00",
     "batch": "P00-independent-worker-readiness-07",
-    "status": "isolated_lock_committed_and_format_fixed_ci_pending",
+    "status": "lock_and_worker_checks_passed_release_build_pending_or_observed",
     "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
     "reviewed_target_sha": "6574a8ee0d2d4cdfdb1a76dd53b54e99b54f2ff5",
     "prior_ci": {
@@ -1080,11 +1080,28 @@
         "name": "Readiness SQL synthetic roles",
         "result": "pass",
         "run_id": 48494743755,
-        "job_id": 148974130522
+        "job_id": 148974130522,
+        "scope": "Six synthetic PostgreSQL cases, no live Hyperdrive"
       },
       {
-        "name": "Immutable lock, Worker check/clippy/test/build and WASM budget",
-        "result": "pending"
+        "name": "Committed lock checksum, formatting, locked native test, wasm32 check, Clippy and native crypto rejection",
+        "result": "pass",
+        "run_id": 48494904120,
+        "job_id": 148974664962,
+        "url": "https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48494904120"
+      },
+      {
+        "name": "Worker release build, WASM budget and immutable lock",
+        "result": "pass",
+        "run_id": 48494904120,
+        "job_id": 148974664962,
+        "wasm_bytes": 473493
+      },
+      {
+        "name": "Native workspace tests",
+        "result": "pass",
+        "run_id": 48494904120,
+        "job_id": 148974664315
       }
     ],
     "scope": "Independent foundation work only; no deploy, no P00/P01/P02 phase promotion. One-time dependency lock bootstrap outputs only public registry metadata via CI, then removed.",
@@ -1092,7 +1109,7 @@
       "Commit the isolated lock and verify reproducibility; no actual Worker-Hyperdrive runtime probe or private R2 binding tested.",
       "Effective schema, runtime evidence and full parity remain open."
     ],
-    "next": "Verify committed lock SHA, no mutation, Worker build, readiness SQL, and record exact CI evidence.",
+    "next": "Verify exact pinned toolchain CI, supply-chain audit and final artifact evidence. Actual Hyperdrive path and release remain gated.",
     "release_allowed": false,
     "implementation_commit_sha": "f3d0cebbd772cab38a84807ff0979e9504823ecb",
     "lock": {
@@ -1108,6 +1125,48 @@
       ".github/workflows/cloudflare-edge-foundation.yml",
       "migration-state.json",
       "functional-parity-matrix.json"
-    ]
+    ],
+    "verification_commit_sha": "40ecc04356719a8f2a8a8ca6c411e4e7f320999a"
+  },
+  "worker_toolchain_independent": {
+    "phase": "P00",
+    "batch": "P00-independent-pinned-worker-08",
+    "status": "toolchain_pinned_supply_chain_and_size_measurement_ci_pending",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "reviewed_target_sha": "40ecc04356719a8f2a8a8ca6c411e4e7f320999a",
+    "changed_files": [
+      "rust-toolchain.toml",
+      ".github/workflows/cloudflare-edge-foundation.yml",
+      ".github/workflows/rust-foundation.yml",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "toolchain": {
+      "version": "1.100.1",
+      "evidence_run_id": 48494743761,
+      "evidence_job_id": 148974130929,
+      "scope": "Version observed from rustup update log on prior CI"
+    },
+    "tests": [
+      {
+        "name": "Root and Worker pinned Rust build, advisory checks, gzip measurement",
+        "result": "pending"
+      }
+    ],
+    "known_advisory": {
+      "id": "RUSTSEC-2024-0436",
+      "package": "paste 1.0.15",
+      "type": "unmaintained",
+      "source_run_id": 48492741462,
+      "source_job_id": 148967541784,
+      "status": "review_pending_no_suppression_or_dependency_change"
+    },
+    "blockers": [
+      "P00 effective schema and role/runtime evidence not complete; P01 not promoted.",
+      "Actual protected Worker-Hyperdrive and R2 tests not performed.",
+      "Review root unmaintained dependency chain and isolated Worker audit; no release waiver."
+    ],
+    "next": "Record exact CI outcomes and resolve dependency advisory through review or supported replacement; preserve no-deploy gate.",
+    "release_allowed": false
   }
 }

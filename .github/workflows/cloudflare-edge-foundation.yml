@@ -17,6 +17,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - name: Verify pinned Rust toolchain
+        run: rustc --version | grep -E '^rustc 1\.100\.1 '
       - run: rustup target add wasm32-unknown-unknown
       - name: Require exact committed isolated dependency lock
         run: |
@@ -38,11 +40,14 @@ jobs:
       - name: Require Wasm below 3 MB uncompressed
         run: |
           python3 - <<'PY'
+          import gzip
           from pathlib import Path
-          files = list(Path('build').rglob('*.wasm'))
+          files = sorted(Path('build').rglob('*.wasm'))
           assert files, 'No WASM produced'
           total = sum(p.stat().st_size for p in files)
           print(f'WASM bytes: {total}')
+          compressed = sum(len(gzip.compress(p.read_bytes(), compresslevel=9, mtime=0)) for p in files)
+          print(f'WASM gzip bytes (local measurement): {compressed}')
           assert total < 3_000_000, 'WASM exceeds requested limit'
           PY
       - name: Reject build-time lock mutation
