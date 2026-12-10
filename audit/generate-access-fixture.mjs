@@ -19,8 +19,8 @@ const declarations=names.map(name=>{
  if(!line)throw Error('missing source declaration '+name);
  return line.trim();
 }).join('\n');
-const compiled=stripTypeScriptTypes(declarations+'\n'+src.slice(start,end)+'\nreturn authorizedWorkspaceSection;', {mode:'strip'});
-const sourcePolicy=new Function('role','room','permissionFlags','AUREKA_PRIMARY_NAV',compiled);
+const compiled=stripTypeScriptTypes('(function(role,room,permissionFlags,AUREKA_PRIMARY_NAV){\n'+declarations+'\n'+src.slice(start,end)+'\nreturn authorizedWorkspaceSection;\n})', {mode:'strip'});
+const sourcePolicy=new Function('return '+compiled)();
 const sections={
  home:['','overview'], nara:[''], patients:['','directory','icd','los','readmisi','visite','pemulangan','case-mix','patterns','add','analysis'], clinical:['','realcost','audit-pathway','pathway-analysis','pathway-manual','audit-death','audit-clinical','result-clinical-death'], quality:['','quality-overview','audit-indicators','profile-indicators','result-unit','result-category','quality-reporting','pic-performance','quality-reconciliation','spm','sop'], safety:['','overview','incidents','investigation','fmea-reactive','survey','responses'], risk:['','overview','register','mitigation','connections','fmea','fmea-overview','profile','evaluation'], insights:[''], analytics:['','programs','priorities','proposals','timeline','recommendations'], secretariat:['','register','invitations'], staff:['','directory','team','oppe-fppe','fppe','training','student-orientation','unknown'], settings:['','profile','security','users','units','appearance','system','permissions','mydata','legal','audit']};
 const roles=AUREKA_MODULE_REGISTRY[0].requiredRoles;
