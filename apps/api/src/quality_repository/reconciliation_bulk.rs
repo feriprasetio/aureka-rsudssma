@@ -2,6 +2,7 @@
 //! All changes operate on one locked scope and transaction, with audit evidence.
 //! Never infer a clinical numerator from free-text source labels.
 use super::*;
+mod exact;
 use aureka_engine::catalog_rules::quality_reconciliation_normalize_label as normalize;
 
 #[derive(Deserialize)]
@@ -60,7 +61,7 @@ async fn pending(tx:&mut Transaction<'_,Postgres>,p:&BulkScope,profile:&Profile,
         status:r.6,archived:r.7,key_exists:r.8,shared:r.9})).collect()
 }
 fn writable(r:&Pending)->bool { !r.archived&&!r.shared&&matches!(r.status.as_str(),"draft"|"ready"|"reopened") }
-fn option_code(v:&Value)->Option<i16>{field(v,"code")?.parse::<i16>().ok().filter(|c|(1..=3).contains(c))}
+fn option_code(v:&Value)->Option<i16>{match field(v,"code")?.as_str(){"1"=>Some(1),"2"=>Some(2),"3"=>Some(3),_=>None}}
 fn string_bool(v:&Value,key:&str)->Option<bool>{
     match field(v,key)?.as_str(){"true"=>Some(true),"false"=>Some(false),_=>None}
 }
