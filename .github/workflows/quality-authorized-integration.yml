@@ -4,6 +4,8 @@ on:
     paths:
       - 'crates/aureka-worker/**'
       - 'db/neon/**'
+      - 'apps/web/**'
+      - 'audit/browser-quality-ci.mjs'
       - '.github/workflows/quality-authorized-integration.yml'
   workflow_dispatch:
 permissions:
@@ -11,7 +13,7 @@ permissions:
 jobs:
   loopback:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     services:
       postgres:
         image: postgres:18
@@ -42,7 +44,7 @@ jobs:
             -f db/neon/ci_quality_worker_fixture.sql
       - name: Test cryptographic proof, permissions and real PostgreSQL via loopback
         working-directory: crates/aureka-worker
-        run: cargo test --locked -- --include-ignored --nocapture
+        run: cargo test --locked -- --include-ignored --nocapture --skip browser_quality_loopback_renders_authorized_postgresql_response
       - name: Verify formatting and native warnings
         working-directory: crates/aureka-worker
         run: |
@@ -54,3 +56,36 @@ jobs:
           rustup target add wasm32-unknown-unknown
           cargo check --locked --target wasm32-unknown-unknown
           cargo clippy --locked --target wasm32-unknown-unknown -- -D warnings
+
+      - name: Install checksum-pinned Trunk and build isolated browser feature
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/trunk-bin" "$HOME/.cargo/bin"
+          curl --fail --silent --show-error --location --retry 3 --output "$RUNNER_TEMP/trunk.tar.gz" https://github.com/trunk-rs/trunk/releases/download/v0.22.1/trunk-x86_64-unknown-linux-gnu.tar.gz
+          echo "2ab8d548fd5ed9cda50906f61fd8654204e7893bd52ebbfd90533862b7d71ee1  $RUNNER_TEMP/trunk.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/trunk.tar.gz" -C "$RUNNER_TEMP/trunk-bin"
+          binary="$(find "$RUNNER_TEMP/trunk-bin" -type f -name trunk -print -quit)"
+          test -n "$binary"
+          install -m 755 "$binary" "$HOME/.cargo/bin/trunk"
+          cd apps/web
+          trunk build --release --locked --features quality-ci
+      - name: Browser to authenticated loopback HTTP to disposable PostgreSQL
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/aureka-quality-browser"
+          cp audit/browser-quality-ci.mjs "$RUNNER_TEMP/aureka-quality-browser/"
+          npm install --prefix "$RUNNER_TEMP/aureka-quality-browser" --ignore-scripts --no-audit --no-fund --save-exact playwright@1.58.2
+          "$RUNNER_TEMP/aureka-quality-browser/node_modules/.bin/playwright" install --with-deps chromium
+          python3 -u -c 'import http.server, sys, functools; server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(http.server.SimpleHTTPRequestHandler, directory=sys.argv[1])); print(server.server_port, flush=True); server.serve_forever()' "$PWD/apps/web/dist" > "$RUNNER_TEMP/quality-static.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            port="$(head -n 1 "$RUNNER_TEMP/quality-static.log")"
+            if [[ "$port" =~ ^[0-9]+$ ]] && curl -fs "http://127.0.0.1:$port/" >/dev/null; then break; fi
+            sleep 1
+          done
+          [[ "$port" =~ ^[0-9]+$ ]]
+          export AUREKA_QUALITY_BROWSER_FRONTEND_URL="http://127.0.0.1:$port/"
+          export AUREKA_QUALITY_BROWSER_DRIVER="$RUNNER_TEMP/aureka-quality-browser/browser-quality-ci.mjs"
+          cd crates/aureka-worker
+          cargo test --locked browser_quality_loopback_renders_authorized_postgresql_response -- --ignored --nocapture
