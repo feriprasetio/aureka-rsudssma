@@ -11,6 +11,7 @@ pub mod incident_grading;
 pub mod indicator;
 pub mod inm_source_projection;
 pub mod logbook;
+pub mod nara_artifacts;
 pub mod oppe_score;
 pub mod patient_analytics;
 pub mod preview;
@@ -23,6 +24,7 @@ pub mod source_snapshot;
 pub mod spm;
 pub mod tabular;
 pub mod workbook;
+pub mod workbook_routing;
 pub mod workforce_contracts;
 
 pub const SPM_MONTH_VALUES: usize = 12 * 6;

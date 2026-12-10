@@ -1316,7 +1316,7 @@
   "production_only_consolidation": {
     "date": "2026-12-10",
     "decision": "Owner requests main and production only; no persistent staging",
-    "status": "production_schema_verified_persistent_staging_retired_main_merge_ci_pending",
+    "status": "main_code_consolidated_no_operational_release",
     "reviewed_target_sha": "4f8a8f668d0277120632f69eba58aa48888619fa",
     "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
     "production_database": {
@@ -1514,6 +1514,59 @@
       "migration-state.json",
       "functional-parity-matrix.json",
       "docs/PRODUCTION_ONLY_CONSOLIDATION.md"
-    ]
+    ],
+    "main_merge_sha": "a75abd82439072e55c2b2d7afb264a839f0c7227",
+    "main_merge_pr": 24,
+    "main_tree_identical": true,
+    "ci_passed": 21
+  },
+  "main_rust_consolidation": {
+    "status": "pr24_merged_workbook_nara_additional_batch_pending_ci",
+    "main_sha": "a75abd82439072e55c2b2d7afb264a839f0c7227",
+    "merged_pr": 24,
+    "integration_tree_equal": true,
+    "main_rust_files": 53,
+    "prior_ci_passed": 21,
+    "reviewed_legacy_branches": 23,
+    "additional_legacy_commit": "58ccb298b483cadc35262195c79144b0b80eba32",
+    "missing_rust_paths": [
+      "apps/workbook/src/main.rs",
+      "crates/engine/src/nara_artifacts.rs",
+      "crates/engine/src/workbook_routing.rs",
+      "crates/engine/tests/nara_workbook_parity.rs"
+    ],
+    "changed_files": [
+      "apps/workbook/src/main.rs",
+      "crates/engine/src/nara_artifacts.rs",
+      "crates/engine/src/workbook_routing.rs",
+      "crates/engine/tests/nara_workbook_parity.rs",
+      "Cargo.toml",
+      "Cargo.lock",
+      "apps/workbook/Cargo.toml",
+      "audit/generate-nara-workbook-fixture.mjs",
+      "audit/synthetic-workbook.py",
+      "audit/check-production-release.mjs",
+      "crates/engine/src/lib.rs",
+      ".github/workflows/native-workbook-nara.yml",
+      "docs/NATIVE_WORKBOOK_NARA_CONSOLIDATION.md",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "tests": [
+      {
+        "name": "Legacy branch CI",
+        "result": "format_failed_corrected_pending_retest",
+        "run_id": 48477525272
+      },
+      {
+        "name": "Native workbook and NARA source parity on integrated tree",
+        "result": "pending"
+      }
+    ],
+    "release_allowed": false,
+    "blockers": [
+      "Additional batch requires CI and review before merge; full conversion and production activation remain blocked."
+    ],
+    "next": "Validate additional batch through PR, no deploy, no persistent staging."
   }
 }
