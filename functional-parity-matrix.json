@@ -791,6 +791,8 @@
     "ci_run": 48476288511,
     "ci_job": 148912536037,
     "result": "pass",
-    "scope": "Synthetic loopback login adapter HTTP tests; no real authentication or RLS validation."
+    "scope": "Synthetic loopback login adapter HTTP tests; no real authentication or RLS validation.",
+    "merge_commit": "16adbc2033e9af032b4f201088bb0d84a7401bdb",
+    "workspace_ci": 48476772893
   }
 }

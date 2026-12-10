@@ -76,3 +76,5 @@ Governance/workforce [3,308 source differential cases passed](https://github.com
 Governance/workforce merged after [full CI and browser forms](https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48475547265). Staging session UI batch pending verification: [scope](docs/STAGING_SESSION_UI.md).
 
 Staging session adapter: [mock CI passed](https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48476288511); full browser and workspace gate pending.
+
+Staging session UI merged after [full CI](https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48476772893). Native workbook/NARA/release preparation pending checks: [scope](docs/NATIVE_WORKBOOK_NARA_RELEASE.md).
