@@ -22,6 +22,7 @@ pub mod profile_versions;
 pub mod public_feed;
 pub mod publication;
 pub mod realcost;
+pub mod risk_workflow;
 pub mod safety_survey;
 pub mod source_snapshot;
 pub mod spm;
