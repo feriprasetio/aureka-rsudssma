@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "source_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+  "status": "production_catalog_summary_verified_full_ddl_pending",
+  "observed_date": "2026-12-10",
+  "method": "Read-only SELECT of PostgreSQL system catalogs and Supabase project/edge metadata; no application rows queried.",
+  "postgres_major": 17,
+  "application_schemas": {
+    "count": 9,
+    "base_tables": 140,
+    "tables_with_rls": 140,
+    "views": 9,
+    "routines": 360,
+    "indexes": 621,
+    "policies": 238,
+    "scope": "seven aureka_* schemas, public and nara_legacy_reconciliation; excludes managed platform schemas; counts include legacy reconciliation where applicable."
+  },
+  "edge_functions": {
+    "deployed_active_count": 11,
+    "source_entrypoint_count": 11,
+    "deploy_status_matches_names": true,
+    "source_artifact_digest_verified": false
+  },
+  "limitations": [
+    "Aggregate metadata only; full DDL, grants, policy definitions, function bodies, triggers, extensions, backup/restore and performance evidence not yet verified.",
+    "RLS enabled does not establish role/unit isolation.",
+    "Do not replay historical SQL or migrate production data based on this summary.",
+    "Detailed production metadata intentionally not committed to public repository."
+  ],
+  "structural_fingerprints": {
+    "method": "MD5 of ordered per-object MD5 of catalog definitions; change detection only, not cryptographic security or full DDL",
+    "objects": [
+      {
+        "kind": "column",
+        "object_count": 1793,
+        "fingerprint": "83e64e14bdd4326368b3640e4f19a3d1"
+      },
+      {
+        "kind": "constraint",
+        "object_count": 875,
+        "fingerprint": "4fce5130bb4c442ad3599f54f8a5c848"
+      },
+      {
+        "kind": "index",
+        "object_count": 621,
+        "fingerprint": "93e8fc96b63d4b1f47b6367b1d09de20"
+      },
+      {
+        "kind": "policy",
+        "object_count": 238,
+        "fingerprint": "9aad66e3451f388f31c3b383300ca0d8"
+      },
+      {
+        "kind": "routine",
+        "object_count": 360,
+        "fingerprint": "281eda971a8b33433d0266c053a852f3"
+      },
+      {
+        "kind": "trigger",
+        "object_count": 59,
+        "fingerprint": "d7d0479756c697d3d8ccb5f29919e5ca"
+      },
+      {
+        "kind": "view",
+        "object_count": 9,
+        "fingerprint": "38dd7d9c28f23727f4c6004f46ee93d6"
+      }
+    ]
+  }
+}

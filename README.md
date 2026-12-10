@@ -1,0 +1,45 @@
+# AUREKA RSUD Sultan Syarif Mohamad Alkadrie — Rust
+
+**Status: DEVELOPMENT FOUNDATION — NOT PRODUCTION READY.** This is the independently tested clean-Rust foundation published on the default branch so the actual code is visible in GitHub. It is not a complete replacement of AUREKA, does not process patient records, and is not authorized for production cutover.
+
+## Source and scope
+
+- Source baseline: [2bf2b9c2332e](https://github.com/feriprasetio/AUREKA-Hospital-Quality-Intelligence/commit/2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311) (read only).
+- Published native Axum/Tokio/SQLx and Leptos CSR/WASM foundation, typed module/role/theme contracts, and independently tested route resolver.
+- The registry role matrix is **not** an authorization engine. Business endpoints, authentication, clinical formulas, UI parity, data migration and deployment remain incomplete.
+- The live source build differs from the pinned baseline; no automatic rebaseline.
+- No legacy application source, patient records, or credentials copied. JS in `audit/` is migration-only tooling.
+
+## Source code
+
+| Component | Path |
+| --- | --- |
+| Rust workspace | [Cargo.toml](Cargo.toml) |
+| Native backend | [apps/api/src/lib.rs](apps/api/src/lib.rs), [main.rs](apps/api/src/main.rs) |
+| WASM frontend | [apps/web/src/main.rs](apps/web/src/main.rs) |
+| Shared contracts | [crates/contracts/src/lib.rs](crates/contracts/src/lib.rs) |
+| Route resolver | [crates/contracts/src/navigation.rs](crates/contracts/src/navigation.rs) |
+| Migration checkpoint | [migration-state.json](migration-state.json) |
+
+## Build and test (isolated development only)
+
+```sh
+cargo fmt --all --check
+cargo clippy --locked --workspace --all-targets -- -D warnings
+cargo test --locked --workspace
+cargo build --locked --release -p aureka-api
+cargo build --locked --release --target wasm32-unknown-unknown -p aureka-web
+cd apps/web && trunk build --release --locked
+```
+
+Use only a dedicated synthetic PostgreSQL database for integration tests. Do not configure production credentials. No deployment workflow is enabled by this snapshot.
+
+## Verified evidence
+
+- [Native + WASM foundation and cargo-audit CI](https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48450184312). One allowed unmaintained-dependency advisory remains for review (RUSTSEC-2024-0436).
+- [Route differential CI](https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48450353408): 42,865 synthetic cases matched the pinned source implementation.
+- [Static dependency audit](https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48447479842): 1,270 source files inventoried.
+
+## Remaining gates
+
+See [migration-state.json](migration-state.json), [functional-parity-matrix.json](functional-parity-matrix.json), and draft PRs [#1](https://github.com/feriprasetio/aureka-rsudssma/pull/1), [#2](https://github.com/feriprasetio/aureka-rsudssma/pull/2), [#3](https://github.com/feriprasetio/aureka-rsudssma/pull/3), [#4](https://github.com/feriprasetio/aureka-rsudssma/pull/4). Publishing a development snapshot does not close or waive migration phase gates. Production cutover requires explicit approval after the full migration and tests.
