@@ -15,18 +15,19 @@
     "repo": "feriprasetio/aureka-rsudssma",
     "branch": "main",
     "initial_sha": "678abdefbdc4c3340325555442ba097aeff6aa9a",
-    "phase_branch": "migration/04-domain-contracts",
+    "phase_branch": "migration/09-quality-engine",
     "development_snapshot": {
       "branch": "main",
       "purpose": "Expose tested source files at default GitHub branch per owner request; development baseline only, not a completed phase merge or release.",
       "source_route_code_head": "03acbd40e4e4833e542fdab121e7b8c469d578ae",
       "foundation_ci_head": "a1baf7fc38e04a70b3822a5b10f60a3fc751707e",
       "release_allowed": false,
-      "clinical_endpoints_implemented": false
+      "clinical_endpoints_implemented": false,
+      "pure_computation_kernels": "crates/engine"
     }
   },
-  "phase": "04-domain-contracts",
-  "status": "development_snapshot_only_not_production_ready",
+  "phase": "09-quality-engine",
+  "status": "development_foundation_and_partial_computation_kernels_verified_not_production_ready",
   "verified": {
     "source_sha_matches_main": true,
     "target_main_initial_commit": true,
@@ -159,6 +160,38 @@
         "multiple_permissive_policies": 1
       },
       "note": "Advisory flags only, not proof of exploits; no changes to production."
+    },
+    "target_computation_kernels": {
+      "source_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+      "code_commit": "63faf601b1825d388d7c5f296cd459c5176d5b05",
+      "ci_run": 48452103894,
+      "ci_job": 148830661253,
+      "scope": "Safe pure computation kernels; normalized numeric inputs, no authorization or persistence; not all indicator/clinical formulas.",
+      "differential": {
+        "ordered_sum_cases": 25,
+        "spm_cases": 6,
+        "realcost_batches": 6,
+        "realcost_synthetic_rows": 5136,
+        "logbook_batches": 6,
+        "logbook_synthetic_rows": 5130,
+        "total_cases": 43,
+        "result": "pass"
+      },
+      "unit_tests": 4,
+      "fmt": "pass",
+      "clippy": "pass",
+      "native_release": "pass",
+      "wasm_release": "pass",
+      "raw_pointer_abi_reused": false,
+      "target": "crates/engine",
+      "source_paths": [
+        "crates/aureka-engine/src/lib.rs",
+        "crates/aureka-engine/src/realcost.rs",
+        "crates/aureka-engine/src/logbook.rs",
+        "lib/aureka/wasm-observation-sum.ts",
+        "lib/aureka/realcost-engine.ts",
+        "lib/aureka/bulk-validation.ts"
+      ]
     }
   },
   "not_verified": [
@@ -182,7 +215,7 @@
     "no_patient_data_or_secrets_in_git": true
   },
   "next": "01-active-code-audit",
-  "next_gate": "Resolve production baseline mismatch and private schema/restore evidence, finish runtime/role/unit parity and business module implementation. Keep production release disabled. Publish only isolated development snapshot after snapshot-specific build/test CI passes.",
+  "next_gate": "Production baseline and full private schema/restore, active runtime, role/unit and clinical contract gates remain open. Continue independent safe computation work only; do not enable clinical endpoints or deploy.",
   "phases": [
     "00-baseline-freeze",
     "01-active-code-audit",
@@ -220,8 +253,8 @@
     "06-auth-rbac": "pending",
     "07-rest-api": "pending",
     "08-data-access-optimization": "pending",
-    "09-quality-engine": "pending",
-    "10-patient-clinical-engine": "pending",
+    "09-quality-engine": "partial_numeric_spm_logbook_kernels_verified_full_quality_engine_pending",
+    "10-patient-clinical-engine": "partial_realcost_reconciliation_kernel_verified_full_patient_clinical_engine_pending",
     "11-safety-risk-engine": "pending",
     "12-governance-workforce": "pending",
     "13-analytics-engine": "pending",
@@ -258,6 +291,12 @@
     "crates/contracts/src/lib.rs",
     "crates/contracts/src/navigation.rs",
     ".github/workflows/rust-foundation.yml",
-    ".github/workflows/source-route-parity.yml"
+    ".github/workflows/source-route-parity.yml",
+    "crates/engine/src/lib.rs",
+    "crates/engine/src/realcost.rs",
+    "crates/engine/src/logbook.rs",
+    "crates/engine/tests/source_parity.rs",
+    "audit/generate-engine-fixture.mjs",
+    ".github/workflows/engine-parity.yml"
   ]
 }
