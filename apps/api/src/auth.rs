@@ -36,7 +36,12 @@ impl IntoResponse for AuthError {
             Self::Forbidden => (StatusCode::FORBIDDEN, "forbidden"),
             Self::Unavailable => (StatusCode::SERVICE_UNAVAILABLE, "unavailable"),
         };
-        (status, [(header::CACHE_CONTROL, "no-store")], Json(serde_json::json!({"error":code}))).into_response()
+        (
+            status,
+            [(header::CACHE_CONTROL, "no-store")],
+            Json(serde_json::json!({"error":code})),
+        )
+            .into_response()
     }
 }
 
@@ -95,7 +100,8 @@ impl AuthClient {
 
     fn build(origin: &str, key: &str, allow_loopback: bool) -> Result<Self, AuthError> {
         let origin = reqwest::Url::parse(origin).map_err(|_| AuthError::Unavailable)?;
-        let loopback = allow_loopback && origin.scheme() == "http" && origin.host_str() == Some("127.0.0.1");
+        let loopback =
+            allow_loopback && origin.scheme() == "http" && origin.host_str() == Some("127.0.0.1");
         if !(origin.scheme() == "https" || loopback)
             || origin.host_str().is_none()
             || !origin.username().is_empty()
@@ -117,7 +123,11 @@ impl AuthClient {
             .timeout(Duration::from_secs(8))
             .build()
             .map_err(|_| AuthError::Unavailable)?;
-        Ok(Self { client, origin, key })
+        Ok(Self {
+            client,
+            origin,
+            key,
+        })
     }
 
     async fn request<T: serde::de::DeserializeOwned>(
@@ -138,7 +148,9 @@ impl AuthClient {
             .header("apikey", self.key.clone())
             .header(header::AUTHORIZATION, auth)
             .header(header::CACHE_CONTROL, "no-store")
-            .send().await.map_err(|_| AuthError::Unavailable)?;
+            .send()
+            .await
+            .map_err(|_| AuthError::Unavailable)?;
         match response.status() {
             StatusCode::UNAUTHORIZED => return Err(AuthError::Unauthenticated),
             StatusCode::FORBIDDEN => return Err(AuthError::Forbidden),
@@ -167,13 +179,24 @@ impl AuthClient {
             One(Profile),
             Rows(Vec<Profile>),
         }
-        let result: ProfileResponse = self.request("/rest/v1/rpc/aureka_get_my_profile", token, Some(serde_json::json!({}))).await?;
+        let result: ProfileResponse = self
+            .request(
+                "/rest/v1/rpc/aureka_get_my_profile",
+                token,
+                Some(serde_json::json!({})),
+            )
+            .await?;
         let profile = match result {
             ProfileResponse::One(profile) => profile,
             ProfileResponse::Rows(mut rows) if rows.len() == 1 => rows.remove(0),
             _ => return Err(AuthError::Forbidden),
         };
-        if profile.user_id != identity.id || !profile.is_active || profile.primary_room_id.is_some_and(|id| id == 0 || id > 9_007_199_254_740_991) {
+        if profile.user_id != identity.id
+            || !profile.is_active
+            || profile
+                .primary_room_id
+                .is_some_and(|id| id == 0 || id > 9_007_199_254_740_991)
+        {
             return Err(AuthError::Forbidden);
         }
         Ok(Session {
@@ -200,7 +223,13 @@ impl AuthClient {
         if session.must_change_password || session.primary_room_id != Some(unit) {
             return Err(AuthError::Forbidden);
         }
-        let allowed: bool = self.request("/rest/v1/rpc/aureka_has_permission", token, Some(serde_json::json!({"p_permission":permission.code()}))).await?;
+        let allowed: bool = self
+            .request(
+                "/rest/v1/rpc/aureka_has_permission",
+                token,
+                Some(serde_json::json!({"p_permission":permission.code()})),
+            )
+            .await?;
         if !allowed {
             return Err(AuthError::Forbidden);
         }
@@ -212,10 +241,20 @@ fn bearer(headers: &HeaderMap) -> Result<&str, AuthError> {
     if headers.get_all(header::AUTHORIZATION).iter().count() != 1 {
         return Err(AuthError::Unauthenticated);
     }
-    let value = headers.get(header::AUTHORIZATION).and_then(|v| v.to_str().ok()).ok_or(AuthError::Unauthenticated)?;
+    let value = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .ok_or(AuthError::Unauthenticated)?;
     let (scheme, token) = value.split_once(' ').ok_or(AuthError::Unauthenticated)?;
-    if !scheme.eq_ignore_ascii_case("bearer") || token.len() > MAX_TOKEN || token.split('.').count() != 3
-        || token.split('.').any(|part| part.is_empty() || !part.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_'))
+    if !scheme.eq_ignore_ascii_case("bearer")
+        || token.len() > MAX_TOKEN
+        || token.split('.').count() != 3
+        || token.split('.').any(|part| {
+            part.is_empty()
+                || !part
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+        })
     {
         return Err(AuthError::Unauthenticated);
     }
@@ -223,10 +262,15 @@ fn bearer(headers: &HeaderMap) -> Result<&str, AuthError> {
 }
 
 pub fn routes(auth: AuthClient) -> Router {
-    Router::new().route("/api/v1/session", get(session_handler)).with_state(auth)
+    Router::new()
+        .route("/api/v1/session", get(session_handler))
+        .with_state(auth)
 }
 
-async fn session_handler(State(auth): State<AuthClient>, headers: HeaderMap) -> Result<impl IntoResponse, AuthError> {
+async fn session_handler(
+    State(auth): State<AuthClient>,
+    headers: HeaderMap,
+) -> Result<impl IntoResponse, AuthError> {
     let session = auth.session(bearer(&headers)?).await?;
     Ok(([(header::CACHE_CONTROL, "no-store")], Json(session)))
 }
@@ -319,20 +363,41 @@ mod tests {
         inactive["is_active"] = serde_json::json!(false);
         let mut anonymous = identity();
         anonymous["is_anonymous"] = serde_json::json!(true);
-        for (user, profile) in [(identity(),wrong),(identity(),inactive),(anonymous,profile()),(identity(),serde_json::json!([]))] {
-            let (auth, task) = mock(user,profile,true).await;
-            assert!(matches!(auth.session(TOKEN).await, Err(AuthError::Forbidden)));
+        for (user, profile) in [
+            (identity(), wrong),
+            (identity(), inactive),
+            (anonymous, profile()),
+            (identity(), serde_json::json!([])),
+        ] {
+            let (auth, task) = mock(user, profile, true).await;
+            assert!(matches!(
+                auth.session(TOKEN).await,
+                Err(AuthError::Forbidden)
+            ));
             task.abort();
         }
     }
 
     #[tokio::test]
     async fn rejects_cross_unit_denied_permission_and_forced_password_change() {
-        for (unit, allowed, forced, expected) in [(30,true,false,Ok(())),(31,true,false,Err(AuthError::Forbidden)),(30,false,false,Err(AuthError::Forbidden)),(30,true,true,Err(AuthError::Forbidden))] {
+        for (unit, allowed, forced, expected) in [
+            (30, true, false, Ok(())),
+            (31, true, false, Err(AuthError::Forbidden)),
+            (30, false, false, Err(AuthError::Forbidden)),
+            (30, true, true, Err(AuthError::Forbidden)),
+        ] {
             let mut p = profile();
             p["must_change_password"] = serde_json::json!(forced);
-            let (auth, task) = mock(identity(),p,allowed).await;
-            assert_eq!(auth.check_primary_unit_permission(&headers(),unit,SensitivePermission::PatientIdentity).await,expected);
+            let (auth, task) = mock(identity(), p, allowed).await;
+            assert_eq!(
+                auth.check_primary_unit_permission(
+                    &headers(),
+                    unit,
+                    SensitivePermission::PatientIdentity
+                )
+                .await,
+                expected
+            );
             task.abort();
         }
     }

@@ -26,7 +26,10 @@ async fn run() -> Result<(), &'static str> {
         .await
         .map_err(|_| "Bind failed")?;
     let mut router = aureka_api::router(pool);
-    match (env::var("AUREKA_AUTH_ORIGIN"), env::var("AUREKA_AUTH_PUBLISHABLE_KEY")) {
+    match (
+        env::var("AUREKA_AUTH_ORIGIN"),
+        env::var("AUREKA_AUTH_PUBLISHABLE_KEY"),
+    ) {
         (Ok(origin), Ok(key)) => {
             let auth = aureka_api::auth::AuthClient::new(&origin, &key)
                 .map_err(|_| "Invalid authentication configuration")?;
