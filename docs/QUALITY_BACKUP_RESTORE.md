@@ -1,0 +1,5 @@
+# Synthetic backup/restore rehearsal
+
+The CI job uses PostgreSQL 18's own pg_dump and pg_restore clients inside a disposable service container. It captures a synthetic snapshot at generation one, advances the original to generation two (empty complete snapshot), restores the earlier backup into a second disposable database in that same CI service, and verifies the original and restored boundaries remain separate. The restored database is checked for data, journal, forced RLS, restricted function ownership and grants, replay and continued generation progression. The progression test rolls back. No artifact is uploaded and no persistent staging or production connection is created.
+
+This is a logical database-level rehearsal, not a Neon point-in-time recovery test. Cluster-global roles are retained in the same temporary cluster; provisioning them on a fresh cluster and testing restore of provider-managed identity, extensions and real schema/data, RTO/RPO, encrypted backup handling, full row reconciliation and approved cutover remain open. No operational release gate is promoted.

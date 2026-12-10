@@ -1,0 +1,64 @@
+name: Quality backup restore rehearsal (synthetic)
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'db/neon/**'
+      - 'db/migrations/**'
+      - '.github/workflows/quality-backup-restore.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ephemeral-ci-admin
+          POSTGRES_DB: aureka_ci
+        options: >-
+          --health-cmd "pg_isready -U postgres -d aureka_ci"
+          --health-interval 3s --health-timeout 3s --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Prepare synthetic source and capture backup
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          test -n "$PG_CONTAINER"
+          for file in db/migrations/0001_identity_foundation.sql db/migrations/0002_password_rotation_metadata.sql \
+            db/neon/0001_quality_read_model.sql db/neon/0002_session_resolver.sql \
+            db/neon/ci_quality_fixture.sql db/neon/quality_snapshot_materialization_candidate.sql \
+            db/neon/quality_snapshot_manifest_candidate.sql db/neon/quality_snapshot_importer_candidate.sql \
+            db/neon/ci_quality_restore_prepare.sql; do
+            docker exec -i "$PG_CONTAINER" psql -X -U postgres -d aureka_ci -v ON_ERROR_STOP=1 < "$file"
+          done
+          docker exec "$PG_CONTAINER" pg_dump -U postgres -Fc -d aureka_ci -f /tmp/aureka_ci.dump
+          docker exec "$PG_CONTAINER" pg_restore --list /tmp/aureka_ci.dump > "$RUNNER_TEMP/aureka_ci.dump.list"
+          test -s "$RUNNER_TEMP/aureka_ci.dump.list"
+      - name: Advance original after backup, then restore to disposable second database
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          docker exec "$PG_CONTAINER" psql -X -U postgres -d aureka_ci -v ON_ERROR_STOP=1 -c "SET SESSION AUTHORIZATION aureka_quality_restore_ci; SELECT aureka_quality_v1.apply_aggregate_manifest('00000000-0000-4000-8000-000000000403',30,2027,2,repeat('a',40),'2020-01-02T00:00:00Z',true,'{\"counts\":[],\"reporting\":[]}'::jsonb);"
+          docker exec "$PG_CONTAINER" createdb -U postgres -T template0 aureka_restore_ci
+          docker exec "$PG_CONTAINER" pg_restore -U postgres --exit-on-error --single-transaction -d aureka_restore_ci /tmp/aureka_ci.dump
+          docker exec -i "$PG_CONTAINER" psql -X -U postgres -d aureka_restore_ci -v ON_ERROR_STOP=1 < db/neon/ci_quality_restore_verify.sql
+      - name: Verify original and restored boundaries remain isolated
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          original=$(docker exec "$PG_CONTAINER" psql -XAt -U postgres -d aureka_ci -c "SELECT count(*) FROM aureka_quality_v1.month_count WHERE room_id=30 AND profile_year=2027;")
+          restored=$(docker exec "$PG_CONTAINER" psql -XAt -U postgres -d aureka_restore_ci -c "SELECT count(*) FROM aureka_quality_v1.month_count WHERE room_id=30 AND profile_year=2027;")
+          test "$original" = 0
+          test "$restored" = 1
+          docker exec "$PG_CONTAINER" rm -f /tmp/aureka_ci.dump
