@@ -18,23 +18,10 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup target add wasm32-unknown-unknown
-      - name: Resolve isolated development lock
-        run: cargo generate-lockfile
-      - name: Transfer generated public registry lock (one-time bootstrap)
+      - name: Require exact committed isolated dependency lock
         run: |
-          python3 - <<'PY'
-          import base64, hashlib
-          from pathlib import Path
-          data = Path('Cargo.lock').read_bytes()
-          assert b'source = "registry+https://github.com/rust-lang/crates.io-index"' in data
-          assert b'git+' not in data
-          encoded = base64.b64encode(data).decode()
-          chunks = [encoded[i:i+512] for i in range(0,len(encoded),512)]
-          print(f'EDGE_LOCK_BEGIN {len(data)} {len(chunks)} {hashlib.sha256(data).hexdigest()}')
-          for i,chunk in enumerate(chunks):
-              print(f'EDGE_LOCK_CHUNK {i:04} {chunk}')
-          print('EDGE_LOCK_END')
-          PY
+          test -s Cargo.lock
+          echo '04a19dde63251978f5be4878dbdc3ee97ecab6748e141f63e280cd1c6910b3f3  Cargo.lock' | sha256sum --check
       - run: cargo fmt --all --check
       - run: cargo test --locked
       - run: cargo check --locked --target wasm32-unknown-unknown
@@ -58,9 +45,11 @@ jobs:
           print(f'WASM bytes: {total}')
           assert total < 3_000_000, 'WASM exceeds requested limit'
           PY
+      - name: Reject build-time lock mutation
+        run: git diff --exit-code -- Cargo.lock
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: edge-development-lock
+          name: edge-verified-lock
           path: crates/aureka-worker/Cargo.lock
           if-no-files-found: error
   native:

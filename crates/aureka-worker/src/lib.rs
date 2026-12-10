@@ -47,9 +47,13 @@ mod edge {
 
     fn reply(body: &'static str, status: u16) -> Result<Response> {
         let mut response = Response::ok(body)?.with_status(status);
-        response.headers_mut().set("Content-Type", "application/json")?;
+        response
+            .headers_mut()
+            .set("Content-Type", "application/json")?;
         response.headers_mut().set("Cache-Control", "no-store")?;
-        response.headers_mut().set("X-Content-Type-Options", "nosniff")?;
+        response
+            .headers_mut()
+            .set("X-Content-Type-Options", "nosniff")?;
         Ok(response)
     }
 
