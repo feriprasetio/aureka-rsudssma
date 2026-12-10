@@ -2,7 +2,7 @@
   "schema_version": 2,
   "source_repo": "feriprasetio/AUREKA-Hospital-Quality-Intelligence",
   "baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
-  "status": "source_static_contract_expanded_not_implementation_parity",
+  "status": "partial_target_pure_computation_parity_verified_not_full_workflow",
   "modules": [
     {
       "id": "home",
@@ -508,5 +508,34 @@
     "count": 11,
     "status": "active_in_production_metadata",
     "digest_parity": "UNVERIFIED"
+  },
+  "clinical_safety_kernels": {
+    "source_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "code_commit": "9dff168021936a278d7461c1fba630ecbe8e0d2a",
+    "ci_run": 48457987724,
+    "ci_job": 148850869098,
+    "scope": "Pure Clinical Pathway rates, incident grading recommendation, patient aggregate shape/scope validation and coverage; not authorization, source data ingestion, UI or final clinical validation.",
+    "differential": {
+      "clinical_pathway": 202,
+      "incident_grading": 192,
+      "patient_aggregate_validation": 55,
+      "patient_coverage": 121,
+      "total": 570,
+      "result": "pass"
+    },
+    "native_release": "pass",
+    "wasm_release": "pass",
+    "fmt": "pass",
+    "clippy": "pass",
+    "source_paths": [
+      "lib/aureka/clinical-pathway-metrics.ts",
+      "lib/patient-safety/grading.ts",
+      "lib/aureka/patient-record-analytics.ts"
+    ],
+    "target_paths": [
+      "crates/engine/src/clinical_pathway.rs",
+      "crates/engine/src/incident_grading.rs",
+      "crates/engine/src/patient_analytics.rs"
+    ]
   }
 }

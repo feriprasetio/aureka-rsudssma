@@ -15,7 +15,7 @@
     "repo": "feriprasetio/aureka-rsudssma",
     "branch": "main",
     "initial_sha": "678abdefbdc4c3340325555442ba097aeff6aa9a",
-    "phase_branch": "migration/09-quality-engine",
+    "phase_branch": "migration/10-clinical-safety-metrics",
     "development_snapshot": {
       "branch": "main",
       "purpose": "Expose tested source files at default GitHub branch per owner request; development baseline only, not a completed phase merge or release.",
@@ -26,8 +26,8 @@
       "pure_computation_kernels": "crates/engine"
     }
   },
-  "phase": "09-quality-engine",
-  "status": "development_foundation_and_partial_computation_kernels_verified_not_production_ready",
+  "phase": "10-patient-clinical-engine",
+  "status": "development_foundation_and_partial_clinical_computation_verified_not_production_ready",
   "verified": {
     "source_sha_matches_main": true,
     "target_main_initial_commit": true,
@@ -192,6 +192,35 @@
         "lib/aureka/realcost-engine.ts",
         "lib/aureka/bulk-validation.ts"
       ]
+    },
+    "target_clinical_safety_kernels": {
+      "source_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+      "code_commit": "9dff168021936a278d7461c1fba630ecbe8e0d2a",
+      "ci_run": 48457987724,
+      "ci_job": 148850869098,
+      "scope": "Pure Clinical Pathway rates, incident grading recommendation, patient aggregate shape/scope validation and coverage; not authorization, source data ingestion, UI or final clinical validation.",
+      "differential": {
+        "clinical_pathway": 202,
+        "incident_grading": 192,
+        "patient_aggregate_validation": 55,
+        "patient_coverage": 121,
+        "total": 570,
+        "result": "pass"
+      },
+      "native_release": "pass",
+      "wasm_release": "pass",
+      "fmt": "pass",
+      "clippy": "pass",
+      "source_paths": [
+        "lib/aureka/clinical-pathway-metrics.ts",
+        "lib/patient-safety/grading.ts",
+        "lib/aureka/patient-record-analytics.ts"
+      ],
+      "target_paths": [
+        "crates/engine/src/clinical_pathway.rs",
+        "crates/engine/src/incident_grading.rs",
+        "crates/engine/src/patient_analytics.rs"
+      ]
     }
   },
   "not_verified": [
@@ -254,8 +283,8 @@
     "07-rest-api": "pending",
     "08-data-access-optimization": "pending",
     "09-quality-engine": "partial_numeric_spm_logbook_kernels_verified_full_quality_engine_pending",
-    "10-patient-clinical-engine": "partial_realcost_reconciliation_kernel_verified_full_patient_clinical_engine_pending",
-    "11-safety-risk-engine": "pending",
+    "10-patient-clinical-engine": "partial_cp_realcost_patient_aggregate_kernels_verified_workflows_pending",
+    "11-safety-risk-engine": "partial_incident_grading_verified_investigation_risk_and_survey_pending",
     "12-governance-workforce": "pending",
     "13-analytics-engine": "pending",
     "14-import-export": "pending",
@@ -297,6 +326,12 @@
     "crates/engine/src/logbook.rs",
     "crates/engine/tests/source_parity.rs",
     "audit/generate-engine-fixture.mjs",
-    ".github/workflows/engine-parity.yml"
+    ".github/workflows/engine-parity.yml",
+    "crates/engine/src/clinical_pathway.rs",
+    "crates/engine/src/incident_grading.rs",
+    "crates/engine/src/patient_analytics.rs",
+    "crates/engine/tests/clinical_safety_parity.rs",
+    "audit/generate-clinical-fixture.mjs",
+    ".github/workflows/clinical-safety-parity.yml"
   ]
 }
