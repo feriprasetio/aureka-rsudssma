@@ -62,3 +62,5 @@ Public feed port retains the source whitelist and suppresses entire unsafe parti
 Batch development: see [public/safety/data scope](docs/BATCH_PUBLIC_SAFETY_DATA.md). Survey differential CI [210 cases](https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48470207697) and snapshot unit tests pass. Full workspace and browser verification pending.
 
 Staging quality read adapter [mock CI](https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48471082530) passed; live staging/RLS validation pending.
+
+Quality workspace batch: [3,822 synthetic source differential cases passed](https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48471927272). Full workspace/browser gate pending. See [scope](docs/BATCH_QUALITY_WORKSPACE.md).

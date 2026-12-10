@@ -711,5 +711,18 @@
     "ci_job": 148895165077,
     "result": "pass",
     "scope": "Loopback-only staging profile metadata and unit monthly counts, synthetic mock HTTP only; live RLS/assignment parity pending."
+  },
+  "indicator_metadata": {
+    "code_commit": "16a7da249e448cf761b5e104af93eb7dc75f3663",
+    "source_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "ci_run": 48471927272,
+    "ci_job": 148898025543,
+    "differential": {
+      "metadata": 3640,
+      "coverage": 182,
+      "total": 3822,
+      "result": "pass"
+    },
+    "scope": "Governed measurement metadata, target and visit-window rules, continuous threshold comparisons and monthly profile coverage. Full quality result extraction and operational workflows pending."
   }
 }
