@@ -2,10 +2,13 @@
 
 pub mod access_token;
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(any(target_arch = "wasm32", test))]
 pub mod identity;
-#[cfg(target_arch = "wasm32")]
+#[cfg(any(target_arch = "wasm32", test))]
 pub mod quality;
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod quality_integration_tests;
 
 #[cfg(target_arch = "wasm32")]
 mod edge {

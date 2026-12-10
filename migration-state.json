@@ -1721,5 +1721,19 @@
     "production_automatic_build_enabled": true,
     "release_allowed": false,
     "remaining": "Separate approval and protected acceptance required before production runtime activation; no deployment performed."
+  },
+  "pr_conflict_consolidation_2026_12_10_followup": {
+    "status": "combined_ci_pending",
+    "prior_integration_sha": "7a78967ea9110f25b2bca1688781ad5edacc2590",
+    "frontend_quality_ci_sha": "7fe04493f4138bf62a6878b01ef5716633471c35",
+    "authorized_quality_sha": "5713c3533d800130df70aa4a3b670a65b085b5ed",
+    "dashboard_kpi_sha": "c0255e39de9a9f7adc0b5d4b2b4eb54af7fec7cd",
+    "prs": [
+      40,
+      41,
+      42
+    ],
+    "scope": "Synthetic code and test integration preserving default fixture-only frontend, native ephemeral PostgreSQL harness, both browser regression sets and corrected dashboard formatting. No production runtime or release promotion.",
+    "release_allowed": false
   }
 }
