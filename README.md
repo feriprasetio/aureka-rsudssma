@@ -56,3 +56,5 @@ See [migration-state.json](migration-state.json), [functional-parity-matrix.json
 Public projection differential CI: [526 synthetic cases](https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48468888139). No production publication route.
 
 Public feed projection: [694 synthetic differential cases](https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48469419130). No live feed or public route.
+
+Public feed port retains the source whitelist and suppresses entire unsafe partitions; the INM feed removes profile-code provenance and limits trends to six same-unit months. The closed-period helper accepts a trusted Asia/Pontianak current month; clock integration and publication approval are not implemented. This is not a comprehensive privacy audit.
