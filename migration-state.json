@@ -1822,5 +1822,29 @@
       "No source/production writes, deployment or release."
     ],
     "release_allowed": false
+  },
+  "quality_snapshot_importer_candidate": {
+    "phase": "independent synthetic importer authorization candidate",
+    "status": "restricted_importer_ci_pending",
+    "reviewed_target_sha": "e4dc5119cda66780bee811270733fb35085a2ce2",
+    "changed_files": [
+      "db/neon/quality_snapshot_importer_candidate.sql",
+      "db/neon/ci_quality_snapshot_importer.sql",
+      ".github/workflows/quality-snapshot-importer.yml",
+      "docs/QUALITY_SNAPSHOT_IMPORTER.md",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "tests": [
+      {
+        "name": "Non-owner security definer entry point, restricted login, forced RLS and denial of direct writes",
+        "result": "pending"
+      }
+    ],
+    "limitations": [
+      "No approved production importer membership, provenance verifier, concurrency or production migration.",
+      "No release or deployment."
+    ],
+    "release_allowed": false
   }
 }
