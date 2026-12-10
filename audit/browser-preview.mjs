@@ -46,6 +46,18 @@ try {
    assert.equal(accent,approved['modern/'+(colorScheme==='light'?'terang':'gelap')].accent);
  }
  console.log('AUREKA_APPROVED_PALETTES=6 palettes, 18 tokens each, system mode light and dark');
+ assert.equal(await page.locator('#portal-inm-panel [data-indicator]').count(),13);
+ await page.click('#portal-kp');
+ assert.equal(await page.locator('#portal-kp-panel').isVisible(),true);
+ assert.equal(await page.locator('#portal-inm-panel').isVisible(),false);
+ assert.match(await page.locator('#portal-kp-panel').innerText(),/KTD/);
+ await page.click('#portal-risk');
+ assert.match(await page.locator('#portal-risk-panel').innerText(),/Terkendali/);
+ await page.click('#portal-cert');
+ assert.match(await page.locator('#portal-cert-panel').innerText(),/belum terhubung/);
+ await page.click('#portal-inm');
+ assert.match(await page.locator('#public-preview').innerText(),/sintetis/);
+ console.log('AUREKA_PUBLIC_PREVIEW=13 indicators, KP, risk and unavailable certificate state');
  await page.setViewportSize({width:390,height:844});
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
  assert.deepEqual(errors,[]);

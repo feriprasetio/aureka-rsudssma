@@ -11,6 +11,8 @@ pub mod preview;
 pub mod public_feed;
 pub mod publication;
 pub mod realcost;
+pub mod safety_survey;
+pub mod source_snapshot;
 pub mod spm;
 
 pub const SPM_MONTH_VALUES: usize = 12 * 6;
