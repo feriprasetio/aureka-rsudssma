@@ -31,6 +31,8 @@ mod realcost_repository;
 mod system_capabilities;
 mod profile_maintenance;
 mod outpatient_import;
+mod legacy_unit_import;
+pub use legacy_unit_import::LegacyLogbookRow;
 pub use outpatient_import::OutpatientImportRow;
 pub use spm_repository::SpmImportRow;
 pub use inm_repository::InmSourceRepository;
