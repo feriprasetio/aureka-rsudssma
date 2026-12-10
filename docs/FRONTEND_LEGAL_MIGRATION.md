@@ -1,0 +1,3 @@
+# Legal migration boundary
+
+The source migration 20261112215016_remove_regulation_feature_and_schema.sql permanently removes E-Regulasi, regulation-specific permissions and regulation_signature_method. Do not restore E-Regulasi. The historical default matrix in PR #62 must be reconciled with the effective source catalog before integration; do not present historical regulation permissions as active. Legal assets and document approval metadata are a separate feature. Source 20261121091500_legal_verification_authenticated_access.sql grants verification to authenticated users. The browser must not mint or expose signature assets, approve documents, or claim validity without the authorized backend. The public desk uses live source projections; legacy snapshots are read-only.

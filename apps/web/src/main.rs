@@ -40,6 +40,9 @@ mod program_workspace;
 mod workforce_workspace;
 
 #[cfg(target_arch = "wasm32")]
+mod legal_workspace;
+
+#[cfg(target_arch = "wasm32")]
 mod staging_session;
 
 #[cfg(target_arch = "wasm32")]
@@ -143,6 +146,7 @@ mod preview {
     pub fn App() -> impl IntoView {
         let route_hash = RwSignal::new(browser_hash());
         let route = move || current_workspace(&route_hash.get());
+        let verification_route = move || route_hash.get().starts_with("#v/");
         let active_workspace = move || route().filter(|value| value.module != Module::Home);
         let show_dashboard = move || route().is_some_and(|value| value.module == Module::Home);
         let mobile_menu_open = RwSignal::new(false);
@@ -276,6 +280,7 @@ mod preview {
                         </nav>
                     </aside>
                     <main id="main-content" class="main" tabindex="-1">
+                        {move || verification_route().then(|| view! { <crate::legal_workspace::DocumentVerification/> })}
                         {move || show_dashboard().then(|| view! { <ActionableDashboard/> })}
                         {move || active_workspace().map(|destination| {
                             let related = related_preview(&destination);
@@ -314,7 +319,7 @@ mod preview {
                                         .then(|| view! { <crate::secretariat_workspace::SecretariatWorkspace invitations=destination.section == "invitations"/> })}
                                     {(destination.module == Module::Insights).then(|| view! { <crate::insights_workspace::InsightsWorkspace/> })}
                                     {(destination.module == Module::Nara).then(|| view! { <crate::nara_workspace::NaraWorkspace/> })}
-                                    {(destination.module == Module::Settings && destination.section != "appearance")
+                                    {(destination.module == Module::Settings && !matches!(destination.section.as_str(), "appearance" | "legal"))
                                         .then(|| view! { <crate::account_workspace::AccountWorkspace section=destination.section.clone()/> })}
                                     {(destination.module == Module::Clinical && destination.section == "realcost")
                                         .then(|| view! { <crate::realcost_workspace::RealcostWorkspace/> })}
@@ -330,6 +335,8 @@ mod preview {
                                         .then(|| view! { <crate::workforce_workspace::WorkforceWorkspace section=destination.section.clone()/> })}
                                     {(destination.module == Module::Patients && matches!(destination.section.as_str(), "directory" | "patterns" | "readmisi" | "visite" | "pemulangan" | "case-mix"))
                                         .then(|| view! { <crate::patient_patterns::PatientPatterns section=destination.section.clone()/> })}
+                                    {(destination.module == Module::Settings && destination.section == "legal")
+                                        .then(|| view! { <crate::legal_workspace::LegalWorkspace/> })}
                                     {show_quality.then(|| view! { <QualityAggregate/> })}
                                     {(destination.module == Module::Patients && matches!(destination.section.as_str(), "icd" | "los"))
                                         .then(|| view! { <PatientAggregate/> })}
@@ -353,7 +360,7 @@ mod preview {
                                 </section>
                             }
                         })}
-                        <div id="preview" class="preview-content" hidden=move || active_workspace().is_some() || show_dashboard()>
+                        <div id="preview" class="preview-content" hidden=move || active_workspace().is_some() || show_dashboard() || verification_route()>
                         <p class="eyebrow">"WORKSPACE / PENGEMBANGAN"</p>
                         <h1>"Laboratorium kalkulasi Rust"</h1>
                         <p class="intro">"RSUD Sultan Syarif Mohamad Alkadrie Pontianak"</p>
@@ -434,6 +441,7 @@ mod preview {
                             .then(|| view! { <crate::governance_preview::OppePreview/> })}
                         <crate::staging_session::StagingSession/>
                         <crate::public_preview::PublicPreview/>
+                        <crate::legal_workspace::PublicationDesk/>
                         </div>
                         <footer>"AUREKA · Pengembangan migrasi Rust · Belum siap produksi"</footer>
                     </main>

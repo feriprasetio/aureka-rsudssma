@@ -130,7 +130,7 @@ pub fn preview_sections(module: Module) -> &'static [SectionLink] {
         link("permissions", "#/pengaturan/permissions", "Hak akses"),
         link("mydata", "#/pengaturan/mydata", "Data saya"),
         link("audit", "#/pengaturan/audit-log", "Audit akses"),
-        link("legal", "#/pengaturan/legal", "Legal"),
+        link("legal", "#/pengaturan/legal", "Legal dan Asset"),
     ];
     match module {
         Module::Settings => SETTINGS,

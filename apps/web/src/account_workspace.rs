@@ -16,7 +16,7 @@ const ROLES: [(&str,&str,Role);8] = [
     ("PIC","PIC Unit",Role::Pic),
     ("VALIDATOR","Validator",Role::Validator),
 ];
-const PERMS: [(&str,&str,bool);19] = [
+const PERMS: [(&str,&str,bool);15] = [
     ("patient.read.identifiable","Melihat identitas pasien dan profil longitudinal",true),
     ("patient.read.clinical_detail","Melihat rincian klinis/episode",true),
     ("patient.read.quality_profile","Melihat ringkasan mutu pasien",false),
@@ -26,10 +26,6 @@ const PERMS: [(&str,&str,bool);19] = [
     ("survey.read.named_response","Melihat respons & identitas responden survei",true),
     ("hr.read.directory","Melihat direktori SDM",false),
     ("hr.read.performance","Melihat OPPE/FPPE",true),
-    ("regulation.create","Menyusun regulasi",false),
-    ("regulation.review","Menelaah regulasi",false),
-    ("regulation.approve","Menyetujui regulasi",false),
-    ("regulation.publish","Menerbitkan regulasi",false),
     ("risk.read","Melihat risiko",false),
     ("risk.write","Mengelola risiko",false),
     ("risk.assign","Menugaskan pengendalian risiko",false),
@@ -37,23 +33,22 @@ const PERMS: [(&str,&str,bool);19] = [
     ("audit_log.read","Melihat audit log",true),
     ("data.export.sensitive","Mengekspor data pasien/insiden/survei bernama/OPPE",true),
 ];
-// Reference defaults only: generated from the legacy SQL seed, never actual permissions.
-const DEFAULT_GRANTS: [[bool;19];8] = [
-    [true,true,true,true,true,true,true,true,true,true,true,true,false,true,true,true,true,true,true],
-    [true,true,true,true,true,true,false,true,false,true,true,false,true,true,true,true,true,true,false],
-    [false,false,true,true,false,true,false,true,false,true,true,false,true,true,true,true,false,true,false],
-    [false,false,true,true,false,true,false,true,false,true,true,false,false,true,true,true,false,false,false],
-    [false,false,true,true,false,true,false,true,false,true,true,false,false,true,true,true,false,false,false],
-    [false,false,false,false,false,true,false,false,false,false,false,false,false,true,false,false,false,false,false],
-    [true,true,true,true,false,false,false,true,false,false,false,false,false,true,true,false,false,false,false],
-    [true,true,true,false,false,false,false,false,false,false,false,false,false,true,false,false,false,false,false],
+// Historical defaults filtered to the effective catalog after E-Regulasi retirement; never actual permissions.
+const DEFAULT_GRANTS: [[bool;15];8] = [
+    [true,true,true,true,true,true,true,true,true,true,true,true,true,true,true],
+    [true,true,true,true,true,true,false,true,false,true,true,true,true,true,false],
+    [false,false,true,true,false,true,false,true,false,true,true,true,false,true,false],
+    [false,false,true,true,false,true,false,true,false,true,true,true,false,false,false],
+    [false,false,true,true,false,true,false,true,false,true,true,true,false,false,false],
+    [false,false,false,false,false,true,false,false,false,true,false,false,false,false,false],
+    [true,true,true,true,false,false,false,true,false,true,true,false,false,false,false],
+    [true,true,true,false,false,false,false,false,false,true,false,false,false,false,false],
 ];
-const SETTINGS: [(&str,&str,&str);8] = [
+const SETTINGS: [(&str,&str,&str);7] = [
     ("hospital_name","Nama rumah sakit","Contoh rumah sakit"),
     ("active_program_year","Tahun program aktif","2026"),
     ("logbook_deadline_day","Batas input logbook","10"),
     ("shared_account_allowed","Akun bersama diizinkan","true"),
-    ("regulation_signature_method","Metode persetujuan regulasi","internal"),
     ("tte_provider","Penyedia TTE tersertifikasi",""),
     ("director_acting_name","Pejabat Plt. Direktur",""),
     ("sensitive_access_requires_purpose","Wajib isi tujuan akses sensitif","true"),
@@ -137,7 +132,7 @@ fn SystemReference()->impl IntoView{
 pub fn AccountWorkspace(section:String)->impl IntoView{
     let permissions=section=="permissions";
     let system=section=="system";
-    let label=match section.as_str(){"profile"=>"Profil akun","security"=>"Keamanan dan kata sandi","users"=>"Manajemen pengguna","units"=>"Unit kerja","mydata"=>"Data saya","audit"=>"Audit akses","legal"=>"Legal dan regulasi",_=>"Administrasi akun"};
+    let label=match section.as_str(){"profile"=>"Profil akun","security"=>"Keamanan dan kata sandi","users"=>"Manajemen pengguna","units"=>"Unit kerja","mydata"=>"Data saya","audit"=>"Audit akses","legal"=>"Legal dan Asset",_=>"Administrasi akun"};
     view!{
         {permissions.then(||view!{<PermissionReference/><NavigationReference/>})}
         {system.then(||view!{<SystemReference/>})}
