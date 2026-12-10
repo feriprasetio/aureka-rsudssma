@@ -1539,5 +1539,69 @@
       "Map managed auth, credentials and session lifecycle to the Rust replacement."
     ],
     "release_allowed": false
+  },
+  "effective_catalog_summary_p00": {
+    "phase": "P00",
+    "batch": "P00-effective-catalog-summary-09",
+    "status": "live_aggregate_query_passed_synthetic_ci_pending",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "reviewed_target_sha": "a75abd82439072e55c2b2d7afb264a839f0c7227",
+    "changed_files": [
+      "audit/effective-catalog-summary.sql",
+      "audit/verify-effective-catalog.py",
+      ".github/workflows/neon-schema-foundation.yml",
+      "docs/EFFECTIVE_CATALOG_SUMMARY.md",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "prior_main_ci": {
+      "commit_sha": "a75abd82439072e55c2b2d7afb264a839f0c7227",
+      "passed_workflows": 19,
+      "worker_run": 48499024898
+    },
+    "tests": [
+      {
+        "name": "Read-only catalog query source PostgreSQL 17 and target PostgreSQL 18",
+        "result": "pass",
+        "scope": "10 object categories; aggregate counts only; no application rows or private DDL exported"
+      },
+      {
+        "name": "Deterministic replay and synthetic catalog mutation tests",
+        "result": "pending"
+      }
+    ],
+    "source_counts": {
+      "schema": 9,
+      "table": 140,
+      "column": 1687,
+      "constraint": 875,
+      "index": 621,
+      "policy": 238,
+      "routine": 360,
+      "trigger": 59,
+      "view": 9,
+      "sequence": 10,
+      "rls_tables": 140
+    },
+    "target_counts": {
+      "schema": 3,
+      "table": 6,
+      "column": 44,
+      "constraint": 55,
+      "index": 19,
+      "policy": 0,
+      "routine": 0,
+      "trigger": 0,
+      "view": 0,
+      "sequence": 1,
+      "rls_tables": 6
+    },
+    "limitations": [
+      "No cross-major fingerprint equivalence, object-by-object mapping, ACL or role closure, data or live clinical parity established.",
+      "Counts include legacy and platform-dependent application objects; no automatic replay or omission.",
+      "No production write, binding, deployment, gate promotion, or release."
+    ],
+    "next": "Run isolated synthetic catalog CI; reconcile individual active objects and authorize an equivalent protected runtime gate before production connection.",
+    "release_allowed": false
   }
 }
