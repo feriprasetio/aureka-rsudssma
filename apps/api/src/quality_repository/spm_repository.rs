@@ -311,17 +311,16 @@ impl QualityRepository {
             if !matches!(mode.as_str(), "standalone" | "quality_denominator_linked") {
                 return Err(RpcError::Forbidden);
             }
-            if let Some(room) = r.room_id {
-                if sqlx::query_scalar::<_, i64>(
+            if let Some(room) = r.room_id
+                && sqlx::query_scalar::<_, i64>(
                     "SELECT id FROM public.master_rooms WHERE id=$1 AND is_active FOR SHARE",
                 )
                 .bind(room)
                 .fetch_optional(&mut *tx)
                 .await?
                 .is_none()
-                {
-                    return Err(RpcError::Forbidden);
-                }
+            {
+                return Err(RpcError::Forbidden);
             }
             if c.role == "PIC" {
                 room_access(
