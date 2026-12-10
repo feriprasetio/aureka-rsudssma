@@ -58,7 +58,7 @@ const fn link(section: &'static str, href: &'static str, label: &'static str) ->
 // These links are navigation, never a permission decision.
 pub fn preview_sections(module: Module) -> &'static [SectionLink] {
     match module {
-        Module::Quality => &[
+        Module::Quality => const { &[
             link("quality-overview", "#/indikator-mutu", "Ringkasan mutu"),
             link(
                 "quality-reporting",
@@ -71,31 +71,31 @@ pub fn preview_sections(module: Module) -> &'static [SectionLink] {
                 "Capaian unit",
             ),
             link("spm", "#/indikator-mutu/spm", "SPM"),
-        ],
-        Module::Clinical => &[link(
+        ] },
+        Module::Clinical => const { &[link(
             "audit-pathway",
             "#/peningkatan-kinerja-klinis/clinical-pathway",
             "Clinical Pathway",
-        )],
-        Module::Safety => &[link(
+        )] },
+        Module::Safety => const { &[link(
             "incidents",
             "#/keselamatan-pasien/incidents",
             "Grading insiden",
-        )],
-        Module::Risk => &[
+        )] },
+        Module::Risk => const { &[
             link("overview", "#/manajemen-risiko", "Ringkasan risiko"),
             link("register", "#/manajemen-risiko/register", "Matriks risiko"),
-        ],
-        Module::Staff => &[link(
+        ] },
+        Module::Staff => const { &[link(
             "oppe-fppe",
             "#/sumber-daya-manusia/oppe-fppe",
             "Penilaian OPPE",
-        )],
-        Module::Analytics => &[link(
+        )] },
+        Module::Analytics => const { &[link(
             "recommendations",
             "#/program/recommendations",
             "Pemantauan RTL",
-        )],
+        )] },
         _ => &[],
     }
 }
