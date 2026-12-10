@@ -82,6 +82,110 @@ const ACTIONS: [Action; 8] = [
     },
 ];
 
+#[derive(Debug, PartialEq)]
+struct TargetSummary {
+    total: usize,
+    met: usize,
+    miss: usize,
+    unknown: usize,
+    percentage: Option<f64>,
+}
+
+fn summarize_targets(values: &[Option<bool>]) -> TargetSummary {
+    let met = values.iter().filter(|value| **value == Some(true)).count();
+    let miss = values.iter().filter(|value| **value == Some(false)).count();
+    let total = values.len();
+    TargetSummary {
+        total,
+        met,
+        miss,
+        unknown: total - met - miss,
+        percentage: (total > 0 && met + miss > 0).then(|| 100.0 * met as f64 / total as f64),
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct PicSummary {
+    total: usize,
+    reported: usize,
+    missing: usize,
+    partial: usize,
+}
+
+// Each tuple represents one already validated, distinct person/unit assignment.
+fn summarize_pic(assignments: &[(&str, bool)]) -> PicSummary {
+    let mut people = std::collections::BTreeMap::<&str, (usize, usize)>::new();
+    for &(person, reported) in assignments {
+        let entry = people.entry(person).or_default();
+        entry.0 += 1;
+        if reported {
+            entry.1 += 1;
+        }
+    }
+    let total = people.len();
+    let reported = people.values().filter(|(_, ready)| *ready > 0).count();
+    let partial = people
+        .values()
+        .filter(|(assigned, ready)| *ready > 0 && ready < assigned)
+        .count();
+    PicSummary {
+        total,
+        reported,
+        missing: total - reported,
+        partial,
+    }
+}
+
+fn pic_reporting_active(month: &str) -> bool {
+    let bytes = month.as_bytes();
+    let valid_length = bytes.len() == 7 || (bytes.len() == 10 && &bytes[7..] == b"-01");
+    valid_length
+        && bytes[..4].iter().all(u8::is_ascii_digit)
+        && bytes[4] == b'-'
+        && matches!(
+            &bytes[5..7],
+            b"01"
+                | b"02"
+                | b"03"
+                | b"04"
+                | b"05"
+                | b"06"
+                | b"07"
+                | b"08"
+                | b"09"
+                | b"10"
+                | b"11"
+                | b"12"
+        )
+        && &bytes[..7] >= b"2027-01".as_slice()
+}
+
+const TARGETS: [Option<bool>; 6] = [
+    Some(true),
+    Some(true),
+    Some(false),
+    Some(false),
+    Some(false),
+    None,
+];
+
+const PIC_ASSIGNMENTS: [(&str, bool); 6] = [
+    ("PIC-A", true),
+    ("PIC-A", false),
+    ("PIC-B", true),
+    ("PIC-C", true),
+    ("PIC-D", false),
+    ("PIC-E", false),
+];
+
+fn period_actions(month: &str) -> &'static [Action] {
+    if pic_reporting_active(month) {
+        &ACTIONS
+    } else {
+        &ACTIONS[1..]
+    }
+}
+
 #[cfg(target_arch = "wasm32")]
 mod ui {
     use super::*;
@@ -99,13 +203,69 @@ mod ui {
     #[component]
     pub fn ActionableDashboard() -> impl IntoView {
         let filter = RwSignal::new(Filter::Attention);
+        let period = RwSignal::new("2027-01".to_owned());
+        let targets = summarize_targets(&TARGETS);
+        let people = summarize_pic(&PIC_ASSIGNMENTS);
+        let attainment = targets.percentage.map_or_else(
+            || "Belum dinilai".to_owned(),
+            |value| format!("{value:.1}%").replace('.', ","),
+        );
+        let pic_value = format!("{} / {}", people.reported, people.total);
+        let pic_detail = format!(
+            "{} belum melapor · {} parsial",
+            people.missing, people.partial
+        );
+        let target_detail = format!(
+            "{} tercapai · {} belum tercapai · {} belum dinilai",
+            targets.met, targets.miss, targets.unknown
+        );
+        let target_total = format!("{} profil aktif sintetis", targets.total);
         view! {
             <section id="actionable-dashboard" class="panel" aria-labelledby="dashboard-title">
                 <p class="eyebrow">"DASHBOARD / CONTOH SINTETIS"</p>
                 <h1 id="dashboard-title">"Dashboard mutu & keselamatan pasien"</h1>
-                <p class="intro">"Periode fiktif: Januari 2027 · Bukan data rumah sakit"</p>
+                <p class="intro">"Periode fiktif · Bukan data rumah sakit"</p>
+                <label for="dashboard-period">"Periode contoh"</label>
+                <select id="dashboard-period" prop:value=move || period.get()
+                    on:change=move |event| period.set(event_target_value(&event))>
+                    <option value="2027-01">"Januari 2027"</option>
+                    <option value="2026-12">"Desember 2026"</option>
+                </select>
                 <p class="notice" role="note">
                     "Pratinjau tampilan antrean. Semua angka merupakan contoh; belum ada koneksi data atau pemeriksaan hak akses produksi."
+                </p>
+                <h2>"Ringkasan kinerja"</h2>
+                <div id="dashboard-kpis" class="portal-grid">
+                    <article id="dashboard-pic-kpi" class="portal-card"
+                        hidden=move || !pic_reporting_active(&period.get())>
+                        <h4>"PIC sudah melapor"</h4>
+                        <p><strong class="portal-value">{pic_value}</strong></p>
+                        <p>{pic_detail}</p>
+                        <a class="workspace-shortcut" href="#/indikator-mutu/monitoring/kinerja-pic">"Monitoring PIC"</a>
+                    </article>
+                    <article id="dashboard-quality-kpi" class="portal-card">
+                        <h4>"Indikator memenuhi standar"</h4>
+                        <p><strong class="portal-value">{attainment}</strong></p>
+                        <p>{target_total}</p>
+                        <p>{target_detail}</p>
+                        <a class="workspace-shortcut" href="#/indikator-mutu/hasil-capaian">"Lihat capaian"</a>
+                    </article>
+                    <article class="portal-card">
+                        <h4>"IKP terbaru"</h4>
+                        <p><strong class="portal-value">"—"</strong></p>
+                        <p>"Belum tersedia"</p>
+                        <a class="workspace-shortcut" href="#/keselamatan-pasien/incidents">"Buka register"</a>
+                    </article>
+                    <article class="portal-card">
+                        <h4>"Kandidat FMEA Reaktif"</h4>
+                        <p><strong class="portal-value">"—"</strong></p>
+                        <p>"Belum tersedia"</p>
+                        <a class="workspace-shortcut" href="#/keselamatan-pasien/fmea-reactive">"Buka antrean FMEA"</a>
+                    </article>
+                </div>
+                <p id="dashboard-pic-transition" class="hint"
+                    hidden=move || pic_reporting_active(&period.get())>
+                    "Pelaporan PIC belum menjadi periode kepatuhan pada tahun transisi 2026."
                 </p>
                 <h2>"Perhatian manajemen"</h2>
                 <div class="portal-tabs" role="group" aria-label="Filter antrean pekerjaan">
@@ -114,13 +274,13 @@ mod ui {
                             <button type="button" class="secondary"
                                 aria-pressed=move || (filter.get() == item).to_string()
                                 on:click=move |_| filter.set(item)>
-                                {label(item)} " " {visible_actions(&ACTIONS, item).len()}
+                                {label(item)} " " {move || visible_actions(period_actions(&period.get()), item).len()}
                             </button>
                         }).collect_view()}
                 </div>
                 <p class="hint">"Jumlah pada filter adalah kategori pekerjaan, bukan jumlah kasus gabungan. — = belum tersedia, bukan nol."</p>
                 <div id="dashboard-action-list" class="portal-grid" aria-live="polite">
-                    {move || visible_actions(&ACTIONS, filter.get()).into_iter().map(|action| {
+                    {move || visible_actions(period_actions(&period.get()), filter.get()).into_iter().map(|action| {
                         let state = status(action.count);
                         view! {
                             <article class="portal-card dashboard-action">
@@ -161,6 +321,51 @@ mod tests {
         assert_eq!(all[3].label, ACTIONS[7].label);
         assert_eq!(all[4].label, ACTIONS[3].label);
         assert_eq!(all[6].label, ACTIONS[4].label);
+    }
+
+    #[test]
+    fn target_percentage_includes_unknown_profiles_but_all_unknown_is_unavailable() {
+        let summary = summarize_targets(&TARGETS);
+        assert_eq!(
+            (summary.total, summary.met, summary.miss, summary.unknown),
+            (6, 2, 3, 1)
+        );
+        assert_eq!(summary.percentage, Some(100.0 * 2.0 / 6.0));
+        assert_eq!(summarize_targets(&[None, None]).percentage, None);
+        assert_eq!(summarize_targets(&[]).percentage, None);
+        assert_eq!(
+            summarize_targets(&[Some(false), None]).percentage,
+            Some(0.0)
+        );
+    }
+
+    #[test]
+    fn pic_summary_counts_unique_people_and_partial_assignments() {
+        let summary = summarize_pic(&PIC_ASSIGNMENTS);
+        assert_eq!(
+            (
+                summary.total,
+                summary.reported,
+                summary.missing,
+                summary.partial
+            ),
+            (5, 3, 2, 1)
+        );
+        assert_eq!(summarize_pic(&[]).total, 0);
+    }
+
+    #[test]
+    fn pic_transition_requires_valid_month_and_starts_january_2027() {
+        assert!(!pic_reporting_active("2026-12"));
+        assert!(pic_reporting_active("2027-01"));
+        assert!(pic_reporting_active("2027-01-01"));
+        assert!(!pic_reporting_active("2027-00"));
+        assert!(!pic_reporting_active("2027-13"));
+        assert!(!pic_reporting_active("2027-01-02"));
+        assert!(!pic_reporting_active(""));
+        assert!(!pic_reporting_active("２０２７-01"));
+        assert_eq!(period_actions("2026-12").len(), 7);
+        assert_eq!(period_actions("2027-01").len(), 8);
     }
 
     #[test]
