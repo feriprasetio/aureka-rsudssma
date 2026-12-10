@@ -93,11 +93,31 @@ pub fn preview_sections(module: Module) -> &'static [SectionLink] {
     ];
     const SAFETY: &[SectionLink] = &[
         link("overview", "#/keselamatan-pasien", "Ringkasan"),
-        link("incidents", "#/keselamatan-pasien/incidents", "Grading insiden"),
-        link("investigation", "#/keselamatan-pasien/investigation", "Investigasi IKP"),
-        link("fmea-reactive", "#/keselamatan-pasien/fmea-reactive", "FMEA Reaktif"),
-        link("survey", "#/keselamatan-pasien/survey", "Survei budaya keselamatan"),
-        link("responses", "#/keselamatan-pasien/responses", "Ringkasan survei"),
+        link(
+            "incidents",
+            "#/keselamatan-pasien/incidents",
+            "Grading insiden",
+        ),
+        link(
+            "investigation",
+            "#/keselamatan-pasien/investigation",
+            "Investigasi IKP",
+        ),
+        link(
+            "fmea-reactive",
+            "#/keselamatan-pasien/fmea-reactive",
+            "FMEA Reaktif",
+        ),
+        link(
+            "survey",
+            "#/keselamatan-pasien/survey",
+            "Survei budaya keselamatan",
+        ),
+        link(
+            "responses",
+            "#/keselamatan-pasien/responses",
+            "Ringkasan survei",
+        ),
     ];
     const RISK: &[SectionLink] = &[
         link("overview", "#/manajemen-risiko", "Ringkasan risiko"),
@@ -118,17 +138,37 @@ pub fn preview_sections(module: Module) -> &'static [SectionLink] {
     ];
     const ANALYTICS: &[SectionLink] = &[
         link("programs", "#/program", "Program tahunan"),
-        link("priorities", "#/sekretariat/program-kerja/area-prioritas", "Area prioritas"),
-        link("timeline", "#/sekretariat/program-kerja/timeline", "Timeline"),
-        link("proposals", "#/indikator-mutu/usulan-indikator", "Usulan indikator"),
-        link("recommendations", "#/program/recommendations", "Pemantauan RTL"),
+        link(
+            "priorities",
+            "#/sekretariat/program-kerja/area-prioritas",
+            "Area prioritas",
+        ),
+        link(
+            "timeline",
+            "#/sekretariat/program-kerja/timeline",
+            "Timeline",
+        ),
+        link(
+            "proposals",
+            "#/indikator-mutu/usulan-indikator",
+            "Usulan indikator",
+        ),
+        link(
+            "recommendations",
+            "#/program/recommendations",
+            "Pemantauan RTL",
+        ),
     ];
     const SECRETARIAT: &[SectionLink] = &[
         link("register", "#/sekretariat", "Register dokumen"),
         link("invitations", "#/sekretariat/undangan", "Undangan PIC"),
     ];
     const SETTINGS: &[SectionLink] = &[
-        link("appearance", "#/pengaturan/appearance", "Preferensi tampilan"),
+        link(
+            "appearance",
+            "#/pengaturan/appearance",
+            "Preferensi tampilan",
+        ),
         link("profile", "#/pengaturan/profile", "Profil akun"),
         link("security", "#/pengaturan/security", "Keamanan"),
         link("users", "#/pengaturan/users", "Pengguna"),

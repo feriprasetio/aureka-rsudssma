@@ -1,62 +1,166 @@
 //! Secretariat local synthetic workspace; no remote storage, delivery or identity claims.
 use leptos::prelude::*;
 
-const TYPES: &[&str] = &["Undangan","Kegiatan","Pelatihan","Rapat","Sosialisasi","Monitoring","Evaluasi","Benchmarking","Lainnya"];
-const CATEGORIES: &[(&str,&str)] = &[("undangan","Undangan"),("materi","Materi"),("absensi","Absensi Digital"),("notulensi","Notulensi"),("gambar","Gambar")];
+const TYPES: &[&str] = &[
+    "Undangan",
+    "Kegiatan",
+    "Pelatihan",
+    "Rapat",
+    "Sosialisasi",
+    "Monitoring",
+    "Evaluasi",
+    "Benchmarking",
+    "Lainnya",
+];
+const CATEGORIES: &[(&str, &str)] = &[
+    ("undangan", "Undangan"),
+    ("materi", "Materi"),
+    ("absensi", "Absensi Digital"),
+    ("notulensi", "Notulensi"),
+    ("gambar", "Gambar"),
+];
 
 #[derive(Clone)]
-struct Document { category: &'static str, name: String }
+struct Document {
+    category: &'static str,
+    name: String,
+}
 #[derive(Clone)]
 struct Register {
-    id: usize, date: String, number: String, title: String, kind: String, unit: String,
+    id: usize,
+    date: String,
+    number: String,
+    title: String,
+    kind: String,
+    unit: String,
     documents: Vec<Document>,
 }
 #[derive(Clone)]
 struct Invitation {
-    id: &'static str, owner: &'static str, title: &'static str, code: &'static str,
-    date: &'static str, start: &'static str, created: &'static str,
-    delivery: &'static str, response: &'static str,
+    id: &'static str,
+    owner: &'static str,
+    title: &'static str,
+    code: &'static str,
+    date: &'static str,
+    start: &'static str,
+    created: &'static str,
+    delivery: &'static str,
+    response: &'static str,
 }
 fn group(row: &Invitation) -> &'static str {
-    if matches!(row.response,"accepted"|"declined") {"responded"}
-    else if row.response=="pending" && row.delivery=="sent" {"pending"}
-    else {"other"}
+    if matches!(row.response, "accepted" | "declined") {
+        "responded"
+    } else if row.response == "pending" && row.delivery == "sent" {
+        "pending"
+    } else {
+        "other"
+    }
 }
-fn rank(row: &Invitation)->u8 {match group(row){"pending"=>0,"responded"=>1,_=>2}}
-fn meeting_order(row:&Invitation)->String {
-    if row.date.len()==10 && row.date.bytes().enumerate().all(|(i,b)|if i==4||i==7{b==b'-'}else{b.is_ascii_digit()}) {
-        format!("{}T{}",row.date,if row.start.is_empty(){"23:59:59"}else{row.start})
-    } else {"9999-12-31T23:59:59".into()}
+fn rank(row: &Invitation) -> u8 {
+    match group(row) {
+        "pending" => 0,
+        "responded" => 1,
+        _ => 2,
+    }
 }
-fn inbox(rows:&[Invitation],owner:&str,filter:&str)->Vec<Invitation>{
-    if owner.is_empty(){return Vec::new();}
-    let mut result:Vec<_>=rows.iter().filter(|r|r.owner==owner&&(filter=="all"||group(r)==filter)).cloned().collect();
-    result.sort_by(|a,b|rank(a).cmp(&rank(b)).then_with(||if group(a)=="pending"{meeting_order(a).cmp(&meeting_order(b))}else{b.created.cmp(a.created)}).then_with(||a.id.cmp(b.id)));
+fn meeting_order(row: &Invitation) -> String {
+    if row.date.len() == 10
+        && row.date.bytes().enumerate().all(|(i, b)| {
+            if i == 4 || i == 7 {
+                b == b'-'
+            } else {
+                b.is_ascii_digit()
+            }
+        })
+    {
+        format!(
+            "{}T{}",
+            row.date,
+            if row.start.is_empty() {
+                "23:59:59"
+            } else {
+                row.start
+            }
+        )
+    } else {
+        "9999-12-31T23:59:59".into()
+    }
+}
+fn inbox(rows: &[Invitation], owner: &str, filter: &str) -> Vec<Invitation> {
+    if owner.is_empty() {
+        return Vec::new();
+    }
+    let mut result: Vec<_> = rows
+        .iter()
+        .filter(|r| r.owner == owner && (filter == "all" || group(r) == filter))
+        .cloned()
+        .collect();
+    result.sort_by(|a, b| {
+        rank(a)
+            .cmp(&rank(b))
+            .then_with(|| {
+                if group(a) == "pending" {
+                    meeting_order(a).cmp(&meeting_order(b))
+                } else {
+                    b.created.cmp(a.created)
+                }
+            })
+            .then_with(|| a.id.cmp(b.id))
+    });
     result
 }
-fn initial_register()->Vec<Register>{
-    vec![Register{id:1,date:"2026-12-10".into(),number:"SYN-001".into(),title:"Contoh undangan rapat mutu".into(),kind:"Undangan".into(),unit:"Unit simulasi".into(),documents:vec![Document{category:"undangan",name:"Contoh surat undangan".into()}]},
-         Register{id:2,date:"2026-12-09".into(),number:"SYN-002".into(),title:"Contoh monitoring program".into(),kind:"Monitoring".into(),unit:"Unit simulasi".into(),documents:vec![]}]
+fn initial_register() -> Vec<Register> {
+    vec![
+        Register {
+            id: 1,
+            date: "2026-12-10".into(),
+            number: "SYN-001".into(),
+            title: "Contoh undangan rapat mutu".into(),
+            kind: "Undangan".into(),
+            unit: "Unit simulasi".into(),
+            documents: vec![Document {
+                category: "undangan",
+                name: "Contoh surat undangan".into(),
+            }],
+        },
+        Register {
+            id: 2,
+            date: "2026-12-09".into(),
+            number: "SYN-002".into(),
+            title: "Contoh monitoring program".into(),
+            kind: "Monitoring".into(),
+            unit: "Unit simulasi".into(),
+            documents: vec![],
+        },
+    ]
 }
 #[component]
-pub fn SecretariatWorkspace(invitations: bool)->impl IntoView{
-    let rows=RwSignal::new(initial_register());
-    let query=RwSignal::new(String::new());
-    let active=RwSignal::new(None::<usize>);
-    let adding=RwSignal::new(false);
-    let date=RwSignal::new(String::new());
-    let number=RwSignal::new(String::new());
-    let title=RwSignal::new(String::new());
-    let kind=RwSignal::new(if invitations{"Undangan"}else{"Kegiatan"}.to_owned());
-    let unit=RwSignal::new(String::new());
-    let category=RwSignal::new("undangan".to_owned());
-    let doc_name=RwSignal::new(String::new());
-    let status=RwSignal::new(String::new());
-    let filtered=move||{
-        let q=query.get().trim().to_lowercase();
-        rows.get().into_iter().filter(|r|(!invitations||r.kind=="Undangan")&&format!("{} {} {} {}",r.title,r.number,r.kind,r.unit).to_lowercase().contains(&q)).collect::<Vec<_>>()
+pub fn SecretariatWorkspace(invitations: bool) -> impl IntoView {
+    let rows = RwSignal::new(initial_register());
+    let query = RwSignal::new(String::new());
+    let active = RwSignal::new(None::<usize>);
+    let adding = RwSignal::new(false);
+    let date = RwSignal::new(String::new());
+    let number = RwSignal::new(String::new());
+    let title = RwSignal::new(String::new());
+    let kind = RwSignal::new(if invitations { "Undangan" } else { "Kegiatan" }.to_owned());
+    let unit = RwSignal::new(String::new());
+    let category = RwSignal::new("undangan".to_owned());
+    let doc_name = RwSignal::new(String::new());
+    let status = RwSignal::new(String::new());
+    let filtered = move || {
+        let q = query.get().trim().to_lowercase();
+        rows.get()
+            .into_iter()
+            .filter(|r| {
+                (!invitations || r.kind == "Undangan")
+                    && format!("{} {} {} {}", r.title, r.number, r.kind, r.unit)
+                        .to_lowercase()
+                        .contains(&q)
+            })
+            .collect::<Vec<_>>()
     };
-    view!{
+    view! {
         <section class="panel portal workspace-form" id="secretariat-register">
             <h2>{if invitations{"Register Undangan"}else{"Register Sekretariat"}}</h2>
             <p class="hint">"Simulasi lokal menggunakan data contoh. Jangan masukkan informasi RS atau pribadi. Tidak ada unggah, pengiriman maupun penyimpanan ke server."</p>
@@ -103,18 +207,58 @@ pub fn SecretariatWorkspace(invitations: bool)->impl IntoView{
     }
 }
 #[component]
-fn InvitationInbox()->impl IntoView{
-    let owner="synthetic-pic";
-    let rows=RwSignal::new(vec![
-        Invitation{id:"1",owner,title:"Contoh rapat mutu",code:"SYN-001",date:"2026-12-12",start:"09:00",created:"2026-12-10",delivery:"sent",response:"pending"},
-        Invitation{id:"2",owner,title:"Contoh evaluasi program",code:"SYN-003",date:"2026-12-15",start:"10:00",created:"2026-12-09",delivery:"sent",response:"accepted"},
-        Invitation{id:"3",owner,title:"Contoh kegiatan draf",code:"SYN-004",date:"2026-12-16",start:"",created:"2026-12-10",delivery:"draft",response:"pending"},
-        Invitation{id:"4",owner:"other-synthetic-pic",title:"Contoh milik PIC lain",code:"SYN-005",date:"2026-12-11",start:"08:00",created:"2026-12-10",delivery:"sent",response:"pending"},
+fn InvitationInbox() -> impl IntoView {
+    let owner = "synthetic-pic";
+    let rows = RwSignal::new(vec![
+        Invitation {
+            id: "1",
+            owner,
+            title: "Contoh rapat mutu",
+            code: "SYN-001",
+            date: "2026-12-12",
+            start: "09:00",
+            created: "2026-12-10",
+            delivery: "sent",
+            response: "pending",
+        },
+        Invitation {
+            id: "2",
+            owner,
+            title: "Contoh evaluasi program",
+            code: "SYN-003",
+            date: "2026-12-15",
+            start: "10:00",
+            created: "2026-12-09",
+            delivery: "sent",
+            response: "accepted",
+        },
+        Invitation {
+            id: "3",
+            owner,
+            title: "Contoh kegiatan draf",
+            code: "SYN-004",
+            date: "2026-12-16",
+            start: "",
+            created: "2026-12-10",
+            delivery: "draft",
+            response: "pending",
+        },
+        Invitation {
+            id: "4",
+            owner: "other-synthetic-pic",
+            title: "Contoh milik PIC lain",
+            code: "SYN-005",
+            date: "2026-12-11",
+            start: "08:00",
+            created: "2026-12-10",
+            delivery: "sent",
+            response: "pending",
+        },
     ]);
-    let filter=RwSignal::new("all".to_owned());
-    let page=RwSignal::new(1usize);
-    let visible=move||inbox(&rows.get(),owner,&filter.get());
-    view!{
+    let filter = RwSignal::new("all".to_owned());
+    let page = RwSignal::new(1usize);
+    let visible = move || inbox(&rows.get(), owner, &filter.get());
+    view! {
         <section class="panel portal workspace-form" id="invitation-inbox">
             <h2>"Action Inbox · Undangan PIC"</h2><p class="hint">"Respons hanya simulasi sesi ini, bukan konfirmasi kehadiran atau pengiriman undangan."</p>
             <label>"Status tugas"<select prop:value=move||filter.get() on:change=move|ev|{filter.set(event_target_value(&ev));page.set(1);}>

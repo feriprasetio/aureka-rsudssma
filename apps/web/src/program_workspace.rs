@@ -1,37 +1,123 @@
 //! Local, fictional program planning and improvement workflows.
 //! No permission claims, production submissions, persistence or signature handling.
+use aureka_engine::governance::{Action, review};
 use leptos::prelude::*;
-use aureka_engine::governance::{Action,review};
-const MONTHS:[&str;12]=["Jan","Feb","Mar","Apr","Mei","Jun","Jul","Agu","Sep","Okt","Nov","Des"];
-const PRIORITIES:[&str;3]=["tinggi","sedang","rendah"];
-const AREA_STATES:[&str;5]=["aktif","berjalan","tercapai","ditunda","dibatalkan"];
-const ACTIVITY_STATES:[&str;5]=["planned","in_progress","completed","on_hold","cancelled"];
-const ISSUERS:[(&str,&str);4]=[("DEWAN_PENGAWAS","Dewan Pengawas"),("DIREKTUR","Direktur"),("KETUA_PMKP","Ketua PMKP"),("KABID","Kepala Bidang")];
-const RTL_STATES:[&str;5]=["terbuka","berjalan","selesai","terverifikasi","dibatalkan"];
+const MONTHS: [&str; 12] = [
+    "Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des",
+];
+const PRIORITIES: [&str; 3] = ["tinggi", "sedang", "rendah"];
+const AREA_STATES: [&str; 5] = ["aktif", "berjalan", "tercapai", "ditunda", "dibatalkan"];
+const ACTIVITY_STATES: [&str; 5] = [
+    "planned",
+    "in_progress",
+    "completed",
+    "on_hold",
+    "cancelled",
+];
+const ISSUERS: [(&str, &str); 4] = [
+    ("DEWAN_PENGAWAS", "Dewan Pengawas"),
+    ("DIREKTUR", "Direktur"),
+    ("KETUA_PMKP", "Ketua PMKP"),
+    ("KABID", "Kepala Bidang"),
+];
+const RTL_STATES: [&str; 5] = [
+    "terbuka",
+    "berjalan",
+    "selesai",
+    "terverifikasi",
+    "dibatalkan",
+];
 #[component]
-fn Field(label:&'static str,value:RwSignal<String>,#[prop(default="text")] kind:&'static str)->impl IntoView{
-    view!{<label>{label}<input type=kind maxlength="200" prop:value=move||value.get() on:input=move|ev|value.set(event_target_value(&ev))/></label>}
+fn Field(
+    label: &'static str,
+    value: RwSignal<String>,
+    #[prop(default = "text")] kind: &'static str,
+) -> impl IntoView {
+    view! {<label>{label}<input type=kind maxlength="200" prop:value=move||value.get() on:input=move|ev|value.set(event_target_value(&ev))/></label>}
 }
 #[component]
-fn Choice(label:&'static str,value:RwSignal<String>,options:&'static [&'static str])->impl IntoView{
-    view!{<label>{label}<select prop:value=move||value.get() on:change=move|ev|value.set(event_target_value(&ev))>{options.iter().copied().map(|x|view!{<option value=x>{x}</option>}).collect_view()}</select></label>}
+fn Choice(
+    label: &'static str,
+    value: RwSignal<String>,
+    options: &'static [&'static str],
+) -> impl IntoView {
+    view! {<label>{label}<select prop:value=move||value.get() on:change=move|ev|value.set(event_target_value(&ev))>{options.iter().copied().map(|x|view!{<option value=x>{x}</option>}).collect_view()}</select></label>}
 }
-fn valid_date(s:&str,year:&str)->bool{
-    let b=s.as_bytes();
-    if b.len()!=10||b[4]!=b'-'||b[7]!=b'-'||!b.iter().enumerate().all(|(i,v)|i==4||i==7||v.is_ascii_digit())||&s[..4]!=year{return false;}
-    let y=s[..4].parse::<u32>().unwrap_or(0);let m=s[5..7].parse::<u8>().unwrap_or(0);let d=s[8..].parse::<u8>().unwrap_or(0);
-    let max=match m{1|3|5|7|8|10|12=>31,4|6|9|11=>30,2=>if y%400==0||(y%4==0&&y%100!=0){29}else{28},_=>0};d>0&&d<=max
+fn valid_date(s: &str, year: &str) -> bool {
+    let b = s.as_bytes();
+    if b.len() != 10
+        || b[4] != b'-'
+        || b[7] != b'-'
+        || !b
+            .iter()
+            .enumerate()
+            .all(|(i, v)| i == 4 || i == 7 || v.is_ascii_digit())
+        || &s[..4] != year
+    {
+        return false;
+    }
+    let y = s[..4].parse::<u32>().unwrap_or(0);
+    let m = s[5..7].parse::<u8>().unwrap_or(0);
+    let d = s[8..].parse::<u8>().unwrap_or(0);
+    let max = match m {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 => {
+            if y % 400 == 0 || (y % 4 == 0 && y % 100 != 0) {
+                29
+            } else {
+                28
+            }
+        }
+        _ => 0,
+    };
+    d > 0 && d <= max
 }
 #[derive(Clone)]
-struct Area {year:String,title:String,problem:String,rationale:String,target:String,owner:String,due:String,priority:String,status:String}
+struct Area {
+    year: String,
+    title: String,
+    problem: String,
+    rationale: String,
+    target: String,
+    owner: String,
+    due: String,
+    priority: String,
+    status: String,
+}
 #[derive(Clone)]
-struct Activity {year:String,title:String,description:String,output:String,owner:String,start:String,end:String,status:String,progress:u8}
+struct Activity {
+    year: String,
+    title: String,
+    description: String,
+    output: String,
+    owner: String,
+    start: String,
+    end: String,
+    status: String,
+    progress: u8,
+}
 #[component]
-fn AnnualProgram(section:String)->impl IntoView{
-    let year=RwSignal::new("2026".to_owned());let areas=RwSignal::new(Vec::<Area>::new());let activities=RwSignal::new(Vec::<Activity>::new());
-    let title=RwSignal::new(String::new());let description=RwSignal::new(String::new());let rationale=RwSignal::new(String::new());let output=RwSignal::new(String::new());let owner=RwSignal::new(String::new());let start=RwSignal::new(String::new());let end=RwSignal::new(String::new());let priority=RwSignal::new("tinggi".to_owned());let area_status=RwSignal::new("aktif".to_owned());let activity_status=RwSignal::new("planned".to_owned());let progress=RwSignal::new("0".to_owned());let notice=RwSignal::new(String::new());let query=RwSignal::new(String::new());
-    let timeline=section=="timeline";let home=section=="programs";
-    view!{
+fn AnnualProgram(section: String) -> impl IntoView {
+    let year = RwSignal::new("2026".to_owned());
+    let areas = RwSignal::new(Vec::<Area>::new());
+    let activities = RwSignal::new(Vec::<Activity>::new());
+    let title = RwSignal::new(String::new());
+    let description = RwSignal::new(String::new());
+    let rationale = RwSignal::new(String::new());
+    let output = RwSignal::new(String::new());
+    let owner = RwSignal::new(String::new());
+    let start = RwSignal::new(String::new());
+    let end = RwSignal::new(String::new());
+    let priority = RwSignal::new("tinggi".to_owned());
+    let area_status = RwSignal::new("aktif".to_owned());
+    let activity_status = RwSignal::new("planned".to_owned());
+    let progress = RwSignal::new("0".to_owned());
+    let notice = RwSignal::new(String::new());
+    let query = RwSignal::new(String::new());
+    let timeline = section == "timeline";
+    let home = section == "programs";
+    view! {
         <section class="panel portal workspace-form" id="annual-program-workspace">
             <h2>{if timeline{"Rencana kegiatan dan timeline"}else if home{"Program kerja tahunan"}else{"Area prioritas"}}</h2>
             <p class="hint">"Perencanaan fiktif, hanya berlaku pada sesi halaman ini. Tidak mengubah program resmi atau menyimpan data RS."</p>
@@ -75,12 +161,32 @@ fn AnnualProgram(section:String)->impl IntoView{
     }
 }
 #[derive(Clone)]
-struct Proposal{title:String,code:String,unit:String,status:&'static str}
+struct Proposal {
+    title: String,
+    code: String,
+    unit: String,
+    status: &'static str,
+}
 #[component]
-fn Proposals()->impl IntoView{
-    let rows=RwSignal::new(Vec::<Proposal>::new());let title=RwSignal::new(String::new());let code=RwSignal::new(String::new());let unit=RwSignal::new(String::new());let rationale=RwSignal::new(String::new());let num=RwSignal::new(String::new());let den=RwSignal::new(String::new());let measure=RwSignal::new("Persentase (%)".to_owned());let target=RwSignal::new(String::new());let filter=RwSignal::new("all".to_owned());let note=RwSignal::new(String::new());
-    let grain=RwSignal::new("activity".to_owned());let direction=RwSignal::new("positive".to_owned());let metric=RwSignal::new("ratio".to_owned());let operator=RwSignal::new(">=".to_owned());let category=RwSignal::new(String::new());let indicator_type=RwSignal::new("IMP-Unit".to_owned());
-    view!{<section class="panel portal workspace-form" id="indicator-proposals">
+fn Proposals() -> impl IntoView {
+    let rows = RwSignal::new(Vec::<Proposal>::new());
+    let title = RwSignal::new(String::new());
+    let code = RwSignal::new(String::new());
+    let unit = RwSignal::new(String::new());
+    let rationale = RwSignal::new(String::new());
+    let num = RwSignal::new(String::new());
+    let den = RwSignal::new(String::new());
+    let measure = RwSignal::new("Persentase (%)".to_owned());
+    let target = RwSignal::new(String::new());
+    let filter = RwSignal::new("all".to_owned());
+    let note = RwSignal::new(String::new());
+    let grain = RwSignal::new("activity".to_owned());
+    let direction = RwSignal::new("positive".to_owned());
+    let metric = RwSignal::new("ratio".to_owned());
+    let operator = RwSignal::new(">=".to_owned());
+    let category = RwSignal::new(String::new());
+    let indicator_type = RwSignal::new("IMP-Unit".to_owned());
+    view! {<section class="panel portal workspace-form" id="indicator-proposals">
         <h2>"Usulan indikator mutu"</h2><p class="hint">"Usulan fiktif, tidak mengaktifkan indikator atau mengirim telaah ke PMKP."</p>
         <div class="portal-grid"><Field label="Judul indikator" value=title/><Field label="Kode usulan" value=code/><Field label="Unit contoh" value=unit/><Field label="Rasional (minimal 20 karakter)" value=rationale/><Field label="Jenis indikator" value=indicator_type/><Field label="Kategori" value=category/><Field label="Satuan" value=measure/><Field label="Target" value=target/><Choice label="Operator target" value=operator options=&[">=",">","<=","<","="]/><Field label="Definisi numerator" value=num/><Field label="Definisi denominator" value=den/><Choice label="Grain" value=grain options=&["patient_episode","provider_day","daily_metric","event","activity","aggregate"]/><Choice label="Arah indikator" value=direction options=&["positive","negative"]/><Choice label="Tipe pengukuran" value=metric options=&["ratio","compliance","visit","door","minutes","numeric","occurrence"]/></div>
         <button type="button" on:click=move|_|{
@@ -93,11 +199,32 @@ fn Proposals()->impl IntoView{
     </section>}
 }
 #[derive(Clone)]
-struct Rtl {issuer:String,title:String,owner:String,method:String,due:String,status:String,cycle:[String;4]}
+struct Rtl {
+    issuer: String,
+    title: String,
+    owner: String,
+    method: String,
+    due: String,
+    status: String,
+    cycle: [String; 4],
+}
 #[component]
-fn Recommendations()->impl IntoView{
-    let rows=RwSignal::new(Vec::<Rtl>::new());let title=RwSignal::new(String::new());let issuer=RwSignal::new("DIREKTUR".to_owned());let owner=RwSignal::new(String::new());let method=RwSignal::new("PDSA".to_owned());let due=RwSignal::new(String::new());let status=RwSignal::new("terbuka".to_owned());let plan=RwSignal::new(String::new());let do_=RwSignal::new(String::new());let study=RwSignal::new(String::new());let act=RwSignal::new(String::new());let filter=RwSignal::new("ALL".to_owned());let message=RwSignal::new(String::new());let review_date=RwSignal::new("2026-12-10".to_owned());
-    view!{<section class="panel portal workspace-form" id="program-rtl">
+fn Recommendations() -> impl IntoView {
+    let rows = RwSignal::new(Vec::<Rtl>::new());
+    let title = RwSignal::new(String::new());
+    let issuer = RwSignal::new("DIREKTUR".to_owned());
+    let owner = RwSignal::new(String::new());
+    let method = RwSignal::new("PDSA".to_owned());
+    let due = RwSignal::new(String::new());
+    let status = RwSignal::new("terbuka".to_owned());
+    let plan = RwSignal::new(String::new());
+    let do_ = RwSignal::new(String::new());
+    let study = RwSignal::new(String::new());
+    let act = RwSignal::new(String::new());
+    let filter = RwSignal::new("ALL".to_owned());
+    let message = RwSignal::new(String::new());
+    let review_date = RwSignal::new("2026-12-10".to_owned());
+    view! {<section class="panel portal workspace-form" id="program-rtl">
         <h2>"Rekomendasi dan Rencana Tindak Lanjut"</h2><p class="hint">"Simulasi siklus perbaikan; tidak ada penetapan, evaluasi, atau persetujuan resmi."</p>
         <div class="portal-grid"><Field label="Judul rekomendasi contoh" value=title/><label>"Pemberi rekomendasi"<select prop:value=move||issuer.get() on:change=move|ev|issuer.set(event_target_value(&ev))>{ISSUERS.into_iter().map(|(k,l)|view!{<option value=k>{l}</option>}).collect_view()}</select></label><Field label="Penanggung jawab contoh" value=owner/><Choice label="Metode" value=method options=&["PDSA","PDCA"]/><Field label="Tenggat" value=due kind="date"/><Choice label="Status contoh" value=status options=&RTL_STATES/><Field label="Plan" value=plan/><Field label="Do" value=do_/><Field label="Study / Check" value=study/><Field label="Act" value=act/></div>
         <button type="button" on:click=move|_|{let t=title.get_untracked();let d=due.get_untracked();if t.trim().is_empty()||(!d.is_empty()&&(d.len()!=10||!valid_date(&d,&d[..4]))){message.set("Judul atau tanggal tidak valid.".into());return;}if rows.get_untracked().len()>=100{return;}rows.update(|r|r.push(Rtl{issuer:issuer.get_untracked(),title:t,owner:owner.get_untracked(),method:method.get_untracked(),due:d,status:status.get_untracked(),cycle:[plan.get_untracked(),do_.get_untracked(),study.get_untracked(),act.get_untracked()]}));message.set("RTL contoh ditambahkan.".into());title.set(String::new());}>"Tambah RTL contoh"</button><p role="status">{move||message.get()}</p>
@@ -110,6 +237,10 @@ fn Recommendations()->impl IntoView{
     </section>}
 }
 #[component]
-pub fn ProgramWorkspace(section:String)->impl IntoView{
-    match section.as_str(){"proposals"=>view!{<Proposals/>}.into_any(),"recommendations"=>view!{<Recommendations/>}.into_any(),_=>view!{<AnnualProgram section=section/>}.into_any()}
+pub fn ProgramWorkspace(section: String) -> impl IntoView {
+    match section.as_str() {
+        "proposals" => view! {<Proposals/>}.into_any(),
+        "recommendations" => view! {<Recommendations/>}.into_any(),
+        _ => view! {<AnnualProgram section=section/>}.into_any(),
+    }
 }

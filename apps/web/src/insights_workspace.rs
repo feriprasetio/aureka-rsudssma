@@ -1,26 +1,57 @@
 //! Synthetic portfolio visualization migrated from the legacy infographics workspace.
 use leptos::prelude::*;
-const MONTHS:[&str;12]=["Jan","Feb","Mar","Apr","Mei","Jun","Jul","Agu","Sep","Okt","Nov","Des"];
-const DOMAINS:[(&str,&str);4]=[("quality","Indikator mutu"),("safety","Keselamatan pasien"),("risk","Manajemen risiko"),("clinical","Audit klinis")];
-fn series(year:&str,unit:&str,domain:&str)->[Option<u32>;12]{
-    let base=match domain{"safety"=>2,"risk"=>4,"clinical"=>6,_=>12};
-    let scale=if unit=="a"{1}else if unit=="b"{2}else{3};
-    std::array::from_fn(|i|if (year=="2026"&&i>=11)||i==5{None}else{Some((base+(i as u32*3)%7)*scale)})
+const MONTHS: [&str; 12] = [
+    "Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des",
+];
+const DOMAINS: [(&str, &str); 4] = [
+    ("quality", "Indikator mutu"),
+    ("safety", "Keselamatan pasien"),
+    ("risk", "Manajemen risiko"),
+    ("clinical", "Audit klinis"),
+];
+fn series(year: &str, unit: &str, domain: &str) -> [Option<u32>; 12] {
+    let base = match domain {
+        "safety" => 2,
+        "risk" => 4,
+        "clinical" => 6,
+        _ => 12,
+    };
+    let scale = if unit == "a" {
+        1
+    } else if unit == "b" {
+        2
+    } else {
+        3
+    };
+    std::array::from_fn(|i| {
+        if (year == "2026" && i >= 11) || i == 5 {
+            None
+        } else {
+            Some((base + (i as u32 * 3) % 7) * scale)
+        }
+    })
 }
-fn nice_axis_max(raw:f64)->f64{
-    if !raw.is_finite()||raw<=0.0{return 1.0;}
-    let rough=raw/4.0;let exp=10f64.powf(rough.log10().floor());
-    let step=[1.0,1.5,2.0,2.5,3.0,4.0,5.0,6.0,8.0,10.0].into_iter().map(|m|m*exp).find(|v|*v>=rough).unwrap_or(10.0*exp);
-    (raw/step).ceil()*step
+fn nice_axis_max(raw: f64) -> f64 {
+    if !raw.is_finite() || raw <= 0.0 {
+        return 1.0;
+    }
+    let rough = raw / 4.0;
+    let exp = 10f64.powf(rough.log10().floor());
+    let step = [1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0]
+        .into_iter()
+        .map(|m| m * exp)
+        .find(|v| *v >= rough)
+        .unwrap_or(10.0 * exp);
+    (raw / step).ceil() * step
 }
 #[component]
-pub fn InsightsWorkspace()->impl IntoView{
-    let year=RwSignal::new("2026".to_owned());
-    let unit=RwSignal::new("all".to_owned());
-    let domain=RwSignal::new("quality".to_owned());
-    let chart=RwSignal::new("line".to_owned());
-    let data=move||series(&year.get(),&unit.get(),&domain.get());
-    view!{
+pub fn InsightsWorkspace() -> impl IntoView {
+    let year = RwSignal::new("2026".to_owned());
+    let unit = RwSignal::new("all".to_owned());
+    let domain = RwSignal::new("quality".to_owned());
+    let chart = RwSignal::new("line".to_owned());
+    let data = move || series(&year.get(), &unit.get(), &domain.get());
+    view! {
         <section id="hospital-insights" class="panel portal workspace-form">
             <h2>"Analitik Rumah Sakit · Infografis"</h2>
             <p class="hint">"Data sintetis untuk konversi tampilan. Unit A dan B adalah contoh; bukan data, cakupan akses atau laporan resmi RS."</p>

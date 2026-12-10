@@ -1,15 +1,23 @@
 //! Patient analytics, fictional aggregate fixtures only. No personal records or API access.
-use aureka_engine::{encounter_trace,clinical_contracts,patient_analytics};
+use aureka_engine::{clinical_contracts, encounter_trace, patient_analytics};
 use leptos::prelude::*;
-use serde_json::{Value,json};
-fn n(v:&Value,k:&str)->String{v[k].as_u64().map(|x|x.to_string()).unwrap_or_else(||"—".into())}
-fn metric(v:&Value,k:&str)->String{v[k].as_f64().map(|x|format!("{x:.2}")).unwrap_or_else(||"—".into())}
-fn encounters(year:i32,room:u64,scenario:&str)->Value{
-    let e=if scenario=="empty"{0}else{20};
-    let count=|n|if e==0{0}else{n};
+use serde_json::{Value, json};
+fn n(v: &Value, k: &str) -> String {
+    v[k].as_u64()
+        .map(|x| x.to_string())
+        .unwrap_or_else(|| "—".into())
+}
+fn metric(v: &Value, k: &str) -> String {
+    v[k].as_f64()
+        .map(|x| format!("{x:.2}"))
+        .unwrap_or_else(|| "—".into())
+}
+fn encounters(year: i32, room: u64, scenario: &str) -> Value {
+    let e = if scenario == "empty" { 0 } else { 20 };
+    let count = |n| if e == 0 { 0 } else { n };
     json!({"year":year,"room_id":if scenario=="wrong"{room+1}else{room},"basis":"approved_encounter_discharge_year_v1","as_of":format!("{year}-12-31"),"encounters":e,"source_records":count(24),"same_day":count(2),"one_to_three":count(8),"four_to_seven":count(6),"eight_plus":count(4),"mature_30d":count(18),"overlap_or_same_day":count(2),"eligible_observed_30d":count(16),"repeat_observed_30d":count(3),"los_mean_days":(e>0).then_some(4.5),"los_median_days":(e>0).then_some(3.0)})
 }
-fn events(year:i32,room:u64,scenario:&str)->Value{
+fn events(year: i32, room: u64, scenario: &str) -> Value {
     json!({"year":year,"room_id":if scenario=="wrong"{room+1}else{room},"basis":"reviewed_actual_event_observations_v1","named_allowed":false,"doctors":[],"kinds":if scenario=="empty"{json!([])}else{json!([
         {"kind":"visite","n":15,"mean_minutes":null,"median_minutes":null},
         {"kind":"discharge","n":8,"mean_minutes":62.5,"median_minutes":55.0},
@@ -18,24 +26,65 @@ fn events(year:i32,room:u64,scenario:&str)->Value{
         {"kind":"pharmacy","n":7,"mean_minutes":27.0,"median_minutes":25.0}
     ])}})
 }
-#[derive(Clone,Copy)]
-struct Cohort{code:&'static str,title:&'static str,n:u64,validated:u64,proposed:u64,closed:u64,los:Option<[f64;4]>}
+#[derive(Clone, Copy)]
+struct Cohort {
+    code: &'static str,
+    title: &'static str,
+    n: u64,
+    validated: u64,
+    proposed: u64,
+    closed: u64,
+    los: Option<[f64; 4]>,
+}
 // Fictional counts; code labels identify classifications, not actual patient observations.
-const COHORTS:[Cohort;3]=[
-    Cohort{code:"I10",title:"Hipertensi esensial",n:8,validated:5,proposed:3,closed:6,los:Some([4.5,4.0,2.0,6.0])},
-    Cohort{code:"E11",title:"Diabetes melitus tipe 2",n:6,validated:4,proposed:2,closed:3,los:None},
-    Cohort{code:"J18",title:"Pneumonia",n:3,validated:2,proposed:1,closed:2,los:None},
+const COHORTS: [Cohort; 3] = [
+    Cohort {
+        code: "I10",
+        title: "Hipertensi esensial",
+        n: 8,
+        validated: 5,
+        proposed: 3,
+        closed: 6,
+        los: Some([4.5, 4.0, 2.0, 6.0]),
+    },
+    Cohort {
+        code: "E11",
+        title: "Diabetes melitus tipe 2",
+        n: 6,
+        validated: 4,
+        proposed: 2,
+        closed: 3,
+        los: None,
+    },
+    Cohort {
+        code: "J18",
+        title: "Pneumonia",
+        n: 3,
+        validated: 2,
+        proposed: 1,
+        closed: 2,
+        los: None,
+    },
 ];
-fn cohort_valid(c:Cohort)->bool{
-    c.validated.checked_add(c.proposed)==Some(c.n)&&c.closed<=c.n&&match c.los{
-        None=>c.closed<5,
-        Some([mean,median,p25,p75])=>c.closed>=5&&[mean,median,p25,p75].iter().all(|x|x.is_finite()&&*x>=0.0)&&p25<=median&&median<=p75
-    }
+fn cohort_valid(c: Cohort) -> bool {
+    c.validated.checked_add(c.proposed) == Some(c.n)
+        && c.closed <= c.n
+        && match c.los {
+            None => c.closed < 5,
+            Some([mean, median, p25, p75]) => {
+                c.closed >= 5
+                    && [mean, median, p25, p75]
+                        .iter()
+                        .all(|x| x.is_finite() && *x >= 0.0)
+                    && p25 <= median
+                    && median <= p75
+            }
+        }
 }
 #[component]
-fn CaseMix(scenario:RwSignal<String>)->impl IntoView{
-    let query=RwSignal::new(String::new());
-    view!{
+fn CaseMix(scenario: RwSignal<String>) -> impl IntoView {
+    let query = RwSignal::new(String::new());
+    view! {
         <section class="portal-card" id="case-mix-synthetic"><h3>"Case Mix Klinis · ICD-10 dan LOS"</h3>
         <p>"Kelompok multi-label deskriptif, termasuk usulan kode yang belum tervalidasi. Jumlah antar kode dapat tumpang tindih. Kelompok n < 5 disembunyikan; statistik LOS juga memerlukan minimal lima episode dengan data LOS."</p>
         <label>"Cari kode atau diagnosis"<input type="search" prop:value=move||query.get() on:input=move|ev|query.set(event_target_value(&ev))/></label>
@@ -53,10 +102,17 @@ fn CaseMix(scenario:RwSignal<String>)->impl IntoView{
     }
 }
 #[component]
-pub fn PatientPatterns(section:String)->impl IntoView{
-    let year=RwSignal::new("2026".to_owned());let unit=RwSignal::new("30".to_owned());let scenario=RwSignal::new("standard".to_owned());
-    let directory=section=="directory";let overview=section=="patterns";let readmission=section=="readmisi";let visite=section=="visite";let discharge=section=="pemulangan";let case_mix=section=="case-mix";
-    view!{
+pub fn PatientPatterns(section: String) -> impl IntoView {
+    let year = RwSignal::new("2026".to_owned());
+    let unit = RwSignal::new("30".to_owned());
+    let scenario = RwSignal::new("standard".to_owned());
+    let directory = section == "directory";
+    let overview = section == "patterns";
+    let readmission = section == "readmisi";
+    let visite = section == "visite";
+    let discharge = section == "pemulangan";
+    let case_mix = section == "case-mix";
+    view! {
         <section class="panel portal workspace-form" id="patient-patterns">
             <h2>{match section.as_str(){"directory"=>"Direktori pasien","readmisi"=>"Readmisi","visite"=>"Pola visite dokter","pemulangan"=>"Pola pemulangan","case-mix"=>"Case Mix Klinis",_=>"Pola perawatan"}}</h2>
             <p class="hint">"Agregat fiktif, bukan data rumah sakit. Tidak ada identitas, nomor rekam medis, atau kewenangan klinis."</p>

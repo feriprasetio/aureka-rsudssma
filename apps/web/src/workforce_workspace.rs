@@ -2,21 +2,83 @@
 use aureka_engine::workforce_contracts;
 use leptos::prelude::*;
 use serde_json::json;
-const MATERIALS:[&str;7]=["Sasaran Keselamatan Pasien","Peningkatan Mutu Dan Keselamatan Pasien","Pelayanan Kefarmasian dan Penggunaan Obat","Pengendalian dan Pencegahan Infeksi","Bantuan Hidup Dasar","Manajemen Fasilitas dan Keselamatan (APAR dan Evakuasi)","Hak dan Kewajiban Pasien"];
-#[derive(Clone,Copy)]
-struct Staff{code:&'static str,name:&'static str,profession:&'static str,position:&'static str,unit:&'static str,status:&'static str}
-const STAFF:[Staff;4]=[
- Staff{code:"SYN-01",name:"Staf Contoh A",profession:"Keperawatan",position:"Perawat",unit:"Unit A",status:"available"},
- Staff{code:"SYN-02",name:"Staf Contoh B",profession:"Medis",position:"Dokter",unit:"Unit B",status:"available"},
- Staff{code:"SYN-03",name:"Staf Contoh C",profession:"Administrasi",position:"Administrasi",unit:"Unit A",status:"needs_review"},
- Staff{code:"SYN-04",name:"Staf Contoh C",profession:"Administrasi",position:"Administrasi",unit:"Unit B",status:"inactive"}];
-fn norm(s:&str)->String{s.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase()}
-fn status_label(s:&str)->&'static str{match s{"available"=>"Siap ditugaskan","needs_review"=>"Perlu verifikasi","inactive"=>"Nonaktif",_=>"Belum diketahui"}}
+const MATERIALS: [&str; 7] = [
+    "Sasaran Keselamatan Pasien",
+    "Peningkatan Mutu Dan Keselamatan Pasien",
+    "Pelayanan Kefarmasian dan Penggunaan Obat",
+    "Pengendalian dan Pencegahan Infeksi",
+    "Bantuan Hidup Dasar",
+    "Manajemen Fasilitas dan Keselamatan (APAR dan Evakuasi)",
+    "Hak dan Kewajiban Pasien",
+];
+#[derive(Clone, Copy)]
+struct Staff {
+    code: &'static str,
+    name: &'static str,
+    profession: &'static str,
+    position: &'static str,
+    unit: &'static str,
+    status: &'static str,
+}
+const STAFF: [Staff; 4] = [
+    Staff {
+        code: "SYN-01",
+        name: "Staf Contoh A",
+        profession: "Keperawatan",
+        position: "Perawat",
+        unit: "Unit A",
+        status: "available",
+    },
+    Staff {
+        code: "SYN-02",
+        name: "Staf Contoh B",
+        profession: "Medis",
+        position: "Dokter",
+        unit: "Unit B",
+        status: "available",
+    },
+    Staff {
+        code: "SYN-03",
+        name: "Staf Contoh C",
+        profession: "Administrasi",
+        position: "Administrasi",
+        unit: "Unit A",
+        status: "needs_review",
+    },
+    Staff {
+        code: "SYN-04",
+        name: "Staf Contoh C",
+        profession: "Administrasi",
+        position: "Administrasi",
+        unit: "Unit B",
+        status: "inactive",
+    },
+];
+fn norm(s: &str) -> String {
+    s.split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_lowercase()
+}
+fn status_label(s: &str) -> &'static str {
+    match s {
+        "available" => "Siap ditugaskan",
+        "needs_review" => "Perlu verifikasi",
+        "inactive" => "Nonaktif",
+        _ => "Belum diketahui",
+    }
+}
 #[component]
-fn Directory(team:bool)->impl IntoView{
-    let query=RwSignal::new(String::new());let filter=RwSignal::new("all".to_owned());let profession=RwSignal::new("all".to_owned());let duplicate=RwSignal::new(false);
-    let room=RwSignal::new("Unit A".to_owned());let chosen=RwSignal::new(String::new());let roster=RwSignal::new(vec![("SYN-01".to_owned(),"Unit A".to_owned())]);let notice=RwSignal::new(String::new());
-    view!{<section class="panel portal workspace-form" id="workforce-directory">
+fn Directory(team: bool) -> impl IntoView {
+    let query = RwSignal::new(String::new());
+    let filter = RwSignal::new("all".to_owned());
+    let profession = RwSignal::new("all".to_owned());
+    let duplicate = RwSignal::new(false);
+    let room = RwSignal::new("Unit A".to_owned());
+    let chosen = RwSignal::new(String::new());
+    let roster = RwSignal::new(vec![("SYN-01".to_owned(), "Unit A".to_owned())]);
+    let notice = RwSignal::new(String::new());
+    view! {<section class="panel portal workspace-form" id="workforce-directory">
         <h2>{if team{"Tim unit"}else{"Direktori SDM"}}</h2><p class="hint">"Hanya empat identitas fiktif. Pilihan unit tidak memberikan akses data; perubahan penugasan hanya simulasi lokal."</p>
         {team.then(||view!{<div class="portal-grid">
             <label>"Unit contoh"<select prop:value=move||room.get() on:change=move|ev|{room.set(event_target_value(&ev));chosen.set(String::new());}><option value="Unit A">"Unit A"</option><option value="Unit B">"Unit B"</option></select></label>
@@ -35,10 +97,20 @@ fn Directory(team:bool)->impl IntoView{
     </section>}
 }
 #[component]
-fn Training()->impl IntoView{
-    let title=RwSignal::new("Pelatihan contoh".to_owned());let topic=RwSignal::new(String::new());let start=RwSignal::new(String::new());let end=RwSignal::new(String::new());let venue=RwSignal::new(String::new());let organizer=RwSignal::new(String::new());let instructors=RwSignal::new(String::new());let objectives=RwSignal::new(String::new());
-    let participants=RwSignal::new(Vec::<String>::new());let chosen=RwSignal::new(String::new());let present=RwSignal::new(Vec::<String>::new());let notice=RwSignal::new(String::new());
-    view!{<section class="panel portal workspace-form" id="training-workspace">
+fn Training() -> impl IntoView {
+    let title = RwSignal::new("Pelatihan contoh".to_owned());
+    let topic = RwSignal::new(String::new());
+    let start = RwSignal::new(String::new());
+    let end = RwSignal::new(String::new());
+    let venue = RwSignal::new(String::new());
+    let organizer = RwSignal::new(String::new());
+    let instructors = RwSignal::new(String::new());
+    let objectives = RwSignal::new(String::new());
+    let participants = RwSignal::new(Vec::<String>::new());
+    let chosen = RwSignal::new(String::new());
+    let present = RwSignal::new(Vec::<String>::new());
+    let notice = RwSignal::new(String::new());
+    view! {<section class="panel portal workspace-form" id="training-workspace">
         <h2>"In-house training"</h2><p class="hint">"Perencanaan, peserta, dan presensi sintetis. Sertifikat, tanda tangan, dan kode verifikasi resmi tidak diterbitkan."</p>
         <div class="portal-grid">{[("Judul",title),("Topik",topic),("Penyelenggara contoh",organizer),("Lokasi contoh",venue),("Instruktur contoh",instructors),("Tujuan pembelajaran",objectives)].into_iter().map(|(l,s)|view!{<label>{l}<input maxlength="200" prop:value=move||s.get() on:input=move|ev|s.set(event_target_value(&ev))/></label>}).collect_view()}
         <label>"Mulai"<input type="datetime-local" prop:value=move||start.get() on:input=move|ev|start.set(event_target_value(&ev))/></label><label>"Selesai"<input type="datetime-local" prop:value=move||end.get() on:input=move|ev|end.set(event_target_value(&ev))/></label></div>
@@ -55,9 +127,15 @@ fn Training()->impl IntoView{
     </section>}
 }
 #[component]
-fn Orientation()->impl IntoView{
-    let role=RwSignal::new("Peserta".to_owned());let period=RwSignal::new(String::new());let activity=RwSignal::new("Orientasi mahasiswa".to_owned());let signed=RwSignal::new(String::new());let notes=RwSignal::new(String::new());let checked:[RwSignal<bool>;7]=std::array::from_fn(|_|RwSignal::new(false));let notice=RwSignal::new(String::new());
-    view!{<section class="panel portal workspace-form" id="orientation-workspace"><h2>"Orientasi mahasiswa"</h2><p class="hint">"Peserta fiktif. Tidak membuat sertifikat atau mengambil daftar mahasiswa asli."</p>
+fn Orientation() -> impl IntoView {
+    let role = RwSignal::new("Peserta".to_owned());
+    let period = RwSignal::new(String::new());
+    let activity = RwSignal::new("Orientasi mahasiswa".to_owned());
+    let signed = RwSignal::new(String::new());
+    let notes = RwSignal::new(String::new());
+    let checked: [RwSignal<bool>; 7] = std::array::from_fn(|_| RwSignal::new(false));
+    let notice = RwSignal::new(String::new());
+    view! {<section class="panel portal workspace-form" id="orientation-workspace"><h2>"Orientasi mahasiswa"</h2><p class="hint">"Peserta fiktif. Tidak membuat sertifikat atau mengambil daftar mahasiswa asli."</p>
         <div class="portal-grid"><label>"Peran peserta"<select prop:value=move||role.get() on:change=move|ev|role.set(event_target_value(&ev))>{["Peserta","Narasumber","Sumpah Rekam Medik"].into_iter().map(|v|view!{<option value=v>{v}</option>}).collect_view()}</select></label>
         {[( "Kegiatan",activity),("Periode",period)].into_iter().map(|(l,s)|view!{<label>{l}<input maxlength="200" prop:value=move||s.get() on:input=move|ev|s.set(event_target_value(&ev))/></label>}).collect_view()}
         <label>"Tanggal contoh"<input type="date" prop:value=move||signed.get() on:input=move|ev|signed.set(event_target_value(&ev))/></label></div>
@@ -69,15 +147,18 @@ fn Orientation()->impl IntoView{
     </section>}
 }
 #[component]
-fn Fppe()->impl IntoView{
-    let unit=RwSignal::new("Unit A".to_owned());let selected=RwSignal::new(String::new());let status=RwSignal::new("draft".to_owned());let note=RwSignal::new(String::new());
-    view!{<section class="panel portal workspace-form"><h2>"FPPE · Register evaluasi"</h2><p class="hint">"Navigasi dan status evaluasi contoh saja. Form penilaian klinis lengkap dan keputusan kewenangan belum tersedia."</p>
+fn Fppe() -> impl IntoView {
+    let unit = RwSignal::new("Unit A".to_owned());
+    let selected = RwSignal::new(String::new());
+    let status = RwSignal::new("draft".to_owned());
+    let note = RwSignal::new(String::new());
+    view! {<section class="panel portal workspace-form"><h2>"FPPE · Register evaluasi"</h2><p class="hint">"Navigasi dan status evaluasi contoh saja. Form penilaian klinis lengkap dan keputusan kewenangan belum tersedia."</p>
     <label>"Unit contoh"<select prop:value=move||unit.get() on:change=move|ev|{unit.set(event_target_value(&ev));selected.set(String::new());}><option value="Unit A">"Unit A"</option><option value="Unit B">"Unit B"</option></select></label>
     <label>"Tenaga klinis contoh"<select prop:value=move||selected.get() on:change=move|ev|selected.set(event_target_value(&ev))><option value="">"Pilih"</option>{move||STAFF.into_iter().filter(|s|s.unit==unit.get()&&s.status=="available"&&matches!(s.profession,"Medis"|"Keperawatan")).map(|s|view!{<option value=s.code>{s.name}</option>}).collect_view()}</select></label>
     <label>"Status contoh"<select prop:value=move||status.get() on:change=move|ev|status.set(event_target_value(&ev))>{[("draft","Draf"),("submitted","Menunggu validasi"),("validated","Tervalidasi (contoh)"),("reopened","Perlu revisi"),("archived","Diarsipkan")].into_iter().map(|(v,l)|view!{<option value=v>{l}</option>}).collect_view()}</select></label>
     <label>"Catatan simulasi"<textarea maxlength="500" prop:value=move||note.get() on:input=move|ev|note.set(event_target_value(&ev))/></label><p role="status">{move||if selected.get().is_empty(){"Belum ada staf contoh dipilih".into()}else{format!("{} · {}",selected.get(),status.get())}}</p></section>}
 }
 #[component]
-pub fn WorkforceWorkspace(section:String)->impl IntoView{
+pub fn WorkforceWorkspace(section: String) -> impl IntoView {
     match section.as_str(){"directory"=>view!{<Directory team=false/>}.into_any(),"team"=>view!{<Directory team=true/>}.into_any(),"training"=>view!{<Training/>}.into_any(),"student-orientation"=>view!{<Orientation/>}.into_any(),"fppe"=>view!{<Fppe/>}.into_any(),_=>view!{<section class="panel portal"><h2>"Sumber Daya Manusia"</h2><p>"Pilih direktori, tim, evaluasi atau pendidikan pada navigasi. Data produksi belum tersedia."</p></section>}.into_any()}
 }

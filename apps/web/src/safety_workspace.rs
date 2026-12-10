@@ -2,43 +2,83 @@
 use aureka_engine::safety_survey::{self, Response};
 use leptos::prelude::*;
 use serde_json::json;
-const FIELDS:[(&str,&str,&str);29]=[
-    ("1","Tipe Insiden dan Subtipe Insiden","text"),
-    ("2","Tipe Harm","text"),
-    ("3A","Masalah, Asuhan Pelayanan / Care Management Problem (CMP)","textarea"),
-    ("3B","Masalah, Masalah Pelayanan / Service Delivery Problem (SDP)","textarea"),
-    ("4A","Penyebab Langsung","textarea"),
-    ("4B","Akar Masalah","textarea"),
-    ("4C","Grading Risk","select"),
-    ("5","Orang yang Terlibat sebagai Penyebab Langsung Insiden","textarea"),
-    ("6","Proses / Fase Pelayanan Saat Terjadi Insiden","textarea"),
-    ("7","Faktor-Faktor Kontributor","textarea"),
-    ("8A","Faktor Mitigasi, Untuk Pasien","textarea"),
-    ("8B","Faktor Mitigasi, Untuk Fasyankes","textarea"),
-    ("8C","Faktor Mitigasi, Untuk Faktor Penyebab Terkait","textarea"),
-    ("9","Cara Mendeteksi Insiden","textarea"),
-    ("10","Dampak pada Fasyankes","textarea"),
-    ("11","Rekomendasi","textarea"),
-    ("12","Tindakan yang Akan Dilakukan","textarea"),
-    ("13A","Tindakan Perbaikan, Kepada Pasien","textarea"),
-    ("13B","Tindakan Perbaikan, Kepada Fasyankes","textarea"),
-    ("14A","Tindakan untuk Mengurangi Risiko, Untuk Pasien","textarea"),
-    ("14B","Tindakan untuk Mengurangi Risiko, Untuk Petugas","textarea"),
-    ("14C","Tindakan untuk Mengurangi Risiko, Untuk Fasyankes","textarea"),
-    ("14D","Tindakan untuk Mengurangi Risiko, Untuk Faktor Penyebab Terkait","textarea"),
-    ("15","Hierarki kekuatan tindakan","select"),
-    ("20","Alasan pemilihan hierarki kekuatan tindakan","textarea"),
-    ("16","Penanggung jawab tindakan (owner)","text"),
-    ("17","Tenggat waktu tindakan (YYYY-MM-DD)","text"),
-    ("18","Metode dan bukti verifikasi efektivitas","textarea"),
-    ("19","Tanggal verifikasi efektivitas (YYYY-MM-DD)","text"),
+const FIELDS: [(&str, &str, &str); 29] = [
+    ("1", "Tipe Insiden dan Subtipe Insiden", "text"),
+    ("2", "Tipe Harm", "text"),
+    (
+        "3A",
+        "Masalah, Asuhan Pelayanan / Care Management Problem (CMP)",
+        "textarea",
+    ),
+    (
+        "3B",
+        "Masalah, Masalah Pelayanan / Service Delivery Problem (SDP)",
+        "textarea",
+    ),
+    ("4A", "Penyebab Langsung", "textarea"),
+    ("4B", "Akar Masalah", "textarea"),
+    ("4C", "Grading Risk", "select"),
+    (
+        "5",
+        "Orang yang Terlibat sebagai Penyebab Langsung Insiden",
+        "textarea",
+    ),
+    (
+        "6",
+        "Proses / Fase Pelayanan Saat Terjadi Insiden",
+        "textarea",
+    ),
+    ("7", "Faktor-Faktor Kontributor", "textarea"),
+    ("8A", "Faktor Mitigasi, Untuk Pasien", "textarea"),
+    ("8B", "Faktor Mitigasi, Untuk Fasyankes", "textarea"),
+    (
+        "8C",
+        "Faktor Mitigasi, Untuk Faktor Penyebab Terkait",
+        "textarea",
+    ),
+    ("9", "Cara Mendeteksi Insiden", "textarea"),
+    ("10", "Dampak pada Fasyankes", "textarea"),
+    ("11", "Rekomendasi", "textarea"),
+    ("12", "Tindakan yang Akan Dilakukan", "textarea"),
+    ("13A", "Tindakan Perbaikan, Kepada Pasien", "textarea"),
+    ("13B", "Tindakan Perbaikan, Kepada Fasyankes", "textarea"),
+    (
+        "14A",
+        "Tindakan untuk Mengurangi Risiko, Untuk Pasien",
+        "textarea",
+    ),
+    (
+        "14B",
+        "Tindakan untuk Mengurangi Risiko, Untuk Petugas",
+        "textarea",
+    ),
+    (
+        "14C",
+        "Tindakan untuk Mengurangi Risiko, Untuk Fasyankes",
+        "textarea",
+    ),
+    (
+        "14D",
+        "Tindakan untuk Mengurangi Risiko, Untuk Faktor Penyebab Terkait",
+        "textarea",
+    ),
+    ("15", "Hierarki kekuatan tindakan", "select"),
+    (
+        "20",
+        "Alasan pemilihan hierarki kekuatan tindakan",
+        "textarea",
+    ),
+    ("16", "Penanggung jawab tindakan (owner)", "text"),
+    ("17", "Tenggat waktu tindakan (YYYY-MM-DD)", "text"),
+    ("18", "Metode dan bukti verifikasi efektivitas", "textarea"),
+    ("19", "Tanggal verifikasi efektivitas (YYYY-MM-DD)", "text"),
 ];
 #[component]
-fn Investigation()->impl IntoView{
-    let values:[RwSignal<String>;29]=std::array::from_fn(|_|RwSignal::new(String::new()));
-    let incident=RwSignal::new("SYN-IKP-01".to_owned());
-    let message=RwSignal::new(String::new());
-    view!{
+fn Investigation() -> impl IntoView {
+    let values: [RwSignal<String>; 29] = std::array::from_fn(|_| RwSignal::new(String::new()));
+    let incident = RwSignal::new("SYN-IKP-01".to_owned());
+    let message = RwSignal::new(String::new());
+    view! {
         <section class="panel portal workspace-form" id="investigation-workspace">
             <h2>"Investigasi IKP · Telaah akar masalah"</h2>
             <p class="hint">"Formulir sintetis. Jangan masukkan nama, informasi pasien, atau kejadian nyata. Tidak menyimpan investigasi resmi."</p>
@@ -60,22 +100,36 @@ fn Investigation()->impl IntoView{
     }
 }
 #[derive(Clone)]
-struct FmeaRow{source:String,process:String,failure:String,rpn:u16,status:&'static str}
-#[component]
-fn Factor(label:&'static str,value:RwSignal<u16>)->impl IntoView{
-    view!{<label>{label}<select prop:value=move||value.get().to_string() on:change=move|ev|{if let Ok(n)=event_target_value(&ev).parse::<u16>(){if (1..=5).contains(&n){value.set(n);}}}>{(1..=5).map(|n|view!{<option value=n.to_string()>{n}</option>}).collect_view()}</select></label>}
+struct FmeaRow {
+    source: String,
+    process: String,
+    failure: String,
+    rpn: u16,
+    status: &'static str,
 }
 #[component]
-pub fn FmeaWorkspace(reactive:bool)->impl IntoView{
-    let rows=RwSignal::new(Vec::<FmeaRow>::new());
-    let selected=RwSignal::new(String::new());
-    let process=RwSignal::new(String::new());let failure=RwSignal::new(String::new());
-    let effect=RwSignal::new(String::new());let cause=RwSignal::new(String::new());let control=RwSignal::new(String::new());
-    let action=RwSignal::new(String::new());let owner=RwSignal::new(String::new());let due=RwSignal::new(String::new());
-    let severity=RwSignal::new(3u16);let occurrence=RwSignal::new(3u16);let detection=RwSignal::new(3u16);
-    let search=RwSignal::new(String::new());let message=RwSignal::new(String::new());
-    let rpn=move||severity.get()*occurrence.get()*detection.get();
-    view!{
+fn Factor(label: &'static str, value: RwSignal<u16>) -> impl IntoView {
+    view! {<label>{label}<select prop:value=move||value.get().to_string() on:change=move|ev|{if let Ok(n)=event_target_value(&ev).parse::<u16>(){if (1..=5).contains(&n){value.set(n);}}}>{(1..=5).map(|n|view!{<option value=n.to_string()>{n}</option>}).collect_view()}</select></label>}
+}
+#[component]
+pub fn FmeaWorkspace(reactive: bool) -> impl IntoView {
+    let rows = RwSignal::new(Vec::<FmeaRow>::new());
+    let selected = RwSignal::new(String::new());
+    let process = RwSignal::new(String::new());
+    let failure = RwSignal::new(String::new());
+    let effect = RwSignal::new(String::new());
+    let cause = RwSignal::new(String::new());
+    let control = RwSignal::new(String::new());
+    let action = RwSignal::new(String::new());
+    let owner = RwSignal::new(String::new());
+    let due = RwSignal::new(String::new());
+    let severity = RwSignal::new(3u16);
+    let occurrence = RwSignal::new(3u16);
+    let detection = RwSignal::new(3u16);
+    let search = RwSignal::new(String::new());
+    let message = RwSignal::new(String::new());
+    let rpn = move || severity.get() * occurrence.get() * detection.get();
+    view! {
         <section class="panel portal workspace-form" id="fmea-workspace">
             <h2>{if reactive{"FMEA Reaktif"}else{"FMEA Proaktif"}}</h2>
             <p class="hint">"Simulasi lokal, bukan penilaian risiko klinis atau rekomendasi resmi. Gunakan data fiktif saja."</p>
@@ -106,12 +160,19 @@ pub fn FmeaWorkspace(reactive:bool)->impl IntoView{
     }
 }
 #[component]
-fn SurveyAggregate()->impl IntoView{
-    let period=RwSignal::new("2026-Q4".to_owned());
-    let unit=RwSignal::new("Unit A".to_owned());
-    let rating=RwSignal::new("5".to_owned());
-    let samples=RwSignal::new(vec![("2026-Q4".to_owned(),"Unit A".to_owned(),5u8),("2026-Q4".into(),"Unit A".into(),4),("2026-Q4".into(),"Unit A".into(),4),("2026-Q4".into(),"Unit A".into(),3),("2026-Q4".into(),"Unit A".into(),4),("2026-Q4".into(),"Unit B".into(),5)]);
-    view!{
+fn SurveyAggregate() -> impl IntoView {
+    let period = RwSignal::new("2026-Q4".to_owned());
+    let unit = RwSignal::new("Unit A".to_owned());
+    let rating = RwSignal::new("5".to_owned());
+    let samples = RwSignal::new(vec![
+        ("2026-Q4".to_owned(), "Unit A".to_owned(), 5u8),
+        ("2026-Q4".into(), "Unit A".into(), 4),
+        ("2026-Q4".into(), "Unit A".into(), 4),
+        ("2026-Q4".into(), "Unit A".into(), 3),
+        ("2026-Q4".into(), "Unit A".into(), 4),
+        ("2026-Q4".into(), "Unit B".into(), 5),
+    ]);
+    view! {
         <section class="panel portal workspace-form" id="safety-survey">
             <h2>"Survei budaya keselamatan · Ringkasan E1"</h2>
             <p class="hint">"Simulasi respons sintetis untuk rating keselamatan E1, bukan instrumen lengkap atau pengiriman survei. Kelompok di bawah lima respons valid disembunyikan."</p>
@@ -128,7 +189,7 @@ fn SurveyAggregate()->impl IntoView{
     }
 }
 #[component]
-pub fn SafetyWorkspace(section:String)->impl IntoView{
+pub fn SafetyWorkspace(section: String) -> impl IntoView {
     match section.as_str(){
         "investigation"=>view!{<Investigation/>}.into_any(),
         "fmea-reactive"=>view!{<FmeaWorkspace reactive=true/>}.into_any(),

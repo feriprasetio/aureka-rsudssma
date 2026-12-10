@@ -1,23 +1,48 @@
 //! NARA artifact presentation uses the existing Rust engine; no provider or clinical data access.
-use aureka_engine::{nara_artifacts::{self,Table},tabular};
+use aureka_engine::{
+    nara_artifacts::{self, Table},
+    tabular,
+};
 use leptos::prelude::*;
 use serde_json::json;
-const EXAMPLE:&str="Contoh respons sintetis, bukan jawaban AI.\n\n| Unit | Indikator |\n| --- | --- |\n| Unit A | 8 |\n| Unit B | 6 |\n\n[[NARA_VISUAL]]{\"title\":\"Contoh jumlah indikator\",\"chartType\":\"bar\",\"xKey\":\"unit\",\"series\":[{\"dataKey\":\"jumlah\",\"label\":\"Jumlah\"}],\"data\":[{\"unit\":\"Unit A\",\"jumlah\":8},{\"unit\":\"Unit B\",\"jumlah\":6}]}[[/NARA_VISUAL]]";
-fn artifact_tables(text:&str)->(String,Vec<Table>,Option<String>){
-    let parsed=nara_artifacts::parse_visual(text);
-    let mut tables=nara_artifacts::read_tables(&parsed.text);
-    let visual=parsed.visual.map(|v|{let title=format!("{} · {}",v.title,v.chart_type);tables.tables.insert(0,nara_artifacts::visual_table(&v));title});
-    (tables.summary,tables.tables,visual)
+const EXAMPLE: &str = "Contoh respons sintetis, bukan jawaban AI.\n\n| Unit | Indikator |\n| --- | --- |\n| Unit A | 8 |\n| Unit B | 6 |\n\n[[NARA_VISUAL]]{\"title\":\"Contoh jumlah indikator\",\"chartType\":\"bar\",\"xKey\":\"unit\",\"series\":[{\"dataKey\":\"jumlah\",\"label\":\"Jumlah\"}],\"data\":[{\"unit\":\"Unit A\",\"jumlah\":8},{\"unit\":\"Unit B\",\"jumlah\":6}]}[[/NARA_VISUAL]]";
+fn artifact_tables(text: &str) -> (String, Vec<Table>, Option<String>) {
+    let parsed = nara_artifacts::parse_visual(text);
+    let mut tables = nara_artifacts::read_tables(&parsed.text);
+    let visual = parsed.visual.map(|v| {
+        let title = format!("{} · {}", v.title, v.chart_type);
+        tables.tables.insert(0, nara_artifacts::visual_table(&v));
+        title
+    });
+    (tables.summary, tables.tables, visual)
 }
-fn csv_url(table:&Table)->String{
+fn csv_url(table: &Table) -> String {
     // Spreadsheet formula protection for untrusted artifact text.
-    fn safe(s:&str)->String{if s.trim_start().starts_with(['=','+','-','@'])||s.starts_with(['\t','\r','\n']){format!("'{s}")}else{s.to_owned()}}
-    let cols=table.columns.iter().map(|s|json!(safe(s))).collect::<Vec<_>>();
-    let rows=table.rows.iter().map(|r|r.iter().map(|s|json!(safe(s))).collect()).collect::<Vec<_>>();
-    let csv=tabular::csv_table(&cols,&rows);
-    const HEX:&[u8;16]=b"0123456789ABCDEF";
-    let mut url=String::from("data:text/csv;charset=utf-8,");
-    for b in csv.bytes(){url.push('%');url.push(HEX[(b>>4)as usize]as char);url.push(HEX[(b&15)as usize]as char);}
+    fn safe(s: &str) -> String {
+        if s.trim_start().starts_with(['=', '+', '-', '@']) || s.starts_with(['\t', '\r', '\n']) {
+            format!("'{s}")
+        } else {
+            s.to_owned()
+        }
+    }
+    let cols = table
+        .columns
+        .iter()
+        .map(|s| json!(safe(s)))
+        .collect::<Vec<_>>();
+    let rows = table
+        .rows
+        .iter()
+        .map(|r| r.iter().map(|s| json!(safe(s))).collect())
+        .collect::<Vec<_>>();
+    let csv = tabular::csv_table(&cols, &rows);
+    const HEX: &[u8; 16] = b"0123456789ABCDEF";
+    let mut url = String::from("data:text/csv;charset=utf-8,");
+    for b in csv.bytes() {
+        url.push('%');
+        url.push(HEX[(b >> 4) as usize] as char);
+        url.push(HEX[(b & 15) as usize] as char);
+    }
     url
 }
 #[component]

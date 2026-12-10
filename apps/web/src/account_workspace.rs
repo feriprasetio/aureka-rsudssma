@@ -65,12 +65,12 @@ fn cell_states(rows:&[Value])->BTreeMap<(String,String),Option<bool>>{
     result
 }
 #[component]
-fn PermissionReference()->impl IntoView{
-    let search=RwSignal::new(String::new());
-    let sensitive=RwSignal::new(false);
-    let mode=RwSignal::new("unknown".to_owned());
-    let selected_role=RwSignal::new("all".to_owned());
-    view!{
+fn PermissionReference() -> impl IntoView {
+    let search = RwSignal::new(String::new());
+    let sensitive = RwSignal::new(false);
+    let mode = RwSignal::new("unknown".to_owned());
+    let selected_role = RwSignal::new("all".to_owned());
+    view! {
         <section class="panel portal workspace-form" id="permission-reference">
             <h2>"Matriks hak akses"</h2>
             <p class="hint">"Matriks aktif belum tersedia. Referensi default berasal dari migrasi lama dan tidak mencerminkan izin aktual. Tidak ada perubahan izin melalui halaman ini."</p>
@@ -100,11 +100,11 @@ fn PermissionReference()->impl IntoView{
     }
 }
 #[component]
-fn NavigationReference()->impl IntoView{
-    let role=RwSignal::new("ADMIN".to_owned());
-    let ready=RwSignal::new(false);
-    let rotate=RwSignal::new(false);
-    view!{
+fn NavigationReference() -> impl IntoView {
+    let role = RwSignal::new("ADMIN".to_owned());
+    let ready = RwSignal::new(false);
+    let rotate = RwSignal::new(false);
+    view! {
         <section class="panel portal workspace-form">
             <h2>"Simulasi navigasi berdasarkan peran"</h2><p class="hint">"Peran pilihan hanya untuk simulasi kontrak Rust, bukan sesi atau izin pengguna."</p>
             <div class="portal-grid">
@@ -122,8 +122,8 @@ fn NavigationReference()->impl IntoView{
     }
 }
 #[component]
-fn SystemReference()->impl IntoView{
-    view!{<section class="panel portal"><h2>"Konfigurasi sistem"</h2><p class="hint">"Nilai contoh dari struktur konfigurasi lama; nilai aktual belum dapat dibaca dari server Rust."</p>
+fn SystemReference() -> impl IntoView {
+    view! {<section class="panel portal"><h2>"Konfigurasi sistem"</h2><p class="hint">"Nilai contoh dari struktur konfigurasi lama; nilai aktual belum dapat dibaca dari server Rust."</p>
     <div class="table-scroll"><table class="portal-table"><thead><tr><th>"Konfigurasi"</th><th>"Nilai referensi"</th><th>"Nilai aktif"</th></tr></thead><tbody>
     {SETTINGS.into_iter().map(|(key,label,value)|view!{<tr><th scope="row">{label}<small>{format!(" · {key}")}</small></th><td>{if value.is_empty(){"—"}else{value}}</td><td>"Belum tersedia"</td></tr>}).collect_view()}
     </tbody></table></div></section>}

@@ -1,24 +1,59 @@
 //! Local synthetic structured clinical/death audit form; not a clinical decision tool.
 use leptos::prelude::*;
-const PHASES:[(&str,&str);5]=[
- ("admission","Admisi dan perawatan awal"),("ongoing","Perawatan lanjutan"),("procedure","Perawatan selama prosedur"),
- ("perioperative","Perioperatif / perawatan prosedural"),("end_of_life","Akhir hayat / pemulangan")];
-const SCORES:[(&str,&str);5]=[("1","1 · Sangat buruk"),("2","2 · Buruk"),("3","3 · Adekuat"),("4","4 · Baik"),("5","5 · Sangat baik")];
-const AVOID:[(&str,&str);6]=[("1","1 · Pasti dapat dicegah"),("2","2 · Sangat mungkin dapat dicegah"),("3","3 · Kemungkinan dapat dicegah >50%"),("4","4 · Kemungkinan dapat dicegah <50%"),("5","5 · Ada sedikit bukti dapat dicegah"),("6","6 · Pasti tidak dapat dicegah")];
+const PHASES: [(&str, &str); 5] = [
+    ("admission", "Admisi dan perawatan awal"),
+    ("ongoing", "Perawatan lanjutan"),
+    ("procedure", "Perawatan selama prosedur"),
+    ("perioperative", "Perioperatif / perawatan prosedural"),
+    ("end_of_life", "Akhir hayat / pemulangan"),
+];
+const SCORES: [(&str, &str); 5] = [
+    ("1", "1 · Sangat buruk"),
+    ("2", "2 · Buruk"),
+    ("3", "3 · Adekuat"),
+    ("4", "4 · Baik"),
+    ("5", "5 · Sangat baik"),
+];
+const AVOID: [(&str, &str); 6] = [
+    ("1", "1 · Pasti dapat dicegah"),
+    ("2", "2 · Sangat mungkin dapat dicegah"),
+    ("3", "3 · Kemungkinan dapat dicegah >50%"),
+    ("4", "4 · Kemungkinan dapat dicegah <50%"),
+    ("5", "5 · Ada sedikit bukti dapat dicegah"),
+    ("6", "6 · Pasti tidak dapat dicegah"),
+];
 #[component]
-fn Score(value:RwSignal<String>, disabled:RwSignal<bool>)->impl IntoView{
-    view!{<select aria-label="Skor mutu pelayanan" disabled=move||disabled.get() prop:value=move||value.get() on:change=move|ev|value.set(event_target_value(&ev))><option value="">"Belum dinilai"</option>{SCORES.into_iter().map(|(v,l)|view!{<option value=v>{l}</option>}).collect_view()}</select>}
+fn Score(value: RwSignal<String>, disabled: RwSignal<bool>) -> impl IntoView {
+    view! {<select aria-label="Skor mutu pelayanan" disabled=move||disabled.get() prop:value=move||value.get() on:change=move|ev|value.set(event_target_value(&ev))><option value="">"Belum dinilai"</option>{SCORES.into_iter().map(|(v,l)|view!{<option value=v>{l}</option>}).collect_view()}</select>}
 }
 #[component]
-pub fn ClinicalAuditWorkspace(section:String)->impl IntoView{
-    let death=section=="audit-death";
-    let results=section=="result-clinical-death";
-    let phases:[(RwSignal<String>,RwSignal<bool>,RwSignal<String>);5]=std::array::from_fn(|_|(RwSignal::new(String::new()),RwSignal::new(false),RwSignal::new(String::new())));
-    let overall=RwSignal::new(String::new());let enabled=RwSignal::new(false);
-    let avoid=RwSignal::new(String::new());let issue=RwSignal::new(String::new());let contribution=RwSignal::new(String::new());
-    let background=RwSignal::new(String::new());let learning=RwSignal::new(String::new());let actions=RwSignal::new(String::new());let status=RwSignal::new(String::new());
-    let valid=move||!overall.get().is_empty()&&phases.iter().any(|(s,na,_)|!na.get()&&!s.get().is_empty());
-    view!{
+pub fn ClinicalAuditWorkspace(section: String) -> impl IntoView {
+    let death = section == "audit-death";
+    let results = section == "result-clinical-death";
+    let phases: [(RwSignal<String>, RwSignal<bool>, RwSignal<String>); 5] =
+        std::array::from_fn(|_| {
+            (
+                RwSignal::new(String::new()),
+                RwSignal::new(false),
+                RwSignal::new(String::new()),
+            )
+        });
+    let overall = RwSignal::new(String::new());
+    let enabled = RwSignal::new(false);
+    let avoid = RwSignal::new(String::new());
+    let issue = RwSignal::new(String::new());
+    let contribution = RwSignal::new(String::new());
+    let background = RwSignal::new(String::new());
+    let learning = RwSignal::new(String::new());
+    let actions = RwSignal::new(String::new());
+    let status = RwSignal::new(String::new());
+    let valid = move || {
+        !overall.get().is_empty()
+            && phases
+                .iter()
+                .any(|(s, na, _)| !na.get() && !s.get().is_empty())
+    };
+    view! {
         <section id="clinical-audit-workspace" class="panel portal workspace-form">
             <h2>{if results{"Hasil capaian audit"}else if death{"Audit Kematian"}else{"Audit Klinis"}}</h2>
             <p class="hint">"Formulir contoh untuk migrasi UI. Jangan masukkan identitas, riwayat medis atau informasi pasien. Tidak ada pengajuan atau validasi klinis nyata."</p>

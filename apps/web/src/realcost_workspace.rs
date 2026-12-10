@@ -1,33 +1,76 @@
 //! Local numerical reconciliation using the existing Rust Realcost engine.
-use aureka_engine::realcost::{self, EpisodeFacts, COMPONENTS};
+use aureka_engine::realcost::{self, COMPONENTS, EpisodeFacts};
 use leptos::prelude::*;
-const LABELS:[&str;COMPONENTS]=["Prosedur non-bedah","Prosedur bedah","Konsultasi","Tenaga ahli","Keperawatan","Penunjang","Radiologi","Laboratorium","Pelayanan darah","Rehabilitasi","Kamar akomodasi","Rawat intensif","Obat","Alat kesehatan","Bahan medis habis pakai","Sewa alat","Obat kronis","Obat kemoterapi"];
-fn amount(s:&str)->Option<f64>{s.trim().replace(',',".").parse::<f64>().ok().filter(|v|v.is_finite()&&*v>=0.0&&*v<=1e12)}
-#[component]
-fn Amount(label:&'static str, value:RwSignal<String>)->impl IntoView{
-    view!{<label>{label}<input type="number" min="0" max="1000000000000" step="any" prop:value=move||value.get() on:input=move|ev|value.set(event_target_value(&ev))/></label>}
+const LABELS: [&str; COMPONENTS] = [
+    "Prosedur non-bedah",
+    "Prosedur bedah",
+    "Konsultasi",
+    "Tenaga ahli",
+    "Keperawatan",
+    "Penunjang",
+    "Radiologi",
+    "Laboratorium",
+    "Pelayanan darah",
+    "Rehabilitasi",
+    "Kamar akomodasi",
+    "Rawat intensif",
+    "Obat",
+    "Alat kesehatan",
+    "Bahan medis habis pakai",
+    "Sewa alat",
+    "Obat kronis",
+    "Obat kemoterapi",
+];
+fn amount(s: &str) -> Option<f64> {
+    s.trim()
+        .replace(',', ".")
+        .parse::<f64>()
+        .ok()
+        .filter(|v| v.is_finite() && *v >= 0.0 && *v <= 1e12)
 }
 #[component]
-pub fn RealcostWorkspace()->impl IntoView{
-    let hospital=RwSignal::new("1000000".to_owned());
-    let package=RwSignal::new("900000".to_owned());
-    let total=RwSignal::new("900000".to_owned());
-    let extra=RwSignal::new("0".to_owned());
-    let billing_total=RwSignal::new("1000000".to_owned());
-    let has_billing=RwSignal::new(true);
-    let costs:[RwSignal<String>;COMPONENTS]=std::array::from_fn(|i|RwSignal::new(if i==0{"1000000".into()}else{"0".into()}));
-    let billing:[RwSignal<String>;COMPONENTS]=std::array::from_fn(|i|RwSignal::new(if i==0{"1000000".into()}else{"0".into()}));
-    let facts=move||{
-        let mut c=[0.0;COMPONENTS];let mut b=[None;COMPONENTS];
-        for i in 0..COMPONENTS{
-            c[i]=amount(&costs[i].get())?;
-            let raw=billing[i].get();
-            if !raw.trim().is_empty(){b[i]=Some(amount(&raw)?);}
+fn Amount(label: &'static str, value: RwSignal<String>) -> impl IntoView {
+    view! {<label>{label}<input type="number" min="0" max="1000000000000" step="any" prop:value=move||value.get() on:input=move|ev|value.set(event_target_value(&ev))/></label>}
+}
+#[component]
+pub fn RealcostWorkspace() -> impl IntoView {
+    let hospital = RwSignal::new("1000000".to_owned());
+    let package = RwSignal::new("900000".to_owned());
+    let total = RwSignal::new("900000".to_owned());
+    let extra = RwSignal::new("0".to_owned());
+    let billing_total = RwSignal::new("1000000".to_owned());
+    let has_billing = RwSignal::new(true);
+    let costs: [RwSignal<String>; COMPONENTS] =
+        std::array::from_fn(|i| RwSignal::new(if i == 0 { "1000000".into() } else { "0".into() }));
+    let billing: [RwSignal<String>; COMPONENTS] =
+        std::array::from_fn(|i| RwSignal::new(if i == 0 { "1000000".into() } else { "0".into() }));
+    let facts = move || {
+        let mut c = [0.0; COMPONENTS];
+        let mut b = [None; COMPONENTS];
+        for i in 0..COMPONENTS {
+            c[i] = amount(&costs[i].get())?;
+            let raw = billing[i].get();
+            if !raw.trim().is_empty() {
+                b[i] = Some(amount(&raw)?);
+            }
         }
-        let raw=billing_total.get();
-        Some(EpisodeFacts{tarif_rs:amount(&hospital.get())?,tariff_inacbg:amount(&package.get())?,total_tarif:amount(&total.get())?,tarif_poli_eks:amount(&extra.get())?,billing_group_total_tarif_rs:if raw.trim().is_empty(){None}else{Some(amount(&raw)?)},has_billing_group:has_billing.get(),costs:c,billing:b})
+        let raw = billing_total.get();
+        Some(EpisodeFacts {
+            tarif_rs: amount(&hospital.get())?,
+            tariff_inacbg: amount(&package.get())?,
+            total_tarif: amount(&total.get())?,
+            tarif_poli_eks: amount(&extra.get())?,
+            billing_group_total_tarif_rs: if raw.trim().is_empty() {
+                None
+            } else {
+                Some(amount(&raw)?)
+            },
+            has_billing_group: has_billing.get(),
+            costs: c,
+            billing: b,
+        })
     };
-    view!{
+    view! {
         <section id="realcost-workspace" class="panel portal workspace-form">
             <h2>"Realcost · Rekonsiliasi biaya"</h2>
             <p class="hint">"Simulasi angka sintetis satu episode; jangan masukkan identitas atau tagihan pasien. Tidak ada akses, impor, atau penyimpanan data produksi."</p>

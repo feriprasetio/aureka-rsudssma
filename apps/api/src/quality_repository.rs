@@ -103,10 +103,12 @@ fn date(v: &Value, key: &str) -> Result<Option<String>> {
     Ok(Some(s))
 }
 
-async fn lock_profile_year(tx: &mut Transaction<'_,Postgres>, year: i32) -> Result<()> {
-    let key=format!("aureka_quality.indicator_profile_set:{year}");
+async fn lock_profile_year(tx: &mut Transaction<'_, Postgres>, year: i32) -> Result<()> {
+    let key = format!("aureka_quality.indicator_profile_set:{year}");
     sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))")
-        .bind(key).execute(&mut **tx).await?;
+        .bind(key)
+        .execute(&mut **tx)
+        .await?;
     Ok(())
 }
 
@@ -192,9 +194,13 @@ impl QualityRepository {
 
     /// Source save_quality_logbook candidate. All record/response/attribution mutations
     /// and audit succeed or roll back together. Validated rows require explicit reopening.
-    pub async fn save_quality_logbook(&self, verified_actor: Uuid, input: SaveLogbook) -> Result<SavedRecord> {
-        let mut tx=self.pool.begin().await?;
-        let result=Self::save_logbook_in_transaction(&mut tx,verified_actor,input).await?;
+    pub async fn save_quality_logbook(
+        &self,
+        verified_actor: Uuid,
+        input: SaveLogbook,
+    ) -> Result<SavedRecord> {
+        let mut tx = self.pool.begin().await?;
+        let result = Self::save_logbook_in_transaction(&mut tx, verified_actor, input).await?;
         tx.commit().await?;
         Ok(result)
     }
@@ -239,25 +245,42 @@ impl QualityRepository {
             let active=sqlx::query_scalar::<_,String>("SELECT id::text FROM aureka_quality.indicator_profiles
                 WHERE id=$1::text::uuid AND room_id=$2 AND profile_year=$3 AND is_active AND status='published' FOR SHARE")
                 .bind(indicator.to_string()).bind(room).bind(year).fetch_optional(&mut **tx).await?;
-            if active.is_none() { return Err(RpcError::Invalid); }
-            if let Some(code)=optional(response,"response_code") {
-                if !matches!(code.as_str(),"1"|"2"|"3") { return Err(RpcError::Invalid); }
+            if active.is_none() {
+                return Err(RpcError::Invalid);
             }
-            if !response.is_object() { return Err(RpcError::Invalid); }
+            if let Some(code) = optional(response, "response_code") {
+                if !matches!(code.as_str(), "1" | "2" | "3") {
+                    return Err(RpcError::Invalid);
+                }
+            }
+            if !response.is_object() {
+                return Err(RpcError::Invalid);
+            }
         }
-        let mut fields=HashSet::new();
+        let mut fields = HashSet::new();
         for attr in &input.attributions {
-            let staff=id(attr,"staff_id")?;
-            let key=text(attr,"field_key").filter(|s| !s.trim().is_empty()).ok_or(RpcError::Invalid)?;
-            if !fields.insert(key) { return Err(RpcError::Invalid); }
-            let active=sqlx::query_scalar::<_,String>("SELECT d.id::text FROM aureka_quality.staff_directory d
+            let staff = id(attr, "staff_id")?;
+            let key = text(attr, "field_key")
+                .filter(|s| !s.trim().is_empty())
+                .ok_or(RpcError::Invalid)?;
+            if !fields.insert(key) {
+                return Err(RpcError::Invalid);
+            }
+            let active = sqlx::query_scalar::<_, String>(
+                "SELECT d.id::text FROM aureka_quality.staff_directory d
                 JOIN aureka_quality.staff_team_assignments a ON a.staff_id=d.id
                 WHERE d.id=$1::text::uuid AND a.room_id=$2 AND d.directory_status='available'
-                AND a.assignment_status='active' AND a.is_locked FOR SHARE OF d,a")
-                .bind(staff.to_string()).bind(room).fetch_optional(&mut **tx).await?;
-            if active.is_none() { return Err(RpcError::Invalid); }
+                AND a.assignment_status='active' AND a.is_locked FOR SHARE OF d,a",
+            )
+            .bind(staff.to_string())
+            .bind(room)
+            .fetch_optional(&mut **tx)
+            .await?;
+            if active.is_none() {
+                return Err(RpcError::Invalid);
+            }
         }
-        let record=if let Some(record)=input.record_id {
+        let record = if let Some(record) = input.record_id {
             sqlx::query("UPDATE aureka_quality.quality_records SET profile_year=$2,measurement_grain=$3,
                 record_date=$4::text::date,subject_key=$5,subject_json=$6::text::jsonb,core_data=$7::text::jsonb,
                 status=$8,review_required=$9,validation_note=NULL,validated_by=NULL,validated_at=NULL,updated_at=now()
@@ -273,13 +296,30 @@ impl QualityRepository {
                 .bind(&subject).bind(&core).bind(status).bind(review).bind(&actor).fetch_one(&mut **tx).await?;
             Uuid::parse_str(&value).map_err(|_| RpcError::Database)?
         };
-        patient_index::sync_patient_index(tx,record,room,grain,p.get("core_data").unwrap_or(&Value::Null),prior.is_none()).await?;
-        let record_text=record.to_string();
-        sqlx::query("DELETE FROM aureka_quality.quality_record_responses WHERE record_id=$1::text::uuid")
-            .bind(&record_text).execute(&mut **tx).await?;
+        patient_index::sync_patient_index(
+            tx,
+            record,
+            room,
+            grain,
+            p.get("core_data").unwrap_or(&Value::Null),
+            prior.is_none(),
+        )
+        .await?;
+        let record_text = record.to_string();
+        sqlx::query(
+            "DELETE FROM aureka_quality.quality_record_responses WHERE record_id=$1::text::uuid",
+        )
+        .bind(&record_text)
+        .execute(&mut **tx)
+        .await?;
         for response in &input.responses {
-            let review_status=text(response,"review_status").filter(|s| matches!(*s,"not_required"|"pending"|"classified")).unwrap_or("not_required");
-            let raw=response.get("raw_value").cloned().unwrap_or_else(|| serde_json::json!({}));
+            let review_status = text(response, "review_status")
+                .filter(|s| matches!(*s, "not_required" | "pending" | "classified"))
+                .unwrap_or("not_required");
+            let raw = response
+                .get("raw_value")
+                .cloned()
+                .unwrap_or_else(|| serde_json::json!({}));
             sqlx::query("INSERT INTO aureka_quality.quality_record_responses
                 (record_id,indicator_id,response_label,response_code,raw_value,other_text,review_status)
                 VALUES($1::text::uuid,$2::text::uuid,$3,$4::text::smallint,$5::text::jsonb,$6,$7)")
@@ -290,15 +330,35 @@ impl QualityRepository {
         sqlx::query("DELETE FROM aureka_quality.quality_record_staff_attributions WHERE record_id=$1::text::uuid")
             .bind(&record_text).execute(&mut **tx).await?;
         for attr in &input.attributions {
-            let attribution_type=text(attr,"attribution_type").filter(|s| matches!(*s,"responsible_provider"|"related_provider")).unwrap_or("related_provider");
-            sqlx::query("INSERT INTO aureka_quality.quality_record_staff_attributions
+            let attribution_type = text(attr, "attribution_type")
+                .filter(|s| matches!(*s, "responsible_provider" | "related_provider"))
+                .unwrap_or("related_provider");
+            sqlx::query(
+                "INSERT INTO aureka_quality.quality_record_staff_attributions
                 (record_id,staff_id,field_key,attribution_type,created_by,updated_by)
-                VALUES($1::text::uuid,$2::text::uuid,$3,$4,$5::text::uuid,$5::text::uuid)")
-                .bind(&record_text).bind(id(attr,"staff_id")?.to_string()).bind(text(attr,"field_key")).bind(attribution_type).bind(&actor)
-                .execute(&mut **tx).await?;
+                VALUES($1::text::uuid,$2::text::uuid,$3,$4,$5::text::uuid,$5::text::uuid)",
+            )
+            .bind(&record_text)
+            .bind(id(attr, "staff_id")?.to_string())
+            .bind(text(attr, "field_key"))
+            .bind(attribution_type)
+            .bind(&actor)
+            .execute(&mut **tx)
+            .await?;
         }
-        audit(tx,verified_actor,record,if prior.is_some() {"LOGBOOK_UPDATED"} else {"LOGBOOK_CREATED"},
-            serde_json::json!({"status":prior}),serde_json::json!({"status":status,"room_id":room})).await?;
+        audit(
+            tx,
+            verified_actor,
+            record,
+            if prior.is_some() {
+                "LOGBOOK_UPDATED"
+            } else {
+                "LOGBOOK_CREATED"
+            },
+            serde_json::json!({"status":prior}),
+            serde_json::json!({"status":status,"room_id":room}),
+        )
+        .await?;
         Ok(SavedRecord { record_id: record })
     }
 
@@ -382,45 +442,91 @@ impl QualityRepository {
 impl QualityRepository {
     /// Source publish_indicator_profile_version. Numeric target is passed as text
     /// directly to PostgreSQL numeric rather than converting it to an f64.
-    pub async fn publish_indicator_profile_version(&self, verified_actor: Uuid, prior: Uuid, p: Value) -> Result<Uuid> {
-        if prior.is_nil() || !p.is_object() { return Err(RpcError::Invalid); }
-        let code=text(&p,"code").filter(|s| !s.is_empty()).ok_or(RpcError::Invalid)?;
-        let title=text(&p,"title").filter(|s| !s.is_empty()).ok_or(RpcError::Invalid)?;
-        let room=integer(&p,"room_id").filter(|n| *n>0).ok_or(RpcError::Invalid)?;
-        let year_text=field(&p,"profile_year").ok_or(RpcError::Invalid)?;
-        if year_text.len()!=4 || !year_text.bytes().all(|b| b.is_ascii_digit()) { return Err(RpcError::Invalid); }
-        let year=year_text.parse::<i32>().map_err(|_| RpcError::Invalid)?;
-        let version=i32::try_from(integer(&p,"version").ok_or(RpcError::Invalid)?).map_err(|_| RpcError::Invalid)?;
-        if text(&p,"status")!=Some("published") || p.get("is_active").and_then(Value::as_bool)!=Some(true)
-            || !p.get("schema_json").is_some_and(Value::is_object) || !p.get("options_json").is_some_and(Value::is_array) {
+    pub async fn publish_indicator_profile_version(
+        &self,
+        verified_actor: Uuid,
+        prior: Uuid,
+        p: Value,
+    ) -> Result<Uuid> {
+        if prior.is_nil() || !p.is_object() {
             return Err(RpcError::Invalid);
         }
-        let grain=text(&p,"measurement_grain").filter(|s| !s.is_empty()).unwrap_or("activity");
-        if !allowed_grain(grain) { return Err(RpcError::Invalid); }
+        let code = text(&p, "code")
+            .filter(|s| !s.is_empty())
+            .ok_or(RpcError::Invalid)?;
+        let title = text(&p, "title")
+            .filter(|s| !s.is_empty())
+            .ok_or(RpcError::Invalid)?;
+        let room = integer(&p, "room_id")
+            .filter(|n| *n > 0)
+            .ok_or(RpcError::Invalid)?;
+        let year_text = field(&p, "profile_year").ok_or(RpcError::Invalid)?;
+        if year_text.len() != 4 || !year_text.bytes().all(|b| b.is_ascii_digit()) {
+            return Err(RpcError::Invalid);
+        }
+        let year = year_text.parse::<i32>().map_err(|_| RpcError::Invalid)?;
+        let version = i32::try_from(integer(&p, "version").ok_or(RpcError::Invalid)?)
+            .map_err(|_| RpcError::Invalid)?;
+        if text(&p, "status") != Some("published")
+            || p.get("is_active").and_then(Value::as_bool) != Some(true)
+            || !p.get("schema_json").is_some_and(Value::is_object)
+            || !p.get("options_json").is_some_and(Value::is_array)
+        {
+            return Err(RpcError::Invalid);
+        }
+        let grain = text(&p, "measurement_grain")
+            .filter(|s| !s.is_empty())
+            .unwrap_or("activity");
+        if !allowed_grain(grain) {
+            return Err(RpcError::Invalid);
+        }
         // Require numeric input as a string to prevent serde_json rounding prior to the DB cast.
-        let target=match p.get("target_value") {
+        let target = match p.get("target_value") {
             None | Some(Value::Null) => None,
-            Some(Value::String(s)) if s.is_empty()=>None,
-            Some(Value::String(s)) if s.len()<=128 && s.bytes().any(|b| b.is_ascii_digit())
-                && s.bytes().all(|b| b.is_ascii_digit() || matches!(b,b'.'|b'+'|b'-'|b'e'|b'E')) => Some(s.as_str()),
-            _=>return Err(RpcError::Invalid),
+            Some(Value::String(s)) if s.is_empty() => None,
+            Some(Value::String(s))
+                if s.len() <= 128
+                    && s.bytes().any(|b| b.is_ascii_digit())
+                    && s.bytes().all(|b| {
+                        b.is_ascii_digit() || matches!(b, b'.' | b'+' | b'-' | b'e' | b'E')
+                    }) =>
+            {
+                Some(s.as_str())
+            }
+            _ => return Err(RpcError::Invalid),
         };
-        let mut tx=self.pool.begin().await?;
-        let (role,_)=actor_role(&mut tx,verified_actor).await?;
-        if role!="ADMIN" { return Err(RpcError::Forbidden); }
-        lock_profile_year(&mut tx,year).await?;
-        let (old_version,old_year,old_room,old_code)=sqlx::query_as::<_,(i32,i32,i64,String)>(
-            "SELECT version,profile_year,room_id,code FROM aureka_quality.indicator_profiles
-             WHERE id=$1::text::uuid AND status IN ('published','draft') FOR UPDATE")
-            .bind(prior.to_string()).fetch_optional(&mut *tx).await?.ok_or(RpcError::Conflict)?;
+        let mut tx = self.pool.begin().await?;
+        let (role, _) = actor_role(&mut tx, verified_actor).await?;
+        if role != "ADMIN" {
+            return Err(RpcError::Forbidden);
+        }
+        lock_profile_year(&mut tx, year).await?;
+        let (old_version, old_year, old_room, old_code) =
+            sqlx::query_as::<_, (i32, i32, i64, String)>(
+                "SELECT version,profile_year,room_id,code FROM aureka_quality.indicator_profiles
+             WHERE id=$1::text::uuid AND status IN ('published','draft') FOR UPDATE",
+            )
+            .bind(prior.to_string())
+            .fetch_optional(&mut *tx)
+            .await?
+            .ok_or(RpcError::Conflict)?;
         // Retiring a profile must not move its identity to a different room/year/code.
-        if old_version.checked_add(1)!=Some(version) || old_year!=year || old_room!=room || old_code!=code {
+        if old_version.checked_add(1) != Some(version)
+            || old_year != year
+            || old_room != room
+            || old_code != code
+        {
             return Err(RpcError::Conflict);
         }
-        let actor=verified_actor.to_string();
-        sqlx::query("UPDATE aureka_quality.indicator_profiles SET status='retired',is_active=false,
-            updated_by=$2::text::uuid,updated_at=now() WHERE id=$1::text::uuid")
-            .bind(prior.to_string()).bind(&actor).execute(&mut *tx).await?;
+        let actor = verified_actor.to_string();
+        sqlx::query(
+            "UPDATE aureka_quality.indicator_profiles SET status='retired',is_active=false,
+            updated_by=$2::text::uuid,updated_at=now() WHERE id=$1::text::uuid",
+        )
+        .bind(prior.to_string())
+        .bind(&actor)
+        .execute(&mut *tx)
+        .await?;
         let new_id=sqlx::query_scalar::<_,String>("INSERT INTO aureka_quality.indicator_profiles
             (profile_year,code,room_id,unit_name,title,indicator_type,category,unit_of_measure,target_text,
              target_operator,target_value,numerator_definition,denominator_definition,measurement_grain,
