@@ -1865,5 +1865,29 @@
     ],
     "scope": "Synthetic code and test integration preserving default fixture-only frontend, native ephemeral PostgreSQL harness, both browser regression sets and corrected dashboard formatting. No production runtime or release promotion.",
     "release_allowed": false
+  },
+  "authorized_quality_lock_reconciliation": {
+    "status": "lock_checksum_reconciled_ci_pending",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "reviewed_target_sha": "bd79f5965b553ce8fde03b63644119f30f183624",
+    "authorized_quality_pr": 41,
+    "fix_commit_sha": "2462c8550f2c4bf538a692278ebe5d6bc8648197",
+    "lock_blob": "b41df8f27ba9e0de846c6174b02be8484b6401de",
+    "sha256": "85fb23bd5523865b6c8a701534a1424de88d200d4c46e9fd31e8c1d236113991",
+    "prior_ci": {
+      "commit_sha": "5713c3533d800130df70aa4a3b670a65b085b5ed",
+      "loopback_run_id": 48514838509,
+      "loopback_result": "success",
+      "token_run_id": 48514838459,
+      "token_result": "failure_stale_lock_checksum",
+      "token_tests": "4 passed; one ignored integration test"
+    },
+    "changed_files": [
+      ".github/workflows/worker-token-verification.yml",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "next": "Verify integrated CI on exact head; no production endpoints, data migration or release authorization.",
+    "release_allowed": false
   }
 }
