@@ -224,3 +224,37 @@ impl QualityRepository {
     }
     pub async fn patient_linked_history(&self,actor:Uuid,mrn:&str)->Result<Value>{self.patient_cross_module_history(actor,mrn,None).await}
 }
+
+impl QualityRepository {
+    pub async fn patient_detail_bundle(&self,actor:Uuid,patient:Uuid,purpose:&str)->Result<Value>{
+        let purpose=purpose.trim();
+        if !(8..=500).contains(&purpose.chars().count()){return Err(RpcError::Invalid);}
+        let mut tx=self.pool.begin().await?;let c=me(&mut tx,actor).await?;
+        clinical_access(&mut tx,&c).await?;
+        let (rooms,mut permissions)=context(&mut tx,actor,&c,None).await?;
+        for p in ["realcost.read.detail","realcost.read.aggregate"]{if granted(&mut tx,&c,p).await?{permissions.push(p.to_owned());}}
+        let raw=sqlx::query_scalar::<_,String>("SELECT aureka_private.native_patient_detail_bundle($1::text::uuid,$2,$3::bigint[],$4::text[],$5::text::uuid,$6)::text")
+            .bind(actor.to_string()).bind(&c.role).bind(rooms).bind(permissions).bind(patient.to_string()).bind(purpose).fetch_one(&mut *tx).await?;
+        let result=serde_json::from_str(&raw).map_err(|_|RpcError::Database)?;tx.commit().await?;Ok(result)
+    }
+    /// Internal clinical analytics, not a provider-facing prompt builder.
+    pub async fn nara_clinical_summary(&self,actor:Uuid,year:i32,room:Option<i64>,limit:i32)->Result<Value>{
+        self.audited_nara_read(actor,year,room,limit,false).await
+    }
+    pub async fn nara_icd10_review_queue(&self,actor:Uuid,year:i32,room:Option<i64>,limit:i32)->Result<Value>{
+        self.audited_nara_read(actor,year,room,limit,true).await
+    }
+    async fn audited_nara_read(&self,actor:Uuid,year:i32,room:Option<i64>,limit:i32,queue:bool)->Result<Value>{
+        if !(2000..=2100).contains(&year)||!(1..=if queue{200}else{10}).contains(&limit){return Err(RpcError::Invalid);}
+        let mut tx=self.pool.begin().await?;let c=me(&mut tx,actor).await?;
+        require(&mut tx,&c,"quality.read.aggregate").await?;
+        // Free-text source diagnoses remain sensitive even after small-cell filtering.
+        clinical_access(&mut tx,&c).await?;
+        if queue&&!matches!(c.role.as_str(),"ADMIN"|"PMKP"){return Err(RpcError::Forbidden);}
+        let (rooms,permissions)=context(&mut tx,actor,&c,room).await?;
+        let query=if queue{"SELECT coalesce(jsonb_agg(to_jsonb(r)),'[]'::jsonb)::text FROM aureka_private.native_nara_icd10_review_queue($1::text::uuid,$2,$3::bigint[],$4::text[],$5,$6,$7) r"}
+            else{"SELECT aureka_private.native_nara_clinical_summary($1::text::uuid,$2,$3::bigint[],$4::text[],$5,$6,$7)::text"};
+        let raw=sqlx::query_scalar::<_,String>(query).bind(actor.to_string()).bind(&c.role).bind(rooms).bind(permissions).bind(year).bind(room).bind(limit).fetch_one(&mut *tx).await?;
+        let result=serde_json::from_str(&raw).map_err(|_|RpcError::Database)?;tx.commit().await?;Ok(result)
+    }
+}
