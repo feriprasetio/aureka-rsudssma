@@ -29,6 +29,21 @@ class Candidate(unittest.TestCase):
     def test_expected_origin(self):
         p.validate(p.files(self.pages), p.files(self.worker), "https://api.aureka.invalid")
 
+    def test_same_origin_requires_exact_service_proxy_routes(self):
+        origin = "https://aureka-rsudssma.pages.dev"
+        (self.pages / "_headers").write_text("  Content-Security-Policy: connect-src 'self' " + origin + ";")
+        with self.assertRaisesRegex(ValueError, "proxy missing"):
+            p.validate(p.files(self.pages), p.files(self.worker), origin)
+        (self.pages / "_worker.js").write_text("export default {};")
+        (self.pages / "_routes.json").write_text('{"version":1,"include":["/api","/api/*","/healthz","/readyz"],"exclude":[]}')
+        p.validate(p.files(self.pages), p.files(self.worker), origin)
+        (self.pages / "_routes.json").write_text('{"version":1,"include":["/*"],"exclude":[]}')
+        with self.assertRaisesRegex(ValueError, "proxy routes"):
+            p.validate(p.files(self.pages), p.files(self.worker), origin)
+        (self.pages / "_headers").write_text("  Content-Security-Policy: connect-src 'self' https://api.aureka.invalid;")
+        with self.assertRaisesRegex(ValueError, "Unexpected Pages service proxy"):
+            p.validate(p.files(self.pages), p.files(self.worker), "https://api.aureka.invalid")
+
     def test_bad_origins(self):
         for origin in ("https://other.invalid", "https://host.invalid/path", "http://api.aureka.invalid",
                        "https://user@api.aureka.invalid", "https://api.aureka.invalid:123"):
