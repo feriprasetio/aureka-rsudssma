@@ -218,12 +218,20 @@ async fn locked_session(tx: &tokio_postgres::Transaction<'_>, token: &str) -> Re
     if !valid_token(token) {
         return Err(AuthError::Denied);
     }
-    let row=tx.query_opt("SELECT u.id::text,r.code,p.primary_room_id,p.must_change_password FROM aureka_auth.access_sessions s
+    let row=tx.query_opt("SELECT u.id::text,r.code,p.primary_room_id,p.must_change_password,s.id::text FROM aureka_auth.access_sessions s
         JOIN aureka_auth.auth_users u ON u.id=s.user_id JOIN aureka_system.user_profiles p ON p.user_id=u.id
         JOIN aureka_system.app_roles r ON r.id=p.role_id WHERE s.token_digest=sha256(convert_to($1,'UTF8')) AND s.revoked_at IS NULL
         AND s.created_at<=now() AND s.expires_at>now() AND u.disabled_at IS NULL AND p.is_active AND p.deactivated_at IS NULL AND r.is_active
         FOR UPDATE OF u,p FOR SHARE OF s,r",&[&token]).await.map_err(|_|AuthError::Unavailable)?.ok_or(AuthError::Denied)?;
-    decode(&row)
+    let decoded = decode(&row)?;
+    let sid: String = row.try_get(4).map_err(|_| AuthError::Unavailable)?;
+    tx.query_one(
+        "SELECT set_config('app.current_user_id',$1,true),set_config('app.current_session_id',$2,true)",
+        &[&decoded.user_id, &sid],
+    )
+    .await
+    .map_err(|_| AuthError::Unavailable)?;
+    Ok(decoded)
 }
 pub async fn reset_password(client: &mut Client, token: &str, p: ResetPassword) -> Result<String> {
     if !uuid_ok(&p.user_id) || !strong(&p.new_password) {

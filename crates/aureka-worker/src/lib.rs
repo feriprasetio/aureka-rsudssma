@@ -2,7 +2,9 @@
 
 pub mod access_token;
 #[cfg(target_arch = "wasm32")]
-pub mod nara_provider;
+mod document_ingest_routes;
+#[cfg(target_arch = "wasm32")]
+mod nara_provider;
 #[cfg(target_arch = "wasm32")]
 mod nara_routes;
 #[cfg(target_arch = "wasm32")]
@@ -123,6 +125,9 @@ mod edge {
                 .is_some_and(|url| url.host_str() == Some("127.0.0.1"))
         {
             return reply(r#"{"status":"unavailable"}"#, 503);
+        }
+        if crate::document_ingest_routes::handles(&req.path()) {
+            return crate::document_ingest_routes::dispatch(req, &env).await;
         }
         if crate::quality_calculator_routes::handles(&req.path()) {
             return crate::quality_calculator_routes::dispatch(req, &env).await;

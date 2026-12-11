@@ -23,6 +23,9 @@ AUREKA_NARA_ENABLED = "0"
 AUREKA_CALCULATORS_ENABLED = "0"
 # Provision dedicated CALCULATOR_HYPERDRIVE and PUBLIC_FEED_HYPERDRIVE (query caching disabled).
 NARA_ALLOW_EXTERNAL_AI = "0"
+NARA_ALLOW_APPROVED_AGGREGATES = "0"
+AUREKA_DOCUMENT_INGEST_ENABLED = "0"
+# DOCUMENT_HYPERDRIVE: dedicated aureka_document_ingest_runtime, no query cache.
 AI_PROVIDER_ORDER = "groq,nvidia,gemini,deepseek,llm7"
 AI_ENABLE_DEEPSEEK = "0"
 AI_ENABLE_LLM7 = "0"
