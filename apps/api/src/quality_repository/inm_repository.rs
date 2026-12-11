@@ -188,3 +188,36 @@ impl InmSourceRepository {
             "risk":public_feed::public_aggregate(&raw["risk"],Domain::Risk)}))
     }
 }
+
+impl InmSourceRepository{
+    /// Trusted internal source -> hydrated observations -> public-safe INM.
+    /// No input dataset is accepted from the client. Source fingerprint and
+    /// complete count are checked by load_inm_snapshot.
+    pub async fn calculate_inm(&self,year:i32,month:i32)->Result<(String,Value,Value)>{
+        if !(1..=12).contains(&month){return Err(RpcError::Invalid);}
+        let (scope,flat)=self.load_inm_snapshot(year).await?;
+        let profiles=scope["profile_rows"].as_array().ok_or(RpcError::Database)?;
+        let rows=aureka_engine::quality_results::hydrate_inm(profiles,&flat).map_err(|_|RpcError::Conflict)?;
+        let results=aureka_engine::quality_results::calculate_results(profiles,&rows,year,false).map_err(|_|RpcError::Conflict)?;
+        let results:Vec<aureka_engine::publication::IndicatorResult>=serde_json::from_value(serde_json::json!(results)).map_err(|_|RpcError::Database)?;
+        let payload=aureka_engine::publication::build_public_inm(&results,year,month).map_err(|_|RpcError::Conflict)?;
+        let live=aureka_engine::public_feed::public_inm(&results,year,month).map_err(|_|RpcError::Conflict)?;
+        let digest=text(&scope,"fingerprint").filter(|s|valid_digest(s)).ok_or(RpcError::Database)?.to_owned();
+        Ok((digest,serde_json::to_value(payload).map_err(|_|RpcError::Database)?,live))
+    }
+}
+impl QualityRepository{
+    /// Trusted endpoint adapter calls with actor from current session and a
+    /// separately configured read-only source pool. Recheck actor/source at
+    /// attestation registration. Never allow caller-supplied payload/digest.
+    pub async fn calculate_inm_attested(&self,actor:Uuid,source:&InmSourceRepository,year:i32,month:i32)->Result<Value>{
+        if !(2000..=2099).contains(&year)||!(1..=12).contains(&month){return Err(RpcError::Invalid);}
+        let before=self.inm_server_scope(actor,year).await?;
+        if before["profiles"].as_u64()!=Some(13){return Err(RpcError::Conflict);}
+        let (digest,payload,_)=source.calculate_inm(year,month).await?;
+        if before["fingerprint"].as_str()!=Some(&digest){return Err(RpcError::Conflict);}
+        let period=format!("{year}-{month:02}");
+        if !self.register_inm_server_attestation(actor,&period,payload.clone(),&digest).await?{return Err(RpcError::Conflict);}
+        Ok(serde_json::json!({"period":period,"payload":payload,"engine":"shared_quality_results_v1_candidate"}))
+    }
+}
