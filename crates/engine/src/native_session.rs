@@ -84,12 +84,24 @@ mod tests {
             },
             "expires_in": 900
         });
-        assert!(serde_json::from_value::<Login>(raw.clone()).unwrap().valid());
+        assert!(
+            serde_json::from_value::<Login>(raw.clone())
+                .unwrap()
+                .valid()
+        );
         raw["access_token"] = json!("legacy.jwt.token");
-        assert!(!serde_json::from_value::<Login>(raw.clone()).unwrap().valid());
+        assert!(
+            !serde_json::from_value::<Login>(raw.clone())
+                .unwrap()
+                .valid()
+        );
         raw["access_token"] = json!("a".repeat(64));
         raw["session"]["role_code"] = json!("SUPERUSER");
-        assert!(!serde_json::from_value::<Login>(raw.clone()).unwrap().valid());
+        assert!(
+            !serde_json::from_value::<Login>(raw.clone())
+                .unwrap()
+                .valid()
+        );
         raw["session"]["role_code"] = json!("PIC");
         raw["session"]["primary_room_id"] = json!(0);
         assert!(!serde_json::from_value::<Login>(raw).unwrap().valid());

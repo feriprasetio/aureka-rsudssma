@@ -1,7 +1,7 @@
 //! Native Cloudflare Worker username authentication over a dedicated Neon
 //! Hyperdrive binding. No Supabase HTTP or JWT dependency. Not enabled by default.
-pub use aureka_engine::native_session::{Login, Session, valid_token};
 use aureka_engine::native_session::SESSION_SECONDS;
+pub use aureka_engine::native_session::{Login, Session, valid_token};
 use serde::Deserialize;
 use tokio_postgres::Client;
 
