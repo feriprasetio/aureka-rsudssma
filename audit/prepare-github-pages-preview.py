@@ -27,6 +27,11 @@ if not re.search(r'<meta\s+name="robots"\s+content="noindex, nofollow"', source)
 if "/aureka-rsudssma/" not in source:
     raise SystemExit("Missing GitHub Pages project base path")
 index.write_text(source, encoding="utf-8")
+# Remove Trunk's internal build lock, not a runtime asset. Never publish it.
+lock = dist / ".trunk-lock"
+if lock.is_symlink() or (lock.exists() and not lock.is_file()):
+    raise SystemExit("Unexpected Trunk lock type")
+lock.unlink(missing_ok=True)
 # Publish only explicit frontend static assets. Refuse unexpected output.
 allowed = {".html", ".js", ".css", ".wasm", ".glb", ".svg", ".png", ".webp", ".ico", ".woff", ".woff2"}
 for file in dist.rglob("*"):
