@@ -146,9 +146,31 @@ async fn inm_snapshot(
     let mut flat = Vec::with_capacity(count as usize);
     let mut bytes = 0usize;
     let mut seen = HashSet::with_capacity(count as usize);
+    let mut cursor_time: Option<String> = None;
+    let mut cursor_id: Option<String> = None;
     for offset in (0..count).step_by(400) {
-        let (page, page_bytes) =
-            value_with_size(tx, sql::INM_PAGE, &[&year, &(offset as i64), &400i64]).await?;
+        let (page, page_bytes) = value_with_size(
+            tx,
+            sql::INM_PAGE,
+            &[&year, &cursor_time, &cursor_id, &400i64],
+        )
+        .await?;
+        let last = page
+            .as_array()
+            .and_then(|rows| rows.last())
+            .ok_or(AuthError::Unavailable)?;
+        cursor_time = Some(
+            last["created_at"]
+                .as_str()
+                .ok_or(AuthError::Unavailable)?
+                .to_owned(),
+        );
+        cursor_id = Some(
+            last["id"]
+                .as_str()
+                .ok_or(AuthError::Unavailable)?
+                .to_owned(),
+        );
         bytes = bytes
             .checked_add(page_bytes)
             .filter(|n| *n <= DATA_BYTES)
@@ -216,12 +238,13 @@ async fn spm(client: &mut Client, token: &str, year: i32) -> R<Value> {
     let mut rows = Vec::with_capacity(count as usize);
     let mut reviews = Vec::new();
     let mut bytes = 0usize;
+    let mut cursor_id: Option<String> = None;
     for offset in (0..count).step_by(400) {
         let limit = (count - offset).min(400);
         let (mut page, page_bytes) = value_with_size(
             &tx,
             sql::SPM_PAGE,
-            &[&year, &(offset as i64), &(limit as i64)],
+            &[&year, &cursor_id, &(limit as i64)],
         )
         .await?;
         bytes = bytes
@@ -234,6 +257,13 @@ async fn spm(client: &mut Client, token: &str, year: i32) -> R<Value> {
         if page_rows.len() != limit as usize {
             return Err(AuthError::Unavailable);
         }
+        cursor_id = Some(
+            page_rows
+                .last()
+                .and_then(|row| row["id"].as_str())
+                .ok_or(AuthError::Unavailable)?
+                .to_owned(),
+        );
         let Value::Array(page_reviews) = page["reviews"].take() else {
             return Err(AuthError::Unavailable);
         };

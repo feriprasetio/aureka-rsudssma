@@ -30,29 +30,36 @@ fn percentage(good: usize, total: usize) -> Option<f64> {
     (total > 0).then(|| good as f64 / total as f64 * 100.0)
 }
 pub fn manual(items: &[ManualItem], quarter: i32) -> Domain {
-    let applicable: Vec<_> = items
-        .iter()
-        .filter(|i| !(i.id == "meetings_annual" && quarter < 4))
-        .collect();
-    let assessed: Vec<_> = applicable
-        .iter()
-        .filter(|i| i.status != "pending")
-        .collect();
-    let scored: Vec<_> = assessed
-        .iter()
-        .filter(|i| matches!(i.status.as_str(), "good" | "needs_review"))
-        .collect();
-    let score = percentage(
-        scored.iter().filter(|i| i.status == "good").count(),
-        scored.len(),
-    );
-    let complete = !applicable.is_empty()
-        && assessed.len() == applicable.len()
-        && !assessed.iter().any(|i| i.status == "insufficient_data");
+    let mut applicable = 0;
+    let mut assessed = 0;
+    let mut scored = 0;
+    let mut good = 0;
+    let mut insufficient = false;
+    for item in items {
+        if item.id == "meetings_annual" && quarter < 4 {
+            continue;
+        }
+        applicable += 1;
+        if item.status == "pending" {
+            continue;
+        }
+        assessed += 1;
+        match item.status.as_str() {
+            "good" => {
+                good += 1;
+                scored += 1;
+            }
+            "needs_review" => scored += 1,
+            "insufficient_data" => insufficient = true,
+            _ => {}
+        }
+    }
+    let score = percentage(good, scored);
+    let complete = applicable > 0 && assessed == applicable && !insufficient;
     Domain {
         score,
-        assessed: assessed.len(),
-        applicable: applicable.len(),
+        assessed,
+        applicable,
         complete,
         label: if score.is_none() {
             "Belum dinilai"
@@ -61,37 +68,38 @@ pub fn manual(items: &[ManualItem], quarter: i32) -> Domain {
         } else {
             "Penilaian parsial"
         },
-        reason: if applicable.is_empty() {
+        reason: if applicable == 0 {
             "Tidak ada indikator yang berlaku untuk periode ini.".into()
         } else if complete {
             "Semua butir yang berlaku telah dinilai.".into()
         } else {
             format!(
                 "{} dari {} butir yang berlaku telah dinilai.",
-                assessed.len(),
-                applicable.len()
+                assessed, applicable
             )
         },
     }
 }
 pub fn clinical(items: &[ClinicalItem]) -> Domain {
-    let applicable: Vec<_> = items
-        .iter()
-        .filter(|i| !matches!(i.status.as_str(), "not_applicable" | "manual_review"))
-        .collect();
-    let scored: Vec<_> = applicable
-        .iter()
-        .filter(|i| i.target_met.is_some())
-        .collect();
-    let score = percentage(
-        scored.iter().filter(|i| i.target_met == Some(true)).count(),
-        scored.len(),
-    );
-    let complete = !applicable.is_empty() && scored.len() == applicable.len();
+    let mut applicable = 0;
+    let mut scored = 0;
+    let mut good = 0;
+    for item in items {
+        if matches!(item.status.as_str(), "not_applicable" | "manual_review") {
+            continue;
+        }
+        applicable += 1;
+        if let Some(met) = item.target_met {
+            scored += 1;
+            good += usize::from(met);
+        }
+    }
+    let score = percentage(good, scored);
+    let complete = applicable > 0 && scored == applicable;
     Domain {
         score,
-        assessed: scored.len(),
-        applicable: applicable.len(),
+        assessed: scored,
+        applicable,
         complete,
         label: if score.is_none() {
             "Belum dapat dihitung"
@@ -100,15 +108,14 @@ pub fn clinical(items: &[ClinicalItem]) -> Domain {
         } else {
             "Data parsial"
         },
-        reason: if applicable.is_empty() {
+        reason: if applicable == 0 {
             "Belum ada indikator klinis individual yang aktif dan dapat dihitung.".into()
         } else if complete {
             "Seluruh indikator klinis yang terpetakan memiliki data memadai.".into()
         } else {
             format!(
                 "{} dari {} indikator klinis memiliki data yang memadai.",
-                scored.len(),
-                applicable.len()
+                scored, applicable
             )
         },
     }

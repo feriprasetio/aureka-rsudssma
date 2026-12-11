@@ -56,50 +56,61 @@ pub fn review(rows: &[Action], today: &str) -> Review {
         "terverifikasi",
         "dibatalkan",
     ];
+    let mut counts = [0usize; 5];
+    let mut other = 0;
+    let mut overdue = 0;
+    let mut without_due = 0;
+    let mut unlinked = 0;
+    let mut incomplete_cycle = 0;
+    for row in rows {
+        match row.status.as_str() {
+            "terbuka" => counts[0] += 1,
+            "berjalan" => counts[1] += 1,
+            "selesai" => counts[2] += 1,
+            "terverifikasi" => counts[3] += 1,
+            "dibatalkan" => counts[4] += 1,
+            _ => other += 1,
+        }
+        if !terminal(&row.status) {
+            if row
+                .due_date
+                .as_deref()
+                .is_some_and(|d| date_shape(d) && d < today)
+            {
+                overdue += 1;
+            }
+            if row.due_date.as_ref().is_none_or(|s| s.is_empty()) {
+                without_due += 1;
+            }
+        }
+        if row.recommendation_id.as_ref().is_none_or(|s| s.is_empty()) {
+            unlinked += 1;
+        }
+        if !matches!(row.improvement_method.as_str(), "PDSA" | "PDCA")
+            || [
+                &row.cycle_plan,
+                &row.cycle_do,
+                &row.cycle_study_check,
+                &row.cycle_act,
+            ]
+            .iter()
+            .any(|s| s.trim().is_empty())
+        {
+            incomplete_cycle += 1;
+        }
+    }
     Review {
         total: rows.len(),
         status: states
-            .iter()
-            .map(|s| StateCount {
-                status: s,
-                count: rows.iter().filter(|r| r.status == *s).count(),
-            })
+            .into_iter()
+            .zip(counts)
+            .map(|(status, count)| StateCount { status, count })
             .collect(),
-        other: rows
-            .iter()
-            .filter(|r| !states.contains(&r.status.as_str()))
-            .count(),
-        overdue: rows
-            .iter()
-            .filter(|r| {
-                !terminal(&r.status)
-                    && r.due_date
-                        .as_deref()
-                        .is_some_and(|d| date_shape(d) && d < today)
-            })
-            .count(),
-        without_due: rows
-            .iter()
-            .filter(|r| !terminal(&r.status) && r.due_date.as_ref().is_none_or(|s| s.is_empty()))
-            .count(),
-        unlinked: rows
-            .iter()
-            .filter(|r| r.recommendation_id.as_ref().is_none_or(|s| s.is_empty()))
-            .count(),
-        incomplete_cycle: rows
-            .iter()
-            .filter(|r| {
-                !matches!(r.improvement_method.as_str(), "PDSA" | "PDCA")
-                    || [
-                        &r.cycle_plan,
-                        &r.cycle_do,
-                        &r.cycle_study_check,
-                        &r.cycle_act,
-                    ]
-                    .iter()
-                    .any(|s| s.trim().is_empty())
-            })
-            .count(),
+        other,
+        overdue,
+        without_due,
+        unlinked,
+        incomplete_cycle,
     }
 }
 
