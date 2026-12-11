@@ -19,4 +19,13 @@ id = "00000000000000000000000000000000"
 
 [vars]
 AUREKA_NATIVE_AUTH_ENABLED = "0"
+AUREKA_NARA_ENABLED = "0"
+NARA_ALLOW_EXTERNAL_AI = "0"
+AI_PROVIDER_ORDER = "groq,nvidia,gemini,deepseek,llm7"
+AI_ENABLE_DEEPSEEK = "0"
+AI_ENABLE_LLM7 = "0"
+# Secrets are provided manually on the backend Worker, never the Pages app.
+# Optional: GEMINI_API_KEY, GROQ_API_KEY, NVIDIA_API_KEY, DEEPSEEK_API_KEY, LLM7_API_KEY.
+# Optional public model names: GEMINI_MODEL, GROQ_MODEL, NVIDIA_MODEL, DEEPSEEK_MODEL, LLM7_MODEL.
+# Provision NARA_HYPERDRIVE for aureka_nara_runtime separately; disable query caching.
 # Non-deployable placeholder. Provision approved production Hyperdrive separately after the release gates pass.
