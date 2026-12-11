@@ -4,7 +4,7 @@ import { defineConfig } from "@neon/config/v1";
 // Auth provisioning is blocked; do not cut over auth or enable jobs prematurely.
 export default defineConfig({
   auth: true,
-  aiGateway: true,
+  // No AI Gateway declaration: inference does not depend on prepaid credits.
   functions: {
     pmkpreport: {
       name: "AUREKA PMKP Reporting",
@@ -17,7 +17,6 @@ export default defineConfig({
       env: {
         NARA_DATABASE_URL: { value: process.env.NARA_DATABASE_URL, required: true },
         NARA_ORIGIN_SECRET: { value: process.env.NARA_ORIGIN_SECRET, required: true },
-        NARA_MODEL: { value: process.env.NARA_MODEL, required: true },
         NARA_ENABLED: process.env.NARA_ENABLED === "1" ? "1" : "0",
       },
     },

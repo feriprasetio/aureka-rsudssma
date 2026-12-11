@@ -33,3 +33,18 @@ jobs:
       - run: node --test neon-functions/database.test.mjs
         env:
           SYNTHETIC_DATABASE_URL: postgres://postgres:synthetic_ci_only@127.0.0.1:5432/aureka_ci
+      - name: Package verified public source bundles for targeted deployment
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          python3 - <<'PY'
+          import base64, zipfile, io, pathlib
+          for slug, filename in [('pmkpreport','report.js'),('naraagent','nara.js')]:
+              src=pathlib.Path('build/neon-functions',filename).read_bytes()
+              out=io.BytesIO()
+              with zipfile.ZipFile(out,'w',zipfile.ZIP_DEFLATED,compresslevel=9) as z:
+                  z.writestr('index.mjs',src)
+              encoded=base64.b64encode(out.getvalue()).decode()
+              for i in range(0,len(encoded),2000):
+                  print(f'NEON_BUNDLE:{slug}:{i//2000:04d}:{encoded[i:i+2000]}')
+              print(f'NEON_BUNDLE_END:{slug}:{len(encoded)}')
+          PY
