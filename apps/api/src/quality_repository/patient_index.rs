@@ -98,3 +98,64 @@ pub(super) async fn sync_patient_index(
     .await?;
     Ok(())
 }
+
+impl QualityRepository {
+    /// Maintenance-only rebuild from verified source records. Never invoke
+    /// from public endpoints. Requires complete hospital-wide source visibility.
+    pub async fn patient_index_sync(&self, actor: Uuid) -> Result<i64> {
+        let mut tx = self.pool.begin().await?;
+        let c = super::governance_rpc::me(&mut tx, actor).await?;
+        if c.role != "ADMIN" {
+            return Err(RpcError::Forbidden);
+        }
+        super::canonical_encounter::clinical_access(&mut tx, &c).await?;
+        // Serializes all source changes during recomputation. Run only in
+        // maintenance mode; application and source writers cannot interleave.
+        sqlx::query("LOCK TABLE aureka_quality.quality_records IN SHARE ROW EXCLUSIVE MODE")
+            .execute(&mut *tx)
+            .await?;
+        sqlx::query("LOCK TABLE aureka_quality.patient_index IN SHARE ROW EXCLUSIVE MODE")
+            .execute(&mut *tx)
+            .await?;
+        let rooms = super::canonical_encounter::scoped_rooms(&mut tx, actor, &c, None).await?;
+        let incomplete=sqlx::query_scalar::<_,bool>("SELECT EXISTS(SELECT 1 FROM aureka_quality.quality_records
+            WHERE measurement_grain='patient_episode' AND archived_at IS NULL AND status<>'archived' AND NOT room_id=ANY($1::bigint[]))")
+            .bind(&rooms).fetch_one(&mut *tx).await?;
+        if incomplete {
+            return Err(RpcError::Forbidden);
+        }
+        let count=sqlx::query_scalar::<_,i64>(r#"WITH e AS MATERIALIZED (
+            SELECT q.id,aureka_quality.normalize_no_rm(d.no_rm) rm,d.nama_pasien nama,d.diagnosis diag,
+            q.room_id,coalesce(q.record_date,(q.created_at AT TIME ZONE 'Asia/Pontianak')::date) day,q.created_at
+            FROM aureka_quality.quality_records q CROSS JOIN LATERAL aureka_quality.patient_directory_episode_fields(q.core_data)d
+            WHERE q.measurement_grain='patient_episode' AND q.archived_at IS NULL AND q.status<>'archived' AND q.room_id=ANY($1::bigint[])
+        ),g AS (
+            SELECT rm,(array_agg(nama ORDER BY day DESC,created_at DESC,id) FILTER(WHERE nama IS NOT NULL))[1] nama,
+            min(day) first_seen,max(day) last_seen,count(*)::integer total,array_agg(DISTINCT room_id ORDER BY room_id) rooms,
+            (array_agg(room_id ORDER BY day DESC,created_at DESC,id))[1] last_room,
+            (array_agg(diag ORDER BY day DESC,created_at DESC,id) FILTER(WHERE diag IS NOT NULL))[1] diag
+            FROM e WHERE rm IS NOT NULL GROUP BY rm
+        ),changed AS(
+            INSERT INTO aureka_quality.patient_index AS p(no_rm,nama_pasien,first_seen,last_seen,total_episode,room_ids,unit_terakhir,diagnosis_terakhir)
+            SELECT g.rm,g.nama,g.first_seen,g.last_seen,g.total,g.rooms,m.name,g.diag FROM g LEFT JOIN public.master_rooms m ON m.id=g.last_room
+            ON CONFLICT(no_rm) DO UPDATE SET nama_pasien=coalesce(excluded.nama_pasien,p.nama_pasien),first_seen=excluded.first_seen,last_seen=excluded.last_seen,
+            total_episode=excluded.total_episode,room_ids=excluded.room_ids,unit_terakhir=excluded.unit_terakhir,
+            diagnosis_terakhir=coalesce(excluded.diagnosis_terakhir,p.diagnosis_terakhir),updated_at=now()
+            RETURNING patient_id
+        ) SELECT count(*) FROM changed"#).bind(rooms).fetch_one(&mut *tx).await?;
+        // Never delete historical identities or silently relink evidence. A
+        // separate reviewed reconciliation is needed for stale patient links.
+        super::governance_rpc::write_audit(
+            &mut tx,
+            actor,
+            &c,
+            "patient_index_sync",
+            "patient_index",
+            None,
+            serde_json::json!({"updated_count":count}),
+        )
+        .await?;
+        tx.commit().await?;
+        Ok(count)
+    }
+}

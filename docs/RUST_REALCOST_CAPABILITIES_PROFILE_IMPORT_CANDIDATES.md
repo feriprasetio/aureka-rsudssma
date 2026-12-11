@@ -1,0 +1,14 @@
+# Native Realcost, system capabilities, profile maintenance and outpatient import candidates
+
+2026-12-11. Catalog-only source inspection; no patient, personnel, financial episode data or credentials read or transferred.
+
+- realcost_repository.rs: active role and explicit permission checks, completed-import aggregate dashboard and exact candidate linkage/coverage. Financial aggregation stays in PostgreSQL numeric SQL. Atomic import staging pairs unique episode and identity keys, validates offset under row lock, and updates the receipt count in the same transaction. Analytical source_payload is restricted to an empty object until an explicit privacy-safe source field contract exists. Draft-only item replacement recalculates generated currency totals under a parent lock; all other item writers must be reconciled.
+- realcost_patient_link_candidate.sql: invoker-security database patient/room integrity trigger, no PUBLIC access.
+- system_capabilities.rs: seven role/room capability predicates, active roles and assignable staff read.
+- profile_maintenance.rs: admin autofill, atomic versioned batch publication, referenced-profile deletion guard; shared profile-year lock. No live deletion performed.
+- outpatient_import.rs: provider-day scope, calendar year, exact subject key, clinic/doctor and waiting time validation; atomic batch uses existing native logbook transaction. Existing records skipped; concurrent uniqueness errors fail closed rather than silently skip arbitrary conflicts.
+
+21 additional source routine candidate links: eight Realcost, nine system/roster, three profile maintenance, one outpatient. Total 182/359 explicit mappings, 177 unreconciled. Remaining 21 legacy unit-specific logbook import functions are not mapped in this batch: their source validation and calculation rules differ materially; generic routing cannot substitute for them. Catalog inspection found dedicated room IDs, profile/code scopes and source-key formats.
+
+## Pending gates
+No manual builds/tests, deployment, production grants, live database write, merge or data migration. Automatic CI may run separately. Candidate code has not been compiled or checked against differential fixtures. Runtime session-bound RLS, SQL helper availability, numeric/JSON/date coercion, aggregate permissions and small-cell confidentiality, exact scope parity, source payload redaction, roster visibility, lock ordering, concurrent source writers, and existing profile/record references must be reconciled before activation. Realcost item replacement changes item IDs and is not a complete substitute for arbitrary direct-table mutations. Explicit profile batch audit integration is pending. Remaining legacy workbook validators and special multi-sheet units must be ported independently. Mapping coverage is not migration completion.

@@ -1,0 +1,126 @@
+{
+  "source": "Supabase live Edge Function source catalog, 2026-12-11; source code only",
+  "total": 11,
+  "activated": 0,
+  "verified_end_to_end": 0,
+  "entries": [
+    {
+      "slug": "aureka-username-auth",
+      "status": "worker_candidate_partial",
+      "target_paths": [
+        "crates/aureka-worker/src/native_auth.rs",
+        "crates/aureka-worker/src/native_auth_routes.rs"
+      ],
+      "remaining": "Native opaque login, session, logout and password change. Email recovery/resend, confirmation and refresh migration are unresolved; legacy token contract changes. Disabled until dedicated binding/RLS."
+    },
+    {
+      "slug": "aureka-admin-reset-unit-password",
+      "status": "worker_candidate_unverified",
+      "target_paths": [
+        "crates/aureka-worker/src/native_auth.rs",
+        "crates/aureka-worker/src/native_auth_routes.rs",
+        "db/neon/native_security_events_candidate.sql"
+      ],
+      "remaining": "Admin and target checks, quota, atomic password and rotation flags, session revocation and immutable audit. 72-byte bcrypt limit, active targets only, no self-reset. Disabled."
+    },
+    {
+      "slug": "aureka-spo-analyze",
+      "status": "retired_contract_candidate",
+      "target_paths": [
+        "crates/aureka-worker/src/native_auth_routes.rs"
+      ],
+      "remaining": "Preserve HTTP 410 zero-file endpoint without processing request payload."
+    },
+    {
+      "slug": "aureka-secretariat-parse",
+      "status": "retired_contract_candidate",
+      "target_paths": [
+        "crates/aureka-worker/src/native_auth_routes.rs"
+      ],
+      "remaining": "Preserve HTTP 410 zero-file endpoint without processing request payload."
+    },
+    {
+      "slug": "aureka-provision-unit-accounts",
+      "status": "retired_contract_candidate",
+      "target_paths": [
+        "crates/aureka-worker/src/native_auth_routes.rs"
+      ],
+      "remaining": "Preserve disabled provisioning 410; no bulk account creation."
+    },
+    {
+      "slug": "aureka-document-ingest",
+      "status": "worker_route_candidate_unverified",
+      "target_paths": [
+        "apps/api/src/quality_repository/document_knowledge.rs",
+        "db/neon/document_embedding_approval_candidate.sql",
+        "crates/aureka-worker/src/document_ingest_routes.rs",
+        "crates/aureka-worker/src/nara_provider.rs"
+      ],
+      "remaining": "Native Worker candidate registered; content-bound independent embedding approval, bounded batches and fenced atomic write. Dedicated RLS, approval workflow, secret, source parity and runtime verification pending."
+    },
+    {
+      "slug": "aureka-inm-calculate",
+      "status": "worker_route_candidate_unverified",
+      "target_paths": [
+        "apps/api/src/quality_repository/inm_repository.rs",
+        "crates/engine/src/inm_source_projection.rs",
+        "crates/engine/src/publication.rs",
+        "crates/engine/src/quality_results.rs",
+        "crates/aureka-worker/src/quality_calculator_routes.rs",
+        "crates/aureka-worker/src/quality_source_queries.rs"
+      ],
+      "remaining": "Native source snapshot, shared Rust result engine, private hydration, public-safe output; INM attestation recheck, SPM aggregates, live feed fixed scope. Source parity/rounding/date quirks, least-privilege RLS, Worker resource limits, public cache compatibility and runtime verification pending."
+    },
+    {
+      "slug": "aureka-spm-source",
+      "status": "worker_route_candidate_unverified",
+      "target_paths": [
+        "apps/api/src/quality_repository/spm_repository.rs",
+        "crates/engine/src/spm.rs",
+        "crates/engine/src/quality_results.rs",
+        "crates/aureka-worker/src/quality_calculator_routes.rs",
+        "crates/aureka-worker/src/quality_source_queries.rs"
+      ],
+      "remaining": "Native source snapshot, shared Rust result engine, private hydration, public-safe output; INM attestation recheck, SPM aggregates, live feed fixed scope. Source parity/rounding/date quirks, least-privilege RLS, Worker resource limits, public cache compatibility and runtime verification pending."
+    },
+    {
+      "slug": "aureka-public-dashboard",
+      "status": "worker_route_candidate_unverified",
+      "target_paths": [
+        "apps/api/src/quality_repository/inm_repository.rs",
+        "apps/api/src/quality_repository/public_portal.rs",
+        "crates/engine/src/public_feed.rs",
+        "crates/engine/src/quality_results.rs",
+        "crates/aureka-worker/src/quality_calculator_routes.rs",
+        "crates/aureka-worker/src/quality_source_queries.rs"
+      ],
+      "remaining": "Native source snapshot, shared Rust result engine, private hydration, public-safe output; INM attestation recheck, SPM aggregates, live feed fixed scope. Source parity/rounding/date quirks, least-privilege RLS, Worker resource limits, public cache compatibility and runtime verification pending."
+    },
+    {
+      "slug": "nara-ai",
+      "status": "worker_route_candidate_partial_feature_parity",
+      "target_paths": [
+        "apps/api/src/quality_repository/nara_sessions.rs",
+        "apps/api/src/quality_repository/document_knowledge.rs",
+        "crates/engine/src/nara_artifacts.rs",
+        "crates/aureka-worker/src/nara_provider.rs",
+        "crates/aureka-worker/src/nara_routes.rs"
+      ],
+      "remaining": "Native provider routing to five configured providers, authenticated quota, general chat and atomic turn persistence, optional approved single-unit validated logbook counts. Still pending complete historical context, attachment handling, all legacy skill domains, special tasks and frontend contract/privacy confirmation."
+    },
+    {
+      "slug": "aureka-tanya",
+      "status": "worker_route_candidate_partial_feature_parity",
+      "target_paths": [
+        "apps/api/src/quality_repository/nara_sessions.rs",
+        "apps/api/src/quality_repository/document_knowledge.rs",
+        "crates/engine/src/nara_artifacts.rs",
+        "crates/aureka-worker/src/nara_provider.rs",
+        "crates/aureka-worker/src/nara_routes.rs"
+      ],
+      "remaining": "Native provider routing to five configured providers, authenticated quota, general chat and atomic turn persistence, optional approved single-unit validated logbook counts. Still pending complete historical context, attachment handling, all legacy skill domains, special tasks and frontend contract/privacy confirmation."
+    }
+  ],
+  "worker_route_candidates": 11,
+  "coverage_definition": "All eleven source Edge Function paths have a candidate Worker handler (including three retired endpoints). This is route coverage, not complete feature parity or readiness. No production bindings or secrets are configured by this commit."
+}

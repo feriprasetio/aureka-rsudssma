@@ -1,6 +1,20 @@
 #![forbid(unsafe_code)]
 
 pub mod access_token;
+#[cfg(target_arch = "wasm32")]
+mod document_ingest_routes;
+#[cfg(target_arch = "wasm32")]
+mod nara_provider;
+#[cfg(target_arch = "wasm32")]
+mod nara_routes;
+#[cfg(target_arch = "wasm32")]
+mod native_auth;
+#[cfg(target_arch = "wasm32")]
+mod native_auth_routes;
+#[cfg(target_arch = "wasm32")]
+mod quality_calculator_routes;
+#[cfg(target_arch = "wasm32")]
+mod quality_source_queries;
 
 #[cfg(any(target_arch = "wasm32", test))]
 pub mod identity;
@@ -112,6 +126,18 @@ mod edge {
         {
             return reply(r#"{"status":"unavailable"}"#, 503);
         }
+        if crate::document_ingest_routes::handles(&req.path()) {
+            return crate::document_ingest_routes::dispatch(req, &env).await;
+        }
+        if crate::quality_calculator_routes::handles(&req.path()) {
+            return crate::quality_calculator_routes::dispatch(req, &env).await;
+        }
+        if crate::nara_routes::handles(&req.path()) {
+            return crate::nara_routes::dispatch(req, &env).await;
+        }
+        if crate::native_auth_routes::handles(&req.path()) {
+            return crate::native_auth_routes::dispatch(req, &env).await;
+        }
         match (req.method(), req.path().as_str()) {
             (Method::Get, "/healthz") => reply(r#"{"status":"ok"}"#, 200),
             (Method::Get, "/readyz") => match readiness(&env).await {
@@ -122,7 +148,7 @@ mod edge {
             (Method::Get, super::workerd_quality_ci::PATH) => {
                 super::workerd_quality_ci::get(&req, &env).await
             }
-            // No auth, R2, AI or clinical endpoints until parity/RLS gates pass.
+            // Additional routes above remain behind explicit release gates.
             _ => reply(r#"{"error":"not_found"}"#, 404),
         }
     }

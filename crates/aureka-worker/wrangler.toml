@@ -11,6 +11,26 @@ command = "worker-build --release"
 binding = "HYPERDRIVE"
 id = "00000000000000000000000000000000"
 
-# Production-only target. R2 intentionally absent until authorization and storage parity pass.
-# JWT_SECRET and AI_API_KEY must be set with Wrangler secrets, never [vars].
+# Native auth is fail-closed until a dedicated AUTH_HYPERDRIVE binding is
+# provisioned with aureka_native_auth_runtime, query caching disabled, RLS and
+# verified TLS. Do not reuse HYPERDRIVE readiness or a database owner role.
+# R2 remains absent until authorization and storage parity pass.
+# Do not commit secrets or provider credentials.
+
+[vars]
+AUREKA_NATIVE_AUTH_ENABLED = "0"
+AUREKA_NARA_ENABLED = "0"
+AUREKA_CALCULATORS_ENABLED = "0"
+# Provision dedicated CALCULATOR_HYPERDRIVE and PUBLIC_FEED_HYPERDRIVE (query caching disabled).
+NARA_ALLOW_EXTERNAL_AI = "0"
+NARA_ALLOW_APPROVED_AGGREGATES = "0"
+AUREKA_DOCUMENT_INGEST_ENABLED = "0"
+# DOCUMENT_HYPERDRIVE: dedicated aureka_document_ingest_runtime, no query cache.
+AI_PROVIDER_ORDER = "groq,nvidia,gemini,deepseek,llm7"
+AI_ENABLE_DEEPSEEK = "0"
+AI_ENABLE_LLM7 = "0"
+# Secrets are provided manually on the backend Worker, never the Pages app.
+# Optional: GEMINI_API_KEY, GROQ_API_KEY, NVIDIA_API_KEY, DEEPSEEK_API_KEY, LLM7_API_KEY.
+# Optional public model names: GEMINI_MODEL, GROQ_MODEL, NVIDIA_MODEL, DEEPSEEK_MODEL, LLM7_MODEL.
+# Provision NARA_HYPERDRIVE for aureka_nara_runtime separately; disable query caching.
 # Non-deployable placeholder. Provision approved production Hyperdrive separately after the release gates pass.

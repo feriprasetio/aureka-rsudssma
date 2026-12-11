@@ -1,0 +1,9 @@
+# Education and PMKP meeting candidates
+
+2026-12-11. Source routine definitions and table schemas only; no staff/student records, actual certificates, documents or credentials accessed.
+
+Education: IHT attendance, idempotent reservation, annual shared numbering, orientation source validation and sync, server-owned frozen certificate snapshots, restricted immutable object completion and public verification. Native database triggers retain orientation provenance and protect certificate history. Snapshot layout must match a registered template; public validity additionally requires completed PDF metadata. Trusted rendering, R2 object verification, template-key compatibility, source record concurrency, migrated certificates and session-bound RLS remain unverified. No revoked certificate is overwritten. New numbering permits more than four digits instead of truncation. No actual PDFs issued.
+
+Meeting: active role/scope checks, optimistic minutes editing, finalization and immutable revisions, active-revision decision/RTL links, in-app invitations and responses, two-stage attendance/staff linking with exact digest, stale-link evidence and staff meeting history. Native triggers protect revision, decision and event history. All other writers must share parent lock ordering and authorization. Candidate stricter on cancelled meetings, duplicate invitations and room visibility; review parity and lock ordering with governance writers before activation. No invitations actually sent.
+
+Ledger: +20 candidates, 258/359 mapped, 101 unmapped. No manual build/test, merge, deployment, live database writes, data migration or production route/grant changes. Sixteen prior hybrid import validators remain SQL. Compile, differential and runtime verification pending; source routine coverage is not total migration completion.
