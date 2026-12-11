@@ -12,13 +12,14 @@ Artifact 16513522637, workflow 48765085298, candidate 8e880e3c972231eee715bd56ae
 - Exact fingerprinted JS/WASM/CSS URLs use one-year immutable cache. HTML and mutable asset paths must revalidate; no API or patient data caching.
 - NARA mascot schedules 200 ms animation callbacks only during explicit playback and cleans up when paused or unmounted.
 - NARA artifact parsing happens on explicit submit/reset, not table/summary switch. Only selected table rows are cloned. Conversation search copies titles/IDs rather than all messages.
+- Monthly quality filter updates only count/report projections; profile DOM remains stable instead of rebuilding the entire view.
 - CI records compressed bundle sizes, cold/warm startup, FCP/LCP, long tasks, hidden DOM size, hash navigation and idle mascot timer. Three synthetic mobile samples; 6.5 MB raw / 2.25 MB gzip WASM budgets prevent large regressions. Warm WASM cache tested using local server with actual generated header rules.
 - Local Chromium navigation denied by environment (ERR_BLOCKED_BY_ADMINISTRATOR); browser results must come from CI. No timing improvement claimed yet.
 
 ## Follow-up priorities
 P0: production authenticated route correctness, actual Pages and API network timings; do not treat synthetic preview as operational.
 P1: lazy mount hidden synthetic laboratory (currently eager), memoize route resolution and defer hidden navigation list. Coordinate with open navigation restoration PR 107, which edits these same files. Preserve calculator state and deep-link behavior.
-P1: profile large tables with real bounded synthetic dataset, compare keyed rows/pagination/windowing. Current aggregate rerenders profiles when changing report month.
+P1: profile large tables with real bounded synthetic dataset, compare keyed rows/pagination/windowing. The aggregate monthly-filter DOM stability regression is covered by the new benchmark.
 P1: compare frontend-specific size profile (opt-level s/z, fat LTO) against cold startup, runtime calculations and numeric parity; do not assume smallest binary is fastest.
 P2: move large XLSX/JSON compute off main thread only after measuring; maintain size guards and stale-result rejection; evaluate WASM splitting of calculator/workbook by feature rather than removing modules.
 P2: per-route memory/long-task budgets, cancellation/timeouts for authenticated requests, end-to-end mobile interaction metrics and sustained navigation tests; never persist private payloads in browser cache.

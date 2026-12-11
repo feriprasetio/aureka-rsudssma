@@ -70,6 +70,12 @@ try {
     await page.locator('#cp-diagnosis-list').waitFor();
     const route_ms=Date.now()-start;
     if(i===0){
+      await page.evaluate(()=>location.hash='#/indikator-mutu/monitoring');
+      await page.locator('#qa-ready').waitFor();
+      await page.evaluate(()=>window.__profiles=document.querySelector('#qa-profiles'));
+      await page.selectOption('#qa-month','2');
+      assert.match(await page.locator('#qa-counts').innerText(),/monthly: 0/);
+      assert.ok(await page.evaluate(()=>window.__profiles===document.querySelector('#qa-profiles')),'Monthly filter must preserve profile DOM');
       await page.evaluate(()=>location.hash='#/nara-ai');
       const mascot=page.locator('.nara-mascot-card');await mascot.waitFor();
       assert.equal(await page.evaluate(()=>window.__timers.size),0,'Idle mascot must not schedule animation');
