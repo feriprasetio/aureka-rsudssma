@@ -1,0 +1,61 @@
+// Public-origin test of the exact GitHub Pages artifact; no live requests.
+import {chromium} from 'playwright';
+import assert from 'node:assert/strict';
+import {readFile, stat} from 'node:fs/promises';
+import path from 'node:path';
+const base = new URL('https://feriprasetio.github.io/aureka-rsudssma/');
+const root = path.resolve(process.argv[2] || 'apps/web/dist');
+const mime = {'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.wasm':'application/wasm','.glb':'model/gltf-binary','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.ico':'image/x-icon','.woff':'font/woff','.woff2':'font/woff2'};
+const browser = await chromium.launch({headless:true,args:['--no-sandbox']});
+try {
+  const context = await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
+  const denied=[],served=[],errors=[];
+  await context.route('**/*', async route => {
+    const req=route.request(), url=new URL(req.url());
+    if(req.method()!=='GET'||url.origin!==base.origin||!url.pathname.startsWith(base.pathname)){
+      denied.push(req.url()); return route.abort();
+    }
+    const rel=decodeURIComponent(url.pathname.slice(base.pathname.length))||'index.html';
+    const file=path.resolve(root,rel);
+    if(!file.startsWith(root+path.sep)||!mime[path.extname(file)]){
+      denied.push(req.url()); return route.abort();
+    }
+    try {
+      if(!(await stat(file)).isFile()) throw Error('not a file');
+      const body=await readFile(file);
+      served.push(url.pathname);
+      return route.fulfill({status:200,contentType:mime[path.extname(file)],body});
+    } catch {
+      denied.push(req.url()); return route.abort();
+    }
+  });
+  const page=await context.newPage();
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(base.href);
+  await page.locator('.shell').waitFor();
+  assert.match(await page.locator('#github-preview-notice').innerText(),/PREVIEW SINTETIS/);
+  assert.equal(await page.locator('meta[name=robots]').getAttribute('content'),'noindex, nofollow');
+  assert.equal(await page.locator('#staging-session').count(),0);
+  await page.goto(base.href+'#native-session');
+  await page.locator('.shell').waitFor();
+  assert.equal(await page.locator('#native-session').count(),0);
+  assert.equal(await page.locator('a[href="#native-session"]').count(),0);
+  await page.goto(base.href+'#/dashboard');
+  await page.locator('#actionable-dashboard').waitFor();
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  await page.goto(base.href+'#/peningkatan-kinerja-klinis/clinical-pathway');
+  await page.locator('#cp-diagnosis-list').waitFor();
+  await page.reload();
+  await page.locator('#cp-diagnosis-list').waitFor();
+  await page.goto(base.href+'#/nara-ai');
+  const mascot=page.locator('.nara-mascot-card');
+  await mascot.getByRole('button',{name:'Buka maskot 3D'}).click();
+  await mascot.locator('.nara-mascot-render').waitFor();
+  assert.equal(await mascot.getByLabel('Animasi asli').locator('option').count(),6);
+  assert.ok(served.some(s=>s.endsWith('.wasm')));
+  assert.ok(served.some(s=>s.endsWith('.css')));
+  assert.ok(served.some(s=>s.endsWith('/models/nara-mascot.glb')));
+  assert.deepEqual(denied,[]);
+  assert.deepEqual(errors,[]);
+  console.log('GITHUB_PAGES_PREVIEW=project subpath, CSP, assets, navigation, mobile and no authentication or external requests');
+} finally {await browser.close();}

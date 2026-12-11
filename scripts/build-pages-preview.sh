@@ -21,9 +21,15 @@ chmod +x "$trunk_bin"
 rustup show active-toolchain
 rustup target add wasm32-unknown-unknown
 cd "$root/apps/web"
+public_url_args=()
+case "${AUREKA_PREVIEW_PUBLIC_URL:-/}" in
+  /) ;;
+  /aureka-rsudssma/) public_url_args=(--public-url /aureka-rsudssma/) ;;
+  *) echo "Unexpected preview public URL" >&2; exit 1 ;;
+esac
 # Retry only a transient upstream download timeout. Never bypass wasm-opt or build checks.
 for attempt in 1 2 3; do
-  if "$trunk_bin" build --release --locked 2>&1 | tee "$tmp/build.log"; then
+  if "$trunk_bin" build --release --locked "${public_url_args[@]}" 2>&1 | tee "$tmp/build.log"; then
     break
   fi
   if [ "$attempt" -eq 3 ] || ! grep -Eq '504 Gateway Timeout|Client\(504\)' "$tmp/build.log"; then
