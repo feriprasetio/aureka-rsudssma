@@ -52,6 +52,9 @@ mod legal_workspace;
 mod staging_session;
 
 #[cfg(target_arch = "wasm32")]
+mod native_session_client;
+
+#[cfg(target_arch = "wasm32")]
 mod workspace_navigation;
 
 #[cfg(target_arch = "wasm32")]
@@ -165,6 +168,7 @@ mod preview {
         let route_hash = RwSignal::new(browser_hash());
         let route = move || current_workspace(&route_hash.get());
         let verification_route = move || route_hash.get().starts_with("#v/");
+        let native_route = move || route_hash.get() == "#native-session";
         let active_workspace = move || route().filter(|value| value.module != Module::Home);
         let show_dashboard = move || route().is_some_and(|value| value.module == Module::Home);
         let mobile_menu_open = RwSignal::new(false);
@@ -240,6 +244,7 @@ mod preview {
                 <header class="topbar">
                     <div class="brand"><span class="brandmark" aria-hidden="true">"A"</span><div><strong>"AUREKA"</strong><small>"Hospital Quality Intelligence"</small></div></div>
                     <div class="preferences">
+                        {crate::native_session_client::configured().then(|| view! { <a class="appearance-link" href="#native-session">"Sesi native"</a> })}
                         <button type="button" class="secondary" on:click=move |_|crate::spatial_settings::cycle(spatial)>"Mode navigasi"</button>
                         <a class="appearance-link" href="#/pengaturan/appearance">"Tampilan"</a>
                         <label>"Tema"
@@ -314,6 +319,7 @@ mod preview {
                         </nav>
                     </aside>
                     <main id="main-content" class="main" tabindex="-1" node_ref=main_content>
+                        {move || (native_route() && crate::native_session_client::configured()).then(|| view! { <crate::native_session_client::NativeSessionPanel/> })}
                         {move || (!verification_route()).then(|| view! { <crate::workspace_tools::WorkspaceTools/> })}
                         {move || verification_route().then(|| view! { <crate::legal_workspace::DocumentVerification/> })}
                         {move || show_dashboard().then(|| view! { <ActionableDashboard/> })}
