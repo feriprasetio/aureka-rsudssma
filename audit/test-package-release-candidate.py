@@ -1,0 +1,87 @@
+import importlib.util
+import os
+import tarfile
+import tempfile
+import unittest
+from pathlib import Path
+
+spec = importlib.util.spec_from_file_location("pack", Path(__file__).with_name("package-release-candidate.py"))
+p = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(p)
+
+
+class Candidate(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.pages, self.worker = [self.root / x for x in ("pages", "worker")]
+        self.pages.mkdir()
+        self.worker.mkdir()
+        for n in ("index.html", "page.wasm"):
+            (self.pages / n).write_bytes(b"fixture")
+        (self.pages / "_headers").write_text("  Content-Security-Policy: connect-src 'self' https://api.aureka.invalid;")
+        (self.worker / "worker").mkdir()
+        (self.worker / "worker/shim.mjs").write_text("export { default } from '../index.js';")
+        (self.worker / "index.js").write_text("import wasm from './index_bg.wasm';")
+        (self.worker / "index_bg.wasm").write_bytes(b"fixture")
+
+    def test_expected_origin(self):
+        p.validate(p.files(self.pages), p.files(self.worker), "https://api.aureka.invalid")
+
+    def test_bad_origins(self):
+        for origin in ("https://other.invalid", "https://host.invalid/path", "http://api.aureka.invalid",
+                       "https://user@api.aureka.invalid", "https://api.aureka.invalid:123"):
+            with self.subTest(origin=origin), self.assertRaises(ValueError):
+                p.validate(p.files(self.pages), p.files(self.worker), origin)
+
+    def test_symlink_refused(self):
+        (self.pages / "link").symlink_to(self.worker / "worker/shim.mjs")
+        with self.assertRaises(ValueError):
+            p.files(self.pages)
+
+    def test_hidden_build_metadata_never_packaged(self):
+        (self.pages / ".stage").mkdir()
+        (self.pages / ".stage" / "scratch").write_bytes(b"discard")
+        (self.pages / ".tool-metadata").write_bytes(b"discard")
+        out = self.root / "visible.tar"
+        p.snapshot(out, p.files(self.pages))
+        with tarfile.open(out) as tar:
+            self.assertEqual(tar.getnames(), ["_headers", "index.html", "page.wasm"])
+
+    def test_worker_package_keeps_parent_modules(self):
+        out = self.root / "worker.tar"
+        p.snapshot(out, p.files(self.worker))
+        with tarfile.open(out) as tar:
+            self.assertEqual(tar.getnames(), ["index.js", "index_bg.wasm", "worker/shim.mjs"])
+
+    def test_worker_wrapper_without_parent_modules_refused(self):
+        (self.worker / "index.js").unlink()
+        with self.assertRaisesRegex(ValueError, "module graph"):
+            p.validate(p.files(self.pages), p.files(self.worker), "https://api.aureka.invalid")
+
+    def test_legacy_worker_layout(self):
+        (self.worker / "index_bg.wasm").unlink()
+        (self.worker / "worker/shim.mjs").write_text("import wasm from './index.wasm';")
+        (self.worker / "worker/index.wasm").write_bytes(b"fixture")
+        p.validate(p.files(self.pages), p.files(self.worker), "https://api.aureka.invalid")
+
+    def test_worker_size_gate(self):
+        (self.worker / "index_bg.wasm").write_bytes(b"x" * 3_000_000)
+        with self.assertRaises(ValueError):
+            p.validate(p.files(self.pages), p.files(self.worker), "https://api.aureka.invalid")
+
+    def test_archive_reproducible_and_immutable(self):
+        a, b = self.root / "a.tar", self.root / "b.tar"
+        first = p.snapshot(a, p.files(self.pages))
+        os.utime(self.pages / "index.html", (45, 45))
+        self.assertEqual(first, p.snapshot(b, p.files(self.pages)))
+        with tarfile.open(a) as tar:
+            self.assertEqual(tar.getnames(), ["_headers", "index.html", "page.wasm"])
+            self.assertEqual(tar.extractfile("index.html").read(), b"fixture")
+        with self.assertRaises(FileExistsError):
+            p.snapshot(a, p.files(self.pages))
+
+
+if __name__ == "__main__":
+    unittest.main()

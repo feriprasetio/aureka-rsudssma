@@ -1,0 +1,53 @@
+name: Package Worker and Pages candidate (no deploy)
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'audit/package-release-candidate.py'
+      - 'audit/test-package-release-candidate.py'
+      - '.github/workflows/release-candidate-artifacts.yml'
+  workflow_dispatch:
+    inputs:
+      api_origin:
+        description: 'Reviewed HTTPS API origin for candidate packaging (does not deploy)'
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  package:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      AUREKA_API_ORIGIN: ${{ inputs.api_origin || 'https://api.aureka.invalid' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Test candidate packager
+        run: python3 -B audit/test-package-release-candidate.py
+      - name: Build locked Pages distribution
+        run: bash scripts/build-pages-preview.sh
+      - name: Build locked Worker module without provider calls
+        working-directory: crates/aureka-worker
+        run: |
+          set -euo pipefail
+          echo 'de7086ee192c9c9c5b42611d1321e00d46836dc8adef18a24863a3e9424bb210  Cargo.lock' | sha256sum --check
+          cargo install worker-build --version 0.8.4 --locked
+          worker-build --release
+          git diff --exit-code -- Cargo.lock
+      - name: Package both payloads and record SHA-256
+        env:
+          CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          python3 audit/package-release-candidate.py --root . --sha "$CANDIDATE_SHA" \
+            --origin "$AUREKA_API_ORIGIN" --out "$RUNNER_TEMP/review-payload"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: aureka-review-payload-not-authorized
+          path: ${{ runner.temp }}/review-payload/
+          if-no-files-found: error
+          retention-days: 7
