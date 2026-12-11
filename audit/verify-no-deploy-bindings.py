@@ -67,9 +67,18 @@ def main():
     cfg = tomllib.loads((worker / "wrangler.toml").read_text(encoding="utf-8"))
     require(cfg.get("name") == "aureka-rsudssma", "Unexpected production target")
     require(cfg.get("workers_dev") is False and cfg.get("preview_urls") is False, "Public preview enabled")
-    require(not cfg.get("routes") and not cfg.get("route") and not cfg.get("r2_buckets"), "Unapproved route or storage")
+    require(not cfg.get("routes") and not cfg.get("route"), "Unapproved route")
+    # Operator already provisioned this exact private bucket; a binding alone
+    # does not authorize storage access, upload routes or production release.
+    require(cfg.get("r2_buckets", []) in ([], [{"binding": "STORAGE", "bucket_name": "aureka-storage-production"}]), "Unapproved storage binding")
     require("account_id" not in cfg, "Committed config must not select an account")
-    require(len(cfg.get("hyperdrive", [])) == 1 and cfg["hyperdrive"][0]["id"] == "0" * 32, "Committed config must retain non-deployable placeholder")
+    require(cfg.get("hyperdrive", []) in ([], [{"binding": "HYPERDRIVE", "id": "0" * 32}]), "Live Hyperdrive requires a separately reviewed release configuration")
+    for name in ("AUREKA_NATIVE_AUTH_ENABLED", "AUREKA_NARA_ENABLED", "AUREKA_CALCULATORS_ENABLED",
+                 "NARA_ALLOW_EXTERNAL_AI", "NARA_ALLOW_APPROVED_AGGREGATES", "AUREKA_DOCUMENT_INGEST_ENABLED"):
+        require(cfg.get("vars", {}).get(name) == "0", f"Unapproved runtime activation: {name}")
+    state = json.loads((ROOT / "migration-state.json").read_text(encoding="utf-8"))
+    require(state.get("release_allowed") is False, "No-deploy audit cannot authorize production")
+    require(not cfg.get("env"), "Unreviewed environment override")
     print("Migration lineage per-path consistency and no-deploy binding guard: PASS.")
 
 if __name__ == "__main__":

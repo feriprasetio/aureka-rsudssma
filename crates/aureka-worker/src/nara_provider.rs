@@ -69,11 +69,11 @@ pub struct Answer {
 fn flag(env: &Env, name: &str) -> bool {
     env.var(name).map(|v| v.to_string()).ok().as_deref() == Some("1")
 }
-fn configured(env: &Env, preferred: Option<&str>, module: Option<&str>) -> Vec<Provider> {
+fn configured(env: &Env, _preferred: Option<&str>, _module: Option<&str>) -> Vec<Provider> {
     let order = env
         .var("AI_PROVIDER_ORDER")
         .map(|v| v.to_string())
-        .unwrap_or_else(|_| "groq,nvidia,gemini,deepseek,llm7".into());
+        .unwrap_or_else(|_| "gemini,nvidia,deepseek,groq,llm7".into());
     let mut ids = order
         .split(',')
         .map(str::trim)
@@ -84,15 +84,7 @@ fn configured(env: &Env, preferred: Option<&str>, module: Option<&str>) -> Vec<P
             ids.push(p.0);
         }
     }
-    if matches!(
-        module,
-        Some("ikp_keselamatan" | "clinical_pathway" | "riset_statistik" | "eksekutif_pdsa")
-    ) {
-        ids.sort_by_key(|id| !matches!(*id, "groq" | "nvidia" | "deepseek"));
-    }
-    if let Some(p) = preferred {
-        ids.sort_by_key(|id| *id != p);
-    }
+    // Operator-defined order is authoritative; module and client preference never reorder it.
     let mut out = Vec::new();
     for id in ids {
         if out.iter().any(|p: &Provider| p.id == id) {
@@ -264,7 +256,7 @@ async fn attempt(
             completion_tokens: completion,
         })
     };
-    let timer = Delay::from(Duration::from_secs(15));
+    let timer = Delay::from(Duration::from_secs(12));
     pin_mut!(fetch, timer);
     match select(fetch, timer).await {
         Either::Left((r, _)) => r,
@@ -286,17 +278,14 @@ pub async fn ask(
         return Err(ProviderError::Unavailable);
     }
     let mut last = ProviderError::Unavailable;
-    let mut attempts = 0;
+    // Give every configured provider one attempt in the requested order.
+    // One attempt per provider bounds total latency and ensures LLM7 is not
+    // silently skipped by the former four-attempt global cap.
     for p in configured(env, preferred, module) {
-        for key in &p.keys {
-            if attempts >= 4 {
-                return Err(last);
-            }
-            attempts += 1;
-            match attempt(&p, key, system, messages, max).await {
-                Ok(a) => return Ok(a),
-                Err(e) => last = e,
-            }
+        let Some(key) = p.keys.first() else { continue };
+        match attempt(&p, key, system, messages, max).await {
+            Ok(a) => return Ok(a),
+            Err(e) => last = e,
         }
     }
     Err(last)
