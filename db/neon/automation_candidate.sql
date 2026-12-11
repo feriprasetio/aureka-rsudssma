@@ -18,7 +18,20 @@ CREATE TABLE aureka_automation.nara_daily_quota (
 );
 REVOKE ALL ON ALL TABLES IN SCHEMA aureka_automation FROM PUBLIC;
 GRANT SELECT,INSERT ON aureka_automation.daily_reports TO aureka_pmkp_report_runtime;
-GRANT SELECT(as_of_date,period_start,report) ON aureka_automation.daily_reports TO aureka_nara_report_runtime;
+-- NARA must not read raw snapshots or incident counts, even with its DB login.
+CREATE VIEW aureka_automation.nara_reports WITH (security_barrier=true) AS
+ SELECT d.as_of_date,d.period_start,
+ (SELECT jsonb_object_agg(k,
+ CASE WHEN (d.report->>k)::numeric < 10 THEN 'not shared'
+      WHEN (d.report->>k)::numeric < 50 THEN '10-49'
+      WHEN (d.report->>k)::numeric < 100 THEN '50-99'
+      WHEN (d.report->>k)::numeric < 500 THEN '100-499'
+      ELSE '500+' END)
+ FROM unnest(ARRAY['active_published_profiles','active_spm_profiles','spm_with_validated_measurements','reviewed_rooms','validated_rooms','on_time_validated_rooms','risk_register_entries','high_or_very_high_risk_entries','overdue_unclosed_mitigations','overdue_unclosed_fmea','overdue_open_actions']) AS keys(k)
+ WHERE jsonb_typeof(d.report->k)='number' AND (d.report->>k)::numeric >= 0) AS report
+ FROM aureka_automation.daily_reports d;
+REVOKE ALL ON aureka_automation.nara_reports FROM PUBLIC;
+GRANT SELECT ON aureka_automation.nara_reports TO aureka_nara_report_runtime;
 GRANT SELECT,INSERT,UPDATE ON aureka_automation.nara_daily_quota TO aureka_nara_report_runtime;
 -- Access only columns required by fixed, organization-wide aggregate queries.
 GRANT USAGE ON SCHEMA aureka_quality,aureka_risk,aureka_governance,aureka_patient_safety TO aureka_pmkp_report_runtime;

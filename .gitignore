@@ -5,3 +5,7 @@
 !.env.example
 *.pem
 *.key
+
+/node_modules/
+/build/neon-functions/
+.neon
