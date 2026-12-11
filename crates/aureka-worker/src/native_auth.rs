@@ -56,10 +56,10 @@ fn decode(row: &tokio_postgres::Row) -> Result<Session> {
 /// Fail closed if the deployment accidentally uses an owner, superuser,
 /// BYPASSRLS role, or a database not configured with forced RLS.
 async fn verify_role(client: &Client) -> Result<()> {
-    let row=client.query_one("SELECT current_user='aureka_native_auth_runtime' AND NOT r.rolsuper AND NOT r.rolbypassrls
-        AND (SELECT count(*)=5 AND bool_and(c.relrowsecurity AND c.relforcerowsecurity AND NOT pg_has_role(current_user,c.relowner,'MEMBER'))
+    let row=client.query_one("SELECT current_user='aureka_native_auth_runtime' AND NOT r.rolsuper AND NOT r.rolbypassrls AND NOT r.rolcreaterole AND NOT r.rolcreatedb AND NOT r.rolreplication
+        AND (SELECT count(*)=7 AND bool_and(c.relrowsecurity AND c.relforcerowsecurity AND NOT pg_has_role(current_user,c.relowner,'MEMBER'))
         FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE (n.nspname,c.relname) IN
-        (('aureka_auth','auth_users'),('aureka_auth','access_sessions'),('aureka_auth','login_rate_windows'),('aureka_system','user_profiles'),('aureka_system','app_roles')))
+        (('aureka_auth','auth_users'),('aureka_auth','access_sessions'),('aureka_auth','login_rate_windows'),('aureka_auth','sessions'),('aureka_auth','native_security_events'),('aureka_system','user_profiles'),('aureka_system','app_roles')))
         FROM pg_roles r WHERE r.rolname=current_user",&[]).await.map_err(|_|AuthError::Unavailable)?;
     if row.try_get::<_, bool>(0).ok() != Some(true) {
         return Err(AuthError::Unavailable);
