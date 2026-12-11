@@ -33,7 +33,10 @@ const DIAGNOSES: [Diagnosis; 2] = [
 ];
 
 pub fn diagnosis_slug(hash: &str) -> Option<&str> {
-    let path = hash.strip_prefix("#/")?.trim_end_matches('/');
+    let path = hash
+        .strip_prefix('#')?
+        .trim_start_matches('/')
+        .trim_end_matches('/');
     let mut parts = path.split('/');
     match (parts.next(), parts.next(), parts.next(), parts.next()) {
         (

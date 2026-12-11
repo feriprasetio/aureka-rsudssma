@@ -135,3 +135,68 @@ button{background:var(--accent);color:var(--on-accent);border-color:var(--accent
 
 .workspace-utility{display:grid;gap:8px;margin-block-end:12px;min-width:0}.workspace-utility-actions{display:flex;flex-wrap:wrap;gap:8px}.workspace-search-results{display:grid;gap:6px;max-height:320px;overflow:auto;padding-inline-start:1.25rem;margin-block:8px}.workspace-search-results li{overflow-wrap:anywhere}.workspace-search-results small{display:block}.workspace-utility input{max-width:100%;min-width:0}.workspace-utility [hidden]{display:none}
 .certificate-draft-stage{position:relative;aspect-ratio:842/595;border:1px solid currentColor;overflow:hidden;isolation:isolate;margin-block:12px}.certificate-draft-watermark{position:absolute;inset:0;display:grid;place-items:center;font-size:clamp(2rem,7vw,5rem);opacity:.14;transform:rotate(-25deg);pointer-events:none}.certificate-draft-element{position:absolute;transform:translate(-50%,-50%);max-width:28%;padding:2px 4px;font-size:clamp(7px,1.25vw,12px);line-height:1.1;overflow-wrap:anywhere}.certificate-draft-selected{outline:2px solid currentColor;z-index:2}@media print{body:has(.aureka-print-draft[data-print-active="yes"]) *{visibility:hidden!important}body:has(.aureka-print-draft[data-print-active="yes"]) .aureka-print-draft[data-print-active="yes"],body:has(.aureka-print-draft[data-print-active="yes"]) .aureka-print-draft[data-print-active="yes"] *{visibility:visible!important}body:has(.aureka-print-draft[data-print-active="yes"]) .aureka-print-draft[data-print-active="yes"]{position:absolute;inset:0;width:100%;height:auto;background:#fff;color:#111;border:0;box-shadow:none;overflow:visible}}
+
+/* Legacy Arctic category hierarchy. Shared theme tokens remain authoritative.
+   Native disclosure controls preserve keyboard navigation without a new JS layer. */
+.legacy-arctic-shell .sidebar{min-width:0}
+.legacy-arctic-shell #workspace-nav{display:flex;flex-direction:column;gap:6px;min-width:0}
+.legacy-category{min-width:0;border:1px solid var(--border);border-radius:9px;background:var(--surface)}
+.legacy-category summary,.legacy-lab summary{display:flex;align-items:center;gap:9px;min-height:44px;padding:9px 10px;cursor:pointer;font-size:.84rem;font-weight:650;list-style:none;overflow-wrap:anywhere}
+.legacy-category summary::-webkit-details-marker,.legacy-lab summary::-webkit-details-marker{display:none}
+.legacy-category summary::after,.legacy-lab summary::after{content:"›";margin-inline-start:auto;flex:none;color:var(--muted)}
+.legacy-category[open] summary::after,.legacy-lab[open] summary::after{transform:rotate(90deg)}
+.legacy-category-icon{font-size:1.1rem;width:1.4rem;flex:none;text-align:center}
+.legacy-category-label{min-width:0}
+.legacy-category:has(a[aria-current=page])>summary{color:var(--accent);background:var(--field);border-radius:8px}
+.legacy-group-items{padding:0 5px 5px;display:grid;gap:2px}
+.legacy-group-items .workspace-link{min-height:40px;padding-inline-start:12px}
+.legacy-quick-links{display:grid;gap:4px;min-width:0;padding-top:10px}
+.legacy-quick-links .eyebrow{margin:0}
+.legacy-lab{border-top:1px solid var(--border);padding-top:4px;margin-top:6px}
+.legacy-lab .active-link{font-size:.82rem;margin-bottom:4px;padding:8px}
+.legacy-arctic-shell .legacy-workspace-tabs{flex-wrap:nowrap;overflow-x:auto;max-width:100%;padding:4px 3px 7px;overscroll-behavior-inline:contain}
+.legacy-workspace-tabs .workspace-section-link{flex:none;white-space:nowrap;border-radius:999px}
+.legacy-arctic-shell :is(.panel,.portal-card,.table-scroll,.preferences){min-width:0}
+.legacy-arctic-shell .topbar{gap:12px}
+.legacy-arctic-shell .main{max-width:1600px}
+.legacy-arctic-shell .workspace-link:focus-visible,.legacy-category summary:focus-visible,.legacy-lab summary:focus-visible{outline-offset:-3px}
+/* Compact and horizontal modes remain usable; do not squeeze category names into icon cells. */
+@media(min-width:601px){
+  .legacy-arctic-shell[data-spatial-mode="compact"][data-spatial-position="left"] .layout{grid-template-columns:200px minmax(0,1fr)}
+  .legacy-arctic-shell[data-spatial-mode="compact"][data-spatial-position="right"] .layout{grid-template-columns:minmax(0,1fr) 200px}
+  .legacy-arctic-shell[data-spatial-mode="compact"] .workspace-link{justify-content:flex-start;font-size:.8rem;padding:6px 8px}
+  .legacy-arctic-shell:is([data-spatial-position="top"],[data-spatial-position="bottom"]) #workspace-nav,
+  .legacy-arctic-shell[data-spatial-mode="hidden"][data-spatial-dock="true"] #workspace-nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));align-items:start;overflow:visible}
+  .legacy-arctic-shell:is([data-spatial-position="top"],[data-spatial-position="bottom"]) .workspace-link{white-space:normal}
+  .legacy-arctic-shell:is([data-spatial-position="top"],[data-spatial-position="bottom"]) .legacy-quick-links{padding:0}
+}
+@media(max-width:600px){
+  .legacy-arctic-shell:not([data-spatial-mode="hidden"]) .sidebar{order:0;position:static;padding:8px 12px;max-height:none}
+  .legacy-arctic-shell:not([data-spatial-mode="hidden"]) .mobile-menu-toggle{display:block}
+  .legacy-arctic-shell:not([data-spatial-mode="hidden"]) #workspace-nav{display:none}
+  .legacy-arctic-shell:not([data-spatial-mode="hidden"]) #workspace-nav.mobile-menu-open{display:flex;max-height:min(60dvh,480px);overflow-y:auto;overflow-x:hidden;margin-top:8px}
+  .legacy-arctic-shell[data-spatial-mode="hidden"][data-spatial-dock="true"] .sidebar{position:static;max-height:40dvh;overflow:auto}
+  .legacy-arctic-shell .workspace-link{white-space:normal;justify-content:flex-start;min-height:44px}
+  .legacy-arctic-shell .main{padding:12px}
+  .legacy-arctic-shell .panel{padding:14px}
+  .legacy-arctic-shell .preferences{gap:6px}
+  .legacy-arctic-shell .preferences label{flex-wrap:wrap}
+}
+
+/* Phone presentation follows the old Arctic default: four categories + Lainnya.
+   The same desktop destinations are reused in the disclosure sheet. */
+.legacy-mobile-dock{display:none}
+.legacy-category-icon{width:21px;height:21px;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;fill:none;flex:none}
+@media(max-width:600px){
+  .shell.legacy-arctic-shell[data-spatial-position][data-spatial-mode]:not([data-spatial-mode="hidden"]) .sidebar{order:1;position:sticky;bottom:0;z-index:4;padding:6px 8px max(6px,env(safe-area-inset-bottom));overflow:visible;background:var(--surface);border-top:1px solid var(--border);border-bottom:0}
+  .shell.legacy-arctic-shell[data-spatial-position="top"][data-spatial-mode]:not([data-spatial-mode="hidden"]) .sidebar{order:0;top:0;bottom:auto}
+  .legacy-arctic-shell:not([data-spatial-mode="hidden"]) .legacy-mobile-dock{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}
+  .legacy-arctic-shell .legacy-mobile-dock button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;min-height:54px;padding:4px 2px;border:0;border-radius:8px;color:var(--text);background:transparent;font-size:.66rem;line-height:1.15;overflow-wrap:anywhere;text-align:center}
+  .legacy-arctic-shell .legacy-mobile-dock button:is([aria-current="true"],[aria-expanded="true"]){background:var(--field);color:var(--accent)}
+  .shell.legacy-arctic-shell[data-spatial-position][data-spatial-mode]:not([data-spatial-mode="hidden"]) #workspace-nav{display:none}
+  .shell.legacy-arctic-shell[data-spatial-position][data-spatial-mode]:not([data-spatial-mode="hidden"]) #workspace-nav.mobile-menu-open{position:absolute;inset-inline:8px;bottom:calc(100% + 4px);display:flex;flex-direction:column;gap:6px;margin:0;padding:10px;background:var(--surface);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow);max-height:min(58dvh,460px);overflow-y:auto;overflow-x:hidden}
+  .shell.legacy-arctic-shell[data-spatial-position="top"][data-spatial-mode]:not([data-spatial-mode="hidden"]) #workspace-nav.mobile-menu-open{top:calc(100% + 4px);bottom:auto}
+  .legacy-arctic-shell #workspace-nav.mobile-category-filter :is(.legacy-quick-links,.legacy-lab,.legacy-category:not(.mobile-category-selected)){display:none}
+  .legacy-arctic-shell #workspace-nav:not(.mobile-category-filter).mobile-menu-open .legacy-category:is([data-arctic-category="command_center"],[data-arctic-category="patient_registry"],[data-arctic-category="clinical_performance"],[data-arctic-category="quality_patient_safety"]){display:none}
+  .shell.legacy-arctic-shell[data-spatial-mode="hidden"][data-spatial-dock="true"] #workspace-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible}
+}

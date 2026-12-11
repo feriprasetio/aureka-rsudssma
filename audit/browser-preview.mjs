@@ -269,6 +269,11 @@ try {
  await page.locator('#mobile-menu-toggle').click();
  assert.equal(await page.locator('#workspace-nav').isVisible(),true);
  assert.equal(await page.locator('#mobile-menu-toggle').getAttribute('aria-expanded'),'true');
+ assert.equal(await page.locator('.legacy-mobile-dock button').count(),5);
+ await page.locator('[data-mobile-arctic-category="clinical_performance"]').click();
+ const clinicalCategory=page.locator('details[data-arctic-category="clinical_performance"]');
+ assert.equal(await clinicalCategory.isVisible(),true);
+ if(!await clinicalCategory.evaluate(node=>node.open)) await clinicalCategory.locator('summary').click();
  await page.locator('a.workspace-link[href="#/peningkatan-kinerja-klinis"]').click();
  await page.locator('#workspace-route').waitFor();
  await page.locator('#workspace-nav').waitFor({state:'hidden'});
@@ -292,10 +297,17 @@ try {
  assert.equal(await page.locator('#workspace-route a[href="#clinical-form"]').count(),0);
  await page.reload();
  await page.locator('#workspace-route[data-workspace-section="pathway-analysis"]').waitFor();
+ await page.evaluate(()=>location.hash='#mutu-klinis/clinical-pathway/hasil-capaian');
+ await page.locator('#workspace-route[data-workspace-section="pathway-analysis"]').waitFor();
  assert.equal(await page.locator('.shell').getAttribute('data-theme'),'modern');
  assert.equal(await page.locator('.shell').getAttribute('data-mode'),'system');
  const moduleLinks=await page.locator('a.workspace-link').count();
- assert.equal(moduleLinks,12);
+ assert.equal(moduleLinks,20);
+ assert.deepEqual(await page.locator('#workspace-nav [data-arctic-category]').evaluateAll(nodes=>nodes.map(node=>node.dataset.arcticCategory)),[
+   'command_center','patient_registry','clinical_performance','quality_patient_safety',
+   'hospital_management','education_training','director_supervisory_board','settings'
+ ]);
+ assert.equal(await page.locator('#workspace-nav a.workspace-link[aria-current=page]').count(),1);
  await page.locator('#workspace-route a[href="#/dashboard"]').click();
  await page.locator('#actionable-dashboard').waitFor();
  assert.equal(await page.locator('#calculate').isVisible(),false);
@@ -329,7 +341,7 @@ try {
  await page.locator('#actionable-dashboard a[href="#preview"]').click();
  await page.locator('#calculate').waitFor({state:'visible'});
  console.log('AUREKA_ACTIONABLE_DASHBOARD=8 synthetic categories, filter order, unknown vs zero, route/history/reload');
- console.log('AUREKA_WORKSPACE_ROUTES=12 links, fixture navigation, history, reload, legacy CP alias, no fabricated clinical route');
+ console.log('AUREKA_WORKSPACE_ROUTES=8 legacy categories, 20 links, fixture navigation, history, reload, legacy CP alias, no fabricated clinical route');
  await page.goto('http://127.0.0.1:8765/#/peningkatan-kinerja-klinis/clinical-pathway');
  await page.locator('#cp-diagnosis-list').waitFor();
  await page.locator('#cp-diagnosis-search').fill('  i63  ');

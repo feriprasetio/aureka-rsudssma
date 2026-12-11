@@ -18,8 +18,11 @@ Artifact 16513522637, workflow 48765085298, candidate 8e880e3c972231eee715bd56ae
 
 ## Follow-up priorities
 P0: production authenticated route correctness, actual Pages and API network timings; do not treat synthetic preview as operational.
-P1: lazy mount hidden synthetic laboratory (currently eager), memoize route resolution and defer hidden navigation list. Coordinate with open navigation restoration PR 107, which edits these same files. Preserve calculator state and deep-link behavior.
+P1: after PR 107 merged, added lazy first-visit laboratory mounting, memoized route resolution, deferred closed-search results and static normalized navigation index. Preserve calculator state and anchor navigation; synthetic browser checks added.
 P1: profile large tables with real bounded synthetic dataset, compare keyed rows/pagination/windowing. The aggregate monthly-filter DOM stability regression is covered by the new benchmark.
 P1: compare frontend-specific size profile (opt-level s/z, fat LTO) against cold startup, runtime calculations and numeric parity; do not assume smallest binary is fastest.
 P2: move large XLSX/JSON compute off main thread only after measuring; maintain size guards and stale-result rejection; evaluate WASM splitting of calculator/workbook by feature rather than removing modules.
 P2: per-route memory/long-task budgets, cancellation/timeouts for authenticated requests, end-to-end mobile interaction metrics and sustained navigation tests; never persist private payloads in browser cache.
+
+## Measured candidate baseline before lazy mounting
+CI run 48778766553, artifact 16520615260, candidate cd801b4906f12d6c79bdb0538819d64c6fdd55e1. Artifact SHA-256 verified: 600e157480d2b8b331f5f414ad3ef723d1e6553108c7b46736362440614cb9ee. Three synthetic mobile samples, median cold LCP 2640 ms, warm LCP 384 ms, route navigation 57 ms, warm WASM transfer 0, 862 DOM nodes including 483 hidden laboratory descendants and 206 hidden search descendants. WASM 5175059 raw, 1742577 gzip (Node default compression), 1145035 Brotli. These results are not production SLA or a controlled before/after comparison. Updated validator regenerates complete headers instead of stripping or ignoring rules.

@@ -174,3 +174,84 @@ fn benchmark_hydration() {
         before[2], after[2]
     );
 }
+
+fn spm_fixture(n: usize) -> (Vec<Value>, Vec<Value>) {
+    let codes = [
+        "14.4", "18.4", "19.8", "20.8", "22.7", "23.5", "24.8", "25.12", "26.7", "27.9", "37.6",
+    ];
+    let profiles: Vec<Value> = codes
+        .iter()
+        .enumerate()
+        .map(|(i, code)| json!({
+            "id":format!("p{i}"),"code":code,"room_id":code.split('.').next().unwrap().parse::<i64>().unwrap(),
+            "profile_year":2026,"schema_json":{"measurement_type":"ratio"}
+        }))
+        .collect();
+    let rows = (0..n)
+        .map(|i| {
+            let profile = &profiles[i % profiles.len()];
+            let mut values = serde_json::Map::new();
+            values.insert(
+                profile["code"].as_str().unwrap().to_owned(),
+                json!({"numerator":if i % 3 == 0 {0} else {1},"denominator":1}),
+            );
+            json!({"id":format!("r{i}"),"room_id":profile["room_id"],
+                "record_date":format!("2026-{:02}-01",i%12+1),
+                "status":if i % 7 == 0 {"rejected"} else if i % 2 == 0 {"validated"} else {" READY "},
+                "core_data":{"indicator_values":values}})
+        })
+        .collect();
+    (profiles, rows)
+}
+
+fn two_pass_spm(profiles: &[Value], rows: &[Value]) -> Value {
+    let draft = quality_results::calculate_results(profiles, rows, 2026, true).unwrap();
+    let valid = quality_results::calculate_results(profiles, rows, 2026, false).unwrap();
+    json!((0..12).map(|i|{
+        let sum=|r:&[Value],key:&str|r.iter().map(|r|r["monthly"][i][key].as_f64().unwrap_or(0.0)).sum::<f64>();
+        json!({"month":i+1,"numerator":sum(&draft,"numerator"),"denominator":sum(&draft,"denominator"),"validated_numerator":sum(&valid,"numerator"),"validated_denominator":sum(&valid,"denominator"),"ready_records":sum(&draft,"readyRecords"),"validated_records":sum(&draft,"validatedRecords")})
+    }).collect::<Vec<_>>())
+}
+
+#[test]
+fn spm_single_pass_matches_two_pass() {
+    let (profiles, rows) = spm_fixture(5000);
+    let expected = two_pass_spm(&profiles, &rows);
+    assert_eq!(
+        quality_results::spm_visite(&profiles, &rows, 2026).unwrap(),
+        expected
+    );
+    assert_eq!(
+        quality_results::spm_visite(&profiles, &[], 2026).unwrap(),
+        two_pass_spm(&profiles, &[])
+    );
+    let mut invalid = rows;
+    invalid.push(invalid[0].clone());
+    assert!(quality_results::spm_visite(&profiles, &invalid, 2026).is_err());
+}
+
+#[test]
+#[ignore = "run explicitly in release mode; no flaky wall-clock assertion"]
+fn benchmark_spm() {
+    let (profiles, rows) = spm_fixture(25000);
+    assert_eq!(
+        quality_results::spm_visite(&profiles, &rows, 2026).unwrap(),
+        two_pass_spm(&profiles, &rows)
+    );
+    let mut before = Vec::new();
+    let mut after = Vec::new();
+    for _ in 0..5 {
+        let start = Instant::now();
+        black_box(two_pass_spm(&profiles, &rows));
+        before.push(start.elapsed().as_secs_f64() * 1000.0);
+        let start = Instant::now();
+        black_box(quality_results::spm_visite(&profiles, &rows, 2026).unwrap());
+        after.push(start.elapsed().as_secs_f64() * 1000.0);
+    }
+    before.sort_by(f64::total_cmp);
+    after.sort_by(f64::total_cmp);
+    println!(
+        "SPM_BENCH rows=25000 baseline_ms={:.3} optimized_ms={:.3}",
+        before[2], after[2]
+    );
+}

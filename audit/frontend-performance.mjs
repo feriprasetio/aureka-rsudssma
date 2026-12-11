@@ -13,6 +13,7 @@ assert.ok(csp);
 const assets = new Map();
 async function scan(dir, prefix = '') {
   for (const entry of await readdir(dir, {withFileTypes:true})) {
+    if(entry.name.startsWith('.'))continue;
     const name = prefix + entry.name;
     if (entry.isDirectory()) await scan(resolve(dir, entry.name), name + '/');
     else if (entry.isFile() && !name.startsWith('_')) {
@@ -62,6 +63,8 @@ try {
     });
     const measure=async()=>{await page.locator('#actionable-dashboard').waitFor();await page.waitForFunction(()=>window.__boot>0);await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));return page.evaluate(()=>({boot_ms:Math.round(window.__boot),lcp_ms:Math.round(window.__lcp),fcp_ms:Math.round(performance.getEntriesByName('first-contentful-paint')[0]?.startTime||0),longtask_ms:Math.round(window.__tasks.reduce((n,x)=>n+x,0)),dom_nodes:document.querySelectorAll('*').length,hidden_lab_nodes:document.querySelectorAll('#preview *').length,hidden_search_nodes:document.querySelectorAll('#workspace-search-panel *').length,transfer_bytes:performance.getEntriesByType('resource').reduce((n,x)=>n+x.transferSize,0),wasm_transfer:performance.getEntriesByType('resource').filter(x=>x.name.endsWith('.wasm')).reduce((n,x)=>n+x.transferSize,0)}));};
     await page.goto(url+'#/dashboard');const cold=await measure();
+    assert.equal(cold.hidden_lab_nodes,0,'Direct dashboard must not build hidden laboratory');
+    assert.equal(await page.locator('.workspace-search-results li').count(),0,'Closed search must not build results');
     await page.reload();const warm=await measure();
     assert.ok(cold.wasm_transfer>0,'Cold WASM transfer must be measured');
     assert.equal(warm.wasm_transfer,0,'Fingerprinted WASM must reuse browser cache');
@@ -70,6 +73,20 @@ try {
     await page.locator('#cp-diagnosis-list').waitFor();
     const route_ms=Date.now()-start;
     if(i===0){
+      await page.getByRole('button',{name:'Cari modul / halaman'}).click();
+      await page.locator('.workspace-search-results li').first().waitFor();
+      await page.locator('#workspace-global-query').fill('Clinical Pathway');
+      assert.ok(await page.locator('.workspace-search-results li').count()>0);
+      await page.locator('#workspace-global-query').press('Escape');
+      assert.equal(await page.locator('.workspace-search-results li').count(),0);
+      await page.evaluate(()=>location.hash='#preview');
+      await page.locator('#calculate').waitFor();
+      await page.locator('#synthetic-input').fill('{"values":[2,3]}');
+      await page.evaluate(()=>location.hash='#/dashboard');
+      await page.locator('#actionable-dashboard').waitFor();
+      await page.evaluate(()=>location.hash='#preview');
+      await page.locator('#calculate').waitFor();
+      assert.equal(await page.locator('#synthetic-input').inputValue(),'{"values":[2,3]}','Laboratory state preserved after first visit');
       await page.evaluate(()=>location.hash='#/indikator-mutu/monitoring');
       await page.locator('#qa-ready').waitFor();
       await page.evaluate(()=>window.__profiles=document.querySelector('#qa-profiles'));
