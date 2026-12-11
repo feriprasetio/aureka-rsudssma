@@ -44,5 +44,16 @@ test("synthetic PostgreSQL migration, aggregate coverage, replay, and restricted
  await assert.rejects(c.query("SELECT incident_date FROM aureka_patient_safety.incidents"),{code:"42501"});
  const bands=(await c.query("SELECT report FROM aureka_automation.nara_reports")).rows[0].report;
  assert.equal(bands.risk_register_entries,"10-49");assert.equal(bands.reviewed_rooms,"not shared");assert.equal(Object.hasOwn(bands,"incident_records_in_period"),false);
+ // Exercise the exact additive grant and global daily budget on synthetic data.
+ await c.query("RESET ROLE; CREATE ROLE aureka_nara_runtime NOLOGIN NOSUPERUSER NOBYPASSRLS");
+ await c.query(await readFile(new URL("../db/neon/free_ai_quota_candidate.sql",import.meta.url),"utf8"));
+ await c.query("SET ROLE aureka_nara_runtime");
+ const quota="INSERT INTO aureka_automation.nara_daily_quota(quota_day,calls) VALUES($1,1) ON CONFLICT(quota_day) DO UPDATE SET calls=aureka_automation.nara_daily_quota.calls+1 WHERE aureka_automation.nara_daily_quota.calls<10 RETURNING calls";
+ for(let expected=1;expected<=10;expected++){assert.equal((await c.query(quota,["2026-12-11"])).rows[0].calls,expected);}
+ assert.equal((await c.query(quota,["2026-12-11"])).rowCount,0);
+ assert.equal((await c.query(quota,["2026-12-12"])).rows[0].calls,1);
+ await assert.rejects(c.query("SELECT report FROM aureka_automation.daily_reports"),{code:"42501"});
+ await assert.rejects(c.query("SELECT report FROM aureka_automation.nara_reports"),{code:"42501"});
+ await assert.rejects(c.query("DELETE FROM aureka_automation.nara_daily_quota"),{code:"42501"});
  }finally{await c.end();}
 });
