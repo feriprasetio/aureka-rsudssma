@@ -39,6 +39,10 @@ mod edge {
 
     async fn readiness(env: &Env) -> Result<bool> {
         let binding = env.hyperdrive("HYPERDRIVE")?;
+        #[cfg(not(feature = "ci-local-pg"))]
+        if binding.user() != "aureka_readiness_runtime" || binding.database() != "neondb" {
+            return Ok(false);
+        }
         let mut config = binding
             .connection_string()
             .parse::<tokio_postgres::Config>()
