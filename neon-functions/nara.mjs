@@ -9,21 +9,23 @@ export function selectBands(report,topic){const out={};for(const key of fields[t
 let pool;
 async function load(topic){
  pool??=makePool("NARA_DATABASE_URL");const c=await pool.connect();
- try{await verifyRole(c,"aureka_nara_report_runtime");await c.query("BEGIN");
+ try{await verifyRole(c,"aureka_nara_report_runtime");
  const r=await c.query("SELECT period_start::text,report FROM aureka_automation.nara_reports WHERE as_of_date >= (now() AT TIME ZONE 'Asia/Pontianak')::date-2 ORDER BY as_of_date DESC LIMIT 1");
  if(r.rowCount!==1)throw Error("no_recent_report");
- const q=await c.query("INSERT INTO aureka_automation.nara_daily_quota(quota_day,calls) VALUES((now() AT TIME ZONE 'Asia/Pontianak')::date,1) ON CONFLICT(quota_day) DO UPDATE SET calls=aureka_automation.nara_daily_quota.calls+1 WHERE aureka_automation.nara_daily_quota.calls<10 RETURNING calls");
- if(q.rowCount!==1){await c.query("ROLLBACK");return null;}
- const safe={period:r.rows[0].period_start,counts:selectBands(r.rows[0].report,topic)};await c.query("COMMIT");return safe;
- }catch(e){await c.query("ROLLBACK").catch(()=>{});throw e;}finally{c.release();}
+ const safe={period:r.rows[0].period_start,counts:selectBands(r.rows[0].report,topic)};return safe;
+ }finally{c.release();}
 }
-async function stream(topic,report){
- const base=process.env.NEON_AI_GATEWAY_BASE_URL,token=process.env.NEON_AI_GATEWAY_TOKEN,model=process.env.NARA_MODEL;
- if(!base||!token||!model)throw Error("gateway_unconfigured");
- const url=new URL(base);if(url.protocol!=="https:"||!url.hostname.endsWith(".aws.neon.tech")||url.pathname!=="/"||url.username||url.password||url.search||url.hash)throw Error("invalid_gateway");
- const upstream=await fetch(new URL("/v1/chat/completions",url),{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+token},body:JSON.stringify({model,stream:true,max_tokens:400,messages:[{role:"system",content:"Anda NARA, asisten administrasi mutu. Jelaskan agregat berkelompok secara hati-hati dalam bahasa Indonesia. Jangan menebak angka, pasien, diagnosis, pencapaian target, atau kepatuhan. Nilai not shared berarti tidak dibagikan. Bukan rekomendasi klinis."},{role:"user",content:JSON.stringify({topic,report})}]}),redirect:"error",signal:AbortSignal.timeout(90000)});
- if(!upstream.ok||!upstream.body||!upstream.headers.get("content-type")?.includes("text/event-stream"))throw Error("gateway_unavailable");
- return new Response(upstream.body,{headers:{"content-type":"text/event-stream","cache-control":"no-store, no-transform","x-content-type-options":"nosniff"}});
+const labels={active_published_profiles:"Profil indikator aktif dan dipublikasikan",active_spm_profiles:"Profil SPM aktif",spm_with_validated_measurements:"Indikator SPM dengan pengukuran tervalidasi",reviewed_rooms:"Ruangan dengan review bulanan",validated_rooms:"Ruangan dengan validasi laporan",on_time_validated_rooms:"Ruangan dengan validasi tepat waktu",risk_register_entries:"Entri risk register",high_or_very_high_risk_entries:"Entri risiko tinggi atau sangat tinggi",overdue_unclosed_mitigations:"RTP belum ditutup dan melewati target",overdue_unclosed_fmea:"FMEA belum ditutup dan melewati target",overdue_open_actions:"Tindak lanjut terbuka melewati tenggat"};
+export function localAnalysis(topic,report){
+ if(!Object.hasOwn(fields,topic)||typeof report?.period!=="string"||!/^\d{4}-\d{2}-01$/.test(report.period))throw Error("invalid_report");
+ const counts=selectBands(report.counts,topic);
+ const lines=Object.entries(counts).map(([key,band])=>labels[key]+": "+(band==="not shared"?"tidak ditampilkan":band)+".");
+ const next=topic==="quality"?"Verifikasi kelengkapan sumber dan denominator indikator sebelum menilai capaian.":topic==="risk"?"Tinjau tenggat dan status tindak lanjut bersama pemilik risiko.": "Verifikasi data sumber dan susun prioritas berdasarkan bukti.";
+ return {mode:"deterministic",model:"aureka-rule-engine-v1",topic,period:report.period,counts,answer:["Ringkasan operasional AUREKA. Data mutu menggunakan periode bulan tertutup; inventaris risiko mengikuti snapshot harian.",...lines,next,"Rentang bukan angka persis; kategori tidak ditampilkan bukan nol. Ini bukan penilaian kepatuhan atau keputusan klinis."].join("\n")};
+}
+function stream(topic,report){
+ const result=localAnalysis(topic,report);
+ return new Response("event: analysis\ndata: "+JSON.stringify(result)+"\n\nevent: done\ndata: {}\n\n",{headers:{"content-type":"text/event-stream; charset=utf-8","cache-control":"no-store, no-transform","x-content-type-options":"nosniff"}});
 }
 export function handler({loadReport=load,streamReport=stream,env=process.env}={}){return {async fetch(req){
  if(new URL(req.url).pathname!=="/analysis")return json({error:"not_found"},404);
@@ -32,6 +34,6 @@ export function handler({loadReport=load,streamReport=stream,env=process.env}={}
  if(env.NARA_ENABLED!=="1"||!validSecret(req.headers.get("x-secret"),env.NARA_ORIGIN_SECRET))return json({error:"unauthorized"},401);
  let body;try{body=await readJson(req);}catch{return json({error:"invalid_body"},400);}
  if(!body||Object.keys(body).length!==1||typeof body.topic!=="string"||!Object.hasOwn(fields,body.topic))return json({error:"invalid_topic"},400);
- try{const report=await loadReport(body.topic);if(!report)return json({error:"quota_exceeded"},429);return await streamReport(body.topic,report);}catch{return json({error:"analysis_unavailable"},503);}
+ try{const report=await loadReport(body.topic);if(!report)return json({error:"report_unavailable"},503);if(req.headers.get("accept")==="application/json")return json(localAnalysis(body.topic,report));return await streamReport(body.topic,report);}catch{return json({error:"analysis_unavailable"},503);}
  }};}
 export default handler();

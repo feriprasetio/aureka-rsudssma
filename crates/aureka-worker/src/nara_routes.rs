@@ -256,7 +256,7 @@ async fn run(client: &mut Client, env: &Env, token: &str, input: Input) -> R<Val
     if input.warmup == Some(true) || input.routing_status == Some(true) {
         tx.commit().await.map_err(|_| AuthError::Unavailable)?;
         return Ok(
-            json!({"ok":true,"routing":nara_provider::status(env),"enabled":env.var("NARA_ALLOW_EXTERNAL_AI").map(|v|v.to_string()).ok().as_deref()==Some("1")}),
+            json!({"ok":true,"routing":nara_provider::status(env),"enabled":true,"external_ai_enabled":nara_provider::free_ai_enabled(env) || (nara_provider::flag(env,"NARA_ALLOW_EXTERNAL_AI") && nara_provider::flag(env,"NARA_ALLOW_LEGACY_PROVIDER_BILLING"))}),
         );
     }
     if input.task.as_deref().is_some_and(|s| !s.is_empty())
@@ -341,6 +341,36 @@ async fn run(client: &mut Client, env: &Env, token: &str, input: Input) -> R<Val
         None
     };
     let ok = quota(&tx, &principal).await?;
+    let free_topic = if ok && operational.is_none() && nara_provider::free_ai_enabled(env) {
+        nara_provider::free_ai_topic(question)
+    } else {
+        None
+    };
+    // Atomic, global UTC quota (not per isolate). Reserve before inference.
+    // Missing grant or table must fail closed; use local mode unless fully configured.
+    let free_reserved = if free_topic.is_some() {
+        tx.batch_execute("SAVEPOINT nara_free_quota")
+            .await
+            .map_err(|_| AuthError::Unavailable)?;
+        let reservation = tx.query_opt("INSERT INTO aureka_automation.nara_daily_quota(quota_day,calls) VALUES((now() AT TIME ZONE 'UTC')::date,1)
+        ON CONFLICT(quota_day) DO UPDATE SET calls=aureka_automation.nara_daily_quota.calls+1
+        WHERE aureka_automation.nara_daily_quota.calls<10 RETURNING calls",&[]).await;
+        let reserved = match reservation {
+            Ok(row) => row.is_some(),
+            Err(_) => {
+                tx.batch_execute("ROLLBACK TO SAVEPOINT nara_free_quota")
+                    .await
+                    .map_err(|_| AuthError::Unavailable)?;
+                false
+            }
+        };
+        tx.batch_execute("RELEASE SAVEPOINT nara_free_quota")
+            .await
+            .map_err(|_| AuthError::Unavailable)?;
+        reserved
+    } else {
+        false
+    };
     tx.commit().await.map_err(|_| AuthError::Unavailable)?;
     if !ok {
         return Err(AuthError::Limited);
@@ -358,19 +388,28 @@ async fn run(client: &mut Client, env: &Env, token: &str, input: Input) -> R<Val
         system
     };
     let messages = [json!({"role":"user","content":question})];
-    let answer = nara_provider::ask(
-        env,
-        &system,
-        &messages,
-        input.preferred_provider.as_deref(),
-        input.module_slug.as_deref(),
-        max,
-    )
-    .await
-    .map_err(|e| match e {
-        nara_provider::ProviderError::Limited => AuthError::Limited,
-        _ => AuthError::Unavailable,
-    })?;
+    let local = || {
+        nara_provider::local_answer(question, input.module_slug.as_deref(), operational.as_ref())
+    };
+    let answer = if free_reserved {
+        match nara_provider::ask_free_ai(env, free_topic.ok_or(AuthError::Invalid)?).await {
+            Ok(answer) if privacy_ok(&answer.text) => answer,
+            _ => local(),
+        }
+    } else if nara_provider::flag(env, "NARA_ALLOW_LEGACY_PROVIDER_BILLING") {
+        nara_provider::ask(
+            env,
+            &system,
+            &messages,
+            input.preferred_provider.as_deref(),
+            input.module_slug.as_deref(),
+            max,
+        )
+        .await
+        .unwrap_or_else(|_| local())
+    } else {
+        local()
+    };
     if !privacy_ok(&answer.text) {
         return Err(AuthError::Invalid);
     }

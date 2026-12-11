@@ -66,10 +66,14 @@ pub struct Answer {
     pub prompt_tokens: i32,
     pub completion_tokens: i32,
 }
-fn flag(env: &Env, name: &str) -> bool {
+pub(crate) fn flag(env: &Env, name: &str) -> bool {
     env.var(name).map(|v| v.to_string()).ok().as_deref() == Some("1")
 }
 fn configured(env: &Env, _preferred: Option<&str>, _module: Option<&str>) -> Vec<Provider> {
+    // Free-first: do not silently use an existing billable credential.
+    if !flag(env, "NARA_ALLOW_LEGACY_PROVIDER_BILLING") {
+        return Vec::new();
+    }
     let order = env
         .var("AI_PROVIDER_ORDER")
         .map(|v| v.to_string())
@@ -146,7 +150,16 @@ fn configured(env: &Env, _preferred: Option<&str>, _module: Option<&str>) -> Vec
     out
 }
 pub fn status(env: &Env) -> Value {
-    json!({"providers":configured(env,None,None).iter().map(|p|json!({"id":p.id,"model":p.model,"configured":true})).collect::<Vec<_>>()})
+    let mut providers = vec![
+        json!({"id":"local","model":"aureka-rule-engine-v1","configured":true}),
+        json!({"id":"workers-ai","model":"llama-3.1-8b-instruct-fp8-fast","configured":free_ai_enabled(env)}),
+    ];
+    providers.extend(
+        configured(env, None, None)
+            .iter()
+            .map(|p| json!({"id":p.id,"model":p.model,"configured":true})),
+    );
+    json!({"providers":providers})
 }
 fn tokens(v: &Value) -> i32 {
     v.as_i64()
@@ -299,7 +312,11 @@ pub async fn embed_document(
     code: &str,
     parts: &[String],
 ) -> Result<Vec<Vec<f32>>, ProviderError> {
-    if !flag(env, "NARA_ALLOW_EXTERNAL_AI") || parts.is_empty() || parts.len() > 120 {
+    if !flag(env, "NARA_ALLOW_EXTERNAL_AI")
+        || !flag(env, "NARA_ALLOW_LEGACY_PROVIDER_BILLING")
+        || parts.is_empty()
+        || parts.len() > 120
+    {
         return Err(ProviderError::Unavailable);
     }
     let key = env
@@ -382,4 +399,109 @@ pub async fn embed_document(
         output.append(&mut batch);
     }
     Ok(output)
+}
+
+/// Bounded, public educational topic only. Never pass caller text or operational data.
+pub(crate) fn free_ai_topic(question: &str) -> Option<&'static str> {
+    match question.trim().to_ascii_lowercase().as_str() {
+        "panduan pdsa" => Some("Siklus PDSA"),
+        "panduan pareto" => Some("Diagram Pareto"),
+        "panduan fmea" => Some("Metode FMEA"),
+        "panduan spc" => Some("Statistical Process Control"),
+        _ => None,
+    }
+}
+
+pub(crate) fn free_ai_enabled(env: &Env) -> bool {
+    flag(env, "NARA_ALLOW_WORKERS_AI") && flag(env, "NARA_FREE_PLAN_VERIFIED")
+}
+
+pub(crate) fn local_answer(
+    question: &str,
+    module: Option<&str>,
+    operational: Option<&Value>,
+) -> Answer {
+    let guidance = match free_ai_topic(question) {
+        Some("Siklus PDSA") => {
+            Some("Plan: tetapkan masalah dan ukuran keberhasilan. Do: uji perubahan kecil. Study: bandingkan hasil dengan baseline. Act: adopsi, sesuaikan, atau hentikan berdasarkan bukti.")
+        }
+        Some("Diagram Pareto") => {
+            Some("Tentukan kategori dan frekuensi dengan periode yang konsisten; urutkan menurun; hitung proporsi dan persentase kumulatif. Prioritas tidak otomatis ditentukan oleh frekuensi saja.")
+        }
+        Some("Metode FMEA") => {
+            Some("Petakan proses, mode kegagalan, dampak, penyebab dan kontrol. Nilai severity, occurrence, detection sesuai rubrik internal; RPN adalah hasil perkalian, bukan satu-satunya dasar prioritas.")
+        }
+        Some("Statistical Process Control") => {
+            Some("Pilih control chart sesuai tipe data dan denominator. Gunakan baseline yang stabil, batas kendali yang sesuai, serta aturan variasi khusus; batas kendali berbeda dari target mutu.")
+        }
+        _ => None,
+    };
+    let guidance = guidance.unwrap_or(match module {
+        Some("mutu_indikator") => {
+            "Periksa definisi operasional, numerator, denominator, periode, serta validasi sumber. Jangan menyamakan jumlah entri dengan capaian indikator."
+        }
+        Some("ikp_keselamatan") => {
+            "Pisahkan pelaporan insiden, investigasi, dan pemantauan efektivitas tindak lanjut; klasifikasi mengikuti pedoman internal."
+        }
+        Some("icd10_coding") => {
+            "Validasi koding melalui dokumentasi dan kamus resmi. Mode ini tidak menetapkan kode klinis."
+        }
+        Some("clinical_pathway") => {
+            "Gunakan kriteria inklusi, deviasi yang terdokumentasi, dan audit klinis oleh tim berwenang."
+        }
+        Some("riset_statistik") => {
+            "Tentukan desain, skala variabel, asumsi, dan kualitas data sebelum memilih uji statistik."
+        }
+        Some("eksekutif_pdsa") => {
+            "Tetapkan masalah, indikator keberhasilan, uji perubahan kecil, evaluasi hasil, dan tindak lanjut."
+        }
+        _ => {
+            "Gunakan modul mutu, risiko, keselamatan, atau pelaporan untuk memperoleh data terverifikasi."
+        }
+    });
+    let mut text = format!("Mode analitik lokal tanpa LLM. {guidance}");
+    if let Some(value) = operational {
+        text.push_str("\nAgregat logbook yang telah diizinkan: ");
+        text.push_str(&value.to_string());
+        text.push_str("\nJumlah entri bukan jumlah pasien atau capaian indikator.");
+    } else {
+        text.push_str(" Tidak ada snapshot operasional dalam jawaban ini.");
+    }
+    text.push_str(
+        " Ini panduan umum, bukan interpretasi bebas atas pertanyaan atau keputusan klinis.",
+    );
+    Answer {
+        text,
+        model: "aureka:local-rules-v1".into(),
+        prompt_tokens: 0,
+        completion_tokens: 0,
+    }
+}
+
+pub(crate) async fn ask_free_ai(env: &Env, topic: &'static str) -> Result<Answer, ProviderError> {
+    if !free_ai_enabled(env) {
+        return Err(ProviderError::Unavailable);
+    }
+    // Fixed prompts only; caller cannot set model, token cap or input.
+    let ai = env.ai("AI").map_err(|_| ProviderError::Unavailable)?;
+    let response: Value = ai
+        .run("@cf/meta/llama-3.1-8b-instruct-fp8-fast", json!({
+        "messages":[{"role":"system","content":"Jelaskan metode administrasi mutu secara umum dalam bahasa Indonesia. Jangan mengarang data atau memberikan saran klinis."},{"role":"user","content":format!("Jelaskan langkah dasar {topic}, maksimal 5 langkah.")}],
+        "max_tokens":256,
+        "temperature":0.1
+        }))
+        .await
+        .map_err(|_| ProviderError::Unavailable)?;
+    let raw = response["response"]
+        .as_str()
+        .ok_or(ProviderError::InvalidOutput)?;
+    let text = remove_reasoning(raw)
+        .filter(|s| s.chars().count() <= 2500)
+        .ok_or(ProviderError::InvalidOutput)?;
+    Ok(Answer {
+        text,
+        model: "workers-ai:llama-3.1-8b-instruct-fp8-fast".into(),
+        prompt_tokens: tokens(&response["usage"]["prompt_tokens"]),
+        completion_tokens: tokens(&response["usage"]["completion_tokens"]),
+    })
 }
