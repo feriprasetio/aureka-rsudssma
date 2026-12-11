@@ -161,7 +161,7 @@ pub(crate) async fn managed_session(
     verify_role(client).await?;
     let mapping_safe = client.query_one(
         "SELECT relrowsecurity AND relforcerowsecurity AND NOT pg_has_role(current_user,relowner,'MEMBER')
-         FROM pg_class WHERE oid='aureka_auth.managed_identity_links'::regclass",
+         FROM pg_class WHERE oid='aureka_auth.external_identity_links'::regclass",
         &[],
     ).await.map_err(|_| AuthError::Unavailable)?;
     if mapping_safe.try_get::<_, bool>(0).ok() != Some(true) {
@@ -170,11 +170,11 @@ pub(crate) async fn managed_session(
     let row = client
         .query_opt(
             "SELECT u.id::text,r.code,p.primary_room_id,p.must_change_password
-         FROM aureka_auth.managed_identity_links m
+         FROM aureka_auth.external_identity_links m
          JOIN aureka_auth.auth_users u ON u.id=m.user_id
          JOIN aureka_system.user_profiles p ON p.user_id=u.id
          JOIN aureka_system.app_roles r ON r.id=p.role_id
-         WHERE m.issuer=$1 AND m.subject=$2 AND m.revoked_at IS NULL
+         WHERE m.issuer=$1 AND m.subject=$2 AND m.disabled_at IS NULL
            AND u.disabled_at IS NULL AND p.is_active AND p.deactivated_at IS NULL AND r.is_active",
             &[&issuer, &subject],
         )
