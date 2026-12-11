@@ -55,16 +55,32 @@ class Candidate(unittest.TestCase):
         with tarfile.open(out) as tar:
             self.assertEqual(tar.getnames(), ["index.js", "index_bg.wasm", "worker/shim.mjs"])
 
-    def test_worker_wrapper_without_parent_modules_refused(self):
+    def test_worker_without_compatibility_shim(self):
+        (self.worker / "worker/shim.mjs").unlink()
+        p.validate(p.files(self.pages), p.files(self.worker), "https://api.aureka.invalid")
+
+    def test_worker_missing_root_entrypoint_refused(self):
         (self.worker / "index.js").unlink()
+        with self.assertRaisesRegex(ValueError, "entrypoint"):
+            p.validate(p.files(self.pages), p.files(self.worker), "https://api.aureka.invalid")
+
+    def test_worker_missing_root_wasm_refused(self):
+        (self.worker / "index_bg.wasm").unlink()
         with self.assertRaisesRegex(ValueError, "module graph"):
             p.validate(p.files(self.pages), p.files(self.worker), "https://api.aureka.invalid")
 
-    def test_legacy_worker_layout(self):
+    def test_worker_wrong_wasm_import_refused(self):
+        (self.worker / "index.js").write_text("import wasm from './wrong.wasm';")
+        with self.assertRaisesRegex(ValueError, "canonical WASM"):
+            p.validate(p.files(self.pages), p.files(self.worker), "https://api.aureka.invalid")
+
+    def test_worker_legacy_only_refused(self):
+        (self.worker / "index.js").unlink()
         (self.worker / "index_bg.wasm").unlink()
         (self.worker / "worker/shim.mjs").write_text("import wasm from './index.wasm';")
         (self.worker / "worker/index.wasm").write_bytes(b"fixture")
-        p.validate(p.files(self.pages), p.files(self.worker), "https://api.aureka.invalid")
+        with self.assertRaises(ValueError):
+            p.validate(p.files(self.pages), p.files(self.worker), "https://api.aureka.invalid")
 
     def test_worker_size_gate(self):
         (self.worker / "index_bg.wasm").write_bytes(b"x" * 3_000_000)
