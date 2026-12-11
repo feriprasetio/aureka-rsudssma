@@ -1,0 +1,43 @@
+"""Prepare the public GitHub Pages artifact without production credentials."""
+from pathlib import Path
+import html
+import re
+
+dist = Path("apps/web/dist")
+index = dist / "index.html"
+source = index.read_text(encoding="utf-8")
+headers = (dist / "_headers").read_text(encoding="utf-8")
+matches = re.findall(r"^  Content-Security-Policy: (.+)$", headers, re.M)
+if len(matches) != 1:
+    raise SystemExit("Expected exactly one generated CSP")
+policy = matches[0]
+if "connect-src 'self';" not in policy:
+    raise SystemExit("Unexpected API origin in public preview")
+# GitHub Pages does not implement Cloudflare _headers. Enforce the supported
+# CSP directives in an early meta tag; frame-ancestors requires an HTTP header.
+policy = policy.replace("frame-ancestors 'none'; ", "")
+policy = policy.replace("connect-src 'self';", "connect-src https://feriprasetio.github.io/aureka-rsudssma/;")
+if source.count("<head>") != 1 or source.count("<body>") != 1:
+    raise SystemExit("Unexpected HTML document structure")
+tag = '<meta http-equiv="Content-Security-Policy" content="' + html.escape(policy, quote=True) + '">'
+source = source.replace("<head>", "<head>\n  " + tag + '\n  <meta name="referrer" content="no-referrer">', 1)
+source = source.replace("<body>", '<body>\n  <aside role="status" id="github-preview-notice">PREVIEW SINTETIS — BUKAN PRODUKSI. Jangan masukkan data pasien, kredensial, atau informasi rumah sakit yang bersifat rahasia.</aside>', 1)
+if not re.search(r'<meta\s+name="robots"\s+content="noindex, nofollow"', source):
+    raise SystemExit("Missing noindex")
+if "/aureka-rsudssma/" not in source:
+    raise SystemExit("Missing GitHub Pages project base path")
+index.write_text(source, encoding="utf-8")
+# Remove Trunk's internal build lock, not a runtime asset. Never publish it.
+lock = dist / ".trunk-lock"
+if lock.is_symlink() or (lock.exists() and not lock.is_file()):
+    raise SystemExit("Unexpected Trunk lock type")
+lock.unlink(missing_ok=True)
+# Publish only explicit frontend static assets. Refuse unexpected output.
+allowed = {".html", ".js", ".css", ".wasm", ".glb", ".svg", ".png", ".webp", ".ico", ".woff", ".woff2"}
+for file in dist.rglob("*"):
+    if file.is_symlink():
+        raise SystemExit(f"Unexpected symlink: {file}")
+    if file.is_file() and file.name != "_headers" and file.suffix.lower() not in allowed:
+        raise SystemExit(f"Unexpected public artifact file: {file}")
+(dist / "_headers").unlink()
+(dist / ".nojekyll").touch()

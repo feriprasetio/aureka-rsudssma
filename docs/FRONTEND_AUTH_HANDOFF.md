@@ -1,0 +1,7 @@
+<!-- Historical migration note from PR #83. Describes the source snapshot, not current main or production readiness. Superseded where newer verified implementation differs. -->
+
+# Rust frontend authentication migration boundary
+
+The production Worker still has only health/readiness routes; the authorized Quality Workerd endpoint on the integration candidate is CI-only. Do not invent production login/logout or refresh paths. The existing Axum bridge is opt-in loopback staging and still forwards to legacy upstream authentication.
+
+This batch strengthens that existing frontend bridge: same-origin requests, omit browser credentials, reject redirects, no-store request header, explicit JSON acceptance, response length check after receipt, local credential-format validation, session UUID/role/room/password flag validation, access-token syntax checks (not signature verification), rejected refresh-token response, per-row unit/year/active status and cursor checks, duplicate aggregate rejection, explicit sign-out confirmation. Primary room scope remains server-authorized. Client validation is not authentication, authorization, token verification, revocation, or RLS. No localStorage/sessionStorage tokens; no production accounts. The Worker login endpoint, authorized permissions contract, password change, refresh/revocation, production API routing and data storage remain blocked by backend parity gates. The code is unbuilt and untested in this batch. Existing automatic CI may run.
