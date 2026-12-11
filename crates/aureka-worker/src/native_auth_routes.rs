@@ -12,7 +12,7 @@ const RESET:&str="/functions/v1/aureka-admin-reset-unit-password";
 fn retired(path:&str)->bool{matches!(path,
     "/functions/v1/aureka-spo-analyze"|"/functions/v1/aureka-secretariat-parse"|"/functions/v1/aureka-provision-unit-accounts")}
 pub fn handles(path:&str)->bool{retired(path)||matches!(path,LOGIN|LEGACY_LOGIN|RESET|"/api/v1/native/session"|"/api/v1/native/logout"|"/api/v1/native/change-password")}
-fn respond(value:Value,status:u16,cors:bool)->Result<Response>{
+pub(crate) fn respond(value:Value,status:u16,cors:bool)->Result<Response>{
     let mut r=Response::from_json(&value)?.with_status(status);
     let h=r.headers_mut();
     h.set("Cache-Control","no-store, max-age=0")?;
@@ -21,12 +21,13 @@ fn respond(value:Value,status:u16,cors:bool)->Result<Response>{
     if cors{h.set("Access-Control-Allow-Origin",ORIGIN)?;h.set("Access-Control-Allow-Methods","GET, POST, OPTIONS")?;h.set("Access-Control-Allow-Headers","authorization, content-type")?;}
     Ok(r)
 }
-fn fail(err:AuthError,cors:bool)->Result<Response>{
+pub(crate) fn fail(err:AuthError,cors:bool)->Result<Response>{
     let (status,code)=match err{AuthError::Invalid=>(400,"invalid_request"),AuthError::Denied=>(401,"unauthorized"),AuthError::Limited=>(429,"rate_limited"),AuthError::Unavailable=>(503,"unavailable")};
     respond(json!({"error":code}),status,cors)
 }
-async fn connect(env:&Env)->std::result::Result<Client,AuthError>{
-    let h=env.hyperdrive("AUTH_HYPERDRIVE").map_err(|_|AuthError::Unavailable)?;
+async fn connect(env:&Env)->std::result::Result<Client,AuthError>{connect_binding(env,"AUTH_HYPERDRIVE").await}
+pub(crate) async fn connect_binding(env:&Env,binding:&str)->std::result::Result<Client,AuthError>{
+    let h=env.hyperdrive(binding).map_err(|_|AuthError::Unavailable)?;
     let socket=Socket::builder().secure_transport(SecureTransport::StartTls).connect(h.host(),h.port()).map_err(|_|AuthError::Unavailable)?;
     let mut config=h.connection_string().parse::<tokio_postgres::Config>().map_err(|_|AuthError::Unavailable)?;
     config.ssl_mode(SslMode::Require);
@@ -34,21 +35,26 @@ async fn connect(env:&Env)->std::result::Result<Client,AuthError>{
     wasm_bindgen_futures::spawn_local(async move{let _=connection.await;});
     Ok(client)
 }
-fn token(req:&Request)->std::result::Result<String,AuthError>{
+pub(crate) fn token(req:&Request)->std::result::Result<String,AuthError>{
     let value=req.headers().get("Authorization").map_err(|_|AuthError::Denied)?.ok_or(AuthError::Denied)?;
     let (scheme,token)=value.split_once(' ').ok_or(AuthError::Denied)?;
     if !scheme.eq_ignore_ascii_case("bearer")||!native_auth::valid_token(token){return Err(AuthError::Denied);}
     Ok(token.to_owned())
 }
-async fn body<T:serde::de::DeserializeOwned>(req:&mut Request)->std::result::Result<T,AuthError>{
+async fn body<T:serde::de::DeserializeOwned>(req:&mut Request)->std::result::Result<T,AuthError>{bounded_body(req,4096).await}
+pub(crate) async fn bounded_body<T:serde::de::DeserializeOwned>(req:&mut Request,max:usize)->std::result::Result<T,AuthError>{
     // Require a bounded content-length for credential operations. No logs or
     // implicit parsing of multipart/binary uploads. Browser fetch supplies it.
     let len=req.headers().get("Content-Length").map_err(|_|AuthError::Invalid)?.and_then(|s|s.parse::<usize>().ok()).ok_or(AuthError::Invalid)?;
-    if !(1..=4096).contains(&len){return Err(AuthError::Invalid);}
+    if !(1..=max).contains(&len){return Err(AuthError::Invalid);}
     let ct=req.headers().get("Content-Type").map_err(|_|AuthError::Invalid)?.unwrap_or_default();
     if ct.split(';').next()!=Some("application/json"){return Err(AuthError::Invalid);}
     if req.headers().get("Content-Encoding").map_err(|_|AuthError::Invalid)?.is_some_and(|v|v!="identity"){return Err(AuthError::Invalid);}
-    let bytes=req.bytes().await.map_err(|_|AuthError::Invalid)?;
+    let mut bytes=Vec::with_capacity(len);
+    let stream=req.stream().map_err(|_|AuthError::Invalid)?;
+    use futures_util::StreamExt;
+    futures_util::pin_mut!(stream);
+    while let Some(chunk)=stream.next().await{let chunk=chunk.map_err(|_|AuthError::Invalid)?;if bytes.len().checked_add(chunk.len()).is_none_or(|n|n>len||n>max){return Err(AuthError::Invalid);}bytes.extend_from_slice(&chunk);}
     if bytes.len()!=len{return Err(AuthError::Invalid);}
     serde_json::from_slice(&bytes).map_err(|_|AuthError::Invalid)
 }
