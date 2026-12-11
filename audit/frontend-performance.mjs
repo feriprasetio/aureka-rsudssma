@@ -39,7 +39,7 @@ const server=createServer((req,res)=>{
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const url='http://127.0.0.1:'+server.address().port+'/';
 const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
-const result={scope:'synthetic local gzip server; 390x844; 4x CPU slowdown; 10 Mbps/80ms; not a production SLA',assets:[...assets].map(([name,a])=>({name,raw_bytes:a.bytes.length,gzip_bytes:a.gzip.length,brotli_bytes:a.brotli.length})),runs:[]};
+const result={profile:process.env.AUREKA_BENCH_PROFILE||'default',scope:'synthetic local gzip server; 390x844; 4x CPU slowdown; 10 Mbps/80ms; not a production SLA',assets:[...assets].map(([name,a])=>({name,raw_bytes:a.bytes.length,gzip_bytes:a.gzip.length,brotli_bytes:a.brotli.length})),runs:[]};
 try {
   const wasm=result.assets.filter(x=>x.name.endsWith('.wasm'));
   assert.ok(wasm.length>0);
@@ -53,7 +53,9 @@ try {
     await cdp.send('Network.emulateNetworkConditions',{offline:false,latency:80,downloadThroughput:1250000,uploadThroughput:250000});
     await cdp.send('Emulation.setCPUThrottlingRate',{rate:4});
     await page.addInitScript(()=>{
-      window.__boot=0;window.__lcp=0;window.__tasks=[];window.__timers=new Set();
+      window.__boot=0;window.__lcp=0;window.__tasks=[];window.__timers=new Set();window.__cls=0;
+      let sessionValue=0,sessionStart=0,lastShift=0;
+      new PerformanceObserver(list=>{for(const e of list.getEntries()){if(e.hadRecentInput)continue;if(e.startTime-lastShift>1000||e.startTime-sessionStart>5000){sessionValue=0;sessionStart=e.startTime;}sessionValue+=e.value;lastShift=e.startTime;window.__cls=Math.max(window.__cls,sessionValue);}}).observe({type:'layout-shift',buffered:true});
       addEventListener('TrunkApplicationStarted',()=>window.__boot=performance.now());
       new PerformanceObserver(list=>{for(const e of list.getEntries())window.__lcp=e.startTime}).observe({type:'largest-contentful-paint',buffered:true});
       new PerformanceObserver(list=>{for(const e of list.getEntries())window.__tasks.push(e.duration)}).observe({type:'longtask',buffered:true});
@@ -61,7 +63,7 @@ try {
       window.setInterval=(fn,delay,...args)=>{const id=originalSet(fn,delay,...args);if(delay===200)window.__timers.add(id);return id;};
       window.clearInterval=id=>{window.__timers.delete(id);return originalClear(id);};
     });
-    const measure=async()=>{await page.locator('#actionable-dashboard').waitFor();await page.waitForFunction(()=>window.__boot>0);await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));return page.evaluate(()=>({boot_ms:Math.round(window.__boot),lcp_ms:Math.round(window.__lcp),fcp_ms:Math.round(performance.getEntriesByName('first-contentful-paint')[0]?.startTime||0),longtask_ms:Math.round(window.__tasks.reduce((n,x)=>n+x,0)),dom_nodes:document.querySelectorAll('*').length,hidden_lab_nodes:document.querySelectorAll('#preview *').length,hidden_search_nodes:document.querySelectorAll('#workspace-search-panel *').length,transfer_bytes:performance.getEntriesByType('resource').reduce((n,x)=>n+x.transferSize,0),wasm_transfer:performance.getEntriesByType('resource').filter(x=>x.name.endsWith('.wasm')).reduce((n,x)=>n+x.transferSize,0)}));};
+    const measure=async()=>{await page.locator('#actionable-dashboard').waitFor();await page.waitForFunction(()=>window.__boot>0);await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));return page.evaluate(()=>({boot_ms:Math.round(window.__boot),lcp_ms:Math.round(window.__lcp),cls:Number(window.__cls.toFixed(4)),fcp_ms:Math.round(performance.getEntriesByName('first-contentful-paint')[0]?.startTime||0),longtask_ms:Math.round(window.__tasks.reduce((n,x)=>n+x,0)),dom_nodes:document.querySelectorAll('*').length,hidden_lab_nodes:document.querySelectorAll('#preview *').length,hidden_search_nodes:document.querySelectorAll('#workspace-search-panel *').length,transfer_bytes:performance.getEntriesByType('resource').reduce((n,x)=>n+x.transferSize,0),wasm_transfer:performance.getEntriesByType('resource').filter(x=>x.name.endsWith('.wasm')).reduce((n,x)=>n+x.transferSize,0)}));};
     await page.goto(url+'#/dashboard');const cold=await measure();
     assert.equal(cold.hidden_lab_nodes,0,'Direct dashboard must not build hidden laboratory');
     assert.equal(await page.locator('.workspace-search-results li').count(),0,'Closed search must not build results');
@@ -104,7 +106,27 @@ try {
       await page.waitForFunction(()=>window.__timers.size===0);
       await mascot.getByRole('button',{name:'Tutup maskot 3D'}).click();
     }
-    result.runs.push({cold,warm,route_ms,errors});
+    const sum_samples=[];
+    if(process.env.AUREKA_BENCH_CALCULATION==='1'){
+      await page.evaluate(()=>location.hash='#preview');
+      await page.locator('#calculate').waitFor({state:'visible'});
+      await page.selectOption('#calculator','sum');
+      for(let j=0;j<7;j++){
+        const values=Array.from({length:2048},(_,k)=>(k+j)%10+1);
+        const expected=values.reduce((a,b)=>a+b,0);
+        await page.locator('#synthetic-input').fill(JSON.stringify({values}));
+        const timing=await page.locator('#calculate').evaluate(async button=>{
+          const start=performance.now();
+          button.click();
+          const dispatch=performance.now()-start;
+          await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+          return {dispatch_ms:dispatch,next_paint_proxy_ms:performance.now()-start};
+        });
+        assert.equal(JSON.parse(await page.locator('#result').innerText()).sum,expected);
+        if(j>1)sum_samples.push(timing);
+      }
+    }
+    result.runs.push({cold,warm,route_ms,sum_samples,errors});
     assert.deepEqual(errors,[]);
     await ctx.close();
   }

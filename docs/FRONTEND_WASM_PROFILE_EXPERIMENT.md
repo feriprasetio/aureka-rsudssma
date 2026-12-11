@@ -1,0 +1,7 @@
+# WASM compiler profile experiment
+
+The optimized frontend was merged at 82ed96af8fe4e3329988acb50d1aa8f82110b8a8 with 26/26 PR workflows passing. Verified artifact 16521288765 from run 48780925967 has SHA-256 e270263013bb52e6135e2466cbb8aa08b3814cce19d07acc4767135d5e889414. Three synthetic mobile samples: median cold LCP 2364 ms, warm LCP 360 ms, navigation 40 ms, cold long tasks 687 ms; 233 DOM nodes, zero hidden laboratory descendants, three hidden search descendants, zero repeat WASM transfer and zero observed page errors. WASM 5307294 raw, 1779880 gzip, 1166828 Brotli bytes. This does not establish production timings.
+
+Compare three builds of the same source on one CI runner: release baseline (opt-level 3 / thin LTO), s / fat LTO, z / fat LTO. Profile overrides apply only to the experiment; the checked-in compiler defaults are unchanged. Every variant must pass the existing browser regression suite, exact CSP/header verification, cache and lazy rendering checks, and exact numerical results on 2048 synthetic inputs. Collect cold/warm paint, layout shift, long tasks, transfer size, and synthetic sum event dispatch/next-paint proxy; these are not field INP measurements. Run on local ephemeral servers only; no staging, secrets or provider traffic.
+
+Select a profile only after reviewing measured transfer and cold-load improvements against calculation cost and all functional regressions. A smaller binary alone is not proof of faster execution; repeat comparisons when differences are within runner noise. No change to production gate or deployment.
