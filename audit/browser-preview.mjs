@@ -139,8 +139,33 @@ try {
    assert.equal(await appearanceShell.getAttribute(attribute), defaultValue);
  }
  assert.equal(await appearanceShell.getAttribute('data-theme'), 'modern');
+ // All spatial combinations use the same route registry and avoid page overflow.
+ const spatial=appearance.locator('.spatial-settings');
+ const positions=['Kiri','Atas','Bawah','Kanan'];
+ const modes=['Lengkap','Ringkas','Tersembunyi'];
+ for(const width of [390,768,1280]){
+   await appearance.setViewportSize({width,height:844});
+   for(const position of positions){
+     await spatial.getByRole('button',{name:position,exact:true}).click();
+     for(const mode of modes){
+       await spatial.getByRole('button',{name:mode,exact:true}).click();
+       assert.equal(await appearance.locator('a.workspace-link').count(),20);
+       assert.equal(await appearance.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,`spatial ${width} ${position} ${mode}`);
+       if(mode==='Ringkas'&&width>=768&&(position==='Kiri'||position==='Kanan')){
+         const rail=await appearance.locator('.sidebar').boundingBox();
+         assert.ok(rail&&rail.width<=72,'compact rail uses icon width');
+         const category=appearance.locator('details[data-arctic-category="clinical_performance"]');
+         if(!await category.evaluate(el=>el.open)) await category.locator('summary').click();
+         assert.equal(await category.locator('a[href="#/peningkatan-kinerja-klinis"]').isVisible(),true);
+         await category.locator('summary').press('Escape');
+         assert.equal(await category.evaluate(el=>el.open),false);
+       }
+     }
+   }
+ }
+ await spatial.getByRole('button',{name:'Reset navigasi'}).click();
  await appearance.close();
- console.log('AUREKA_APPEARANCE_SETTINGS=five persisted controls, applied reading width and reset');
+ console.log('AUREKA_APPEARANCE_SETTINGS=five persisted controls, reading width, reset; 36 spatial combinations, compact rail and Escape');
  assert.equal(await page.locator('#portal-inm-panel [data-indicator]').count(),13);
  await page.click('#portal-kp');
  assert.equal(await page.locator('#portal-kp-panel').isVisible(),true);
@@ -286,6 +311,8 @@ try {
  assert.equal(await page.locator('#workspace-nav').isVisible(),false);
  console.log('AUREKA_MOBILE_NAVIGATION=collapsed by default, toggle, close on route, desktop resize and no overflow');
  assert.equal(await page.locator('#workspace-route').getAttribute('data-workspace-section'),'audit-pathway');
+ assert.equal(await page.locator('.workspace-breadcrumb').isVisible(),true);
+ assert.equal(await page.getByRole('button',{name:'Geser tab ke kanan'}).isVisible(),true);
  assert.equal(await page.locator('a.workspace-link[aria-current=page]').count(),1);
  assert.equal(await page.locator('#calculate').isVisible(),false);
  await page.locator('#workspace-route a[href="#clinical-form"]').click();
