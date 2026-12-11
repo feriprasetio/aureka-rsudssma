@@ -61,7 +61,7 @@ CREATE FUNCTION aureka_quality.spm_project_response(v jsonb)
  IMMUTABLE
  SET search_path TO ''
 AS $function$
- select case when jsonb_typeof(v)='object' then (select coalesce(jsonb_object_agg(key,value),'{}') from jsonb_each(v) where key in ('answer','code','code_only','mapping_status','source_code','review_required','review_status','source_value','source_label','numerator','denominator','time','start','end','minutes','value','occurrence')) else null end
+ select case when jsonb_typeof(v)='object' then (select coalesce(jsonb_object_agg(key,value),'{}') from jsonb_each(v) where key in ('answer','code','code_only','mapping_status','source_code','review_required','review_status','source_value','source_label','numerator','denominator','time','start','end','minutes','value','occurrence','resolution_action','eligible','classified_by')) else null end
 $function$
 
 CREATE FUNCTION aureka_system.inm_source_fingerprint(p_year integer)
