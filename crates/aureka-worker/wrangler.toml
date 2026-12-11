@@ -7,14 +7,18 @@ preview_urls = false
 [build]
 command = "worker-build --release"
 
-[[hyperdrive]]
-binding = "HYPERDRIVE"
-id = "00000000000000000000000000000000"
+# HYPERDRIVE must be supplied after provisioning a restricted readiness role.
+# Never bind the existing neondb_owner Hyperdrive to application runtime.
+# Do not activate until all required bindings and release evidence are verified.
+
+[[r2_buckets]]
+binding = "STORAGE"
+bucket_name = "aureka-storage-production"
 
 # Native auth is fail-closed until a dedicated AUTH_HYPERDRIVE binding is
 # provisioned with aureka_native_auth_runtime, query caching disabled, RLS and
 # verified TLS. Do not reuse HYPERDRIVE readiness or a database owner role.
-# R2 remains absent until authorization and storage parity pass.
+# Preserve the existing private R2 binding; no object routes are enabled.
 # Do not commit secrets or provider credentials.
 
 [vars]
@@ -26,9 +30,9 @@ NARA_ALLOW_EXTERNAL_AI = "0"
 NARA_ALLOW_APPROVED_AGGREGATES = "0"
 AUREKA_DOCUMENT_INGEST_ENABLED = "0"
 # DOCUMENT_HYPERDRIVE: dedicated aureka_document_ingest_runtime, no query cache.
-AI_PROVIDER_ORDER = "groq,nvidia,gemini,deepseek,llm7"
-AI_ENABLE_DEEPSEEK = "0"
-AI_ENABLE_LLM7 = "0"
+AI_PROVIDER_ORDER = "gemini,nvidia,deepseek,groq,llm7"
+AI_ENABLE_DEEPSEEK = "1"
+AI_ENABLE_LLM7 = "1"
 # Secrets are provided manually on the backend Worker, never the Pages app.
 # Optional: GEMINI_API_KEY, GROQ_API_KEY, NVIDIA_API_KEY, DEEPSEEK_API_KEY, LLM7_API_KEY.
 # Optional public model names: GEMINI_MODEL, GROQ_MODEL, NVIDIA_MODEL, DEEPSEEK_MODEL, LLM7_MODEL.

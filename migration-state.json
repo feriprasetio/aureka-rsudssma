@@ -2065,5 +2065,22 @@
     "ci_pr": "https://github.com/feriprasetio/aureka-rsudssma/pull/76/checks",
     "next_gate": "Verify the final frontend SHA. Production session authorization, typed routes, approved public contracts and operational parity remain open.",
     "release_allowed": false
-  }
+  },
+  "production_operator_intent": {
+    "recorded_at": "2026-12-11",
+    "requested_action": "Open production release and deploy backend and frontend",
+    "approval_scope": "User explicitly requests production deployment; not a certification of technical readiness or permission to fabricate evidence.",
+    "status": "requested_pending_technical_gates",
+    "observed_blockers": {
+      "neon_application_tables": 9,
+      "neon_forced_rls_tables": 8,
+      "neon_application_policies": 0,
+      "neon_dedicated_runtime_roles": 0,
+      "quality_records_present": false,
+      "source_audit": "failure on ded8bcb8d5dd8cd49cfa40f1c71abb5d6509fc8a",
+      "full_catalog_rehearsal": "failure on PR #90 head 54e11278b64c3a3cd2d213f74a51583fd9b170c0"
+    },
+    "next": "Resolve full catalog rehearsal, apply reviewed schema and runtime roles/policies, reconcile production data, validate API/frontend, performance, rollback and UAT. Release approval remains conditional on evidenced technical gates."
+  },
+  "release_allowed": false
 }
