@@ -379,10 +379,10 @@ mod preview {
                                             <a class="workspace-link" href=item.href title=item.label
                                                 on:click=move |_| {
                                                     let layout = spatial.get_untracked();
-                                                    if layout.mode != "expanded" || matches!(layout.position, "top" | "bottom") {
-                                                        if let Some(node) = disclosure.get_untracked() {
-                                                            let _ = node.remove_attribute("open");
-                                                        }
+                                                    if (layout.mode != "expanded" || matches!(layout.position, "top" | "bottom"))
+                                                        && let Some(node) = disclosure.get_untracked()
+                                                    {
+                                                        let _ = node.remove_attribute("open");
                                                     }
                                                     mobile_menu_open.set(false);
                                                     mobile_category.set(None);
