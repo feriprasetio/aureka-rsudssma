@@ -40,9 +40,9 @@ def validate(pages, worker, origin):
     if not ORIGIN.fullmatch(origin):
         raise ValueError("Expected one HTTPS API hostname; no path, credentials, port or query")
     p, w = dict(pages), dict(worker)
-    if not {"index.html", "_headers"} <= p.keys() or "worker/shim.mjs" not in w:
+    if not {"index.html", "_headers"} <= p.keys() or "index.js" not in w:
         raise ValueError("Missing Pages or Worker entrypoint")
-    if any(p[k].stat().st_size == 0 for k in ("index.html", "_headers")) or w["worker/shim.mjs"].stat().st_size == 0:
+    if any(p[k].stat().st_size == 0 for k in ("index.html", "_headers")) or w["index.js"].stat().st_size == 0:
         raise ValueError("Empty entrypoint")
     csp = [line.strip() for line in p["_headers"].read_text().splitlines()
            if line.strip().lower().startswith("content-security-policy:")]
@@ -51,15 +51,14 @@ def validate(pages, worker, origin):
         raise ValueError("Pages CSP does not pin the selected API origin")
     if not any(n.endswith(".wasm") and f.stat().st_size for n, f in pages):
         raise ValueError("Pages WASM missing")
-    # worker-build 0.8.4 places modules at build/ and puts a backwards
-    # compatible shim in build/worker/; legacy puts the module beside the shim.
-    shim = w["worker/shim.mjs"].read_text(encoding="utf-8")
-    if re.search(r"""from\s*['"]\.\./index\.js['"]""", shim):
-        required_modules = ("index.js", "index_bg.wasm")
-    else:
-        required_modules = ("worker/index.wasm",)
+    # Wrangler's production entrypoint is build/index.js. The compatibility
+    # shim is optional and not part of the canonical module graph.
+    required_modules = ("index.js", "index_bg.wasm")
     if any(name not in w or w[name].stat().st_size == 0 for name in required_modules):
         raise ValueError("Worker entrypoint module graph incomplete")
+    entry = w["index.js"].read_text(encoding="utf-8")
+    if not re.search(r"""(?:from\s*|import\s*)['"]\./index_bg\.wasm['"]""", entry):
+        raise ValueError("Worker entrypoint does not import canonical WASM module")
     wasm = [f.stat().st_size for n, f in worker if n.endswith(".wasm")]
     if not wasm or any(s == 0 for s in wasm) or sum(wasm) >= 3_000_000:
         raise ValueError("Worker WASM missing or too large")
