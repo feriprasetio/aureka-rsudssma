@@ -35,6 +35,32 @@ class Candidate(unittest.TestCase):
             with self.subTest(origin=origin), self.assertRaises(ValueError):
                 p.validate(p.files(self.pages), p.files(self.worker), origin)
 
+    def test_managed_auth_exact_origin_and_loader(self):
+        origin = "https://api.aureka.invalid"
+        auth = "https://fixture.neon.tech/aureka_identity/auth"
+        (self.pages / "managed-auth.js").write_text("/* synthetic bundle */")
+        (self.pages / "index.html").write_text('<script type="module" src="./managed-auth.js"></script>')
+        header = self.pages / "_headers"
+        header.write_text("  Content-Security-Policy: connect-src 'self' https://api.aureka.invalid https://fixture.neon.tech;")
+        p.validate(p.files(self.pages), p.files(self.worker), origin, auth)
+        for bad in ("", "https://other.neon.tech/aureka_identity/auth",
+                    "https://fixture.neon.tech/aureka_identity/auth?x=1",
+                    "https://fixture.neon.tech.evil.invalid/aureka_identity/auth",
+                    "https://user@fixture.neon.tech/aureka_identity/auth"):
+            with self.subTest(auth=bad), self.assertRaises(ValueError):
+                p.validate(p.files(self.pages), p.files(self.worker), origin, bad)
+        header.write_text("  Content-Security-Policy: connect-src 'self' https://api.aureka.invalid https://fixture.neon.tech https://extra.invalid;")
+        with self.assertRaises(ValueError):
+            p.validate(p.files(self.pages), p.files(self.worker), origin, auth)
+        header.write_text("  Content-Security-Policy: connect-src 'self' https://api.aureka.invalid https://fixture.neon.tech;")
+        (self.pages / "managed-auth.js").unlink()
+        with self.assertRaises(ValueError):
+            p.validate(p.files(self.pages), p.files(self.worker), origin, auth)
+        (self.pages / "managed-auth.js").write_text("/* synthetic bundle */")
+        (self.pages / "index.html").write_text("fixture")
+        with self.assertRaises(ValueError):
+            p.validate(p.files(self.pages), p.files(self.worker), origin, auth)
+
     def test_symlink_refused(self):
         (self.pages / "link").symlink_to(self.worker / "worker/shim.mjs")
         with self.assertRaises(ValueError):

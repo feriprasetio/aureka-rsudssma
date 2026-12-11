@@ -12,6 +12,10 @@ on:
         description: 'Reviewed HTTPS API origin for candidate packaging (does not deploy)'
         required: true
         type: string
+      neon_auth_url:
+        description: 'Optional reviewed Neon Auth base URL, no credentials'
+        required: false
+        type: string
 permissions:
   contents: read
 jobs:
@@ -21,6 +25,7 @@ jobs:
     timeout-minutes: 35
     env:
       AUREKA_API_ORIGIN: ${{ inputs.api_origin || 'https://api.aureka.invalid' }}
+      AUREKA_NEON_AUTH_URL: ${{ github.event_name == 'pull_request' && 'https://fixture.neon.tech/aureka_identity/auth' || inputs.neon_auth_url || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -44,7 +49,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 audit/package-release-candidate.py --root . --sha "$CANDIDATE_SHA" \
-            --origin "$AUREKA_API_ORIGIN" --out "$RUNNER_TEMP/review-payload"
+            --origin "$AUREKA_API_ORIGIN" --neon-auth-url "$AUREKA_NEON_AUTH_URL" --out "$RUNNER_TEMP/review-payload"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: aureka-review-payload-not-authorized
