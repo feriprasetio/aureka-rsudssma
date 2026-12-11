@@ -6,7 +6,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio_postgres::{Client, config::SslMode};
 use worker::{postgres_tls::PassthroughTls, *};
-const ORIGIN: &str = "https://aureka-rsudssma.pages.dev";
+pub(crate) const ORIGIN: &str = "https://aureka-rsudssma.pages.dev";
 const LEGACY_LOGIN: &str = "/functions/v1/aureka-username-auth";
 const RESET: &str = "/functions/v1/aureka-admin-reset-unit-password";
 fn retired(path: &str) -> bool {

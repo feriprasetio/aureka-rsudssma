@@ -1,0 +1,172 @@
+import { createAuthClient } from "@neon/auth";
+
+const production = "https://aureka-rsudssma.pages.dev";
+const recoveryUrl = production + "/";
+const auth = createAuthClient(AUREKA_NEON_AUTH_URL);
+
+function assertSuccess(result) {
+  if (result.error) throw new Error("Authentication request failed");
+  return result.data;
+}
+
+class ManagedAuthPanel extends HTMLElement {
+  connectedCallback() {
+    if (location.origin !== production || this.querySelector("form")) return;
+    const callback = new URL(location.href);
+    let resetToken = callback.searchParams.get("token");
+    const resetError = callback.searchParams.get("error");
+    if (resetToken || resetError) {
+      callback.searchParams.delete("token");
+      callback.searchParams.delete("error");
+      history.replaceState(history.state, "", callback);
+    }
+    this.innerHTML = `
+      <form autocomplete="on">
+        <label>Nama <input name="name" autocomplete="name" maxlength="120"></label>
+        <label>Email <input name="email" type="email" autocomplete="username" maxlength="254"></label>
+        <label>Kata sandi <input name="password" type="password" autocomplete="current-password" maxlength="128"></label>
+        <label>Kode verifikasi <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10"></label>
+        <button type="submit">Masuk</button>
+        <button type="button" data-action="register">Daftar</button>
+        <button type="button" data-action="sendCode">Kirim kode verifikasi</button>
+        <button type="button" data-action="verify">Verifikasi email</button>
+        <button type="button" data-action="forgot">Lupa kata sandi</button>
+        <button type="button" data-action="reset" hidden>Atur kata sandi baru</button>
+        <button type="button" data-action="refresh">Periksa sesi</button>
+        <button type="button" data-action="logout">Keluar</button>
+      </form>
+      <p role="status" aria-live="polite"></p>
+      <p data-session hidden></p>`;
+    const form = this.querySelector("form");
+    const password = form.elements.namedItem("password");
+    const status = this.querySelector("[role=status]");
+    const session = this.querySelector("[data-session]");
+    const resetButton = this.querySelector('[data-action="reset"]');
+    resetButton.hidden = !resetToken;
+    if (resetToken) password.autocomplete = "new-password";
+    if (resetError) status.textContent = "Tautan pemulihan tidak valid atau kedaluwarsa.";
+    let refreshTimer;
+    let busy = false;
+    const clear = () => {
+      clearTimeout(refreshTimer);
+      session.textContent = "";
+      session.hidden = true;
+    };
+    const applySession = async () => {
+      clear();
+      const providerSession = assertSuccess(await auth.getSession());
+      if (!providerSession?.user) return false;
+      if (!providerSession.user.emailVerified) {
+        status.textContent = "Verifikasi email untuk melanjutkan.";
+        return false;
+      }
+      const token = providerSession.session?.token;
+      if (typeof token !== "string" || !/^[A-Za-z0-9_-]+[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]+$/.test(token)) {
+        throw new Error("Missing access token");
+      }
+      const response = await fetch(AUREKA_API_ORIGIN + "/api/v1/managed/session", {
+        headers: { Authorization: `Bearer ${token}` },
+        credentials: "omit",
+        cache: "no-store",
+        redirect: "error",
+        signal: AbortSignal.timeout(10000),
+      });
+      if (response.status === 401) {
+        status.textContent = "Sesi kedaluwarsa atau akun belum ditautkan ke AUREKA.";
+        return false;
+      }
+      if (!response.ok) throw new Error("Application session unavailable");
+      const profile = await response.json();
+      if (!this.isConnected) return false;
+      session.textContent = `Sesi AUREKA aktif (${profile.role_code})`;
+      session.hidden = false;
+      refreshTimer = setTimeout(() => void run("refresh"), 60_000);
+      return true;
+    };
+    const actions = {
+      login: async ({ email, secret }) => {
+        assertSuccess(await auth.signIn.email({ email, password: secret }));
+        if (await applySession()) status.textContent = "Berhasil masuk.";
+      },
+      register: async ({ email, name, secret }) => {
+        assertSuccess(await auth.signUp.email({ email, password: secret, name }));
+        status.textContent = "Gunakan kode verifikasi untuk mengonfirmasi email.";
+      },
+      sendCode: async ({ email }) => {
+        assertSuccess(await auth.emailOtp.sendVerificationOtp({ email, type: "email-verification" }));
+        status.textContent = "Periksa kotak masuk jika kode tersedia.";
+      },
+      verify: async ({ email, code }) => {
+        assertSuccess(await auth.emailOtp.verifyEmail({ email, otp: code }));
+        status.textContent = "Email terverifikasi. Silakan masuk.";
+      },
+      forgot: async ({ email }) => {
+        assertSuccess(await auth.requestPasswordReset({ email, redirectTo: recoveryUrl }));
+        status.textContent = "Jika akun tersedia, tautan pemulihan akan dikirim.";
+      },
+      reset: async ({ secret }) => {
+        if (!resetToken) return;
+        assertSuccess(await auth.resetPassword({ token: resetToken, newPassword: secret }));
+        resetToken = null;
+        password.autocomplete = "current-password";
+        resetButton.hidden = true;
+        clear();
+        status.textContent = "Kata sandi diperbarui. Silakan masuk.";
+      },
+      refresh: async () => {
+        if (await applySession()) status.textContent = "Sesi terverifikasi.";
+      },
+      logout: async () => {
+        clear();
+        assertSuccess(await auth.signOut());
+        status.textContent = "Sesi diakhiri.";
+      },
+    };
+    const run = async (action) => {
+      if (busy) return;
+      const data = new FormData(form);
+      const email = String(data.get("email")).trim();
+      const name = String(data.get("name")).trim();
+      const code = String(data.get("code")).trim();
+      const secret = password.value;
+      password.value = "";
+      if ((["login", "register", "sendCode", "verify", "forgot"].includes(action)
+          && (!email || !form.elements.namedItem("email").checkValidity()))
+          || (["login", "register", "reset"].includes(action) && !secret)
+          || (action === "register" && !name)
+          || (action === "verify" && !code)) {
+        status.textContent = "Lengkapi data yang diperlukan.";
+        return;
+      }
+      busy = true;
+      for (const button of form.querySelectorAll("button")) button.disabled = true;
+      try {
+        await actions[action]({ email, secret, code, name });
+      } catch {
+        clear();
+        status.textContent = action === "forgot"
+          ? "Jika akun tersedia, tautan pemulihan akan dikirim."
+          : "Permintaan belum berhasil. Periksa data atau coba lagi.";
+      } finally {
+        busy = false;
+        for (const button of form.querySelectorAll("button")) button.disabled = false;
+      }
+    };
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      void run(resetToken ? "reset" : "login");
+    });
+    for (const button of form.querySelectorAll("[data-action]")) {
+      button.addEventListener("click", () => void run(button.dataset.action));
+    }
+    this.stopRefresh = () => clearTimeout(refreshTimer);
+    if (!resetToken && !resetError) void run("refresh");
+  }
+
+  disconnectedCallback() {
+    this.stopRefresh?.();
+    this.replaceChildren();
+  }
+}
+
+customElements.define("aureka-managed-auth", ManagedAuthPanel);

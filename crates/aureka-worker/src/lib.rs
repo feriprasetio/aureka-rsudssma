@@ -4,6 +4,8 @@ pub mod access_token;
 #[cfg(target_arch = "wasm32")]
 mod document_ingest_routes;
 #[cfg(target_arch = "wasm32")]
+mod managed_auth_routes;
+#[cfg(target_arch = "wasm32")]
 mod nara_provider;
 #[cfg(target_arch = "wasm32")]
 mod nara_routes;
@@ -11,6 +13,8 @@ mod nara_routes;
 mod native_auth;
 #[cfg(target_arch = "wasm32")]
 mod native_auth_routes;
+#[cfg(any(target_arch = "wasm32", test))]
+mod neon_token;
 #[cfg(target_arch = "wasm32")]
 mod quality_calculator_routes;
 #[cfg(target_arch = "wasm32")]
@@ -140,6 +144,9 @@ mod edge {
         }
         if crate::nara_routes::handles(&req.path()) {
             return crate::nara_routes::dispatch(req, &env).await;
+        }
+        if crate::managed_auth_routes::handles(&req.path()) {
+            return crate::managed_auth_routes::dispatch(req, &env).await;
         }
         if crate::native_auth_routes::handles(&req.path()) {
             return crate::native_auth_routes::dispatch(req, &env).await;

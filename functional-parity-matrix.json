@@ -2195,5 +2195,40 @@
     "ci_pr": "https://github.com/feriprasetio/aureka-rsudssma/pull/76/checks",
     "next_gate": "Verify the final frontend SHA. Production session authorization, typed routes, approved public contracts and operational parity remain open.",
     "release_allowed": false
+  },
+  "managed_auth_candidate_2026_12_11": {
+    "status": "candidate_managed_auth_session_readback",
+    "source_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "base_target_sha": "dacafd84dd95e6fa14905e1a114c334d7d3709e7",
+    "changed_files": [
+      ".github/workflows/cloudflare-edge-foundation.yml",
+      ".github/workflows/release-candidate-artifacts.yml",
+      ".github/workflows/worker-token-verification.yml",
+      ".gitignore",
+      "apps/web/managed-auth/package-lock.json",
+      "apps/web/managed-auth/package.json",
+      "apps/web/managed-auth/panel.js",
+      "apps/web/src/main.rs",
+      "apps/web/write-csp.py",
+      "crates/aureka-worker/Cargo.lock",
+      "crates/aureka-worker/Cargo.toml",
+      "crates/aureka-worker/src/lib.rs",
+      "crates/aureka-worker/src/managed_auth_routes.rs",
+      "crates/aureka-worker/src/native_auth.rs",
+      "crates/aureka-worker/src/native_auth_routes.rs",
+      "crates/aureka-worker/src/neon_token.rs",
+      "crates/aureka-worker/wrangler.toml",
+      "crates/engine/src/native_session.rs",
+      "db/neon/managed_identity_links_candidate.sql",
+      "docs/MANAGED_AUTH_CANDIDATE.md",
+      "scripts/build-pages-preview.sh"
+    ],
+    "validation": [
+      "Worker unit tests with synthetic Ed25519 claims",
+      "PostgreSQL 18 fixture for mapping permissions and revocation",
+      "Managed Auth Pages and Worker WASM builds with synthetic configuration"
+    ],
+    "next_gate": "Verify candidate CI, restore Neon production provisioning, extend managed sessions to module routes, reconcile effective role permissions, then complete the production release evidence.",
+    "release_allowed": false
   }
 }

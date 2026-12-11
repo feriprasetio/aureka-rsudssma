@@ -5,3 +5,5 @@
 !.env.example
 *.pem
 *.key
+
+/apps/web/managed-auth/node_modules/

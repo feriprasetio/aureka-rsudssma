@@ -319,6 +319,16 @@ mod preview {
                         </nav>
                     </aside>
                     <main id="main-content" class="main" tabindex="-1" node_ref=main_content>
+                        {option_env!("AUREKA_NEON_AUTH_URL")
+                            .is_some_and(|url| !url.is_empty() && web_sys::window()
+                                .and_then(|window| window.location().origin().ok())
+                                .as_deref() == Some("https://aureka-rsudssma.pages.dev"))
+                            .then(|| view! {
+                                <section id="managed-session" class="portal workspace-form">
+                                    <h2>"Masuk ke AUREKA"</h2>
+                                    <aureka-managed-auth></aureka-managed-auth>
+                                </section>
+                            })}
                         {move || (native_route() && crate::native_session_client::configured()).then(|| view! { <crate::native_session_client::NativeSessionPanel/> })}
                         {move || (!verification_route()).then(|| view! { <crate::workspace_tools::WorkspaceTools/> })}
                         {move || verification_route().then(|| view! { <crate::legal_workspace::DocumentVerification/> })}

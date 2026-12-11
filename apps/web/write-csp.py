@@ -2,8 +2,10 @@
 
 import base64
 import hashlib
+import json
 import os
 import re
+import subprocess
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -40,7 +42,29 @@ if os.environ["TRUNK_PROFILE"] == "release":
     api_origin = os.environ.get("AUREKA_API_ORIGIN", "")
     if api_origin and not re.fullmatch(r"https://[a-z0-9.-]+\.[a-z0-9.-]+", api_origin):
         raise SystemExit("AUREKA_API_ORIGIN must be one explicit HTTPS origin")
-    connect = "connect-src 'self'" + (f" {api_origin}" if api_origin else "") + "; "
+    neon_url = os.environ.get("AUREKA_NEON_AUTH_URL", "")
+    connect_origins = [api_origin] if api_origin else []
+    if neon_url:
+        neon = re.fullmatch(r"(https://[a-z0-9][a-z0-9.-]*[.]neon[.]tech)/neondb/auth", neon_url)
+        if not neon or not api_origin:
+            raise SystemExit("Managed Auth requires a Neon Auth URL and HTTPS Worker origin")
+        connect_origins.append(neon[1])
+        if os.environ.get("AUREKA_VERIFY_PAGES_CSP") != "1":
+            npm_dir = Path(__file__).resolve().parent / "managed-auth"
+            subprocess.run(["npm", "ci", "--ignore-scripts"], cwd=npm_dir, check=True)
+            subprocess.run(
+                ["npm", "run", "build", "--", f"--outfile={output.resolve() / 'managed-auth.js'}",
+                 f"--define:AUREKA_NEON_AUTH_URL={json.dumps(neon_url)}",
+                 f"--define:AUREKA_API_ORIGIN={json.dumps(api_origin)}"],
+                cwd=npm_dir, check=True,
+            )
+            index = output / "index.html"
+            html = index.read_text(encoding="utf-8")
+            loader = '<script type="module" src="./managed-auth.js"></script>'
+            if html.count("</body>") != 1:
+                raise SystemExit("Expected one closing body tag")
+            index.write_text(html.replace("</body>", loader + "</body>"), encoding="utf-8")
+    connect = "connect-src 'self'" + "".join(f" {origin}" for origin in connect_origins) + "; "
     policy = (
         "default-src 'none'; "
         f"script-src 'self' 'wasm-unsafe-eval' 'sha256-{digest}'; "
