@@ -67,9 +67,13 @@ def main():
     cfg = tomllib.loads((worker / "wrangler.toml").read_text(encoding="utf-8"))
     require(cfg.get("name") == "aureka-rsudssma", "Unexpected production target")
     require(cfg.get("workers_dev") is False and cfg.get("preview_urls") is False, "Public preview enabled")
-    require(not cfg.get("routes") and not cfg.get("route") and not cfg.get("r2_buckets"), "Unapproved route or storage")
+    require(not cfg.get("routes") and not cfg.get("route"), "Unapproved public route")
+    require(cfg.get("r2_buckets", []) == [{"binding": "STORAGE", "bucket_name": "aureka-storage-production"}], "Unexpected R2 binding; only existing production storage is permitted")
+    flags = cfg.get("vars", {})
+    for key in ("AUREKA_NATIVE_AUTH_ENABLED", "AUREKA_NARA_ENABLED", "AUREKA_CALCULATORS_ENABLED", "AUREKA_DOCUMENT_INGEST_ENABLED", "NARA_ALLOW_EXTERNAL_AI", "NARA_ALLOW_APPROVED_AGGREGATES"):
+        require(flags.get(key) == "0", f"Premature activation: {key}")
     require("account_id" not in cfg, "Committed config must not select an account")
-    require(len(cfg.get("hyperdrive", [])) == 1 and cfg["hyperdrive"][0]["id"] == "0" * 32, "Committed config must retain non-deployable placeholder")
+    require(not cfg.get("hyperdrive"), "Do not commit live Hyperdrive bindings before authorization verification")
     print("Migration lineage per-path consistency and no-deploy binding guard: PASS.")
 
 if __name__ == "__main__":
