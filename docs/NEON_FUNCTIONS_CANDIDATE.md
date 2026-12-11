@@ -13,3 +13,7 @@ NARA uses the banded snapshot view and deterministic Indonesian narrative over t
 
 ## Deployment record
 Both Function source bundles were deployed to Neon production via the Functions API after successful CI run 48755454594. The schedule was created disabled. Credential configuration was blocked; runtime roles remain NOLOGIN and NARA remains disabled. Do not mistake completed deployment for successful database execution. Live unauthenticated smoke tests are in the Neon Functions CI. No AI Gateway inference, payment, paid plan activation, or Cloudflare production redeployment performed.
+
+## Follow-up verification, 2026-12-11
+Production unauthorized/spoofed requests rejected (CI 48756233354). The revised reporting query returns identical JSON on the production data for November 2026, with single scans of monthly validation and risk register instead of two each. A one-off warm-cache owner read-only EXPLAIN measured 0.366 ms original and 0.252 ms combined execution, 54 versus 52 shared buffer hits; not a runtime-role or load-test guarantee. Duplicate scheduled deliveries now avoid recomputing existing snapshots.
+Managed Better Auth is now provisioned in database aureka_identity; app ADMIN mapping and verified sign-in remain separate gates. Do not grant administrative application access on an unverified email. The PMKP/NARA runtime roles remain NOLOGIN and the schedule remains disabled because secure credential setup must be completed in an approved environment. No secrets should be printed or committed.

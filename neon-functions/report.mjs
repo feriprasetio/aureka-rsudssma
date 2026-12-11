@@ -8,6 +8,9 @@ async function persist(asOf,invocationId) {
  try {
   await verifyRole(client,"aureka_pmkp_report_runtime");
   await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ");
+  // Avoid re-reading all source tables on duplicate scheduler deliveries.
+  const existing=await client.query("SELECT 1 FROM aureka_automation.daily_reports WHERE as_of_date=$1::date OR invocation_id=$2 LIMIT 1",[asOf,invocationId]);
+  if(existing.rowCount!==0){await client.query("COMMIT");return false;}
   const period=closedPeriod(asOf);
   const {rows}=await client.query(REPORT_SQL,[period.year,period.month,asOf,period.start]);
   const report=rows[0]?.report;if(!report||Object.values(report).some(x=>!Number.isSafeInteger(x)||x<0))throw Error("invalid_counts");

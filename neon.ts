@@ -1,7 +1,7 @@
 import { defineConfig } from "@neon/config/v1";
 
-// Existing Auth declaration retained. Use a targeted Functions deploy while
-// Auth provisioning is blocked; do not cut over auth or enable jobs prematurely.
+// Existing Managed Auth declaration retained. Production Auth is provisioned
+// separately; do not alter its database or enable jobs before acceptance.
 export default defineConfig({
   auth: true,
   // No AI Gateway declaration: inference does not depend on prepaid credits.
