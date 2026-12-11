@@ -56,20 +56,20 @@ jobs:
       - name: Inventory verified Worker bundle
         run: |
           set -euo pipefail
-          test -s build/worker/shim.mjs
-          test -n "$(find build/worker -type f -name '*.wasm' -print -quit)"
+          test -s build/index.js
+          test -s build/index_bg.wasm
+          mkdir -p "$RUNNER_TEMP/aureka-edge-bundle"
+          install -m 0644 build/index.js build/index_bg.wasm "$RUNNER_TEMP/aureka-edge-bundle/"
           (
-            cd build/worker
-            find . -type f -print0 | sort -z | xargs -0 sha256sum
-          ) > "$RUNNER_TEMP/aureka-edge-bundle.sha256"
-          printf '%s\n' "$GITHUB_SHA" > "$RUNNER_TEMP/aureka-edge-source-commit.txt"
+            cd "$RUNNER_TEMP/aureka-edge-bundle"
+            sha256sum index.js index_bg.wasm > SHA256SUMS
+            sha256sum --check SHA256SUMS
+            printf '%s\n' "$GITHUB_SHA" > SOURCE_COMMIT
+          )
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: edge-worker-verified-bundle
-          path: |
-            crates/aureka-worker/build/worker/
-            ${{ runner.temp }}/aureka-edge-bundle.sha256
-            ${{ runner.temp }}/aureka-edge-source-commit.txt
+          path: ${{ runner.temp }}/aureka-edge-bundle/
           if-no-files-found: error
           retention-days: 7
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

@@ -1,0 +1,35 @@
+name: Neon Functions candidate tests
+on:
+  push:
+    branches: [main]
+    paths: ['neon.ts', 'neon-functions/**', 'package.json', 'db/neon/automation_candidate.sql', '.github/workflows/neon-functions.yml']
+  pull_request:
+    paths: ['neon.ts', 'neon-functions/**', 'package.json', 'db/neon/automation_candidate.sql', '.github/workflows/neon-functions.yml']
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: synthetic_ci_only
+          POSTGRES_DB: aureka_ci
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: node --version && npm --version
+      - run: npm install --no-audit --no-fund
+      - run: npm run test:neon
+      - run: npm run build:neon
+      - run: node --check build/neon-functions/report.js && node --check build/neon-functions/nara.js
+      - run: node -e "Promise.all([import('./build/neon-functions/report.js'), import('./build/neon-functions/nara.js')])"
+      - run: node --test neon-functions/database.test.mjs
+        env:
+          SYNTHETIC_DATABASE_URL: postgres://postgres:synthetic_ci_only@127.0.0.1:5432/aureka_ci
