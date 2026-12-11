@@ -1,6 +1,8 @@
 //! Native Cloudflare Worker username authentication over a dedicated Neon
 //! Hyperdrive binding. No Supabase HTTP or JWT dependency. Not enabled by default.
-use serde::{Deserialize, Serialize};
+use aureka_engine::native_session::SESSION_SECONDS;
+pub use aureka_engine::native_session::{Login, Session, valid_token};
+use serde::Deserialize;
 use tokio_postgres::Client;
 
 #[derive(Debug)]
@@ -17,19 +19,6 @@ pub struct Credentials {
     pub username: String,
     pub password: String,
 }
-#[derive(Serialize)]
-pub struct Session {
-    pub user_id: String,
-    pub role_code: String,
-    pub primary_room_id: Option<i64>,
-    pub must_change_password: bool,
-}
-#[derive(Serialize)]
-pub struct Login {
-    pub access_token: String,
-    pub session: Session,
-    pub expires_in: u32,
-}
 fn username(raw: &str) -> Result<String> {
     let s = raw.trim().to_ascii_lowercase();
     if !(3..=30).contains(&s.len())
@@ -41,11 +30,6 @@ fn username(raw: &str) -> Result<String> {
         return Err(AuthError::Invalid);
     }
     Ok(s)
-}
-pub fn valid_token(s: &str) -> bool {
-    s.len() == 64
-        && s.bytes()
-            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 fn decode(row: &tokio_postgres::Row) -> Result<Session> {
     let role: String = row.try_get(1).map_err(|_| AuthError::Unavailable)?;
@@ -154,7 +138,7 @@ pub async fn login(client: &mut Client, p: Credentials) -> Result<Login> {
     Ok(Login {
         access_token: token,
         session,
-        expires_in: 900,
+        expires_in: SESSION_SECONDS,
     })
 }
 pub async fn session(client: &Client, token: &str) -> Result<Session> {

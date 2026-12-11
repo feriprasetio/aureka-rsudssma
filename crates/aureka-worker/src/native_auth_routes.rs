@@ -1,12 +1,12 @@
 //! Fixed route allowlist for native authentication and retired legacy endpoints.
 //! Separate Hyperdrive auth connection, no automatic deployment. No raw DB errors.
 use crate::native_auth::{self, AuthError};
+use aureka_engine::native_session::{CHANGE_PASSWORD_PATH, LOGIN_PATH, LOGOUT_PATH, SESSION_PATH};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio_postgres::{Client, config::SslMode};
 use worker::{postgres_tls::PassthroughTls, *};
 const ORIGIN: &str = "https://aureka-rsudssma.pages.dev";
-const LOGIN: &str = "/api/v1/native/login";
 const LEGACY_LOGIN: &str = "/functions/v1/aureka-username-auth";
 const RESET: &str = "/functions/v1/aureka-admin-reset-unit-password";
 fn retired(path: &str) -> bool {
@@ -21,12 +21,7 @@ pub fn handles(path: &str) -> bool {
     retired(path)
         || matches!(
             path,
-            LOGIN
-                | LEGACY_LOGIN
-                | RESET
-                | "/api/v1/native/session"
-                | "/api/v1/native/logout"
-                | "/api/v1/native/change-password"
+            LOGIN_PATH | LEGACY_LOGIN | RESET | SESSION_PATH | LOGOUT_PATH | CHANGE_PASSWORD_PATH
         )
 }
 pub(crate) fn respond(value: Value, status: u16, cors: bool) -> Result<Response> {
@@ -185,8 +180,8 @@ pub async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
             cors,
         );
     }
-    if (path == "/api/v1/native/session" && req.method() != Method::Get)
-        || (path != "/api/v1/native/session" && req.method() != Method::Post)
+    if (path == SESSION_PATH && req.method() != Method::Get)
+        || (path != SESSION_PATH && req.method() != Method::Post)
     {
         return respond(json!({"error":"method_not_allowed"}), 405, cors);
     }
@@ -202,7 +197,7 @@ pub async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
         return fail(AuthError::Unavailable, cors);
     }
     let result: std::result::Result<Value, AuthError> = async {
-        if path == LOGIN || path == LEGACY_LOGIN {
+        if path == LOGIN_PATH || path == LEGACY_LOGIN {
             let credentials = if path == LEGACY_LOGIN {
                 let p: LegacyLogin = body(&mut req).await?;
                 // Recovery and resend are deliberately unavailable until the
@@ -228,15 +223,13 @@ pub async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
         let token = token(&req)?;
         let mut client = connect(env).await?;
         match path.as_str() {
-            "/api/v1/native/session" => {
-                serde_json::to_value(native_auth::session(&client, &token).await?)
-                    .map_err(|_| AuthError::Unavailable)
-            }
-            "/api/v1/native/logout" => {
+            SESSION_PATH => serde_json::to_value(native_auth::session(&client, &token).await?)
+                .map_err(|_| AuthError::Unavailable),
+            LOGOUT_PATH => {
                 native_auth::logout(&client, &token).await?;
                 Ok(json!({"signed_out":true}))
             }
-            "/api/v1/native/change-password" => {
+            CHANGE_PASSWORD_PATH => {
                 let input = body(&mut req).await?;
                 native_auth::change_password(&mut client, &token, input).await?;
                 Ok(json!({"changed":true,"reauthenticate":true}))
