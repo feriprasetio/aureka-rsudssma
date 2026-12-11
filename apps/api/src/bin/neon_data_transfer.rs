@@ -4,7 +4,7 @@
 //! Target changes are atomic, insert-only and equality-verified.
 //! Run on an authorized institutional machine after freezing source writes.
 use sqlx::{
-    Connection, PgConnection, Row,
+    ConnectOptions, Connection, PgConnection, Row,
     postgres::{PgConnectOptions, PgSslMode},
 };
 use std::{
@@ -79,7 +79,7 @@ fn config(var: &str, host_var: &str) -> Result<PgConnectOptions> {
     if allowed.is_empty() || cfg.get_host() != allowed {
         return Err(format!("{var} does not match explicit approved host"));
     }
-    Ok(cfg.ssl_mode(PgSslMode::VerifyFull))
+    Ok(cfg.ssl_mode(PgSslMode::VerifyFull).disable_statement_logging())
 }
 async fn verify_auth(source: &mut PgConnection) -> Result<()> {
     let count:i64=sqlx::query_scalar("SELECT count(*) FROM auth.users WHERE is_anonymous OR deleted_at IS NOT NULL OR banned_until>now() OR email_confirmed_at IS NULL OR encrypted_password IS NULL OR encrypted_password!~'^[$]2a[$](10|11|12|13|14)[$][./A-Za-z0-9]{53}$' OR created_at IS NULL OR updated_at IS NULL")
@@ -141,15 +141,20 @@ async fn transfer(
     if cols.is_empty() {
         return Err(format!("no transferable columns: {name}"));
     }
+    let all_cols = columns
+        .iter()
+        .map(|c| ident(&c.name))
+        .collect::<Result<Vec<_>>>()?
+        .join(",");
     let source_query = if auth {
         "SELECT id,email::text AS email,email_confirmed_at,encrypted_password::text AS password_hash,created_at,updated_at,NULL::timestamptz AS disabled_at FROM auth.users".to_owned()
     } else {
-        format!("SELECT {cols} FROM {name}")
+        format!("SELECT {all_cols} FROM {name}")
     };
     // A server-side cursor holds a fixed source snapshot; data is sent
     // directly between two TLS database connections in bounded pages.
     exec(source,&format!("DECLARE aureka_transfer_cursor NO SCROLL CURSOR FOR SELECT to_jsonb(x)::text FROM ({source_query}) x"),"source cursor").await?;
-    exec(target,&format!("CREATE TEMP TABLE aureka_transfer_rows ON COMMIT DROP AS SELECT {cols} FROM {name} WITH NO DATA"),"temporary buffer").await?;
+    exec(target,&format!("CREATE TEMP TABLE aureka_transfer_rows ON COMMIT DROP AS SELECT {all_cols} FROM {name} WITH NO DATA"),"temporary buffer").await?;
     let mut count = 0i64;
     loop {
         let rows = sqlx::query_scalar::<_, String>("FETCH FORWARD 50 FROM aureka_transfer_cursor")
@@ -168,7 +173,7 @@ async fn transfer(
         }
         let payload = format!("[{}]", rows.join(","));
         let q = format!(
-            "INSERT INTO pg_temp.aureka_transfer_rows ({cols}) SELECT {cols} FROM jsonb_populate_recordset(NULL::{name},$1::text::jsonb)"
+            "INSERT INTO pg_temp.aureka_transfer_rows ({all_cols}) SELECT {all_cols} FROM jsonb_populate_recordset(NULL::{name},$1::text::jsonb)"
         );
         let n = sqlx::query(&q)
             .bind(payload)
@@ -196,7 +201,7 @@ async fn transfer(
     // Existing exact reference rows are allowed; conflicting rows abort later.
     exec(target,&format!("INSERT INTO {name} ({cols}) {override_identity} SELECT {cols} FROM pg_temp.aureka_transfer_rows ON CONFLICT DO NOTHING"),&format!("insert {name}")).await?;
     let check = format!(
-        "SELECT NOT EXISTS((SELECT {cols} FROM pg_temp.aureka_transfer_rows) EXCEPT ALL (SELECT {cols} FROM {name})) AND NOT EXISTS((SELECT {cols} FROM {name}) EXCEPT ALL (SELECT {cols} FROM pg_temp.aureka_transfer_rows))"
+        "SELECT NOT EXISTS((SELECT to_jsonb(s) FROM pg_temp.aureka_transfer_rows s) EXCEPT ALL (SELECT to_jsonb(t) FROM {name} t)) AND NOT EXISTS((SELECT to_jsonb(t) FROM {name} t) EXCEPT ALL (SELECT to_jsonb(s) FROM pg_temp.aureka_transfer_rows s))"
     );
     let equal: bool = sqlx::query_scalar(&check)
         .fetch_one(&mut *target)
