@@ -243,8 +243,8 @@ async fn spm(client: &mut Client, token: &str, year: i32) -> R<Value> {
         rows.extend(page_rows);
         reviews.extend(page_reviews);
     }
-    let rows =
-        quality_results::hydrate_owned(profiles, rows, &reviews).map_err(|_| AuthError::Unavailable)?;
+    let rows = quality_results::hydrate_owned(profiles, rows, &reviews)
+        .map_err(|_| AuthError::Unavailable)?;
     drop(reviews);
     if rows.len() != count as usize {
         return Err(AuthError::Unavailable);

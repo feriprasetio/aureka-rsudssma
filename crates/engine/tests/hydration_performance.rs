@@ -131,13 +131,17 @@ fn owned_hydration_matches_previous_algorithm() {
     let (profiles, mut rows, mut reviews) = fixture(25);
     rows[0]["core_data"]["indicator_values"]["c0"] = json!(null);
     reviews[0]["raw_value"] = json!({"answer":"synthetic replacement"});
-    reviews.push(json!({"record_id":"record-1","indicator_id":"profile-1","review_status":"pending"}));
+    reviews
+        .push(json!({"record_id":"record-1","indicator_id":"profile-1","review_status":"pending"}));
     let expected = baseline_hydrate(&profiles, &rows, &reviews).unwrap();
     assert_eq!(
         quality_results::hydrate_owned(&profiles, rows.clone(), &reviews).unwrap(),
         expected
     );
-    assert_eq!(quality_results::hydrate(&profiles, &rows, &reviews).unwrap(), expected);
+    assert_eq!(
+        quality_results::hydrate(&profiles, &rows, &reviews).unwrap(),
+        expected
+    );
     reviews.push(json!({"record_id":"missing","indicator_id":"profile-1"}));
     assert!(quality_results::hydrate_owned(&profiles, rows, &reviews).is_err());
 }
@@ -147,7 +151,10 @@ fn owned_hydration_matches_previous_algorithm() {
 fn benchmark_hydration() {
     let (profiles, rows, reviews) = fixture(5000);
     let expected = baseline_hydrate(&profiles, &rows, &reviews).unwrap();
-    assert_eq!(quality_results::hydrate(&profiles, &rows, &reviews).unwrap(), expected);
+    assert_eq!(
+        quality_results::hydrate(&profiles, &rows, &reviews).unwrap(),
+        expected
+    );
     let mut before = Vec::new();
     let mut after = Vec::new();
     for _ in 0..5 {
@@ -162,5 +169,8 @@ fn benchmark_hydration() {
     }
     before.sort_by(f64::total_cmp);
     after.sort_by(f64::total_cmp);
-    println!("HYDRATION_BENCH rows=5000 reviews=40000 baseline_ms={:.3} optimized_ms={:.3}", before[2], after[2]);
+    println!(
+        "HYDRATION_BENCH rows=5000 reviews=40000 baseline_ms={:.3} optimized_ms={:.3}",
+        before[2], after[2]
+    );
 }

@@ -444,9 +444,7 @@ fn observation(p: &Value, row: &Value) -> Option<Obs> {
             "waiting_minutes",
         ]
         .iter()
-        .find_map(|k| {
-            field(k).filter(|v| !v.is_null() && (!s(v).is_empty() || v.is_number()))
-        })?;
+        .find_map(|k| field(k).filter(|v| !v.is_null() && (!s(v).is_empty() || v.is_number())))?;
         let v = waiting(v)?;
         let threshold = waiting(&p["schema_json"]["threshold_minutes"]).unwrap_or(60.0);
         return Some(Obs {
@@ -654,6 +652,9 @@ pub fn hydrate(
     rows: &[Value],
     reviews: &[Value],
 ) -> Result<Vec<Value>, &'static str> {
+    if rows.len() > 100000 || reviews.len() > 2_000_000 {
+        return Err("source_cap");
+    }
     hydrate_owned(profiles, rows.to_vec(), reviews)
 }
 
