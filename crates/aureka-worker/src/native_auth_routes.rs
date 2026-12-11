@@ -21,12 +21,7 @@ pub fn handles(path: &str) -> bool {
     retired(path)
         || matches!(
             path,
-            LOGIN_PATH
-                | LEGACY_LOGIN
-                | RESET
-                | SESSION_PATH
-                | LOGOUT_PATH
-                | CHANGE_PASSWORD_PATH
+            LOGIN_PATH | LEGACY_LOGIN | RESET | SESSION_PATH | LOGOUT_PATH | CHANGE_PASSWORD_PATH
         )
 }
 pub(crate) fn respond(value: Value, status: u16, cors: bool) -> Result<Response> {
@@ -228,10 +223,8 @@ pub async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
         let token = token(&req)?;
         let mut client = connect(env).await?;
         match path.as_str() {
-            SESSION_PATH => {
-                serde_json::to_value(native_auth::session(&client, &token).await?)
-                    .map_err(|_| AuthError::Unavailable)
-            }
+            SESSION_PATH => serde_json::to_value(native_auth::session(&client, &token).await?)
+                .map_err(|_| AuthError::Unavailable),
             LOGOUT_PATH => {
                 native_auth::logout(&client, &token).await?;
                 Ok(json!({"signed_out":true}))
