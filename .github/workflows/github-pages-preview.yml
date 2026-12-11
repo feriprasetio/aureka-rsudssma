@@ -1,21 +1,30 @@
 name: GitHub Pages synthetic preview
 on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/github-pages-preview.yml'
+      - 'audit/prepare-github-pages-preview.py'
   push:
-    branches: ['preview/github-pages']
+    branches: [main]
+    paths:
+      - '.github/workflows/github-pages-preview.yml'
+      - 'audit/prepare-github-pages-preview.py'
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: github-pages-synthetic-preview
-  cancel-in-progress: true
+  group: github-pages-synthetic-preview-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   build:
-    if: github.ref == 'refs/heads/preview/github-pages'
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - name: Validate locked Rust and WASM
         run: |
@@ -26,7 +35,7 @@ jobs:
       - name: Build and run unchanged full browser regression
         run: |
           set -euo pipefail
-          unset AUREKA_API_ORIGIN AUREKA_PREVIEW_PUBLIC_URL
+          unset AUREKA_API_ORIGIN AUREKA_NEON_AUTH_URL AUREKA_PREVIEW_PUBLIC_URL
           bash scripts/build-pages-preview.sh
           mkdir -p "$RUNNER_TEMP/aureka-browser"
           cp audit/browser-preview.mjs audit/browser-github-pages.mjs "$RUNNER_TEMP/aureka-browser/"
@@ -39,7 +48,7 @@ jobs:
       - name: Build public project subpath and verify synthetic artifact
         run: |
           set -euo pipefail
-          unset AUREKA_API_ORIGIN
+          unset AUREKA_API_ORIGIN AUREKA_NEON_AUTH_URL
           AUREKA_PREVIEW_PUBLIC_URL=/aureka-rsudssma/ bash scripts/build-pages-preview.sh
           python3 audit/prepare-github-pages-preview.py
           node "$RUNNER_TEMP/aureka-browser/browser-github-pages.mjs" apps/web/dist
@@ -54,7 +63,8 @@ jobs:
           if-no-files-found: error
           retention-days: 7
   deploy:
-    if: github.ref == 'refs/heads/preview/github-pages' && vars.AUREKA_GITHUB_PREVIEW_ENABLED == '1'
+    # Owner-authorized static preview only. Never deploy a PR or production backend.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.AUREKA_GITHUB_PREVIEW_ENABLED != '0'
     needs: build
     runs-on: ubuntu-24.04
     permissions:
@@ -64,6 +74,8 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - name: Verify GitHub Pages publishing configuration
+        uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b
       - name: Publish validated synthetic static artifact only
         id: deployment
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e

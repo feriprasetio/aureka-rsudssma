@@ -4,6 +4,9 @@ import html
 import re
 
 dist = Path("apps/web/dist")
+for prohibited in ("managed-auth.js", "_worker.js", "_routes.json"):
+    if (dist / prohibited).exists():
+        raise SystemExit("Live integration artifact prohibited in public preview: " + prohibited)
 index = dist / "index.html"
 source = index.read_text(encoding="utf-8")
 headers = (dist / "_headers").read_text(encoding="utf-8")
@@ -11,13 +14,13 @@ matches = re.findall(r"^  Content-Security-Policy: (.+)$", headers, re.M)
 if len(matches) != 1:
     raise SystemExit("Expected exactly one generated CSP")
 policy = matches[0]
-if "connect-src 'self';" not in policy:
+if not re.search(r"(?:^|;\s*)connect-src 'self';", policy):
     raise SystemExit("Unexpected API origin in public preview")
 # GitHub Pages does not implement Cloudflare _headers. Enforce the supported
 # CSP directives in an early meta tag; frame-ancestors requires an HTTP header.
 policy = policy.replace("frame-ancestors 'none'; ", "")
 policy = policy.replace("connect-src 'self';", "connect-src https://feriprasetio.github.io/aureka-rsudssma/;")
-if source.count("<head>") != 1 or source.count("<body>") != 1:
+if "managed-auth.js" in source or source.count("<head>") != 1 or source.count("<body>") != 1:
     raise SystemExit("Unexpected HTML document structure")
 tag = '<meta http-equiv="Content-Security-Policy" content="' + html.escape(policy, quote=True) + '">'
 source = source.replace("<head>", "<head>\n  " + tag + '\n  <meta name="referrer" content="no-referrer">', 1)
