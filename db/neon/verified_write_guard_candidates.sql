@@ -113,7 +113,7 @@ BEGIN
     OR NEW.primary_room_id IS DISTINCT FROM OLD.primary_room_id OR NEW.deactivated_at IS DISTINCT FROM OLD.deactivated_at
   THEN RAISE EXCEPTION 'Security fields are not editable' USING ERRCODE='42501'; END IF;
   IF ROW(NEW.must_change_password,NEW.must_change_password_at) IS DISTINCT FROM ROW(OLD.must_change_password,OLD.must_change_password_at)
-    AND NOT (current_user='aureka_native_password_writer' AND OLD.must_change_password AND NOT NEW.must_change_password AND NEW.must_change_password_at IS NULL)
+    AND NOT (current_user='aureka_native_auth_runtime' AND OLD.must_change_password AND NOT NEW.must_change_password AND NEW.must_change_password_at IS NULL)
   THEN RAISE EXCEPTION 'Password flag requires verified rotation service' USING ERRCODE='42501'; END IF;
  END IF;
  IF NEW.user_id IS DISTINCT FROM OLD.user_id THEN RAISE EXCEPTION 'Profile identity is immutable' USING ERRCODE='42501'; END IF;
