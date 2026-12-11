@@ -10,6 +10,34 @@ HOOK = Path(__file__).resolve().parents[1] / "apps/web/write-csp.py"
 
 
 class CacheRules(unittest.TestCase):
+    def test_unpadded_trunk_u64_fingerprints(self):
+        html = """<script type="module">
+import init from '/aureka-web-123456789abcde.js';
+init({module_or_path:'/aureka-web-123456789abcdef_bg.wasm'});
+dispatchEvent(new CustomEvent("TrunkApplicationStarted"));
+</script>
+<link rel="stylesheet" href="/style-abc123.css">
+<link rel="stylesheet" href="/palette-123456789abcdef01.css">
+<link rel="stylesheet" href="/style.css">"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "index.html").write_text(html)
+            (root / "_headers").write_text("/*\n  X-Content-Type-Options: nosniff\n")
+            env = dict(os.environ, TRUNK_PROFILE="release", TRUNK_STAGING_DIR=tmp,
+                       AUREKA_VERIFY_PAGES_CSP="1", AUREKA_API_ORIGIN="", AUREKA_NEON_AUTH_URL="")
+            subprocess.run([sys.executable, str(HOOK)], env=env, check=True)
+            rules = (root / "_headers").read_text()
+            for name in ("aureka-web-123456789abcde.js", "aureka-web-123456789abcdef_bg.wasm",
+                         "style-abc123.css"):
+                self.assertIn(f"/{name}\n  Cache-Control: public, max-age=31536000, immutable", rules)
+            self.assertNotIn("/palette-123456789abcdef01.css", rules)
+            self.assertNotIn("/style.css", rules)
+            (root / "index.html").write_text(html.replace("123456789abcdef_bg.wasm", "unhashed_bg.wasm"))
+            (root / "_headers").write_text("/*\n")
+            failed = subprocess.run([sys.executable, str(HOOK)], env=env, capture_output=True, text=True)
+            self.assertNotEqual(failed.returncode, 0)
+            self.assertIn("Missing fingerprinted WASM preload", failed.stderr)
+
     def test_static_only_and_idempotent_verification(self):
         html = """<script type="module">
 import init from '/aureka-web-0123456789abcdef.js';
