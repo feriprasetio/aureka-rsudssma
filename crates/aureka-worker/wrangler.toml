@@ -28,6 +28,8 @@ binding = "AI"
 AUREKA_NATIVE_AUTH_ENABLED = "0"
 AUREKA_MANAGED_AUTH_ENABLED = "0"
 AUREKA_NARA_ENABLED = "0"
+NARA_SUMMARY_ENABLED = "0"
+# NARA_ORIGIN_SECRET must be configured as a server-only secret, matching the Neon function.
 AUREKA_CALCULATORS_ENABLED = "0"
 # Provision dedicated CALCULATOR_HYPERDRIVE and PUBLIC_FEED_HYPERDRIVE (query caching disabled).
 NARA_ALLOW_EXTERNAL_AI = "0"

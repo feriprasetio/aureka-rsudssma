@@ -164,7 +164,7 @@ pub(crate) async fn managed_session(
         .map_err(|_| AuthError::Unavailable)?;
     let safe = tx
         .query_one(
-        "SELECT current_user='aureka_managed_auth_runtime'
+            "SELECT current_user='aureka_managed_auth_runtime'
          AND NOT r.rolsuper AND NOT r.rolbypassrls AND NOT r.rolcreaterole
          AND NOT r.rolcreatedb AND NOT r.rolreplication
          AND (SELECT count(*)=4 AND bool_and(c.relrowsecurity AND c.relforcerowsecurity
@@ -174,7 +174,7 @@ pub(crate) async fn managed_session(
               (('aureka_auth','external_identity_links'),('aureka_auth','auth_users'),
                ('aureka_system','user_profiles'),('aureka_system','app_roles')))
          FROM pg_roles r WHERE r.rolname=current_user",
-        &[],
+            &[],
         )
         .await
         .map_err(|_| AuthError::Unavailable)?;
@@ -189,14 +189,14 @@ pub(crate) async fn managed_session(
     .map_err(|_| AuthError::Unavailable)?;
     let row = tx
         .query_opt(
-        "SELECT u.id::text,r.code,p.primary_room_id,p.must_change_password
+            "SELECT u.id::text,r.code,p.primary_room_id,p.must_change_password
          FROM aureka_auth.external_identity_links m
          JOIN aureka_auth.auth_users u ON u.id=m.user_id
          JOIN aureka_system.user_profiles p ON p.user_id=u.id
          JOIN aureka_system.app_roles r ON r.id=p.role_id
          WHERE m.issuer=$1 AND m.subject=$2 AND m.disabled_at IS NULL
            AND u.disabled_at IS NULL AND p.is_active AND p.deactivated_at IS NULL AND r.is_active",
-        &[&issuer, &subject],
+            &[&issuer, &subject],
         )
         .await
         .map_err(|_| AuthError::Unavailable)?
