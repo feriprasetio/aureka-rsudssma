@@ -1,5 +1,5 @@
 name = "aureka-rsudssma"
-main = "build/worker/shim.mjs"
+main = "build/index.js"
 compatibility_date = "2026-12-10"
 workers_dev = false
 preview_urls = false
