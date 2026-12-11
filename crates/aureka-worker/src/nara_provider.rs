@@ -53,7 +53,7 @@ fn remove_reasoning(raw:&str)->Option<String>{
     (!out.is_empty()&&out.chars().count()<=50000).then_some(out)
 }
 async fn attempt(p:&Provider,key:&str,system:&str,messages:&[Value],max:i32)->Result<Answer,ProviderError>{
-    let h=Headers::new();
+    let mut h=Headers::new();
     h.set("Content-Type","application/json").map_err(|_|ProviderError::Unavailable)?;
     let payload=if p.id=="gemini"{
         h.set("x-goog-api-key",key).map_err(|_|ProviderError::Unavailable)?;
