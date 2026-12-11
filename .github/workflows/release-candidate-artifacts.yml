@@ -34,7 +34,7 @@ jobs:
         working-directory: crates/aureka-worker
         run: |
           set -euo pipefail
-          echo '05de06196cce389005a9f2df21163818784836ff9f104162c33a5ef613645844  Cargo.lock' | sha256sum --check
+          echo 'f75be725feeda143923b36fb6ce9286e470dacf107b67acf34544bbe52f66ab7  Cargo.lock' | sha256sum --check
           cargo install worker-build --version 0.8.4 --locked
           worker-build --release
           git diff --exit-code -- Cargo.lock
