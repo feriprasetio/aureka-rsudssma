@@ -97,7 +97,7 @@ pub(crate) async fn dispatch(req: Request, env: &Env) -> Result<Response> {
             || !parsed
                 .host_str()
                 .is_some_and(|host| host.ends_with(".neon.tech"))
-            || parsed.path() != "/neondb/auth"
+            || !matches!(parsed.path(), "/neondb/auth" | "/aureka_identity/auth")
             || parsed.as_str() != base
         {
             return Err(AuthError::Unavailable);

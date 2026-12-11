@@ -45,7 +45,7 @@ if os.environ["TRUNK_PROFILE"] == "release":
     neon_url = os.environ.get("AUREKA_NEON_AUTH_URL", "")
     connect_origins = [api_origin] if api_origin else []
     if neon_url:
-        neon = re.fullmatch(r"(https://[a-z0-9][a-z0-9.-]*[.]neon[.]tech)/neondb/auth", neon_url)
+        neon = re.fullmatch(r"(https://[a-z0-9][a-z0-9.-]*[.]neon[.]tech)/(?:neondb|aureka_identity)/auth", neon_url)
         if not neon or not api_origin:
             raise SystemExit("Managed Auth requires a Neon Auth URL and HTTPS Worker origin")
         connect_origins.append(neon[1])

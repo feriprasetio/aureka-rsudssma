@@ -60,7 +60,7 @@ class ManagedAuthPanel extends HTMLElement {
         status.textContent = "Verifikasi email untuk melanjutkan.";
         return false;
       }
-      const token = providerSession.session?.token;
+      const token = assertSuccess(await auth.token())?.token;
       if (typeof token !== "string" || !/^[A-Za-z0-9_-]+[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]+$/.test(token)) {
         throw new Error("Missing access token");
       }
