@@ -65,6 +65,16 @@ def validate(pages, worker, origin, neon_auth_url=""):
         raise ValueError("Unexpected Managed Auth bundle or loader")
     if not match or match.group(1).split() != expected_origins:
         raise ValueError("Pages CSP does not pin the selected API and Auth origins")
+    same_origin = origin == "https://aureka-rsudssma.pages.dev"
+    proxy_files = {"_worker.js", "_routes.json"}
+    if same_origin:
+        if not proxy_files <= p.keys() or not p["_worker.js"].stat().st_size:
+            raise ValueError("Same-origin Pages proxy missing")
+        routes = json.loads(p["_routes.json"].read_text(encoding="utf-8"))
+        if routes != {"version": 1, "include": ["/api", "/api/*", "/healthz", "/readyz"], "exclude": []}:
+            raise ValueError("Unexpected Pages service proxy routes")
+    elif proxy_files & p.keys():
+        raise ValueError("Unexpected Pages service proxy in separate-origin build")
     if not any(n.endswith(".wasm") and f.stat().st_size for n, f in pages):
         raise ValueError("Pages WASM missing")
     # Wrangler's production entrypoint is build/index.js. The compatibility
@@ -107,6 +117,9 @@ def main():
     pages = files(a.root / "apps/web/dist")
     worker = files(a.root / "crates/aureka-worker/build")
     validate(pages, worker, a.origin, a.neon_auth_url)
+    if a.origin == "https://aureka-rsudssma.pages.dev":
+        if (a.root / "apps/web/dist/_worker.js").read_bytes() != (a.root / "apps/web/pages-service-proxy.mjs").read_bytes():
+            raise ValueError("Pages service proxy differs from reviewed source")
     a.out.mkdir(parents=True, exist_ok=False)
     manifest = {
         "candidate_sha": a.sha, "api_origin": a.origin, "release_authorization": False,
