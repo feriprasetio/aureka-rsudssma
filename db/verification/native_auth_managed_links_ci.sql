@@ -49,7 +49,7 @@ BEGIN
  BEGIN
   DELETE FROM aureka_auth.auth_users WHERE id='00000000-0000-4000-8000-000000000001';
   RAISE EXCEPTION 'Deletion of linked identity unexpectedly accepted';
- EXCEPTION WHEN foreign_key_violation THEN NULL;
+ EXCEPTION WHEN restrict_violation OR foreign_key_violation THEN NULL;
  END;
 END $$;
 CREATE ROLE aureka_managed_auth_fixture NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
