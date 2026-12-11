@@ -111,6 +111,8 @@ impl NativeAuth {
     /// Per-username persistent throttle. Additional trusted edge/IP limits are
     /// required to bound account enumeration and password-hashing workload.
     /// Rate window is committed before attempting password verification.
+    /// Resolves the normalized username inside password verification without
+    /// returning or enumerating email addresses before authentication.
     pub async fn login(&self, raw_username: &str, password: &str) -> Result<NativeLogin> {
         let username = username(raw_username)?;
         if !password_valid(password) {

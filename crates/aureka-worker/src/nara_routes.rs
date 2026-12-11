@@ -1,0 +1,204 @@
+//! Private authenticated NARA gateway. No raw clinical, staff or document
+//! reads; no caller-supplied context or assistant messages trusted.
+use serde::Deserialize;
+use serde_json::{Value,json};
+use tokio_postgres::{Client,Transaction};
+use worker::{Request,Response,Env,Method};
+use crate::{nara_provider, native_auth::AuthError, native_auth_routes::{connect_binding,respond,token,fail,bounded_body}};
+#[derive(Deserialize)]
+struct Input{
+    question:Option<String>,session_id:Option<String>,turn_id:Option<String>,module_slug:Option<String>,
+    room_id:Option<i64>,period_scope:Option<String>,preferred_provider:Option<String>,warmup:Option<bool>,routing_status:Option<bool>,
+    task:Option<String>,clinical_workspace:Option<bool>,attachment_summary:Option<Value>,attachment_file_hash:Option<String>,
+    history:Option<Vec<Value>>,page:Option<String>,privacy_confirmed:Option<bool>,
+    use_operational_context:Option<bool>,profile_year:Option<i32>,
+}
+type R<T>=std::result::Result<T,AuthError>;
+pub fn handles(p:&str)->bool{matches!(p,"/functions/v1/nara-ai"|"/functions/v1/aureka-tanya"|"/api/v1/nara/chat")}
+fn uuid_ok(s:&str)->bool{s.len()==36&&s.bytes().enumerate().all(|(i,b)|if matches!(i,8|13|18|23){b==b'-'}else{b.is_ascii_hexdigit()})}
+fn privacy_ok(s:&str)->bool{
+    if s.is_empty()||s.chars().count()>12000||s.contains('@')||s.contains('\0')||s.contains("KIRIM_PENGINGAT"){return false;}
+    let lower=s.to_lowercase();
+    if ["nomor rekam medis","no. rm","no rm","nama pasien","nama petugas","identitas pasien","identitas petugas","tanggal lahir","alamat pasien","bernama","atas nama","api_key","api key","bearer ","password:"].iter().any(|x|lower.contains(x)){return false;}
+    // Reject long numeric strings including separators. This is a conservative
+    // heuristic, not a guarantee of de-identification; human review is required.
+    let mut run=0;
+    for c in s.chars(){
+        if c.is_ascii_digit(){run+=1;if run>=8{return false;}}
+        else if !matches!(c,' '|'-'|'.'|'+'){run=0;}
+    }
+    true
+}
+fn module_prompt(m:Option<&str>)->R<(&'static str,i32)>{
+    Ok(match m{
+        None|Some("")=>("Asisten mutu rumah sakit.",1200),
+        Some("mutu_indikator")=>("Audit mutu dan logbook.",850),
+        Some("ikp_keselamatan")=>("Keselamatan pasien, RCA dan pencegahan insiden.",1100),
+        Some("icd10_coding")=>("Koding ICD-10 konseptual; kode tidak dinyatakan tervalidasi tanpa kamus internal.",900),
+        Some("clinical_pathway")=>("Evaluasi Clinical Pathway dan audit klinis secara konseptual.",1000),
+        Some("riset_statistik")=>("Biostatistik; jelaskan asumsi dan jangan mengarang hasil uji.",1200),
+        Some("eksekutif_pdsa")=>("Tata kelola, PDSA dan perbaikan mutu.",1100),
+        _=>return Err(AuthError::Invalid),
+    })
+}
+struct Principal{user:String,session:String,role:String,primary:Option<i64>}
+async fn authorize(tx:&Transaction<'_>,token:&str)->R<Principal>{
+    tx.batch_execute(include_str!("clear_probe_context.sql")).await.map_err(|_|AuthError::Unavailable)?;
+    let safe=tx.query_one("SELECT current_user='aureka_nara_runtime' AND NOT rolsuper AND NOT rolbypassrls AND NOT rolcreaterole
+        AND (SELECT count(*)=7 AND bool_and(c.relrowsecurity AND c.relforcerowsecurity AND NOT pg_has_role(current_user,c.relowner,'MEMBER'))
+        FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE (n.nspname,c.relname) IN
+        (('aureka_auth','access_sessions'),('aureka_auth','auth_users'),('aureka_system','user_profiles'),('aureka_system','app_roles'),
+        ('public','nara_sessions'),('public','nara_messages'),('aureka_auth','login_rate_windows')))
+        FROM pg_roles WHERE rolname=current_user",&[]).await.map_err(|_|AuthError::Unavailable)?;
+    if safe.try_get::<_,bool>(0).ok()!=Some(true){return Err(AuthError::Unavailable);}
+    let r=tx.query_opt("SELECT s.user_id::text,s.id::text,r.code,p.primary_room_id
+        FROM aureka_auth.access_sessions s JOIN aureka_auth.auth_users u ON u.id=s.user_id
+        JOIN aureka_system.user_profiles p ON p.user_id=u.id JOIN aureka_system.app_roles r ON r.id=p.role_id
+        WHERE s.token_digest=sha256(convert_to($1,'UTF8')) AND s.revoked_at IS NULL AND s.expires_at>now() AND s.created_at<=now()
+        AND p.is_active AND p.deactivated_at IS NULL AND NOT p.must_change_password AND u.disabled_at IS NULL AND r.is_active",
+        &[&token]).await.map_err(|_|AuthError::Unavailable)?.ok_or(AuthError::Denied)?;
+    let who=Principal{user:r.try_get(0).map_err(|_|AuthError::Unavailable)?,session:r.try_get(1).map_err(|_|AuthError::Unavailable)?,
+        role:r.try_get(2).map_err(|_|AuthError::Unavailable)?,primary:r.try_get(3).map_err(|_|AuthError::Unavailable)?};
+    if !matches!(who.role.as_str(),"ADMIN"|"PMKP"|"MANAGEMENT"|"KABID"|"DIREKTUR"|"DEWAN_PENGAWAS"|"PIC"|"VALIDATOR"){return Err(AuthError::Denied);}
+    tx.query_one("SELECT set_config('app.current_user_id',$1,true),set_config('app.current_session_id',$2,true)",&[&who.user,&who.session]).await.map_err(|_|AuthError::Unavailable)?;
+    Ok(who)
+}
+async fn permitted_room(tx:&Transaction<'_>,p:&Principal,room:Option<i64>)->R<()>{
+    if let Some(room)=room{
+        if room<=0{return Err(AuthError::Invalid);}
+        let row=tx.query_one("SELECT EXISTS(SELECT 1 FROM public.master_rooms m WHERE m.id=$1 AND m.is_active AND
+            ($2 IN ('ADMIN','PMKP') OR m.id=$3 OR EXISTS(SELECT 1 FROM aureka_system.user_room_assignments a
+             WHERE a.user_id=$4::text::uuid AND a.room_id=m.id AND a.is_active)))",&[&room,&p.role,&p.primary,&p.user])
+            .await.map_err(|_|AuthError::Unavailable)?;
+        if row.try_get::<_,bool>(0).ok()!=Some(true){return Err(AuthError::Denied);}
+    }Ok(())
+}
+/// One explicitly requested, approved unit-year quality aggregate. Never
+/// exports names, unit IDs, free text, record IDs, diagnoses or row-level data.
+/// Whole partition is suppressed on any positive cell below five. No
+/// arbitrary SQL, no provider-side retrieval or cache of live data.
+async fn scoped_quality_context(tx:&Transaction<'_>,p:&Principal,room:i64,year:i32)->R<Option<Value>>{
+    if !(2000..=2099).contains(&year){return Err(AuthError::Invalid);}
+    permitted_room(tx,p,Some(room)).await?;
+    let allowed=tx.query_one("SELECT EXISTS(SELECT 1 FROM aureka_governance.role_permissions WHERE role_code=$1 AND permission='quality.read.aggregate' AND granted)",&[&p.role]).await.map_err(|_|AuthError::Unavailable)?;
+    if allowed.try_get::<_,bool>(0).ok()!=Some(true){return Err(AuthError::Denied);}
+    tx.query_one("SELECT set_config('app.current_unit_id',$1,true)",&[&room.to_string()]).await.map_err(|_|AuthError::Unavailable)?;
+    let r=tx.query_one("SELECT coalesce(jsonb_agg(jsonb_build_object('month',month,'count',n) ORDER BY month),'[]'::jsonb)::text FROM (
+        SELECT extract(month from record_date)::integer month,count(*) n
+        FROM aureka_quality.quality_records WHERE room_id=$1 AND profile_year=$2 AND status='validated' AND archived_at IS NULL
+        AND record_date>=make_date($2,1,1) AND record_date<least(make_date($2+1,1,1),date_trunc('month',now() AT TIME ZONE 'Asia/Pontianak')::date)
+        GROUP BY 1)q",&[&room,&year]).await.map_err(|_|AuthError::Unavailable)?;
+    let raw:String=r.try_get(0).map_err(|_|AuthError::Unavailable)?;
+    let rows:Vec<Value>=serde_json::from_str(&raw).map_err(|_|AuthError::Unavailable)?;
+    if rows.len()>12{return Err(AuthError::Unavailable);}
+    let mut counts=Vec::new();
+    for row in rows{
+        let month=row["month"].as_i64().filter(|m|(1..=12).contains(m)).ok_or(AuthError::Unavailable)?;
+        let count=row["count"].as_f64().ok_or(AuthError::Unavailable)?;
+        counts.push(aureka_engine::publication::PublicCount{label:format!("{month:02}"),count});
+    }
+    let safe=aureka_engine::publication::safe_partition(&counts);
+    if safe.is_empty(){return Ok(None);}
+    Ok(Some(json!({"year":year,"basis":"validated_logbook_closed_months","monthly":safe})))
+}
+async fn quota(tx:&Transaction<'_>,who:&Principal)->R<bool>{
+    let r=tx.query_one("INSERT INTO aureka_auth.login_rate_windows AS w(key_digest,attempts)
+        VALUES(sha256(convert_to('nara:'||$1,'UTF8')),1) ON CONFLICT(key_digest) DO UPDATE SET
+        attempts=CASE WHEN w.window_started_at<=now()-interval '1 minute' THEN 1 ELSE least(w.attempts+1,1000000) END,
+        window_started_at=CASE WHEN w.window_started_at<=now()-interval '1 minute' THEN now() ELSE w.window_started_at END RETURNING attempts",
+        &[&who.user]).await.map_err(|_|AuthError::Unavailable)?;
+    Ok(r.try_get::<_,i32>(0).map_err(|_|AuthError::Unavailable)?<=8)
+}
+async fn run(client:&mut Client,env:&Env,token:&str,input:Input)->R<Value>{
+    let tx=client.transaction().await.map_err(|_|AuthError::Unavailable)?;
+    let principal=authorize(&tx,token).await?;
+    if input.warmup==Some(true)||input.routing_status==Some(true){
+        tx.commit().await.map_err(|_|AuthError::Unavailable)?;
+        return Ok(json!({"ok":true,"routing":nara_provider::status(env),"enabled":env.var("NARA_ALLOW_EXTERNAL_AI").map(|v|v.to_string()).ok().as_deref()==Some("1")}));
+    }
+    if input.task.as_deref().is_some_and(|s|!s.is_empty())||input.clinical_workspace==Some(true)||input.attachment_summary.is_some()||input.attachment_file_hash.is_some(){
+        return Err(AuthError::Invalid); // structured tasks/attachments need separately reviewed adapters
+    }
+    if input.privacy_confirmed!=Some(true){return Err(AuthError::Invalid);}
+    let question=input.question.as_deref().unwrap_or("").trim();
+    if !privacy_ok(question)||question.chars().count()>6000{return Err(AuthError::Invalid);}
+    let (instruction,max)=module_prompt(input.module_slug.as_deref())?;
+    let session=input.session_id.as_deref().ok_or(AuthError::Invalid)?;
+    let turn=input.turn_id.as_deref().ok_or(AuthError::Invalid)?;
+    if !(8..=40).contains(&session.len())||!session.bytes().all(|b|b.is_ascii_lowercase()||b.is_ascii_digit())||!uuid_ok(turn){return Err(AuthError::Invalid);}
+    permitted_room(&tx,&principal,input.room_id).await?;
+    let scope=input.room_id.map_or_else(||"general".to_owned(),|r|r.to_string());
+    let period=input.period_scope.as_deref().unwrap_or("general");
+    if period.len()>100||!period.bytes().all(|b|b.is_ascii_alphanumeric()||b"-_/ ".contains(&b)){return Err(AuthError::Invalid);}
+    // Only use turns created by this gateway, never replay unreviewed legacy
+    // history or user-supplied assistant messages to a provider.
+    let existing=tx.query_opt("SELECT u.content,a.content,a.api_engine_used FROM public.nara_messages u
+        JOIN public.nara_messages a ON (a.user_id,a.session_id,a.turn_id)=(u.user_id,u.session_id,u.turn_id) AND a.role='assistant'
+        JOIN public.nara_sessions s ON (s.user_id,s.id)=(u.user_id,u.session_id)
+        WHERE u.user_id=$1::text::uuid AND u.session_id=$2 AND u.turn_id=$3::text::uuid AND u.role='user' AND s.deleting_at IS NULL
+        AND a.artifact_json->>'gateway'='native-general-v1' AND coalesce(a.artifact_json->>'context','none')='none'",
+        &[&principal.user,&session,&turn]).await.map_err(|_|AuthError::Unavailable)?;
+    if let Some(row)=existing{
+        if input.use_operational_context==Some(true){return Err(AuthError::Invalid);}
+        let old:String=row.try_get(0).map_err(|_|AuthError::Unavailable)?;
+        if old!=question{return Err(AuthError::Invalid);}
+        let answer:String=row.try_get(1).map_err(|_|AuthError::Unavailable)?;
+        let model:Option<String>=row.try_get(2).map_err(|_|AuthError::Unavailable)?;
+        tx.commit().await.map_err(|_|AuthError::Unavailable)?;
+        return Ok(json!({"answer":answer,"model":model,"intelligence":{"snapshot_status":"not_required","replayed":true}}));
+    }
+    let operational=if input.use_operational_context==Some(true){
+        if env.var("NARA_ALLOW_APPROVED_AGGREGATES").map(|v|v.to_string()).ok().as_deref()!=Some("1")||input.module_slug.as_deref()!=Some("mutu_indikator"){return Err(AuthError::Denied);}
+        scoped_quality_context(&tx,&principal,input.room_id.ok_or(AuthError::Invalid)?,input.profile_year.ok_or(AuthError::Invalid)?).await?
+    }else{None};
+    let ok=quota(&tx,&principal).await?;
+    tx.commit().await.map_err(|_|AuthError::Unavailable)?;
+    if !ok{return Err(AuthError::Limited);}
+    // No operational DB data, room identity, account identity or previous
+    // history leaves the institution in this restricted first candidate.
+    let system=format!("{instruction} Kamu NARA AUREKA. Jawab bahasa Indonesia. Data operasional hanya boleh berasal dari agregat eksplisit di akhir pesan sistem; jika tidak tersedia jangan menyimpulkan angka rumah sakit. Bedakan pengetahuan umum dari fakta AUREKA. Jangan mengarang angka, meminta atau mengulang identitas pasien/petugas, mengesahkan kode klinis, mengubah data, atau mengaku mengirim pesan. Jangan hasilkan perintah eksekusi atau blok pengingat. Untuk keputusan klinis individual arahkan ke petugas berwenang.");
+    let system=if let Some(v)=&operational{format!("{system}\nAgregat terverifikasi unit terpilih (tanpa identitas): {v}. Jangan rekonstruksi sel kecil; jumlah entri logbook bukan jumlah pasien maupun capaian indikator.")}else{system};
+    let messages=[json!({"role":"user","content":question})];
+    let answer=nara_provider::ask(env,&system,&messages,input.preferred_provider.as_deref(),input.module_slug.as_deref(),max).await
+        .map_err(|e|match e{nara_provider::ProviderError::Limited=>AuthError::Limited,_=>AuthError::Unavailable})?;
+    if !privacy_ok(&answer.text){return Err(AuthError::Invalid);}
+    // Recheck the session before recording output. No provider retry or cached
+    // response can bypass a revoked session/role or deletion marker.
+    let tx=client.transaction().await.map_err(|_|AuthError::Unavailable)?;
+    let current=authorize(&tx,token).await?;
+    if current.user!=principal.user||current.session!=principal.session||current.role!=principal.role||current.primary!=principal.primary{return Err(AuthError::Denied);}
+    permitted_room(&tx,&current,input.room_id).await?;
+    if input.use_operational_context==Some(true){let latest=scoped_quality_context(&tx,&current,input.room_id.ok_or(AuthError::Invalid)?,input.profile_year.ok_or(AuthError::Invalid)?).await?;if latest!=operational{return Err(AuthError::Unavailable);}}
+    tx.execute("INSERT INTO public.nara_sessions(user_id,id,title,module_slug,unit_scope,period_scope)
+        VALUES($1::text::uuid,$2,left($3,80),$4,$5,$6) ON CONFLICT(user_id,id) DO NOTHING",
+        &[&current.user,&session,&question,&input.module_slug,&scope,&period]).await.map_err(|_|AuthError::Unavailable)?;
+    let row=tx.query_opt("SELECT id FROM public.nara_sessions WHERE user_id=$1::text::uuid AND id=$2 AND deleting_at IS NULL FOR UPDATE",
+        &[&current.user,&session]).await.map_err(|_|AuthError::Unavailable)?;
+    if row.is_none(){return Err(AuthError::Denied);}
+    let inserted=tx.execute("INSERT INTO public.nara_messages(user_id,session_id,turn_id,role,content,prompt_tokens)
+        VALUES($1::text::uuid,$2,$3::text::uuid,'user',$4,$5) ON CONFLICT(user_id,session_id,turn_id,role) DO NOTHING",
+        &[&current.user,&session,&turn,&question,&answer.prompt_tokens]).await.map_err(|_|AuthError::Unavailable)?;
+    if inserted!=1{return Err(AuthError::Invalid);}
+    tx.execute("INSERT INTO public.nara_messages(user_id,session_id,turn_id,role,content,artifact_json,api_engine_used,completion_tokens)
+        VALUES($1::text::uuid,$2,$3::text::uuid,'assistant',$4,jsonb_build_object('gateway','native-general-v1','context',$7::text),$5,$6)",
+        &[&current.user,&session,&turn,&answer.text,&answer.model,&answer.completion_tokens,&if input.use_operational_context==Some(true){"quality"}else{"none"}]).await.map_err(|_|AuthError::Unavailable)?;
+    tx.execute("UPDATE public.nara_sessions SET total_tokens_used=total_tokens_used+$3::integer+$4::integer,updated_at=now()
+        WHERE user_id=$1::text::uuid AND id=$2",&[&current.user,&session,&answer.prompt_tokens,&answer.completion_tokens]).await.map_err(|_|AuthError::Unavailable)?;
+    tx.commit().await.map_err(|_|AuthError::Unavailable)?;
+    Ok(json!({"answer":answer.text,"model":answer.model,"intelligence":{"snapshot_status":if operational.is_some(){"available"}else if input.use_operational_context==Some(true){"unavailable"}else{"not_required"},"source":if operational.is_some(){"Agregat logbook tervalidasi"}else{"Pengetahuan umum; tidak ada snapshot operasional"},"route":"native-neon","skills":[],"domains":if operational.is_some(){vec!["quality"]}else{vec![]}}}))
+}
+pub async fn dispatch(mut req:Request,env:&Env)->worker::Result<Response>{
+    let origin=req.headers().get("Origin")?;
+    let cors=origin.as_deref()==Some("https://aureka-rsudssma.pages.dev");
+    if origin.is_some()&&!cors{return respond(json!({"error":"origin_not_allowed"}),403,false);}
+    if req.method()==Method::Options{return respond(json!({}),200,cors);}
+    if req.method()!=Method::Post{return respond(json!({"error":"method_not_allowed"}),405,cors);}
+    if env.var("AUREKA_NARA_ENABLED").map(|v|v.to_string()).ok().as_deref()!=Some("1"){return fail(AuthError::Unavailable,cors);}
+    let result:R<Value>=async{
+        let token=token(&req)?;
+        let input:Input=bounded_body(&mut req,32768).await?;
+        let mut client=connect_binding(env,"NARA_HYPERDRIVE").await?;
+        run(&mut client,env,&token,input).await
+    }.await;
+    match result{Ok(v)=>respond(v,200,cors),Err(e)=>fail(e,cors)}
+}

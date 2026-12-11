@@ -1,0 +1,109 @@
+{
+  "source": "Supabase live Edge Function source catalog, 2026-12-11; source code only",
+  "total": 11,
+  "activated": 0,
+  "verified_end_to_end": 0,
+  "entries": [
+    {
+      "slug": "aureka-username-auth",
+      "status": "worker_candidate_partial",
+      "target_paths": [
+        "crates/aureka-worker/src/native_auth.rs",
+        "crates/aureka-worker/src/native_auth_routes.rs"
+      ],
+      "remaining": "Native opaque login, session, logout and password change. Email recovery/resend, confirmation and refresh migration are unresolved; legacy token contract changes. Disabled until dedicated binding/RLS."
+    },
+    {
+      "slug": "aureka-admin-reset-unit-password",
+      "status": "worker_candidate_unverified",
+      "target_paths": [
+        "crates/aureka-worker/src/native_auth.rs",
+        "crates/aureka-worker/src/native_auth_routes.rs",
+        "db/neon/native_security_events_candidate.sql"
+      ],
+      "remaining": "Admin and target checks, quota, atomic password and rotation flags, session revocation and immutable audit. 72-byte bcrypt limit, active targets only, no self-reset. Disabled."
+    },
+    {
+      "slug": "aureka-spo-analyze",
+      "status": "retired_contract_candidate",
+      "target_paths": [
+        "crates/aureka-worker/src/native_auth_routes.rs"
+      ],
+      "remaining": "Preserve HTTP 410 zero-file endpoint without processing request payload."
+    },
+    {
+      "slug": "aureka-secretariat-parse",
+      "status": "retired_contract_candidate",
+      "target_paths": [
+        "crates/aureka-worker/src/native_auth_routes.rs"
+      ],
+      "remaining": "Preserve HTTP 410 zero-file endpoint without processing request payload."
+    },
+    {
+      "slug": "aureka-provision-unit-accounts",
+      "status": "retired_contract_candidate",
+      "target_paths": [
+        "crates/aureka-worker/src/native_auth_routes.rs"
+      ],
+      "remaining": "Preserve disabled provisioning 410; no bulk account creation."
+    },
+    {
+      "slug": "aureka-document-ingest",
+      "status": "native_service_candidate_unverified",
+      "target_paths": [
+        "apps/api/src/quality_repository/document_knowledge.rs",
+        "db/neon/document_embedding_approval_candidate.sql"
+      ],
+      "remaining": "Rust chunking, bounded embeddings, fenced atomic replacement, independent content-bound approval. Cloudflare HTTP/job adapter, reviewed provider eligibility and runtime RLS remain pending."
+    },
+    {
+      "slug": "aureka-inm-calculate",
+      "status": "partial_repository_and_kernel",
+      "target_paths": [
+        "apps/api/src/quality_repository/inm_repository.rs",
+        "crates/engine/src/inm_source_projection.rs",
+        "crates/engine/src/publication.rs"
+      ],
+      "remaining": "Complete source snapshot, projection and attestation candidates; full observation/result engine and end-to-end server route remain unported."
+    },
+    {
+      "slug": "aureka-spm-source",
+      "status": "partial_repository_and_kernel",
+      "target_paths": [
+        "apps/api/src/quality_repository/spm_repository.rs",
+        "crates/engine/src/spm.rs"
+      ],
+      "remaining": "Scoped manifest/page and SQL summary candidates. Exact shared source calculation/hydration and Cloudflare runtime adapter pending."
+    },
+    {
+      "slug": "aureka-public-dashboard",
+      "status": "partial_repository_and_kernel",
+      "target_paths": [
+        "apps/api/src/quality_repository/inm_repository.rs",
+        "apps/api/src/quality_repository/public_portal.rs",
+        "crates/engine/src/public_feed.rs"
+      ],
+      "remaining": "Native safe aggregate and snapshot reader, public projection. Complete live INM computation, source recheck, deadlines and HTTP/cache behavior pending."
+    },
+    {
+      "slug": "nara-ai",
+      "status": "partial_repository_and_kernel",
+      "target_paths": [
+        "apps/api/src/quality_repository/nara_sessions.rs",
+        "apps/api/src/quality_repository/document_knowledge.rs",
+        "crates/engine/src/nara_artifacts.rs"
+      ],
+      "remaining": "Persistence, lookup and R2 lifecycle candidates; full provider routing, skill policy, context construction, privacy filtering and response streaming/HTTP remain pending."
+    },
+    {
+      "slug": "aureka-tanya",
+      "status": "partial_repository_and_kernel",
+      "target_paths": [
+        "apps/api/src/quality_repository/nara_sessions.rs",
+        "apps/api/src/quality_repository/document_knowledge.rs",
+        "crates/engine/src/nara_artifacts.rs"
+      ],
+      "remaining": "Shares NARA source handler; same remaining provider, policy, context and runtime work."
+    }
+  ]
+}

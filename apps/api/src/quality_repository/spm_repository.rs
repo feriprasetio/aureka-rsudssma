@@ -406,3 +406,32 @@ impl QualityRepository {
         )
     }
 }
+
+impl QualityRepository{
+    /// Complete SPM shared source computation in one repeatable-read source
+    /// snapshot. No raw record, review, or profile payload leaves the service.
+    pub async fn calculate_spm_shared_source(&self,actor:Uuid,year:i32)->Result<Value>{
+        year_ok(year)?;
+        let mut tx=self.pool.begin().await?;
+        sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ").execute(&mut *tx).await?;
+        if !shared(&mut tx,actor,year).await?{return Err(RpcError::Forbidden);}
+        let manifest=parse(sqlx::query_scalar::<_,String>("SELECT aureka_quality.spm_shared_manifest($1)::text").bind(year).fetch_one(&mut *tx).await?)?;
+        let count=manifest["records"].as_u64().filter(|n|*n<=100000).ok_or(RpcError::Conflict)?;
+        let profiles=manifest["profiles"].as_array().filter(|a|a.len()==11).ok_or(RpcError::Conflict)?;
+        let falls=manifest["falls"].as_array().filter(|a|a.len()==12).ok_or(RpcError::Conflict)?;
+        let mut rows=Vec::new();let mut reviews=Vec::new();
+        for offset in (0..count).step_by(400){
+            let limit=(count-offset).min(400);
+            let page=parse(sqlx::query_scalar::<_,String>(PAGE).bind(year).bind(offset as i64).bind(limit as i64).fetch_one(&mut *tx).await?)?;
+            let page_rows=page["rows"].as_array().filter(|a|a.len()==limit as usize).ok_or(RpcError::Conflict)?;
+            let page_reviews=page["reviews"].as_array().ok_or(RpcError::Conflict)?;
+            rows.extend(page_rows.iter().cloned());reviews.extend(page_reviews.iter().cloned());
+            if reviews.len()>2_000_000{return Err(RpcError::Conflict);}
+        }
+        if rows.len()!=count as usize{return Err(RpcError::Conflict);}
+        let hydrated=aureka_engine::quality_results::hydrate(profiles,&rows,&reviews).map_err(|_|RpcError::Conflict)?;
+        let visite=aureka_engine::quality_results::spm_visite(profiles,&hydrated,year).map_err(|_|RpcError::Conflict)?;
+        let result=serde_json::json!({"year":year,"basis":"shared_quality_results_v1_candidate","source_statuses":["ready","validated"],"record_count":count,"profile_count":11,"visite":visite,"falls":falls});
+        tx.commit().await?;Ok(result)
+    }
+}
