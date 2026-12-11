@@ -103,3 +103,33 @@ pub async fn ask(env:&Env,system:&str,messages:&[Value],preferred:Option<&str>,m
     }
     Err(last)
 }
+
+/// Approved document embedding only. Caller supplies text after a content-
+/// bound approval check; no other provider is tried for document content.
+pub async fn embed_document(env:&Env,title:&str,code:&str,parts:&[String])->Result<Vec<Vec<f32>>,ProviderError>{
+    if !flag(env,"NARA_ALLOW_EXTERNAL_AI")||parts.is_empty()||parts.len()>120{return Err(ProviderError::Unavailable);}
+    let key=env.secret("GEMINI_API_KEY").map_err(|_|ProviderError::Unavailable)?.to_string();
+    let key=key.split(|c:char|c==','||c.is_whitespace()).find(|s|(20..=200).contains(&s.len())&&s.bytes().all(|b|b.is_ascii_alphanumeric()||b"._-".contains(&b))).ok_or(ProviderError::Unavailable)?;
+    let mut output=Vec::new();
+    for (i,page) in parts.chunks(16).enumerate(){
+        let requests=page.iter().enumerate().map(|(j,text)|json!({"model":"models/gemini-embedding-2","content":{"parts":[{"text":format!("title: {title}\ndocument_code: {code}\nchunk: {}\ncontent:\n{text}",i*16+j+1)}]},"outputDimensionality":768})).collect::<Vec<_>>();
+        let mut h=Headers::new();h.set("Content-Type","application/json").map_err(|_|ProviderError::Unavailable)?;h.set("x-goog-api-key",key).map_err(|_|ProviderError::Unavailable)?;
+        let mut init=RequestInit::new();init.with_method(Method::Post).with_headers(h).with_redirect(RequestRedirect::Error).with_body(Some(json!({"requests":requests}).to_string().into()));
+        let req=Request::new_with_init("https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-2:batchEmbedContents",&init).map_err(|_|ProviderError::Unavailable)?;
+        let controller=AbortController::default();let signal=controller.signal();
+        let job=async{
+            let mut r=Fetch::Request(req).send_with_signal(&signal).await.map_err(|_|ProviderError::Unavailable)?;
+            if !(200..300).contains(&r.status_code()){return Err(ProviderError::Unavailable);}
+            let stream=r.stream().map_err(|_|ProviderError::Unavailable)?;pin_mut!(stream);
+            let mut bytes=Vec::new();
+            while let Some(chunk)=stream.next().await{let chunk=chunk.map_err(|_|ProviderError::Unavailable)?;if bytes.len().checked_add(chunk.len()).is_none_or(|n|n>1_000_000){return Err(ProviderError::InvalidOutput);}bytes.extend_from_slice(&chunk);}
+            let parsed:Value=serde_json::from_slice(&bytes).map_err(|_|ProviderError::InvalidOutput)?;
+            let arr=parsed["embeddings"].as_array().filter(|a|a.len()==page.len()).ok_or(ProviderError::InvalidOutput)?;
+            let mut result=Vec::new();for e in arr{let v:Vec<f32>=serde_json::from_value(e["values"].clone()).map_err(|_|ProviderError::InvalidOutput)?;if v.len()!=768||v.iter().any(|n|!n.is_finite())||v.iter().all(|n|*n==0.0){return Err(ProviderError::InvalidOutput);}result.push(v);}Ok(result)
+        };
+        let timer=Delay::from(Duration::from_secs(15));pin_mut!(job,timer);
+        let mut batch=match select(job,timer).await{Either::Left((r,_))=>r?,Either::Right((_,_))=>{controller.abort();return Err(ProviderError::Unavailable);}};
+        output.append(&mut batch);
+    }
+    Ok(output)
+}
