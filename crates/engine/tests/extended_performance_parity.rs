@@ -14,7 +14,11 @@ fn csv_keeps_escaping_and_empty_rows() {
         "\u{feff}{}",
         std::iter::once(header.as_slice())
             .chain(rows.iter().map(Vec::as_slice))
-            .map(|r| r.iter().map(tabular::csv_cell).collect::<Vec<_>>().join(";"))
+            .map(|r| r
+                .iter()
+                .map(tabular::csv_cell)
+                .collect::<Vec<_>>()
+                .join(";"))
             .collect::<Vec<_>>()
             .join("\r\n")
     );

@@ -2,9 +2,9 @@ name: Rust backend performance parity
 on:
   push:
     branches: [main]
-    paths: ['crates/engine/**', 'crates/aureka-worker/**', '.github/workflows/rust-backend-performance.yml']
+    paths: ['crates/engine/**', 'crates/aureka-worker/**', 'db/neon/spm_inm_query_dependencies_candidate.sql', 'audit/backend-keyset-parity.py', '.github/workflows/rust-backend-performance.yml']
   pull_request:
-    paths: ['crates/engine/**', 'crates/aureka-worker/**', '.github/workflows/rust-backend-performance.yml']
+    paths: ['crates/engine/**', 'crates/aureka-worker/**', 'db/neon/spm_inm_query_dependencies_candidate.sql', 'audit/backend-keyset-parity.py', '.github/workflows/rust-backend-performance.yml']
 permissions:
   contents: read
 jobs:
@@ -17,3 +17,23 @@ jobs:
           persist-credentials: false
       - run: cargo test --locked --release -p aureka-engine --test hydration_performance
       - run: cargo test --locked --release -p aureka-engine --test hydration_performance -- --ignored --nocapture
+      - run: cargo test --locked --release -p aureka-engine --test extended_performance_parity
+  pagination:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: aureka_ci
+          POSTGRES_PASSWORD: synthetic_ci_only
+          POSTGRES_DB: aureka_ci
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U aureka_ci" --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: python3 audit/backend-keyset-parity.py
+        env:
+          SYNTHETIC_DATABASE_URL: postgres://aureka_ci:synthetic_ci_only@127.0.0.1:5432/aureka_ci

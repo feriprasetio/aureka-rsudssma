@@ -47,7 +47,7 @@ pub const PERIODS: &str = r#"SELECT (with bounds as (select date_trunc('month',n
  )
  select coalesce(jsonb_agg(period order by period desc),'[]'::jsonb) from periods)::text"#;
 pub const SPM_PAGE: &str = r#"SELECT (with profiles as materialized(select id,code,room_id from aureka_quality.spm_shared_profiles($1)),
- src as materialized(select r.id,r.room_id,r.record_date,r.status,r.created_at,r.updated_at,r.core_data from aureka_quality.spm_shared_records($1) r where ($2::text is null or r.id > $2::text::uuid) order by r.id limit $3),
+ src as materialized(select r.id,r.room_id,r.record_date,r.status,r.created_at,r.updated_at,r.core_data from aureka_quality.quality_records r where r.profile_year=$1 and r.status in ('ready','validated') and r.archived_at is null and r.measurement_grain='patient_episode' and r.room_id in (14,18,19,20,22,23,24,25,26,27,37) and ($2::text is null or r.id > $2::text::uuid) order by r.id limit $3),
  projected as(
  select s.id,s.room_id,s.record_date,s.status,s.created_at,s.updated_at,
  jsonb_build_object('record_date',s.core_data->'record_date','admission_at',s.core_data->'admission_at',

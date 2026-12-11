@@ -241,12 +241,8 @@ async fn spm(client: &mut Client, token: &str, year: i32) -> R<Value> {
     let mut cursor_id: Option<String> = None;
     for offset in (0..count).step_by(400) {
         let limit = (count - offset).min(400);
-        let (mut page, page_bytes) = value_with_size(
-            &tx,
-            sql::SPM_PAGE,
-            &[&year, &cursor_id, &(limit as i64)],
-        )
-        .await?;
+        let (mut page, page_bytes) =
+            value_with_size(&tx, sql::SPM_PAGE, &[&year, &cursor_id, &(limit as i64)]).await?;
         bytes = bytes
             .checked_add(page_bytes)
             .filter(|n| *n <= DATA_BYTES)
