@@ -42,7 +42,7 @@ test -s dist/index.html
 test -s dist/_headers
 mkdir "$tmp/expected-headers"
 cp _headers dist/index.html "$tmp/expected-headers/"
-TRUNK_PROFILE=release TRUNK_STAGING_DIR="$tmp/expected-headers" python3 write-csp.py
+AUREKA_VERIFY_PAGES_CSP=1 TRUNK_PROFILE=release TRUNK_STAGING_DIR="$tmp/expected-headers" python3 write-csp.py
 cmp "$tmp/expected-headers/_headers" dist/_headers
 test -s dist/models/nara-mascot.glb
 cmp models/nara-mascot.glb dist/models/nara-mascot.glb
@@ -52,3 +52,7 @@ if find dist -type f -size +25M -print -quit | grep -q .; then
   exit 1
 fi
 printf '%s\n' "Static output: apps/web/dist (not deployed)"
+if [[ -n ${AUREKA_NEON_AUTH_URL:-} ]]; then
+  test -s dist/managed-auth.js
+  grep -Fq '<script type="module" src="./managed-auth.js"></script>' dist/index.html
+fi

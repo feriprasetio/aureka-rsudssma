@@ -1,0 +1,14 @@
+{
+  "name": "aureka-managed-auth",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild panel.js --bundle --format=esm --platform=browser --minify"
+  },
+  "dependencies": {
+    "@neon/auth": "0.8.2"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

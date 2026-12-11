@@ -153,6 +153,41 @@ pub async fn session(client: &Client, token: &str) -> Result<Session> {
         AND p.is_active AND p.deactivated_at IS NULL AND r.is_active",&[&token]).await.map_err(|_|AuthError::Unavailable)?.ok_or(AuthError::Denied)?;
     decode(&row)
 }
+pub(crate) async fn managed_session(
+    client: &Client,
+    issuer: &str,
+    subject: &str,
+) -> Result<Session> {
+    verify_role(client).await?;
+    let mapping_safe = client.query_one(
+        "SELECT relrowsecurity AND relforcerowsecurity AND NOT pg_has_role(current_user,relowner,'MEMBER')
+         FROM pg_class WHERE oid='aureka_auth.external_identity_links'::regclass",
+        &[],
+    ).await.map_err(|_| AuthError::Unavailable)?;
+    if mapping_safe.try_get::<_, bool>(0).ok() != Some(true) {
+        return Err(AuthError::Unavailable);
+    }
+    let row = client
+        .query_opt(
+            "SELECT u.id::text,r.code,p.primary_room_id,p.must_change_password
+         FROM aureka_auth.external_identity_links m
+         JOIN aureka_auth.auth_users u ON u.id=m.user_id
+         JOIN aureka_system.user_profiles p ON p.user_id=u.id
+         JOIN aureka_system.app_roles r ON r.id=p.role_id
+         WHERE m.issuer=$1 AND m.subject=$2 AND m.disabled_at IS NULL
+           AND u.disabled_at IS NULL AND p.is_active AND p.deactivated_at IS NULL AND r.is_active",
+            &[&issuer, &subject],
+        )
+        .await
+        .map_err(|_| AuthError::Unavailable)?
+        .ok_or(AuthError::Denied)?;
+    let session = decode(&row)?;
+    if !session.valid() {
+        return Err(AuthError::Denied);
+    }
+    Ok(session)
+}
+
 pub async fn logout(client: &Client, token: &str) -> Result<()> {
     if !valid_token(token) {
         return Err(AuthError::Denied);

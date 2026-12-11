@@ -9,3 +9,4 @@
 /node_modules/
 /build/neon-functions/
 .neon
+/apps/web/managed-auth/node_modules/

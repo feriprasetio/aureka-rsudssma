@@ -24,7 +24,7 @@ jobs:
       - name: Require exact committed isolated dependency lock
         run: |
           test -s Cargo.lock
-          echo 'de7086ee192c9c9c5b42611d1321e00d46836dc8adef18a24863a3e9424bb210  Cargo.lock' | sha256sum --check
+          echo 'f75be725feeda143923b36fb6ce9286e470dacf107b67acf34544bbe52f66ab7  Cargo.lock' | sha256sum --check
       - run: cargo fmt --all --check
       - run: cargo test --locked
       - run: cargo check --locked --target wasm32-unknown-unknown

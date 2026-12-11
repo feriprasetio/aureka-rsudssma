@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 
 pub const LOGIN_PATH: &str = "/api/v1/native/login";
 pub const SESSION_PATH: &str = "/api/v1/native/session";
+pub const MANAGED_SESSION_PATH: &str = "/api/v1/managed/session";
 pub const LOGOUT_PATH: &str = "/api/v1/native/logout";
 pub const CHANGE_PASSWORD_PATH: &str = "/api/v1/native/change-password";
 pub const SESSION_SECONDS: u32 = 900;
