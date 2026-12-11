@@ -20,7 +20,9 @@ fn api_origin() -> Option<&'static str> {
     let host = origin.strip_prefix("https://")?;
     if host.is_empty()
         || !host.contains('.')
-        || !host.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b".-".contains(&b))
+        || !host
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b".-".contains(&b))
     {
         return None;
     }
@@ -51,11 +53,13 @@ async fn call(
         request = request.header("Authorization", &format!("Bearer {token}"));
     }
     let response = match body {
-        Some(value) => request
-            .json(&value)
-            .map_err(|_| "Permintaan tidak valid.")?
-            .send()
-            .await,
+        Some(value) => {
+            request
+                .json(&value)
+                .map_err(|_| "Permintaan tidak valid.")?
+                .send()
+                .await
+        }
         None => request.send().await,
     }
     .map_err(|_| "API tidak tersedia.")?;
