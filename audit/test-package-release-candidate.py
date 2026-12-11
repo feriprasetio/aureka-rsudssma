@@ -26,6 +26,13 @@ class Candidate(unittest.TestCase):
         (self.worker / "index.js").write_text("import wasm from './index_bg.wasm';")
         (self.worker / "index_bg.wasm").write_bytes(b"fixture")
 
+    def test_same_origin_fixture_manifest_is_synthetic(self):
+        origin = "https://aureka-rsudssma.pages.dev"
+        self.assertTrue(p.synthetic_origin(origin, "https://fixture.neon.tech/aureka_identity/auth"))
+        self.assertTrue(p.synthetic_origin("https://api.aureka.invalid", ""))
+        self.assertFalse(p.synthetic_origin(origin, ""))
+        self.assertFalse(p.synthetic_origin(origin, "https://auth-example.neon.tech/aureka_identity/auth"))
+
     def test_expected_origin(self):
         p.validate(p.files(self.pages), p.files(self.worker), "https://api.aureka.invalid")
 
