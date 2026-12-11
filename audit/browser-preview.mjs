@@ -208,7 +208,7 @@ try {
    if(path.endsWith('/capabilities'))return reply({staging_session:true,quality_reads:true});
    if(path.endsWith('/login')){
      assert.equal(req.postDataJSON().username,'unit.test');
-     return reply({access_token:'synthetic.header.signature',session:{role:'PIC',primary_room_id:30,must_change_password:false}});
+     return reply({access_token:'synthetic.header.signature',session:{user_id:'00000000-0000-4000-8000-000000000001',role:'PIC',primary_room_id:30,must_change_password:false}});
    }
    assert.equal(req.headers().authorization,'Bearer synthetic.header.signature');
    if(path.endsWith('/logout'))return reply({signed_out:true});
@@ -219,9 +219,9 @@ try {
      profileStarted();
      await heldProfile;
    }
-   if(path.endsWith('/profiles'))return reply({room_id:30,year:2026,items:[{code:url.searchParams.has('after')?'SYN2':'SYN1',title:'Synthetic profile',target_operator:'>=',target_value:80}],next_cursor:url.searchParams.has('after')?null:'00000000-0000-4000-8000-000000000001'});
-   if(path.endsWith('/month-counts'))return reply({room_id:30,year:2026,items:[{month:1,measurement_grain:'monthly',total:5}]});
-   return reply({room_id:30,year:2026,items:[{month:1,latest_period:'2026-01-31',total:5}]});
+   if(path.endsWith('/profiles'))return reply({room_id:30,year:2026,items:[{id:url.searchParams.has('after')?'00000000-0000-4000-8000-000000000002':'00000000-0000-4000-8000-000000000001',room_id:30,profile_year:2026,status:'published',is_active:true,code:url.searchParams.has('after')?'SYN2':'SYN1',title:'Synthetic profile',target_operator:'>=',target_value:80}],next_cursor:url.searchParams.has('after')?null:'00000000-0000-4000-8000-000000000001'});
+   if(path.endsWith('/month-counts'))return reply({room_id:30,year:2026,items:[{room_id:30,month:1,measurement_grain:'monthly',total:5}]});
+   return reply({room_id:30,year:2026,items:[{room_id:30,month:1,latest_period:'2026-01-31',total:5}]});
  });
  await page.click('#staging-check');
  await page.locator('#staging-login').waitFor({state:'visible'});
@@ -332,6 +332,22 @@ try {
  console.log('AUREKA_WORKSPACE_ROUTES=12 links, fixture navigation, history, reload, legacy CP alias, no fabricated clinical route');
  await page.goto('http://127.0.0.1:8765/#/peningkatan-kinerja-klinis/clinical-pathway');
  await page.locator('#cp-diagnosis-list').waitFor();
+ await page.locator('#cp-diagnosis-search').fill('  i63  ');
+ await page.locator('#cp-diagnosis-list [data-cp-code=SIM-CP-01]').waitFor();
+ assert.equal(await page.locator('#cp-diagnosis-list [data-cp-code]').count(),1);
+ await page.locator('#cp-diagnosis-search').fill('sim-cp-02');
+ await page.locator('#cp-diagnosis-list [data-cp-code=SIM-CP-02]').waitFor();
+ assert.equal(await page.locator('#cp-diagnosis-list [data-cp-code]').count(),1);
+ await page.locator('#cp-diagnosis-search').fill('tidak ditemukan');
+ await page.getByText('Tidak ada diagnosis contoh yang cocok.').waitFor();
+ assert.equal(await page.locator('#cp-diagnosis-list [data-cp-code]').count(),0);
+ await page.locator('#cp-diagnosis-clear').click();
+ await page.locator('#cp-diagnosis-list [data-cp-code=SIM-CP-02]').waitFor();
+ assert.equal(await page.locator('#cp-diagnosis-list [data-cp-code]').count(),2);
+ await page.locator('#cp-diagnosis-search').fill('stroke');
+ await page.locator('#cp-diagnosis-list [data-cp-code=SIM-CP-02]').waitFor({state:'detached'});
+ console.log('AUREKA_CP_LIBRARY_SEARCH=name, ICD-10, pathway code, no matches, clear');
+
  await page.getByRole('link',{name:'Stroke — contoh sintetis'}).click();
  await page.locator('#cp-diagnosis-detail[data-diagnosis=stroke]').waitFor();
  assert.equal(await page.locator('#cp-diagnosis-detail .portal-value').first().innerText(),'80.00%');
@@ -494,28 +510,44 @@ try {
    assert.equal(await x.inputValue(),initial);
  }
  console.log('AUREKA_DOCUMENT_PREVIEW=review invalidation, local exports, print state and both certificate layouts');
+ await page.goto('http://127.0.0.1:8765/#/indikator-mutu/hasil-capaian/kategori-indikator');
+ const category = page.locator('#category-results');
+ await category.waitFor();
+ assert.equal(await category.getByRole('heading',{name:'Capaian menurut kategori indikator'}).count(),1);
+ await category.getByLabel('Program',{exact:true}).selectOption('INM');
+ await category.getByLabel('Kategori',{exact:true}).selectOption('inm');
+ assert.match(await category.innerText(),/Indikator Nasional Mutu/);
+ await category.getByLabel('Bulan contoh 2026').selectOption('12');
+ assert.match(await category.innerText(),/Belum dapat dinilai/);
+ console.log('AUREKA_CATEGORY=source catalogue, program and period, missing observation');
+
  let mascotRequests=0;
  let mascotUnavailable=false;
  await page.route('**/models/nara-mascot.glb',route=>{
    mascotRequests++;
    return mascotUnavailable?route.fulfill({status:404}):route.continue();
  });
- await page.goto(localUrl+'#/nara');
- const mascot=page.locator('.nara-mascot-card');
+ await page.goto('http://127.0.0.1:8765/#/nara-ai');
+ const mascot = page.locator('.nara-mascot-card');
  await mascot.waitFor();
  assert.equal(mascotRequests,0);
  await mascot.getByRole('button',{name:'Buka maskot 3D'}).click();
- const model=mascot.locator('.nara-mascot-render');
- await model.waitFor();
- await model.evaluate(image=>image.decode());
+ await mascot.locator('.nara-mascot-render').waitFor({state:'visible'});
+ assert.equal(await mascot.getByLabel('Animasi asli').locator('option').count(),6);
+ await mascot.getByLabel('Animasi asli').selectOption('1');
+ await mascot.getByLabel('Posisi animasi').fill('50');
+ assert.match(await mascot.locator('output').innerText(),/50%/);
+ assert.match(await mascot.locator('.nara-mascot-render').getAttribute('src'),/^data:image\/svg\+xml,/);
+ await mascot.getByRole('button',{name:'Tutup maskot 3D'}).click();
+ await mascot.locator('.nara-mascot-render').waitFor({state:'detached'});
+ console.log('AUREKA_NARA_ANIMATION=local GLB, six clips, timeline and close');
  assert.equal(mascotRequests,1);
  mascotUnavailable=true;
  await page.reload();
  await mascot.getByRole('button',{name:'Buka maskot 3D'}).click();
- await mascot.getByRole('status').filter({hasText:'Model tidak tersedia; fallback digunakan.'}).waitFor();
+ await mascot.getByRole('status').filter({hasText:'Model atau klip tidak tersedia; fallback digunakan.'}).waitFor();
  assert.ok(await mascot.getByRole('img',{name:'Avatar fallback NARA'}).isVisible());
  assert.equal(mascotRequests,2);
- console.log('AUREKA_NARA_MASCOT=lazy local load and unavailable-model fallback');
  for(const width of [320,390,768,1024,1280]){
    await page.setViewportSize({width,height:844});
    await page.goto(localUrl+'#/dashboard');

@@ -164,7 +164,229 @@ pub fn SpoWorkspace() -> impl IntoView {
         <h3>"Referensi versi lintas modul"</h3><p>"Relasi menunjuk revisi tertentu, bukan otomatis revisi terbaru."</p><div class="table-scroll"><table class="portal-table"><thead><tr><th>"Target contoh"</th><th>"Revisi saat ditautkan"</th><th>"Status relasi contoh"</th></tr></thead><tbody><tr><td>"Indikator mutu"</td><td>"1"</td><td>"Aktif · isi berubah, periksa ulang"</td></tr><tr><td>"Audit Clinical Pathway"</td><td>"1"</td><td>"Ditarik"</td></tr><tr><td>"RTL"</td><td>"1"</td><td>"Kelola melalui relasi RTL"</td></tr></tbody></table></div><p>"Tidak ada tautan, perubahan status, pengesahan atau distribusi dokumen ke server."</p>
     </section>}
 }
+const CATEGORY_CATALOG: [(&str, &str, &str, &str); 19] = [
+    ("inm", "INM", "Indikator Nasional Mutu", "inm"),
+    (
+        "imp-rs-perbaikan-sistem",
+        "IMP-RS",
+        "Perbaikan Sistem",
+        "hospital",
+    ),
+    (
+        "imp-rs-klinis-prioritas",
+        "IMP-RS",
+        "Pelayanan Klinis Prioritas",
+        "hospital",
+    ),
+    (
+        "imp-rs-skp",
+        "IMP-RS",
+        "Sasaran Keselamatan Pasien",
+        "hospital",
+    ),
+    (
+        "imp-rs-manajemen-risiko",
+        "IMP-RS",
+        "Manajemen Risiko",
+        "hospital",
+    ),
+    (
+        "imp-rs-penelitian-pendidikan",
+        "IMP-RS",
+        "Penelitian Klinis dan Pendidikan Kedokteran",
+        "hospital",
+    ),
+    (
+        "imp-rs-renstra",
+        "IMP-RS",
+        "Rencana Strategis Rumah Sakit",
+        "hospital",
+    ),
+    ("imp-unit-lokal", "IMP-Unit", "Lokal Unit Pelayanan", "unit"),
+    ("imp-unit-oppe", "IMP-Unit", "Audit OPPE", "oppe"),
+    (
+        "imp-unit-program-nasional",
+        "IMP-Unit",
+        "Program Nasional",
+        "program",
+    ),
+    (
+        "audit-sc",
+        "IMP-Unit",
+        "Audit Medis Sectio Caesarea Elektif",
+        "audit",
+    ),
+    (
+        "audit-asfiksia",
+        "IMP-Unit",
+        "Audit Medis Asfiksia Neonatorum",
+        "audit",
+    ),
+    ("audit-tb", "IMP-Unit", "Audit Medis Tuberkulosis", "audit"),
+    ("audit-sirosis", "IMP-Unit", "Audit Medis Sirosis", "audit"),
+    (
+        "audit-pgta",
+        "IMP-Unit",
+        "Audit Medis Penyakit Ginjal Tahap Akhir",
+        "audit",
+    ),
+    ("audit-stemi", "IMP-Unit", "Audit Medis STEMI", "audit"),
+    ("audit-stroke", "IMP-Unit", "Audit Medis Stroke", "audit"),
+    (
+        "audit-dm",
+        "IMP-Unit",
+        "Audit Medis Diabetes Mellitus",
+        "audit",
+    ),
+    (
+        "audit-mammae",
+        "IMP-Unit",
+        "Audit Medis Carcinoma Mammae",
+        "audit",
+    ),
+];
+#[derive(Clone, Copy)]
+struct CategoryExample {
+    category: &'static str,
+    unit: &'static str,
+    code: &'static str,
+    continuous: bool,
+    target: Option<f64>,
+    operator: &'static str,
+    values: [Option<f64>; 3],
+}
+const CATEGORY_EXAMPLES: [CategoryExample; 7] = [
+    CategoryExample {
+        category: "inm",
+        unit: "Unit A",
+        code: "SYN-01",
+        continuous: false,
+        target: Some(90.),
+        operator: ">=",
+        values: [Some(92.), Some(89.), Some(95.)],
+    },
+    CategoryExample {
+        category: "inm",
+        unit: "Unit B",
+        code: "SYN-02",
+        continuous: false,
+        target: Some(80.),
+        operator: ">=",
+        values: [Some(80.), None, Some(87.)],
+    },
+    CategoryExample {
+        category: "imp-rs-perbaikan-sistem",
+        unit: "Unit A",
+        code: "SYN-03",
+        continuous: true,
+        target: Some(30.),
+        operator: "<=",
+        values: [Some(27.), Some(34.), Some(29.)],
+    },
+    CategoryExample {
+        category: "imp-unit-lokal",
+        unit: "Unit B",
+        code: "SYN-04",
+        continuous: false,
+        target: Some(95.),
+        operator: ">=",
+        values: [None, Some(91.), Some(97.)],
+    },
+    CategoryExample {
+        category: "audit-stroke",
+        unit: "Unit A",
+        code: "SYN-05",
+        continuous: false,
+        target: None,
+        operator: ">=",
+        values: [Some(90.), Some(85.), None],
+    },
+    CategoryExample {
+        category: "audit-stroke",
+        unit: "Unit B",
+        code: "SYN-06",
+        continuous: false,
+        target: Some(80.),
+        operator: ">=",
+        values: [Some(0.), Some(82.), Some(88.)],
+    },
+    CategoryExample {
+        category: "custom-belum-dipetakan",
+        unit: "Unit A",
+        code: "SYN-07",
+        continuous: true,
+        target: Some(20.),
+        operator: "<=",
+        values: [Some(15.), None, Some(22.)],
+    },
+];
+fn example_value(r: CategoryExample, month: usize) -> Option<f64> {
+    r.values.get(month.checked_sub(1)?).copied().flatten()
+}
+fn example_status(r: CategoryExample, month: usize) -> Option<bool> {
+    let profile = serde_json::json!({"target_value":r.target,"target_operator":r.operator,"schema_json":{"measurement_type":if r.continuous{"minutes"}else{"ratio"}}});
+    aureka_engine::indicator::compare_target(&profile, example_value(r, month), r.operator)
+}
+#[derive(Default)]
+struct CategoryCount {
+    configured: usize,
+    assessed: usize,
+    met: usize,
+    without_data: usize,
+    without_target: usize,
+}
+fn category_count(rows: &[CategoryExample], month: usize) -> CategoryCount {
+    let mut c = CategoryCount::default();
+    for &r in rows {
+        c.configured += 1;
+        if example_value(r, month).is_none() {
+            c.without_data += 1;
+        } else if let Some(met) = example_status(r, month) {
+            c.assessed += 1;
+            if met {
+                c.met += 1;
+            }
+        } else {
+            c.without_target += 1;
+        }
+    }
+    c
+}
 #[component]
 pub fn CategoryResults() -> impl IntoView {
-    view! {<section class="portal"><h2>"Capaian menurut kategori indikator"</h2><p role="status">"Agregat kategori terotorisasi belum tersedia. Tidak menampilkan nol atau mencampur jenis pengukuran berbeda."</p><a href="#/indikator-mutu/hasil-capaian">"Lihat ringkasan capaian unit contoh"</a></section>}
+    let program = RwSignal::new("all".to_owned());
+    let category = RwSignal::new("all".to_owned());
+    let room = RwSignal::new("all".to_owned());
+    let month = RwSignal::new(1usize);
+    let status = RwSignal::new("all".to_owned());
+    let categories = move || {
+        CATEGORY_CATALOG
+            .into_iter()
+            .chain([(
+                "custom-belum-dipetakan",
+                "Lainnya",
+                "Kategori contoh belum dipetakan",
+                "unit",
+            )])
+            .filter(|(_, p, _, _)| program.get() == "all" || program.get() == *p)
+            .collect::<Vec<_>>()
+    };
+    view! {<section class="portal workspace-form" id="category-results"><h2>"Capaian menurut kategori indikator"</h2><p class="hint">"Katalog klasifikasi 2026 memuat 19 kategori sumber. Seluruh nilai contoh di bawah ini fiktif. Jumlah indikator bukan jumlah pasien, dan satuan menit tidak dirata-ratakan dengan persen."</p>
+        <div class="portal-grid"><label>"Program"<select aria-label="Program" prop:value=move||program.get() on:change=move|ev|{program.set(event_target_value(&ev));category.set("all".into());}>{["all","INM","IMP-RS","IMP-Unit","Lainnya"].into_iter().map(|p|view!{<option value=p>{p}</option>}).collect_view()}</select></label>
+        <label>"Kategori"<select aria-label="Kategori" prop:value=move||category.get() on:change=move|ev|category.set(event_target_value(&ev))><option value="all">"Semua kategori"</option>{move||categories().into_iter().map(|(id,_,name,_)|view!{<option value=id>{name}</option>}).collect_view()}</select></label>
+        <label>"Unit contoh"<select aria-label="Unit contoh" prop:value=move||room.get() on:change=move|ev|room.set(event_target_value(&ev))>{["all","Unit A","Unit B"].into_iter().map(|u|view!{<option value=u>{u}</option>}).collect_view()}</select></label>
+        <label>"Bulan contoh 2026"<select aria-label="Bulan contoh 2026" prop:value=move||month.get().to_string() on:change=move|ev|{if let Ok(n)=event_target_value(&ev).parse::<usize>()&&(1..=12).contains(&n){month.set(n);}}>{(1..=12).map(|n|view!{<option value=n.to_string()>{n}</option>}).collect_view()}</select></label>
+        <label>"Status capaian"<select aria-label="Status capaian" prop:value=move||status.get() on:change=move|ev|status.set(event_target_value(&ev))>{[("all","Semua"),("met","Memenuhi"),("miss","Belum memenuhi"),("missing","Belum ada data"),("unknown","Target belum ditetapkan")].into_iter().map(|(v,l)|view!{<option value=v>{l}</option>}).collect_view()}</select></label></div>
+        {move||{let m=month.get();let cat=category.get();let u=room.get();let f=status.get();let catalogue=categories();
+            let rows=CATEGORY_EXAMPLES.into_iter().filter(|r|(cat=="all"||cat==r.category)&&(u=="all"||u==r.unit)&&catalogue.iter().any(|(id,_,_,_)|*id==r.category)).collect::<Vec<_>>();
+            let c=category_count(&rows,m);
+            let rate=if c.assessed==0{"Belum dapat dinilai".into()}else{format!("{:.1}%",100.*c.met as f64/c.assessed as f64)};
+            let counts=[("Indikator contoh",c.configured),("Dinilai",c.assessed),("Memenuhi",c.met),("Belum memenuhi",c.assessed-c.met),("Tanpa data",c.without_data),("Tanpa target",c.without_target)];
+            view!{<div class="portal-grid">{counts.into_iter().map(|(l,n)|view!{<article class="portal-card"><h3>{l}</h3><strong class="portal-value">{n}</strong></article>}).collect_view()}</div><p>{format!("Proporsi indikator yang memenuhi target di antara indikator yang dapat dinilai: {rate}. Bukan persentase mutu klinis.")}</p>
+            <h3>"Katalog kategori dan cakupan contoh"</h3><div class="table-scroll"><table class="portal-table"><thead><tr><th>"Program"</th><th>"Kategori"</th><th>"Indikator"</th><th>"Dinilai"</th><th>"Memenuhi"</th></tr></thead><tbody>{catalogue.into_iter().filter(|(id,_,_,_)|cat=="all"||cat==*id).map(|(id,p,name,_)|{let rr=rows.iter().copied().filter(|r|r.category==id).collect::<Vec<_>>();let a=category_count(&rr,m);let n=|v:usize|if a.configured==0{"—".into()}else{v.to_string()};view!{<tr><td>{p}</td><th scope="row">{name}</th><td>{n(a.configured)}</td><td>{n(a.assessed)}</td><td>{n(a.met)}</td></tr>}}).collect_view()}</tbody></table></div>
+            <h3>"Rincian indikator contoh"</h3><div class="table-scroll"><table class="portal-table"><thead><tr><th>"Kode contoh"</th><th>"Unit"</th><th>"Capaian"</th><th>"Target"</th><th>"Status"</th></tr></thead><tbody>{rows.iter().copied().filter(|r|{let value=example_value(*r,m);let s=example_status(*r,m);f=="all"||f=="met"&&s==Some(true)||f=="miss"&&s==Some(false)||f=="missing"&&value.is_none()||f=="unknown"&&value.is_some()&&s.is_none()}).map(|r|{let value=example_value(r,m);let unit=if r.continuous{" menit"}else{"%"};let fmt=|v:Option<f64>|v.map(|v|format!("{v:.1}{unit}")).unwrap_or_else(||"—".into());let label=if value.is_none(){"Belum ada data"}else{match example_status(r,m){Some(true)=>"Memenuhi",Some(false)=>"Belum memenuhi",None=>"Target belum ditetapkan"}};view!{<tr><td>{r.code}</td><td>{r.unit}</td><td>{fmt(value)}</td><td>{if r.target.is_some(){format!("{} {}",r.operator,fmt(r.target))}else{"—".into()}}</td><td>{label}</td></tr>}}).collect_view()}</tbody></table></div>
+            <h3>"Tren bulanan jumlah indikator"</h3><div class="table-scroll"><table class="portal-table"><thead><tr><th>"Bulan"</th><th>"Dinilai"</th><th>"Memenuhi"</th><th>"Tanpa data"</th></tr></thead><tbody>{(1..=12).map(|m|{let a=category_count(&rows,m);view!{<tr><td>{m}</td><td>{if a.assessed==0{"—".into()}else{a.assessed.to_string()}}</td><td>{if a.assessed==0{"—".into()}else{a.met.to_string()}}</td><td>{a.without_data}</td></tr>}}).collect_view()}</tbody></table></div>
+            <p>"Kategori belum dipetakan dipisahkan. Distribusi Code 1/2/3, jumlah subjek unik, agregasi sumber resmi, dan data pasien tidak tersedia pada pratinjau ini."</p>}
+        }}
+    </section>}
 }

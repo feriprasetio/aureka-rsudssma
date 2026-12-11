@@ -22,6 +22,8 @@ sha2 = "=0.11.3"
 worker = { version = "=0.8.7", features = ["tokio-postgres"] }
 tokio-postgres = { version = "=0.7.18", default-features = false, features = ["js"] }
 wasm-bindgen-futures = "0.4"
+futures-util = "0.3"
+aureka-engine = { path = "../engine" }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 tokio = { version = "=1.54.1", features = ["rt", "net", "io-util", "time"] }
@@ -30,6 +32,7 @@ tokio-postgres = "=0.7.18"
 [features]
 # This feature is generated only for the ephemeral local Workerd CI job.
 ci-local-pg = []
+ci-workerd-quality = []
 
 [profile.release]
 opt-level = "z"

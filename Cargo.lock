@@ -123,6 +123,7 @@ dependencies = [
  "aureka-contracts",
  "aureka-engine",
  "axum",
+ "regex",
  "reqwest",
  "serde",
  "serde_json",

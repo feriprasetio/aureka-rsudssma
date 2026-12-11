@@ -309,7 +309,7 @@ mod preview {
                             <a class="active-link" href="#workbook-inspector">"Inspeksi XLSX lokal"</a>
                             <a class="active-link" href="#governance-preview">"Tata kelola (simulasi)"</a>
                             <a class="active-link" href="#oppe-preview">"OPPE (simulasi)"</a>
-                            <a class="active-link" href="#staging-session">"Sesi dan data staging"</a>
+                            {crate::staging_session::local_origin().then(|| view! { <a class="active-link" href="#staging-session">"Sesi dan data uji lokal"</a> })}
                             <a class="active-link" href="#public-preview">"Portal publik (simulasi)"</a>
                         </nav>
                     </aside>
@@ -485,7 +485,7 @@ mod preview {
                             .then(|| view! { <crate::governance_preview::GovernancePreview/> })}
                         {move || (!active_workspace().is_some_and(|d| d.module == Module::Staff && d.section == "oppe-fppe"))
                             .then(|| view! { <crate::governance_preview::OppePreview/> })}
-                        {move || (active_workspace().is_none() && !show_dashboard() && !verification_route())
+                        {move || (crate::staging_session::local_origin() && active_workspace().is_none() && !show_dashboard() && !verification_route())
                             .then(|| view! { <crate::staging_session::StagingSession/> })}
                         <crate::public_preview::PublicPreview/>
                         <crate::legal_workspace::PublicationDesk/>

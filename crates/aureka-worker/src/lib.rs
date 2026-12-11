@@ -1,6 +1,20 @@
 #![forbid(unsafe_code)]
 
 pub mod access_token;
+#[cfg(target_arch = "wasm32")]
+mod document_ingest_routes;
+#[cfg(target_arch = "wasm32")]
+mod nara_provider;
+#[cfg(target_arch = "wasm32")]
+mod nara_routes;
+#[cfg(target_arch = "wasm32")]
+mod native_auth;
+#[cfg(target_arch = "wasm32")]
+mod native_auth_routes;
+#[cfg(target_arch = "wasm32")]
+mod quality_calculator_routes;
+#[cfg(target_arch = "wasm32")]
+mod quality_source_queries;
 
 #[cfg(any(target_arch = "wasm32", test))]
 pub mod identity;
@@ -9,6 +23,9 @@ pub mod quality;
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod quality_integration_tests;
+
+#[cfg(all(target_arch = "wasm32", feature = "ci-workerd-quality"))]
+mod workerd_quality_ci;
 
 #[cfg(target_arch = "wasm32")]
 mod edge {
@@ -86,7 +103,7 @@ mod edge {
         Ok(matches!(ok, Ok(true)) && rolled_back)
     }
 
-    fn reply(body: &'static str, status: u16) -> Result<Response> {
+    pub(super) fn reply(body: &'static str, status: u16) -> Result<Response> {
         let mut response = Response::ok(body)?.with_status(status);
         response
             .headers_mut()
@@ -109,13 +126,29 @@ mod edge {
         {
             return reply(r#"{"status":"unavailable"}"#, 503);
         }
+        if crate::document_ingest_routes::handles(&req.path()) {
+            return crate::document_ingest_routes::dispatch(req, &env).await;
+        }
+        if crate::quality_calculator_routes::handles(&req.path()) {
+            return crate::quality_calculator_routes::dispatch(req, &env).await;
+        }
+        if crate::nara_routes::handles(&req.path()) {
+            return crate::nara_routes::dispatch(req, &env).await;
+        }
+        if crate::native_auth_routes::handles(&req.path()) {
+            return crate::native_auth_routes::dispatch(req, &env).await;
+        }
         match (req.method(), req.path().as_str()) {
             (Method::Get, "/healthz") => reply(r#"{"status":"ok"}"#, 200),
             (Method::Get, "/readyz") => match readiness(&env).await {
                 Ok(true) => reply(r#"{"status":"ok"}"#, 200),
                 _ => reply(r#"{"status":"unavailable"}"#, 503),
             },
-            // No auth, R2, AI or clinical endpoints until parity/RLS gates pass.
+            #[cfg(feature = "ci-workerd-quality")]
+            (Method::Get, super::workerd_quality_ci::PATH) => {
+                super::workerd_quality_ci::get(&req, &env).await
+            }
+            // Additional routes above remain behind explicit release gates.
             _ => reply(r#"{"error":"not_found"}"#, 404),
         }
     }

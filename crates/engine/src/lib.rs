@@ -23,6 +23,7 @@ pub mod preview;
 pub mod profile_versions;
 pub mod public_feed;
 pub mod publication;
+pub mod quality_results;
 pub mod realcost;
 pub mod risk_workflow;
 pub mod safety_survey;

@@ -1,0 +1,3 @@
+# Clinical Pathway library search
+
+Pinned source: `feriprasetio/AUREKA-Hospital-Quality-Intelligence` at `2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311`, `components/ClinicalPathwayWorkspace.tsx` (`filteredTemplates`). Target base: `92a36d017600115a6f12116d340b68d903b95b6b`. The existing synthetic diagnosis list now searches the visible template name, pathway code, and ICD-10 example, case-insensitive and trimmed. No-result and clear states are explicit. Browser checks enter through the existing pathway hash, filter, and then navigate to the same fixture diagnosis detail. No production catalogue, roles, medical records, source data, or API reads/writes are added. The scope does not claim clinical or full library parity.

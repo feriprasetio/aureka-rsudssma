@@ -21,5 +21,26 @@ chmod +x "$trunk_bin"
 rustup show active-toolchain
 rustup target add wasm32-unknown-unknown
 cd "$root/apps/web"
-"$trunk_bin" build --release --locked
+# Retry only a transient upstream download timeout. Never bypass wasm-opt or build checks.
+for attempt in 1 2 3; do
+  if "$trunk_bin" build --release --locked 2>&1 | tee "$tmp/build.log"; then
+    break
+  fi
+  if [ "$attempt" -eq 3 ] || ! grep -Eq '504 Gateway Timeout|Client\(504\)' "$tmp/build.log"; then
+    exit 1
+  fi
+  sleep "$((attempt * 10))"
+done
+# Refuse incomplete, oversized or missing security-header distributions.
+test -s dist/index.html
+test -s dist/_headers
+sed '/^  Content-Security-Policy: /d' dist/_headers | cmp _headers -
+test "$(grep -c '^  Content-Security-Policy: ' dist/_headers)" = 1
+test -s dist/models/nara-mascot.glb
+cmp models/nara-mascot.glb dist/models/nara-mascot.glb
+find dist -type f -name '*.wasm' -print -quit | grep -q .
+if find dist -type f -size +25M -print -quit | grep -q .; then
+  echo "Pages asset exceeds 25 MiB" >&2
+  exit 1
+fi
 printf '%s\n' "Static output: apps/web/dist (not deployed)"
