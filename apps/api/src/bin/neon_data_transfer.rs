@@ -79,7 +79,9 @@ fn config(var: &str, host_var: &str) -> Result<PgConnectOptions> {
     if allowed.is_empty() || cfg.get_host() != allowed {
         return Err(format!("{var} does not match explicit approved host"));
     }
-    Ok(cfg.ssl_mode(PgSslMode::VerifyFull).disable_statement_logging())
+    Ok(cfg
+        .ssl_mode(PgSslMode::VerifyFull)
+        .disable_statement_logging())
 }
 async fn verify_auth(source: &mut PgConnection) -> Result<()> {
     let count:i64=sqlx::query_scalar("SELECT count(*) FROM auth.users WHERE is_anonymous OR deleted_at IS NOT NULL OR banned_until>now() OR email_confirmed_at IS NULL OR encrypted_password IS NULL OR encrypted_password!~'^[$]2a[$](10|11|12|13|14)[$][./A-Za-z0-9]{53}$' OR created_at IS NULL OR updated_at IS NULL")
