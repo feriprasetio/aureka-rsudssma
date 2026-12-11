@@ -150,7 +150,16 @@ fn configured(env: &Env, _preferred: Option<&str>, _module: Option<&str>) -> Vec
     out
 }
 pub fn status(env: &Env) -> Value {
-    json!({"providers":configured(env,None,None).iter().map(|p|json!({"id":p.id,"model":p.model,"configured":true})).collect::<Vec<_>>()})
+    let mut providers = vec![
+        json!({"id":"local","model":"aureka-rule-engine-v1","configured":true}),
+        json!({"id":"workers-ai","model":"llama-3.1-8b-instruct-fp8-fast","configured":free_ai_enabled(env)}),
+    ];
+    providers.extend(
+        configured(env, None, None)
+            .iter()
+            .map(|p| json!({"id":p.id,"model":p.model,"configured":true})),
+    );
+    json!({"providers":providers})
 }
 fn tokens(v: &Value) -> i32 {
     v.as_i64()
@@ -407,8 +416,27 @@ pub(crate) fn free_ai_enabled(env: &Env) -> bool {
     flag(env, "NARA_ALLOW_WORKERS_AI") && flag(env, "NARA_FREE_PLAN_VERIFIED")
 }
 
-pub(crate) fn local_answer(module: Option<&str>, operational: Option<&Value>) -> Answer {
-    let guidance = match module {
+pub(crate) fn local_answer(
+    question: &str,
+    module: Option<&str>,
+    operational: Option<&Value>,
+) -> Answer {
+    let guidance = match free_ai_topic(question) {
+        Some("Siklus PDSA") => {
+            Some("Plan: tetapkan masalah dan ukuran keberhasilan. Do: uji perubahan kecil. Study: bandingkan hasil dengan baseline. Act: adopsi, sesuaikan, atau hentikan berdasarkan bukti.")
+        }
+        Some("Diagram Pareto") => {
+            Some("Tentukan kategori dan frekuensi dengan periode yang konsisten; urutkan menurun; hitung proporsi dan persentase kumulatif. Prioritas tidak otomatis ditentukan oleh frekuensi saja.")
+        }
+        Some("Metode FMEA") => {
+            Some("Petakan proses, mode kegagalan, dampak, penyebab dan kontrol. Nilai severity, occurrence, detection sesuai rubrik internal; RPN adalah hasil perkalian, bukan satu-satunya dasar prioritas.")
+        }
+        Some("Statistical Process Control") => {
+            Some("Pilih control chart sesuai tipe data dan denominator. Gunakan baseline yang stabil, batas kendali yang sesuai, serta aturan variasi khusus; batas kendali berbeda dari target mutu.")
+        }
+        _ => None,
+    };
+    let guidance = guidance.unwrap_or(match module {
         Some("mutu_indikator") => {
             "Periksa definisi operasional, numerator, denominator, periode, serta validasi sumber. Jangan menyamakan jumlah entri dengan capaian indikator."
         }
@@ -430,7 +458,7 @@ pub(crate) fn local_answer(module: Option<&str>, operational: Option<&Value>) ->
         _ => {
             "Gunakan modul mutu, risiko, keselamatan, atau pelaporan untuk memperoleh data terverifikasi."
         }
-    };
+    });
     let mut text = format!("Mode analitik lokal tanpa LLM. {guidance}");
     if let Some(value) = operational {
         text.push_str("\nAgregat logbook yang telah diizinkan: ");

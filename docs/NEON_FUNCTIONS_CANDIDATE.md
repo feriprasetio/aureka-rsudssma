@@ -10,3 +10,6 @@ NARA uses the banded snapshot view and deterministic Indonesian narrative over t
 - Deploy PMKP, verify genuine scheduled delivery and stored snapshot; then enable daily trigger. Deploy deterministic NARA, verify authorized response and spoofed/unauthorized rejection. Wire existing authorized Worker/dashboard, verify actual authentication. Keep flags disabled if prerequisites fail.
 - Workers AI: verify billing plan in Console, model availability, quota and authorization. No paid fallback. Do not enable until approved; all inference is optional.
 - No real patient data in tests or CI; no publication of internal aggregates.
+
+## Deployment record
+Both Function source bundles were deployed to Neon production via the Functions API after successful CI run 48755454594. The schedule was created disabled. Credential configuration was blocked; runtime roles remain NOLOGIN and NARA remains disabled. Do not mistake completed deployment for successful database execution. Live unauthenticated smoke tests are in the Neon Functions CI. No AI Gateway inference, payment, paid plan activation, or Cloudflare production redeployment performed.

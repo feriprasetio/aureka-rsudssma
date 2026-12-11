@@ -33,18 +33,31 @@ jobs:
       - run: node --test neon-functions/database.test.mjs
         env:
           SYNTHETIC_DATABASE_URL: postgres://postgres:synthetic_ci_only@127.0.0.1:5432/aureka_ci
-      - name: Package verified public source bundles for targeted deployment
+      - name: Package tested bundles as artifacts
+        run: |
+          mkdir -p "$RUNNER_TEMP/neon-functions"
+          python3 - <<'PY'
+          import zipfile, pathlib, os
+          for slug, filename in [('pmkpreport','report.js'),('naraagent','nara.js')]:
+              with zipfile.ZipFile(pathlib.Path(os.environ['RUNNER_TEMP'],'neon-functions',slug+'.zip'),'w',zipfile.ZIP_DEFLATED) as z:
+                  z.writestr('index.mjs',pathlib.Path('build/neon-functions',filename).read_bytes())
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: neon-functions-tested-bundles
+          path: ${{ runner.temp }}/neon-functions/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Verify deployed production Functions reject unauthenticated requests
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
-          python3 - <<'PY'
-          import base64, zipfile, io, pathlib
-          for slug, filename in [('pmkpreport','report.js'),('naraagent','nara.js')]:
-              src=pathlib.Path('build/neon-functions',filename).read_bytes()
-              out=io.BytesIO()
-              with zipfile.ZipFile(out,'w',zipfile.ZIP_DEFLATED,compresslevel=9) as z:
-                  z.writestr('index.mjs',src)
-              encoded=base64.b64encode(out.getvalue()).decode()
-              for i in range(0,len(encoded),2000):
-                  print(f'NEON_BUNDLE:{slug}:{i//2000:04d}:{encoded[i:i+2000]}')
-              print(f'NEON_BUNDLE_END:{slug}:{len(encoded)}')
-          PY
+          set -euo pipefail
+          pmkp="https://br-autumn-sunset-biqs81el-pmkpreport.compute.c-5.ap-southeast-1.aws.neon.tech/cron"
+          nara="https://br-autumn-sunset-biqs81el-naraagent.compute.c-5.ap-southeast-1.aws.neon.tech/analysis"
+          code=$(curl -sS --max-time 30 -o "$RUNNER_TEMP/pmkp-denied.json" -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{}' "$pmkp")
+          test "$code" = 401
+          code=$(curl -sS --max-time 30 -o "$RUNNER_TEMP/pmkp-spoof-denied.json" -w '%{http_code}' -X POST -H 'Content-Type: application/json' -H 'x-neon-trigger-invocation-id: spoof' -d '{"version":1,"invocation_id":"spoof","trigger":{"type":"schedule","id":"trigger-fake","name":"pmkp-daily"},"data":{"scheduled_at":"2026-12-11T00:00:00Z"}}' "$pmkp")
+          test "$code" = 401
+          code=$(curl -sS --max-time 30 -o "$RUNNER_TEMP/nara-denied.json" -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{"topic":"overview"}' "$nara")
+          test "$code" = 401
+          echo 'Live production smoke: all three unauthorized requests rejected.'
