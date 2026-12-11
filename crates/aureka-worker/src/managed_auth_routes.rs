@@ -107,8 +107,8 @@ pub(crate) async fn dispatch(req: Request, env: &Env) -> Result<Response> {
         let subject = token
             .verified_subject(&keys, &issuer, Date::now().as_millis() / 1000)
             .ok_or(AuthError::Denied)?;
-        let client = connect_binding(env, "AUTH_HYPERDRIVE").await?;
-        native_auth::managed_session(&client, &issuer, &subject).await
+        let mut client = connect_binding(env, "MANAGED_AUTH_HYPERDRIVE").await?;
+        native_auth::managed_session(&mut client, &issuer, &subject).await
     }
     .await;
     match result {

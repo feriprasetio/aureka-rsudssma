@@ -154,29 +154,49 @@ pub async fn session(client: &Client, token: &str) -> Result<Session> {
     decode(&row)
 }
 pub(crate) async fn managed_session(
-    client: &Client,
+    client: &mut Client,
     issuer: &str,
     subject: &str,
 ) -> Result<Session> {
-    verify_role(client).await?;
-    let mapping_safe = client.query_one(
-        "SELECT relrowsecurity AND relforcerowsecurity AND NOT pg_has_role(current_user,relowner,'MEMBER')
-         FROM pg_class WHERE oid='aureka_auth.external_identity_links'::regclass",
+    let tx = client
+        .transaction()
+        .await
+        .map_err(|_| AuthError::Unavailable)?;
+    let safe = tx
+        .query_one(
+        "SELECT current_user='aureka_managed_auth_runtime'
+         AND NOT r.rolsuper AND NOT r.rolbypassrls AND NOT r.rolcreaterole
+         AND NOT r.rolcreatedb AND NOT r.rolreplication
+         AND (SELECT count(*)=4 AND bool_and(c.relrowsecurity AND c.relforcerowsecurity
+              AND NOT pg_has_role(current_user,c.relowner,'MEMBER'))
+              FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+              WHERE (n.nspname,c.relname) IN
+              (('aureka_auth','external_identity_links'),('aureka_auth','auth_users'),
+               ('aureka_system','user_profiles'),('aureka_system','app_roles')))
+         FROM pg_roles r WHERE r.rolname=current_user",
         &[],
-    ).await.map_err(|_| AuthError::Unavailable)?;
-    if mapping_safe.try_get::<_, bool>(0).ok() != Some(true) {
+        )
+        .await
+        .map_err(|_| AuthError::Unavailable)?;
+    if safe.try_get::<_, bool>(0).ok() != Some(true) {
         return Err(AuthError::Unavailable);
     }
-    let row = client
+    tx.query_one(
+        "SELECT set_config('app.managed_issuer',$1,true),set_config('app.managed_subject',$2,true)",
+        &[&issuer, &subject],
+    )
+    .await
+    .map_err(|_| AuthError::Unavailable)?;
+    let row = tx
         .query_opt(
-            "SELECT u.id::text,r.code,p.primary_room_id,p.must_change_password
+        "SELECT u.id::text,r.code,p.primary_room_id,p.must_change_password
          FROM aureka_auth.external_identity_links m
          JOIN aureka_auth.auth_users u ON u.id=m.user_id
          JOIN aureka_system.user_profiles p ON p.user_id=u.id
          JOIN aureka_system.app_roles r ON r.id=p.role_id
          WHERE m.issuer=$1 AND m.subject=$2 AND m.disabled_at IS NULL
            AND u.disabled_at IS NULL AND p.is_active AND p.deactivated_at IS NULL AND r.is_active",
-            &[&issuer, &subject],
+        &[&issuer, &subject],
         )
         .await
         .map_err(|_| AuthError::Unavailable)?
@@ -185,6 +205,7 @@ pub(crate) async fn managed_session(
     if !session.valid() {
         return Err(AuthError::Denied);
     }
+    tx.commit().await.map_err(|_| AuthError::Unavailable)?;
     Ok(session)
 }
 
