@@ -34,8 +34,10 @@ done
 # Refuse incomplete, oversized or missing security-header distributions.
 test -s dist/index.html
 test -s dist/_headers
-sed '/^  Content-Security-Policy: /d' dist/_headers | cmp _headers -
-test "$(grep -c '^  Content-Security-Policy: ' dist/_headers)" = 1
+mkdir "$tmp/expected-headers"
+cp _headers dist/index.html "$tmp/expected-headers/"
+TRUNK_PROFILE=release TRUNK_STAGING_DIR="$tmp/expected-headers" python3 write-csp.py
+cmp "$tmp/expected-headers/_headers" dist/_headers
 test -s dist/models/nara-mascot.glb
 cmp models/nara-mascot.glb dist/models/nara-mascot.glb
 find dist -type f -name '*.wasm' -print -quit | grep -q .

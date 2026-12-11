@@ -3,6 +3,7 @@
 import base64
 import hashlib
 import os
+import re
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -36,11 +37,15 @@ if os.environ["TRUNK_PROFILE"] == "release":
     if len(parser.scripts) != 1 or "TrunkApplicationStarted" not in parser.scripts[0]:
         raise SystemExit("Expected exactly one Trunk bootstrap module")
     digest = base64.b64encode(hashlib.sha256(parser.scripts[0].encode()).digest()).decode()
+    api_origin = os.environ.get("AUREKA_API_ORIGIN", "")
+    if api_origin and not re.fullmatch(r"https://[a-z0-9.-]+\.[a-z0-9.-]+", api_origin):
+        raise SystemExit("AUREKA_API_ORIGIN must be one explicit HTTPS origin")
+    connect = "connect-src 'self'" + (f" {api_origin}" if api_origin else "") + "; "
     policy = (
         "default-src 'none'; "
         f"script-src 'self' 'wasm-unsafe-eval' 'sha256-{digest}'; "
         "style-src 'self'; style-src-attr 'unsafe-inline'; "
-        "connect-src 'self'; img-src 'self' data:; "
+        f"{connect}img-src 'self' data:; "
         "base-uri 'none'; frame-ancestors 'none'; form-action 'none'; object-src 'none'"
     )
     headers = output / "_headers"

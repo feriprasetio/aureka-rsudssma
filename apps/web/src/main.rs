@@ -405,7 +405,7 @@ mod preview {
                                 </section>
                             }
                         })}
-                        <div id="preview" class="preview-content" hidden=move || active_workspace().is_some() || show_dashboard() || verification_route()>
+                        <div id="preview" class="preview-content" hidden=move || active_workspace().is_some() || show_dashboard() || verification_route() || native_route()>
                         <p class="eyebrow">"WORKSPACE / PENGEMBANGAN"</p>
                         <h1>"Laboratorium kalkulasi Rust"</h1>
                         <p class="intro">"RSUD Sultan Syarif Mohamad Alkadrie Pontianak"</p>

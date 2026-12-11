@@ -533,6 +533,7 @@ try {
  assert.equal(mascotRequests,0);
  await mascot.getByRole('button',{name:'Buka maskot 3D'}).click();
  await mascot.locator('.nara-mascot-render').waitFor({state:'visible'});
+ await mascot.locator('.nara-mascot-render').evaluate(image=>image.decode());
  assert.equal(await mascot.getByLabel('Animasi asli').locator('option').count(),6);
  await mascot.getByLabel('Animasi asli').selectOption('1');
  await mascot.getByLabel('Posisi animasi').fill('50');
@@ -557,6 +558,38 @@ try {
    await page.locator('#cp-diagnosis-list').waitFor();
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,`clinical pathway ${width}px`);
  }
+ await page.goto(localUrl+'#native-session');
+ const native=page.locator('#native-session');
+ await native.waitFor();
+ let nativeCalls=0;
+ await page.route('**/api/v1/native/**',async route=>{
+   nativeCalls++;
+   const path=new URL(route.request().url()).pathname;
+   const session={user_id:'00000000-0000-4000-8000-000000000001',role_code:'PIC',primary_room_id:30,must_change_password:true};
+   const reply=body=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(body)});
+   if(path.endsWith('/login')){
+     assert.deepEqual(route.request().postDataJSON(),{username:'unit.test',password:'synthetic'});
+     return reply({access_token:'a'.repeat(64),session,expires_in:900});
+   }
+   assert.equal(route.request().headers().authorization,'Bearer '+'a'.repeat(64));
+   if(path.endsWith('/session'))return reply(session);
+   if(path.endsWith('/logout'))return reply({signed_out:true});
+   throw Error('Unexpected native route '+path);
+ });
+ await native.locator('#native-user').fill('unit.test');
+ await native.locator('#native-password').fill('synthetic');
+ await native.locator('#native-login').click();
+ await native.locator('#native-active').waitFor();
+ assert.match(await native.innerText(),/Wajib mengganti kata sandi/);
+ assert.equal(await native.locator('#native-password').inputValue(),'');
+ await native.locator('#native-refresh').click();
+ await native.getByRole('status').filter({hasText:'Sesi diperbarui.'}).waitFor();
+ await native.locator('#native-logout').click();
+ await native.getByRole('status').filter({hasText:'Sesi server diakhiri.'}).waitFor();
+ assert.equal(await native.locator('#native-active').count(),0);
+ assert.equal(nativeCalls,3);
+ assert.equal(await page.evaluate(()=>JSON.stringify(localStorage).includes('a'.repeat(64))),false);
+ console.log('AUREKA_NATIVE_SESSION=opaque token, role_code, refresh, logout, no token persistence');
  assert.deepEqual(errors,[]);
  console.log('AUREKA_BROWSER_PREVIEW=7 calculators, 9 theme/mode selections, invalid input, reset, mobile width');
 }finally{await browser.close();}
