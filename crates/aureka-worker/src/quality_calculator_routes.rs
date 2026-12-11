@@ -329,11 +329,11 @@ async fn public_inm(env: &Env) -> R<Option<Value>> {
             let (_, results) = inm_snapshot(&tx, year).await?;
             data = Some((year, results));
         }
-        if let Some((_, results)) = &data {
-            if let Ok(v) = public_feed::public_inm(results, year, month) {
-                output = Some(v);
-                break;
-            }
+        if let Some((_, results)) = &data
+            && let Ok(v) = public_feed::public_inm(results, year, month)
+        {
+            output = Some(v);
+            break;
         }
     }
     tx.rollback().await.map_err(|_| AuthError::Unavailable)?;

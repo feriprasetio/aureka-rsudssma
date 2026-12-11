@@ -25,25 +25,50 @@ async fn mapping_scope(
     lock_profile_year(tx, year).await?;
     Ok(c)
 }
+struct MappingAudit<'a> {
+    room: i64,
+    year: i32,
+    importer: &'a str,
+    kind: &'a str,
+    key: &'a str,
+    action: &'a str,
+    before: Option<&'a str>,
+    after: Option<&'a str>,
+    note: &'a str,
+}
+
 async fn audit_mapping(
     tx: &mut Transaction<'_, Postgres>,
     actor: Uuid,
-    room: i64,
-    year: i32,
-    importer: &str,
-    kind: &str,
-    key: &str,
-    action: &str,
-    before: Option<&str>,
-    after: Option<&str>,
-    note: &str,
+    input: MappingAudit<'_>,
 ) -> Result<()> {
+    let MappingAudit {
+        room,
+        year,
+        importer,
+        kind,
+        key,
+        action,
+        before,
+        after,
+        note,
+    } = input;
     sqlx::query("INSERT INTO aureka_quality.quality_excel_mapping_audit(room_id,profile_year,importer_key,target_type,target_key,action_type,before_json,after_json,decision_note,actor_id)
         VALUES($1,$2,$3,$4,$5,$6,$7::text::jsonb,$8::text::jsonb,$9,$10::text::uuid)")
         .bind(room).bind(year).bind(importer).bind(kind).bind(key).bind(action).bind(before.unwrap_or("{}")).bind(after.unwrap_or("{}"))
         .bind(note).bind(actor.to_string()).execute(&mut **tx).await?;
     Ok(())
 }
+/// Validated request parameters for the repository operation; actor is supplied separately.
+pub struct HeaderMappingDelete<'a> {
+    pub room: i64,
+    pub year: i32,
+    pub importer: &'a str,
+    pub kind: &'a str,
+    pub key: &'a str,
+    pub note: &'a str,
+}
+
 impl QualityRepository {
     pub async fn enqueue_import_summary_job(
         &self,
@@ -129,13 +154,16 @@ impl QualityRepository {
     pub async fn quality_excel_header_mapping_delete(
         &self,
         actor: Uuid,
-        room: i64,
-        year: i32,
-        importer: &str,
-        kind: &str,
-        key: &str,
-        note: &str,
+        input: HeaderMappingDelete<'_>,
     ) -> Result<Value> {
+        let HeaderMappingDelete {
+            room,
+            year,
+            importer,
+            kind,
+            key,
+            note,
+        } = input;
         if !bounded(importer, 1, 80)
             || !bounded(key, 1, 160)
             || !bounded(note, 10, 2000)
@@ -152,15 +180,17 @@ impl QualityRepository {
             audit_mapping(
                 &mut tx,
                 actor,
-                room,
-                year,
-                importer,
-                kind,
-                key,
-                "deleted",
-                Some(before),
-                None,
-                note.trim_matches(' '),
+                MappingAudit {
+                    room,
+                    year,
+                    importer,
+                    kind,
+                    key,
+                    action: "deleted",
+                    before: Some(before),
+                    after: None,
+                    note: note.trim_matches(' '),
+                },
             )
             .await?;
         }
@@ -260,19 +290,21 @@ impl QualityRepository {
             audit_mapping(
                 &mut tx,
                 actor,
-                room,
-                year,
-                importer,
-                kind,
-                &key,
-                if before.is_some() {
-                    "updated"
-                } else {
-                    "created"
+                MappingAudit {
+                    room,
+                    year,
+                    importer,
+                    kind,
+                    key: &key,
+                    action: if before.is_some() {
+                        "updated"
+                    } else {
+                        "created"
+                    },
+                    before: before.as_deref(),
+                    after: Some(&after),
+                    note,
                 },
-                before.as_deref(),
-                Some(&after),
-                note,
             )
             .await?;
         }

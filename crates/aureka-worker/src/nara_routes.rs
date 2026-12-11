@@ -24,8 +24,10 @@ struct Input {
     clinical_workspace: Option<bool>,
     attachment_summary: Option<Value>,
     attachment_file_hash: Option<String>,
-    history: Option<Vec<Value>>,
-    page: Option<String>,
+    #[serde(rename = "history")]
+    _history: Option<Vec<Value>>,
+    #[serde(rename = "page")]
+    _page: Option<String>,
     privacy_confirmed: Option<bool>,
     use_operational_context: Option<bool>,
     profile_year: Option<i32>,

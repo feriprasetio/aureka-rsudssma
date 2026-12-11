@@ -326,7 +326,7 @@ impl QualityRepository {
 impl QualityRepository {
     /// Trusted rendering boundary only. Never serialize this response to a
     /// browser, client RPC, log, cache or AI provider.
-    pub(crate) async fn get_artifact_signature_stamps_internal(
+    pub async fn get_artifact_signature_stamps_internal(
         &self,
         actor: Uuid,
         key: Uuid,
@@ -352,7 +352,7 @@ impl QualityRepository {
     /// Caller must be trusted image ingestion service. Fully decode, reject
     /// malformed/polyglot images, bound dimensions and strip metadata before
     /// passing a fresh sanitized PNG/WebP here.
-    pub(crate) async fn replace_quarantined_signature_asset(
+    pub async fn replace_quarantined_signature_asset(
         &self,
         actor: Uuid,
         code: &str,

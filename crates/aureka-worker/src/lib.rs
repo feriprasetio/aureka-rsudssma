@@ -2,7 +2,7 @@
 
 pub mod access_token;
 #[cfg(target_arch = "wasm32")]
-mod nara_provider;
+pub mod nara_provider;
 #[cfg(target_arch = "wasm32")]
 mod nara_routes;
 #[cfg(target_arch = "wasm32")]

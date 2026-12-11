@@ -31,6 +31,27 @@ async fn context(
     }
     Ok((rooms, perms))
 }
+/// Validated request parameters for the repository operation; actor is supplied separately.
+pub struct PatientDirectoryPage<'a> {
+    pub room: Option<i64>,
+    pub from: Option<&'a str>,
+    pub to: Option<&'a str>,
+    pub invalid: bool,
+    pub query: Option<&'a str>,
+    pub limit: i64,
+    pub offset: i64,
+}
+
+/// Validated request parameters for the repository operation; actor is supplied separately.
+pub struct NaraIcd10Mapping<'a> {
+    pub diagnosis: &'a str,
+    pub code: Option<&'a str>,
+    pub title: Option<&'a str>,
+    pub status: &'a str,
+    pub reference: Option<&'a str>,
+    pub note: Option<&'a str>,
+}
+
 impl QualityRepository {
     pub async fn historical_dpjp_for_scope(
         &self,
@@ -402,14 +423,17 @@ impl QualityRepository {
     pub async fn patient_directory_page(
         &self,
         actor: Uuid,
-        room: Option<i64>,
-        from: Option<&str>,
-        to: Option<&str>,
-        invalid: bool,
-        query: Option<&str>,
-        limit: i64,
-        offset: i64,
+        input: PatientDirectoryPage<'_>,
     ) -> Result<Value> {
+        let PatientDirectoryPage {
+            room,
+            from,
+            to,
+            invalid,
+            query,
+            limit,
+            offset,
+        } = input;
         let mut tx = self.pool.begin().await?;
         let c = me(&mut tx, actor).await?;
         clinical_access(&mut tx, &c).await?;
@@ -724,13 +748,16 @@ impl QualityRepository {
     pub async fn nara_icd10_upsert_mapping(
         &self,
         actor: Uuid,
-        diagnosis: &str,
-        code: Option<&str>,
-        title: Option<&str>,
-        status: &str,
-        reference: Option<&str>,
-        note: Option<&str>,
+        input: NaraIcd10Mapping<'_>,
     ) -> Result<Value> {
+        let NaraIcd10Mapping {
+            diagnosis,
+            code,
+            title,
+            status,
+            reference,
+            note,
+        } = input;
         let key = aureka_engine::catalog_rules::nara_normalize_diagnosis(diagnosis)
             .ok_or(RpcError::Invalid)?;
         if !(2..=120).contains(&key.chars().count())

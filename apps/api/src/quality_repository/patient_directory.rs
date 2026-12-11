@@ -168,6 +168,17 @@ fn page(query: Option<&str>, limit: i64, offset: i64) -> Result<()> {
     }
     Ok(())
 }
+/// Validated request parameters for the repository operation; actor is supplied separately.
+pub struct PatientIndexSearch<'a> {
+    pub query: Option<&'a str>,
+    pub filter: &'a str,
+    pub room: Option<i64>,
+    pub from: Option<&'a str>,
+    pub to: Option<&'a str>,
+    pub limit: i64,
+    pub offset: i64,
+}
+
 impl QualityRepository {
     pub async fn patient_index_summary(&self, actor: Uuid) -> Result<Value> {
         let mut tx = self.pool.begin().await?;
@@ -239,14 +250,17 @@ impl QualityRepository {
     pub async fn patient_index_search_v2(
         &self,
         actor: Uuid,
-        query: Option<&str>,
-        filter: &str,
-        room: Option<i64>,
-        from: Option<&str>,
-        to: Option<&str>,
-        limit: i64,
-        offset: i64,
+        input: PatientIndexSearch<'_>,
     ) -> Result<Value> {
+        let PatientIndexSearch {
+            query,
+            filter,
+            room,
+            from,
+            to,
+            limit,
+            offset,
+        } = input;
         page(query, limit, offset)?;
         if !matches!(filter, "semua" | "berulang" | "readmisi30")
             || from.zip(to).is_some_and(|(a, b)| a > b)

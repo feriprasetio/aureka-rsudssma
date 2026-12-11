@@ -184,7 +184,7 @@ async fn attempt(
     messages: &[Value],
     max: i32,
 ) -> Result<Answer, ProviderError> {
-    let mut h = Headers::new();
+    let h = Headers::new();
     h.set("Content-Type", "application/json")
         .map_err(|_| ProviderError::Unavailable)?;
     let payload = if p.id == "gemini" {
@@ -328,7 +328,7 @@ pub async fn embed_document(
     let mut output = Vec::new();
     for (i, page) in parts.chunks(16).enumerate() {
         let requests=page.iter().enumerate().map(|(j,text)|json!({"model":"models/gemini-embedding-2","content":{"parts":[{"text":format!("title: {title}\ndocument_code: {code}\nchunk: {}\ncontent:\n{text}",i*16+j+1)}]},"outputDimensionality":768})).collect::<Vec<_>>();
-        let mut h = Headers::new();
+        let h = Headers::new();
         h.set("Content-Type", "application/json")
             .map_err(|_| ProviderError::Unavailable)?;
         h.set("x-goog-api-key", key)

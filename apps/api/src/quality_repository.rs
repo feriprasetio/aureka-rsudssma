@@ -59,12 +59,14 @@ pub use legacy_prepared_import::LegacyPreparedUnit;
 pub use legacy_unit_import::LegacyLogbookRow;
 pub use nara_sessions::{NaraOriginal, NaraTurn};
 pub use outpatient_import::OutpatientImportRow;
+pub use patient_directory::PatientIndexSearch;
 pub use public_portal::PublicSnapshotReader;
 pub use reconciliation::WarningReview;
 pub use reconciliation_bulk::BulkScope;
 pub use risk_workflow::RiskRatingInput;
+pub use scoped_read_analytics::{NaraIcd10Mapping, PatientDirectoryPage};
 pub use spm_repository::SpmImportRow;
-pub use workbook_mapping::ImportSummaryWorker;
+pub use workbook_mapping::{HeaderMappingDelete, ImportSummaryWorker};
 
 #[derive(Debug)]
 pub enum RpcError {

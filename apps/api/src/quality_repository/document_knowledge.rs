@@ -201,10 +201,10 @@ fn chunks(input: &str) -> Result<Vec<String>> {
             return Err(RpcError::Invalid);
         }
         let mut end = (start + 3500).min(chars.len());
-        if end < chars.len() {
-            if let Some(n) = chars[start + 1800..end].iter().rposition(|x| *x == '\n') {
-                end = start + 1800 + n;
-            }
+        if end < chars.len()
+            && let Some(n) = chars[start + 1800..end].iter().rposition(|x| *x == '\n')
+        {
+            end = start + 1800 + n;
         }
         let value = chars[start..end].iter().collect::<String>();
         let value = value.trim();
@@ -277,7 +277,7 @@ impl QualityRepository {
     /// Provider use is blocked unless an independent approval binds the exact
     /// text and metadata digest to the approved provider/model. Internal worker
     /// only; this method is not registered as a public or client-callable route.
-    pub(crate) async fn ingest_reviewed_document(
+    pub async fn ingest_reviewed_document(
         &self,
         actor: Uuid,
         version: Uuid,

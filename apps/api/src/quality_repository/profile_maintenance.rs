@@ -291,7 +291,7 @@ impl QualityRepository {
     /// Trusted maintenance path. Source is pinned to a commit; expected SHA
     /// comes from an independently reviewed immutable import manifest.
     /// Existing published definitions are never overwritten.
-    pub(crate) async fn import_quality_profile_chunk(
+    pub async fn import_quality_profile_chunk(
         &self,
         actor: Uuid,
         filename: &str,
