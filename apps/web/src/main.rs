@@ -101,7 +101,8 @@ mod preview {
     use crate::quality_aggregate::QualityAggregate;
     use crate::risk_workspace::RiskWorkspace;
     use crate::workspace_navigation::{
-        current_workspace, preview_sections, related_preview, workspace_href,
+        LEGACY_GROUPS, LEGACY_QUICK_LINKS, active_legacy_href, current_workspace, preview_sections,
+        related_preview,
     };
     use aureka_contracts::Module;
     use aureka_engine::preview::{CALCULATORS, Failure, evaluate_text, example};
@@ -172,8 +173,10 @@ mod preview {
         let active_workspace = move || route().filter(|value| value.module != Module::Home);
         let show_dashboard = move || route().is_some_and(|value| value.module == Module::Home);
         let mobile_menu_open = RwSignal::new(false);
+        let mobile_category = RwSignal::new(None::<&'static str>);
         let listener = window_event_listener_untyped("hashchange", move |_| {
             mobile_menu_open.set(false);
+            mobile_category.set(None);
             route_hash.set(browser_hash());
         });
         on_cleanup(move || listener.remove());
@@ -221,7 +224,7 @@ mod preview {
         let error = RwSignal::new(false);
         let main_content = NodeRef::<leptos::html::Main>::new();
         view! {
-            <div class="shell" data-theme=move || theme.get() data-mode=move || mode.get()
+            <div class="shell legacy-arctic-shell" data-theme=move || theme.get() data-mode=move || mode.get()
                 data-aureka-text-size=move || crate::appearance_settings::selected(&appearance.get(), "textSize")
                 data-aureka-density=move || crate::appearance_settings::selected(&appearance.get(), "density")
                 data-aureka-table-density=move || crate::appearance_settings::selected(&appearance.get(), "tableDensity")
@@ -288,23 +291,80 @@ mod preview {
                 </header>
                 <div class="layout">
                     <aside class="sidebar">
-                        <button id="mobile-menu-toggle" class="secondary mobile-menu-toggle" type="button"
-                            aria-controls="workspace-nav"
-                            aria-expanded=move || mobile_menu_open.get().to_string()
-                            on:click=move |_| mobile_menu_open.update(|open| *open = !*open)>
-                            {move || if mobile_menu_open.get() { "Tutup menu modul" } else { "Buka menu modul" }}
-                        </button>
-                        <nav id="workspace-nav" aria-label="Daftar modul sumber"
-                            class:mobile-menu-open=move || mobile_menu_open.get()>
-                            <p class="eyebrow">"MODUL AUREKA"</p>
-                            {Module::ALL.into_iter().map(|module| view! {
-                                <a class="workspace-link" href=workspace_href(module) title=module.label() aria-label=module.label()
-                                    aria-current=move || (route().map(|value| value.module).unwrap_or(Module::Home) == module)
-                                        .then_some("page")>
-                                    <span class="module-symbol" aria-hidden="true">{crate::spatial_settings::symbol(module)}</span><span class="module-label">{module.label()}</span>
-                                </a>
+                        <div class="legacy-mobile-dock" aria-label="Navigasi utama AUREKA">
+                            {LEGACY_GROUPS.iter().take(4).map(|group| view! {
+                                <button type="button" data-mobile-arctic-category=group.id title=group.label
+                                    aria-label=group.label aria-controls="workspace-nav"
+                                    aria-expanded=move || (mobile_menu_open.get() && mobile_category.get() == Some(group.id)).to_string()
+                                    aria-current=move || route().is_some_and(|destination| group.items.iter().any(|item| item.href == active_legacy_href(&destination))).then_some("true")
+                                    on:click=move |_| {
+                                        if group.id == "command_center" {
+                                            if let Some(window) = web_sys::window() {
+                                                let _ = window.location().set_hash("/dashboard");
+                                            }
+                                            mobile_menu_open.set(false);
+                                            mobile_category.set(None);
+                                        } else {
+                                            let same = mobile_category.get_untracked() == Some(group.id) && mobile_menu_open.get_untracked();
+                                            mobile_category.set(Some(group.id));
+                                            mobile_menu_open.set(!same);
+                                        }
+                                    }>
+                                    <svg class="legacy-category-icon" viewBox="0 0 24 24" aria-hidden="true"><path d=group.icon/></svg>
+                                    <span>{group.short_label}</span>
+                                </button>
                             }).collect_view()}
-                            <p class="eyebrow">"LABORATORIUM SINTETIS"</p>
+                            <button id="mobile-menu-toggle" class="secondary mobile-menu-toggle" type="button"
+                                aria-controls="workspace-nav"
+                                aria-expanded=move || (mobile_menu_open.get() && mobile_category.get().is_none()).to_string()
+                                on:click=move |_| {
+                                    let same = mobile_category.get_untracked().is_none() && mobile_menu_open.get_untracked();
+                                    mobile_category.set(None);
+                                    mobile_menu_open.set(!same);
+                                }>
+                                <svg class="legacy-category-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg>
+                                <span>"Lainnya"</span>
+                            </button>
+                        </div>
+                        <nav id="workspace-nav" aria-label="Kategori utama AUREKA"
+                            class:mobile-menu-open=move || mobile_menu_open.get()
+                            class:mobile-category-filter=move || mobile_category.get().is_some()
+                            on:keydown=move |event| {
+                                if event.key() == "Escape" {
+                                    mobile_menu_open.set(false);
+                                    mobile_category.set(None);
+                                }
+                            }>
+                            <p class="eyebrow">"NAVIGASI AUREKA"</p>
+                            {LEGACY_GROUPS.iter().map(|group| view! {
+                                <details class="legacy-category" data-arctic-category=group.id
+                                    class:mobile-category-selected=move || mobile_category.get() == Some(group.id)
+                                    open=move || mobile_category.get() == Some(group.id) || route().is_some_and(|destination| group.items.iter().any(|item| item.href == active_legacy_href(&destination)))>
+                                    <summary title=group.label>
+                                        <svg class="legacy-category-icon" viewBox="0 0 24 24" aria-hidden="true"><path d=group.icon/></svg>
+                                        <span class="legacy-category-label">{group.label}</span>
+                                    </summary>
+                                    <div class="legacy-group-items">
+                                        {group.items.iter().map(|item| view! {
+                                            <a class="workspace-link" href=item.href title=item.label
+                                                aria-current=move || route().is_some_and(|destination| active_legacy_href(&destination) == item.href).then_some("page")>
+                                                {item.label}
+                                            </a>
+                                        }).collect_view()}
+                                    </div>
+                                </details>
+                            }).collect_view()}
+                            <div class="legacy-quick-links" aria-label="Akses cepat">
+                                <p class="eyebrow">"AKSES CEPAT"</p>
+                                {LEGACY_QUICK_LINKS.iter().map(|item| view! {
+                                    <a class="workspace-link" href=item.href title=item.label
+                                        aria-current=move || route().is_some_and(|destination| active_legacy_href(&destination) == item.href).then_some("page")>
+                                        <span class="module-symbol" aria-hidden="true">{crate::spatial_settings::symbol(current_workspace(item.href).map(|destination| destination.module).unwrap_or(Module::Home))}</span>
+                                        {item.label}
+                                    </a>
+                                }).collect_view()}
+                            </div>
+                            <details class="legacy-lab"><summary>"Laboratorium sintetis"</summary>
                             <a class="active-link" href="#preview">"Laboratorium kalkulasi"</a>
                             <a class="active-link" href="#quality-preview">"Indikator mutu (simulasi)"</a>
                             <a class="active-link" href="#clinical-form">"Clinical Pathway (simulasi)"</a>
@@ -316,6 +376,7 @@ mod preview {
                             <a class="active-link" href="#oppe-preview">"OPPE (simulasi)"</a>
                             {crate::staging_session::local_origin().then(|| view! { <a class="active-link" href="#staging-session">"Sesi dan data uji lokal"</a> })}
                             <a class="active-link" href="#public-preview">"Portal publik (simulasi)"</a>
+                            </details>
                         </nav>
                     </aside>
                     <main id="main-content" class="main" tabindex="-1" node_ref=main_content>
@@ -351,7 +412,7 @@ mod preview {
                                     <p class="eyebrow">"RUANG KERJA AUREKA / MIGRASI"</p>
                                     <h1>{destination.module.label()}</h1>
                                     {(!sections.is_empty()).then(|| view! {
-                                        <nav class="portal-tabs" aria-label="Bagian modul (simulasi)">
+                                        <nav class="portal-tabs legacy-workspace-tabs" aria-label="Bagian modul (simulasi)">
                                             {sections.iter().map(|link| {
                                                 let active = link.section == active_section;
                                                 view! {
