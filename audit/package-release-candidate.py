@@ -21,8 +21,12 @@ def files(root):
     result = []
     for path in sorted(root.rglob("*"), key=lambda p: p.relative_to(root).as_posix()):
         name = path.relative_to(root).as_posix()
-        if path.is_symlink() or any(part.startswith(".") for part in Path(name).parts):
-            raise ValueError("Unexpected symlink or hidden path in distribution")
+        # Build tools can leave internal dotfiles/dirs. Keep them outside the
+        # reviewed payload; production dotpaths need a separate explicit rule.
+        if any(part.startswith(".") for part in Path(name).parts):
+            continue
+        if path.is_symlink():
+            raise ValueError("Unexpected symlink in distribution")
         if path.is_file():
             if path.stat().st_size > 25 * 1024 * 1024:
                 raise ValueError("Distribution entry exceeds 25 MiB")

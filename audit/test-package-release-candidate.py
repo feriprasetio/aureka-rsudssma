@@ -38,6 +38,15 @@ class Candidate(unittest.TestCase):
         with self.assertRaises(ValueError):
             p.files(self.pages)
 
+    def test_hidden_build_metadata_never_packaged(self):
+        (self.pages / ".stage").mkdir()
+        (self.pages / ".stage" / "scratch").write_bytes(b"discard")
+        (self.pages / ".tool-metadata").write_bytes(b"discard")
+        out = self.root / "visible.tar"
+        p.snapshot(out, p.files(self.pages))
+        with tarfile.open(out) as tar:
+            self.assertEqual(tar.getnames(), ["_headers", "index.html", "page.wasm"])
+
     def test_worker_size_gate(self):
         (self.worker / "core.wasm").write_bytes(b"x" * 3_000_000)
         with self.assertRaises(ValueError):
