@@ -177,6 +177,14 @@ mod preview {
         let spatial = RwSignal::new(crate::spatial_settings::load());
         let theme = RwSignal::new(saved_theme());
         let mode = RwSignal::new(saved_mode());
+        Effect::new(move |_| {
+            let theme = theme.get();
+            let mode = mode.get();
+            if let Some(root) = window().document().and_then(|doc| doc.document_element()) {
+                let _ = root.set_attribute("data-theme", &theme);
+                let _ = root.set_attribute("data-mode", &mode);
+            }
+        });
         let storage_listener = window_event_listener(leptos::ev::storage, move |event| {
             if event.storage_area() == storage()
                 && matches!(
@@ -207,6 +215,7 @@ mod preview {
         let input = RwSignal::new(sample("sum"));
         let result = RwSignal::new(String::new());
         let error = RwSignal::new(false);
+        let main_content = NodeRef::<leptos::html::Main>::new();
         view! {
             <div class="shell" data-theme=move || theme.get() data-mode=move || mode.get()
                 data-aureka-text-size=move || crate::appearance_settings::selected(&appearance.get(), "textSize")
@@ -222,6 +231,12 @@ mod preview {
                 data-spatial-position=move || spatial.get().position
                 data-spatial-mode=move || spatial.get().mode
                 data-spatial-dock=move || spatial.get().dock.to_string()>
+                <a class="skip-link" href="#main-content" on:click=move |event| {
+                    event.prevent_default();
+                    if let Some(main) = main_content.get_untracked() {
+                        let _ = main.focus();
+                    }
+                }>"Lewati ke konten utama"</a>
                 <header class="topbar">
                     <div class="brand"><span class="brandmark" aria-hidden="true">"A"</span><div><strong>"AUREKA"</strong><small>"Hospital Quality Intelligence"</small></div></div>
                     <div class="preferences">
@@ -298,7 +313,7 @@ mod preview {
                             <a class="active-link" href="#public-preview">"Portal publik (simulasi)"</a>
                         </nav>
                     </aside>
-                    <main id="main-content" class="main" tabindex="-1">
+                    <main id="main-content" class="main" tabindex="-1" node_ref=main_content>
                         {move || (!verification_route()).then(|| view! { <crate::workspace_tools::WorkspaceTools/> })}
                         {move || verification_route().then(|| view! { <crate::legal_workspace::DocumentVerification/> })}
                         {move || show_dashboard().then(|| view! { <ActionableDashboard/> })}
@@ -470,7 +485,8 @@ mod preview {
                             .then(|| view! { <crate::governance_preview::GovernancePreview/> })}
                         {move || (!active_workspace().is_some_and(|d| d.module == Module::Staff && d.section == "oppe-fppe"))
                             .then(|| view! { <crate::governance_preview::OppePreview/> })}
-                        {crate::staging_session::local_origin().then(|| view! { <crate::staging_session::StagingSession/> })}
+                        {move || (crate::staging_session::local_origin() && active_workspace().is_none() && !show_dashboard() && !verification_route())
+                            .then(|| view! { <crate::staging_session::StagingSession/> })}
                         <crate::public_preview::PublicPreview/>
                         <crate::legal_workspace::PublicationDesk/>
                         </div>

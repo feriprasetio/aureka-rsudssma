@@ -9,8 +9,43 @@ try {
  const page=await context.newPage();
  const errors=[];
  page.on('pageerror',e=>errors.push(e.message));
+ const localUrl='http://127.0.0.1:8765/';
+ const pagesHeaders=await (await context.request.get(localUrl+'_headers')).text();
+ const contentPolicy=pagesHeaders.match(/^  Content-Security-Policy: (.+)$/m)?.[1];
+ assert.ok(contentPolicy,'Release build must emit its CSP');
+ await context.route(localUrl,async route=>{
+   const response=await route.fetch();
+   await route.fulfill({response,headers:{...response.headers(),'content-security-policy':contentPolicy}});
+ });
+ const firstPaint=await context.newPage();
+ await firstPaint.addInitScript(()=>{
+   localStorage.setItem('aureka-theme','velvet-onyx');
+   localStorage.removeItem('aureka-mode-preference');
+ });
+ await firstPaint.route('**/*.wasm',route=>route.abort());
+ await firstPaint.goto(localUrl);
+ assert.equal(await firstPaint.locator('html').getAttribute('data-mode'),'dark');
+ assert.equal(await firstPaint.locator('html').getAttribute('data-theme'),'modern');
+ assert.equal(await firstPaint.locator('html').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(10, 17, 32)');
+ assert.equal(await firstPaint.locator('.shell').count(),0);
+ await firstPaint.evaluate(()=>localStorage.clear());
+ await firstPaint.close();
  await page.goto('http://127.0.0.1:8765/',{waitUntil:'networkidle'});
  await page.locator('#calculate').waitFor();
+ await page.keyboard.press('Tab');
+ assert.equal(await page.evaluate(()=>document.activeElement?.className),'skip-link');
+ await page.keyboard.press('Enter');
+ assert.equal(await page.evaluate(()=>document.activeElement?.id),'main-content');
+ assert.equal(new URL(page.url()).hash,'');
+ const blockedScript=await page.evaluate(()=>new Promise(resolve=>{
+   setTimeout(()=>resolve(null),5000);
+   addEventListener('securitypolicyviolation',event=>resolve(event.effectiveDirective),{once:true});
+   const script=document.createElement('script');
+   script.textContent='document.documentElement.dataset.unapprovedScript = "true";';
+   document.head.append(script);
+ }));
+ assert.equal(blockedScript,'script-src-elem');
+ assert.equal(await page.locator('html').getAttribute('data-unapproved-script'),null);
  const kinds=['sum','coverage','clinical-pathway','incident-grading','realcost','logbook','spm'];
  for(const kind of kinds){
    await page.selectOption('#calculator',kind);
@@ -165,6 +200,8 @@ try {
  assert.match(await page.locator('#oppe-summary').innerText(),/Belum dapat dihitung/);
  console.log('AUREKA_GOVERNANCE_FORMS=PDSA review and OPPE completeness/criticality');
  let stageCalls=0;
+ let heldProfile;
+ let profileStarted;
  await page.route('**/api/v1/staging/**',async route=>{
    const req=route.request(),url=new URL(req.url()),path=url.pathname;
    const reply=(body,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(body)});
@@ -178,6 +215,10 @@ try {
    assert.equal(url.searchParams.get('room_id'),'30');
    assert.equal(url.searchParams.get('year'),'2026');
    stageCalls++;
+   if(path.endsWith('/profiles')&&heldProfile){
+     profileStarted();
+     await heldProfile;
+   }
    if(path.endsWith('/profiles'))return reply({room_id:30,year:2026,items:[{id:url.searchParams.has('after')?'00000000-0000-4000-8000-000000000002':'00000000-0000-4000-8000-000000000001',room_id:30,profile_year:2026,status:'published',is_active:true,code:url.searchParams.has('after')?'SYN2':'SYN1',title:'Synthetic profile',target_operator:'>=',target_value:80}],next_cursor:url.searchParams.has('after')?null:'00000000-0000-4000-8000-000000000001'});
    if(path.endsWith('/month-counts'))return reply({room_id:30,year:2026,items:[{room_id:30,month:1,measurement_grain:'monthly',total:5}]});
    return reply({room_id:30,year:2026,items:[{room_id:30,month:1,latest_period:'2026-01-31',total:5}]});
@@ -202,6 +243,25 @@ try {
  assert.equal(await page.locator('#staging-profiles tr').count(),0);
  assert.equal(await page.evaluate(()=>localStorage.getItem('access_token')),null);
  console.log('AUREKA_STAGING_UI=capability, login, three read tables, cursor, logout (mock)');
+ await page.fill('#staging-user','unit.test');
+ await page.fill('#staging-password','synthetic');
+ await page.click('#staging-login');
+ await page.locator('#staging-data-panel').waitFor({state:'visible'});
+ const profileRequest=new Promise(resolve=>{profileStarted=resolve;});
+ let releaseProfile;
+ heldProfile=new Promise(resolve=>{releaseProfile=resolve;});
+ const callsBeforeNavigation=stageCalls;
+ await page.click('#staging-load');
+ await profileRequest;
+ await page.evaluate(()=>location.hash='#/dashboard');
+ await page.locator('#staging-session').waitFor({state:'detached'});
+ releaseProfile();
+ await page.evaluate(()=>location.hash='#preview');
+ await page.locator('#staging-session').waitFor();
+ assert.equal(await page.locator('#staging-data-panel').isVisible(),false);
+ assert.equal(await page.locator('#staging-profiles tr').count(),0);
+ assert.equal(stageCalls,callsBeforeNavigation+1);
+ console.log('AUREKA_STAGING_SCOPE=late response ignored after leaving the laboratory');
  await page.setViewportSize({width:390,height:844});
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
  assert.equal(await page.locator('#workspace-nav').isVisible(),false);
@@ -450,6 +510,7 @@ try {
    assert.equal(await x.inputValue(),initial);
  }
  console.log('AUREKA_DOCUMENT_PREVIEW=review invalidation, local exports, print state and both certificate layouts');
+ {
  await page.goto('http://127.0.0.1:8765/#/indikator-mutu/hasil-capaian/kategori-indikator');
  const category = page.locator('#category-results');
  await category.waitFor();
@@ -473,6 +534,42 @@ try {
  await mascot.getByRole('button',{name:'Tutup maskot 3D'}).click();
  await mascot.locator('.nara-mascot-render').waitFor({state:'detached'});
  console.log('AUREKA_NARA_ANIMATION=local GLB, six clips, timeline and close');
+ }
+ {
+ let mascotRequests=0;
+ let mascotUnavailable=false;
+ await page.route('**/models/nara-mascot.glb',route=>{
+   mascotRequests++;
+   return mascotUnavailable?route.fulfill({status:404}):route.continue();
+ });
+ await page.goto(localUrl+'#/dashboard');
+ await page.locator('#actionable-dashboard').waitFor();
+ await page.goto(localUrl+'#/nara');
+ const mascot=page.locator('.nara-mascot-card');
+ await mascot.waitFor();
+ assert.equal(mascotRequests,0);
+ await mascot.getByRole('button',{name:'Buka maskot 3D'}).click();
+ const model=mascot.locator('.nara-mascot-render');
+ await model.waitFor();
+ await model.evaluate(image=>image.decode());
+ assert.equal(mascotRequests,1);
+ mascotUnavailable=true;
+ await page.reload();
+ await mascot.getByRole('button',{name:'Buka maskot 3D'}).click();
+ await mascot.getByRole('status').filter({hasText:'Model atau klip tidak tersedia; fallback digunakan.'}).waitFor();
+ assert.ok(await mascot.getByRole('img',{name:'Avatar fallback NARA'}).isVisible());
+ assert.equal(mascotRequests,2);
+ console.log('AUREKA_NARA_MASCOT=lazy local load and unavailable-model fallback');
+ for(const width of [320,390,768,1024,1280]){
+   await page.setViewportSize({width,height:844});
+   await page.goto(localUrl+'#/dashboard');
+   await page.locator('#actionable-dashboard').waitFor();
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,`dashboard ${width}px`);
+   await page.goto(localUrl+'#/peningkatan-kinerja-klinis/clinical-pathway');
+   await page.locator('#cp-diagnosis-list').waitFor();
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,`clinical pathway ${width}px`);
+ }
+ }
  assert.deepEqual(errors,[]);
  console.log('AUREKA_BROWSER_PREVIEW=7 calculators, 9 theme/mode selections, invalid input, reset, mobile width');
 }finally{await browser.close();}
