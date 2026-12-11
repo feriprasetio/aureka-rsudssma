@@ -311,7 +311,6 @@ pub fn preview_sections(module: Module) -> &'static [SectionLink] {
     }
 }
 
-
 // Presentation parity with the eight-category legacy registry at
 // d25b6a335add22456e0f4bfc931d59f083d61952.
 // These are navigation destinations, not authorization or production readiness.
@@ -335,12 +334,10 @@ pub const LEGACY_GROUPS: &[LegacyGroup] = &[
         label: "Dashboard",
         icon: "M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6",
         short_label: "Dashboard",
-        items: &[
-            LegacyLink {
-                label: "Dashboard",
-                href: "#/dashboard",
-            },
-        ],
+        items: &[LegacyLink {
+            label: "Dashboard",
+            href: "#/dashboard",
+        }],
     },
     LegacyGroup {
         id: "patient_registry",
@@ -439,12 +436,10 @@ pub const LEGACY_GROUPS: &[LegacyGroup] = &[
         label: "Direktur dan Dewan Pengawas",
         icon: "M3 8l9-5 9 5M5 9v10m7-10v10m7-10v10M3 21h18",
         short_label: "Direktur & Dewas",
-        items: &[
-            LegacyLink {
-                label: "Rekomendasi dan Rencana Tindak Lanjut",
-                href: "#/program/recommendations",
-            },
-        ],
+        items: &[LegacyLink {
+            label: "Rekomendasi dan Rencana Tindak Lanjut",
+            href: "#/program/recommendations",
+        }],
     },
     LegacyGroup {
         id: "settings",

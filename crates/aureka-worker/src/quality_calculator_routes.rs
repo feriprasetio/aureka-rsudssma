@@ -44,15 +44,23 @@ fn digest(v: &Value) -> R<&str> {
         .ok_or(AuthError::Unavailable)
 }
 async fn value(tx: &Transaction<'_>, q: &str, args: &[&(dyn ToSql + Sync)]) -> R<Value> {
+    value_with_size(tx, q, args).await.map(|(value, _)| value)
+}
+async fn value_with_size(
+    tx: &Transaction<'_>,
+    q: &str,
+    args: &[&(dyn ToSql + Sync)],
+) -> R<(Value, usize)> {
     let r = tx
         .query_one(q, args)
         .await
         .map_err(|_| AuthError::Unavailable)?;
-    let raw: String = r.try_get(0).map_err(|_| AuthError::Unavailable)?;
+    let raw: &str = r.try_get(0).map_err(|_| AuthError::Unavailable)?;
     if raw.len() > DATA_BYTES {
         return Err(AuthError::Unavailable);
     }
-    serde_json::from_str(&raw).map_err(|_| AuthError::Unavailable)
+    let parsed = serde_json::from_str(raw).map_err(|_| AuthError::Unavailable)?;
+    Ok((parsed, raw.len()))
 }
 async fn role(tx: &Transaction<'_>, expected: &str) -> R<()> {
     tx.batch_execute(include_str!("clear_probe_context.sql"))
@@ -135,13 +143,14 @@ async fn inm_snapshot(
         .as_u64()
         .filter(|n| *n <= 100000)
         .ok_or(AuthError::Unavailable)?;
-    let mut flat = Vec::new();
+    let mut flat = Vec::with_capacity(count as usize);
     let mut bytes = 0usize;
-    let mut seen = HashSet::new();
+    let mut seen = HashSet::with_capacity(count as usize);
     for offset in (0..count).step_by(400) {
-        let page = value(tx, sql::INM_PAGE, &[&year, &(offset as i64), &400i64]).await?;
+        let (page, page_bytes) =
+            value_with_size(tx, sql::INM_PAGE, &[&year, &(offset as i64), &400i64]).await?;
         bytes = bytes
-            .checked_add(page.to_string().len())
+            .checked_add(page_bytes)
             .filter(|n| *n <= DATA_BYTES)
             .ok_or(AuthError::Unavailable)?;
         let projected = inm_source_projection::project_internal_page(
@@ -150,15 +159,17 @@ async fn inm_snapshot(
             inm_source_projection::SourceProjection::EffectiveFull,
         )
         .map_err(|_| AuthError::Unavailable)?;
-        let rows = projected
-            .as_array()
-            .filter(|a| a.len() == (count - offset).min(400) as usize)
-            .ok_or(AuthError::Unavailable)?;
+        let Value::Array(rows) = projected else {
+            return Err(AuthError::Unavailable);
+        };
+        if rows.len() != (count - offset).min(400) as usize {
+            return Err(AuthError::Unavailable);
+        }
         for r in rows {
             if !seen.insert(r["id"].as_str().ok_or(AuthError::Unavailable)?.to_owned()) {
                 return Err(AuthError::Unavailable);
             }
-            flat.push(r.clone());
+            flat.push(r);
         }
     }
     if flat.len() != count as usize {
@@ -202,36 +213,39 @@ async fn spm(client: &mut Client, token: &str, year: i32) -> R<Value> {
         .as_array()
         .filter(|a| a.len() == 12)
         .ok_or(AuthError::Unavailable)?;
-    let mut rows = Vec::new();
+    let mut rows = Vec::with_capacity(count as usize);
     let mut reviews = Vec::new();
     let mut bytes = 0usize;
     for offset in (0..count).step_by(400) {
         let limit = (count - offset).min(400);
-        let page = value(
+        let (mut page, page_bytes) = value_with_size(
             &tx,
             sql::SPM_PAGE,
             &[&year, &(offset as i64), &(limit as i64)],
         )
         .await?;
         bytes = bytes
-            .checked_add(page.to_string().len())
+            .checked_add(page_bytes)
             .filter(|n| *n <= DATA_BYTES)
             .ok_or(AuthError::Unavailable)?;
-        let page_rows = page["rows"]
-            .as_array()
-            .filter(|a| a.len() == limit as usize)
-            .ok_or(AuthError::Unavailable)?;
-        rows.extend(page_rows.iter().cloned());
-        reviews.extend(
-            page["reviews"]
-                .as_array()
-                .ok_or(AuthError::Unavailable)?
-                .iter()
-                .cloned(),
-        );
+        let Value::Array(page_rows) = page["rows"].take() else {
+            return Err(AuthError::Unavailable);
+        };
+        if page_rows.len() != limit as usize {
+            return Err(AuthError::Unavailable);
+        }
+        let Value::Array(page_reviews) = page["reviews"].take() else {
+            return Err(AuthError::Unavailable);
+        };
+        if page_reviews.len() > 2_000_000usize.saturating_sub(reviews.len()) {
+            return Err(AuthError::Unavailable);
+        }
+        rows.extend(page_rows);
+        reviews.extend(page_reviews);
     }
-    let rows =
-        quality_results::hydrate(profiles, &rows, &reviews).map_err(|_| AuthError::Unavailable)?;
+    let rows = quality_results::hydrate_owned(profiles, rows, &reviews)
+        .map_err(|_| AuthError::Unavailable)?;
+    drop(reviews);
     if rows.len() != count as usize {
         return Err(AuthError::Unavailable);
     }

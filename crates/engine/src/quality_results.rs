@@ -393,7 +393,29 @@ fn waiting(v: &Value) -> Option<f64> {
 fn outpatient(p: &Value) -> bool {
     p["room_id"].as_i64() == Some(11) && p["code"] == "11.1"
 }
-fn observation(p: &Value, row: &Value) -> Option<Obs> {
+#[derive(Clone, Copy)]
+struct ProfileMeta {
+    outpatient: bool,
+    categorical: bool,
+    kind: &'static str,
+}
+
+impl ProfileMeta {
+    fn new(p: &Value) -> Self {
+        let outpatient = outpatient(p);
+        Self {
+            outpatient,
+            categorical: categorical(p),
+            kind: if outpatient {
+                "ratio"
+            } else {
+                indicator::measurement_kind(p)
+            },
+        }
+    }
+}
+
+fn observation(p: &Value, row: &Value, meta: ProfileMeta) -> Option<Obs> {
     let core = &row["core_data"];
     if core["source_import"]["exclude_from_profile_year_metrics"] == true {
         return None;
@@ -422,14 +444,18 @@ fn observation(p: &Value, row: &Value) -> Option<Obs> {
         }
         return response["numerator"].as_bool().map(yes);
     }
-    if outpatient(p) {
-        let mut form = core["form_data"].as_object().cloned().unwrap_or_default();
-        if let Some(extra) = core["form_fields"].as_object() {
-            form.extend(extra.clone());
-        }
+    if meta.outpatient {
+        // form_fields overrides form_data, including explicit null values.
+        // Borrow the matching entry instead of cloning both full form maps.
+        let field = |key: &str| {
+            core["form_fields"]
+                .as_object()
+                .and_then(|form| form.get(key))
+                .or_else(|| core["form_data"].as_object().and_then(|form| form.get(key)))
+        };
         if ["Klinik", "Dokter"]
             .iter()
-            .any(|k| form.get(*k).is_none_or(|v| s(v).is_empty()))
+            .any(|k| field(k).is_none_or(|v| s(v).is_empty()))
         {
             return None;
         }
@@ -440,10 +466,7 @@ fn observation(p: &Value, row: &Value) -> Option<Obs> {
             "waiting_minutes",
         ]
         .iter()
-        .find_map(|k| {
-            form.get(*k)
-                .filter(|v| !v.is_null() && (!s(v).is_empty() || v.is_number()))
-        })?;
+        .find_map(|k| field(k).filter(|v| !v.is_null() && (!s(v).is_empty() || v.is_number())))?;
         let v = waiting(v)?;
         let threshold = waiting(&p["schema_json"]["threshold_minutes"]).unwrap_or(60.0);
         return Some(Obs {
@@ -458,7 +481,7 @@ fn observation(p: &Value, row: &Value) -> Option<Obs> {
     if !status.is_empty() && !matches!(status.as_str(), "classified" | "not_required") {
         return None;
     }
-    if categorical(p) && !stored_ratio(p, response) {
+    if meta.categorical && !stored_ratio(p, response) {
         if let Some(result) = option_obs(p, response) {
             return result;
         }
@@ -472,7 +495,7 @@ fn observation(p: &Value, row: &Value) -> Option<Obs> {
             return None;
         }
     }
-    let kind = indicator::measurement_kind(p);
+    let kind = meta.kind;
     match kind {
         "ratio" => {
             let a = n(&response["numerator"]);
@@ -548,6 +571,28 @@ pub fn calculate_results(
     year: i32,
     include_ready: bool,
 ) -> Result<Vec<Value>, &'static str> {
+    calculate_with_validated(profiles, rows, year, include_ready, false)
+        .map(|result| result.results)
+}
+
+struct Calculation {
+    results: Vec<Value>,
+    validated_totals: Vec<[[f64; 2]; 12]>,
+}
+
+struct DatedRow<'a> {
+    value: &'a Value,
+    month: usize,
+    validated: bool,
+}
+
+fn calculate_with_validated(
+    profiles: &[Value],
+    rows: &[Value],
+    year: i32,
+    include_ready: bool,
+    collect_validated: bool,
+) -> Result<Calculation, &'static str> {
     if !(1900..=2200).contains(&year)
         || profiles.is_empty()
         || profiles.len() > 500
@@ -555,54 +600,62 @@ pub fn calculate_results(
     {
         return Err("scope");
     }
-    let mut rooms: HashMap<i64, Vec<&Value>> = HashMap::new();
-    let mut seen = HashSet::new();
+    let mut rooms: HashMap<i64, Vec<DatedRow<'_>>> = HashMap::new();
+    let mut seen = HashSet::with_capacity(rows.len());
     for row in rows {
         let id = row["id"].as_str().ok_or("record_id")?;
         if !seen.insert(id) {
             return Err("duplicate_record");
         }
         if let Some(room) = row["room_id"].as_i64() {
-            rooms.entry(room).or_default().push(row);
+            let status = s(&row["status"]).to_lowercase();
+            if !matches!(status.as_str(), "ready" | "validated") {
+                continue;
+            }
+            if let Some((y, m, _)) = row_date(row)
+                && y == year
+            {
+                rooms.entry(room).or_default().push(DatedRow {
+                    value: row,
+                    month: m as usize - 1,
+                    validated: status == "validated",
+                });
+            }
         }
     }
     let mut ids = HashSet::new();
-    let mut out = Vec::new();
+    let mut out = Vec::with_capacity(profiles.len());
+    let mut validated_totals = Vec::new();
+    if collect_validated {
+        validated_totals.reserve(profiles.len());
+    }
     for p in profiles {
         let id = p["id"].as_str().ok_or("profile_id")?;
         if !ids.insert(id) || p["profile_year"].as_i64() != Some(year as i64) || visit_issue(p) {
             return Err("profile_contract");
         }
         let room = p["room_id"].as_i64().ok_or("profile_room")?;
-        let kind = if outpatient(p) {
-            "ratio"
-        } else {
-            indicator::measurement_kind(p)
-        };
-        let continuous = !categorical(p) && matches!(kind, "door" | "minutes" | "numeric");
+        let meta = ProfileMeta::new(p);
+        let kind = meta.kind;
+        let continuous = !meta.categorical && matches!(kind, "door" | "minutes" | "numeric");
         let mut buckets: [Bucket; 12] = std::array::from_fn(|_| Bucket::default());
+        let mut valid = [[0.0; 2]; 12];
         for row in rooms.get(&room).into_iter().flatten() {
-            let status = s(&row["status"]).to_lowercase();
-            if !matches!(status.as_str(), "ready" | "validated") {
-                continue;
-            }
-            let Some((y, m, _)) = row_date(row) else {
+            let Some(o) = observation(p, row.value, meta) else {
                 continue;
             };
-            if y != year {
-                continue;
-            }
-            let Some(o) = observation(p, row) else {
-                continue;
-            };
-            let b = &mut buckets[m as usize - 1];
+            let b = &mut buckets[row.month];
             b.observations += 1;
-            if status == "validated" {
+            if row.validated {
                 b.validated += 1;
+                if collect_validated {
+                    valid[row.month][0] += o.num;
+                    valid[row.month][1] += o.den;
+                }
             } else {
                 b.ready += 1;
             }
-            if status == "validated" || include_ready {
+            if row.validated || include_ready {
                 b.num += o.num;
                 b.den += o.den;
                 if let Some(v) = o.val {
@@ -614,6 +667,9 @@ pub fn calculate_results(
                     b.met += u64::from(met);
                 }
             }
+        }
+        if collect_validated {
+            validated_totals.push(valid);
         }
         let monthly=buckets.iter().enumerate().map(|(i,b)|{
             let attainment=percent(b.met as f64,b.assessed as f64);
@@ -642,7 +698,10 @@ pub fn calculate_results(
             "targetMet":indicator::compare_target(p,target,if matches!(kind,"door"|"minutes"){"<="}else{"="}),
             "observations":buckets.iter().map(|b|b.observations).sum::<u64>(),"readyRecords":buckets.iter().map(|b|b.ready).sum::<u64>(),"validatedRecords":buckets.iter().map(|b|b.validated).sum::<u64>()}));
     }
-    Ok(out)
+    Ok(Calculation {
+        results: out,
+        validated_totals,
+    })
 }
 /// Restore only response-level review metadata, with pending/unknown review
 /// taking precedence over an approved duplicate. No fabricated answers.
@@ -654,6 +713,18 @@ pub fn hydrate(
     if rows.len() > 100000 || reviews.len() > 2_000_000 {
         return Err("source_cap");
     }
+    hydrate_owned(profiles, rows.to_vec(), reviews)
+}
+
+/// Consume owned rows, avoiding a second full copy of every JSON record.
+pub fn hydrate_owned(
+    profiles: &[Value],
+    mut result: Vec<Value>,
+    reviews: &[Value],
+) -> Result<Vec<Value>, &'static str> {
+    if result.len() > 100000 || reviews.len() > 2_000_000 {
+        return Err("source_cap");
+    }
     let pmap: HashMap<&str, &Value> = profiles
         .iter()
         .map(|p| Ok((p["id"].as_str().ok_or("profile")?, p)))
@@ -661,8 +732,7 @@ pub fn hydrate(
     if pmap.len() != profiles.len() {
         return Err("duplicate_profile");
     }
-    let mut result = rows.to_vec();
-    let mut indices = HashMap::new();
+    let mut indices = HashMap::with_capacity(result.len());
     for (i, r) in result.iter().enumerate() {
         let id = r["id"].as_str().ok_or("row")?.to_owned();
         if indices.insert(id, i).is_some() {
@@ -670,7 +740,7 @@ pub fn hydrate(
         }
     }
     let approved = |s: &str| matches!(s, "classified" | "not_required");
-    let mut decisions: HashMap<(String, String), (&Value, String)> = HashMap::new();
+    let mut decisions: HashMap<(&str, &str), (&Value, String)> = HashMap::new();
     for r in reviews {
         let id = r["record_id"].as_str().ok_or("review_record")?;
         let pid = r["indicator_id"].as_str().ok_or("review_profile")?;
@@ -684,33 +754,33 @@ pub fn hydrate(
             status
         };
         let e = decisions
-            .entry((id.to_owned(), pid.to_owned()))
-            .or_insert((r, status.clone()));
+            .entry((id, pid))
+            .or_insert_with(|| (r, status.clone()));
         if !approved(&status) && approved(&e.1) {
             e.1 = status;
         }
     }
     for ((id, pid), (review, status)) in decisions {
-        let row = &mut result[indices[&id]];
-        let p = pmap[pid.as_str()];
+        let row = &mut result[indices[id]];
+        let p = pmap[pid];
         if row["room_id"] != p["room_id"] {
             return Err("foreign_room");
         }
         let code = p["code"].as_str().ok_or("code")?;
-        let mut core = row["core_data"].as_object().cloned().unwrap_or_default();
-        let mut vals = core
-            .get("indicator_values")
-            .and_then(Value::as_object)
-            .cloned()
-            .unwrap_or_default();
-        let key = if vals.contains_key(code) {
+        let vals = row["core_data"]["indicator_values"].as_object();
+        let key = if vals.is_some_and(|v| v.contains_key(code)) {
             code
-        } else if vals.contains_key(&pid) {
-            &pid
+        } else if vals.is_some_and(|v| v.contains_key(pid)) {
+            pid
         } else {
             code
         };
-        if let Some(v) = vals.get_mut(key).filter(|v| v.is_object()) {
+        if let Some(v) = row
+            .get_mut("core_data")
+            .and_then(|core| core.get_mut("indicator_values"))
+            .and_then(|vals| vals.get_mut(key))
+            .filter(|v| v.is_object())
+        {
             v["review_status"] = json!(status);
         } else {
             let mut raw = review["raw_value"].as_object().cloned().unwrap_or_default();
@@ -734,10 +804,16 @@ pub fn hydrate(
                 raw.insert("code".into(), review["response_code"].clone());
             }
             raw.insert("review_status".into(), json!(status));
-            vals.insert(code.to_owned(), Value::Object(raw));
+            let mut core = row["core_data"].take();
+            if !core.is_object() {
+                core = json!({});
+            }
+            if !core["indicator_values"].is_object() {
+                core["indicator_values"] = json!({});
+            }
+            core["indicator_values"][code] = Value::Object(raw);
+            row["core_data"] = core;
         }
-        core.insert("indicator_values".into(), Value::Object(vals));
-        row["core_data"] = Value::Object(core);
     }
     Ok(result)
 }
@@ -752,7 +828,7 @@ pub fn hydrate_inm(profiles: &[Value], flat: &[Value]) -> Result<Vec<Value>, &'s
         rows.push(json!({"id":r["id"],"room_id":r["room_id"],"record_date":r["record_date"],"status":r["status"],"created_at":r["created_at"],"updated_at":r["updated_at"],
             "core_data":{"indicator_values":r["indicator_values"],"source_import":r["source_import"],"record_date":r["core_record_date"],"admission_at":r["admission_at"],"form_fields":r["form_fields"],"form_data":r["form_data"]}}));
     }
-    hydrate(profiles, &rows, &reviews)
+    hydrate_owned(profiles, rows, &reviews)
 }
 /// SPM visitation uses the same result engine for provisional and validated
 /// sets. Count denominator episodes separately in the authorized manifest.
@@ -774,14 +850,18 @@ pub fn spm_visite(profiles: &[Value], rows: &[Value], year: i32) -> Result<Value
     {
         return Err("spm_profile_scope");
     }
-    let draft = calculate_results(profiles, rows, year, true)?;
-    let valid = calculate_results(profiles, rows, year, false)?;
-    if draft.iter().chain(&valid).any(|r| r["continuous"] == true) {
+    // Both result sets share eligibility, date and response classification.
+    // Preserve per-profile accumulation order for IEEE-754 parity.
+    let calculated = calculate_with_validated(profiles, rows, year, true, true)?;
+    let draft = calculated.results;
+    let valid = calculated.validated_totals;
+    if draft.iter().any(|r| r["continuous"] == true) {
         return Err("spm_continuous");
     }
     let output=(0..12).map(|i|{
         let sum=|r:&[Value],key:&str|r.iter().map(|r|r["monthly"][i][key].as_f64().unwrap_or(0.0)).sum::<f64>();
-        json!({"month":i+1,"numerator":sum(&draft,"numerator"),"denominator":sum(&draft,"denominator"),"validated_numerator":sum(&valid,"numerator"),"validated_denominator":sum(&valid,"denominator"),"ready_records":sum(&draft,"readyRecords"),"validated_records":sum(&draft,"validatedRecords")})
+        let validated_sum = |index: usize| valid.iter().map(|p| { let value=p[i][index]; if value.is_finite() {value} else {0.0} }).sum::<f64>();
+        json!({"month":i+1,"numerator":sum(&draft,"numerator"),"denominator":sum(&draft,"denominator"),"validated_numerator":validated_sum(0),"validated_denominator":validated_sum(1),"ready_records":sum(&draft,"readyRecords"),"validated_records":sum(&draft,"validatedRecords")})
     }).collect::<Vec<_>>();
     Ok(json!(output))
 }
