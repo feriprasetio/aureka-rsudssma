@@ -275,12 +275,13 @@ async fn run() -> Result<()> {
     )
     .await?;
     exec(&mut source, "SET LOCAL TIME ZONE 'UTC'", "source timezone").await?;
-    exec(
-        &mut target,
-        "BEGIN ISOLATION LEVEL SERIALIZABLE",
-        "target transaction",
-    )
-    .await?;
+    // Verification must be protected from writes by PostgreSQL, not only by control flow.
+    let target_tx = if apply {
+        "BEGIN ISOLATION LEVEL SERIALIZABLE"
+    } else {
+        "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY"
+    };
+    exec(&mut target, target_tx, "target transaction").await?;
     exec(&mut target, "SET LOCAL TIME ZONE 'UTC'", "target timezone").await?;
     exec(
         &mut target,
@@ -294,7 +295,12 @@ async fn run() -> Result<()> {
         "target statement timeout",
     )
     .await?;
-    let safe:bool=sqlx::query_scalar("SELECT current_database()='neondb' AND current_user='neondb_owner' AND NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname IN ('aureka_native_auth_runtime','aureka_native_quality_runtime','aureka_nara_runtime','aureka_calculator_runtime','aureka_public_feed_runtime','aureka_document_ingest_runtime') AND rolcanlogin)").fetch_one(&mut target).await.map_err(|_|error("target identity"))?;
+    let safe: bool = sqlx::query_scalar(include_str!(
+        "../../../../db/verification/offline_transfer_target_guard.sql"
+    ))
+    .fetch_one(&mut target)
+    .await
+    .map_err(|_| error("target identity and disabled service roles"))?;
     if !safe {
         return Err("target not in approved closed maintenance state".into());
     }
