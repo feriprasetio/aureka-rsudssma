@@ -22,6 +22,7 @@ pub mod patient_analytics;
 pub mod preview;
 pub mod profile_versions;
 pub mod public_feed;
+pub mod quality_results;
 pub mod publication;
 pub mod realcost;
 pub mod risk_workflow;
