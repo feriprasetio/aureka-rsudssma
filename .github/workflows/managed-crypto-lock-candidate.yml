@@ -1,0 +1,41 @@
+name: Resolve reviewed crypto upgrade lock (candidate only)
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'crates/aureka-worker/Cargo.toml'
+      - '.github/workflows/managed-crypto-lock-candidate.yml'
+permissions:
+  contents: read
+jobs:
+  lock:
+    if: github.head_ref == 'neon-managed-auth-candidate'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: crates/aureka-worker
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Resolve patched dependency without altering other checked-in files
+        run: |
+          set -euo pipefail
+          cargo update -p ed25519-dalek --precise 3.0.0
+          cargo tree --locked -i curve25519-dalek
+          test "$(grep -A1 '^name = "curve25519-dalek"$' Cargo.lock | tail -1)" = 'version = "5.1.0"'
+          sha256sum Cargo.lock
+          git diff --stat -- Cargo.lock
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: managed-crypto-reviewed-lock
+          path: crates/aureka-worker/Cargo.lock
+          if-no-files-found: error
+          retention-days: 7
+      - name: Compile and test candidate with resolved lock
+        run: |
+          cargo test --locked
+          rustup target add wasm32-unknown-unknown
+          cargo check --locked --target wasm32-unknown-unknown
