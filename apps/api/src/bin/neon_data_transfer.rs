@@ -68,7 +68,15 @@ async fn catalog(c: &mut PgConnection) -> Result<BTreeMap<Key, Vec<Column>>> {
         ident(&col.name)?;
         m.entry((schema, name)).or_default().push(col);
     }
+    // Transfer, JSON equality and generated/identity handling use explicit
+    // column names: physical heap order is intentionally not part of parity.
+    for columns in m.values_mut() {
+        canonicalize_columns(columns);
+    }
     Ok(m)
+}
+fn canonicalize_columns(columns: &mut [Column]) {
+    columns.sort_unstable_by(|a, b| a.name.cmp(&b.name));
 }
 fn config(var: &str, host_var: &str) -> Result<PgConnectOptions> {
     let value = env::var(var).map_err(|_| format!("missing {var}"))?;
@@ -396,5 +404,43 @@ async fn main() -> ExitCode {
             eprintln!("{e}");
             ExitCode::FAILURE
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn column(name: &str, ty: &str, generated: bool, identity: bool) -> Column {
+        Column {
+            name: name.into(),
+            ty_schema: "pg_catalog".into(),
+            ty: ty.into(),
+            generated,
+            identity,
+        }
+    }
+
+    #[test]
+    fn compare_named_columns_without_weakening_transfer_checks() {
+        let mut source = vec![
+            column("a_id", "int8", false, true),
+            column("z_derived", "text", true, false),
+        ];
+        let mut reordered = vec![source[1].clone(), source[0].clone()];
+        canonicalize_columns(&mut source);
+        canonicalize_columns(&mut reordered);
+        assert_eq!(source, reordered);
+
+        let mut changed = reordered.clone();
+        changed[0].identity = false;
+        assert_ne!(source, changed);
+        changed = reordered.clone();
+        changed[1].generated = false;
+        assert_ne!(source, changed);
+        changed[1] = column("z_derived", "varchar", true, false);
+        assert_ne!(source, changed);
+        reordered.pop();
+        assert_ne!(source, reordered);
     }
 }
