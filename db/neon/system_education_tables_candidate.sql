@@ -70,7 +70,7 @@ CREATE TABLE "aureka_system"."education_certificates" (
     "bucket_id" text DEFAULT 'aureka-exports'::text NOT NULL,
     "object_path" text,
     "file_sha256" text,
-    "verification_code" text DEFAULT ('CERT-'::text || upper(encode(gen_random_bytes(16), 'hex'::text))) NOT NULL,
+    "verification_code" text DEFAULT ('CERT-'::text || upper(encode(extensions.gen_random_bytes(16), 'hex'::text))) NOT NULL,
     "issued_by" uuid NOT NULL,
     "issued_at" timestamp with time zone DEFAULT now() NOT NULL,
     "revoked_at" timestamp with time zone,

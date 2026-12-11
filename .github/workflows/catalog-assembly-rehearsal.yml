@@ -1,0 +1,51 @@
+name: Full catalog structural rehearsal (no deploy)
+on:
+  pull_request:
+    branches: ['main']
+    paths:
+      - 'db/neon/**'
+      - 'db/migrations/**'
+      - 'db/verification/catalog_assembly*'
+      - '.github/workflows/catalog-assembly-rehearsal.yml'
+  push:
+    branches: ['main']
+    paths:
+      - 'db/neon/**'
+      - 'db/migrations/**'
+      - 'db/verification/catalog_assembly*'
+      - '.github/workflows/catalog-assembly-rehearsal.yml'
+permissions:
+  contents: read
+jobs:
+  catalog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: pgvector/pgvector:pg18
+        env:
+          POSTGRES_USER: aureka_ci
+          POSTGRES_PASSWORD: synthetic_only
+          POSTGRES_DB: aureka_catalog_ci
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U aureka_ci -d aureka_catalog_ci"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGPASSWORD: synthetic_only
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Apply ordered catalog candidates
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r path; do
+            [[ "$path" =~ ^db/(migrations|neon)/[a-zA-Z0-9_]+\.sql$ ]]
+            test -f "$path"
+            echo "::group::$path"
+            psql -X -h 127.0.0.1 -U aureka_ci -d aureka_catalog_ci -v ON_ERROR_STOP=1 -f "$path"
+            echo "::endgroup::"
+          done < db/verification/catalog_assembly_order.txt
+          psql -X -h 127.0.0.1 -U aureka_ci -d aureka_catalog_ci -v ON_ERROR_STOP=1 -f db/verification/catalog_assembly_ci.sql
