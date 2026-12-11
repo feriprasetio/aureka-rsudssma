@@ -101,7 +101,8 @@ mod preview {
     use crate::quality_aggregate::QualityAggregate;
     use crate::risk_workspace::RiskWorkspace;
     use crate::workspace_navigation::{
-        current_workspace, preview_sections, related_preview, workspace_href,
+        LEGACY_GROUPS, LEGACY_QUICK_LINKS, active_legacy_href, current_workspace, preview_sections,
+        related_preview,
     };
     use aureka_contracts::Module;
     use aureka_engine::preview::{CALCULATORS, Failure, evaluate_text, example};
@@ -221,7 +222,7 @@ mod preview {
         let error = RwSignal::new(false);
         let main_content = NodeRef::<leptos::html::Main>::new();
         view! {
-            <div class="shell" data-theme=move || theme.get() data-mode=move || mode.get()
+            <div class="shell legacy-arctic-shell" data-theme=move || theme.get() data-mode=move || mode.get()
                 data-aureka-text-size=move || crate::appearance_settings::selected(&appearance.get(), "textSize")
                 data-aureka-density=move || crate::appearance_settings::selected(&appearance.get(), "density")
                 data-aureka-table-density=move || crate::appearance_settings::selected(&appearance.get(), "tableDensity")
@@ -294,17 +295,36 @@ mod preview {
                             on:click=move |_| mobile_menu_open.update(|open| *open = !*open)>
                             {move || if mobile_menu_open.get() { "Tutup menu modul" } else { "Buka menu modul" }}
                         </button>
-                        <nav id="workspace-nav" aria-label="Daftar modul sumber"
+                        <nav id="workspace-nav" aria-label="Kategori utama AUREKA"
                             class:mobile-menu-open=move || mobile_menu_open.get()>
-                            <p class="eyebrow">"MODUL AUREKA"</p>
-                            {Module::ALL.into_iter().map(|module| view! {
-                                <a class="workspace-link" href=workspace_href(module) title=module.label() aria-label=module.label()
-                                    aria-current=move || (route().map(|value| value.module).unwrap_or(Module::Home) == module)
-                                        .then_some("page")>
-                                    <span class="module-symbol" aria-hidden="true">{crate::spatial_settings::symbol(module)}</span><span class="module-label">{module.label()}</span>
-                                </a>
+                            <p class="eyebrow">"NAVIGASI AUREKA"</p>
+                            {LEGACY_GROUPS.iter().map(|group| view! {
+                                <details class="legacy-category" data-arctic-category=group.id
+                                    open=move || route().is_some_and(|destination| group.items.iter().any(|item| item.href == active_legacy_href(&destination)))>
+                                    <summary title=group.label>
+                                        <span class="legacy-category-icon" aria-hidden="true">{group.icon}</span>
+                                        <span class="legacy-category-label">{group.label}</span>
+                                    </summary>
+                                    <div class="legacy-group-items">
+                                        {group.items.iter().map(|item| view! {
+                                            <a class="workspace-link" href=item.href title=item.label
+                                                aria-current=move || route().is_some_and(|destination| active_legacy_href(&destination) == item.href).then_some("page")>
+                                                {item.label}
+                                            </a>
+                                        }).collect_view()}
+                                    </div>
+                                </details>
                             }).collect_view()}
-                            <p class="eyebrow">"LABORATORIUM SINTETIS"</p>
+                            <div class="legacy-quick-links" aria-label="Akses cepat">
+                                <p class="eyebrow">"AKSES CEPAT"</p>
+                                {LEGACY_QUICK_LINKS.iter().map(|item| view! {
+                                    <a class="workspace-link" href=item.href title=item.label
+                                        aria-current=move || route().is_some_and(|destination| active_legacy_href(&destination) == item.href).then_some("page")>
+                                        {item.label}
+                                    </a>
+                                }).collect_view()}
+                            </div>
+                            <details class="legacy-lab"><summary>"Laboratorium sintetis"</summary>
                             <a class="active-link" href="#preview">"Laboratorium kalkulasi"</a>
                             <a class="active-link" href="#quality-preview">"Indikator mutu (simulasi)"</a>
                             <a class="active-link" href="#clinical-form">"Clinical Pathway (simulasi)"</a>
@@ -316,6 +336,7 @@ mod preview {
                             <a class="active-link" href="#oppe-preview">"OPPE (simulasi)"</a>
                             {crate::staging_session::local_origin().then(|| view! { <a class="active-link" href="#staging-session">"Sesi dan data uji lokal"</a> })}
                             <a class="active-link" href="#public-preview">"Portal publik (simulasi)"</a>
+                            </details>
                         </nav>
                     </aside>
                     <main id="main-content" class="main" tabindex="-1" node_ref=main_content>
@@ -351,7 +372,7 @@ mod preview {
                                     <p class="eyebrow">"RUANG KERJA AUREKA / MIGRASI"</p>
                                     <h1>{destination.module.label()}</h1>
                                     {(!sections.is_empty()).then(|| view! {
-                                        <nav class="portal-tabs" aria-label="Bagian modul (simulasi)">
+                                        <nav class="portal-tabs legacy-workspace-tabs" aria-label="Bagian modul (simulasi)">
                                             {sections.iter().map(|link| {
                                                 let active = link.section == active_section;
                                                 view! {

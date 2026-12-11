@@ -2,7 +2,28 @@ use aureka_contracts::Module;
 use aureka_contracts::navigation::{Destination, resolve_workspace_hash};
 
 pub fn current_workspace(hash: &str) -> Option<Destination> {
-    hash.starts_with("#/").then(|| resolve_workspace_hash(hash))
+    // Old AUREKA bookmarks also use #root without a slash. Keep local
+    // calculator anchors independent from legacy workspace routes.
+    let root = hash
+        .strip_prefix('#')
+        .unwrap_or_default()
+        .trim_start_matches('/')
+        .split('/')
+        .next()
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    (hash.starts_with("#/")
+        || (hash.starts_with('#')
+            && matches!(
+                root.as_str(),
+                "beranda" | "dashboard" | "pasien" | "register-pasien" | "metadata"
+                    | "indikator-mutu" | "mutu-klinis" | "peningkatan-kinerja-klinis"
+                    | "keselamatan-pasien" | "manajemen-risiko" | "analitik-rumah-sakit"
+                    | "program" | "program-indikator" | "sekretariat" | "secretariat"
+                    | "sumber-daya-manusia" | "tenaga-klinis" | "pendidikan-dan-pelatihan"
+                    | "pengaturan" | "administrasi" | "nara" | "nara-ai"
+            )))
+    .then(|| resolve_workspace_hash(hash))
 }
 
 pub const fn workspace_href(module: Module) -> &'static str {
@@ -274,9 +295,211 @@ pub fn preview_sections(module: Module) -> &'static [SectionLink] {
     }
 }
 
+
+// Presentation parity with the eight-category legacy registry at
+// d25b6a335add22456e0f4bfc931d59f083d61952.
+// These are navigation destinations, not authorization or production readiness.
+#[derive(Clone, Copy)]
+pub struct LegacyLink {
+    pub label: &'static str,
+    pub href: &'static str,
+}
+
+pub struct LegacyGroup {
+    pub id: &'static str,
+    pub label: &'static str,
+    pub icon: &'static str,
+    pub items: &'static [LegacyLink],
+}
+
+pub const LEGACY_GROUPS: &[LegacyGroup] = &[
+    LegacyGroup {
+        id: "command_center",
+        label: "Dashboard",
+        icon: "⌂",
+        items: &[
+            LegacyLink {
+                label: "Dashboard",
+                href: "#/dashboard",
+            },
+        ],
+    },
+    LegacyGroup {
+        id: "patient_registry",
+        label: "Register Pasien",
+        icon: "▤",
+        items: &[
+            LegacyLink {
+                label: "Direktori Pasien",
+                href: "#/register-pasien",
+            },
+            LegacyLink {
+                label: "Pola Perawatan",
+                href: "#/pasien/statistik/ringkasan",
+            },
+        ],
+    },
+    LegacyGroup {
+        id: "clinical_performance",
+        label: "Peningkatan Kinerja Klinis",
+        icon: "✚",
+        items: &[
+            LegacyLink {
+                label: "Audit Realcost",
+                href: "#/peningkatan-kinerja-klinis/realcost",
+            },
+            LegacyLink {
+                label: "Audit Clinical Pathway",
+                href: "#/peningkatan-kinerja-klinis",
+            },
+            LegacyLink {
+                label: "Audit Klinis dan Kematian",
+                href: "#/peningkatan-kinerja-klinis/audit-klinis",
+            },
+        ],
+    },
+    LegacyGroup {
+        id: "quality_patient_safety",
+        label: "Peningkatan Mutu dan Keselamatan Pasien",
+        icon: "◎",
+        items: &[
+            LegacyLink {
+                label: "Sekretariat",
+                href: "#/sekretariat",
+            },
+            LegacyLink {
+                label: "Indikator Mutu",
+                href: "#/indikator-mutu",
+            },
+            LegacyLink {
+                label: "Keselamatan Pasien",
+                href: "#/keselamatan-pasien",
+            },
+            LegacyLink {
+                label: "Manajemen Risiko",
+                href: "#/manajemen-risiko",
+            },
+        ],
+    },
+    LegacyGroup {
+        id: "hospital_management",
+        label: "Manajemen Rumah Sakit",
+        icon: "♙",
+        items: &[
+            LegacyLink {
+                label: "Pengembangan dan Pengendalian Mutu",
+                href: "#/indikator-mutu/spm",
+            },
+            LegacyLink {
+                label: "Sumber Daya Manusia",
+                href: "#/sumber-daya-manusia",
+            },
+        ],
+    },
+    LegacyGroup {
+        id: "education_training",
+        label: "Pendidikan dan Pelatihan",
+        icon: "▣",
+        items: &[
+            LegacyLink {
+                label: "In House Training",
+                href: "#/sumber-daya-manusia/training",
+            },
+            LegacyLink {
+                label: "Orientasi Mahasiswa",
+                href: "#/sumber-daya-manusia/student-orientation",
+            },
+        ],
+    },
+    LegacyGroup {
+        id: "director_supervisory_board",
+        label: "Direktur dan Dewan Pengawas",
+        icon: "▥",
+        items: &[
+            LegacyLink {
+                label: "Rekomendasi dan Rencana Tindak Lanjut",
+                href: "#/program/recommendations",
+            },
+        ],
+    },
+    LegacyGroup {
+        id: "settings",
+        label: "Pengaturan",
+        icon: "⚙",
+        items: &[
+            LegacyLink {
+                label: "Preferensi Akun",
+                href: "#/pengaturan/profile",
+            },
+            LegacyLink {
+                label: "Preferensi Sistem",
+                href: "#/pengaturan/appearance",
+            },
+        ],
+    },
+];
+
+pub const LEGACY_QUICK_LINKS: &[LegacyLink] = &[
+    LegacyLink {
+        label: "NARA AI",
+        href: "#/nara-ai",
+    },
+    LegacyLink {
+        label: "Analitik Rumah Sakit",
+        href: "#/analitik-rumah-sakit",
+    },
+    LegacyLink {
+        label: "Program & RTL",
+        href: "#/program",
+    },
+];
+
+pub fn active_legacy_href(destination: &Destination) -> &'static str {
+    use Module::*;
+    match (destination.module, destination.section.as_str()) {
+        (Patients, "directory") => "#/register-pasien",
+        (Patients, _) => "#/pasien/statistik/ringkasan",
+        (Clinical, "realcost") => "#/peningkatan-kinerja-klinis/realcost",
+        (Clinical, "audit-clinical" | "audit-death" | "result-clinical-death") => {
+            "#/peningkatan-kinerja-klinis/audit-klinis"
+        }
+        (Clinical, _) => "#/peningkatan-kinerja-klinis",
+        (Quality, "spm") => "#/indikator-mutu/spm",
+        (Staff, "training") => "#/sumber-daya-manusia/training",
+        (Staff, "student-orientation") => "#/sumber-daya-manusia/student-orientation",
+        (Analytics, "recommendations") => "#/program/recommendations",
+        (Settings, "appearance" | "system" | "units" | "users" | "permissions" | "audit" | "legal") => {
+            "#/pengaturan/appearance"
+        }
+        (Settings, _) => "#/pengaturan/profile",
+        (module, _) => workspace_href(module),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn legacy_category_destinations_are_unique_and_reachable() {
+        assert_eq!(LEGACY_GROUPS.len(), 8);
+        let links = LEGACY_GROUPS
+            .iter()
+            .flat_map(|group| group.items.iter())
+            .chain(LEGACY_QUICK_LINKS.iter());
+        let mut seen = std::collections::BTreeSet::new();
+        for link in links {
+            assert!(seen.insert(link.href));
+            let destination = current_workspace(link.href).unwrap();
+            assert_eq!(active_legacy_href(&destination), link.href);
+        }
+        assert_eq!(seen.len(), 20);
+        assert!(current_workspace("#preview").is_none());
+        assert_eq!(
+            current_workspace("#pasien/statistik/los").unwrap().section,
+            "los"
+        );
+    }
 
     #[test]
     fn section_links_match_source_routes() {

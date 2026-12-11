@@ -1,6 +1,6 @@
 //! Local navigation search and non-sensitive route sharing.
 //! Uses implemented navigation entries, never indexes records or grants permission.
-use crate::workspace_navigation::{preview_sections, workspace_href};
+use crate::workspace_navigation::{LEGACY_GROUPS, LEGACY_QUICK_LINKS, preview_sections, workspace_href};
 use aureka_contracts::Module;
 use leptos::prelude::*;
 #[derive(Clone, Copy)]
@@ -11,14 +11,32 @@ struct Entry {
 }
 fn entries() -> Vec<Entry> {
     let mut list = Vec::new();
+    for group in LEGACY_GROUPS {
+        for item in group.items {
+            list.push(Entry {
+                module: group.label,
+                label: item.label,
+                href: item.href,
+            });
+        }
+    }
+    for item in LEGACY_QUICK_LINKS {
+        list.push(Entry {
+            module: "Akses cepat",
+            label: item.label,
+            href: item.href,
+        });
+    }
     for module in Module::ALL {
         let label = module.label();
         let href = workspace_href(module);
-        list.push(Entry {
-            module: label,
-            label,
-            href,
-        });
+        if !list.iter().any(|e| e.href == href) {
+            list.push(Entry {
+                module: label,
+                label,
+                href,
+            });
+        }
         for section in preview_sections(module) {
             if !list.iter().any(|e| e.href == section.href) {
                 list.push(Entry {
