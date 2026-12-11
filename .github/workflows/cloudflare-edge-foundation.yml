@@ -53,6 +53,25 @@ jobs:
           PY
       - name: Reject build-time lock mutation
         run: git diff --exit-code -- Cargo.lock
+      - name: Inventory verified Worker bundle
+        run: |
+          set -euo pipefail
+          test -s build/worker/shim.mjs
+          test -n "$(find build/worker -type f -name '*.wasm' -print -quit)"
+          (
+            cd build/worker
+            find . -type f -print0 | sort -z | xargs -0 sha256sum
+          ) > "$RUNNER_TEMP/aureka-edge-bundle.sha256"
+          printf '%s\n' "$GITHUB_SHA" > "$RUNNER_TEMP/aureka-edge-source-commit.txt"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: edge-worker-verified-bundle
+          path: |
+            crates/aureka-worker/build/worker/
+            ${{ runner.temp }}/aureka-edge-bundle.sha256
+            ${{ runner.temp }}/aureka-edge-source-commit.txt
+          if-no-files-found: error
+          retention-days: 7
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: edge-verified-lock
