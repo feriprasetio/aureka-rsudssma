@@ -5,6 +5,7 @@ on:
     paths:
       - 'db/migrations/**'
       - 'db/neon/native_auth_sessions_candidate.sql'
+      - 'db/neon/managed_auth_identity_links_candidate.sql'
       - 'db/neon/native_security_events_candidate.sql'
       - 'db/verification/native_auth_*'
       - '.github/workflows/native-auth-schema-rehearsal.yml'
@@ -13,6 +14,7 @@ on:
     paths:
       - 'db/migrations/**'
       - 'db/neon/native_auth_sessions_candidate.sql'
+      - 'db/neon/managed_auth_identity_links_candidate.sql'
       - 'db/neon/native_security_events_candidate.sql'
       - 'db/verification/native_auth_*'
       - '.github/workflows/native-auth-schema-rehearsal.yml'
@@ -42,6 +44,6 @@ jobs:
       - name: Apply native identity candidates in disposable database
         run: |
           set -euo pipefail
-          for file in db/migrations/0001_identity_foundation.sql db/migrations/0002_password_rotation_metadata.sql db/neon/native_auth_sessions_candidate.sql db/neon/native_security_events_candidate.sql db/verification/native_auth_schema_ci.sql db/verification/native_auth_catalog_preflight.sql; do
+          for file in db/migrations/0001_identity_foundation.sql db/migrations/0002_password_rotation_metadata.sql db/neon/native_auth_sessions_candidate.sql db/neon/native_security_events_candidate.sql db/verification/native_auth_schema_ci.sql db/verification/native_auth_catalog_preflight.sql db/neon/managed_auth_identity_links_candidate.sql db/verification/native_auth_managed_links_ci.sql; do
             psql -X -h 127.0.0.1 -U aureka_ci -d aureka_synthetic -v ON_ERROR_STOP=1 -f "$file"
           done
