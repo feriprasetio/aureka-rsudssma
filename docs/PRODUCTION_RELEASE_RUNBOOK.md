@@ -31,6 +31,14 @@ Keep production blocked if any gate is missing, inconclusive or applies to an ol
 
 Current test boundary: [Chromium through real local Workerd to disposable PostgreSQL](https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48598862991) rendered all three scoped Mutu projections in one uninterrupted test. [Independent Worker checks](https://github.com/feriprasetio/aureka-rsudssma/actions/runs/48598861311) verified fixture enrollment, denied cross-unit access and revoked sessions, plus absence of the test route in the default Worker artifact. The local database override bypasses Cloudflare's provider Hyperdrive pooling and does not prove production TLS, institutional login or migration of actual records.
 
+### Owner step: NARA provider secret
+
+This applies only to a release that has the reviewed NARA provider implementation. The current reviewed candidate keeps NARA and external AI disabled by default. Do not add a live key as a test or as a prerequisite for checking the rest of AUREKA.
+
+1. Before the release window, record the RS-approved provider, model and permitted data classes. Verify the provider's secret name on the exact release commit. Current candidate names include `GROQ_API_KEY`, `NVIDIA_API_KEY`, `GEMINI_API_KEY`, `DEEPSEEK_API_KEY` and `LLM7_API_KEY`. Configure only approved providers. The order setting is not an allowlist; the candidate appends remaining supported providers as fallbacks.
+2. The credential owner enters the value using **Cloudflare Workers & Pages → the production Worker → Settings → Variables and Secrets → Secret** as part of the planned release. Do not place a value in ChatGPT, GitHub, Pages, regular plaintext variables, or build logs. A normal `wrangler secret put` immediately deploys a new Worker version, so do not use it as a preflight command. [Cloudflare Workers secrets](https://developers.cloudflare.com/workers/configuration/secrets/).
+3. Check the approved limited NARA database role and binding separately. After approval, exercise only an approved, non-sensitive prompt and confirm expected denial of unauthorized input. Do not turn on approved-aggregate transmission until the hospital has explicitly accepted data handling and the permitted scope is tested. If a requirement is unmet, leave external AI disabled and record it as an open release gate.
+
 ## 3. Release, observe and recover
 
 1. Record the currently serving release and available recovery targets. Verify the legacy fallback without changing its code or routing. Confirm the actual Neon restore window and approved recovery point; confirm who can restore and who can inspect the result.
