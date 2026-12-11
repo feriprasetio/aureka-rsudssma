@@ -78,9 +78,10 @@ if os.environ["TRUNK_PROFILE"] == "release":
         file.write(f"  Content-Security-Policy: {policy}\n")
 
         # Only exact, content-fingerprinted public build assets are immutable.
-        # Derive from the same HTML during header verification; never cache APIs.
+        # Trunk 0.22.1 formats its u64 SeaHasher with {hash:x} (no zero padding).
+        # Derive exact paths from the same HTML during header verification; never cache APIs.
         fingerprints = sorted(set(re.findall(
-            r"""["'](?:/aureka-rsudssma)?/((?:aureka-web|style|palette)-[0-9a-f]{16}(?:_bg)?\.(?:wasm|js|css))["']""",
+            r"""["'](?:/aureka-rsudssma)?/((?:aureka-web-[0-9a-f]{1,16}(?:_bg\.wasm|\.js)|(?:style|palette)-[0-9a-f]{1,16}\.css))["']""",
             html_source,
         )))
         if not any(name.endswith(".wasm") for name in fingerprints):
