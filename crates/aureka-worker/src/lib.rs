@@ -9,6 +9,10 @@ mod native_auth_routes;
 mod nara_provider;
 #[cfg(target_arch = "wasm32")]
 mod nara_routes;
+#[cfg(target_arch = "wasm32")]
+mod quality_source_queries;
+#[cfg(target_arch = "wasm32")]
+mod quality_calculator_routes;
 
 #[cfg(any(target_arch = "wasm32", test))]
 pub mod identity;
@@ -77,6 +81,9 @@ mod edge {
 
     #[event(fetch)]
     async fn main(req: Request, env: Env, _ctx: Context) -> Result<Response> {
+        if crate::quality_calculator_routes::handles(&req.path()) {
+            return crate::quality_calculator_routes::dispatch(req,&env).await;
+        }
         if crate::nara_routes::handles(&req.path()) {
             return crate::nara_routes::dispatch(req,&env).await;
         }
