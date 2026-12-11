@@ -5,10 +5,19 @@ use crate::{
     native_auth::AuthError,
     native_auth_routes::{bounded_body, connect_binding, fail, respond, token},
 };
+use futures_util::{
+    StreamExt,
+    future::{Either, select},
+    pin_mut,
+};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio_postgres::{Client, Transaction};
-use worker::{Env, Method, Request, Response};
+use std::time::Duration;
+use worker::{
+    AbortController, Delay, Env, Fetch, Headers, Method, Request, RequestInit, RequestRedirect,
+    Response,
+};
 #[derive(Deserialize)]
 struct Input {
     question: Option<String>,
@@ -34,10 +43,11 @@ struct Input {
 }
 type R<T> = std::result::Result<T, AuthError>;
 pub fn handles(p: &str) -> bool {
-    matches!(
-        p,
-        "/functions/v1/nara-ai" | "/functions/v1/aureka-tanya" | "/api/v1/nara/chat"
-    )
+    p == aureka_engine::nara_summary::PATH
+        || matches!(
+            p,
+            "/functions/v1/nara-ai" | "/functions/v1/aureka-tanya" | "/api/v1/nara/chat"
+        )
 }
 fn uuid_ok(s: &str) -> bool {
     s.len() == 36
@@ -475,6 +485,109 @@ async fn run(client: &mut Client, env: &Env, token: &str, input: Input) -> R<Val
         json!({"answer":answer.text,"model":answer.model,"intelligence":{"snapshot_status":if operational.is_some(){"available"}else if input.use_operational_context==Some(true){"unavailable"}else{"not_required"},"source":if operational.is_some(){"Agregat logbook tervalidasi"}else{"Pengetahuan umum; tidak ada snapshot operasional"},"route":"native-neon","skills":[],"domains":if operational.is_some(){vec!["quality"]}else{vec![]}}}),
     )
 }
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SummaryInput {
+    topic: String,
+}
+
+async fn fetch_summary(env: &Env, topic: &str) -> R<Value> {
+    const ENDPOINT: &str =
+        "https://br-autumn-sunset-biqs81el-naraagent.compute.c-5.ap-southeast-1.aws.neon.tech/analysis";
+    let secret = env
+        .secret("NARA_ORIGIN_SECRET")
+        .map_err(|_| AuthError::Unavailable)?
+        .to_string();
+    if !(32..=256).contains(&secret.len()) {
+        return Err(AuthError::Unavailable);
+    }
+    let headers = Headers::new();
+    headers
+        .set("Content-Type", "application/json")
+        .map_err(|_| AuthError::Unavailable)?;
+    headers
+        .set("Accept", "application/json")
+        .map_err(|_| AuthError::Unavailable)?;
+    headers
+        .set("x-secret", &secret)
+        .map_err(|_| AuthError::Unavailable)?;
+    let mut init = RequestInit::new();
+    init.with_method(Method::Post)
+        .with_headers(headers)
+        .with_redirect(RequestRedirect::Error)
+        .with_body(Some(json!({"topic":topic}).to_string().into()));
+    let request = Request::new_with_init(ENDPOINT, &init).map_err(|_| AuthError::Unavailable)?;
+    let abort = AbortController::default();
+    let signal = abort.signal();
+    let fetch = async {
+        let mut response = Fetch::Request(request)
+            .send_with_signal(&signal)
+            .await
+            .map_err(|_| AuthError::Unavailable)?;
+        if response.status_code() != 200 {
+            return Err(AuthError::Unavailable);
+        }
+        let stream = response.stream().map_err(|_| AuthError::Unavailable)?;
+        pin_mut!(stream);
+        let mut bytes = Vec::new();
+        while let Some(chunk) = stream.next().await {
+            let chunk = chunk.map_err(|_| AuthError::Unavailable)?;
+            if bytes.len().saturating_add(chunk.len()) > 8192 {
+                return Err(AuthError::Unavailable);
+            }
+            bytes.extend_from_slice(&chunk);
+        }
+        let value: Value = serde_json::from_slice(&bytes).map_err(|_| AuthError::Unavailable)?;
+        aureka_engine::nara_summary::validate(topic, &value).ok_or(AuthError::Unavailable)
+    };
+    let timer = Delay::from(Duration::from_secs(12));
+    pin_mut!(fetch, timer);
+    match select(fetch, timer).await {
+        Either::Left((value, _)) => value,
+        Either::Right((_, _)) => {
+            abort.abort();
+            Err(AuthError::Unavailable)
+        }
+    }
+}
+
+async fn run_summary(client: &mut Client, env: &Env, token: &str, input: SummaryInput) -> R<Value> {
+    if !nara_provider::flag(env, "NARA_SUMMARY_ENABLED") {
+        return Err(AuthError::Unavailable);
+    }
+    if aureka_engine::nara_summary::fields(&input.topic).is_none() {
+        return Err(AuthError::Invalid);
+    }
+    let tx = client
+        .transaction()
+        .await
+        .map_err(|_| AuthError::Unavailable)?;
+    let principal = authorize(&tx, token).await?;
+    if !matches!(principal.role.as_str(), "ADMIN" | "PMKP") {
+        return Err(AuthError::Denied);
+    }
+    let permitted = quota(&tx, &principal).await?;
+    tx.commit().await.map_err(|_| AuthError::Unavailable)?;
+    if !permitted {
+        return Err(AuthError::Limited);
+    }
+    let summary = fetch_summary(env, &input.topic).await?;
+    // Re-check session and role after the remote request; no stale authorization.
+    let tx = client
+        .transaction()
+        .await
+        .map_err(|_| AuthError::Unavailable)?;
+    let current = authorize(&tx, token).await?;
+    if current.user != principal.user
+        || current.session != principal.session
+        || current.role != principal.role
+    {
+        return Err(AuthError::Denied);
+    }
+    tx.commit().await.map_err(|_| AuthError::Unavailable)?;
+    Ok(summary)
+}
+
 pub async fn dispatch(mut req: Request, env: &Env) -> worker::Result<Response> {
     let origin = req.headers().get("Origin")?;
     let cors = origin.as_deref() == Some("https://aureka-rsudssma.pages.dev");
@@ -498,6 +611,14 @@ pub async fn dispatch(mut req: Request, env: &Env) -> worker::Result<Response> {
     }
     let result: R<Value> = async {
         let token = token(&req)?;
+        if req.path() == aureka_engine::nara_summary::PATH {
+            if !nara_provider::flag(env, "NARA_SUMMARY_ENABLED") {
+                return Err(AuthError::Unavailable);
+            }
+            let input: SummaryInput = bounded_body(&mut req, 512).await?;
+            let mut client = connect_binding(env, "NARA_HYPERDRIVE").await?;
+            return run_summary(&mut client, env, &token, input).await;
+        }
         let input: Input = bounded_body(&mut req, 32768).await?;
         let mut client = connect_binding(env, "NARA_HYPERDRIVE").await?;
         run(&mut client, env, &token, input).await
