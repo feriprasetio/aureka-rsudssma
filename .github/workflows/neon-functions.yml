@@ -61,3 +61,16 @@ jobs:
           code=$(curl -sS --max-time 30 -o "$RUNNER_TEMP/nara-denied.json" -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{"topic":"overview"}' "$nara")
           test "$code" = 401
           echo 'Live production smoke: all three unauthorized requests rejected.'
+      - name: Export tested PMKP public bundle for Neon API handoff
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, base64, hashlib
+          # Only the compiled public-source ZIP is exported; no environment files or credentials.
+          data = pathlib.Path(os.environ['RUNNER_TEMP'], 'neon-functions', 'pmkpreport.zip').read_bytes()
+          encoded = base64.b64encode(data).decode('ascii')
+          print('NEON_RELEASE_SHA256:' + hashlib.sha256(data).hexdigest())
+          for i in range(0, len(encoded), 2000):
+              print(f'NEON_RELEASE_BUNDLE:{i//2000:04d}:{encoded[i:i+2000]}')
+          print(f'NEON_RELEASE_END:{len(encoded)}')
+          PY
