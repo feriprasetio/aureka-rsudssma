@@ -313,29 +313,66 @@ impl QualityRepository {
     /// Internal administrator provisioning: create an inactive, passwordless
     /// account and profile together. Activation and password enrollment require
     /// a separate verified workflow. Never trust signup role or room metadata.
-    pub async fn create_inactive_account(&self,actor:Uuid,email:&str,username:&str,name:&str)->Result<Uuid>{
-        let username=normalize_username(username)?;let email=email.trim().to_ascii_lowercase();let name=name.trim();
-        if email.len()>254||email.split('@').count()!=2||email.split('@').any(str::is_empty)
-            ||email.chars().any(|c|c.is_control()||c.is_whitespace())||!(1..=200).contains(&name.chars().count()){
+    pub async fn create_inactive_account(
+        &self,
+        actor: Uuid,
+        email: &str,
+        username: &str,
+        name: &str,
+    ) -> Result<Uuid> {
+        let username = normalize_username(username)?;
+        let email = email.trim().to_ascii_lowercase();
+        let name = name.trim();
+        if email.len() > 254
+            || email.split('@').count() != 2
+            || email.split('@').any(str::is_empty)
+            || email.chars().any(|c| c.is_control() || c.is_whitespace())
+            || !(1..=200).contains(&name.chars().count())
+        {
             return Err(RpcError::Invalid);
         }
-        let mut tx=self.pool.begin().await?;
-        sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended('aureka.admin.identity',0))").execute(&mut *tx).await?;
-        let c=me(&mut tx,actor).await?;if c.role!="ADMIN"{return Err(RpcError::Forbidden);}
-        let role=sqlx::query_scalar::<_,String>("SELECT id::text FROM aureka_system.app_roles WHERE code='PIC' AND is_active FOR SHARE")
-            .fetch_optional(&mut *tx).await?.ok_or(RpcError::Conflict)?;
+        let mut tx = self.pool.begin().await?;
+        sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended('aureka.admin.identity',0))")
+            .execute(&mut *tx)
+            .await?;
+        let c = me(&mut tx, actor).await?;
+        if c.role != "ADMIN" {
+            return Err(RpcError::Forbidden);
+        }
+        let role = sqlx::query_scalar::<_, String>(
+            "SELECT id::text FROM aureka_system.app_roles WHERE code='PIC' AND is_active FOR SHARE",
+        )
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or(RpcError::Conflict)?;
         let id=sqlx::query_scalar::<_,String>("INSERT INTO aureka_auth.auth_users(email,password_hash) VALUES($1,NULL) RETURNING id::text")
             .bind(&email).fetch_one(&mut *tx).await?;
         sqlx::query("INSERT INTO aureka_system.user_profiles(user_id,full_name,email,username,role_id,primary_room_id,is_active,must_change_password,must_change_password_at)
             VALUES($1::text::uuid,$2,$3,$4,$5::text::uuid,NULL,false,true,now())")
             .bind(&id).bind(name).bind(&email).bind(username).bind(role).execute(&mut *tx).await?;
-        write_audit(&mut tx,actor,&c,"create_inactive","user_profile",Some(&id),serde_json::json!({"role":"PIC","active":false})).await?;
-        tx.commit().await?;Uuid::parse_str(&id).map_err(|_|RpcError::Database)
+        write_audit(
+            &mut tx,
+            actor,
+            &c,
+            "create_inactive",
+            "user_profile",
+            Some(&id),
+            serde_json::json!({"role":"PIC","active":false}),
+        )
+        .await?;
+        tx.commit().await?;
+        Uuid::parse_str(&id).map_err(|_| RpcError::Database)
     }
-    pub async fn send_mass_room_announcement(&self,actor:Uuid,body:&str)->Result<i32>{
-        let body=body.trim();if !(1..=4000).contains(&body.chars().count()){return Err(RpcError::Invalid);}
-        let mut tx=self.pool.begin().await?;let c=me(&mut tx,actor).await?;
-        if c.role!="ADMIN"{return Err(RpcError::Forbidden);}
+    pub async fn send_mass_room_announcement(&self, actor: Uuid, body: &str) -> Result<i32> {
+        let body = body.trim();
+        if !(1..=4000).contains(&body.chars().count()) {
+            return Err(RpcError::Invalid);
+        }
+        let mut tx = self.pool.begin().await?;
+        let c = me(&mut tx, actor).await?;
+        if c.role != "ADMIN" {
+            return Err(RpcError::Forbidden);
+        }
         let count=sqlx::query_scalar::<_,i32>("WITH created AS(
             INSERT INTO aureka_system.support_conversations(room_id,created_by,subject)
             SELECT r.id,$1::text::uuid,'Pengumuman Massal' FROM public.master_rooms r WHERE r.is_active ORDER BY r.sort_order,r.id RETURNING id
@@ -343,27 +380,70 @@ impl QualityRepository {
             INSERT INTO aureka_system.support_messages(conversation_id,sender_id,body)
             SELECT id,$1::text::uuid,$2 FROM created RETURNING id
         ) SELECT count(*)::integer FROM messages").bind(actor.to_string()).bind(body).fetch_one(&mut *tx).await?;
-        if count==0{return Err(RpcError::Conflict);}
-        write_audit(&mut tx,actor,&c,"mass_announcement","support_conversation",None,serde_json::json!({"recipient_rooms":count})).await?;
-        tx.commit().await?;Ok(count)
+        if count == 0 {
+            return Err(RpcError::Conflict);
+        }
+        write_audit(
+            &mut tx,
+            actor,
+            &c,
+            "mass_announcement",
+            "support_conversation",
+            None,
+            serde_json::json!({"recipient_rooms":count}),
+        )
+        .await?;
+        tx.commit().await?;
+        Ok(count)
     }
 }
 
 /// Separate maintenance pool, never the application pool. The session-bound
 /// identity must already be authenticated; session ID is internal metadata.
-pub struct UnusedAccountMaintenance{pool:PgPool}
-impl UnusedAccountMaintenance{
-    pub fn new_internal(pool:PgPool)->Self{Self{pool}}
-    pub async fn admin_delete_user(&self,actor:Uuid,session:Uuid,target:Uuid)->Result<bool>{
-        if actor==target||actor.is_nil()||session.is_nil()||target.is_nil(){return Err(RpcError::Invalid);}
-        let mut tx=self.pool.begin().await?;
+pub struct UnusedAccountMaintenance {
+    pool: PgPool,
+}
+impl UnusedAccountMaintenance {
+    pub fn new_internal(pool: PgPool) -> Self {
+        Self { pool }
+    }
+    pub async fn admin_delete_user(
+        &self,
+        actor: Uuid,
+        session: Uuid,
+        target: Uuid,
+    ) -> Result<bool> {
+        if actor == target || actor.is_nil() || session.is_nil() || target.is_nil() {
+            return Err(RpcError::Invalid);
+        }
+        let mut tx = self.pool.begin().await?;
         sqlx::query("SELECT set_config('app.current_user_id',$1,true),set_config('app.current_session_id',$2,true)")
             .bind(actor.to_string()).bind(session.to_string()).execute(&mut *tx).await?;
-        let c=me(&mut tx,actor).await?;if c.role!="ADMIN"{return Err(RpcError::Forbidden);}
-        let ok=sqlx::query_scalar::<_,bool>("SELECT aureka_private.native_delete_unused_account($1::text::uuid,$2::text::uuid)")
-            .bind(actor.to_string()).bind(target.to_string()).fetch_one(&mut *tx).await?;
-        if !ok{return Err(RpcError::Conflict);}
-        write_audit(&mut tx,actor,&c,"delete_unused_account","user_profile",Some(&target.to_string()),serde_json::json!({"inactive":true})).await?;
-        tx.commit().await?;Ok(true)
+        let c = me(&mut tx, actor).await?;
+        if c.role != "ADMIN" {
+            return Err(RpcError::Forbidden);
+        }
+        let ok = sqlx::query_scalar::<_, bool>(
+            "SELECT aureka_private.native_delete_unused_account($1::text::uuid,$2::text::uuid)",
+        )
+        .bind(actor.to_string())
+        .bind(target.to_string())
+        .fetch_one(&mut *tx)
+        .await?;
+        if !ok {
+            return Err(RpcError::Conflict);
+        }
+        write_audit(
+            &mut tx,
+            actor,
+            &c,
+            "delete_unused_account",
+            "user_profile",
+            Some(&target.to_string()),
+            serde_json::json!({"inactive":true}),
+        )
+        .await?;
+        tx.commit().await?;
+        Ok(true)
     }
 }

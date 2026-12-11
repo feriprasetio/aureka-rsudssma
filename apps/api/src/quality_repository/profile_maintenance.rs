@@ -287,49 +287,121 @@ impl QualityRepository {
     }
 }
 
-impl QualityRepository{
+impl QualityRepository {
     /// Trusted maintenance path. Source is pinned to a commit; expected SHA
     /// comes from an independently reviewed immutable import manifest.
     /// Existing published definitions are never overwritten.
-    pub(crate) async fn import_quality_profile_chunk(&self,actor:Uuid,filename:&str,expected_sha:&str)->Result<usize>{
-        const LIMIT:usize=4_000_000;
-        if !(6..=120).contains(&filename.len())||!filename.ends_with(".json")||filename.contains("..")
-            ||!filename.bytes().all(|b|b.is_ascii_alphanumeric()||b"._-".contains(&b))
-            ||expected_sha.len()!=64||!expected_sha.bytes().all(|b|b.is_ascii_digit()||(b'a'..=b'f').contains(&b)){return Err(RpcError::Invalid);}
+    pub(crate) async fn import_quality_profile_chunk(
+        &self,
+        actor: Uuid,
+        filename: &str,
+        expected_sha: &str,
+    ) -> Result<usize> {
+        const LIMIT: usize = 4_000_000;
+        if !(6..=120).contains(&filename.len())
+            || !filename.ends_with(".json")
+            || filename.contains("..")
+            || !filename
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
+            || expected_sha.len() != 64
+            || !expected_sha
+                .bytes()
+                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
         {
-            let mut tx=self.pool.begin().await?;let (role,_)=actor_role(&mut tx,actor).await?;
-            if role!="ADMIN"{return Err(RpcError::Forbidden);}
+            return Err(RpcError::Invalid);
+        }
+        {
+            let mut tx = self.pool.begin().await?;
+            let (role, _) = actor_role(&mut tx, actor).await?;
+            if role != "ADMIN" {
+                return Err(RpcError::Forbidden);
+            }
             tx.commit().await?;
         }
-        let client=reqwest::Client::builder().redirect(reqwest::redirect::Policy::none())
-            .timeout(std::time::Duration::from_secs(20)).build().map_err(|_|RpcError::Database)?;
-        let url=format!("https://raw.githubusercontent.com/feriprasetio/AUREKA-Hospital-Quality-Intelligence/2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311/data/quality-profile-2026/{filename}");
-        let mut response=client.get(url).send().await.map_err(|_|RpcError::Database)?;
-        if response.status()!=reqwest::StatusCode::OK||response.content_length().is_some_and(|n|n>LIMIT as u64){return Err(RpcError::Conflict);}
-        let mut bytes=Vec::new();
-        while let Some(chunk)=response.chunk().await.map_err(|_|RpcError::Database)?{
-            if bytes.len().checked_add(chunk.len()).is_none_or(|n|n>LIMIT){return Err(RpcError::Invalid);}
+        let client = reqwest::Client::builder()
+            .redirect(reqwest::redirect::Policy::none())
+            .timeout(std::time::Duration::from_secs(20))
+            .build()
+            .map_err(|_| RpcError::Database)?;
+        let url = format!(
+            "https://raw.githubusercontent.com/feriprasetio/AUREKA-Hospital-Quality-Intelligence/2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311/data/quality-profile-2026/{filename}"
+        );
+        let mut response = client
+            .get(url)
+            .send()
+            .await
+            .map_err(|_| RpcError::Database)?;
+        if response.status() != reqwest::StatusCode::OK
+            || response.content_length().is_some_and(|n| n > LIMIT as u64)
+        {
+            return Err(RpcError::Conflict);
+        }
+        let mut bytes = Vec::new();
+        while let Some(chunk) = response.chunk().await.map_err(|_| RpcError::Database)? {
+            if bytes
+                .len()
+                .checked_add(chunk.len())
+                .is_none_or(|n| n > LIMIT)
+            {
+                return Err(RpcError::Invalid);
+            }
             bytes.extend_from_slice(&chunk);
         }
-        let mut tx=self.pool.begin().await?;let (role,_)=actor_role(&mut tx,actor).await?;
-        if role!="ADMIN"{return Err(RpcError::Forbidden);}
-        let actual=sqlx::query_scalar::<_,String>("SELECT encode(sha256($1::bytea),'hex')").bind(&bytes).fetch_one(&mut *tx).await?;
-        if actual!=expected_sha{return Err(RpcError::Conflict);}
-        let profiles:Vec<Value>=serde_json::from_slice(&bytes).map_err(|_|RpcError::Invalid)?;
-        if !(1..=500).contains(&profiles.len()){return Err(RpcError::Invalid);}
-        lock_profile_year(&mut tx,2026).await?;
-        let mut seen=HashSet::new();let mut n=0;
-        for p in &profiles{
-            let room=integer(p,"room_id").filter(|n|*n>0).ok_or(RpcError::Invalid)?;
-            let (code,title,grain)=valid_profile(p,room,2026,false)?;
-            if !seen.insert(normalized(&code)){return Err(RpcError::Invalid);}
-            let unit=sqlx::query_scalar::<_,String>("SELECT name FROM public.master_rooms WHERE id=$1 AND is_active FOR SHARE")
-                .bind(room).fetch_optional(&mut *tx).await?.ok_or(RpcError::Conflict)?;
+        let mut tx = self.pool.begin().await?;
+        let (role, _) = actor_role(&mut tx, actor).await?;
+        if role != "ADMIN" {
+            return Err(RpcError::Forbidden);
+        }
+        let actual = sqlx::query_scalar::<_, String>("SELECT encode(sha256($1::bytea),'hex')")
+            .bind(&bytes)
+            .fetch_one(&mut *tx)
+            .await?;
+        if actual != expected_sha {
+            return Err(RpcError::Conflict);
+        }
+        let profiles: Vec<Value> = serde_json::from_slice(&bytes).map_err(|_| RpcError::Invalid)?;
+        if !(1..=500).contains(&profiles.len()) {
+            return Err(RpcError::Invalid);
+        }
+        lock_profile_year(&mut tx, 2026).await?;
+        let mut seen = HashSet::new();
+        let mut n = 0;
+        for p in &profiles {
+            let room = integer(p, "room_id")
+                .filter(|n| *n > 0)
+                .ok_or(RpcError::Invalid)?;
+            let (code, title, grain) = valid_profile(p, room, 2026, false)?;
+            if !seen.insert(normalized(&code)) {
+                return Err(RpcError::Invalid);
+            }
+            let unit = sqlx::query_scalar::<_, String>(
+                "SELECT name FROM public.master_rooms WHERE id=$1 AND is_active FOR SHARE",
+            )
+            .bind(room)
+            .fetch_optional(&mut *tx)
+            .await?
+            .ok_or(RpcError::Conflict)?;
             if sqlx::query_scalar::<_,bool>("SELECT EXISTS(SELECT 1 FROM aureka_quality.indicator_profiles WHERE profile_year=2026 AND code=$1)")
                 .bind(&code).fetch_one(&mut *tx).await?{return Err(RpcError::Conflict);}
-            insert_profile(&mut tx,actor,ProfileInsert{room,year:2026,unit:&unit,payload:p,version:1,code:&code,title:&title,grain:&grain}).await?;
-            n+=1;
+            insert_profile(
+                &mut tx,
+                actor,
+                ProfileInsert {
+                    room,
+                    year: 2026,
+                    unit: &unit,
+                    payload: p,
+                    version: 1,
+                    code: &code,
+                    title: &title,
+                    grain: &grain,
+                },
+            )
+            .await?;
+            n += 1;
         }
-        tx.commit().await?;Ok(n)
+        tx.commit().await?;
+        Ok(n)
     }
 }

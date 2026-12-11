@@ -1,9 +1,9 @@
 //! Patient index and episode projections. Never expose without session-bound
 //! RLS. Hospital-wide index metadata is restricted to globally authorized staff.
+use super::canonical_encounter::{clinical_access, require, scoped_rooms};
+use super::governance_rpc::{Caller, me};
 use super::*;
-use super::governance_rpc::{me,Caller};
-use super::canonical_encounter::{clinical_access,scoped_rooms,require};
-const SUMMARY:&str=r#"SELECT (with allowed as (
+const SUMMARY: &str = r#"SELECT (with allowed as (
     select $1::bigint[] as ids
   ), p as (
     select p.* from aureka_quality.patient_index p, allowed a where p.room_ids && coalesce(a.ids, '{}')
@@ -15,7 +15,7 @@ const SUMMARY:&str=r#"SELECT (with allowed as (
     'terhubung_simrs', (select count(*) from p where bridging_status = 'terhubung'),
     'terakhir_diperbarui', (select max(updated_at) from p)
   ))::text"#;
-const OVERVIEW:&str=r#"SELECT (with allowed as (
+const OVERVIEW: &str = r#"SELECT (with allowed as (
     select $1::bigint[] as ids
   ), p as (
     select p.* from aureka_quality.patient_index p, allowed a where p.room_ids && a.ids
@@ -35,7 +35,7 @@ const OVERVIEW:&str=r#"SELECT (with allowed as (
                  from (select bridging_status, count(*) as n from p group by bridging_status) b),
     'terakhir_diperbarui', (select max(updated_at) from p)
   ))::text"#;
-const INVALID:&str=r#"SELECT coalesce(jsonb_agg(to_jsonb(r)),'[]'::jsonb)::text FROM (select q.id record_id, r.name room_name, q.record_date,
+const INVALID: &str = r#"SELECT coalesce(jsonb_agg(to_jsonb(r)),'[]'::jsonb)::text FROM (select q.id record_id, r.name room_name, q.record_date,
          coalesce(q.core_data->>'medical_record_no', coalesce(q.core_data->'form_fields', q.core_data->'form_data')->>'No. Rekam Medis') no_rm_asli
   from aureka_quality.quality_records q
   join public.master_rooms r on r.id = q.room_id
@@ -44,7 +44,7 @@ const INVALID:&str=r#"SELECT coalesce(jsonb_agg(to_jsonb(r)),'[]'::jsonb)::text 
     and aureka_quality.normalize_no_rm(coalesce(q.core_data->>'medical_record_no', coalesce(q.core_data->'form_fields', q.core_data->'form_data')->>'No. Rekam Medis', coalesce(q.core_data->'form_fields', q.core_data->'form_data')->>'No. RM')) is null
   order by q.record_date desc nulls last
   limit $2) r(record_id,room_name,record_date,no_rm_asli)"#;
-const SEARCH:&str=r#"SELECT coalesce(jsonb_agg(to_jsonb(r)),'[]'::jsonb)::text FROM (with allowed as (
+const SEARCH: &str = r#"SELECT coalesce(jsonb_agg(to_jsonb(r)),'[]'::jsonb)::text FROM (with allowed as (
     select $1::bigint[] as ids
   ), q as (
     select nullif(trim(coalesce($2,'')), '') as t
@@ -63,7 +63,7 @@ const SEARCH:&str=r#"SELECT coalesce(jsonb_agg(to_jsonb(r)),'[]'::jsonb)::text F
   from hit h
   order by h.last_seen desc nulls last, h.no_rm
   limit $3 offset $4) r"#;
-const SEARCH_V2:&str=r#"SELECT coalesce(jsonb_agg(to_jsonb(r)),'[]'::jsonb)::text FROM (with allowed as (
+const SEARCH_V2: &str = r#"SELECT coalesce(jsonb_agg(to_jsonb(r)),'[]'::jsonb)::text FROM (with allowed as (
     select $1::bigint[] as ids
   ), q as (
     select nullif(trim(coalesce($2,'')), '') as t, regexp_replace(coalesce($2,''), '[^0-9]', '', 'g') as digits
@@ -92,7 +92,7 @@ const SEARCH_V2:&str=r#"SELECT coalesce(jsonb_agg(to_jsonb(r)),'[]'::jsonb)::tex
   from hit h
   order by h.last_seen desc nulls last, h.no_rm
   limit $6 offset $7) r"#;
-const EPISODES:&str=r#"SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY r.record_date DESC NULLS LAST,r.id),'[]'::jsonb)::text FROM (with allowed as (
+const EPISODES: &str = r#"SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY r.record_date DESC NULLS LAST,r.id),'[]'::jsonb)::text FROM (with allowed as (
     select $1::bigint[] as ids
   ), qn as (
     select nullif(trim(coalesce($3, '')), '') as t
@@ -133,67 +133,178 @@ const EPISODES:&str=r#"SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY r.record_d
   from page p left join public.master_rooms r on r.id = p.room_id
   order by p.record_date desc nulls last, p.created_at desc) r(id,room_id,unit,record_date,status,nama_pasien,no_rm,no_rm_norm,masuk,keluar,diagnosis,dpjp,los,rawat_inap,total_count)"#;
 
-fn parse(raw:String)->Result<Value>{serde_json::from_str(&raw).map_err(|_|RpcError::Database)}
-async fn global_index(tx:&mut Transaction<'_,Postgres>,actor:Uuid,c:&Caller,identifiable:bool)->Result<Vec<i64>>{
-    if !matches!(c.role.as_str(),"ADMIN"|"PMKP"){return Err(RpcError::Forbidden);}
-    require(tx,c,"quality.read.aggregate").await?;
-    if identifiable{clinical_access(tx,c).await?;}
-    let rooms=scoped_rooms(tx,actor,c,None).await?;
+fn parse(raw: String) -> Result<Value> {
+    serde_json::from_str(&raw).map_err(|_| RpcError::Database)
+}
+async fn global_index(
+    tx: &mut Transaction<'_, Postgres>,
+    actor: Uuid,
+    c: &Caller,
+    identifiable: bool,
+) -> Result<Vec<i64>> {
+    if !matches!(c.role.as_str(), "ADMIN" | "PMKP") {
+        return Err(RpcError::Forbidden);
+    }
+    require(tx, c, "quality.read.aggregate").await?;
+    if identifiable {
+        clinical_access(tx, c).await?;
+    }
+    let rooms = scoped_rooms(tx, actor, c, None).await?;
     // Cached patient-index metadata spans all historical rooms. Reject access
     // when even an inactive historical room falls outside the visible scope.
     let outside=sqlx::query_scalar::<_,bool>("SELECT EXISTS(SELECT 1 FROM aureka_quality.patient_index p WHERE NOT p.room_ids <@ $1::bigint[])")
         .bind(&rooms).fetch_one(&mut **tx).await?;
-    if outside{return Err(RpcError::Forbidden);}
+    if outside {
+        return Err(RpcError::Forbidden);
+    }
     Ok(rooms)
 }
-fn page(query:Option<&str>,limit:i64,offset:i64)->Result<()>{
-    if !(1..=200).contains(&limit)||!(0..=100000).contains(&offset)||query.is_some_and(|s|s.chars().count()>200){return Err(RpcError::Invalid);}
+fn page(query: Option<&str>, limit: i64, offset: i64) -> Result<()> {
+    if !(1..=200).contains(&limit)
+        || !(0..=100000).contains(&offset)
+        || query.is_some_and(|s| s.chars().count() > 200)
+    {
+        return Err(RpcError::Invalid);
+    }
     Ok(())
 }
-impl QualityRepository{
-    pub async fn patient_index_summary(&self,actor:Uuid)->Result<Value>{
-        let mut tx=self.pool.begin().await?;let c=me(&mut tx,actor).await?;
-        let rooms=global_index(&mut tx,actor,&c,false).await?;
-        let result=parse(sqlx::query_scalar::<_,String>(SUMMARY).bind(rooms).fetch_one(&mut *tx).await?)?;
-        tx.commit().await?;Ok(result)
+impl QualityRepository {
+    pub async fn patient_index_summary(&self, actor: Uuid) -> Result<Value> {
+        let mut tx = self.pool.begin().await?;
+        let c = me(&mut tx, actor).await?;
+        let rooms = global_index(&mut tx, actor, &c, false).await?;
+        let result = parse(
+            sqlx::query_scalar::<_, String>(SUMMARY)
+                .bind(rooms)
+                .fetch_one(&mut *tx)
+                .await?,
+        )?;
+        tx.commit().await?;
+        Ok(result)
     }
-    pub async fn patient_index_overview(&self,actor:Uuid)->Result<Value>{
-        let mut tx=self.pool.begin().await?;let c=me(&mut tx,actor).await?;
-        let rooms=global_index(&mut tx,actor,&c,false).await?;
-        let result=parse(sqlx::query_scalar::<_,String>(OVERVIEW).bind(rooms).fetch_one(&mut *tx).await?)?;
-        tx.commit().await?;Ok(result)
+    pub async fn patient_index_overview(&self, actor: Uuid) -> Result<Value> {
+        let mut tx = self.pool.begin().await?;
+        let c = me(&mut tx, actor).await?;
+        let rooms = global_index(&mut tx, actor, &c, false).await?;
+        let result = parse(
+            sqlx::query_scalar::<_, String>(OVERVIEW)
+                .bind(rooms)
+                .fetch_one(&mut *tx)
+                .await?,
+        )?;
+        tx.commit().await?;
+        Ok(result)
     }
-    pub async fn patient_index_invalid_rm(&self,actor:Uuid,limit:i64)->Result<Value>{
-        if !(1..=500).contains(&limit){return Err(RpcError::Invalid);}
-        let mut tx=self.pool.begin().await?;let c=me(&mut tx,actor).await?;
-        clinical_access(&mut tx,&c).await?;
-        let rooms=scoped_rooms(&mut tx,actor,&c,None).await?;
-        let result=parse(sqlx::query_scalar::<_,String>(INVALID).bind(rooms).bind(limit).fetch_one(&mut *tx).await?)?;
-        tx.commit().await?;Ok(result)
+    pub async fn patient_index_invalid_rm(&self, actor: Uuid, limit: i64) -> Result<Value> {
+        if !(1..=500).contains(&limit) {
+            return Err(RpcError::Invalid);
+        }
+        let mut tx = self.pool.begin().await?;
+        let c = me(&mut tx, actor).await?;
+        clinical_access(&mut tx, &c).await?;
+        let rooms = scoped_rooms(&mut tx, actor, &c, None).await?;
+        let result = parse(
+            sqlx::query_scalar::<_, String>(INVALID)
+                .bind(rooms)
+                .bind(limit)
+                .fetch_one(&mut *tx)
+                .await?,
+        )?;
+        tx.commit().await?;
+        Ok(result)
     }
-    pub async fn patient_index_search(&self,actor:Uuid,query:Option<&str>,limit:i64,offset:i64)->Result<Value>{
-        page(query,limit,offset)?;
-        let mut tx=self.pool.begin().await?;let c=me(&mut tx,actor).await?;
-        let rooms=global_index(&mut tx,actor,&c,true).await?;
-        let result=parse(sqlx::query_scalar::<_,String>(SEARCH).bind(rooms).bind(query).bind(limit).bind(offset).fetch_one(&mut *tx).await?)?;
-        tx.commit().await?;Ok(result)
+    pub async fn patient_index_search(
+        &self,
+        actor: Uuid,
+        query: Option<&str>,
+        limit: i64,
+        offset: i64,
+    ) -> Result<Value> {
+        page(query, limit, offset)?;
+        let mut tx = self.pool.begin().await?;
+        let c = me(&mut tx, actor).await?;
+        let rooms = global_index(&mut tx, actor, &c, true).await?;
+        let result = parse(
+            sqlx::query_scalar::<_, String>(SEARCH)
+                .bind(rooms)
+                .bind(query)
+                .bind(limit)
+                .bind(offset)
+                .fetch_one(&mut *tx)
+                .await?,
+        )?;
+        tx.commit().await?;
+        Ok(result)
     }
-    pub async fn patient_index_search_v2(&self,actor:Uuid,query:Option<&str>,filter:&str,room:Option<i64>,from:Option<&str>,to:Option<&str>,limit:i64,offset:i64)->Result<Value>{
-        page(query,limit,offset)?;
-        if !matches!(filter,"semua"|"berulang"|"readmisi30")||from.zip(to).is_some_and(|(a,b)|a>b){return Err(RpcError::Invalid);}
-        let mut tx=self.pool.begin().await?;let c=me(&mut tx,actor).await?;
-        let mut rooms=global_index(&mut tx,actor,&c,true).await?;
-        if let Some(room)=room{if !rooms.contains(&room){return Err(RpcError::Forbidden);}rooms.retain(|r|*r==room);}
-        let result=parse(sqlx::query_scalar::<_,String>(SEARCH_V2).bind(rooms).bind(query).bind(filter).bind(from).bind(to).bind(limit).bind(offset).fetch_one(&mut *tx).await?)?;
-        tx.commit().await?;Ok(result)
+    pub async fn patient_index_search_v2(
+        &self,
+        actor: Uuid,
+        query: Option<&str>,
+        filter: &str,
+        room: Option<i64>,
+        from: Option<&str>,
+        to: Option<&str>,
+        limit: i64,
+        offset: i64,
+    ) -> Result<Value> {
+        page(query, limit, offset)?;
+        if !matches!(filter, "semua" | "berulang" | "readmisi30")
+            || from.zip(to).is_some_and(|(a, b)| a > b)
+        {
+            return Err(RpcError::Invalid);
+        }
+        let mut tx = self.pool.begin().await?;
+        let c = me(&mut tx, actor).await?;
+        let mut rooms = global_index(&mut tx, actor, &c, true).await?;
+        if let Some(room) = room {
+            if !rooms.contains(&room) {
+                return Err(RpcError::Forbidden);
+            }
+            rooms.retain(|r| *r == room);
+        }
+        let result = parse(
+            sqlx::query_scalar::<_, String>(SEARCH_V2)
+                .bind(rooms)
+                .bind(query)
+                .bind(filter)
+                .bind(from)
+                .bind(to)
+                .bind(limit)
+                .bind(offset)
+                .fetch_one(&mut *tx)
+                .await?,
+        )?;
+        tx.commit().await?;
+        Ok(result)
     }
-    pub async fn patient_episodes_page(&self,actor:Uuid,room:Option<i64>,year:i32,query:Option<&str>,limit:i64,offset:i64)->Result<Value>{
-        page(query,limit,offset)?;
-        if !(2000..=2100).contains(&year){return Err(RpcError::Invalid);}
-        let mut tx=self.pool.begin().await?;let c=me(&mut tx,actor).await?;
-        clinical_access(&mut tx,&c).await?;
-        let rooms=scoped_rooms(&mut tx,actor,&c,room).await?;
-        let result=parse(sqlx::query_scalar::<_,String>(EPISODES).bind(rooms).bind(year).bind(query).bind(limit).bind(offset).fetch_one(&mut *tx).await?)?;
-        tx.commit().await?;Ok(result)
+    pub async fn patient_episodes_page(
+        &self,
+        actor: Uuid,
+        room: Option<i64>,
+        year: i32,
+        query: Option<&str>,
+        limit: i64,
+        offset: i64,
+    ) -> Result<Value> {
+        page(query, limit, offset)?;
+        if !(2000..=2100).contains(&year) {
+            return Err(RpcError::Invalid);
+        }
+        let mut tx = self.pool.begin().await?;
+        let c = me(&mut tx, actor).await?;
+        clinical_access(&mut tx, &c).await?;
+        let rooms = scoped_rooms(&mut tx, actor, &c, room).await?;
+        let result = parse(
+            sqlx::query_scalar::<_, String>(EPISODES)
+                .bind(rooms)
+                .bind(year)
+                .bind(query)
+                .bind(limit)
+                .bind(offset)
+                .fetch_one(&mut *tx)
+                .await?,
+        )?;
+        tx.commit().await?;
+        Ok(result)
     }
 }

@@ -204,7 +204,14 @@ pub async fn read_bundle(
 }
 
 /// Candidate native opaque-session read bundle. No HTTP route yet.
-pub async fn read_bundle_opaque(client:&mut Client,token:&str,room:i64,year:i32,after:Option<&str>,limit:u16)->Result<QualityBundle,ReadError>{
+pub async fn read_bundle_opaque(
+    client: &mut Client,
+    token: &str,
+    room: i64,
+    year: i32,
+    after: Option<&str>,
+    limit: u16,
+) -> Result<QualityBundle, ReadError> {
     if !valid_scope(room, year)
         || !(1..=100).contains(&limit)
         || after.is_some_and(|cursor| !valid_cursor(cursor))

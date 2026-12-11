@@ -1,104 +1,302 @@
 //! NARA provider gateway. Fixed HTTPS endpoints, secrets never serialized.
-use serde_json::{Value,json};
-use worker::{Env,Fetch,Headers,Method,Request,RequestInit,RequestRedirect,AbortController,Delay};
-use futures_util::{StreamExt, future::{select,Either},pin_mut};
+use futures_util::{
+    StreamExt,
+    future::{Either, select},
+    pin_mut,
+};
+use serde_json::{Value, json};
 use std::time::Duration;
+use worker::{
+    AbortController, Delay, Env, Fetch, Headers, Method, Request, RequestInit, RequestRedirect,
+};
 
-const PROVIDERS:[(&str,&str,&str,&str,&str);5]=[
- ("groq","GROQ_API_KEY","GROQ_MODEL","openai/gpt-oss-120b","https://api.groq.com/openai/v1/chat/completions"),
- ("nvidia","NVIDIA_API_KEY","NVIDIA_MODEL","meta/llama-3.3-70b-instruct","https://integrate.api.nvidia.com/v1/chat/completions"),
- ("gemini","GEMINI_API_KEY","GEMINI_MODEL","gemini-flash-lite-latest","https://generativelanguage.googleapis.com/v1beta/models/"),
- ("deepseek","DEEPSEEK_API_KEY","DEEPSEEK_MODEL","deepseek-chat","https://api.deepseek.com/chat/completions"),
- ("llm7","LLM7_API_KEY","LLM7_MODEL","default","https://api.llm7.io/v1/chat/completions"),
+const PROVIDERS: [(&str, &str, &str, &str, &str); 5] = [
+    (
+        "groq",
+        "GROQ_API_KEY",
+        "GROQ_MODEL",
+        "openai/gpt-oss-120b",
+        "https://api.groq.com/openai/v1/chat/completions",
+    ),
+    (
+        "nvidia",
+        "NVIDIA_API_KEY",
+        "NVIDIA_MODEL",
+        "meta/llama-3.3-70b-instruct",
+        "https://integrate.api.nvidia.com/v1/chat/completions",
+    ),
+    (
+        "gemini",
+        "GEMINI_API_KEY",
+        "GEMINI_MODEL",
+        "gemini-flash-lite-latest",
+        "https://generativelanguage.googleapis.com/v1beta/models/",
+    ),
+    (
+        "deepseek",
+        "DEEPSEEK_API_KEY",
+        "DEEPSEEK_MODEL",
+        "deepseek-chat",
+        "https://api.deepseek.com/chat/completions",
+    ),
+    (
+        "llm7",
+        "LLM7_API_KEY",
+        "LLM7_MODEL",
+        "default",
+        "https://api.llm7.io/v1/chat/completions",
+    ),
 ];
 #[derive(Clone)]
-struct Provider { id:&'static str, model:String, url:String, keys:Vec<String> }
+struct Provider {
+    id: &'static str,
+    model: String,
+    url: String,
+    keys: Vec<String>,
+}
 #[derive(Debug)]
-pub enum ProviderError{Unavailable,Limited,InvalidOutput}
-pub struct Answer {pub text:String,pub model:String,pub prompt_tokens:i32,pub completion_tokens:i32}
-fn flag(env:&Env,name:&str)->bool{env.var(name).map(|v|v.to_string()).ok().as_deref()==Some("1")}
-fn configured(env:&Env,preferred:Option<&str>,module:Option<&str>)->Vec<Provider>{
-    let order=env.var("AI_PROVIDER_ORDER").map(|v|v.to_string()).unwrap_or_else(|_|"groq,nvidia,gemini,deepseek,llm7".into());
-    let mut ids=order.split(',').map(str::trim).filter(|s|PROVIDERS.iter().any(|p|p.0==*s)).collect::<Vec<_>>();
-    for p in PROVIDERS {if !ids.contains(&p.0){ids.push(p.0);}}
-    if matches!(module,Some("ikp_keselamatan"|"clinical_pathway"|"riset_statistik"|"eksekutif_pdsa")){
-        ids.sort_by_key(|id|!matches!(*id,"groq"|"nvidia"|"deepseek"));
+pub enum ProviderError {
+    Unavailable,
+    Limited,
+    InvalidOutput,
+}
+pub struct Answer {
+    pub text: String,
+    pub model: String,
+    pub prompt_tokens: i32,
+    pub completion_tokens: i32,
+}
+fn flag(env: &Env, name: &str) -> bool {
+    env.var(name).map(|v| v.to_string()).ok().as_deref() == Some("1")
+}
+fn configured(env: &Env, preferred: Option<&str>, module: Option<&str>) -> Vec<Provider> {
+    let order = env
+        .var("AI_PROVIDER_ORDER")
+        .map(|v| v.to_string())
+        .unwrap_or_else(|_| "groq,nvidia,gemini,deepseek,llm7".into());
+    let mut ids = order
+        .split(',')
+        .map(str::trim)
+        .filter(|s| PROVIDERS.iter().any(|p| p.0 == *s))
+        .collect::<Vec<_>>();
+    for p in PROVIDERS {
+        if !ids.contains(&p.0) {
+            ids.push(p.0);
+        }
     }
-    if let Some(p)=preferred{ids.sort_by_key(|id|*id!=p);}
-    let mut out=Vec::new();
+    if matches!(
+        module,
+        Some("ikp_keselamatan" | "clinical_pathway" | "riset_statistik" | "eksekutif_pdsa")
+    ) {
+        ids.sort_by_key(|id| !matches!(*id, "groq" | "nvidia" | "deepseek"));
+    }
+    if let Some(p) = preferred {
+        ids.sort_by_key(|id| *id != p);
+    }
+    let mut out = Vec::new();
     for id in ids {
-        if out.iter().any(|p:&Provider|p.id==id){continue;}
-        if id=="deepseek"&&!flag(env,"AI_ENABLE_DEEPSEEK")||id=="llm7"&&!flag(env,"AI_ENABLE_LLM7"){continue;}
-        let Some((id,secret,model_var,default,url))=PROVIDERS.iter().copied().find(|p|p.0==id)else{continue;};
-        let mut keys=env.secret(secret).map(|v|v.to_string()).unwrap_or_default().split(|c:char|c==','||c.is_whitespace()).filter(|s|(20..=200).contains(&s.len())&&s.bytes().all(|b|b.is_ascii_alphanumeric()||b"._-".contains(&b))).take(3).map(str::to_owned).collect::<Vec<_>>();
-        keys.dedup();if keys.is_empty(){continue;}
-        let model=env.var(model_var).map(|v|v.to_string()).unwrap_or_else(|_|default.into());
-        if model.is_empty()||model.len()>120||!model.bytes().all(|b|b.is_ascii_alphanumeric()||b"._-/".contains(&b))||model.contains("..")||(id=="gemini"&&model.contains('/')){continue;}
-        let url=if id=="gemini"{format!("{url}{model}:generateContent")}else{url.to_owned()};
-        out.push(Provider{id,model,url,keys});
+        if out.iter().any(|p: &Provider| p.id == id) {
+            continue;
+        }
+        if id == "deepseek" && !flag(env, "AI_ENABLE_DEEPSEEK")
+            || id == "llm7" && !flag(env, "AI_ENABLE_LLM7")
+        {
+            continue;
+        }
+        let Some((id, secret, model_var, default, url)) =
+            PROVIDERS.iter().copied().find(|p| p.0 == id)
+        else {
+            continue;
+        };
+        let mut keys = env
+            .secret(secret)
+            .map(|v| v.to_string())
+            .unwrap_or_default()
+            .split(|c: char| c == ',' || c.is_whitespace())
+            .filter(|s| {
+                (20..=200).contains(&s.len())
+                    && s.bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
+            })
+            .take(3)
+            .map(str::to_owned)
+            .collect::<Vec<_>>();
+        keys.dedup();
+        if keys.is_empty() {
+            continue;
+        }
+        let model = env
+            .var(model_var)
+            .map(|v| v.to_string())
+            .unwrap_or_else(|_| default.into());
+        if model.is_empty()
+            || model.len() > 120
+            || !model
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"._-/".contains(&b))
+            || model.contains("..")
+            || (id == "gemini" && model.contains('/'))
+        {
+            continue;
+        }
+        let url = if id == "gemini" {
+            format!("{url}{model}:generateContent")
+        } else {
+            url.to_owned()
+        };
+        out.push(Provider {
+            id,
+            model,
+            url,
+            keys,
+        });
     }
     out
 }
-pub fn status(env:&Env)->Value{
+pub fn status(env: &Env) -> Value {
     json!({"providers":configured(env,None,None).iter().map(|p|json!({"id":p.id,"model":p.model,"configured":true})).collect::<Vec<_>>()})
 }
-fn tokens(v:&Value)->i32{v.as_i64().filter(|n|(0..=2_000_000).contains(n)).unwrap_or(0) as i32}
-fn remove_reasoning(raw:&str)->Option<String>{
-    let mut out=String::new();let mut rest=raw;
-    while let Some(i)=rest.find("<think>"){
-        out.push_str(&rest[..i]);let tail=&rest[i+7..];let end=tail.find("</think>")?;rest=&tail[end+8..];
-    }
-    if rest.contains("</think>"){return None;}
-    out.push_str(rest);let out=out.trim().to_owned();
-    (!out.is_empty()&&out.chars().count()<=50000).then_some(out)
+fn tokens(v: &Value) -> i32 {
+    v.as_i64()
+        .filter(|n| (0..=2_000_000).contains(n))
+        .unwrap_or(0) as i32
 }
-async fn attempt(p:&Provider,key:&str,system:&str,messages:&[Value],max:i32)->Result<Answer,ProviderError>{
-    let mut h=Headers::new();
-    h.set("Content-Type","application/json").map_err(|_|ProviderError::Unavailable)?;
-    let payload=if p.id=="gemini"{
-        h.set("x-goog-api-key",key).map_err(|_|ProviderError::Unavailable)?;
+fn remove_reasoning(raw: &str) -> Option<String> {
+    let mut out = String::new();
+    let mut rest = raw;
+    while let Some(i) = rest.find("<think>") {
+        out.push_str(&rest[..i]);
+        let tail = &rest[i + 7..];
+        let end = tail.find("</think>")?;
+        rest = &tail[end + 8..];
+    }
+    if rest.contains("</think>") {
+        return None;
+    }
+    out.push_str(rest);
+    let out = out.trim().to_owned();
+    (!out.is_empty() && out.chars().count() <= 50000).then_some(out)
+}
+async fn attempt(
+    p: &Provider,
+    key: &str,
+    system: &str,
+    messages: &[Value],
+    max: i32,
+) -> Result<Answer, ProviderError> {
+    let mut h = Headers::new();
+    h.set("Content-Type", "application/json")
+        .map_err(|_| ProviderError::Unavailable)?;
+    let payload = if p.id == "gemini" {
+        h.set("x-goog-api-key", key)
+            .map_err(|_| ProviderError::Unavailable)?;
         json!({"systemInstruction":{"parts":[{"text":system}]},"contents":messages.iter().map(|m|json!({"role":if m["role"]=="assistant"{"model"}else{"user"},"parts":[{"text":m["content"]}]})).collect::<Vec<_>>(),"generationConfig":{"temperature":0.4,"maxOutputTokens":max}})
-    }else{
-        h.set("Authorization",&format!("Bearer {key}")).map_err(|_|ProviderError::Unavailable)?;
-        let mut all=vec![json!({"role":"system","content":system})];all.extend_from_slice(messages);
+    } else {
+        h.set("Authorization", &format!("Bearer {key}"))
+            .map_err(|_| ProviderError::Unavailable)?;
+        let mut all = vec![json!({"role":"system","content":system})];
+        all.extend_from_slice(messages);
         json!({"model":p.model,"messages":all,"temperature":0.4,"max_tokens":max})
     };
-    let mut init=RequestInit::new();
-    init.with_method(Method::Post).with_headers(h).with_redirect(RequestRedirect::Error).with_body(Some(payload.to_string().into()));
-    let req=Request::new_with_init(&p.url,&init).map_err(|_|ProviderError::Unavailable)?;
-    let controller=AbortController::default();
-    let signal=controller.signal();
-    let fetch=async {
-        let mut response=Fetch::Request(req).send_with_signal(&signal).await.map_err(|_|ProviderError::Unavailable)?;
-        if response.status_code()==429{return Err(ProviderError::Limited);}
-        if !(200..300).contains(&response.status_code()){return Err(ProviderError::Unavailable);}
-        let mut bytes=Vec::new();
-        let stream=response.stream().map_err(|_|ProviderError::Unavailable)?;
+    let mut init = RequestInit::new();
+    init.with_method(Method::Post)
+        .with_headers(h)
+        .with_redirect(RequestRedirect::Error)
+        .with_body(Some(payload.to_string().into()));
+    let req = Request::new_with_init(&p.url, &init).map_err(|_| ProviderError::Unavailable)?;
+    let controller = AbortController::default();
+    let signal = controller.signal();
+    let fetch = async {
+        let mut response = Fetch::Request(req)
+            .send_with_signal(&signal)
+            .await
+            .map_err(|_| ProviderError::Unavailable)?;
+        if response.status_code() == 429 {
+            return Err(ProviderError::Limited);
+        }
+        if !(200..300).contains(&response.status_code()) {
+            return Err(ProviderError::Unavailable);
+        }
+        let mut bytes = Vec::new();
+        let stream = response.stream().map_err(|_| ProviderError::Unavailable)?;
         pin_mut!(stream);
-        while let Some(part)=stream.next().await{
-            let part=part.map_err(|_|ProviderError::Unavailable)?;
-            if bytes.len().checked_add(part.len()).is_none_or(|n|n>512_000){return Err(ProviderError::InvalidOutput);}
+        while let Some(part) = stream.next().await {
+            let part = part.map_err(|_| ProviderError::Unavailable)?;
+            if bytes
+                .len()
+                .checked_add(part.len())
+                .is_none_or(|n| n > 512_000)
+            {
+                return Err(ProviderError::InvalidOutput);
+            }
             bytes.extend_from_slice(&part);
         }
-        let v:Value=serde_json::from_slice(&bytes).map_err(|_|ProviderError::InvalidOutput)?;
-        let (text,prompt,completion)=if p.id=="gemini"{
-            let parts=v["candidates"][0]["content"]["parts"].as_array().ok_or(ProviderError::InvalidOutput)?;
-            let text=parts.iter().filter(|x|x["thought"]!=true).filter_map(|x|x["text"].as_str()).collect::<Vec<_>>().join("");
-            (text,tokens(&v["usageMetadata"]["promptTokenCount"]),tokens(&v["usageMetadata"]["candidatesTokenCount"]))
-        }else{(v["choices"][0]["message"]["content"].as_str().unwrap_or("").to_owned(),tokens(&v["usage"]["prompt_tokens"]),tokens(&v["usage"]["completion_tokens"]))};
-        Ok(Answer{text:remove_reasoning(&text).ok_or(ProviderError::InvalidOutput)?,model:format!("{}:{}",p.id,p.model),prompt_tokens:prompt,completion_tokens:completion})
+        let v: Value = serde_json::from_slice(&bytes).map_err(|_| ProviderError::InvalidOutput)?;
+        let (text, prompt, completion) = if p.id == "gemini" {
+            let parts = v["candidates"][0]["content"]["parts"]
+                .as_array()
+                .ok_or(ProviderError::InvalidOutput)?;
+            let text = parts
+                .iter()
+                .filter(|x| x["thought"] != true)
+                .filter_map(|x| x["text"].as_str())
+                .collect::<Vec<_>>()
+                .join("");
+            (
+                text,
+                tokens(&v["usageMetadata"]["promptTokenCount"]),
+                tokens(&v["usageMetadata"]["candidatesTokenCount"]),
+            )
+        } else {
+            (
+                v["choices"][0]["message"]["content"]
+                    .as_str()
+                    .unwrap_or("")
+                    .to_owned(),
+                tokens(&v["usage"]["prompt_tokens"]),
+                tokens(&v["usage"]["completion_tokens"]),
+            )
+        };
+        Ok(Answer {
+            text: remove_reasoning(&text).ok_or(ProviderError::InvalidOutput)?,
+            model: format!("{}:{}", p.id, p.model),
+            prompt_tokens: prompt,
+            completion_tokens: completion,
+        })
     };
-    let timer=Delay::from(Duration::from_secs(15));
-    pin_mut!(fetch,timer);
-    match select(fetch,timer).await{Either::Left((r,_))=>r,Either::Right((_,_))=>{controller.abort();Err(ProviderError::Unavailable)}}
+    let timer = Delay::from(Duration::from_secs(15));
+    pin_mut!(fetch, timer);
+    match select(fetch, timer).await {
+        Either::Left((r, _)) => r,
+        Either::Right((_, _)) => {
+            controller.abort();
+            Err(ProviderError::Unavailable)
+        }
+    }
 }
-pub async fn ask(env:&Env,system:&str,messages:&[Value],preferred:Option<&str>,module:Option<&str>,max:i32)->Result<Answer,ProviderError>{
-    if !flag(env,"NARA_ALLOW_EXTERNAL_AI"){return Err(ProviderError::Unavailable);}
-    let mut last=ProviderError::Unavailable;let mut attempts=0;
-    for p in configured(env,preferred,module){
-        for key in &p.keys{
-            if attempts>=4{return Err(last);}attempts+=1;
-            match attempt(&p,key,system,messages,max).await{Ok(a)=>return Ok(a),Err(e)=>last=e}
+pub async fn ask(
+    env: &Env,
+    system: &str,
+    messages: &[Value],
+    preferred: Option<&str>,
+    module: Option<&str>,
+    max: i32,
+) -> Result<Answer, ProviderError> {
+    if !flag(env, "NARA_ALLOW_EXTERNAL_AI") {
+        return Err(ProviderError::Unavailable);
+    }
+    let mut last = ProviderError::Unavailable;
+    let mut attempts = 0;
+    for p in configured(env, preferred, module) {
+        for key in &p.keys {
+            if attempts >= 4 {
+                return Err(last);
+            }
+            attempts += 1;
+            match attempt(&p, key, system, messages, max).await {
+                Ok(a) => return Ok(a),
+                Err(e) => last = e,
+            }
         }
     }
     Err(last)
@@ -106,29 +304,92 @@ pub async fn ask(env:&Env,system:&str,messages:&[Value],preferred:Option<&str>,m
 
 /// Approved document embedding only. Caller supplies text after a content-
 /// bound approval check; no other provider is tried for document content.
-pub async fn embed_document(env:&Env,title:&str,code:&str,parts:&[String])->Result<Vec<Vec<f32>>,ProviderError>{
-    if !flag(env,"NARA_ALLOW_EXTERNAL_AI")||parts.is_empty()||parts.len()>120{return Err(ProviderError::Unavailable);}
-    let key=env.secret("GEMINI_API_KEY").map_err(|_|ProviderError::Unavailable)?.to_string();
-    let key=key.split(|c:char|c==','||c.is_whitespace()).find(|s|(20..=200).contains(&s.len())&&s.bytes().all(|b|b.is_ascii_alphanumeric()||b"._-".contains(&b))).ok_or(ProviderError::Unavailable)?;
-    let mut output=Vec::new();
-    for (i,page) in parts.chunks(16).enumerate(){
+pub async fn embed_document(
+    env: &Env,
+    title: &str,
+    code: &str,
+    parts: &[String],
+) -> Result<Vec<Vec<f32>>, ProviderError> {
+    if !flag(env, "NARA_ALLOW_EXTERNAL_AI") || parts.is_empty() || parts.len() > 120 {
+        return Err(ProviderError::Unavailable);
+    }
+    let key = env
+        .secret("GEMINI_API_KEY")
+        .map_err(|_| ProviderError::Unavailable)?
+        .to_string();
+    let key = key
+        .split(|c: char| c == ',' || c.is_whitespace())
+        .find(|s| {
+            (20..=200).contains(&s.len())
+                && s.bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
+        })
+        .ok_or(ProviderError::Unavailable)?;
+    let mut output = Vec::new();
+    for (i, page) in parts.chunks(16).enumerate() {
         let requests=page.iter().enumerate().map(|(j,text)|json!({"model":"models/gemini-embedding-2","content":{"parts":[{"text":format!("title: {title}\ndocument_code: {code}\nchunk: {}\ncontent:\n{text}",i*16+j+1)}]},"outputDimensionality":768})).collect::<Vec<_>>();
-        let mut h=Headers::new();h.set("Content-Type","application/json").map_err(|_|ProviderError::Unavailable)?;h.set("x-goog-api-key",key).map_err(|_|ProviderError::Unavailable)?;
-        let mut init=RequestInit::new();init.with_method(Method::Post).with_headers(h).with_redirect(RequestRedirect::Error).with_body(Some(json!({"requests":requests}).to_string().into()));
+        let mut h = Headers::new();
+        h.set("Content-Type", "application/json")
+            .map_err(|_| ProviderError::Unavailable)?;
+        h.set("x-goog-api-key", key)
+            .map_err(|_| ProviderError::Unavailable)?;
+        let mut init = RequestInit::new();
+        init.with_method(Method::Post)
+            .with_headers(h)
+            .with_redirect(RequestRedirect::Error)
+            .with_body(Some(json!({"requests":requests}).to_string().into()));
         let req=Request::new_with_init("https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-2:batchEmbedContents",&init).map_err(|_|ProviderError::Unavailable)?;
-        let controller=AbortController::default();let signal=controller.signal();
-        let job=async{
-            let mut r=Fetch::Request(req).send_with_signal(&signal).await.map_err(|_|ProviderError::Unavailable)?;
-            if !(200..300).contains(&r.status_code()){return Err(ProviderError::Unavailable);}
-            let stream=r.stream().map_err(|_|ProviderError::Unavailable)?;pin_mut!(stream);
-            let mut bytes=Vec::new();
-            while let Some(chunk)=stream.next().await{let chunk=chunk.map_err(|_|ProviderError::Unavailable)?;if bytes.len().checked_add(chunk.len()).is_none_or(|n|n>1_000_000){return Err(ProviderError::InvalidOutput);}bytes.extend_from_slice(&chunk);}
-            let parsed:Value=serde_json::from_slice(&bytes).map_err(|_|ProviderError::InvalidOutput)?;
-            let arr=parsed["embeddings"].as_array().filter(|a|a.len()==page.len()).ok_or(ProviderError::InvalidOutput)?;
-            let mut result=Vec::new();for e in arr{let v:Vec<f32>=serde_json::from_value(e["values"].clone()).map_err(|_|ProviderError::InvalidOutput)?;if v.len()!=768||v.iter().any(|n|!n.is_finite())||v.iter().all(|n|*n==0.0){return Err(ProviderError::InvalidOutput);}result.push(v);}Ok(result)
+        let controller = AbortController::default();
+        let signal = controller.signal();
+        let job = async {
+            let mut r = Fetch::Request(req)
+                .send_with_signal(&signal)
+                .await
+                .map_err(|_| ProviderError::Unavailable)?;
+            if !(200..300).contains(&r.status_code()) {
+                return Err(ProviderError::Unavailable);
+            }
+            let stream = r.stream().map_err(|_| ProviderError::Unavailable)?;
+            pin_mut!(stream);
+            let mut bytes = Vec::new();
+            while let Some(chunk) = stream.next().await {
+                let chunk = chunk.map_err(|_| ProviderError::Unavailable)?;
+                if bytes
+                    .len()
+                    .checked_add(chunk.len())
+                    .is_none_or(|n| n > 1_000_000)
+                {
+                    return Err(ProviderError::InvalidOutput);
+                }
+                bytes.extend_from_slice(&chunk);
+            }
+            let parsed: Value =
+                serde_json::from_slice(&bytes).map_err(|_| ProviderError::InvalidOutput)?;
+            let arr = parsed["embeddings"]
+                .as_array()
+                .filter(|a| a.len() == page.len())
+                .ok_or(ProviderError::InvalidOutput)?;
+            let mut result = Vec::new();
+            for e in arr {
+                let v: Vec<f32> = serde_json::from_value(e["values"].clone())
+                    .map_err(|_| ProviderError::InvalidOutput)?;
+                if v.len() != 768 || v.iter().any(|n| !n.is_finite()) || v.iter().all(|n| *n == 0.0)
+                {
+                    return Err(ProviderError::InvalidOutput);
+                }
+                result.push(v);
+            }
+            Ok(result)
         };
-        let timer=Delay::from(Duration::from_secs(15));pin_mut!(job,timer);
-        let mut batch=match select(job,timer).await{Either::Left((r,_))=>r?,Either::Right((_,_))=>{controller.abort();return Err(ProviderError::Unavailable);}};
+        let timer = Delay::from(Duration::from_secs(15));
+        pin_mut!(job, timer);
+        let mut batch = match select(job, timer).await {
+            Either::Left((r, _)) => r?,
+            Either::Right((_, _)) => {
+                controller.abort();
+                return Err(ProviderError::Unavailable);
+            }
+        };
         output.append(&mut batch);
     }
     Ok(output)

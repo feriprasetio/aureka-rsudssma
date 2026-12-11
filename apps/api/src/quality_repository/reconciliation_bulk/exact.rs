@@ -228,7 +228,9 @@ impl QualityRepository {
     ) -> Result<Value> {
         let mut tx = self.pool.begin().await?;
         authorize(&mut tx, actor, year, room).await?;
-        if owner_only && !crate::quality_repository::bulk_validation::mass_owner(&mut tx, actor).await? {
+        if owner_only
+            && !crate::quality_repository::bulk_validation::mass_owner(&mut tx, actor).await?
+        {
             return Err(RpcError::Forbidden);
         }
         let rows = collect(&mut tx, year, room, None, false).await?;
@@ -264,7 +266,9 @@ impl QualityRepository {
         let reason = format!("Kecocokan unik sumber dan master tanpa konflik; {reason}");
         let mut tx = self.pool.begin().await?;
         authorize(&mut tx, actor, year, room).await?;
-        if owner_only && !crate::quality_repository::bulk_validation::mass_owner(&mut tx, actor).await? {
+        if owner_only
+            && !crate::quality_repository::bulk_validation::mass_owner(&mut tx, actor).await?
+        {
             return Err(RpcError::Forbidden);
         }
         let snapshot = collect(&mut tx, year, room, None, false).await?;

@@ -99,23 +99,31 @@ pub(super) async fn sync_patient_index(
     Ok(())
 }
 
-impl QualityRepository{
+impl QualityRepository {
     /// Maintenance-only rebuild from verified source records. Never invoke
     /// from public endpoints. Requires complete hospital-wide source visibility.
-    pub async fn patient_index_sync(&self,actor:Uuid)->Result<i64>{
-        let mut tx=self.pool.begin().await?;
-        let c=super::governance_rpc::me(&mut tx,actor).await?;
-        if c.role!="ADMIN"{return Err(RpcError::Forbidden);}
-        super::canonical_encounter::clinical_access(&mut tx,&c).await?;
+    pub async fn patient_index_sync(&self, actor: Uuid) -> Result<i64> {
+        let mut tx = self.pool.begin().await?;
+        let c = super::governance_rpc::me(&mut tx, actor).await?;
+        if c.role != "ADMIN" {
+            return Err(RpcError::Forbidden);
+        }
+        super::canonical_encounter::clinical_access(&mut tx, &c).await?;
         // Serializes all source changes during recomputation. Run only in
         // maintenance mode; application and source writers cannot interleave.
-        sqlx::query("LOCK TABLE aureka_quality.quality_records IN SHARE ROW EXCLUSIVE MODE").execute(&mut *tx).await?;
-        sqlx::query("LOCK TABLE aureka_quality.patient_index IN SHARE ROW EXCLUSIVE MODE").execute(&mut *tx).await?;
-        let rooms=super::canonical_encounter::scoped_rooms(&mut tx,actor,&c,None).await?;
+        sqlx::query("LOCK TABLE aureka_quality.quality_records IN SHARE ROW EXCLUSIVE MODE")
+            .execute(&mut *tx)
+            .await?;
+        sqlx::query("LOCK TABLE aureka_quality.patient_index IN SHARE ROW EXCLUSIVE MODE")
+            .execute(&mut *tx)
+            .await?;
+        let rooms = super::canonical_encounter::scoped_rooms(&mut tx, actor, &c, None).await?;
         let incomplete=sqlx::query_scalar::<_,bool>("SELECT EXISTS(SELECT 1 FROM aureka_quality.quality_records
             WHERE measurement_grain='patient_episode' AND archived_at IS NULL AND status<>'archived' AND NOT room_id=ANY($1::bigint[]))")
             .bind(&rooms).fetch_one(&mut *tx).await?;
-        if incomplete{return Err(RpcError::Forbidden);}
+        if incomplete {
+            return Err(RpcError::Forbidden);
+        }
         let count=sqlx::query_scalar::<_,i64>(r#"WITH e AS MATERIALIZED (
             SELECT q.id,aureka_quality.normalize_no_rm(d.no_rm) rm,d.nama_pasien nama,d.diagnosis diag,
             q.room_id,coalesce(q.record_date,(q.created_at AT TIME ZONE 'Asia/Pontianak')::date) day,q.created_at
@@ -137,7 +145,17 @@ impl QualityRepository{
         ) SELECT count(*) FROM changed"#).bind(rooms).fetch_one(&mut *tx).await?;
         // Never delete historical identities or silently relink evidence. A
         // separate reviewed reconciliation is needed for stale patient links.
-        super::governance_rpc::write_audit(&mut tx,actor,&c,"patient_index_sync","patient_index",None,serde_json::json!({"updated_count":count})).await?;
-        tx.commit().await?;Ok(count)
+        super::governance_rpc::write_audit(
+            &mut tx,
+            actor,
+            &c,
+            "patient_index_sync",
+            "patient_index",
+            None,
+            serde_json::json!({"updated_count":count}),
+        )
+        .await?;
+        tx.commit().await?;
+        Ok(count)
     }
 }

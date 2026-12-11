@@ -1,6 +1,6 @@
 // Shared private SQL projections copied from candidate native repositories.
 // No dynamic SQL or client-supplied table/column names.
-pub const INM_SCOPE:&str=r#"SELECT (aureka_system.inm_source_fingerprint($1)||jsonb_build_object('profile_rows',coalesce((
+pub const INM_SCOPE: &str = r#"SELECT (aureka_system.inm_source_fingerprint($1)||jsonb_build_object('profile_rows',coalesce((
   select jsonb_agg(jsonb_build_object(
    'id',p.id,'room_id',p.room_id,'code',p.code,'title',p.title,'indicator_type',p.indicator_type,'category',p.category,
    'unit_of_measure',p.unit_of_measure,'target_text',p.target_text,'target_operator',p.target_operator,'target_value',p.target_value,
@@ -9,7 +9,7 @@ pub const INM_SCOPE:&str=r#"SELECT (aureka_system.inm_source_fingerprint($1)||js
   ) order by p.room_id,p.code,p.id)
   from aureka_quality.indicator_profiles p where p.profile_year=$1 and p.status='published' and p.is_active and p.indicator_type ilike 'INM%'
  ),'[]'::jsonb)))::text"#;
-pub const INM_PAGE:&str=r#"SELECT (coalesce((
+pub const INM_PAGE: &str = r#"SELECT (coalesce((
   with profiles as materialized (
    select p.id,p.room_id from aureka_quality.indicator_profiles p
    where p.profile_year=$1 and p.status='published' and p.is_active and p.indicator_type ilike 'INM%'
@@ -33,7 +33,7 @@ pub const INM_PAGE:&str=r#"SELECT (coalesce((
    order by r.created_at desc,r.id)
   from page r left join reviews v on v.record_id=r.id
  ),'[]'::jsonb))::text"#;
-pub const PERIODS:&str=r#"SELECT (with bounds as (select date_trunc('month',now() at time zone 'Asia/Pontianak')::date as cutoff),
+pub const PERIODS: &str = r#"SELECT (with bounds as (select date_trunc('month',now() at time zone 'Asia/Pontianak')::date as cutoff),
  periods as (
   select distinct to_char(q.record_date,'YYYY-MM') as period
   from aureka_quality.quality_records q cross join bounds b
@@ -44,7 +44,7 @@ pub const PERIODS:&str=r#"SELECT (with bounds as (select date_trunc('month',now(
   order by period desc limit 3
  )
  select coalesce(jsonb_agg(period order by period desc),'[]'::jsonb) from periods)::text"#;
-pub const SPM_PAGE:&str=r#"SELECT (with profiles as materialized(select id,code,room_id from aureka_quality.spm_shared_profiles($1)),
+pub const SPM_PAGE: &str = r#"SELECT (with profiles as materialized(select id,code,room_id from aureka_quality.spm_shared_profiles($1)),
  src as materialized(select r.id,r.room_id,r.record_date,r.status,r.created_at,r.updated_at,r.core_data from aureka_quality.spm_shared_records($1) r order by r.id limit $3 offset $2),
  projected as(
  select s.id,s.room_id,s.record_date,s.status,s.created_at,s.updated_at,
@@ -56,7 +56,7 @@ pub const SPM_PAGE:&str=r#"SELECT (with profiles as materialized(select id,code,
  from src s),
  reviews as(select x.record_id,x.indicator_id,x.review_status,x.response_code,x.response_label,aureka_quality.spm_project_response(x.raw_value) as raw_value from aureka_quality.quality_record_responses x join src s on s.id=x.record_id join profiles p on p.id=x.indicator_id and p.room_id=s.room_id)
  select jsonb_build_object('rows',(select coalesce(jsonb_agg(to_jsonb(projected) order by id),'[]') from projected),'reviews',(select coalesce(jsonb_agg(to_jsonb(reviews) order by record_id,indicator_id),'[]') from reviews)))::text"#;
-pub const LIVE_AGGREGATES:&str=r#"WITH bounds AS (
+pub const LIVE_AGGREGATES: &str = r#"WITH bounds AS (
             SELECT date_trunc('month',now() AT TIME ZONE 'Asia/Pontianak')::date cutoff,
             extract(year FROM date_trunc('month',now() AT TIME ZONE 'Asia/Pontianak')-interval '1 day')::integer yr,
             to_char(now() AT TIME ZONE 'Asia/Pontianak','YYYY-MM-DD') today
