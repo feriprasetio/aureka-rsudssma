@@ -12,8 +12,8 @@ use futures_util::{
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
-use tokio_postgres::{Client, Transaction};
 use std::time::Duration;
+use tokio_postgres::{Client, Transaction};
 use worker::{
     AbortController, Delay, Env, Fetch, Headers, Method, Request, RequestInit, RequestRedirect,
     Response,
@@ -492,8 +492,7 @@ struct SummaryInput {
 }
 
 async fn fetch_summary(env: &Env, topic: &str) -> R<Value> {
-    const ENDPOINT: &str =
-        "https://br-autumn-sunset-biqs81el-naraagent.compute.c-5.ap-southeast-1.aws.neon.tech/analysis";
+    const ENDPOINT: &str = "https://br-autumn-sunset-biqs81el-naraagent.compute.c-5.ap-southeast-1.aws.neon.tech/analysis";
     let secret = env
         .secret("NARA_ORIGIN_SECRET")
         .map_err(|_| AuthError::Unavailable)?

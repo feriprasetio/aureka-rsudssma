@@ -423,13 +423,17 @@ fn observation(p: &Value, row: &Value) -> Option<Obs> {
         return response["numerator"].as_bool().map(yes);
     }
     if outpatient(p) {
-        let mut form = core["form_data"].as_object().cloned().unwrap_or_default();
-        if let Some(extra) = core["form_fields"].as_object() {
-            form.extend(extra.clone());
-        }
+        // form_fields overrides form_data, including explicit null values.
+        // Borrow the matching entry instead of cloning both full form maps.
+        let field = |key: &str| {
+            core["form_fields"]
+                .as_object()
+                .and_then(|form| form.get(key))
+                .or_else(|| core["form_data"].as_object().and_then(|form| form.get(key)))
+        };
         if ["Klinik", "Dokter"]
             .iter()
-            .any(|k| form.get(*k).is_none_or(|v| s(v).is_empty()))
+            .any(|k| field(k).is_none_or(|v| s(v).is_empty()))
         {
             return None;
         }
@@ -441,8 +445,7 @@ fn observation(p: &Value, row: &Value) -> Option<Obs> {
         ]
         .iter()
         .find_map(|k| {
-            form.get(*k)
-                .filter(|v| !v.is_null() && (!s(v).is_empty() || v.is_number()))
+            field(k).filter(|v| !v.is_null() && (!s(v).is_empty() || v.is_number()))
         })?;
         let v = waiting(v)?;
         let threshold = waiting(&p["schema_json"]["threshold_minutes"]).unwrap_or(60.0);
@@ -567,7 +570,7 @@ pub fn calculate_results(
         }
     }
     let mut ids = HashSet::new();
-    let mut out = Vec::new();
+    let mut out = Vec::with_capacity(profiles.len());
     for p in profiles {
         let id = p["id"].as_str().ok_or("profile_id")?;
         if !ids.insert(id) || p["profile_year"].as_i64() != Some(year as i64) || visit_issue(p) {
@@ -651,7 +654,16 @@ pub fn hydrate(
     rows: &[Value],
     reviews: &[Value],
 ) -> Result<Vec<Value>, &'static str> {
-    if rows.len() > 100000 || reviews.len() > 2_000_000 {
+    hydrate_owned(profiles, rows.to_vec(), reviews)
+}
+
+/// Consume owned rows, avoiding a second full copy of every JSON record.
+pub fn hydrate_owned(
+    profiles: &[Value],
+    mut result: Vec<Value>,
+    reviews: &[Value],
+) -> Result<Vec<Value>, &'static str> {
+    if result.len() > 100000 || reviews.len() > 2_000_000 {
         return Err("source_cap");
     }
     let pmap: HashMap<&str, &Value> = profiles
@@ -661,8 +673,7 @@ pub fn hydrate(
     if pmap.len() != profiles.len() {
         return Err("duplicate_profile");
     }
-    let mut result = rows.to_vec();
-    let mut indices = HashMap::new();
+    let mut indices = HashMap::with_capacity(result.len());
     for (i, r) in result.iter().enumerate() {
         let id = r["id"].as_str().ok_or("row")?.to_owned();
         if indices.insert(id, i).is_some() {
@@ -670,7 +681,7 @@ pub fn hydrate(
         }
     }
     let approved = |s: &str| matches!(s, "classified" | "not_required");
-    let mut decisions: HashMap<(String, String), (&Value, String)> = HashMap::new();
+    let mut decisions: HashMap<(&str, &str), (&Value, String)> = HashMap::new();
     for r in reviews {
         let id = r["record_id"].as_str().ok_or("review_record")?;
         let pid = r["indicator_id"].as_str().ok_or("review_profile")?;
@@ -684,33 +695,33 @@ pub fn hydrate(
             status
         };
         let e = decisions
-            .entry((id.to_owned(), pid.to_owned()))
-            .or_insert((r, status.clone()));
+            .entry((id, pid))
+            .or_insert_with(|| (r, status.clone()));
         if !approved(&status) && approved(&e.1) {
             e.1 = status;
         }
     }
     for ((id, pid), (review, status)) in decisions {
-        let row = &mut result[indices[&id]];
-        let p = pmap[pid.as_str()];
+        let row = &mut result[indices[id]];
+        let p = pmap[pid];
         if row["room_id"] != p["room_id"] {
             return Err("foreign_room");
         }
         let code = p["code"].as_str().ok_or("code")?;
-        let mut core = row["core_data"].as_object().cloned().unwrap_or_default();
-        let mut vals = core
-            .get("indicator_values")
-            .and_then(Value::as_object)
-            .cloned()
-            .unwrap_or_default();
-        let key = if vals.contains_key(code) {
+        let vals = row["core_data"]["indicator_values"].as_object();
+        let key = if vals.is_some_and(|v| v.contains_key(code)) {
             code
-        } else if vals.contains_key(&pid) {
-            &pid
+        } else if vals.is_some_and(|v| v.contains_key(pid)) {
+            pid
         } else {
             code
         };
-        if let Some(v) = vals.get_mut(key).filter(|v| v.is_object()) {
+        if let Some(v) = row
+            .get_mut("core_data")
+            .and_then(|core| core.get_mut("indicator_values"))
+            .and_then(|vals| vals.get_mut(key))
+            .filter(|v| v.is_object())
+        {
             v["review_status"] = json!(status);
         } else {
             let mut raw = review["raw_value"].as_object().cloned().unwrap_or_default();
@@ -734,10 +745,16 @@ pub fn hydrate(
                 raw.insert("code".into(), review["response_code"].clone());
             }
             raw.insert("review_status".into(), json!(status));
-            vals.insert(code.to_owned(), Value::Object(raw));
+            let mut core = row["core_data"].take();
+            if !core.is_object() {
+                core = json!({});
+            }
+            if !core["indicator_values"].is_object() {
+                core["indicator_values"] = json!({});
+            }
+            core["indicator_values"][code] = Value::Object(raw);
+            row["core_data"] = core;
         }
-        core.insert("indicator_values".into(), Value::Object(vals));
-        row["core_data"] = Value::Object(core);
     }
     Ok(result)
 }
@@ -752,7 +769,7 @@ pub fn hydrate_inm(profiles: &[Value], flat: &[Value]) -> Result<Vec<Value>, &'s
         rows.push(json!({"id":r["id"],"room_id":r["room_id"],"record_date":r["record_date"],"status":r["status"],"created_at":r["created_at"],"updated_at":r["updated_at"],
             "core_data":{"indicator_values":r["indicator_values"],"source_import":r["source_import"],"record_date":r["core_record_date"],"admission_at":r["admission_at"],"form_fields":r["form_fields"],"form_data":r["form_data"]}}));
     }
-    hydrate(profiles, &rows, &reviews)
+    hydrate_owned(profiles, rows, &reviews)
 }
 /// SPM visitation uses the same result engine for provisional and validated
 /// sets. Count denominator episodes separately in the authorized manifest.

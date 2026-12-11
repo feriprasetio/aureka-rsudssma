@@ -127,8 +127,9 @@ mod edge {
 
     #[event(fetch)]
     async fn main(req: Request, env: Env, _ctx: Context) -> Result<Response> {
+        let path = req.path();
         #[cfg(feature = "ci-local-pg")]
-        if req.path() == "/readyz"
+        if path == "/readyz"
             && !req
                 .url()
                 .ok()
@@ -136,22 +137,22 @@ mod edge {
         {
             return reply(r#"{"status":"unavailable"}"#, 503);
         }
-        if crate::document_ingest_routes::handles(&req.path()) {
+        if crate::document_ingest_routes::handles(&path) {
             return crate::document_ingest_routes::dispatch(req, &env).await;
         }
-        if crate::quality_calculator_routes::handles(&req.path()) {
+        if crate::quality_calculator_routes::handles(&path) {
             return crate::quality_calculator_routes::dispatch(req, &env).await;
         }
-        if crate::nara_routes::handles(&req.path()) {
+        if crate::nara_routes::handles(&path) {
             return crate::nara_routes::dispatch(req, &env).await;
         }
-        if crate::managed_auth_routes::handles(&req.path()) {
+        if crate::managed_auth_routes::handles(&path) {
             return crate::managed_auth_routes::dispatch(req, &env).await;
         }
-        if crate::native_auth_routes::handles(&req.path()) {
+        if crate::native_auth_routes::handles(&path) {
             return crate::native_auth_routes::dispatch(req, &env).await;
         }
-        match (req.method(), req.path().as_str()) {
+        match (req.method(), path.as_str()) {
             (Method::Get, "/healthz") => reply(r#"{"status":"ok"}"#, 200),
             (Method::Get, "/readyz") => match readiness(&env).await {
                 Ok(true) => reply(r#"{"status":"ok"}"#, 200),

@@ -1,0 +1,19 @@
+name: Rust backend performance parity
+on:
+  push:
+    branches: [main]
+    paths: ['crates/engine/**', 'crates/aureka-worker/**', '.github/workflows/rust-backend-performance.yml']
+  pull_request:
+    paths: ['crates/engine/**', 'crates/aureka-worker/**', '.github/workflows/rust-backend-performance.yml']
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: cargo test --locked --release -p aureka-engine --test hydration_performance
+      - run: cargo test --locked --release -p aureka-engine --test hydration_performance -- --ignored --nocapture
