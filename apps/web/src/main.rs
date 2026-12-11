@@ -170,19 +170,59 @@ mod preview {
     #[component]
     pub fn App() -> impl IntoView {
         let route_hash = RwSignal::new(browser_hash());
-        let route = move || current_workspace(&route_hash.get());
+        let resolved_route = Memo::new(move |_| current_workspace(&route_hash.get()));
+        let route = move || resolved_route.get();
         let verification_route = move || route_hash.get().starts_with("#v/");
         let native_route = move || route_hash.get() == "#native-session";
         let active_workspace = move || route().filter(|value| value.module != Module::Home);
         let show_dashboard = move || route().is_some_and(|value| value.module == Module::Home);
+        // Keep laboratory state after its first visit, but avoid constructing
+        // hundreds of hidden nodes when users open a workspace directly.
+        let is_laboratory = |hash: &str| {
+            current_workspace(hash).is_none()
+                && !hash.starts_with("#v/")
+                && hash != "#native-session"
+        };
+        let lab_visited = RwSignal::new(is_laboratory(&route_hash.get_untracked()));
         let mobile_menu_open = RwSignal::new(false);
         let mobile_category = RwSignal::new(None::<&'static str>);
         let listener = window_event_listener_untyped("hashchange", move |_| {
             mobile_menu_open.set(false);
             mobile_category.set(None);
-            route_hash.set(browser_hash());
+            let hash = browser_hash();
+            if is_laboratory(&hash) && !lab_visited.get_untracked() {
+                lab_visited.set(true);
+            }
+            route_hash.set(hash);
         });
         on_cleanup(move || listener.remove());
+        // A lazy-mounted anchor may not exist when the browser processes the
+        // hash. Restore only known laboratory anchors after the view renders.
+        Effect::new(move |_| {
+            let hash = route_hash.get();
+            if matches!(
+                hash.as_str(),
+                "#preview"
+                    | "#quality-preview"
+                    | "#clinical-form"
+                    | "#incident-form"
+                    | "#spm-form"
+                    | "#import-form"
+                    | "#workbook-inspector"
+                    | "#governance-preview"
+                    | "#oppe-preview"
+                    | "#staging-session"
+                    | "#public-preview"
+            ) {
+                leptos::leptos_dom::helpers::request_animation_frame(move || {
+                    if browser_hash() == hash
+                        && let Some(element) = document().get_element_by_id(&hash[1..])
+                    {
+                        element.scroll_into_view();
+                    }
+                });
+            }
+        });
         let appearance = RwSignal::new(crate::appearance_settings::load());
         let spatial = RwSignal::new(crate::spatial_settings::load());
         let theme = RwSignal::new(saved_theme());
@@ -514,6 +554,7 @@ mod preview {
                                 </section>
                             }
                         })}
+                        <Show when=move || lab_visited.get()>
                         <div id="preview" class="preview-content" hidden=move || active_workspace().is_some() || show_dashboard() || verification_route() || native_route()>
                         <p class="eyebrow">"WORKSPACE / PENGEMBANGAN"</p>
                         <h1>"Laboratorium kalkulasi Rust"</h1>
@@ -599,6 +640,7 @@ mod preview {
                         <crate::public_preview::PublicPreview/>
                         <crate::legal_workspace::PublicationDesk/>
                         </div>
+                        </Show>
                         <footer>"AUREKA · Pengembangan migrasi Rust · Belum siap produksi"</footer>
                     </main>
                 </div>

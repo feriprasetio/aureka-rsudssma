@@ -335,7 +335,7 @@ try {
    'hospital_management','education_training','director_supervisory_board','settings'
  ]);
  assert.equal(await page.locator('#workspace-nav a.workspace-link[aria-current=page]').count(),1);
- await page.locator('#workspace-route a[href="#/dashboard"]').click();
+ await page.locator('#workspace-route a.workspace-shortcut[href="#/dashboard"]').click();
  await page.locator('#actionable-dashboard').waitFor();
  assert.equal(await page.locator('#calculate').isVisible(),false);
  assert.equal(await page.locator('.dashboard-action').count(),4);

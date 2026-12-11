@@ -429,29 +429,37 @@ pub fn Mascot() -> impl IntoView {
     let clip = RwSignal::new(0usize);
     let progress = RwSignal::new(0.0_f64);
     let playing = RwSignal::new(false);
-    // Explicit opt-in playback, capped at 5 frames/s for the CPU/SVG preview.
-    // No pose computation when closed or paused; cancel the callback on unmount.
-    let timer = set_interval_with_handle(
-        move || {
-            if opened.try_get_untracked() != Some(true) || playing.try_get_untracked() != Some(true)
-            {
-                return;
+    // Register a timer only during opt-in playback. Effect cleanup cancels it
+    // on pause, close and unmount; the idle UI schedules no animation ticks.
+    Effect::new(move |_| {
+        if !opened.get() || !playing.get() {
+            return;
+        }
+        match set_interval_with_handle(
+            move || {
+                if opened.try_get_untracked() != Some(true)
+                    || playing.try_get_untracked() != Some(true)
+                {
+                    return;
+                }
+                let duration = model.with_untracked(|m| {
+                    m.as_ref()
+                        .and_then(|m| m.clips.get(clip.get_untracked()))
+                        .map(|c| c.duration)
+                });
+                if let Some(d) = duration {
+                    progress.update(|p| *p = (*p + 0.2 / d).rem_euclid(1.));
+                }
+            },
+            Duration::from_millis(200),
+        ) {
+            Ok(handle) => on_cleanup(move || handle.clear()),
+            Err(_) => {
+                playing.set(false);
+                status.set("Pemutaran tidak tersedia pada browser ini.".into());
             }
-            let duration = model.with_untracked(|m| {
-                m.as_ref()
-                    .and_then(|m| m.clips.get(clip.get_untracked()))
-                    .map(|c| c.duration)
-            });
-            if let Some(d) = duration {
-                progress.update(|p| *p = (*p + 0.2 / d).rem_euclid(1.));
-            }
-        },
-        Duration::from_millis(200),
-    );
-    let timer_ready = timer.is_ok();
-    if let Ok(handle) = timer {
-        on_cleanup(move || handle.clear());
-    }
+        }
+    });
     view! {<article class="portal-card nara-mascot-card"><h3>"NARA · Maskot medis"</h3><p>"Siap membantu dalam mode contoh."</p>
         <button type="button" class="secondary" disabled=move||busy.get() aria-expanded=move||opened.get().to_string() on:click=move|_|{
             if opened.get_untracked(){playing.set(false);opened.set(false);return;}opened.set(true);if model.with_untracked(|v|v.is_some()){return;}busy.set(true);status.set("Memuat model lokal…".into());
@@ -461,7 +469,7 @@ pub fn Mascot() -> impl IntoView {
             {move||if opened.get(){model.with(|m|m.as_ref().and_then(|m|pose(m,clip.get(),progress.get())).map(|tris|{let url=render(&tris,angle.get());view!{<img class="nara-mascot-render" src=url alt="NARA, maskot orangutan medis, pose animasi"/>}}))}else{None}}
             <label>"Animasi asli"<select disabled=move||!model.with(|m|m.is_some()) prop:value=move||clip.get().to_string() on:change=move|ev|{if let Ok(i)=event_target_value(&ev).parse::<usize>()&&i<CLIPS.len(){playing.set(false);clip.set(i);progress.set(0.);}}>{CLIPS.into_iter().enumerate().map(|(i,(_,label))|view!{<option value=i.to_string()>{label}</option>}).collect_view()}</select></label>
             <label>"Posisi animasi"<input type="range" min="0" max="100" step="1" disabled=move||!model.with(|m|m.is_some()) prop:value=move||(progress.get()*100.).round().to_string() on:input=move|ev|{if let Ok(v)=event_target_value(&ev).parse::<f64>()&&v.is_finite(){playing.set(false);progress.set(v.clamp(0.,100.)/100.);}}/><output>{move||format!("{:.0}%",progress.get()*100.)}</output></label>
-            <div class="actions"><button type="button" disabled=move||!timer_ready||!model.with(|m|m.is_some()) aria-pressed=move||playing.get().to_string() on:click=move|_|playing.update(|p|*p = !*p)>{move||if playing.get(){"Jeda"}else{"Putar animasi"}}</button><button type="button" class="secondary" on:click=move|_|{playing.set(false);progress.set(0.);}>"Kembali ke awal"</button></div>
+            <div class="actions"><button type="button" disabled=move||!model.with(|m|m.is_some()) aria-pressed=move||playing.get().to_string() on:click=move|_|playing.update(|p|*p = !*p)>{move||if playing.get(){"Jeda"}else{"Putar animasi"}}</button><button type="button" class="secondary" on:click=move|_|{playing.set(false);progress.set(0.);}>"Kembali ke awal"</button></div>
             <p class="hint">"Pemutaran pratinjau lokal, bukan respons AI atau notifikasi klinis. Tidak otomatis diputar."</p>
             <div class="actions"><button type="button" disabled=move||!model.with(|m|m.is_some()) on:click=move|_|angle.update(|a|*a=(*a-30).rem_euclid(360))>"Putar kiri"</button><button type="button" disabled=move||!model.with(|m|m.is_some()) on:click=move|_|angle.update(|a|*a=(*a+30).rem_euclid(360))>"Putar kanan"</button><button type="button" class="secondary" on:click=move|_|angle.set(0)>"Reset"</button></div>
         </div>

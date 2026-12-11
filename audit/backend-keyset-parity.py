@@ -84,6 +84,38 @@ BEGIN
     IF new_spm(2026,i,400)::jsonb IS DISTINCT FROM old_spm(2026,n,400)::jsonb THEN RAISE EXCEPTION 'SPM keyset parity failed at %',n; END IF;
   END LOOP;
 END $test$;
+
+CREATE INDEX keyset_fixture_spm_idx ON aureka_quality.quality_records(profile_year,id) WHERE archived_at IS NULL;
+ANALYZE aureka_quality.quality_records;
+DO $bench$
+DECLARE
+ t text; i text; si text; previous jsonb; started timestamptz;
+ a double precision[] := '{}'; b double precision[] := '{}';
+ c double precision[] := '{}'; d double precision[] := '{}';
+ n integer := 40000;
+BEGIN
+ previous := old_inm(2026,n-1,1)::jsonb;
+ t := previous->0->>'created_at'; i := previous->0->>'id';
+ si := old_spm(2026,n-1,1)::jsonb->'rows'->0->>'id';
+ PERFORM old_inm(2026,n,400); PERFORM new_inm(2026,t,i,400);
+ PERFORM old_spm(2026,n,400); PERFORM new_spm(2026,si,400);
+ FOR j IN 1..7 LOOP
+   started := clock_timestamp(); PERFORM old_inm(2026,n,400);
+   a := array_append(a,extract(epoch from clock_timestamp()-started)::double precision*1000);
+   started := clock_timestamp(); PERFORM new_inm(2026,t,i,400);
+   b := array_append(b,extract(epoch from clock_timestamp()-started)::double precision*1000);
+   started := clock_timestamp(); PERFORM old_spm(2026,n,400);
+   c := array_append(c,extract(epoch from clock_timestamp()-started)::double precision*1000);
+   started := clock_timestamp(); PERFORM new_spm(2026,si,400);
+   d := array_append(d,extract(epoch from clock_timestamp()-started)::double precision*1000);
+ END LOOP;
+ RAISE NOTICE 'INM_PAGE_BENCH offset=% page=400 baseline_ms=% optimized_ms=%',n,
+   (SELECT round((percentile_cont(.5) within group(order by x))::numeric,3) FROM unnest(a) x),
+   (SELECT round((percentile_cont(.5) within group(order by x))::numeric,3) FROM unnest(b) x);
+ RAISE NOTICE 'SPM_PAGE_BENCH offset=% page=400 baseline_ms=% optimized_ms=%',n,
+   (SELECT round((percentile_cont(.5) within group(order by x))::numeric,3) FROM unnest(c) x),
+   (SELECT round((percentile_cont(.5) within group(order by x))::numeric,3) FROM unnest(d) x);
+END $bench$;
 ROLLBACK;
 """
 subprocess.run(["psql", "-X", "-v", "ON_ERROR_STOP=1", os.environ["SYNTHETIC_DATABASE_URL"]], input=sql, text=True, check=True)

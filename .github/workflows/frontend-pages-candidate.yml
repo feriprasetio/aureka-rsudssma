@@ -8,6 +8,8 @@ on:
       - 'crates/engine/**'
       - 'crates/contracts/**'
       - 'audit/browser-preview.mjs'
+      - 'audit/frontend-performance.mjs'
+      - 'audit/test-frontend-cache.py'
       - 'audit/install-ci-chromium.sh'
       - 'scripts/build-pages-preview.sh'
       - '.github/workflows/frontend-pages-candidate.yml'
@@ -33,18 +35,26 @@ jobs:
       - name: Verify locked WASM and static build
         run: |
           cargo clippy --locked -p aureka-web --target wasm32-unknown-unknown --all-targets -- -D warnings
+          python3 audit/test-frontend-cache.py
           bash scripts/build-pages-preview.sh
       - name: Browser regressions (synthetic only)
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/aureka-browser"
-          cp audit/browser-preview.mjs "$RUNNER_TEMP/aureka-browser/"
+          cp audit/browser-preview.mjs audit/frontend-performance.mjs "$RUNNER_TEMP/aureka-browser/"
           npm install --prefix "$RUNNER_TEMP/aureka-browser" --ignore-scripts --no-audit --no-fund --save-exact playwright@1.58.2
           bash audit/install-ci-chromium.sh "$RUNNER_TEMP/aureka-browser/node_modules/.bin/playwright"
           python3 -m http.server 8765 --bind 127.0.0.1 --directory apps/web/dist > "$RUNNER_TEMP/aureka-http.log" 2>&1 &
           trap 'kill $! 2>/dev/null || true' EXIT
           for i in $(seq 1 30); do if curl -fs http://127.0.0.1:8765/ >/dev/null; then break; fi; sleep 1; done
           node "$RUNNER_TEMP/aureka-browser/browser-preview.mjs"
+          node "$RUNNER_TEMP/aureka-browser/frontend-performance.mjs" apps/web/dist "$RUNNER_TEMP/frontend-performance.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: frontend-performance-evidence
+          path: ${{ runner.temp }}/frontend-performance.json
+          if-no-files-found: ignore
       - name: Require clean committed formatting
         run: git diff --exit-code
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
