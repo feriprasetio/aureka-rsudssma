@@ -22,12 +22,10 @@ class ManagedAuthPanel extends HTMLElement {
     }
     this.innerHTML = `
       <form autocomplete="on">
-        <label>Nama <input name="name" autocomplete="name" maxlength="120"></label>
         <label>Email <input name="email" type="email" autocomplete="username" maxlength="254"></label>
         <label>Kata sandi <input name="password" type="password" autocomplete="current-password" maxlength="128"></label>
         <label>Kode verifikasi <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10"></label>
         <button type="submit">Masuk</button>
-        <button type="button" data-action="register">Daftar</button>
         <button type="button" data-action="sendCode">Kirim kode verifikasi</button>
         <button type="button" data-action="verify">Verifikasi email</button>
         <button type="button" data-action="forgot">Lupa kata sandi</button>
@@ -47,6 +45,15 @@ class ManagedAuthPanel extends HTMLElement {
     if (resetError) status.textContent = "Tautan pemulihan tidak valid atau kedaluwarsa.";
     let refreshTimer;
     let busy = false;
+    let active = true;
+    const scheduleRefresh = () => {
+      clearTimeout(refreshTimer);
+      if (active) refreshTimer = setTimeout(() => {
+        if (!active) return;
+        if (busy || password.value || form.contains(document.activeElement)) scheduleRefresh();
+        else void run("refresh");
+      }, 60_000);
+    };
     const clear = () => {
       clearTimeout(refreshTimer);
       session.textContent = "";
@@ -77,20 +84,17 @@ class ManagedAuthPanel extends HTMLElement {
       }
       if (!response.ok) throw new Error("Application session unavailable");
       const profile = await response.json();
-      if (!this.isConnected) return false;
+      if (!active || !this.isConnected) return false;
+      if (typeof profile.role_code !== "string" || !profile.role_code) throw new Error("Invalid application session");
       session.textContent = `Sesi AUREKA aktif (${profile.role_code})`;
       session.hidden = false;
-      refreshTimer = setTimeout(() => void run("refresh"), 60_000);
+      scheduleRefresh();
       return true;
     };
     const actions = {
       login: async ({ email, secret }) => {
         assertSuccess(await auth.signIn.email({ email, password: secret }));
         if (await applySession()) status.textContent = "Berhasil masuk.";
-      },
-      register: async ({ email, name, secret }) => {
-        assertSuccess(await auth.signUp.email({ email, password: secret, name }));
-        status.textContent = "Gunakan kode verifikasi untuk mengonfirmasi email.";
       },
       sendCode: async ({ email }) => {
         assertSuccess(await auth.emailOtp.sendVerificationOtp({ email, type: "email-verification" }));
@@ -123,17 +127,16 @@ class ManagedAuthPanel extends HTMLElement {
       },
     };
     const run = async (action) => {
-      if (busy) return;
+      if (busy || !active || !Object.hasOwn(actions, action)) return;
       const data = new FormData(form);
       const email = String(data.get("email")).trim();
-      const name = String(data.get("name")).trim();
       const code = String(data.get("code")).trim();
-      const secret = password.value;
-      password.value = "";
-      if ((["login", "register", "sendCode", "verify", "forgot"].includes(action)
+      const consumesPassword = ["login", "reset"].includes(action);
+      const secret = consumesPassword ? password.value : "";
+      if (consumesPassword) password.value = "";
+      if ((["login", "sendCode", "verify", "forgot"].includes(action)
           && (!email || !form.elements.namedItem("email").checkValidity()))
-          || (["login", "register", "reset"].includes(action) && !secret)
-          || (action === "register" && !name)
+          || (consumesPassword && !secret)
           || (action === "verify" && !code)) {
         status.textContent = "Lengkapi data yang diperlukan.";
         return;
@@ -141,7 +144,7 @@ class ManagedAuthPanel extends HTMLElement {
       busy = true;
       for (const button of form.querySelectorAll("button")) button.disabled = true;
       try {
-        await actions[action]({ email, secret, code, name });
+        await actions[action]({ email, secret, code });
       } catch {
         clear();
         status.textContent = action === "forgot"
@@ -159,7 +162,7 @@ class ManagedAuthPanel extends HTMLElement {
     for (const button of form.querySelectorAll("[data-action]")) {
       button.addEventListener("click", () => void run(button.dataset.action));
     }
-    this.stopRefresh = () => clearTimeout(refreshTimer);
+    this.stopRefresh = () => { active = false; clear(); };
     if (!resetToken && !resetError) void run("refresh");
   }
 
