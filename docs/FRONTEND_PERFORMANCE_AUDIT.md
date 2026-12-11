@@ -1,0 +1,24 @@
+# Frontend performance audit — 2026-12-11
+Reviewed source baseline 3214c5f3abdee50c3b8a99e2e9d42dd0253f4021. No production browser SLA can be asserted: Cloudflare Pages still serves a maintenance deployment. No release flags changed.
+
+## Verified prior build size
+Artifact 16513522637, workflow 48765085298, candidate 8e880e3c972231eee715bd56ae2d256f613f06d4:
+- WASM 5,144,427 bytes raw / 1,706,118 bytes gzip (local gzip measurement).
+- JS glue 43,800 bytes raw / 7,777 gzip.
+- CSS 21,280 bytes raw combined. GLB 93,216 bytes; lazy loaded by user interaction.
+- Trunk output includes modulepreload for JS and preload for WASM. The former header file had no explicit Cache-Control for fingerprinted assets.
+
+## Changes in this candidate
+- Exact fingerprinted JS/WASM/CSS URLs use one-year immutable cache. HTML and mutable asset paths must revalidate; no API or patient data caching.
+- NARA mascot schedules 200 ms animation callbacks only during explicit playback and cleans up when paused or unmounted.
+- NARA artifact parsing happens on explicit submit/reset, not table/summary switch. Only selected table rows are cloned. Conversation search copies titles/IDs rather than all messages.
+- CI records compressed bundle sizes, cold/warm startup, FCP/LCP, long tasks, hidden DOM size, hash navigation and idle mascot timer. Three synthetic mobile samples; 6.5 MB raw / 2.25 MB gzip WASM budgets prevent large regressions. Warm WASM cache tested using local server with actual generated header rules.
+- Local Chromium navigation denied by environment (ERR_BLOCKED_BY_ADMINISTRATOR); browser results must come from CI. No timing improvement claimed yet.
+
+## Follow-up priorities
+P0: production authenticated route correctness, actual Pages and API network timings; do not treat synthetic preview as operational.
+P1: lazy mount hidden synthetic laboratory (currently eager), memoize route resolution and defer hidden navigation list. Coordinate with open navigation restoration PR 107, which edits these same files. Preserve calculator state and deep-link behavior.
+P1: profile large tables with real bounded synthetic dataset, compare keyed rows/pagination/windowing. Current aggregate rerenders profiles when changing report month.
+P1: compare frontend-specific size profile (opt-level s/z, fat LTO) against cold startup, runtime calculations and numeric parity; do not assume smallest binary is fastest.
+P2: move large XLSX/JSON compute off main thread only after measuring; maintain size guards and stale-result rejection; evaluate WASM splitting of calculator/workbook by feature rather than removing modules.
+P2: per-route memory/long-task budgets, cancellation/timeouts for authenticated requests, end-to-end mobile interaction metrics and sustained navigation tests; never persist private payloads in browser cache.

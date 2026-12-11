@@ -1,0 +1,91 @@
+// Reproducible synthetic browser benchmark: no production traffic, no credentials.
+import { chromium } from 'playwright';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { readFile, readdir, writeFile } from 'node:fs/promises';
+import { resolve, extname } from 'node:path';
+import { gzipSync, brotliCompressSync } from 'node:zlib';
+const root = resolve(process.argv[2]);
+const output = process.argv[3];
+const headers = await readFile(resolve(root, '_headers'), 'utf8');
+const csp = headers.match(/^  Content-Security-Policy: (.+)$/m)?.[1];
+assert.ok(csp);
+const assets = new Map();
+async function scan(dir, prefix = '') {
+  for (const entry of await readdir(dir, {withFileTypes:true})) {
+    const name = prefix + entry.name;
+    if (entry.isDirectory()) await scan(resolve(dir, entry.name), name + '/');
+    else if (entry.isFile() && !name.startsWith('_')) {
+      const bytes = await readFile(resolve(dir, entry.name));
+      assets.set('/'+name, {bytes, gzip:gzipSync(bytes), brotli:brotliCompressSync(bytes)});
+    }
+  }
+}
+await scan(root);
+const types={'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.wasm':'application/wasm','.glb':'model/gltf-binary'};
+const server=createServer((req,res)=>{
+  const path=new URL(req.url,'http://localhost').pathname;
+  const key=path==='/'?'/index.html':path;
+  const asset=assets.get(key);
+  if(!asset){res.writeHead(404);res.end();return;}
+  const rule=headers.split('\n').findIndex(line=>line===path);
+  const cache=rule>=0?headers.split('\n')[rule+1]?.trim().replace(/^Cache-Control: /,''):'no-cache';
+  const zipped=String(req.headers['accept-encoding']).includes('gzip');
+  const body=zipped?asset.gzip:asset.bytes;
+  res.writeHead(200,{'content-type':types[extname(key)]||'application/octet-stream','content-security-policy':csp,'cache-control':cache,'vary':'Accept-Encoding',...(zipped?{'content-encoding':'gzip'}:{}),'content-length':body.length});
+  res.end(body);
+});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));
+const url='http://127.0.0.1:'+server.address().port+'/';
+const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+const result={scope:'synthetic local gzip server; 390x844; 4x CPU slowdown; 10 Mbps/80ms; not a production SLA',assets:[...assets].map(([name,a])=>({name,raw_bytes:a.bytes.length,gzip_bytes:a.gzip.length,brotli_bytes:a.brotli.length})),runs:[]};
+try {
+  const wasm=result.assets.filter(x=>x.name.endsWith('.wasm'));
+  assert.ok(wasm.length>0);
+  assert.ok(wasm.reduce((n,x)=>n+x.raw_bytes,0)<=6500000,'WASM raw size regression');
+  assert.ok(wasm.reduce((n,x)=>n+x.gzip_bytes,0)<=2250000,'WASM gzip size regression');
+  for(let i=0;i<3;i++){
+    const ctx=await browser.newContext({viewport:{width:390,height:844},isMobile:true,deviceScaleFactor:2,hasTouch:true});
+    const page=await ctx.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
+    const cdp=await ctx.newCDPSession(page);
+    await cdp.send('Network.enable');
+    await cdp.send('Network.emulateNetworkConditions',{offline:false,latency:80,downloadThroughput:1250000,uploadThroughput:250000});
+    await cdp.send('Emulation.setCPUThrottlingRate',{rate:4});
+    await page.addInitScript(()=>{
+      window.__boot=0;window.__lcp=0;window.__tasks=[];window.__timers=new Set();
+      addEventListener('TrunkApplicationStarted',()=>window.__boot=performance.now());
+      new PerformanceObserver(list=>{for(const e of list.getEntries())window.__lcp=e.startTime}).observe({type:'largest-contentful-paint',buffered:true});
+      new PerformanceObserver(list=>{for(const e of list.getEntries())window.__tasks.push(e.duration)}).observe({type:'longtask',buffered:true});
+      const originalSet=window.setInterval.bind(window), originalClear=window.clearInterval.bind(window);
+      window.setInterval=(fn,delay,...args)=>{const id=originalSet(fn,delay,...args);if(delay===200)window.__timers.add(id);return id;};
+      window.clearInterval=id=>{window.__timers.delete(id);return originalClear(id);};
+    });
+    const measure=async()=>{await page.locator('#actionable-dashboard').waitFor();await page.waitForFunction(()=>window.__boot>0);await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));return page.evaluate(()=>({boot_ms:Math.round(window.__boot),lcp_ms:Math.round(window.__lcp),fcp_ms:Math.round(performance.getEntriesByName('first-contentful-paint')[0]?.startTime||0),longtask_ms:Math.round(window.__tasks.reduce((n,x)=>n+x,0)),dom_nodes:document.querySelectorAll('*').length,hidden_lab_nodes:document.querySelectorAll('#preview *').length,hidden_search_nodes:document.querySelectorAll('#workspace-search-panel *').length,transfer_bytes:performance.getEntriesByType('resource').reduce((n,x)=>n+x.transferSize,0),wasm_transfer:performance.getEntriesByType('resource').filter(x=>x.name.endsWith('.wasm')).reduce((n,x)=>n+x.transferSize,0)}));};
+    await page.goto(url+'#/dashboard');const cold=await measure();
+    await page.reload();const warm=await measure();
+    assert.ok(cold.wasm_transfer>0,'Cold WASM transfer must be measured');
+    assert.equal(warm.wasm_transfer,0,'Fingerprinted WASM must reuse browser cache');
+    const start=Date.now();
+    await page.evaluate(()=>location.hash='#/peningkatan-kinerja-klinis/clinical-pathway');
+    await page.locator('#cp-diagnosis-list').waitFor();
+    const route_ms=Date.now()-start;
+    if(i===0){
+      await page.evaluate(()=>location.hash='#/nara-ai');
+      const mascot=page.locator('.nara-mascot-card');await mascot.waitFor();
+      assert.equal(await page.evaluate(()=>window.__timers.size),0,'Idle mascot must not schedule animation');
+      await mascot.getByRole('button',{name:'Buka maskot 3D'}).click();
+      await mascot.locator('.nara-mascot-render').waitFor();
+      await mascot.getByRole('button',{name:'Putar animasi'}).click();
+      await page.waitForFunction(()=>window.__timers.size===1);
+      await mascot.getByRole('button',{name:'Jeda'}).click();
+      await page.waitForFunction(()=>window.__timers.size===0);
+      await mascot.getByRole('button',{name:'Tutup maskot 3D'}).click();
+    }
+    result.runs.push({cold,warm,route_ms,errors});
+    assert.deepEqual(errors,[]);
+    await ctx.close();
+  }
+} finally {
+  await writeFile(output,JSON.stringify(result,null,2)+'\n');
+  await browser.close();server.close();
+}
