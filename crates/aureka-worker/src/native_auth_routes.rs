@@ -92,23 +92,32 @@ pub(crate) fn token(req: &Request) -> std::result::Result<String, AuthError> {
 async fn body<T: serde::de::DeserializeOwned>(
     req: &mut Request,
 ) -> std::result::Result<T, AuthError> {
-    bounded_body(req, 4096).await
+    read_json_body(req, 4096, false).await
 }
+
 pub(crate) async fn bounded_body<T: serde::de::DeserializeOwned>(
     req: &mut Request,
     max: usize,
 ) -> std::result::Result<T, AuthError> {
-    // Require a bounded content-length for credential operations. No logs or
-    // implicit parsing of multipart/binary uploads. Browser fetch supplies it.
+    read_json_body(req, max, true).await
+}
+
+async fn read_json_body<T: serde::de::DeserializeOwned>(
+    req: &mut Request,
+    max: usize,
+    require_length: bool,
+) -> std::result::Result<T, AuthError> {
+    // Auth accepts bounded browser streams even when transport omits length.
+    // For other callers, preserve their explicit length requirement.
     let len = req
         .headers()
         .get("Content-Length")
-        .map_err(|_| AuthError::Invalid)?
-        .and_then(|s| s.parse::<usize>().ok())
-        .ok_or(AuthError::Invalid)?;
-    if !(1..=max).contains(&len) {
+        .map_err(|_| AuthError::Invalid)?;
+    if require_length && len.is_none() {
         return Err(AuthError::Invalid);
     }
+    let mut body = crate::request_body::JsonBody::new(len.as_deref(), max)
+        .map_err(|_| AuthError::Invalid)?;
     let ct = req
         .headers()
         .get("Content-Type")
@@ -125,26 +134,16 @@ pub(crate) async fn bounded_body<T: serde::de::DeserializeOwned>(
     {
         return Err(AuthError::Invalid);
     }
-    let mut bytes = Vec::with_capacity(len);
     let stream = req.stream().map_err(|_| AuthError::Invalid)?;
     use futures_util::StreamExt;
     futures_util::pin_mut!(stream);
     while let Some(chunk) = stream.next().await {
         let chunk = chunk.map_err(|_| AuthError::Invalid)?;
-        if bytes
-            .len()
-            .checked_add(chunk.len())
-            .is_none_or(|n| n > len || n > max)
-        {
-            return Err(AuthError::Invalid);
-        }
-        bytes.extend_from_slice(&chunk);
+        body.push(&chunk).map_err(|_| AuthError::Invalid)?;
     }
-    if bytes.len() != len {
-        return Err(AuthError::Invalid);
-    }
-    serde_json::from_slice(&bytes).map_err(|_| AuthError::Invalid)
+    body.finish().map_err(|_| AuthError::Invalid)
 }
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct LegacyLogin {

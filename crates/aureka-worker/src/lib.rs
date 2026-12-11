@@ -15,6 +15,8 @@ mod native_auth_routes;
 mod quality_calculator_routes;
 #[cfg(target_arch = "wasm32")]
 mod quality_source_queries;
+#[cfg(any(target_arch = "wasm32", test))]
+mod request_body;
 
 #[cfg(any(target_arch = "wasm32", test))]
 pub mod identity;
