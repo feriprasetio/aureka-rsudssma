@@ -1,0 +1,25 @@
+name: Managed Auth panel lifecycle (synthetic)
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'apps/web/managed-auth/**'
+      - 'audit/managed-auth-panel.test.mjs'
+      - '.github/workflows/managed-auth-panel.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'apps/web/managed-auth/**'
+      - 'audit/managed-auth-panel.test.mjs'
+      - '.github/workflows/managed-auth-panel.yml'
+permissions:
+  contents: read
+jobs:
+  panel:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: node --test audit/managed-auth-panel.test.mjs
