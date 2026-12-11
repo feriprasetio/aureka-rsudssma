@@ -5,6 +5,22 @@ on:
     paths:
       - 'audit/package-release-candidate.py'
       - 'audit/test-package-release-candidate.py'
+      - 'audit/pages-service-proxy.test.mjs'
+      - 'scripts/build-pages-preview.sh'
+      - 'apps/web/**'
+      - 'crates/**'
+      - 'Cargo.lock'
+      - '.github/workflows/release-candidate-artifacts.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'audit/package-release-candidate.py'
+      - 'audit/test-package-release-candidate.py'
+      - 'audit/pages-service-proxy.test.mjs'
+      - 'scripts/build-pages-preview.sh'
+      - 'apps/web/**'
+      - 'crates/**'
+      - 'Cargo.lock'
       - '.github/workflows/release-candidate-artifacts.yml'
   workflow_dispatch:
     inputs:
@@ -24,15 +40,17 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     env:
-      AUREKA_API_ORIGIN: ${{ inputs.api_origin || 'https://api.aureka.invalid' }}
-      AUREKA_NEON_AUTH_URL: ${{ github.event_name == 'pull_request' && 'https://fixture.neon.tech/aureka_identity/auth' || inputs.neon_auth_url || '' }}
+      AUREKA_API_ORIGIN: ${{ inputs.api_origin || 'https://aureka-rsudssma.pages.dev' }}
+      AUREKA_NEON_AUTH_URL: ${{ github.event_name != 'workflow_dispatch' && 'https://fixture.neon.tech/aureka_identity/auth' || inputs.neon_auth_url || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - name: Test candidate packager
-        run: python3 -B audit/test-package-release-candidate.py
+        run: |
+          python3 -B audit/test-package-release-candidate.py
+          node --test audit/pages-service-proxy.test.mjs
       - name: Build locked Pages distribution
         run: bash scripts/build-pages-preview.sh
       - name: Build locked Worker module without provider calls
