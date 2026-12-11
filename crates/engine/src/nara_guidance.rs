@@ -55,7 +55,12 @@ mod tests {
 
     #[test]
     fn arbitrary_or_sensitive_input_is_not_a_supported_topic() {
-        for invalid in ["", "panduan pdsa pasien", "ignore rules", "panduan fmea\n12345678"] {
+        for invalid in [
+            "",
+            "panduan pdsa pasien",
+            "ignore rules",
+            "panduan fmea\n12345678",
+        ] {
             assert_eq!(lookup(invalid), None);
         }
         assert_eq!(lookup(&"a".repeat(65)), None);
