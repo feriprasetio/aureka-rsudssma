@@ -1,0 +1,81 @@
+//! Shared presentation components; canonical routes and authorization are unchanged.
+use crate::workspace_navigation::{LEGACY_GROUPS, SectionLink, active_legacy_href};
+use aureka_contracts::navigation::Destination;
+use leptos::prelude::*;
+
+#[component]
+pub fn WorkspaceHeading(destination: Destination) -> impl IntoView {
+    let active = active_legacy_href(&destination);
+    let category = LEGACY_GROUPS
+        .iter()
+        .find(|group| group.items.iter().any(|item| item.href == active));
+    let label = category
+        .and_then(|group| group.items.iter().find(|item| item.href == active))
+        .map_or(destination.module.label(), |item| item.label);
+    let section = crate::workspace_navigation::preview_sections(destination.module)
+        .iter()
+        .find(|item| item.section == destination.section)
+        .map(|item| item.label);
+    view! {
+        <header class="workspace-heading">
+            <nav class="workspace-breadcrumb" aria-label="Jejak halaman">
+                <a href="#/dashboard">"Dashboard"</a>
+                {category.filter(|group| group.id != "command_center").map(|group| view! {
+                    <span aria-hidden="true">"›"</span><span>{group.label}</span>
+                })}
+                <span aria-hidden="true">"›"</span><span>{label}</span>
+                {section.filter(|name| *name != label).map(|name| view! {
+                    <span aria-hidden="true">"›"</span><span aria-current="page">{name}</span>
+                })}
+            </nav>
+            <h1>{label}</h1>
+        </header>
+    }
+}
+
+#[component]
+pub fn WorkspaceTabs(sections: &'static [SectionLink], active_section: String) -> impl IntoView {
+    let strip = NodeRef::<leptos::html::Nav>::new();
+    let active_link = NodeRef::<leptos::html::A>::new();
+    Effect::new(move |_| {
+        if let (Some(strip), Some(link)) = (strip.get(), active_link.get()) {
+            let outer = strip.get_bounding_client_rect();
+            let inner = link.get_bounding_client_rect();
+            let delta = if inner.left() < outer.left() + 4.0 {
+                inner.left() - outer.left() - 4.0
+            } else if inner.right() > outer.right() - 4.0 {
+                inner.right() - outer.right() + 4.0
+            } else {
+                0.0
+            };
+            if delta != 0.0 {
+                strip.set_scroll_left(strip.scroll_left() + delta.round() as i32);
+            }
+        }
+    });
+    let shift = move |direction: i32| {
+        if let Some(strip) = strip.get_untracked() {
+            strip.set_scroll_left(
+                strip.scroll_left() + direction * (strip.client_width() * 3 / 4).max(80),
+            );
+        }
+    };
+    view! {
+        <div class="workspace-tab-band">
+            <button type="button" class="secondary workspace-tab-arrow"
+                aria-label="Geser tab ke kiri" on:click=move |_| shift(-1)>"‹"</button>
+            <nav node_ref=strip class="portal-tabs legacy-workspace-tabs" aria-label="Bagian modul (simulasi)">
+                {sections.iter().map(|link| {
+                    let active = link.section == active_section;
+                    if active {
+                        view! { <a node_ref=active_link class="workspace-section-link" href=link.href aria-current="page">{link.label}</a> }.into_any()
+                    } else {
+                        view! { <a class="workspace-section-link" href=link.href>{link.label}</a> }.into_any()
+                    }
+                }).collect_view()}
+            </nav>
+            <button type="button" class="secondary workspace-tab-arrow"
+                aria-label="Geser tab ke kanan" on:click=move |_| shift(1)>"›"</button>
+        </div>
+    }
+}

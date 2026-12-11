@@ -61,6 +61,9 @@ mod workspace_navigation;
 mod workspace_tools;
 
 #[cfg(target_arch = "wasm32")]
+mod adaptive_layout;
+
+#[cfg(target_arch = "wasm32")]
 mod clinical_workspace;
 
 #[cfg(target_arch = "wasm32")]
@@ -288,7 +291,11 @@ mod preview {
                     <div class="brand"><span class="brandmark" aria-hidden="true">"A"</span><div><strong>"AUREKA"</strong><small>"Hospital Quality Intelligence"</small></div></div>
                     <div class="preferences">
                         {crate::native_session_client::configured().then(|| view! { <a class="appearance-link" href="#native-session">"Sesi native"</a> })}
-                        <button type="button" class="secondary" on:click=move |_|crate::spatial_settings::cycle(spatial)>"Mode navigasi"</button>
+                        <button type="button" class="secondary nav-mode-control" title="Ubah mode navigasi" aria-label="Ubah mode navigasi" on:click=move |_|{
+                            mobile_menu_open.set(false);
+                            mobile_category.set(None);
+                            crate::spatial_settings::cycle(spatial);
+                        }>{move || match spatial.get().mode { "compact" => "Ringkas", "hidden" => "Tampilkan navigasi", _ => "Navigasi lengkap" }}</button>
                         <a class="appearance-link" href="#/pengaturan/appearance">"Tampilan"</a>
                         <label>"Tema"
                             <select id="theme" prop:value=move || theme.get() on:change=move |ev| {
@@ -376,35 +383,68 @@ mod preview {
                                 }
                             }>
                             <p class="eyebrow">"NAVIGASI AUREKA"</p>
-                            {LEGACY_GROUPS.iter().map(|group| view! {
-                                <details class="legacy-category" data-arctic-category=group.id
+                            {LEGACY_GROUPS.iter().map(|group| {
+                                let disclosure = NodeRef::<leptos::html::Details>::new();
+                                let trigger = NodeRef::<leptos::html::Summary>::new();
+                                view! {
+                                <details class="legacy-category" data-arctic-category=group.id node_ref=disclosure
+                                    on:keydown=move |event| {
+                                        if event.key() == "Escape" {
+                                            event.stop_propagation();
+                                            if let Some(node) = disclosure.get_untracked() {
+                                                let _ = node.remove_attribute("open");
+                                            }
+                                            if let Some(node) = trigger.get_untracked() {
+                                                let _ = node.focus();
+                                            }
+                                            mobile_menu_open.set(false);
+                                            mobile_category.set(None);
+                                        }
+                                    }
                                     class:mobile-category-selected=move || mobile_category.get() == Some(group.id)
-                                    open=move || mobile_category.get() == Some(group.id) || route().is_some_and(|destination| group.items.iter().any(|item| item.href == active_legacy_href(&destination)))>
-                                    <summary title=group.label>
+                                    open=move || {
+                                        let selected = mobile_category.get();
+                                        let layout = spatial.get();
+                                        selected == Some(group.id) || (selected.is_none()
+                                            && layout.mode == "expanded" && matches!(layout.position, "left" | "right")
+                                            && route().is_some_and(|destination| group.items.iter().any(|item| item.href == active_legacy_href(&destination))))
+                                    }>
+                                    <summary title=group.label aria-label=group.label node_ref=trigger>
                                         <svg class="legacy-category-icon" viewBox="0 0 24 24" aria-hidden="true"><path d=group.icon/></svg>
                                         <span class="legacy-category-label">{group.label}</span>
+                                        <span class="legacy-short-label" aria-hidden="true">{group.short_label}</span>
                                     </summary>
                                     <div class="legacy-group-items">
                                         {group.items.iter().map(|item| view! {
                                             <a class="workspace-link" href=item.href title=item.label
+                                                on:click=move |_| {
+                                                    let layout = spatial.get_untracked();
+                                                    if (layout.mode != "expanded" || matches!(layout.position, "top" | "bottom"))
+                                                        && let Some(node) = disclosure.get_untracked()
+                                                    {
+                                                        let _ = node.remove_attribute("open");
+                                                    }
+                                                    mobile_menu_open.set(false);
+                                                    mobile_category.set(None);
+                                                }
                                                 aria-current=move || route().is_some_and(|destination| active_legacy_href(&destination) == item.href).then_some("page")>
                                                 {item.label}
                                             </a>
                                         }).collect_view()}
                                     </div>
                                 </details>
-                            }).collect_view()}
+                            }}).collect_view()}
                             <div class="legacy-quick-links" aria-label="Akses cepat">
                                 <p class="eyebrow">"AKSES CEPAT"</p>
                                 {LEGACY_QUICK_LINKS.iter().map(|item| view! {
-                                    <a class="workspace-link" href=item.href title=item.label
+                                    <a class="workspace-link" href=item.href title=item.label aria-label=item.label
                                         aria-current=move || route().is_some_and(|destination| active_legacy_href(&destination) == item.href).then_some("page")>
                                         <span class="module-symbol" aria-hidden="true">{crate::spatial_settings::symbol(current_workspace(item.href).map(|destination| destination.module).unwrap_or(Module::Home))}</span>
-                                        {item.label}
+                                        <span class="legacy-quick-label">{item.label}</span>
                                     </a>
                                 }).collect_view()}
                             </div>
-                            <details class="legacy-lab"><summary>"Laboratorium sintetis"</summary>
+                            <details class="legacy-lab"><summary title="Laboratorium sintetis" aria-label="Laboratorium sintetis"><span class="module-symbol" aria-hidden="true">"⚗"</span><span class="legacy-lab-label">"Laboratorium sintetis"</span></summary><div class="legacy-lab-items">
                             <a class="active-link" href="#preview">"Laboratorium kalkulasi"</a>
                             <a class="active-link" href="#quality-preview">"Indikator mutu (simulasi)"</a>
                             <a class="active-link" href="#clinical-form">"Clinical Pathway (simulasi)"</a>
@@ -416,7 +456,7 @@ mod preview {
                             <a class="active-link" href="#oppe-preview">"OPPE (simulasi)"</a>
                             {crate::staging_session::local_origin().then(|| view! { <a class="active-link" href="#staging-session">"Sesi dan data uji lokal"</a> })}
                             <a class="active-link" href="#public-preview">"Portal publik (simulasi)"</a>
-                            </details>
+                            </div></details>
                         </nav>
                     </aside>
                     <main id="main-content" class="main" tabindex="-1" node_ref=main_content>
@@ -447,20 +487,12 @@ mod preview {
                                 && destination.section == "audit-pathway")
                                 .then(|| diagnosis_slug(&route_hash.get()).map(str::to_owned));
                             view! {
-                                <section id="workspace-route" class="panel"
-                                    data-workspace-section=destination.section.clone()>
-                                    <p class="eyebrow">"RUANG KERJA AUREKA / MIGRASI"</p>
-                                    <h1>{destination.module.label()}</h1>
+                                <section id="workspace-route" class="panel workspace-page"
+                                    data-workspace-section=destination.section.clone()
+                                    data-workspace-module=destination.module.label()>
+                                    <crate::adaptive_layout::WorkspaceHeading destination=destination.clone()/>
                                     {(!sections.is_empty()).then(|| view! {
-                                        <nav class="portal-tabs legacy-workspace-tabs" aria-label="Bagian modul (simulasi)">
-                                            {sections.iter().map(|link| {
-                                                let active = link.section == active_section;
-                                                view! {
-                                                    <a class="workspace-section-link" href=link.href
-                                                        aria-current=active.then_some("page")>{link.label}</a>
-                                                }
-                                            }).collect_view()}
-                                        </nav>
+                                        <crate::adaptive_layout::WorkspaceTabs sections=sections active_section=active_section.clone()/>
                                     })}
                                     <p class="notice" role="status">
                                         "Rute dikenali. Alur kerja produksi untuk bagian ini belum tersedia."
