@@ -1,0 +1,26 @@
+# Production data transfer: current verified state (2026-12-11)
+
+Neon production has 145 application tables with forced RLS, 305 foreign keys, six dedicated NOLOGIN runtime roles. The reference seed contains 38 rooms, eight application roles, 21 permission definitions, 147 of 152 permission rows, and 187 of 193 indicator profiles. The 187 profiles were copied without actor attribution and source/target SHA-256 verified: 7d0b0a99343b1ead539cc5cd6402dd3f9968cac1d1dfa6e0ac5121a627632601. Six attributed profiles and five permission rows are deferred until account identity migration. No password hashes or clinical rows were read by the assistant or committed. Source metadata showed five auth users, five profiles, 31,044 quality records, no anonymous/deleted/banned/unconfirmed accounts and five compatible bcrypt hashes. Counts are a point-in-time observation, not a data freeze.
+
+PR #90 merged after 33 successful head CI checks. Four native business routes now set a transaction-local SHA256 session digest, and 14 database policies were installed by db/neon/native_session_rls_foundation.sql. Negative test with the NARA role and absent/invalid session digest returned no sessions, profiles, rooms or messages. The temporary SET ROLE membership grant was removed; original membership restored. NARA has no password hash, clinical SELECT, or message DELETE grants. No positive login, cross-user, or clinical policy test has been completed. All six runtime roles remain NOLOGIN. Authentication writer policies, domain RLS, Hyperdrive credentials and API integration are still release blockers.
+
+## Direct private transfer
+The Rust binary apps/api/src/bin/neon_data_transfer.rs is an offline candidate, not an HTTP route. Run only after current CI passes, independent review, approved encrypted backup and source write freeze, on an institution-authorized machine with direct TLS PostgreSQL connectivity. Do not enter connection strings in chat, commit them, write them to logs, put them in the frontend or use an untrusted shared runner.
+
+Set the following through your local approved secret mechanism:
+- AUREKA_SOURCE_DATABASE_URL: authorized read-only direct Supabase PostgreSQL connection, including access to required legacy auth and app tables.
+- AUREKA_TARGET_DATABASE_URL: restricted-to-maintenance Neon owner connection, never the Worker connection.
+- AUREKA_SOURCE_HOST and AUREKA_TARGET_HOST: approved database hostnames, exact matches to connection options.
+- AUREKA_SOURCE_WRITE_FREEZE_CONFIRMED=1 only after source writes have actually been frozen and backup verified.
+
+Preflight (no persistent writes):
+
+    cargo run --release -p aureka-api --bin neon_data_transfer -- --verify-only
+
+After reviewing preflight and independently confirming backup, source freeze, target identity, runtime NOLOGIN, and all release prerequisites:
+
+    cargo run --release -p aureka-api --bin neon_data_transfer -- --execute-production
+
+The candidate uses a read-only repeatable-read source snapshot, TLS verify-full, catalog comparison, foreign-key dependency order, 50-row bounded pages, a single serializable target transaction and two-way row equality including generated columns. Existing identical reference rows are retained; mismatches abort. Auth hashes pass directly between databases; no old session tokens are copied. Authentication states not supported by the native implementation fail closed. No clinical payload is printed. Sequence restart and source/target equality need integration testing. The procedure has not been executed; do not describe it as completed data migration. If the target commit connection fails, inspect the transaction outcome before retrying.
+
+No source database mutation, production release, actual account migration, clinical data migration, or application activation was performed in this batch. Current gate remains release_allowed=false until verified data, runtime role policies, credentials/bindings, actual login and API parity are ready.
