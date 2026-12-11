@@ -409,13 +409,27 @@ pub(crate) fn free_ai_enabled(env: &Env) -> bool {
 
 pub(crate) fn local_answer(module: Option<&str>, operational: Option<&Value>) -> Answer {
     let guidance = match module {
-        Some("mutu_indikator") => "Periksa definisi operasional, numerator, denominator, periode, serta validasi sumber. Jangan menyamakan jumlah entri dengan capaian indikator.",
-        Some("ikp_keselamatan") => "Pisahkan pelaporan insiden, investigasi, dan pemantauan efektivitas tindak lanjut; klasifikasi mengikuti pedoman internal.",
-        Some("icd10_coding") => "Validasi koding melalui dokumentasi dan kamus resmi. Mode ini tidak menetapkan kode klinis.",
-        Some("clinical_pathway") => "Gunakan kriteria inklusi, deviasi yang terdokumentasi, dan audit klinis oleh tim berwenang.",
-        Some("riset_statistik") => "Tentukan desain, skala variabel, asumsi, dan kualitas data sebelum memilih uji statistik.",
-        Some("eksekutif_pdsa") => "Tetapkan masalah, indikator keberhasilan, uji perubahan kecil, evaluasi hasil, dan tindak lanjut.",
-        _ => "Gunakan modul mutu, risiko, keselamatan, atau pelaporan untuk memperoleh data terverifikasi.",
+        Some("mutu_indikator") => {
+            "Periksa definisi operasional, numerator, denominator, periode, serta validasi sumber. Jangan menyamakan jumlah entri dengan capaian indikator."
+        }
+        Some("ikp_keselamatan") => {
+            "Pisahkan pelaporan insiden, investigasi, dan pemantauan efektivitas tindak lanjut; klasifikasi mengikuti pedoman internal."
+        }
+        Some("icd10_coding") => {
+            "Validasi koding melalui dokumentasi dan kamus resmi. Mode ini tidak menetapkan kode klinis."
+        }
+        Some("clinical_pathway") => {
+            "Gunakan kriteria inklusi, deviasi yang terdokumentasi, dan audit klinis oleh tim berwenang."
+        }
+        Some("riset_statistik") => {
+            "Tentukan desain, skala variabel, asumsi, dan kualitas data sebelum memilih uji statistik."
+        }
+        Some("eksekutif_pdsa") => {
+            "Tetapkan masalah, indikator keberhasilan, uji perubahan kecil, evaluasi hasil, dan tindak lanjut."
+        }
+        _ => {
+            "Gunakan modul mutu, risiko, keselamatan, atau pelaporan untuk memperoleh data terverifikasi."
+        }
     };
     let mut text = format!("Mode analitik lokal tanpa LLM. {guidance}");
     if let Some(value) = operational {
@@ -425,7 +439,9 @@ pub(crate) fn local_answer(module: Option<&str>, operational: Option<&Value>) ->
     } else {
         text.push_str(" Tidak ada snapshot operasional dalam jawaban ini.");
     }
-    text.push_str(" Ini panduan umum, bukan interpretasi bebas atas pertanyaan atau keputusan klinis.");
+    text.push_str(
+        " Ini panduan umum, bukan interpretasi bebas atas pertanyaan atau keputusan klinis.",
+    );
     Answer {
         text,
         model: "aureka:local-rules-v1".into(),
