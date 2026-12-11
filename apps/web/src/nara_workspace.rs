@@ -47,7 +47,29 @@ fn csv_url(table: &Table) -> String {
 }
 #[component]
 pub fn NaraWorkspace() -> impl IntoView {
-    view! { <ConversationWorkspace/><ArtifactWorkspace/> }
+    view! { <LocalGuidanceWorkspace/><ConversationWorkspace/><ArtifactWorkspace/> }
+}
+#[component]
+fn LocalGuidanceWorkspace() -> impl IntoView {
+    let selected = RwSignal::new(0usize);
+    view! {
+        <section class="panel portal workspace-form" id="nara-local-guidance">
+            <h2>"NARA · Panduan mutu lokal"</h2>
+            <p class="hint">"Berjalan di browser tanpa model AI, akses database, atau pengiriman data. Panduan umum; bukan hasil analisis operasional rumah sakit."</p>
+            <div class="portal-tabs" role="group" aria-label="Topik panduan mutu">
+                {aureka_engine::nara_guidance::TOPICS.into_iter().enumerate().map(|(index, topic)| view! {
+                    <button type="button"
+                        aria-pressed=move || (selected.get() == index).to_string()
+                        on:click=move |_| selected.set(index)>{topic.title}</button>
+                }).collect_view()}
+            </div>
+            <article class="portal-card" aria-live="polite">
+                <h3>{move || aureka_engine::nara_guidance::TOPICS[selected.get()].title}</h3>
+                <p>{move || aureka_engine::nara_guidance::TOPICS[selected.get()].text}</p>
+                <p class="hint">"Tidak menggunakan data pasien atau menghitung capaian indikator. Cocokkan dengan regulasi dan prosedur internal."</p>
+            </article>
+        </section>
+    }
 }
 #[component]
 fn ArtifactWorkspace() -> impl IntoView {

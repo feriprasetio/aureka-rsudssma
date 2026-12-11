@@ -403,13 +403,7 @@ pub async fn embed_document(
 
 /// Bounded, public educational topic only. Never pass caller text or operational data.
 pub(crate) fn free_ai_topic(question: &str) -> Option<&'static str> {
-    match question.trim().to_ascii_lowercase().as_str() {
-        "panduan pdsa" => Some("Siklus PDSA"),
-        "panduan pareto" => Some("Diagram Pareto"),
-        "panduan fmea" => Some("Metode FMEA"),
-        "panduan spc" => Some("Statistical Process Control"),
-        _ => None,
-    }
+    aureka_engine::nara_guidance::lookup(question).map(|topic| topic.title)
 }
 
 pub(crate) fn free_ai_enabled(env: &Env) -> bool {
@@ -421,21 +415,7 @@ pub(crate) fn local_answer(
     module: Option<&str>,
     operational: Option<&Value>,
 ) -> Answer {
-    let guidance = match free_ai_topic(question) {
-        Some("Siklus PDSA") => Some(
-            "Plan: tetapkan masalah dan ukuran keberhasilan. Do: uji perubahan kecil. Study: bandingkan hasil dengan baseline. Act: adopsi, sesuaikan, atau hentikan berdasarkan bukti.",
-        ),
-        Some("Diagram Pareto") => Some(
-            "Tentukan kategori dan frekuensi dengan periode yang konsisten; urutkan menurun; hitung proporsi dan persentase kumulatif. Prioritas tidak otomatis ditentukan oleh frekuensi saja.",
-        ),
-        Some("Metode FMEA") => Some(
-            "Petakan proses, mode kegagalan, dampak, penyebab dan kontrol. Nilai severity, occurrence, detection sesuai rubrik internal; RPN adalah hasil perkalian, bukan satu-satunya dasar prioritas.",
-        ),
-        Some("Statistical Process Control") => Some(
-            "Pilih control chart sesuai tipe data dan denominator. Gunakan baseline yang stabil, batas kendali yang sesuai, serta aturan variasi khusus; batas kendali berbeda dari target mutu.",
-        ),
-        _ => None,
-    };
+    let guidance = aureka_engine::nara_guidance::lookup(question).map(|topic| topic.text);
     let guidance = guidance.unwrap_or(match module {
         Some("mutu_indikator") => {
             "Periksa definisi operasional, numerator, denominator, periode, serta validasi sumber. Jangan menyamakan jumlah entri dengan capaian indikator."
