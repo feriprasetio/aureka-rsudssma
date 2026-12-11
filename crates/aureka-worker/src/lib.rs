@@ -5,6 +5,10 @@ pub mod access_token;
 mod native_auth;
 #[cfg(target_arch = "wasm32")]
 mod native_auth_routes;
+#[cfg(target_arch = "wasm32")]
+mod nara_provider;
+#[cfg(target_arch = "wasm32")]
+mod nara_routes;
 
 #[cfg(any(target_arch = "wasm32", test))]
 pub mod identity;
@@ -73,6 +77,9 @@ mod edge {
 
     #[event(fetch)]
     async fn main(req: Request, env: Env, _ctx: Context) -> Result<Response> {
+        if crate::nara_routes::handles(&req.path()) {
+            return crate::nara_routes::dispatch(req,&env).await;
+        }
         if crate::native_auth_routes::handles(&req.path()) {
             return crate::native_auth_routes::dispatch(req, &env).await;
         }
