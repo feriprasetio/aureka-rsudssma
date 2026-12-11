@@ -62,12 +62,13 @@ class ManagedAuthPanel extends HTMLElement {
     const applySession = async () => {
       clear();
       const providerSession = assertSuccess(await auth.getSession());
-      if (!providerSession?.user) return false;
+      if (!active || !providerSession?.user) return false;
       if (!providerSession.user.emailVerified) {
         status.textContent = "Verifikasi email untuk melanjutkan.";
         return false;
       }
       const token = assertSuccess(await auth.token())?.token;
+      if (!active) return false;
       if (typeof token !== "string" || !/^[A-Za-z0-9_-]+[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]+$/.test(token)) {
         throw new Error("Missing access token");
       }
@@ -133,7 +134,6 @@ class ManagedAuthPanel extends HTMLElement {
       const code = String(data.get("code")).trim();
       const consumesPassword = ["login", "reset"].includes(action);
       const secret = consumesPassword ? password.value : "";
-      if (consumesPassword) password.value = "";
       if ((["login", "sendCode", "verify", "forgot"].includes(action)
           && (!email || !form.elements.namedItem("email").checkValidity()))
           || (consumesPassword && !secret)
@@ -141,6 +141,7 @@ class ManagedAuthPanel extends HTMLElement {
         status.textContent = "Lengkapi data yang diperlukan.";
         return;
       }
+      if (consumesPassword) password.value = "";
       busy = true;
       for (const button of form.querySelectorAll("button")) button.disabled = true;
       try {
