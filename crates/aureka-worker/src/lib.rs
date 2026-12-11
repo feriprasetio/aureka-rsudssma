@@ -13,6 +13,8 @@ mod nara_routes;
 mod quality_source_queries;
 #[cfg(target_arch = "wasm32")]
 mod quality_calculator_routes;
+#[cfg(target_arch = "wasm32")]
+mod document_ingest_routes;
 
 #[cfg(any(target_arch = "wasm32", test))]
 pub mod identity;
@@ -81,6 +83,9 @@ mod edge {
 
     #[event(fetch)]
     async fn main(req: Request, env: Env, _ctx: Context) -> Result<Response> {
+        if crate::document_ingest_routes::handles(&req.path()) {
+            return crate::document_ingest_routes::dispatch(req,&env).await;
+        }
         if crate::quality_calculator_routes::handles(&req.path()) {
             return crate::quality_calculator_routes::dispatch(req,&env).await;
         }
