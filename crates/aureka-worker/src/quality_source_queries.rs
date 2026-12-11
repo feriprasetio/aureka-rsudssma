@@ -13,13 +13,26 @@ pub const INM_PAGE: &str = r#"SELECT (coalesce((
   with profiles as materialized (
    select p.id,p.room_id from aureka_quality.indicator_profiles p
    where p.profile_year=$1 and p.status='published' and p.is_active and p.indicator_type ilike 'INM%'
+  ), page_keys as materialized (
+   select id,created_at from (
+   (select r.id,r.created_at from aureka_quality.quality_records r where r.profile_year=$1 and r.status='validated' and r.archived_at is null
+   and r.room_id in (select room_id from profiles)
+   and $2::text is null
+   order by r.created_at desc,r.id limit $4)
+   union all
+   (select r.id,r.created_at from aureka_quality.quality_records r where r.profile_year=$1 and r.status='validated' and r.archived_at is null
+   and r.room_id in (select room_id from profiles)
+   and r.created_at = $2::text::timestamptz and r.id > $3::text::uuid
+   order by r.created_at desc,r.id limit $4)
+   union all
+   (select r.id,r.created_at from aureka_quality.quality_records r where r.profile_year=$1 and r.status='validated' and r.archived_at is null
+   and r.room_id in (select room_id from profiles)
+   and r.created_at < $2::text::timestamptz
+   order by r.created_at desc,r.id limit $4)
+   ) bounded order by created_at desc,id limit $4
   ), page as materialized (
    select r.id,r.room_id,r.profile_year,r.record_date,r.status,r.created_at,r.updated_at,r.measurement_grain,r.core_data
-   from aureka_quality.quality_records r where r.profile_year=$1 and r.status='validated' and r.archived_at is null
-   and r.room_id in (select room_id from profiles)
-   and ($2::text is null or (r.created_at <= $2::text::timestamptz and
-     (r.created_at < $2::text::timestamptz or r.id > $3::text::uuid)))
-   order by r.created_at desc,r.id limit $4
+   from page_keys k join aureka_quality.quality_records r on r.id=k.id
   ), reviews as (
    select rr.record_id,jsonb_agg(jsonb_build_object('record_id',rr.record_id,'indicator_id',rr.indicator_id,
     'review_status',rr.review_status,'response_code',rr.response_code,'response_label',rr.response_label,'raw_value',rr.raw_value)

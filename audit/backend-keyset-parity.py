@@ -11,12 +11,14 @@ def get(name):
 
 inm = get("INM_PAGE")
 spm = get("SPM_PAGE")
-old_inm = inm.replace(
-    "   and ($2::text is null or (r.created_at <= $2::text::timestamptz and\n"
-    "     (r.created_at < $2::text::timestamptz or r.id > $3::text::uuid)))\n"
-    "   order by r.created_at desc,r.id limit $4",
-    "   order by r.created_at desc,r.id offset $2 limit $3",
-)
+page_start = inm.index("  ), page_keys as materialized (")
+page_end = inm.index("  ), reviews as (", page_start)
+old_inm = inm[:page_start] + """  ), page as materialized (
+   select r.id,r.room_id,r.profile_year,r.record_date,r.status,r.created_at,r.updated_at,r.measurement_grain,r.core_data
+   from aureka_quality.quality_records r where r.profile_year=$1 and r.status='validated' and r.archived_at is null
+   and r.room_id in (select room_id from profiles)
+   order by r.created_at desc,r.id offset $2 limit $3
+""" + inm[page_end:]
 old_spm = spm.replace(
     "from aureka_quality.quality_records r where r.profile_year=$1 and r.status in ('ready','validated') and r.archived_at is null and r.measurement_grain='patient_episode' and r.room_id in (14,18,19,20,22,23,24,25,26,27,37) and ($2::text is null or r.id > $2::text::uuid) order by r.id limit $3",
     "from aureka_quality.spm_shared_records($1) r order by r.id limit $3 offset $2",
