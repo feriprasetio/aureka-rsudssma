@@ -136,6 +136,12 @@ async fn authorize(tx: &Transaction<'_>, token: &str) -> R<Principal> {
     if safe.try_get::<_, bool>(0).ok() != Some(true) {
         return Err(AuthError::Unavailable);
     }
+    tx.query_one(
+        "SELECT set_config('app.current_access_digest',encode(sha256(convert_to($1,'UTF8')),'hex'),true)",
+        &[&token],
+    )
+    .await
+    .map_err(|_| AuthError::Unavailable)?;
     let r=tx.query_opt("SELECT s.user_id::text,s.id::text,r.code,p.primary_room_id
         FROM aureka_auth.access_sessions s JOIN aureka_auth.auth_users u ON u.id=s.user_id
         JOIN aureka_system.user_profiles p ON p.user_id=u.id JOIN aureka_system.app_roles r ON r.id=p.role_id
