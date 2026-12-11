@@ -5,13 +5,14 @@ use crate::workspace_navigation::{
 };
 use aureka_contracts::Module;
 use leptos::prelude::*;
+use std::sync::OnceLock;
 #[derive(Clone, Copy)]
 struct Entry {
     module: &'static str,
     label: &'static str,
     href: &'static str,
 }
-fn entries() -> Vec<Entry> {
+fn build_entries() -> Vec<Entry> {
     let mut list = Vec::new();
     for group in LEGACY_GROUPS {
         for item in group.items {
@@ -57,6 +58,18 @@ fn normalize(s: &str) -> String {
         .join(" ")
         .to_lowercase()
 }
+fn search_index() -> &'static [(Entry, String)] {
+    static INDEX: OnceLock<Vec<(Entry, String)>> = OnceLock::new();
+    INDEX.get_or_init(|| {
+        build_entries()
+            .into_iter()
+            .map(|entry| {
+                let key = normalize(&format!("{} {}", entry.module, entry.label));
+                (entry, key)
+            })
+            .collect()
+    })
+}
 #[component]
 pub fn WorkspaceTools() -> impl IntoView {
     let open = RwSignal::new(false);
@@ -70,7 +83,7 @@ pub fn WorkspaceTools() -> impl IntoView {
                 share_open.update(|v| *v = !*v);
                 // Never share a verification code, diagnosis detail, query string, session or arbitrary hash.
                 let hash=web_sys::window().and_then(|w|w.location().hash().ok()).unwrap_or_default();
-                let safe=entries().into_iter().find(|e|e.href==hash).map(|e|e.href).unwrap_or("#/dashboard");
+                let safe=search_index().iter().find(|(e,_)|e.href==hash).map(|(e,_)|e.href).unwrap_or("#/dashboard");
                 route_only.set(safe.to_owned());
             }>"Tautan navigasi"</button>
         </div>
@@ -78,9 +91,9 @@ pub fn WorkspaceTools() -> impl IntoView {
             <label for="workspace-global-query">"Cari nama modul atau bagian"</label>
             <input id="workspace-global-query" type="search" maxlength="120" prop:value=move||query.get() on:input=move|ev|query.set(event_target_value(&ev)) on:keydown=move|ev|{if ev.key()=="Escape"{open.set(false);query.set(String::new());}}/>
             <p class="hint">"Hanya navigasi antarmuka migrasi. Tidak mencari pasien, staf, atau data rumah sakit."</p>
-            {move||{let q=normalize(&query.get());let list=entries().into_iter().filter(|e|{let text=normalize(&format!("{} {}",e.module,e.label));q.split_whitespace().all(|term|text.contains(term))}).collect::<Vec<_>>();
+            {move||open.get().then(||{let q=normalize(&query.get());let terms=q.split_whitespace().collect::<Vec<_>>();let list=search_index().iter().filter(|(_,text)|terms.iter().all(|term|text.contains(*term))).map(|(e,_)|*e).collect::<Vec<_>>();
                 view!{<p role="status">{format!("{} halaman ditemukan",list.len())}</p><ul class="workspace-search-results">{list.into_iter().map(|e|view!{<li><a href=e.href on:click=move|_|{open.set(false);query.set(String::new());}>{e.label}</a><small>{e.module}</small></li>}).collect_view()}</ul>}
-            }}
+            })}
         </div>
         <div id="workspace-share-panel" hidden=move||!share_open.get() class="portal-card"><label>"Tautan relatif yang aman"<input readonly=true prop:value=move||route_only.get()/></label><p class="hint">"Salin rute modul saja. Parameter, tautan detail sensitif dan token tidak disertakan."</p><a href=move||route_only.get()>"Buka rute"</a></div>
     </section>}

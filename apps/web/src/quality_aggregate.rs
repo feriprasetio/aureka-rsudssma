@@ -331,9 +331,10 @@ pub fn QualityAggregate() -> impl IntoView {
                     };
                     return view! { <p id="qa-unavailable" role="status">{reason}</p> }.into_any();
                 };
-                let month = selected_month.get();
-                let counts: Vec<_> = data.counts.into_iter().filter(|entry| entry.month == month).collect();
-                let report = data.reports.into_iter().find(|entry| entry.month == month);
+                // The outer projection depends on the scenario/probe only.
+                // Changing month must not decode it again or recreate profile rows.
+                let counts = data.counts;
+                let reports = data.reports;
                 let empty = data.profiles.is_empty();
                 view! {
                     <div id="qa-ready">
@@ -341,25 +342,34 @@ pub fn QualityAggregate() -> impl IntoView {
                             <article class="portal-card">
                                 <h3>"Jumlah rekaman"</h3>
                                 <div id="qa-counts">
-                                    {counts.is_empty().then(|| view! { <p>"Belum ada rekaman untuk bulan ini."</p> })}
-                                    {counts.into_iter().map(|entry| view! {
-                                        <p>{format!("{}: {}", entry.grain, entry.total)}</p>
-                                    }).collect_view()}
+                                    {move || {
+                                        let month = selected_month.get();
+                                        let rows = counts.iter().filter(|entry| entry.month == month).map(|entry| {
+                                            view! { <p>{format!("{}: {}", entry.grain, entry.total)}</p> }
+                                        }).collect_view();
+                                        view! {
+                                            {rows.is_empty().then(|| view! { <p>"Belum ada rekaman untuk bulan ini."</p> })}
+                                            {rows}
+                                        }
+                                    }}
                                 </div>
                             </article>
                             <article class="portal-card">
                                 <h3>"Status pelaporan"</h3>
                                 <div id="qa-reports">
-                                    {report.map_or_else(
-                                        || view! { <p>"Belum ada status laporan untuk bulan ini."</p> }.into_any(),
-                                        |entry| {
-                                            let period = entry.period.unwrap_or_else(|| "Belum tercatat".into());
-                                            view! {
-                                                <p>{format!("Jumlah laporan: {}", entry.total)}</p>
-                                                <p>{format!("Periode terakhir: {period}")}</p>
-                                            }.into_any()
-                                        },
-                                    )}
+                                    {move || {
+                                        let month = selected_month.get();
+                                        reports.iter().find(|entry| entry.month == month).map_or_else(
+                                            || view! { <p>"Belum ada status laporan untuk bulan ini."</p> }.into_any(),
+                                            |entry| {
+                                                let period = entry.period.as_deref().unwrap_or("Belum tercatat");
+                                                view! {
+                                                    <p>{format!("Jumlah laporan: {}", entry.total)}</p>
+                                                    <p>{format!("Periode terakhir: {period}")}</p>
+                                                }.into_any()
+                                            },
+                                        )
+                                    }}
                                 </div>
                             </article>
                         </div>

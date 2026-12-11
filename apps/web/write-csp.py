@@ -35,7 +35,8 @@ class InlineScripts(HTMLParser):
 if os.environ["TRUNK_PROFILE"] == "release":
     output = Path(os.environ["TRUNK_STAGING_DIR"])
     parser = InlineScripts()
-    parser.feed((output / "index.html").read_text(encoding="utf-8"))
+    html_source = (output / "index.html").read_text(encoding="utf-8")
+    parser.feed(html_source)
     if len(parser.scripts) != 1 or "TrunkApplicationStarted" not in parser.scripts[0]:
         raise SystemExit("Expected exactly one Trunk bootstrap module")
     digest = base64.b64encode(hashlib.sha256(parser.scripts[0].encode()).digest()).decode()
@@ -75,3 +76,16 @@ if os.environ["TRUNK_PROFILE"] == "release":
     headers = output / "_headers"
     with headers.open("a", encoding="utf-8") as file:
         file.write(f"  Content-Security-Policy: {policy}\n")
+
+        # Only exact, content-fingerprinted public build assets are immutable.
+        # Derive from the same HTML during header verification; never cache APIs.
+        fingerprints = sorted(set(re.findall(
+            r"""["'](?:/aureka-rsudssma)?/((?:aureka-web|style|palette)-[0-9a-f]{16}(?:_bg)?\.(?:wasm|js|css))["']""",
+            html_source,
+        )))
+        if not any(name.endswith(".wasm") for name in fingerprints):
+            raise SystemExit("Missing fingerprinted WASM preload")
+        for name in fingerprints:
+            file.write(f"\n/{name}\n  Cache-Control: public, max-age=31536000, immutable\n")
+        for name in ("/", "/index.html", "/theme-init.js", "/managed-auth.js", "/models/nara-mascot.glb"):
+            file.write(f"\n{name}\n  Cache-Control: no-cache, must-revalidate\n")
