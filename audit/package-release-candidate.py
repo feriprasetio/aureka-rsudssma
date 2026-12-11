@@ -102,6 +102,11 @@ def snapshot(output, files_to_pack):
         return hashlib.file_digest(f, "sha256").hexdigest()
 
 
+def synthetic_origin(origin, neon_auth_url):
+    # CI can use the real Pages origin with a synthetic Neon Auth host.
+    return origin.endswith(".invalid") or neon_auth_url.startswith("https://fixture.neon.tech/")
+
+
 def main():
     args = argparse.ArgumentParser(description=__doc__)
     for flag in ("root", "out"):
@@ -123,7 +128,7 @@ def main():
     a.out.mkdir(parents=True, exist_ok=False)
     manifest = {
         "candidate_sha": a.sha, "api_origin": a.origin, "release_authorization": False,
-        "synthetic_origin": a.origin.endswith(".invalid"),
+        "synthetic_origin": synthetic_origin(a.origin, a.neon_auth_url),
         "neon_auth_url": a.neon_auth_url or None,
         "pages_sha256": snapshot(a.out / "pages.tar", pages),
         "worker_sha256": snapshot(a.out / "worker.tar", worker),
