@@ -75,7 +75,7 @@ AS $function$
   where i.profile_year=p_year and i.status='published' and i.is_active and i.indicator_type ilike 'INM%'
  ), records as materialized(
   select r.id,r.room_id,r.profile_year,r.record_date,r.status,r.created_at,r.updated_at,r.core_data
-  from aureka_quality.quality_records r where r.profile_year=p_year and r.status='validated'
+  from aureka_quality.quality_records r where r.profile_year=p_year and r.status='validated' and r.archived_at is null
   and r.room_id in (select room_id from profiles)
  ), responses as materialized(
   select rr.record_id,rr.indicator_id,rr.review_status,rr.response_code,rr.response_label,rr.raw_value

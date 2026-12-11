@@ -351,11 +351,22 @@ pub fn csv_cell(v: &Value) -> String {
     }
 }
 pub fn csv_table(headers: &[Value], rows: &[Vec<Value>]) -> String {
-    let lines = std::iter::once(headers)
+    let mut out = String::from("\u{feff}");
+    for (row_index, row) in std::iter::once(headers)
         .chain(rows.iter().map(Vec::as_slice))
-        .map(|row| row.iter().map(csv_cell).collect::<Vec<_>>().join(";"))
-        .collect::<Vec<_>>();
-    format!("\u{feff}{}", lines.join("\r\n"))
+        .enumerate()
+    {
+        if row_index != 0 {
+            out.push_str("\r\n");
+        }
+        for (column_index, cell) in row.iter().enumerate() {
+            if column_index != 0 {
+                out.push(';');
+            }
+            out.push_str(&csv_cell(cell));
+        }
+    }
+    out
 }
 
 #[cfg(test)]

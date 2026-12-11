@@ -185,7 +185,7 @@ pub fn canonical_encounter_cohort(
     let next = CivilDate::parse(&format!("{:04}-01-01", year + 1))
         .ok_or(CohortError::Invalid)?
         .day;
-    let mut seen = HashSet::new();
+    let mut seen = HashSet::with_capacity(rows.len());
     let mut patients: HashMap<String, Vec<Episode>> = HashMap::new();
     for row in rows {
         let id = canonical_uuid(&row.encounter_id).ok_or(CohortError::Invalid)?;
@@ -254,9 +254,9 @@ pub fn canonical_encounter_cohort(
             }
             if mature && !overlap {
                 out.eligible_observed_30d += 1;
-                let following = episodes.partition_point(|n| n.admit <= e.discharge);
+                // With no overlap, the next admission is strictly after discharge.
                 if episodes
-                    .get(following)
+                    .get(i + 1)
                     .is_some_and(|n| n.admit <= e.discharge + 30)
                 {
                     out.repeat_observed_30d += 1;
@@ -270,12 +270,13 @@ pub fn canonical_encounter_cohort(
         let total = los.iter().map(|d| *d as u128).sum::<u128>();
         let hundredths = (total * 100 + n / 2) / n;
         out.los_mean_days = Some(hundredths as f64 / 100.0);
-        los.sort_unstable();
         let mid = los.len() / 2;
-        out.los_median_days = Some(if los.len() % 2 == 0 {
-            (los[mid - 1] + los[mid]) as f64 / 2.0
+        let even = los.len() % 2 == 0;
+        let (lower, middle, _) = los.select_nth_unstable(mid);
+        out.los_median_days = Some(if even {
+            (lower.iter().copied().max().ok_or(CohortError::Invalid)? + *middle) as f64 / 2.0
         } else {
-            los[mid] as f64
+            *middle as f64
         });
     }
     Ok(out)
