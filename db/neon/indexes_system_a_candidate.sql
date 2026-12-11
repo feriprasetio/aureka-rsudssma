@@ -2,6 +2,8 @@
 -- Apply after all table candidates and before FK candidates.
 -- Source function-dependent indexes deferred; no runtime parity or verification claim.
 BEGIN;
+-- Trigram operator classes are required by the catalog-derived text indexes.
+CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA extensions;
 SET LOCAL search_path = pg_catalog, public, extensions;
 CREATE INDEX asset_register_room_status_idx ON aureka_system.asset_register USING btree (owner_room_id, lifecycle_status);
 CREATE INDEX idx_fk_asset_register_133012c7a3d9 ON aureka_system.asset_register USING btree (updated_by);
