@@ -4,26 +4,42 @@ use aureka_contracts::navigation::{Destination, resolve_workspace_hash};
 pub fn current_workspace(hash: &str) -> Option<Destination> {
     // Old AUREKA bookmarks also use #root without a slash. Keep local
     // calculator anchors independent from legacy workspace routes.
+    if hash.starts_with("#/") {
+        return Some(resolve_workspace_hash(hash));
+    }
+    const LEGACY_ROOTS: &[&str] = &[
+        "beranda",
+        "dashboard",
+        "pasien",
+        "register-pasien",
+        "metadata",
+        "indikator-mutu",
+        "mutu-klinis",
+        "peningkatan-kinerja-klinis",
+        "keselamatan-pasien",
+        "manajemen-risiko",
+        "analitik-rumah-sakit",
+        "program",
+        "program-indikator",
+        "sekretariat",
+        "secretariat",
+        "sumber-daya-manusia",
+        "tenaga-klinis",
+        "pendidikan-dan-pelatihan",
+        "pengaturan",
+        "administrasi",
+        "nara",
+        "nara-ai",
+    ];
     let root = hash
-        .strip_prefix('#')
-        .unwrap_or_default()
-        .trim_start_matches('/')
+        .strip_prefix('#')?
         .split('/')
         .next()
         .unwrap_or_default()
         .to_ascii_lowercase();
-    (hash.starts_with("#/")
-        || (hash.starts_with('#')
-            && matches!(
-                root.as_str(),
-                "beranda" | "dashboard" | "pasien" | "register-pasien" | "metadata"
-                    | "indikator-mutu" | "mutu-klinis" | "peningkatan-kinerja-klinis"
-                    | "keselamatan-pasien" | "manajemen-risiko" | "analitik-rumah-sakit"
-                    | "program" | "program-indikator" | "sekretariat" | "secretariat"
-                    | "sumber-daya-manusia" | "tenaga-klinis" | "pendidikan-dan-pelatihan"
-                    | "pengaturan" | "administrasi" | "nara" | "nara-ai"
-            )))
-    .then(|| resolve_workspace_hash(hash))
+    LEGACY_ROOTS
+        .contains(&root.as_str())
+        .then(|| resolve_workspace_hash(hash))
 }
 
 pub const fn workspace_href(module: Module) -> &'static str {
@@ -309,6 +325,7 @@ pub struct LegacyGroup {
     pub id: &'static str,
     pub label: &'static str,
     pub icon: &'static str,
+    pub short_label: &'static str,
     pub items: &'static [LegacyLink],
 }
 
@@ -316,7 +333,8 @@ pub const LEGACY_GROUPS: &[LegacyGroup] = &[
     LegacyGroup {
         id: "command_center",
         label: "Dashboard",
-        icon: "⌂",
+        icon: "M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6",
+        short_label: "Dashboard",
         items: &[
             LegacyLink {
                 label: "Dashboard",
@@ -327,7 +345,8 @@ pub const LEGACY_GROUPS: &[LegacyGroup] = &[
     LegacyGroup {
         id: "patient_registry",
         label: "Register Pasien",
-        icon: "▤",
+        icon: "M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21a8 8 0 0 1 16 0",
+        short_label: "Register Pasien",
         items: &[
             LegacyLink {
                 label: "Direktori Pasien",
@@ -342,7 +361,8 @@ pub const LEGACY_GROUPS: &[LegacyGroup] = &[
     LegacyGroup {
         id: "clinical_performance",
         label: "Peningkatan Kinerja Klinis",
-        icon: "✚",
+        icon: "M3 12h4l3-7 4 14 3-7h4",
+        short_label: "Kinerja Klinis",
         items: &[
             LegacyLink {
                 label: "Audit Realcost",
@@ -361,7 +381,8 @@ pub const LEGACY_GROUPS: &[LegacyGroup] = &[
     LegacyGroup {
         id: "quality_patient_safety",
         label: "Peningkatan Mutu dan Keselamatan Pasien",
-        icon: "◎",
+        icon: "M12 3l8 3v6c0 5-5 8-8 9-3-1-8-4-8-9V6zM8 12l3 3 5-6",
+        short_label: "PMKP",
         items: &[
             LegacyLink {
                 label: "Sekretariat",
@@ -384,7 +405,8 @@ pub const LEGACY_GROUPS: &[LegacyGroup] = &[
     LegacyGroup {
         id: "hospital_management",
         label: "Manajemen Rumah Sakit",
-        icon: "♙",
+        icon: "M4 21V7h16v14M8 7V3h8v4M8 11h2m4 0h2M8 15h2m4 0h2",
+        short_label: "Manajemen RS",
         items: &[
             LegacyLink {
                 label: "Pengembangan dan Pengendalian Mutu",
@@ -399,7 +421,8 @@ pub const LEGACY_GROUPS: &[LegacyGroup] = &[
     LegacyGroup {
         id: "education_training",
         label: "Pendidikan dan Pelatihan",
-        icon: "▣",
+        icon: "M2 9l10-5 10 5-10 5zM6 11v6c4 3 8 3 12 0v-6",
+        short_label: "Diklat",
         items: &[
             LegacyLink {
                 label: "In House Training",
@@ -414,7 +437,8 @@ pub const LEGACY_GROUPS: &[LegacyGroup] = &[
     LegacyGroup {
         id: "director_supervisory_board",
         label: "Direktur dan Dewan Pengawas",
-        icon: "▥",
+        icon: "M3 8l9-5 9 5M5 9v10m7-10v10m7-10v10M3 21h18",
+        short_label: "Direktur & Dewas",
         items: &[
             LegacyLink {
                 label: "Rekomendasi dan Rencana Tindak Lanjut",
@@ -425,7 +449,8 @@ pub const LEGACY_GROUPS: &[LegacyGroup] = &[
     LegacyGroup {
         id: "settings",
         label: "Pengaturan",
-        icon: "⚙",
+        icon: "M12 3v3m0 12v3M3 12h3m12 0h3M6 6l2 2m8 8 2 2M6 18l2-2m8-8 2-2M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0",
+        short_label: "Pengaturan",
         items: &[
             LegacyLink {
                 label: "Preferensi Akun",
@@ -468,9 +493,10 @@ pub fn active_legacy_href(destination: &Destination) -> &'static str {
         (Staff, "training") => "#/sumber-daya-manusia/training",
         (Staff, "student-orientation") => "#/sumber-daya-manusia/student-orientation",
         (Analytics, "recommendations") => "#/program/recommendations",
-        (Settings, "appearance" | "system" | "units" | "users" | "permissions" | "audit" | "legal") => {
-            "#/pengaturan/appearance"
-        }
+        (
+            Settings,
+            "appearance" | "system" | "units" | "users" | "permissions" | "audit" | "legal",
+        ) => "#/pengaturan/appearance",
         (Settings, _) => "#/pengaturan/profile",
         (module, _) => workspace_href(module),
     }

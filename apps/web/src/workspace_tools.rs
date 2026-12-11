@@ -1,6 +1,8 @@
 //! Local navigation search and non-sensitive route sharing.
 //! Uses implemented navigation entries, never indexes records or grants permission.
-use crate::workspace_navigation::{LEGACY_GROUPS, LEGACY_QUICK_LINKS, preview_sections, workspace_href};
+use crate::workspace_navigation::{
+    LEGACY_GROUPS, LEGACY_QUICK_LINKS, preview_sections, workspace_href,
+};
 use aureka_contracts::Module;
 use leptos::prelude::*;
 #[derive(Clone, Copy)]

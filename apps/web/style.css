@@ -182,3 +182,21 @@ button{background:var(--accent);color:var(--on-accent);border-color:var(--accent
   .legacy-arctic-shell .preferences{gap:6px}
   .legacy-arctic-shell .preferences label{flex-wrap:wrap}
 }
+
+/* Phone presentation follows the old Arctic default: four categories + Lainnya.
+   The same desktop destinations are reused in the disclosure sheet. */
+.legacy-mobile-dock{display:none}
+.legacy-category-icon{width:21px;height:21px;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;fill:none;flex:none}
+@media(max-width:600px){
+  .shell.legacy-arctic-shell[data-spatial-position][data-spatial-mode]:not([data-spatial-mode="hidden"]) .sidebar{order:1;position:sticky;bottom:0;z-index:4;padding:6px 8px max(6px,env(safe-area-inset-bottom));overflow:visible;background:var(--surface);border-top:1px solid var(--border);border-bottom:0}
+  .shell.legacy-arctic-shell[data-spatial-position="top"][data-spatial-mode]:not([data-spatial-mode="hidden"]) .sidebar{order:0;top:0;bottom:auto}
+  .legacy-arctic-shell:not([data-spatial-mode="hidden"]) .legacy-mobile-dock{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}
+  .legacy-arctic-shell .legacy-mobile-dock button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;min-height:54px;padding:4px 2px;border:0;border-radius:8px;color:var(--text);background:transparent;font-size:.66rem;line-height:1.15;overflow-wrap:anywhere;text-align:center}
+  .legacy-arctic-shell .legacy-mobile-dock button:is([aria-current="true"],[aria-expanded="true"]){background:var(--field);color:var(--accent)}
+  .shell.legacy-arctic-shell[data-spatial-position][data-spatial-mode]:not([data-spatial-mode="hidden"]) #workspace-nav{display:none}
+  .shell.legacy-arctic-shell[data-spatial-position][data-spatial-mode]:not([data-spatial-mode="hidden"]) #workspace-nav.mobile-menu-open{position:absolute;inset-inline:8px;bottom:calc(100% + 4px);display:flex;flex-direction:column;gap:6px;margin:0;padding:10px;background:var(--surface);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow);max-height:min(58dvh,460px);overflow-y:auto;overflow-x:hidden}
+  .shell.legacy-arctic-shell[data-spatial-position="top"][data-spatial-mode]:not([data-spatial-mode="hidden"]) #workspace-nav.mobile-menu-open{top:calc(100% + 4px);bottom:auto}
+  .legacy-arctic-shell #workspace-nav.mobile-category-filter :is(.legacy-quick-links,.legacy-lab,.legacy-category:not(.mobile-category-selected)){display:none}
+  .legacy-arctic-shell #workspace-nav:not(.mobile-category-filter).mobile-menu-open .legacy-category:is([data-arctic-category="command_center"],[data-arctic-category="patient_registry"],[data-arctic-category="clinical_performance"],[data-arctic-category="quality_patient_safety"]){display:none}
+  .shell.legacy-arctic-shell[data-spatial-mode="hidden"][data-spatial-dock="true"] #workspace-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible}
+}

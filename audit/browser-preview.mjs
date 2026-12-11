@@ -269,7 +269,10 @@ try {
  await page.locator('#mobile-menu-toggle').click();
  assert.equal(await page.locator('#workspace-nav').isVisible(),true);
  assert.equal(await page.locator('#mobile-menu-toggle').getAttribute('aria-expanded'),'true');
+ assert.equal(await page.locator('.legacy-mobile-dock button').count(),5);
+ await page.locator('[data-mobile-arctic-category="clinical_performance"]').click();
  const clinicalCategory=page.locator('details[data-arctic-category="clinical_performance"]');
+ assert.equal(await clinicalCategory.isVisible(),true);
  if(!await clinicalCategory.evaluate(node=>node.open)) await clinicalCategory.locator('summary').click();
  await page.locator('a.workspace-link[href="#/peningkatan-kinerja-klinis"]').click();
  await page.locator('#workspace-route').waitFor();
@@ -293,6 +296,8 @@ try {
  await page.locator('#workspace-route[data-workspace-section="pathway-analysis"]').waitFor();
  assert.equal(await page.locator('#workspace-route a[href="#clinical-form"]').count(),0);
  await page.reload();
+ await page.locator('#workspace-route[data-workspace-section="pathway-analysis"]').waitFor();
+ await page.evaluate(()=>location.hash='#mutu-klinis/clinical-pathway/hasil-capaian');
  await page.locator('#workspace-route[data-workspace-section="pathway-analysis"]').waitFor();
  assert.equal(await page.locator('.shell').getAttribute('data-theme'),'modern');
  assert.equal(await page.locator('.shell').getAttribute('data-mode'),'system');

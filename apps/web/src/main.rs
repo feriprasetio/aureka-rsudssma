@@ -173,8 +173,10 @@ mod preview {
         let active_workspace = move || route().filter(|value| value.module != Module::Home);
         let show_dashboard = move || route().is_some_and(|value| value.module == Module::Home);
         let mobile_menu_open = RwSignal::new(false);
+        let mobile_category = RwSignal::new(None::<&'static str>);
         let listener = window_event_listener_untyped("hashchange", move |_| {
             mobile_menu_open.set(false);
+            mobile_category.set(None);
             route_hash.set(browser_hash());
         });
         on_cleanup(move || listener.remove());
@@ -289,20 +291,57 @@ mod preview {
                 </header>
                 <div class="layout">
                     <aside class="sidebar">
-                        <button id="mobile-menu-toggle" class="secondary mobile-menu-toggle" type="button"
-                            aria-controls="workspace-nav"
-                            aria-expanded=move || mobile_menu_open.get().to_string()
-                            on:click=move |_| mobile_menu_open.update(|open| *open = !*open)>
-                            {move || if mobile_menu_open.get() { "Tutup menu modul" } else { "Buka menu modul" }}
-                        </button>
+                        <div class="legacy-mobile-dock" aria-label="Navigasi utama AUREKA">
+                            {LEGACY_GROUPS.iter().take(4).map(|group| view! {
+                                <button type="button" data-mobile-arctic-category=group.id title=group.label
+                                    aria-label=group.label aria-controls="workspace-nav"
+                                    aria-expanded=move || (mobile_menu_open.get() && mobile_category.get() == Some(group.id)).to_string()
+                                    aria-current=move || route().is_some_and(|destination| group.items.iter().any(|item| item.href == active_legacy_href(&destination))).then_some("true")
+                                    on:click=move |_| {
+                                        if group.id == "command_center" {
+                                            if let Some(window) = web_sys::window() {
+                                                let _ = window.location().set_hash("/dashboard");
+                                            }
+                                            mobile_menu_open.set(false);
+                                            mobile_category.set(None);
+                                        } else {
+                                            let same = mobile_category.get_untracked() == Some(group.id) && mobile_menu_open.get_untracked();
+                                            mobile_category.set(Some(group.id));
+                                            mobile_menu_open.set(!same);
+                                        }
+                                    }>
+                                    <svg class="legacy-category-icon" viewBox="0 0 24 24" aria-hidden="true"><path d=group.icon/></svg>
+                                    <span>{group.short_label}</span>
+                                </button>
+                            }).collect_view()}
+                            <button id="mobile-menu-toggle" class="secondary mobile-menu-toggle" type="button"
+                                aria-controls="workspace-nav"
+                                aria-expanded=move || (mobile_menu_open.get() && mobile_category.get().is_none()).to_string()
+                                on:click=move |_| {
+                                    let same = mobile_category.get_untracked().is_none() && mobile_menu_open.get_untracked();
+                                    mobile_category.set(None);
+                                    mobile_menu_open.set(!same);
+                                }>
+                                <svg class="legacy-category-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg>
+                                <span>"Lainnya"</span>
+                            </button>
+                        </div>
                         <nav id="workspace-nav" aria-label="Kategori utama AUREKA"
-                            class:mobile-menu-open=move || mobile_menu_open.get()>
+                            class:mobile-menu-open=move || mobile_menu_open.get()
+                            class:mobile-category-filter=move || mobile_category.get().is_some()
+                            on:keydown=move |event| {
+                                if event.key() == "Escape" {
+                                    mobile_menu_open.set(false);
+                                    mobile_category.set(None);
+                                }
+                            }>
                             <p class="eyebrow">"NAVIGASI AUREKA"</p>
                             {LEGACY_GROUPS.iter().map(|group| view! {
                                 <details class="legacy-category" data-arctic-category=group.id
-                                    open=move || route().is_some_and(|destination| group.items.iter().any(|item| item.href == active_legacy_href(&destination)))>
+                                    class:mobile-category-selected=move || mobile_category.get() == Some(group.id)
+                                    open=move || mobile_category.get() == Some(group.id) || route().is_some_and(|destination| group.items.iter().any(|item| item.href == active_legacy_href(&destination)))>
                                     <summary title=group.label>
-                                        <span class="legacy-category-icon" aria-hidden="true">{group.icon}</span>
+                                        <svg class="legacy-category-icon" viewBox="0 0 24 24" aria-hidden="true"><path d=group.icon/></svg>
                                         <span class="legacy-category-label">{group.label}</span>
                                     </summary>
                                     <div class="legacy-group-items">
@@ -320,6 +359,7 @@ mod preview {
                                 {LEGACY_QUICK_LINKS.iter().map(|item| view! {
                                     <a class="workspace-link" href=item.href title=item.label
                                         aria-current=move || route().is_some_and(|destination| active_legacy_href(&destination) == item.href).then_some("page")>
+                                        <span class="module-symbol" aria-hidden="true">{crate::spatial_settings::symbol(current_workspace(item.href).map(|destination| destination.module).unwrap_or(Module::Home))}</span>
                                         {item.label}
                                     </a>
                                 }).collect_view()}
