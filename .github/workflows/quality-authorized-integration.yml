@@ -2,6 +2,7 @@ name: Authorized quality loopback (no deploy)
 on:
   pull_request:
     paths:
+      - 'audit/install-ci-chromium.sh'
       - 'crates/aureka-worker/**'
       - 'db/neon/**'
       - 'apps/web/**'
@@ -82,6 +83,6 @@ jobs:
           mkdir -p "$RUNNER_TEMP/aureka-quality-browser"
           cp audit/browser-quality-ci.mjs "$RUNNER_TEMP/aureka-quality-browser/"
           npm install --prefix "$RUNNER_TEMP/aureka-quality-browser" --ignore-scripts --no-audit --no-fund --save-exact playwright@1.58.2
-          "$RUNNER_TEMP/aureka-quality-browser/node_modules/.bin/playwright" install --with-deps chromium
+          bash audit/install-ci-chromium.sh "$RUNNER_TEMP/aureka-quality-browser/node_modules/.bin/playwright"
           export AUREKA_QUALITY_BROWSER_DRIVER="$RUNNER_TEMP/aureka-quality-browser/browser-quality-ci.mjs"
           bash audit/workerd_browser_quality_ci.sh

@@ -1,0 +1,64 @@
+name: Offline transfer target gate (synthetic)
+on:
+  pull_request:
+    branches: ['main']
+    paths:
+      - 'apps/api/src/bin/neon_data_transfer.rs'
+      - 'db/verification/offline_transfer_target_guard.sql'
+      - '.github/workflows/offline-transfer-target-guard.yml'
+  push:
+    branches: ['main']
+    paths:
+      - 'apps/api/src/bin/neon_data_transfer.rs'
+      - 'db/verification/offline_transfer_target_guard.sql'
+      - '.github/workflows/offline-transfer-target-guard.yml'
+permissions:
+  contents: read
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: pgvector/pgvector:0.8.7-pg18@sha256:38681dc6eaf55308e2a4c6de392d131652dcfac70e1263e35cd9b5ea3fe39782
+        env:
+          POSTGRES_USER: neondb_owner
+          POSTGRES_PASSWORD: synthetic_only
+          POSTGRES_DB: neondb
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U neondb_owner -d neondb"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGPASSWORD: synthetic_only
+      PGHOST: 127.0.0.1
+      PGDATABASE: neondb
+      PGUSER: neondb_owner
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Require complete disabled runtime role inventory
+        shell: bash
+        run: |
+          set -euo pipefail
+          sql() { psql -X -Atq -v ON_ERROR_STOP=1 "$@"; }
+          result() { PGOPTIONS='-c default_transaction_read_only=on' sql -f db/verification/offline_transfer_target_guard.sql; }
+          [[ "$(result)" == f ]]
+          sql <<'SQL'
+          CREATE ROLE aureka_native_auth_runtime NOLOGIN;
+          CREATE ROLE aureka_native_quality_runtime NOLOGIN;
+          CREATE ROLE aureka_nara_runtime NOLOGIN;
+          CREATE ROLE aureka_calculator_runtime NOLOGIN;
+          CREATE ROLE aureka_public_feed_runtime NOLOGIN;
+          SQL
+          [[ "$(result)" == f ]]
+          sql -c 'CREATE ROLE aureka_document_ingest_runtime NOLOGIN'
+          sql -c 'GRANT aureka_document_ingest_runtime TO neondb_owner'
+          [[ "$(result)" == t ]]
+          sql -c 'ALTER ROLE aureka_document_ingest_runtime LOGIN'
+          [[ "$(result)" == f ]]
+          sql -c 'ALTER ROLE aureka_document_ingest_runtime NOLOGIN'
+          sql -c 'CREATE ROLE synthetic_nonowner NOLOGIN'
+          sql -c 'GRANT aureka_document_ingest_runtime TO synthetic_nonowner'
+          [[ "$(result)" == f ]]

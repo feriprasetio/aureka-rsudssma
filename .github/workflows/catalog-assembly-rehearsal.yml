@@ -22,7 +22,8 @@ jobs:
     timeout-minutes: 12
     services:
       postgres:
-        image: pgvector/pgvector:pg18
+        # Match the independently verified Neon vector extension version.
+        image: pgvector/pgvector:0.8.7-pg18@sha256:38681dc6eaf55308e2a4c6de392d131652dcfac70e1263e35cd9b5ea3fe39782
         env:
           POSTGRES_USER: aureka_ci
           POSTGRES_PASSWORD: synthetic_only
@@ -49,3 +50,8 @@ jobs:
             echo "::endgroup::"
           done < db/verification/catalog_assembly_order.txt
           psql -X -h 127.0.0.1 -U aureka_ci -d aureka_catalog_ci -v ON_ERROR_STOP=1 -f db/verification/catalog_assembly_ci.sql
+      - name: Verify production-version vector and cosine HNSW (synthetic only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          psql -X -h 127.0.0.1 -U aureka_ci -d aureka_catalog_ci -v ON_ERROR_STOP=1 -f db/verification/catalog_assembly_vector_compatibility_ci.sql

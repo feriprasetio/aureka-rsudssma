@@ -79,7 +79,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/aureka-browser"
           cp audit/browser-preview.mjs "$RUNNER_TEMP/aureka-browser/"
           npm install --prefix "$RUNNER_TEMP/aureka-browser" --ignore-scripts --no-audit --no-fund --save-exact playwright@1.58.2
-          "$RUNNER_TEMP/aureka-browser/node_modules/.bin/playwright" install --with-deps chromium
+          bash audit/install-ci-chromium.sh "$RUNNER_TEMP/aureka-browser/node_modules/.bin/playwright"
           python3 -m http.server 8765 --bind 127.0.0.1 --directory apps/web/dist > "$RUNNER_TEMP/aureka-http.log" 2>&1 &
           trap 'kill $! 2>/dev/null || true' EXIT
           for i in $(seq 1 30); do if curl -fs http://127.0.0.1:8765/ >/dev/null; then break; fi; sleep 1; done
