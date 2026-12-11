@@ -49,61 +49,78 @@
     },
     {
       "slug": "aureka-document-ingest",
-      "status": "native_service_candidate_unverified",
+      "status": "worker_route_candidate_unverified",
       "target_paths": [
         "apps/api/src/quality_repository/document_knowledge.rs",
-        "db/neon/document_embedding_approval_candidate.sql"
+        "db/neon/document_embedding_approval_candidate.sql",
+        "crates/aureka-worker/src/document_ingest_routes.rs",
+        "crates/aureka-worker/src/nara_provider.rs"
       ],
-      "remaining": "Rust chunking, bounded embeddings, fenced atomic replacement, independent content-bound approval. Cloudflare HTTP/job adapter, reviewed provider eligibility and runtime RLS remain pending."
+      "remaining": "Native Worker candidate registered; content-bound independent embedding approval, bounded batches and fenced atomic write. Dedicated RLS, approval workflow, secret, source parity and runtime verification pending."
     },
     {
       "slug": "aureka-inm-calculate",
-      "status": "partial_repository_and_kernel",
+      "status": "worker_route_candidate_unverified",
       "target_paths": [
         "apps/api/src/quality_repository/inm_repository.rs",
         "crates/engine/src/inm_source_projection.rs",
-        "crates/engine/src/publication.rs"
+        "crates/engine/src/publication.rs",
+        "crates/engine/src/quality_results.rs",
+        "crates/aureka-worker/src/quality_calculator_routes.rs",
+        "crates/aureka-worker/src/quality_source_queries.rs"
       ],
-      "remaining": "Complete source snapshot, projection and attestation candidates; full observation/result engine and end-to-end server route remain unported."
+      "remaining": "Native source snapshot, shared Rust result engine, private hydration, public-safe output; INM attestation recheck, SPM aggregates, live feed fixed scope. Source parity/rounding/date quirks, least-privilege RLS, Worker resource limits, public cache compatibility and runtime verification pending."
     },
     {
       "slug": "aureka-spm-source",
-      "status": "partial_repository_and_kernel",
+      "status": "worker_route_candidate_unverified",
       "target_paths": [
         "apps/api/src/quality_repository/spm_repository.rs",
-        "crates/engine/src/spm.rs"
+        "crates/engine/src/spm.rs",
+        "crates/engine/src/quality_results.rs",
+        "crates/aureka-worker/src/quality_calculator_routes.rs",
+        "crates/aureka-worker/src/quality_source_queries.rs"
       ],
-      "remaining": "Scoped manifest/page and SQL summary candidates. Exact shared source calculation/hydration and Cloudflare runtime adapter pending."
+      "remaining": "Native source snapshot, shared Rust result engine, private hydration, public-safe output; INM attestation recheck, SPM aggregates, live feed fixed scope. Source parity/rounding/date quirks, least-privilege RLS, Worker resource limits, public cache compatibility and runtime verification pending."
     },
     {
       "slug": "aureka-public-dashboard",
-      "status": "partial_repository_and_kernel",
+      "status": "worker_route_candidate_unverified",
       "target_paths": [
         "apps/api/src/quality_repository/inm_repository.rs",
         "apps/api/src/quality_repository/public_portal.rs",
-        "crates/engine/src/public_feed.rs"
+        "crates/engine/src/public_feed.rs",
+        "crates/engine/src/quality_results.rs",
+        "crates/aureka-worker/src/quality_calculator_routes.rs",
+        "crates/aureka-worker/src/quality_source_queries.rs"
       ],
-      "remaining": "Native safe aggregate and snapshot reader, public projection. Complete live INM computation, source recheck, deadlines and HTTP/cache behavior pending."
+      "remaining": "Native source snapshot, shared Rust result engine, private hydration, public-safe output; INM attestation recheck, SPM aggregates, live feed fixed scope. Source parity/rounding/date quirks, least-privilege RLS, Worker resource limits, public cache compatibility and runtime verification pending."
     },
     {
       "slug": "nara-ai",
-      "status": "partial_repository_and_kernel",
+      "status": "worker_route_candidate_partial_feature_parity",
       "target_paths": [
         "apps/api/src/quality_repository/nara_sessions.rs",
         "apps/api/src/quality_repository/document_knowledge.rs",
-        "crates/engine/src/nara_artifacts.rs"
+        "crates/engine/src/nara_artifacts.rs",
+        "crates/aureka-worker/src/nara_provider.rs",
+        "crates/aureka-worker/src/nara_routes.rs"
       ],
-      "remaining": "Persistence, lookup and R2 lifecycle candidates; full provider routing, skill policy, context construction, privacy filtering and response streaming/HTTP remain pending."
+      "remaining": "Native provider routing to five configured providers, authenticated quota, general chat and atomic turn persistence, optional approved single-unit validated logbook counts. Still pending complete historical context, attachment handling, all legacy skill domains, special tasks and frontend contract/privacy confirmation."
     },
     {
       "slug": "aureka-tanya",
-      "status": "partial_repository_and_kernel",
+      "status": "worker_route_candidate_partial_feature_parity",
       "target_paths": [
         "apps/api/src/quality_repository/nara_sessions.rs",
         "apps/api/src/quality_repository/document_knowledge.rs",
-        "crates/engine/src/nara_artifacts.rs"
+        "crates/engine/src/nara_artifacts.rs",
+        "crates/aureka-worker/src/nara_provider.rs",
+        "crates/aureka-worker/src/nara_routes.rs"
       ],
-      "remaining": "Shares NARA source handler; same remaining provider, policy, context and runtime work."
+      "remaining": "Native provider routing to five configured providers, authenticated quota, general chat and atomic turn persistence, optional approved single-unit validated logbook counts. Still pending complete historical context, attachment handling, all legacy skill domains, special tasks and frontend contract/privacy confirmation."
     }
-  ]
+  ],
+  "worker_route_candidates": 11,
+  "coverage_definition": "All eleven source Edge Function paths have a candidate Worker handler (including three retired endpoints). This is route coverage, not complete feature parity or readiness. No production bindings or secrets are configured by this commit."
 }
