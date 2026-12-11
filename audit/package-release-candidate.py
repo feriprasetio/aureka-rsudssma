@@ -36,7 +36,7 @@ def files(root):
     return result
 
 
-def validate(pages, worker, origin):
+def validate(pages, worker, origin, neon_auth_url=""):
     if not ORIGIN.fullmatch(origin):
         raise ValueError("Expected one HTTPS API hostname; no path, credentials, port or query")
     p, w = dict(pages), dict(worker)
@@ -47,8 +47,24 @@ def validate(pages, worker, origin):
     csp = [line.strip() for line in p["_headers"].read_text().splitlines()
            if line.strip().lower().startswith("content-security-policy:")]
     match = re.search(r"(?:^|[; ]+)connect-src ([^;]+);", csp[0]) if len(csp) == 1 else None
-    if not match or match.group(1).split() != ["'self'", origin]:
-        raise ValueError("Pages CSP does not pin the selected API origin")
+    expected_origins = ["'self'", origin]
+    auth_loader = '<script type="module" src="./managed-auth.js"></script>'
+    html = p["index.html"].read_text(encoding="utf-8")
+    if neon_auth_url:
+        neon = re.fullmatch(
+            r"(https://[a-z0-9][a-z0-9.-]*[.]neon[.]tech)/(?:neondb|aureka_identity)/auth",
+            neon_auth_url,
+        )
+        if not neon or not ORIGIN.fullmatch(neon[1]):
+            raise ValueError("Expected one explicit Neon Auth base URL")
+        expected_origins.append(neon[1])
+        if ("managed-auth.js" not in p or not p["managed-auth.js"].stat().st_size
+                or html.count(auth_loader) != 1):
+            raise ValueError("Managed Auth bundle or loader missing")
+    elif "managed-auth.js" in p or auth_loader in html:
+        raise ValueError("Unexpected Managed Auth bundle or loader")
+    if not match or match.group(1).split() != expected_origins:
+        raise ValueError("Pages CSP does not pin the selected API and Auth origins")
     if not any(n.endswith(".wasm") and f.stat().st_size for n, f in pages):
         raise ValueError("Pages WASM missing")
     # Wrangler's production entrypoint is build/index.js. The compatibility
@@ -82,6 +98,7 @@ def main():
         args.add_argument("--" + flag, type=Path, required=True)
     args.add_argument("--sha", required=True)
     args.add_argument("--origin", required=True)
+    args.add_argument("--neon-auth-url", default="")
     a = args.parse_args()
     if not SHA.fullmatch(a.sha) or git(a.root, "rev-parse", "HEAD") != a.sha:
         raise SystemExit("Build revision does not match candidate")
@@ -89,11 +106,12 @@ def main():
         raise SystemExit("Tracked files changed during build")
     pages = files(a.root / "apps/web/dist")
     worker = files(a.root / "crates/aureka-worker/build")
-    validate(pages, worker, a.origin)
+    validate(pages, worker, a.origin, a.neon_auth_url)
     a.out.mkdir(parents=True, exist_ok=False)
     manifest = {
         "candidate_sha": a.sha, "api_origin": a.origin, "release_authorization": False,
         "synthetic_origin": a.origin.endswith(".invalid"),
+        "neon_auth_url": a.neon_auth_url or None,
         "pages_sha256": snapshot(a.out / "pages.tar", pages),
         "worker_sha256": snapshot(a.out / "worker.tar", worker),
     }
