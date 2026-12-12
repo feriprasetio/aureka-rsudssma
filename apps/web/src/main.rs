@@ -162,9 +162,21 @@ mod preview {
     }
 
     fn browser_hash() -> String {
-        web_sys::window()
-            .and_then(|window| window.location().hash().ok())
-            .unwrap_or_default()
+        let Some(window) = web_sys::window() else {
+            return String::new();
+        };
+        let location = window.location();
+        let hash = location.hash().unwrap_or_default();
+        // Public review opens the workspace dashboard, not the developer lab.
+        // Keep existing explicit hashes and loopback regression entry points.
+        if hash.is_empty()
+            && location.origin().ok().as_deref() == Some("https://feriprasetio.github.io")
+            && location.pathname().ok().as_deref() == Some("/aureka-rsudssma/")
+        {
+            "#/dashboard".to_owned()
+        } else {
+            hash
+        }
     }
 
     #[component]
@@ -288,7 +300,7 @@ mod preview {
                     }
                 }>"Lewati ke konten utama"</a>
                 <header class="topbar">
-                    <div class="brand"><span class="brandmark" aria-hidden="true">"A"</span><div><strong>"AUREKA"</strong><small>"Hospital Quality Intelligence"</small></div></div>
+                    <a class="brand" href="#/dashboard" aria-label="AUREKA - Dashboard"><span class="brandmark" aria-hidden="true">"A"</span><div><strong>"AUREKA"</strong><small>"Hospital Quality Intelligence"</small></div></a>
                     <div class="preferences">
                         {crate::native_session_client::configured().then(|| view! { <a class="appearance-link" href="#native-session">"Sesi native"</a> })}
                         <button type="button" class="secondary nav-mode-control" title="Ubah mode navigasi" aria-label="Ubah mode navigasi" on:click=move |_|{

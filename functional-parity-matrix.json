@@ -2230,5 +2230,26 @@
     ],
     "next_gate": "Verify candidate CI, restore Neon production provisioning, extend managed sessions to module routes, reconcile effective role permissions, then complete the production release evidence.",
     "release_allowed": false
+  },
+  "legacy_shell_preview_parity_2026_12_12": {
+    "status": "implementation_submitted_ci_pending",
+    "source_design_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "source_parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "reviewed_target_sha": "03513d3b8a34e8c6ac1b99d9896280d274f26e66",
+    "scope": "Public synthetic preview entry route, 768px legacy navigation boundary, dashboard cardless surfaces, touch targets and GitHub Pages revision triggers. Not clinical or visual pixel parity.",
+    "changed_files": [
+      "apps/web/src/main.rs",
+      "apps/web/style.css",
+      "audit/browser-preview.mjs",
+      "audit/browser-github-pages.mjs",
+      ".github/workflows/github-pages-preview.yml"
+    ],
+    "validation": [
+      "Existing full browser regression plus 48 spatial combinations, public origin route, cardless styles and 390/768/769/1280 viewport assertions; CI pending."
+    ],
+    "remaining": [
+      "Reference screenshots and full module-by-module source visual and interaction review, exact logo/font/header/dock, authenticated UAT and all production gates."
+    ],
+    "release_allowed": false
   }
 }
