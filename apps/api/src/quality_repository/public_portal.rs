@@ -409,7 +409,9 @@ impl PublicSnapshotReader {
     /// authorized by this method. Legacy level-only risk snapshots remain null.
     pub async fn public_visuals(&self) -> Result<Value> {
         let published = self.public_intelligence().await?;
-        Ok(aureka_engine::public_feed::public_visual_snapshot(&published))
+        Ok(aureka_engine::public_feed::public_visual_snapshot(
+            &published,
+        ))
     }
 
     pub async fn public_intelligence(&self) -> Result<Value> {
