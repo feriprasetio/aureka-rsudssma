@@ -701,7 +701,14 @@ mod tests {
             mobile_dock_module(&current_workspace("#/indikator-mutu").unwrap()),
             Some(Module::Quality)
         );
-        for section in ["profile", "security", "users", "units", "permissions", "mydata"] {
+        for section in [
+            "profile",
+            "security",
+            "users",
+            "units",
+            "permissions",
+            "mydata",
+        ] {
             let destination = current_workspace(&format!("#/pengaturan/{section}")).unwrap();
             assert_eq!(active_legacy_href(&destination), "#/pengaturan/profile");
         }
