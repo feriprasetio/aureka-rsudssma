@@ -203,7 +203,11 @@ mod ui {
     #[component]
     pub fn ActionableDashboard() -> impl IntoView {
         let fixture_mode = crate::staging_session::local_origin();
-        let filter = RwSignal::new(if fixture_mode { Filter::Attention } else { Filter::Unknown });
+        let filter = RwSignal::new(if fixture_mode {
+            Filter::Attention
+        } else {
+            Filter::Unknown
+        });
         let period = RwSignal::new("2027-01".to_owned());
         let targets = summarize_targets(if fixture_mode { &TARGETS } else { &[] });
         let people = summarize_pic(if fixture_mode { &PIC_ASSIGNMENTS } else { &[] });
@@ -211,7 +215,11 @@ mod ui {
             || "Belum dinilai".to_owned(),
             |value| format!("{value:.1}%").replace('.', ","),
         );
-        let pic_value = if fixture_mode { format!("{} / {}", people.reported, people.total) } else { "—".to_owned() };
+        let pic_value = if fixture_mode {
+            format!("{} / {}", people.reported, people.total)
+        } else {
+            "—".to_owned()
+        };
         let pic_detail = format!(
             "{} belum melapor · {} parsial",
             people.missing, people.partial
@@ -220,14 +228,18 @@ mod ui {
             "{} tercapai · {} belum tercapai · {} belum dinilai",
             targets.met, targets.miss, targets.unknown
         );
-        let target_total = if fixture_mode { format!("{} profil aktif (contoh)", targets.total) } else { "Belum ada data".to_owned() };
+        let target_total = if fixture_mode {
+            format!("{} profil aktif (contoh)", targets.total)
+        } else {
+            "Belum ada data".to_owned()
+        };
         view! {
             <section id="actionable-dashboard" class="panel" aria-labelledby="dashboard-title">
                 <header class="dashboard-head">
                     <div>
                         <p class="eyebrow">"Ringkasan"</p>
                         <h1 id="dashboard-title">"Dashboard mutu & keselamatan pasien"</h1>
-                        <p class="intro">{if fixture_mode { "Data contoh" } else { "Seluruh rumah sakit" }}</p>
+                        <p class="intro">{if fixture_mode { "Data contoh" } else { "Ringkasan kinerja" }}</p>
                     </div>
                     <div class="dashboard-period">
                         <label for="dashboard-period">"Periode"</label>
