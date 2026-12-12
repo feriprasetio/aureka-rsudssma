@@ -12,6 +12,7 @@ use worker::{Date, Env, Method, Request, Response, Result};
 pub(crate) const PATH: &str = "/api/v1/firebase/staff-session";
 const LOGOUT: &str = "/api/v1/firebase/staff-logout";
 const PASSWORD: &str = "/api/v1/firebase/password";
+const VERIFY_EMAIL: &str = "/api/v1/firebase/verify-email";
 const LOGIN_PAGE: &str = "/staff-login";
 const LOGIN_SCRIPT: &str = "/staff-login.js";
 const LOGIN_STYLE: &str = "/staff-login.css";
@@ -19,7 +20,7 @@ const LOGIN_STYLE: &str = "/staff-login.css";
 pub(crate) fn handles(path: &str) -> bool {
     matches!(
         path,
-        PATH | LOGOUT | PASSWORD | LOGIN_PAGE | LOGIN_SCRIPT | LOGIN_STYLE
+        PATH | LOGOUT | PASSWORD | VERIFY_EMAIL | LOGIN_PAGE | LOGIN_SCRIPT | LOGIN_STYLE
     )
 }
 const STAFF_ORIGIN: &str = "https://aureka-rsudssma.feri-prasetio.workers.dev";
@@ -74,7 +75,7 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
             ),
         };
     }
-    if path == PASSWORD && !form_enabled {
+    if matches!(path.as_str(), PASSWORD | VERIFY_EMAIL) && !form_enabled {
         return respond(json!({"error":"not_found"}), 404, false);
     }
     if path == LOGOUT {
@@ -162,18 +163,22 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
             .secret("AUREKA_FIREBASE_WEB_API_KEY")
             .map_err(|_| AuthError::Unavailable)?
             .to_string();
-        let token = if path == PASSWORD {
+        let token = if matches!(path.as_str(), PASSWORD | VERIFY_EMAIL) {
             let credentials = bounded_body(&mut req, 8192).await?;
             firebase_password::exchange(credentials, &api_key).await?
         } else {
             bearer_token(&req)?
         };
+        if path == VERIFY_EMAIL {
+            firebase_password::send_verification(&token, &api_key).await?;
+            return Ok(None);
+        }
         let identity = verify_active_google_account(&token, PROJECT, &api_key).await?;
         let mut client = connect_binding(env, "FIREBASE_AUTH_HYPERDRIVE").await?;
         let staff =
             native_auth::managed_session(&mut client, &identity.issuer, &identity.subject).await?;
         if !persistence {
-            return Ok((staff, None));
+            return Ok(Some((staff, None)));
         }
         let now = Date::now().as_millis() / 1000;
         let max_age = identity
@@ -195,16 +200,17 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
             max_age,
         )
         .await?;
-        Ok((staff, Some((token, max_age))))
+        Ok(Some((staff, Some((token, max_age)))))
     }
     .await;
     match result {
-        Ok((staff, Some((token, max_age)))) => with_cookie(
+        Ok(Some((staff, Some((token, max_age))))) => with_cookie(
             respond(json!({"staff":staff}), 200, false)?,
             &token,
             max_age,
         ),
-        Ok((staff, None)) => respond(json!({"staff":staff}), 200, false),
+        Ok(Some((staff, None))) => respond(json!({"staff":staff}), 200, false),
+        Ok(None) => respond(json!({"verification_requested":true}), 202, false),
         Err(error) => fail(error, false),
     }
 }

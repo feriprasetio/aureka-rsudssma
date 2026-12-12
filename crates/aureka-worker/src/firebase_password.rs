@@ -96,3 +96,52 @@ pub(crate) async fn exchange(p: Credentials, key: &str) -> Result<String, AuthEr
         }
     }
 }
+
+/// Send only to the address bound to a freshly authenticated Firebase token.
+/// This response never creates an application session or returns provider data.
+pub(crate) async fn send_verification(token: &str, key: &str) -> Result<(), AuthError> {
+    let headers = Headers::new();
+    headers
+        .set("Content-Type", "application/json")
+        .map_err(|_| AuthError::Unavailable)?;
+    headers
+        .set("X-Firebase-Locale", "id")
+        .map_err(|_| AuthError::Unavailable)?;
+    let mut init = RequestInit::new();
+    init.with_method(Method::Post)
+        .with_headers(headers)
+        .with_redirect(RequestRedirect::Error)
+        .with_body(Some(
+            serde_json::json!({"requestType": "VERIFY_EMAIL", "idToken": token})
+                .to_string()
+                .into(),
+        ));
+    let req = Request::new_with_init(
+        &format!("https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key={key}"),
+        &init,
+    )
+    .map_err(|_| AuthError::Unavailable)?;
+    let controller = AbortController::default();
+    let signal = controller.signal();
+    let request = async {
+        let response = Fetch::Request(req)
+            .send_with_signal(&signal)
+            .await
+            .map_err(|_| AuthError::Unavailable)?;
+        match response.status_code() {
+            200 => Ok(()),
+            400 | 401 | 403 => Err(AuthError::Denied),
+            429 => Err(AuthError::Limited),
+            _ => Err(AuthError::Unavailable),
+        }
+    };
+    let timeout = Delay::from(std::time::Duration::from_secs(6));
+    futures_util::pin_mut!(request, timeout);
+    match future::select(request, timeout).await {
+        future::Either::Left((outcome, _)) => outcome,
+        future::Either::Right(_) => {
+            controller.abort();
+            Err(AuthError::Unavailable)
+        }
+    }
+}

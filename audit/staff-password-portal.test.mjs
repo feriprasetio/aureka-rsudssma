@@ -14,7 +14,7 @@ function harness(statuses) {
   const form = make(), email = make(), secret = make(), logout = make(), notice = make();
   const submit = make();
   form.querySelector = () => submit;
-  const doc = new Map([['#login', form], ['#email', email], ['#password', secret], ['#logout', logout], ['#notice', notice]]);
+  const doc = new Map([['#login', form], ['#email', email], ['#password', secret], ['#logout', logout], ['#notice', notice], ['#verify-email', make()]]);
   const requests = [];
   const events = new Map();
   vm.runInNewContext(source, {
@@ -23,7 +23,7 @@ function harness(statuses) {
     fetch: async (path, options) => {
       requests.push({path, options});
       const status = statuses.shift();
-      return {ok: status === 200, status};
+      return {ok: status >= 200 && status < 300, status};
     },
   });
   return {form,email,secret,logout,notice,requests,events};
@@ -56,4 +56,18 @@ test('a denied password request clears the field and never reports a session', a
   assert.match(h.notice.textContent, /Terlalu banyak/);
   assert.equal(h.requests[0].path, '/api/v1/firebase/password');
   assert.equal(h.requests[0].options.method, 'POST');
+});
+
+test('verification is explicit, same-origin, and never appears as a session', async () => {
+  const h = harness([202]);
+  await h.form.events.get('submit')({preventDefault() {}, submitter: {id: 'verify-email'}});
+  assert.equal(h.requests.length, 1);
+  assert.equal(h.requests[0].path, '/api/v1/firebase/verify-email');
+  assert.equal(h.requests[0].options.method, 'POST');
+  assert.equal(h.requests[0].options.credentials, 'same-origin');
+  assert.equal(h.requests[0].options.redirect, 'error');
+  assert.equal(h.secret.value, '');
+  assert.equal(h.form.hidden, false);
+  assert.equal(h.logout.hidden, true);
+  assert.match(h.notice.textContent, /verifikasi dari Firebase/);
 });

@@ -3,6 +3,7 @@ const form = document.querySelector('#login');
 const email = document.querySelector('#email');
 const password = document.querySelector('#password');
 const logout = document.querySelector('#logout');
+const verifyEmail = document.querySelector('#verify-email');
 const notice = document.querySelector('#notice');
 let busy = false;
 const call = (url, options = {}) => fetch(url, {
@@ -33,22 +34,29 @@ form.addEventListener('submit', async event => {
   if (busy) return;
   busy = true;
   const button = form.querySelector('button');
+  const verifying = event.submitter?.id === 'verify-email';
   button.disabled = true;
-  notice.textContent = 'Memeriksa akun…';
+  verifyEmail.disabled = true;
+  notice.textContent = verifying ? 'Meminta email verifikasi…' : 'Memeriksa akun…';
   try {
-    const pending = call('/api/v1/firebase/password', {
+    const pending = call(verifying ? '/api/v1/firebase/verify-email' : '/api/v1/firebase/password', {
       method: 'POST', headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({email: email.value, password: password.value}),
     });
     password.value = '';
     const res = await pending;
-    view(res.ok, res.ok ? 'Sesi staf terverifikasi.' : failure(res.status));
+    if (verifying) {
+      view(false, res.status === 202 ? 'Buka tautan verifikasi dari Firebase, lalu masuk kembali.' : failure(res.status));
+    } else {
+      view(res.ok, res.ok ? 'Sesi staf terverifikasi.' : failure(res.status));
+    }
   } catch {
     view(false, 'Tidak dapat menghubungi layanan masuk. Periksa jaringan.');
   } finally {
     password.value = '';
     busy = false;
     button.disabled = false;
+    verifyEmail.disabled = false;
   }
 });
 logout.addEventListener('click', async () => {
