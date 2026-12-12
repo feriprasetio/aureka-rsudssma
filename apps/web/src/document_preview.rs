@@ -18,7 +18,7 @@ const METRICS: [(&str, u64); 4] = [
     ("Unit contoh", 2),
 ];
 const DETAILS: [(&str, u64); 2] = [("Unit A", 5), ("Unit B", 3)];
-const LIMIT: &str = "Data seluruhnya fiktif. Bukan capaian rumah sakit, keputusan klinis, atau dokumen yang disahkan.";
+const LIMIT: &str = "Data contoh. Dokumen belum disahkan.";
 fn rows(details: bool) -> Vec<(&'static str, u64)> {
     METRICS
         .into_iter()
@@ -27,7 +27,7 @@ fn rows(details: bool) -> Vec<(&'static str, u64)> {
 }
 fn html(details: bool, notes: bool) -> String {
     let mut s = String::from(
-        "<!doctype html><html lang='id'><meta charset='utf-8'><meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'\"><title>Draf sintetis AUREKA</title><style>body{font:16px system-ui;color:#222;max-width:800px;margin:32px auto;padding:16px}table{border-collapse:collapse;width:100%}th,td{text-align:left;border-bottom:1px solid #ccc;padding:8px}tr{break-inside:avoid}@media print{body{margin:0;padding:0}}</style><body><strong>SIMULASI — BELUM DISAHKAN</strong><h1>Ringkasan mutu contoh</h1><p>Sumber: data fiktif lokal · Cakupan: Unit A dan B · Snapshot: contoh 2026</p><p>Metode: jumlah kategori tinjauan; tidak menghitung persentase capaian.</p><table><thead><tr><th>Tinjauan</th><th>Jumlah</th></tr></thead><tbody>",
+        "<!doctype html><html lang='id'><meta charset='utf-8'><meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'\"><title>Draf AUREKA</title><style>body{font:16px system-ui;color:#222;max-width:800px;margin:32px auto;padding:16px}table{border-collapse:collapse;width:100%}th,td{text-align:left;border-bottom:1px solid #ccc;padding:8px}tr{break-inside:avoid}@media print{body{margin:0;padding:0}}</style><body><strong>DRAF CONTOH — BELUM DISAHKAN</strong><h1>Ringkasan mutu contoh</h1><p>Sumber: data contoh · Cakupan: Unit A dan B · Periode: 2026</p><p>Metode: jumlah kategori tinjauan; tidak menghitung persentase capaian.</p><table><thead><tr><th>Tinjauan</th><th>Jumlah</th></tr></thead><tbody>",
     );
     for (l, n) in rows(details) {
         let _ = write!(s, "<tr><th>{l}</th><td>{n}</td></tr>");
@@ -46,12 +46,12 @@ fn csv(details: bool, notes: bool) -> String {
         vec![
             json!("Metadata"),
             json!("Status"),
-            json!("Draf sintetis belum disahkan"),
+            json!("Draf contoh belum disahkan"),
         ],
         vec![
             json!("Metadata"),
             json!("Sumber"),
-            json!("Data fiktif lokal"),
+            json!("Data contoh"),
         ],
         vec![json!("Metadata"), json!("Cakupan"), json!("Unit A dan B")],
         vec![json!("Metadata"), json!("Snapshot"), json!("Contoh 2026")],
@@ -83,12 +83,12 @@ pub fn ReportStudio() -> impl IntoView {
     let reviewed = RwSignal::new(None::<(bool, bool)>);
     let print = RwSignal::new(false);
     let accepted = move || reviewed.get() == Some((details.get(), notes.get()));
-    view! {<section class="portal workspace-form" id="aggregate-report-studio"><h2>"Studio laporan agregat"</h2><p class="hint">"Draf sintetis. Tinjau ulang setiap perubahan opsi sebelum ekspor."</p>
+    view! {<section class="portal workspace-form" id="aggregate-report-studio"><h2>"Studio laporan agregat"</h2><p class="hint">"Draf contoh. Tinjau kembali setelah perubahan sebelum ekspor."</p>
         <div class="portal-grid">
         <label class="form-check"><input type="checkbox" prop:checked=move||details.get() on:change=move|ev|{details.set(event_target_checked(&ev));reviewed.set(None);print.set(false);}/>"Rincian per unit"</label>
         <label class="form-check"><input type="checkbox" prop:checked=move||notes.get() on:change=move|ev|{notes.set(event_target_checked(&ev));reviewed.set(None);print.set(false);}/>"Catatan tindak lanjut"</label></div>
         <article class="portal-card aureka-print-draft" data-print-active=move||if print.get()&&accepted(){"yes"}else{"no"}>
-        <strong>"SIMULASI — BELUM DISAHKAN"</strong><h3>"Ringkasan mutu contoh"</h3><p>"Sumber: data fiktif lokal · Cakupan: Unit A dan B · Snapshot: contoh 2026"</p><p>"Metode: jumlah kategori tinjauan; bukan persentase capaian."</p>
+        <strong>"DRAF CONTOH — BELUM DISAHKAN"</strong><h3>"Ringkasan mutu contoh"</h3><p>"Sumber: data contoh · Cakupan: Unit A dan B · Periode: 2026"</p><p>"Metode: jumlah kategori tinjauan; bukan persentase capaian."</p>
         <table class="portal-table"><thead><tr><th>"Tinjauan"</th><th>"Jumlah"</th></tr></thead><tbody>{move||rows(details.get()).into_iter().map(|(l,n)|view!{<tr><th scope="row">{l}</th><td>{n}</td></tr>}).collect_view()}</tbody></table>
         <p><strong>"Batasan wajib: "</strong>{LIMIT}</p>{move||notes.get().then(||view!{<p>"Tindak lanjut: tinjau sumber resmi bersama pemilik proses."</p>})}</article>
         <button type="button" on:click=move|_|reviewed.set(Some((details.get_untracked(),notes.get_untracked())))>"Tinjau draf contoh"</button><p role="status">{move||if accepted(){"Draf ditinjau; ekspor lokal tersedia."}else{"Tinjauan diperlukan."}}</p>
@@ -103,7 +103,7 @@ const ELEMENTS: [(&str, &str, f64, f64); 17] = [
     ("title", "CONTOH TATA LETAK", 50., 25.),
     ("subtitle", "Tidak berlaku", 50., 31.),
     ("recipient_label", "Penerima contoh", 50., 38.),
-    ("recipient_name", "Peserta fiktif", 50., 45.),
+    ("recipient_name", "Peserta contoh", 50., 45.),
     ("role", "Peran contoh", 50., 52.),
     ("activity", "Kegiatan contoh", 50., 59.),
     ("details", "Keterangan contoh", 50., 65.),
@@ -113,7 +113,7 @@ const ELEMENTS: [(&str, &str, f64, f64); 17] = [
     ("signature_left", "Area pengesahan kosong", 24., 86.),
     ("signature_right", "Area pengesahan kosong", 76., 86.),
     ("verification", "Tidak ada kode", 91., 91.),
-    ("footer", "SIMULASI", 50., 96.),
+    ("footer", "DRAF CONTOH", 50., 96.),
 ];
 fn defaults(orientation: bool) -> [(f64, f64); 17] {
     let mut points = ELEMENTS.map(|(_, _, x, y)| (x, y));
@@ -138,12 +138,12 @@ pub fn CertificateLayoutEditor(orientation: bool) -> impl IntoView {
             });
         }
     };
-    view! {<section class="portal workspace-form" id="certificate-layout-preview"><h2>{if orientation{"Tata letak orientasi mahasiswa"}else{"Tata letak in-house training"}}</h2><p class="notice">"Editor tata letak sintetis. Tidak menggunakan logo, tanda tangan, nomor, atau kode sertifikat resmi. Tidak menerbitkan sertifikat."</p>
+    view! {<section class="portal workspace-form" id="certificate-layout-preview"><h2>{if orientation{"Tata letak orientasi mahasiswa"}else{"Tata letak in-house training"}}</h2><p class="notice">"Tata letak contoh. Sertifikat resmi belum diterbitkan."</p>
         <label>"Elemen"<select prop:value=move||active.get().to_string() on:change=move|ev|{if let Ok(i)=event_target_value(&ev).parse::<usize>() && i<ELEMENTS.len(){active.set(i);}}>{ELEMENTS.into_iter().enumerate().map(|(i,(id,_,_,_))|view!{<option value=i.to_string()>{id}</option>}).collect_view()}</select></label>
         <div class="portal-grid"><label>"Posisi X (%)"<input type="range" min="2" max="98" step="1" prop:value=move||positions.get()[active.get()].0.to_string() on:input=move|ev|adjust(0,event_target_value(&ev))/><output>{move||format!("{:.0}%",positions.get()[active.get()].0)}</output></label>
         <label>"Posisi Y (%)"<input type="range" min="2" max="98" step="1" prop:value=move||positions.get()[active.get()].1.to_string() on:input=move|ev|adjust(1,event_target_value(&ev))/><output>{move||format!("{:.0}%",positions.get()[active.get()].1)}</output></label></div>
         <button type="button" class="secondary" on:click=move|_|positions.set(defaults(orientation))>"Reset tata letak"</button>
-        <div class="certificate-draft-stage" aria-label="Pratinjau tata letak sintetis"><div class="certificate-draft-watermark" aria-hidden="true">"SIMULASI"</div>
+        <div class="certificate-draft-stage" aria-label="Tata letak sertifikat"><div class="certificate-draft-watermark" aria-hidden="true">"DRAF CONTOH"</div>
         {ELEMENTS.into_iter().enumerate().map(|(i,(_,label,_,_))|view!{<button type="button" class="certificate-draft-element" class:certificate-draft-selected=move||active.get()==i style=move||{let (x,y)=positions.get()[i];format!("left:{x}%;top:{y}%")} on:click=move|_|active.set(i)>{label}</button>}).collect_view()}
         </div><p>"Posisi disimpan sementara dalam memori. Penyesuaian persentase 2–98 mengikuti kontrak tata letak sumber. Elemen dapat bertumpuk; tata letak belum merupakan hasil cetak resmi."</p>
     </section>}
