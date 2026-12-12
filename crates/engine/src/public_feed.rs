@@ -18,7 +18,9 @@ pub fn incident_chart_counts(value: &Value) -> Option<[u64; 5]> {
     }
     let mut counts = [0; 5];
     for (index, kind) in INCIDENT_TYPES.iter().enumerate() {
-        let row = rows.iter().find(|row| row["label"].as_str() == Some(*kind))?;
+        let row = rows
+            .iter()
+            .find(|row| row["label"].as_str() == Some(*kind))?;
         counts[index] = row["count"].as_f64()? as u64;
     }
     Some(counts)
@@ -85,9 +87,9 @@ pub fn public_visual_snapshot(published: &Value) -> Value {
             .into_iter()
             .enumerate()
             .flat_map(|(l, row)| {
-                row.into_iter().enumerate().map(move |(i, count)| {
-                    json!({"likelihood":l+1,"impact":i+1,"count":count})
-                })
+                row.into_iter()
+                    .enumerate()
+                    .map(move |(i, count)| json!({"likelihood":l+1,"impact":i+1,"count":count}))
             })
             .collect();
         json!({"schema_version":1,"matrix_version":"aureka-catalog-5x5-v1",
