@@ -2354,5 +2354,16 @@
     "scope": "Port scheduler into Rust Worker, preserving closed month and aggregate SQL. Feature disabled; no production activation.",
     "verification": "Combined exact-commit CI and synthetic scheduler delivery/DB authorization tests required.",
     "release_allowed": false
+  },
+  "offline_transfer_guard_expansion_2026_12_12": {
+    "status": "candidate_ci_pending",
+    "scope": "Extend offline transfer target gate for scheduler roles, optional managed auth role and generic/readiness runtime effective table and column permissions.",
+    "release_allowed": false,
+    "production_write_performed": false,
+    "remaining": [
+      "Exact commit synthetic guard CI",
+      "Direct private transfer under reviewed backup and source freeze",
+      "Independent identity and RLS acceptance"
+    ]
   }
 }
