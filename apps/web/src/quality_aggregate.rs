@@ -277,7 +277,7 @@ pub fn QualityAggregate() -> impl IntoView {
                 }}
             </p>
             <div class="portal-grid">
-                <label for="qa-scenario" hidden=integration>"Skenario uji"
+                <label for="qa-scenario" hidden=integration || !crate::staging_session::local_origin()>"Skenario uji"
                     <select id="qa-scenario" on:change=move |event| {
                         scenario.set(match event_target_value(&event).as_str() {
                             "empty" => Fixture::NoData,
