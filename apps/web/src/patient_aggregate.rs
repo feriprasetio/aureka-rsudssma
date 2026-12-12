@@ -25,7 +25,7 @@ fn fixture(scenario: Scenario) -> Value {
         "diagnosis_available": n(10), "diagnosis_missing": n(2),
         "icd10_coded": n(8), "diagnosis_uncoded": n(2),
         "los_count": n(5), "average_los": has_data.then_some(3.4),
-        "top_icd10": if has_data {json!([{"code":"SYN-A","diagnosis":"Diagnosis sintetis A","count":5},{"code":"SYN-B","diagnosis":"Diagnosis sintetis B","count":3}])} else {json!([])},
+        "top_icd10": if has_data {json!([{"code":"SYN-A","diagnosis":"Diagnosis contoh A","count":5},{"code":"SYN-B","diagnosis":"Diagnosis contoh B","count":3}])} else {json!([])},
         "los_bands": if has_data {json!([{"label":"1–3 hari","count":3},{"label":"4–7 hari","count":2}])} else {json!([])},
         "units": [],
         "monthly": (1..=12).map(|month| json!({"month":month,"count":if month == 1 {n(12)} else {0}})).collect::<Vec<_>>()
@@ -57,9 +57,9 @@ mod ui {
         view! {
             <section id="patient-aggregate" class="portal workspace-form">
                 <h2>"Analitik agregat pasien"</h2>
-                <p class="notice">"Simulasi unit 30 / 2027. Tidak memuat identitas pasien, bukan hasil pelayanan aktual."</p>
-                <label for="patient-scenario">"Skenario data"</label>
-                <select id="patient-scenario" on:change=move |ev| {
+                <p class="notice">"Data contoh · Unit 30 · 2027."</p>
+                <label for="patient-scenario" hidden=!crate::staging_session::local_origin()>"Skenario data"</label>
+                <select id="patient-scenario" hidden=!crate::staging_session::local_origin() on:change=move |ev| {
                     scenario.set(match event_target_value(&ev).as_str() {
                         "empty" => Scenario::Empty,
                         "denied" => Scenario::Denied,
@@ -105,7 +105,7 @@ mod ui {
                                 </div>
                                 <div class="table-scroll">
                                     <table id="patient-codes" class="portal-table">
-                                        <caption>"Kode diagnosis sintetis"</caption>
+                                        <caption>"Kode diagnosis contoh"</caption>
                                         <thead><tr><th scope="col">"Kode"</th><th scope="col">"Diagnosis"</th><th scope="col">"Jumlah"</th></tr></thead>
                                         <tbody>{codes.into_iter().map(|row|view!{
                                             <tr><th scope="row">{row["code"].as_str().unwrap_or_default().to_owned()}</th><td>{row["diagnosis"].as_str().unwrap_or_default().to_owned()}</td><td>{row["count"].to_string()}</td></tr>
