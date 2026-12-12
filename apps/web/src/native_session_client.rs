@@ -184,10 +184,10 @@ pub fn NativeSessionPanel(
             <p class="hint" id="staff-enrollment-status">"Registrasi akun unit belum terhubung ke layanan aktivasi. Hubungi Komite PMKP."</p>
             {(!enabled).then(|| view! { <p role="note">"Layanan masuk tidak tersedia pada alamat ini."</p> })}
             {show_operational_portal.then(|| view! {
-                <p class="hint">
-                    "Untuk masuk dan bekerja sekarang, gunakan portal operasional RSUD. "
-                    <a class="entry-secondary" href=LEGACY_OPERATIONAL_PORTAL>"Buka AUREKA operasional"</a>
-                </p>
+                <div>
+                    <p class="hint">"Untuk masuk dan bekerja sekarang, gunakan portal operasional RSUD."</p>
+                    <a class="entry-primary" href=LEGACY_OPERATIONAL_PORTAL>"Buka AUREKA operasional"</a>
+                </div>
             })}
             <form hidden=move || login.with(|v| v.is_some()) on:submit=move |event| {
                 event.prevent_default();
