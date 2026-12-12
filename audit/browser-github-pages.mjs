@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import {readFile, stat, mkdir} from 'node:fs/promises';
 import path from 'node:path';
 const base = new URL('https://feriprasetio.github.io/aureka-rsudssma/');
-const legacyPortal = 'https://feriprasetio.github.io/AUREKA-Hospital-Quality-Intelligence/';
+const productionPortal = 'https://aureka-rsudssma.pages.dev/';
+const productionLogin = productionPortal+'#native-session';
 const root = path.resolve(process.argv[2] || 'apps/web/dist');
 const mime = {'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.wasm':'application/wasm','.glb':'model/gltf-binary','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.ico':'image/x-icon','.woff':'font/woff','.woff2':'font/woff2'};
 const visualOut = process.env.AUREKA_VISUAL_REVIEW_DIR;
@@ -32,10 +33,10 @@ try {
       denied.push(req.url()); return route.abort();
     }
   });
-  // Test navigation without sending requests to the live legacy app.
-  await context.route(legacyPortal, route => route.request().method()==='GET'
+  // Verify the destination without sending requests to production.
+  await context.route(productionPortal, route => route.request().method()==='GET'
     && route.request().isNavigationRequest()
-    ? route.fulfill({status:200,contentType:'text/html',body:'<h1>Portal operasional (uji)</h1>'})
+    ? route.fulfill({status:200,contentType:'text/html',body:'<h1>AUREKA baru (uji)</h1>'})
     : route.fallback());
   const page=await context.newPage();
   page.on('pageerror',e=>errors.push(e.message));
@@ -59,21 +60,22 @@ try {
   assert.equal(await page.locator('#native-user').isDisabled(),true);
   assert.equal(await page.locator('#native-password').isDisabled(),true);
   assert.equal(await page.locator('#native-login').isDisabled(),true);
-  const legacy = page.getByRole('link',{name:'Buka AUREKA operasional',exact:true});
-  assert.equal(await legacy.getAttribute('href'),legacyPortal);
+  assert.equal(await page.locator('a[href*="AUREKA-Hospital-Quality-Intelligence"]').count(),0);
+  const officialLogin = page.locator('#native-session').getByRole('link',{name:'Masuk ke AUREKA',exact:true});
+  assert.equal(await officialLogin.getAttribute('href'),productionLogin);
   for (const width of [320,390,1363]) {
     await page.setViewportSize({width,height:936});
-    await legacy.scrollIntoViewIfNeeded();
-    assert.equal(await legacy.evaluate(link=>{
+    await officialLogin.scrollIntoViewIfNeeded();
+    assert.equal(await officialLogin.evaluate(link=>{
       const [rect]=link.getClientRects();
       if(link.getClientRects().length!==1||rect.height<44)return false;
       const hit=document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2);
       return hit===link||link.contains(hit);
     }),true);
   }
-  await legacy.click();
-  await page.waitForURL(legacyPortal);
-  await page.getByRole('heading',{name:'Portal operasional (uji)'}).waitFor();
+  await officialLogin.click();
+  await page.waitForURL(productionLogin);
+  await page.getByRole('heading',{name:'AUREKA baru (uji)'}).waitFor();
   await page.goBack();
   await page.locator('#native-login').waitFor();
   assert.equal(await page.locator('#native-login').isDisabled(),true);
