@@ -80,7 +80,7 @@ pub fn PicReporting() -> impl IntoView {
     let filter = RwSignal::new("all".to_owned());
     let query = RwSignal::new(String::new());
     let complete = RwSignal::new(true);
-    view! {<section class="portal workspace-form" id="pic-reporting"><h2>"Monitoring bulanan PIC"</h2><p class="hint">"Simulasi periode Januari 2027. Tahun 2026 adalah masa transisi PMKP, bukan periode kepatuhan PIC. Tidak ada penilaian pegawai aktual."</p>
+    view! {<section class="portal workspace-form" id="pic-reporting"><h2>"Monitoring bulanan PIC"</h2><p class="hint">"Data contoh Januari 2027. Tahun 2026 merupakan masa transisi PMKP, bukan periode kepatuhan PIC."</p>
         <div class="portal-grid"><label>"Periode contoh"<select prop:value=move||period.get() on:change=move|ev|period.set(event_target_value(&ev))><option value="2026-12">"Desember 2026"</option><option value="2027-01">"Januari 2027"</option></select></label>
         <label>"Unit contoh"<select prop:value=move||unit.get() on:change=move|ev|unit.set(event_target_value(&ev))>{["all","Unit A","Unit B"].into_iter().map(|x|view!{<option value=x>{x}</option>}).collect_view()}</select></label>
         <label>"Filter PIC"<select prop:value=move||filter.get() on:change=move|ev|filter.set(event_target_value(&ev))>{[("all","Semua"),("reported","Sudah input"),("missing","Belum input"),("partial","Sebagian penugasan")].into_iter().map(|(v,l)|view!{<option value=v>{l}</option>}).collect_view()}</select></label>
@@ -113,7 +113,7 @@ pub fn PathwayReview(manual: bool) -> impl IntoView {
         Vec::<cp::ComponentObservation>::new(),
         Vec::<cp::EpisodeObservation>::new(),
     ));
-    view! {<section class="portal workspace-form" id="pathway-extended"><h2>{if manual{"Audit Clinical Pathway manual"}else{"Hasil capaian Clinical Pathway"}}</h2><p class="hint">"Pratinjau kalkulasi sintetis, bukan audit pasien. Ketiga metrik berbeda satuan analisis dan tidak boleh digabung."</p>
+    view! {<section class="portal workspace-form" id="pathway-extended"><h2>{if manual{"Audit Clinical Pathway manual"}else{"Hasil capaian Clinical Pathway"}}</h2><p class="hint">"Data contoh. Ketiga metrik memiliki satuan analisis berbeda dan tidak boleh digabung."</p>
         <div class="portal-grid">
             <label>"Pelayanan PPA"<select prop:value=move||service.get() on:change=move|ev|service.set(event_target_value(&ev))>{["compliant","non_compliant","pending","excluded"].into_iter().map(|v|view!{<option value=v>{v}</option>}).collect_view()}</select></label>
             <label class="form-check"><input type="checkbox" prop:checked=move||exclusion.get() on:change=move|ev|exclusion.set(event_target_checked(&ev))/>"Eksklusi PPA tervalidasi (contoh)"</label>
@@ -128,7 +128,7 @@ pub fn PathwayReview(manual: bool) -> impl IntoView {
             <button type="button" disabled=move||input.with(|x|x.2.len()>=200) on:click=move|_|{let e=match eligibility.get_untracked().as_str(){"eligible"=>cp::Eligibility::Eligible,"excluded"=>cp::Eligibility::Excluded,_=>cp::Eligibility::Pending};let c=match compliance.get_untracked().as_str(){"compliant"=>cp::Compliance::Compliant,"non_compliant"=>cp::Compliance::NonCompliant,_=>cp::Compliance::Pending};input.update(|x|{if x.2.len()<200{x.2.push(cp::EpisodeObservation{eligibility:e,compliance:c});}});}>"Tambah episode contoh"</button>
         </div><button type="button" class="secondary" on:click=move|_|input.set((vec![],vec![],vec![]))>"Reset contoh"</button>
         {move||{let (a,b,c)=input.get();let r=cp::calculate(&cp::PathwayInput{ppa_service_observations:a,required_components:b,patient_episodes:c});let achievement=r.official_inm_ppa.achieved.map(|a|if a{"Tercapai"}else{"Belum tercapai"}).unwrap_or("Belum dapat dinilai");view!{<p>{format!("Target INM PPA {}% · {}",r.official_inm_ppa.target_pct,achievement)}</p><div class="portal-grid">{[("INM PPA",r.official_inm_ppa.rate),("Komponen wajib",r.required_component_completeness),("Episode pasien",r.patient_episode_compliance)].into_iter().map(|(l,r)|view!{<article class="portal-card"><h3>{l}</h3><strong class="portal-value">{r.percentage.map(|n|format!("{n:.2}%")).unwrap_or_else(||"Belum dapat dinilai".into())}</strong><p>{format!("{}/{} · Pending {} · Eksklusi {}",r.numerator,r.denominator,r.pending,r.excluded)}</p></article>}).collect_view()}</div>}}}
-        <p>"Template diagnosis, audit SOAP, variasi klinis dan persetujuan produksi belum terintegrasi."</p><a href="#/peningkatan-kinerja-klinis/clinical-pathway">"Kembali ke daftar diagnosis"</a>
+        <p>"Template diagnosis, audit SOAP, variasi klinis dan persetujuan belum tersedia."</p><a href="#/peningkatan-kinerja-klinis/clinical-pathway">"Kembali ke daftar diagnosis"</a>
     </section>}
 }
 const FIELDS: [(&str, &str, &str); 10] = [
