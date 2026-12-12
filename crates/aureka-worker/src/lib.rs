@@ -8,6 +8,8 @@ mod firebase_auth_routes;
 #[cfg(target_arch = "wasm32")]
 mod firebase_identity;
 #[cfg(target_arch = "wasm32")]
+mod firebase_password;
+#[cfg(target_arch = "wasm32")]
 mod firebase_workspace_session;
 #[cfg(target_arch = "wasm32")]
 mod managed_auth_routes;
