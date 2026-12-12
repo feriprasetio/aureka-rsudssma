@@ -13,15 +13,8 @@ struct Diagnosis {
 }
 
 const LIST: &str = "#/peningkatan-kinerja-klinis/clinical-pathway";
+// This fixed example catalog is alphabetic, as in the legacy diagnosis picker.
 const DIAGNOSES: [Diagnosis; 2] = [
-    Diagnosis {
-        slug: "stroke",
-        label: "Stroke — contoh",
-        code: "SIM-CP-01",
-        icd10: "I63",
-        href: "#/peningkatan-kinerja-klinis/clinical-pathway/stroke",
-        counts: [8, 2, 1, 1, 9, 1, 4, 1],
-    },
     Diagnosis {
         slug: "mastektomi",
         label: "Mastektomi — contoh",
@@ -29,6 +22,14 @@ const DIAGNOSES: [Diagnosis; 2] = [
         icd10: "C50",
         href: "#/peningkatan-kinerja-klinis/clinical-pathway/mastektomi",
         counts: [3, 2, 2, 0, 4, 1, 2, 2],
+    },
+    Diagnosis {
+        slug: "stroke",
+        label: "Stroke — contoh",
+        code: "SIM-CP-01",
+        icd10: "I63",
+        href: "#/peningkatan-kinerja-klinis/clinical-pathway/stroke",
+        counts: [8, 2, 1, 1, 9, 1, 4, 1],
     },
 ];
 
@@ -105,8 +106,7 @@ fn aggregate(diagnosis: Diagnosis) -> [(cp::Rate, &'static str); 3] {
 }
 
 #[component]
-fn DiagnosisLibrary() -> impl IntoView {
-    let search = RwSignal::new(String::new());
+fn DiagnosisLibrary(search: RwSignal<String>) -> impl IntoView {
     view! {
         <section id="cp-diagnosis-list" class="workspace-form">
             <h2>"Daftar diagnosis Clinical Pathway"</h2>
@@ -152,12 +152,12 @@ fn DiagnosisLibrary() -> impl IntoView {
 }
 
 #[component]
-pub fn ClinicalWorkspace(slug: Option<String>) -> impl IntoView {
+pub fn ClinicalWorkspace(slug: Option<String>, search: RwSignal<String>) -> impl IntoView {
     let diagnosis = slug
         .as_deref()
         .and_then(|slug| DIAGNOSES.into_iter().find(|item| item.slug == slug));
     match (slug, diagnosis) {
-        (None, _) => view! { <DiagnosisLibrary/> }.into_any(),
+        (None, _) => view! { <DiagnosisLibrary search=search/> }.into_any(),
         (Some(_), None) => view! {
             <section id="cp-diagnosis-missing">
                 <h2>"Contoh diagnosis tidak ditemukan"</h2>
