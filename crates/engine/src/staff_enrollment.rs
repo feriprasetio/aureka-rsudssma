@@ -121,7 +121,13 @@ mod tests {
     fn rejects_invalid_workflow_inputs() {
         for (name, unit, username, email, field) in [
             ("  ", 2, "staf", "a@b.invalid", EnrollmentField::FullName),
-            ("Staf", 3, "staf", "a@b.invalid", EnrollmentField::PrimaryUnit),
+            (
+                "Staf",
+                3,
+                "staf",
+                "a@b.invalid",
+                EnrollmentField::PrimaryUnit,
+            ),
             ("Staf", 2, "-staf", "a@b.invalid", EnrollmentField::Username),
             ("Staf", 2, "staf", "a@b", EnrollmentField::Email),
             ("Staf", 2, "staf", "a@b@c.invalid", EnrollmentField::Email),
