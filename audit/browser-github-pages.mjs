@@ -33,6 +33,17 @@ try {
   page.on('pageerror',e=>errors.push(e.message));
   await page.goto(base.href);
   await page.locator('.shell').waitFor();
+  await page.locator('#actionable-dashboard').waitFor();
+  assert.equal(await page.locator('#preview').count(),0);
+  assert.equal(await page.locator('#actionable-dashboard').evaluate(el=>getComputedStyle(el).boxShadow),'none');
+  assert.equal(await page.locator('#dashboard-kpis .portal-card').first().evaluate(el=>getComputedStyle(el).backgroundColor),'rgba(0, 0, 0, 0)');
+  for (const width of [390, 768, 769, 1280]) {
+    await page.setViewportSize({width,height:844});
+    assert.equal(await page.locator('.legacy-mobile-dock').isVisible(),width<=768);
+    assert.equal(await page.locator('#workspace-nav').isVisible(),width>768);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  }
+  await page.setViewportSize({width:390,height:844});
   assert.match(await page.locator('#github-preview-notice').innerText(),/PREVIEW SINTETIS/);
   assert.equal(await page.locator('meta[name=robots]').getAttribute('content'),'noindex, nofollow');
   assert.equal(await page.locator('#staging-session').count(),0);
@@ -40,8 +51,9 @@ try {
   await page.locator('.shell').waitFor();
   assert.equal(await page.locator('#native-session').count(),0);
   assert.equal(await page.locator('a[href="#native-session"]').count(),0);
-  await page.goto(base.href+'#/dashboard');
+  await page.locator('a.brand').click();
   await page.locator('#actionable-dashboard').waitFor();
+  assert.equal(new URL(page.url()).hash,'#/dashboard');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await page.goto(base.href+'#/peningkatan-kinerja-klinis/clinical-pathway');
   await page.locator('#cp-diagnosis-list').waitFor();
