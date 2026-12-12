@@ -16,7 +16,7 @@ const LIST: &str = "#/peningkatan-kinerja-klinis/clinical-pathway";
 const DIAGNOSES: [Diagnosis; 2] = [
     Diagnosis {
         slug: "stroke",
-        label: "Stroke — contoh sintetis",
+        label: "Stroke — contoh",
         code: "SIM-CP-01",
         icd10: "I63",
         href: "#/peningkatan-kinerja-klinis/clinical-pathway/stroke",
@@ -24,7 +24,7 @@ const DIAGNOSES: [Diagnosis; 2] = [
     },
     Diagnosis {
         slug: "mastektomi",
-        label: "Mastektomi — contoh sintetis",
+        label: "Mastektomi — contoh",
         code: "SIM-CP-02",
         icd10: "C50",
         href: "#/peningkatan-kinerja-klinis/clinical-pathway/mastektomi",
@@ -110,7 +110,7 @@ fn DiagnosisLibrary() -> impl IntoView {
     view! {
         <section id="cp-diagnosis-list" class="workspace-form">
             <h2>"Daftar diagnosis Clinical Pathway"</h2>
-            <p>"Pilih contoh agregat sintetis. Tidak ada rekam medis maupun penyimpanan hasil."</p>
+            <p>"Pilih diagnosis. Data contoh; hasil tidak tersimpan."</p>
             <label for="cp-diagnosis-search">"Cari nama, kode pathway, atau ICD-10 contoh"</label>
             <input id="cp-diagnosis-search" type="search" maxlength="100"
                 prop:value=move || search.get()
@@ -170,7 +170,7 @@ pub fn ClinicalWorkspace(slug: Option<String>) -> impl IntoView {
             <section id="cp-diagnosis-detail" data-diagnosis=item.slug>
                 <p><a class="workspace-shortcut" href=LIST>"Kembali ke daftar diagnosis"</a></p>
                 <h2>{item.label}</h2>
-                <p>"Ringkasan ini hanya untuk uji navigasi dan kalkulasi dengan angka sintetis."</p>
+                <p>"Data contoh. Hasil bukan audit pasien."</p>
                 <div class="portal-grid">
                     {aggregate(item).into_iter().map(|(rate, label)| view! {
                         <article class="portal-card">
