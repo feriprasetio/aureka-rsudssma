@@ -2480,5 +2480,17 @@
     "status": "candidate_build_only",
     "verification": "Worker WASM cargo check --locked -Dwarnings passed; no new test accounts or records",
     "scope": "Firebase staff profile readback only, disabled by default; workspace session, live acceptance, and production release unverified"
+  },
+  "firebase_revocable_workspace_session_candidate": {
+    "baseline_target_sha": "9ab22deb3ea195edfcc12e476d691aa9c3b177b6",
+    "status": "candidate_only_disabled_by_default",
+    "verification": "Worker WASM locked check with warnings denied; disposable PostgreSQL catalog permission assertions passed. No account fixtures or production records used locally.",
+    "scope": "Private short-lived staff session issue, readback, and logout. Workspace client, protected resources, production binding and account acceptance not verified."
+  },
+  "firebase_private_password_portal_candidate": {
+    "baseline_target_sha": "055413f6471bd500aa382fcbbf20ccd9704b6ef4",
+    "status": "candidate_disabled_by_default",
+    "scope": "Private staff Email/Password entry and session readback/logout. Production login, refresh, account recovery and workspace module access unverified.",
+    "verification": "Local Worker WASM locked check and two browser event contract tests; no real or dummy Firebase users or tokens."
   }
 }
