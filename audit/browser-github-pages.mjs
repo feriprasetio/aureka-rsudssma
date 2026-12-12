@@ -175,7 +175,20 @@ try {
           assert.equal(await page.locator('#workspace-data-unavailable').count(),1,id+' exposes unverified data');
         }
         assert.equal(await page.locator('#preview,.legacy-lab,#staging-session').count(),0);
-        routeChecks.push({module:id,width,result:'pass',scope:'hosted_navigation_no_fixture_records'});
+        const workspace=page.locator(module?'#workspace-route':'#actionable-dashboard');
+        const originalHash=await page.evaluate(()=>location.hash);
+        assert.ok(await workspace.getAttribute('data-workspace-pattern'),id+' pattern');
+        await workspace.locator('[data-layout-choice="data"]').click();
+        assert.equal(await workspace.getAttribute('data-workspace-mode'),'data');
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,id+' data '+width);
+        await workspace.locator('[data-layout-choice="focus"]').click();
+        assert.equal(await workspace.getAttribute('data-workspace-mode'),'focus');
+        assert.equal(await page.locator('.sidebar').isVisible(),false);
+        await workspace.locator('[data-layout-choice="focus"]').press('Escape');
+        assert.equal(await workspace.getAttribute('data-workspace-mode'),'standard');
+        assert.equal(await page.evaluate(()=>location.hash),originalHash);
+        await page.evaluate(()=>window.scrollTo(0,0));
+        routeChecks.push({module:id,width,result:'pass',scope:'hosted_navigation_no_fixture_records_adaptive_modes'});
         if (visualOut) await page.screenshot({path:path.join(visualOut,id+'-'+width+'.png'),animations:'disabled'});
       }
     }

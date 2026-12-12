@@ -157,6 +157,7 @@ pub fn ClinicalWorkspace(slug: Option<String>, search: RwSignal<String>) -> impl
             .into_iter()
             .find(|item| item.slug.eq_ignore_ascii_case(slug))
     });
+    let library_open = RwSignal::new(false);
     match (slug, diagnosis) {
         (None, _) => view! { <DiagnosisLibrary search=search/> }.into_any(),
         (Some(_), None) => view! {
@@ -168,8 +169,21 @@ pub fn ClinicalWorkspace(slug: Option<String>, search: RwSignal<String>) -> impl
         }
         .into_any(),
         (_, Some(item)) => view! {
+            <div class="cp-adaptive-layout" data-library-open=move || library_open.get().to_string()>
+            {move || library_open.get().then(|| view! {
+                <aside class="cp-context-library" aria-label="Daftar diagnosis">
+                    <DiagnosisLibrary search=search/>
+                </aside>
+            })}
             <section id="cp-diagnosis-detail" data-diagnosis=item.slug>
-                <p><a class="workspace-shortcut" href=LIST>"Kembali ke daftar diagnosis"</a></p>
+                <div class="cp-detail-actions">
+                    <a class="workspace-shortcut" href=LIST>"Kembali ke daftar diagnosis"</a>
+                    <button type="button" class="secondary" id="cp-library-toggle"
+                        aria-expanded=move || library_open.get().to_string()
+                        on:click=move |_| library_open.update(|open| *open = !*open)>
+                        {move || if library_open.get() { "Tutup daftar diagnosis" } else { "Tampilkan daftar diagnosis" }}
+                    </button>
+                </div>
                 <h2>{item.label}</h2>
                 <p>"Data contoh. Hasil bukan audit pasien."</p>
                 <div class="portal-grid">
@@ -186,6 +200,7 @@ pub fn ClinicalWorkspace(slug: Option<String>, search: RwSignal<String>) -> impl
                     }).collect_view()}
                 </div>
             </section>
+            </div>
         }
         .into_any(),
     }
