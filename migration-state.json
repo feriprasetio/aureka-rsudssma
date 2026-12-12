@@ -2403,5 +2403,34 @@
       "Full live visual parity, CP operational race, and runtime deployment not verified"
     ],
     "release_allowed": false
+  },
+  "blueprint_p01_clinical_pathway_deep_links": {
+    "status": "implemented_unverified",
+    "spec_version": "1.0.0",
+    "requirement": "P00 partial, P01 / ENG-01 Clinical Pathway diagnosis links",
+    "source_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "source_candidate_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "reviewed_target_sha": "aea0fecf379e16311cb58cb9937358ec68369831",
+    "files_changed": [
+      "apps/web/src/clinical_workspace.rs",
+      "audit/browser-github-pages.mjs",
+      "functional-parity-matrix.json",
+      "migration-state.json"
+    ],
+    "scope": "Align case handling for Clinical Pathway diagnosis links with workspace routing. Verify two synthetic diagnoses, legacy alias, reload, and absence of the other diagnosis in the DOM. Reuse the existing navigation owner registry and clinical workspace.",
+    "test_evidence": {
+      "base_route_parity": "GitHub Actions 48960815077 passed all 42,865 generated pinned-source route cases.",
+      "base_synthetic_browser": "GitHub Actions 48960815048 passed.",
+      "candidate_local": "cargo fmt --all --check; cargo test --locked -p aureka-contracts (9 passed, 2 fixture-dependent ignored); node --check audit/browser-github-pages.mjs; git diff --check.",
+      "candidate_browser": "Expanded exact-candidate browser verification pending."
+    },
+    "performance_evidence": "No measured improvement attributed to this batch.",
+    "blockers": [
+      "Full visual and access parity, including navigation search visibility per role, remains unverified.",
+      "Synthetic diagnosis fixtures do not exercise asynchronous clinical record loads.",
+      "Production cutover requires the full blueprint gate suite and a verified artifact identity."
+    ],
+    "next_gate": "G1: verify the candidate in the browser; complete source-to-target route, role and visual coverage.",
+    "release_allowed": false
   }
 }

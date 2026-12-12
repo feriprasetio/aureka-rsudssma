@@ -34,20 +34,19 @@ const DIAGNOSES: [Diagnosis; 2] = [
 ];
 
 pub fn diagnosis_slug(hash: &str) -> Option<&str> {
-    let path = hash
-        .strip_prefix('#')?
-        .trim_start_matches('/')
-        .trim_end_matches('/');
+    let path = hash.strip_prefix('#')?;
+    let path = path.strip_prefix('/').unwrap_or(path).trim_end_matches('/');
     let mut parts = path.split('/');
-    match (parts.next(), parts.next(), parts.next(), parts.next()) {
-        (
-            Some("peningkatan-kinerja-klinis" | "mutu-klinis"),
-            Some("clinical-pathway"),
-            Some(slug),
-            None,
-        ) if !slug.is_empty() => Some(slug),
-        _ => None,
-    }
+    let root = parts.next()?;
+    let section = parts.next()?;
+    let slug = parts.next()?;
+    (["peningkatan-kinerja-klinis", "mutu-klinis"]
+        .iter()
+        .any(|legacy_root| root.eq_ignore_ascii_case(legacy_root))
+        && section.eq_ignore_ascii_case("clinical-pathway")
+        && !slug.is_empty()
+        && parts.next().is_none())
+    .then_some(slug)
 }
 
 fn aggregate(diagnosis: Diagnosis) -> [(cp::Rate, &'static str); 3] {
@@ -153,9 +152,11 @@ fn DiagnosisLibrary(search: RwSignal<String>) -> impl IntoView {
 
 #[component]
 pub fn ClinicalWorkspace(slug: Option<String>, search: RwSignal<String>) -> impl IntoView {
-    let diagnosis = slug
-        .as_deref()
-        .and_then(|slug| DIAGNOSES.into_iter().find(|item| item.slug == slug));
+    let diagnosis = slug.as_deref().and_then(|slug| {
+        DIAGNOSES
+            .into_iter()
+            .find(|item| item.slug.eq_ignore_ascii_case(slug))
+    });
     match (slug, diagnosis) {
         (None, _) => view! { <DiagnosisLibrary search=search/> }.into_any(),
         (Some(_), None) => view! {
