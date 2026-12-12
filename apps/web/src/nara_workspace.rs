@@ -54,8 +54,8 @@ fn LocalGuidanceWorkspace() -> impl IntoView {
     let selected = RwSignal::new(0usize);
     view! {
         <section class="panel portal workspace-form" id="nara-local-guidance">
-            <h2>"NARA · Panduan mutu lokal"</h2>
-            <p class="hint">"Berjalan di browser tanpa model AI, akses database, atau pengiriman data. Panduan umum; bukan hasil analisis operasional rumah sakit."</p>
+            <h2>"NARA · Panduan mutu"</h2>
+            <p class="hint">"Panduan umum mutu rumah sakit, bukan penilaian operasional."</p>
             <div class="portal-tabs" role="group" aria-label="Topik panduan mutu">
                 {aureka_engine::nara_guidance::TOPICS.into_iter().enumerate().map(|(index, topic)| view! {
                     <button type="button"
