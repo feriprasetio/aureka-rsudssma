@@ -57,6 +57,7 @@ async fn call(
             401 | 403 => "Kredensial atau sesi tidak valid.",
             429 => "Batas percobaan tercapai.",
             400 => "Permintaan tidak valid.",
+            503 => "Layanan autentikasi belum tersedia. Hubungi Super Admin.",
             _ => "API tidak tersedia.",
         });
     }
@@ -64,7 +65,8 @@ async fn call(
     if raw.len() > 16_384 {
         return Err("Respons tidak valid.");
     }
-    serde_json::from_str(&raw).map_err(|_| "Respons tidak valid.")
+    serde_json::from_str(&raw)
+        .map_err(|_| "Respons API tidak valid. Layanan autentikasi mungkin belum terhubung.")
 }
 
 pub fn production_origin() -> bool {
@@ -163,6 +165,8 @@ pub fn NativeSessionPanel(
                 </section>
             })}
             <p class="hint">"Gunakan username akun terdaftar untuk membuka workspace."</p>
+            {(!managed_email).then(|| view! { <p class="hint" id="email-login-status">"Layanan login email dan pemulihan melalui email belum tersedia pada versi ini."</p> })}
+            <p class="hint" id="staff-enrollment-status">"Registrasi akun unit belum terhubung ke layanan aktivasi. Hubungi Komite PMKP."</p>
             {(!enabled).then(|| view! { <p role="note">"Layanan masuk tidak tersedia pada alamat ini."</p> })}
             <form hidden=move || login.with(|v| v.is_some()) on:submit=move |event| {
                 event.prevent_default();
