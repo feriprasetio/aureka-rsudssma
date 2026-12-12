@@ -182,9 +182,11 @@ try {
   assert.ok(served.some(s=>s.endsWith('.css')));
   assert.ok(served.some(s=>s.endsWith('/logo-aureka-v2.svg')));
   assert.ok(served.some(s=>s.endsWith('/models/nara-mascot.glb')));
+  // All 12 workspace routes must be checked even when screenshot output is disabled.
   // Visual review artifacts contain synthetic UI only; no old hospital screenshots.
-  if (visualOut) {
-    await mkdir(visualOut,{recursive:true});
+  {
+    if (visualOut) await mkdir(visualOut,{recursive:true});
+    const routeChecks=[];
     const routes=[
       ['dashboard','#/dashboard',null],
       ['patients','#/register-pasien','Register Pasien'],
@@ -207,9 +209,13 @@ try {
         await page.evaluate(()=>window.scrollTo(0,0));
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,id+' '+width);
         assert.doesNotMatch(await page.locator('body').innerText(),developerCopy,id+' '+width+' contains development terminology');
-        await page.screenshot({path:path.join(visualOut,id+'-'+width+'.png'),animations:'disabled'});
+        routeChecks.push({module:id,width,result:'pass',scope:'synthetic_navigation_render_only'});
+        if (visualOut) await page.screenshot({path:path.join(visualOut,id+'-'+width+'.png'),animations:'disabled'});
       }
     }
+    assert.equal(routeChecks.length,36);
+    assert.equal(new Set(routeChecks.map(check=>check.module)).size,12);
+    console.log('WORKSPACE_ROUTE_COVERAGE='+JSON.stringify(routeChecks));
   }
   assert.deepEqual(denied,[]);
   assert.deepEqual(errors,[]);
