@@ -2478,5 +2478,23 @@
     "scope": "Clinical Pathway metadata-only catalog visibility/search and pre-read Excel Logbook selection checks. No live reads, upload, or saved data. Indonesian ICU collation equivalence unproven.",
     "verification": "Exact combined CI required. No release promotion.",
     "release_allowed": false
+  },
+  "blueprint_p01_navigation_owner_candidate": {
+    "status": "implemented_unverified",
+    "spec_version": "1.0.0",
+    "requirement": "ENG-01 partial",
+    "source_candidate_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "reviewed_target_sha": "fcfb698cf000575d315f4a71fa956dd2333100ac",
+    "files_changed": [
+      "crates/contracts/src/navigation.rs",
+      "apps/web/src/workspace_navigation.rs"
+    ],
+    "test_evidence": "Two additional Rust regression tests authored; candidate CI not yet observed. Existing main source-route and access navigation runs 48928524681/48928524719 are baseline only.",
+    "remaining_risks": [
+      "Full role and record authorization is separate",
+      "Full live visual parity, CP operational race, and runtime deployment not verified",
+      "Pending PRs #136 and #137"
+    ],
+    "release_allowed": false
   }
 }

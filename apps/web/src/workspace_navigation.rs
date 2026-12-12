@@ -1,5 +1,5 @@
 use aureka_contracts::Module;
-use aureka_contracts::navigation::{Destination, resolve_workspace_hash};
+use aureka_contracts::navigation::{Destination, NavigationOwner, resolve_workspace_hash};
 
 pub fn current_workspace(hash: &str) -> Option<Destination> {
     // Old AUREKA bookmarks also use #root without a slash. Keep local
@@ -478,7 +478,9 @@ pub fn contextual_sections(destination: &Destination) -> Vec<&'static SectionLin
             &["audit-pathway", "pathway-manual", "pathway-analysis"]
         }
         (Clinical, _) => &["audit-clinical", "audit-death"],
-        (Quality, "spm" | "sop") => &["spm", "sop"],
+        (Quality, _) if destination.navigation_owner() == NavigationOwner::ManagementQuality => {
+            &["spm", "sop"]
+        }
         (Quality, _) => &[
             "audit-indicators",
             "result-unit",
@@ -561,7 +563,7 @@ pub fn supplementary_sections(destination: &Destination) -> Vec<&'static Section
         (Clinical, "audit-clinical" | "audit-death" | "result-clinical-death") => {
             &["result-clinical-death"]
         }
-        (Quality, "spm" | "sop") => &[],
+        (Quality, _) if destination.navigation_owner() == NavigationOwner::ManagementQuality => &[],
         (Quality, _) => &["quality-overview"],
         (Analytics, "programs" | "timeline" | "priorities" | "proposals") => &["programs"],
         (Safety, _) => &["overview"],
@@ -657,7 +659,7 @@ pub fn contextual_groups(destination: &Destination) -> &'static [ContextualGroup
         members: &["oppe-fppe", "fppe"],
     }];
     match (destination.module, destination.section.as_str()) {
-        (Quality, "spm" | "sop") => &[],
+        (Quality, _) if destination.navigation_owner() == NavigationOwner::ManagementQuality => &[],
         (Quality, _) => QUALITY,
         (Clinical, "audit-pathway" | "pathway-manual" | "pathway-analysis") => PATHWAY,
         (Secretariat, _) | (Analytics, "programs" | "timeline" | "priorities" | "proposals") => {
@@ -685,31 +687,15 @@ pub fn navigation_owner_label(destination: &Destination) -> &'static str {
 pub fn mobile_dock_module(destination: &Destination) -> Option<Module> {
     use Module::*;
     match (destination.module, destination.section.as_str()) {
-        (Quality, "spm" | "sop") | (Safety, "fmea-reactive") => None,
+        (Quality, _) if destination.navigation_owner() == NavigationOwner::ManagementQuality => None,
+        (Safety, "fmea-reactive") => None,
         (Home | Quality | Safety | Risk, _) => Some(destination.module),
         _ => None,
     }
 }
 
 pub fn active_legacy_href(destination: &Destination) -> &'static str {
-    use Module::*;
-    match (destination.module, destination.section.as_str()) {
-        (Patients, "directory") => "#/register-pasien",
-        (Patients, _) => "#/pasien/statistik/ringkasan",
-        (Clinical, "realcost") => "#/peningkatan-kinerja-klinis/realcost",
-        (Clinical, "audit-clinical" | "audit-death" | "result-clinical-death") => {
-            "#/peningkatan-kinerja-klinis/audit-klinis"
-        }
-        (Clinical, _) => "#/peningkatan-kinerja-klinis",
-        (Quality, "spm" | "sop") => "#/indikator-mutu/spm",
-        (Staff, "training") => "#/sumber-daya-manusia/training",
-        (Staff, "student-orientation") => "#/sumber-daya-manusia/student-orientation",
-        (Analytics, "recommendations") => "#/program/recommendations",
-        (Analytics, _) => "#/sekretariat",
-        (Settings, "appearance" | "system" | "audit" | "legal") => "#/pengaturan/appearance",
-        (Settings, _) => "#/pengaturan/profile",
-        (module, _) => workspace_href(module),
-    }
+    destination.navigation_owner().href()
 }
 
 #[cfg(test)]
@@ -949,6 +935,71 @@ mod tests {
             let ids: Vec<_> = sections.iter().map(|item| item.section).collect();
             assert_eq!(ids, *expected, "{hash}");
             assert_eq!(contextual_active_section(&destination), *active, "{hash}");
+        }
+    }
+
+    #[test]
+    fn every_contextual_and_supplementary_link_has_the_same_navigation_owner() {
+        for module in Module::ALL {
+            for link in preview_sections(module) {
+                let destination = current_workspace(link.href).unwrap();
+                let owner = destination.navigation_owner();
+                for related in contextual_sections(&destination)
+                    .into_iter()
+                    .chain(supplementary_sections(&destination))
+                {
+                    assert_eq!(
+                        current_workspace(related.href).unwrap().navigation_owner(),
+                        owner,
+                        "{} -> {}",
+                        link.href,
+                        related.href
+                    );
+                }
+                for group in contextual_groups(&destination) {
+                    assert_eq!(
+                        current_workspace(group.href).unwrap().navigation_owner(),
+                        owner,
+                        "{} -> {}",
+                        link.href,
+                        group.href
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn transport_aliases_do_not_define_navigation_ownership() {
+        use NavigationOwner as Owner;
+        let cases = [
+            ("#/indikator-mutu/spm", Owner::ManagementQuality),
+            ("#indikator-mutu/spo", Owner::ManagementQuality),
+            ("#/indikator-mutu/form-logbook", Owner::QualityIndicators),
+            ("#pasien/tambah-pasien", Owner::QualityIndicators),
+            ("#tenaga-klinis/kinerja-pic", Owner::QualityIndicators),
+            ("#mutu-klinis/oppe-fppe", Owner::Staff),
+            (
+                "#pendidikan-dan-pelatihan/in-house-training",
+                Owner::InHouseTraining,
+            ),
+            (
+                "#pendidikan-dan-pelatihan/orientasi-mahasiswa",
+                Owner::StudentOrientation,
+            ),
+            (
+                "#sekretariat/program-kerja/area-prioritas",
+                Owner::SecretariatPrograms,
+            ),
+            ("#program/rtl-dewas", Owner::ExecutiveRecommendations),
+            ("#/pasien/statistik/case-mix", Owner::PatientPatterns),
+        ];
+        for (hash, owner) in cases {
+            assert_eq!(
+                current_workspace(hash).unwrap().navigation_owner(),
+                owner,
+                "{hash}"
+            );
         }
     }
 
