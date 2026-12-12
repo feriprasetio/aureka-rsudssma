@@ -1,7 +1,6 @@
 """Prepare the public GitHub Pages artifact without production credentials."""
 from pathlib import Path
 import html
-import os
 import re
 
 dist = Path("apps/web/dist")
@@ -15,17 +14,12 @@ matches = re.findall(r"^  Content-Security-Policy: (.+)$", headers, re.M)
 if len(matches) != 1:
     raise SystemExit("Expected exactly one generated CSP")
 policy = matches[0]
-worker_origin = "https://aureka-rsudssma.feri-prasetio.workers.dev"
-api_origin = os.environ.get("AUREKA_API_ORIGIN", "")
-if api_origin not in ("", worker_origin):
-    raise SystemExit("Unexpected GitHub Pages API origin")
-expected_connect = "connect-src 'self'" + (" " + api_origin if api_origin else "") + ";"
-if expected_connect not in policy:
-    raise SystemExit("Unexpected generated connect-src")
+if not re.search(r"(?:^|;\s*)connect-src 'self';", policy):
+    raise SystemExit("Unexpected API origin in public preview")
 # GitHub Pages does not implement Cloudflare _headers. Enforce the supported
 # CSP directives in an early meta tag; frame-ancestors requires an HTTP header.
 policy = policy.replace("frame-ancestors 'none'; ", "")
-policy = policy.replace(expected_connect, "connect-src https://feriprasetio.github.io/aureka-rsudssma/" + (" " + api_origin if api_origin else "") + ";")
+policy = policy.replace("connect-src 'self';", "connect-src https://feriprasetio.github.io/aureka-rsudssma/;")
 if "managed-auth.js" in source or source.count("<head>") != 1 or source.count("<body>") != 1:
     raise SystemExit("Unexpected HTML document structure")
 tag = '<meta http-equiv="Content-Security-Policy" content="' + html.escape(policy, quote=True) + '">'
