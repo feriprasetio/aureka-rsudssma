@@ -176,7 +176,7 @@ try {
  await page.click('#portal-cert');
  assert.match(await page.locator('#portal-cert-panel').innerText(),/belum terhubung/);
  await page.click('#portal-inm');
- assert.match(await page.locator('#public-preview').innerText(),/sintetis/);
+ assert.match(await page.locator('#public-preview').innerText(),/Data contoh, bukan capaian rumah sakit/);
  console.log('AUREKA_PUBLIC_PREVIEW=13 indicators, KP, risk and unavailable certificate state');
  assert.equal(await page.locator('[data-coverage=active]').innerText(),'6');
  await page.selectOption('#quality-month','2');
@@ -394,12 +394,12 @@ try {
  await page.locator('#cp-diagnosis-list [data-cp-code=SIM-CP-02]').waitFor({state:'detached'});
  console.log('AUREKA_CP_LIBRARY_SEARCH=name, ICD-10, pathway code, no matches, clear');
 
- await page.getByRole('link',{name:'Stroke — contoh sintetis'}).click();
+ await page.getByRole('link',{name:'Stroke — contoh'}).click();
  await page.locator('#cp-diagnosis-detail[data-diagnosis=stroke]').waitFor();
  assert.equal(await page.locator('#cp-diagnosis-detail .portal-value').first().innerText(),'80.00%');
  await page.getByRole('link',{name:'Kembali ke daftar diagnosis'}).click();
  await page.locator('#cp-diagnosis-list').waitFor();
- await page.getByRole('link',{name:'Mastektomi — contoh sintetis'}).click();
+ await page.getByRole('link',{name:'Mastektomi — contoh'}).click();
  await page.locator('#cp-diagnosis-detail[data-diagnosis=mastektomi]').waitFor();
  assert.equal(await page.locator('#cp-diagnosis-detail .portal-value').first().innerText(),'60.00%');
  await page.goBack();
@@ -436,7 +436,7 @@ try {
  await page.locator('#qa-unavailable').waitFor();
  assert.equal(await page.locator('#qa-ready').count(),0);
  await page.selectOption('#qa-scenario','scope');
- await page.getByText('Respons simulasi di luar cakupan unit.',{exact:false}).waitFor();
+ await page.getByText('Data di luar cakupan unit.',{exact:false}).waitFor();
  assert.equal(await page.locator('#qa-profiles').count(),0);
  await page.selectOption('#qa-scenario','envelope');
  await page.locator('#qa-unavailable').waitFor();
@@ -593,7 +593,7 @@ try {
  await page.reload();
  await mascot.getByRole('button',{name:'Buka maskot 3D'}).click();
  await mascot.getByRole('status').filter({hasText:'Model atau klip tidak tersedia; fallback digunakan.'}).waitFor();
- assert.ok(await mascot.getByRole('img',{name:'Avatar fallback NARA'}).isVisible());
+ assert.ok(await mascot.getByRole('img',{name:'Avatar NARA'}).isVisible());
  assert.equal(mascotRequests,2);
  for(const width of [320,390,768,769,1024,1280]){
    await page.setViewportSize({width,height:844});
