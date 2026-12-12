@@ -21,6 +21,8 @@ mod pmkp_report;
 mod pmkp_scheduled;
 #[cfg(target_arch = "wasm32")]
 mod quality_calculator_routes;
+#[cfg(any(target_arch = "wasm32", test))]
+mod quality_http_contract;
 #[cfg(target_arch = "wasm32")]
 mod quality_source_queries;
 #[cfg(any(target_arch = "wasm32", test))]

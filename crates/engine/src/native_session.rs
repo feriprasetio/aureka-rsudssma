@@ -8,6 +8,12 @@ pub const LOGOUT_PATH: &str = "/api/v1/native/logout";
 pub const CHANGE_PASSWORD_PATH: &str = "/api/v1/native/change-password";
 pub const SESSION_SECONDS: u32 = 900;
 
+/// Only the exact production Pages origin or the existing trusted loopback
+/// check may transport native credentials. No external API origin override.
+pub fn same_origin_transport(origin: &str, trusted_loopback: bool) -> bool {
+    origin == "https://aureka-rsudssma.pages.dev" || trusted_loopback
+}
+
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Session {
@@ -72,6 +78,24 @@ impl Login {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn credentials_are_only_available_on_production_or_trusted_loopback() {
+        assert!(same_origin_transport(
+            "https://aureka-rsudssma.pages.dev",
+            false
+        ));
+        assert!(same_origin_transport("http://127.0.0.1:8765", true));
+        for origin in [
+            "https://feriprasetio.github.io",
+            "https://preview.aureka-rsudssma.pages.dev",
+            "https://aureka-rsudssma.pages.dev.example.invalid",
+            "http://aureka-rsudssma.pages.dev",
+            "null",
+        ] {
+            assert!(!same_origin_transport(origin, false));
+        }
+    }
 
     #[test]
     fn wire_contract_rejects_legacy_jwt_unknown_role_and_invalid_scope() {

@@ -4,6 +4,7 @@
 use crate::{
     native_auth::AuthError,
     native_auth_routes::{bounded_body, connect_binding, fail, respond, token},
+    quality_http_contract::{QualityRoute, RequestDisposition, RequestMethod},
     quality_source_queries as sql,
 };
 use aureka_engine::{inm_source_projection, public_feed, publication, quality_results};
@@ -19,13 +20,28 @@ use tokio_postgres::{Client, IsolationLevel, Transaction, types::ToSql};
 use worker::{Delay, Env, Method, Request, Response};
 type R<T> = std::result::Result<T, AuthError>;
 const DATA_BYTES: usize = 20_000_000;
-pub fn handles(p: &str) -> bool {
-    matches!(
-        p,
-        "/functions/v1/aureka-inm-calculate"
-            | "/functions/v1/aureka-spm-source"
-            | "/functions/v1/aureka-public-dashboard"
-    )
+pub fn handles(path: &str) -> bool {
+    QualityRoute::from_path(path).is_some()
+}
+
+fn preflight(cors: bool) -> worker::Result<Response> {
+    let mut response = Response::empty()?.with_status(204);
+    let headers = response.headers_mut();
+    headers.set("Cache-Control", "no-store, max-age=0")?;
+    headers.set("Vary", "Origin")?;
+    headers.set("X-Content-Type-Options", "nosniff")?;
+    if cors {
+        headers.set(
+            "Access-Control-Allow-Origin",
+            "https://aureka-rsudssma.pages.dev",
+        )?;
+        headers.set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")?;
+        headers.set(
+            "Access-Control-Allow-Headers",
+            "authorization, content-type",
+        )?;
+    }
+    Ok(response)
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -423,16 +439,21 @@ pub async fn dispatch(mut req: Request, env: &Env) -> worker::Result<Response> {
     if origin.is_some() && !cors {
         return respond(json!({"error":"origin_not_allowed"}), 403, false);
     }
-    if req.method() == Method::Options {
-        return respond(json!({}), 200, cors);
-    }
-    let path = req.path();
-    let public = path.ends_with("aureka-public-dashboard");
-    if (public && req.method() != Method::Get)
-        || (!public && req.method() != Method::Post)
-        || req.url()?.query().is_some()
-    {
-        return respond(json!({"error":"invalid_request"}), 400, cors);
+    let Some(route) = QualityRoute::from_path(&req.path()) else {
+        return respond(json!({"error":"not_found"}), 404, cors);
+    };
+    let method = match req.method() {
+        Method::Get => RequestMethod::Get,
+        Method::Post => RequestMethod::Post,
+        Method::Options => RequestMethod::Options,
+        _ => RequestMethod::Other,
+    };
+    match route.request(method, req.url()?.query().is_some()) {
+        RequestDisposition::Dispatch => {}
+        RequestDisposition::Preflight => return preflight(cors),
+        RequestDisposition::Reject(status, error) => {
+            return respond(json!({"error":error}), status, cors);
+        }
     }
     if env
         .var("AUREKA_CALCULATORS_ENABLED")
@@ -443,7 +464,7 @@ pub async fn dispatch(mut req: Request, env: &Env) -> worker::Result<Response> {
     {
         return fail(AuthError::Unavailable, cors);
     }
-    let result = if public {
+    let result = if route == QualityRoute::PublicDashboard {
         timed(feed(env), 24).await
     } else {
         timed(
@@ -451,7 +472,7 @@ pub async fn dispatch(mut req: Request, env: &Env) -> worker::Result<Response> {
                 let token = token(&req)?;
                 let p: Period = bounded_body(&mut req, 4096).await?;
                 let mut c = connect_binding(env, "CALCULATOR_HYPERDRIVE").await?;
-                if path.ends_with("aureka-inm-calculate") {
+                if route == QualityRoute::Inm {
                     inm(&mut c, &token, p.year, p.month.ok_or(AuthError::Invalid)?).await
                 } else {
                     if p.month.is_some() {
