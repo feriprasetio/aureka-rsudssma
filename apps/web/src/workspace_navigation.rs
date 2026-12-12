@@ -473,14 +473,7 @@ pub fn contextual_sections(destination: &Destination) -> Vec<&'static SectionLin
     let section = destination.section.as_str();
     let allowed: &[&str] = match (destination.module, section) {
         (Patients, "directory") | (Clinical, "realcost") => &[],
-        (Patients, _) => &[
-            "icd",
-            "los",
-            "readmisi",
-            "visite",
-            "pemulangan",
-            "case-mix",
-        ],
+        (Patients, _) => &["icd", "los", "readmisi", "visite", "pemulangan", "case-mix"],
         (Clinical, "audit-pathway" | "pathway-analysis" | "pathway-manual") => {
             &["audit-pathway", "pathway-manual", "pathway-analysis"]
         }
@@ -526,13 +519,7 @@ pub fn contextual_sections(destination: &Destination) -> Vec<&'static SectionLin
             "survey",
             "responses",
         ],
-        (Risk, _) => &[
-            "register",
-            "connections",
-            "profile",
-            "fmea",
-            "mitigation",
-        ],
+        (Risk, _) => &["register", "connections", "profile", "fmea", "mitigation"],
         _ => return preview_sections(destination.module).iter().collect(),
     };
     allowed
@@ -895,14 +882,66 @@ mod tests {
     #[test]
     fn exact_contextual_leaf_order_and_alias_selection() {
         let cases: &[(&str, &[&str], &str)] = &[
-            ("#/pasien/statistik/ringkasan", &["icd", "los", "readmisi", "visite", "pemulangan", "case-mix"], "icd"),
-            ("#/indikator-mutu", &["audit-indicators", "result-unit", "result-category", "profile-indicators", "quality-reporting", "pic-performance", "quality-reconciliation"], "audit-indicators"),
-            ("#/program", &["register", "invitations", "timeline", "priorities", "proposals"], "timeline"),
-            ("#/keselamatan-pasien", &["incidents", "investigation", "fmea-reactive", "survey", "responses"], "incidents"),
-            ("#/manajemen-risiko/evaluation", &["register", "connections", "profile", "fmea", "mitigation"], "fmea"),
-            ("#/pengaturan/permissions", &["profile", "users", "units"], "users"),
-            ("#/pengaturan/security", &["profile", "users", "units"], "profile"),
-            ("#/peningkatan-kinerja-klinis/audit-klinis-dan-kematian/hasil-capaian", &["audit-clinical", "audit-death"], "audit-clinical"),
+            (
+                "#/pasien/statistik/ringkasan",
+                &["icd", "los", "readmisi", "visite", "pemulangan", "case-mix"],
+                "icd",
+            ),
+            (
+                "#/indikator-mutu",
+                &[
+                    "audit-indicators",
+                    "result-unit",
+                    "result-category",
+                    "profile-indicators",
+                    "quality-reporting",
+                    "pic-performance",
+                    "quality-reconciliation",
+                ],
+                "audit-indicators",
+            ),
+            (
+                "#/program",
+                &[
+                    "register",
+                    "invitations",
+                    "timeline",
+                    "priorities",
+                    "proposals",
+                ],
+                "timeline",
+            ),
+            (
+                "#/keselamatan-pasien",
+                &[
+                    "incidents",
+                    "investigation",
+                    "fmea-reactive",
+                    "survey",
+                    "responses",
+                ],
+                "incidents",
+            ),
+            (
+                "#/manajemen-risiko/evaluation",
+                &["register", "connections", "profile", "fmea", "mitigation"],
+                "fmea",
+            ),
+            (
+                "#/pengaturan/permissions",
+                &["profile", "users", "units"],
+                "users",
+            ),
+            (
+                "#/pengaturan/security",
+                &["profile", "users", "units"],
+                "profile",
+            ),
+            (
+                "#/peningkatan-kinerja-klinis/audit-klinis-dan-kematian/hasil-capaian",
+                &["audit-clinical", "audit-death"],
+                "audit-clinical",
+            ),
         ];
         for (hash, expected, active) in cases {
             let destination = current_workspace(hash).unwrap();
