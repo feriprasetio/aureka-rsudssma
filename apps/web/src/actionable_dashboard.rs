@@ -202,15 +202,24 @@ mod ui {
 
     #[component]
     pub fn ActionableDashboard() -> impl IntoView {
-        let filter = RwSignal::new(Filter::Attention);
+        let fixture_mode = crate::staging_session::local_origin();
+        let filter = RwSignal::new(if fixture_mode {
+            Filter::Attention
+        } else {
+            Filter::Unknown
+        });
         let period = RwSignal::new("2027-01".to_owned());
-        let targets = summarize_targets(&TARGETS);
-        let people = summarize_pic(&PIC_ASSIGNMENTS);
+        let targets = summarize_targets(if fixture_mode { &TARGETS } else { &[] });
+        let people = summarize_pic(if fixture_mode { &PIC_ASSIGNMENTS } else { &[] });
         let attainment = targets.percentage.map_or_else(
             || "Belum dinilai".to_owned(),
             |value| format!("{value:.1}%").replace('.', ","),
         );
-        let pic_value = format!("{} / {}", people.reported, people.total);
+        let pic_value = if fixture_mode {
+            format!("{} / {}", people.reported, people.total)
+        } else {
+            "—".to_owned()
+        };
         let pic_detail = format!(
             "{} belum melapor · {} parsial",
             people.missing, people.partial
@@ -219,17 +228,21 @@ mod ui {
             "{} tercapai · {} belum tercapai · {} belum dinilai",
             targets.met, targets.miss, targets.unknown
         );
-        let target_total = format!("{} profil aktif sintetis", targets.total);
+        let target_total = if fixture_mode {
+            format!("{} profil aktif (contoh)", targets.total)
+        } else {
+            "Belum ada data".to_owned()
+        };
         view! {
             <section id="actionable-dashboard" class="panel" aria-labelledby="dashboard-title">
                 <header class="dashboard-head">
                     <div>
                         <p class="eyebrow">"Ringkasan"</p>
                         <h1 id="dashboard-title">"Dashboard mutu & keselamatan pasien"</h1>
-                        <p class="intro">"Periode fiktif · Bukan data rumah sakit"</p>
+                        <p class="intro">{if fixture_mode { "Data contoh" } else { "Ringkasan kinerja" }}</p>
                     </div>
                     <div class="dashboard-period">
-                        <label for="dashboard-period">"Periode contoh"</label>
+                        <label for="dashboard-period">"Periode"</label>
                         <select id="dashboard-period" prop:value=move || period.get()
                             on:change=move |event| period.set(event_target_value(&event))>
                             <option value="2027-01">"Januari 2027"</option>
@@ -242,23 +255,21 @@ mod ui {
                     <a class="workspace-section-link" href="#/nara-ai">"NARA"</a>
                     <a class="workspace-section-link" href="#/pengaturan/appearance">"Atur tampilan"</a>
                 </div>
-                <p class="notice" role="note">
-                    "Pratinjau tampilan antrean. Semua angka merupakan contoh; belum ada koneksi data atau pemeriksaan hak akses produksi."
-                </p>
+                {fixture_mode.then(|| view! { <p class="hint" role="note">"Data contoh, bukan capaian rumah sakit."</p> })}
                 <h2>"Ringkasan kinerja"</h2>
                 <div id="dashboard-kpis" class="portal-grid">
                     <article id="dashboard-pic-kpi" class="portal-card"
                         hidden=move || !pic_reporting_active(&period.get())>
                         <h4>"PIC sudah melapor"</h4>
                         <p><strong class="portal-value">{pic_value}</strong></p>
-                        <p>{pic_detail}</p>
+                        <p>{if fixture_mode { pic_detail } else { "Belum ada data".to_owned() }}</p>
                         <a class="workspace-shortcut" href="#/indikator-mutu/monitoring/kinerja-pic">"Monitoring PIC"</a>
                     </article>
                     <article id="dashboard-quality-kpi" class="portal-card">
                         <h4>"Indikator memenuhi standar"</h4>
                         <p><strong class="portal-value">{attainment}</strong></p>
                         <p>{target_total}</p>
-                        <p>{target_detail}</p>
+                        {fixture_mode.then(|| view! { <p>{target_detail}</p> })}
                         <a class="workspace-shortcut" href="#/indikator-mutu/hasil-capaian">"Lihat capaian"</a>
                     </article>
                     <article class="portal-card">
@@ -285,13 +296,13 @@ mod ui {
                             <button type="button" class="secondary"
                                 aria-pressed=move || (filter.get() == item).to_string()
                                 on:click=move |_| filter.set(item)>
-                                {label(item)} " " {move || visible_actions(period_actions(&period.get()), item).len()}
+                                {label(item)} " " {move || if fixture_mode { visible_actions(period_actions(&period.get()), item).len().to_string() } else { String::new() }}
                             </button>
                         }).collect_view()}
                 </div>
                 <p class="hint">"Jumlah pada filter adalah kategori pekerjaan, bukan jumlah kasus gabungan. — = belum tersedia, bukan nol."</p>
                 <div id="dashboard-action-list" class="portal-grid" aria-live="polite">
-                    {move || visible_actions(period_actions(&period.get()), filter.get()).into_iter().map(|action| {
+                    {move || { let actions = period_actions(&period.get()).iter().copied().map(|action| Action { count: if fixture_mode { action.count } else { None }, ..action }).collect::<Vec<_>>(); visible_actions(&actions, filter.get()).into_iter().map(|action| {
                         let state = status(action.count);
                         view! {
                             <article class="portal-card dashboard-action">
@@ -300,12 +311,12 @@ mod ui {
                                     {action.count.map(|count| count.to_string()).unwrap_or_else(|| "—".to_owned())}
                                 </strong></p>
                                 <p class="dashboard-action-state">{label(state)}</p>
-                                <a class="workspace-shortcut" href=action.href>"Buka ruang kerja (simulasi)"</a>
+                                <a class="workspace-shortcut" href=action.href>"Buka ruang kerja"</a>
                             </article>
                         }
-                    }).collect_view()}
+                    }).collect_view() }}
                 </div>
-                <p><a class="workspace-shortcut" href="#preview">"Buka laboratorium sintetis"</a></p>
+                {fixture_mode.then(|| view! { <p><a class="workspace-shortcut" href="#preview">"Laboratorium kalkulasi"</a></p> })}
             </section>
         }
     }
