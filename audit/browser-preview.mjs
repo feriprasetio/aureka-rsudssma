@@ -593,7 +593,7 @@ try {
  await page.reload();
  await mascot.getByRole('button',{name:'Buka maskot 3D'}).click();
  await mascot.getByRole('status').filter({hasText:'Model atau klip tidak tersedia; fallback digunakan.'}).waitFor();
- assert.ok(await mascot.getByRole('img',{name:'Avatar fallback NARA'}).isVisible());
+ assert.ok(await mascot.getByRole('img',{name:'Avatar NARA'}).isVisible());
  assert.equal(mascotRequests,2);
  for(const width of [320,390,768,769,1024,1280]){
    await page.setViewportSize({width,height:844});
