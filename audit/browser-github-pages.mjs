@@ -47,7 +47,18 @@ try {
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   }
   await page.setViewportSize({width:390,height:844});
-  assert.match(await page.locator('#github-preview-notice').innerText(),/PREVIEW SINTETIS/);
+  assert.equal(await page.locator('#github-preview-notice').count(),0);
+  assert.equal(await page.locator('.legacy-lab').count(),0);
+  assert.equal(await page.locator('a[href="#preview"]').count(),0);
+  assert.equal(await page.locator('#dashboard-quality-kpi .portal-value').innerText(),'Belum dinilai');
+  assert.equal(await page.locator('#dashboard-pic-kpi .portal-value').innerText(),'—');
+  assert.ok((await page.locator('.dashboard-action .portal-value').allInnerTexts()).every(v=>v==='—'));
+  assert.doesNotMatch(await page.locator('body').innerText(),/pratinjau|preview|sintetis|simulasi|migrasi Rust|belum siap produksi/i);
+  for (const hash of ['#preview','#quality-preview','#staging-session','#clinical-form']) {
+    await page.goto(base.href+hash);
+    await page.locator('#actionable-dashboard').waitFor();
+    assert.equal(await page.locator('#preview').count(),0);
+  }
   assert.equal(await page.locator('meta[name=robots]').getAttribute('content'),'noindex, nofollow');
   assert.equal(await page.locator('#staging-session').count(),0);
   await page.goto(base.href+'#native-session');
