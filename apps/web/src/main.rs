@@ -104,8 +104,8 @@ mod preview {
     use crate::quality_aggregate::QualityAggregate;
     use crate::risk_workspace::RiskWorkspace;
     use crate::workspace_navigation::{
-        LEGACY_GROUPS, LEGACY_QUICK_LINKS, active_legacy_href, contextual_sections, current_workspace,
-        mobile_dock_module, related_preview,
+        LEGACY_GROUPS, LEGACY_QUICK_LINKS, active_legacy_href, contextual_sections,
+        current_workspace, mobile_dock_module, related_preview,
     };
     use aureka_contracts::Module;
     use aureka_engine::preview::{CALCULATORS, Failure, evaluate_text, example};

@@ -127,7 +127,11 @@ pub fn preview_sections(module: Module) -> &'static [SectionLink] {
             "#/indikator-mutu/hasil-capaian/kategori-indikator",
             "Capaian kategori",
         ),
-        link("sop", "#/indikator-mutu/spo", "Standar Prosedur Operasional"),
+        link(
+            "sop",
+            "#/indikator-mutu/spo",
+            "Standar Prosedur Operasional",
+        ),
         link(
             "profile-indicators",
             "#/indikator-mutu/profil-indikator",
@@ -481,7 +485,15 @@ pub fn contextual_sections(destination: &Destination) -> Vec<&'static SectionLin
     let section = destination.section.as_str();
     let allowed: &[&str] = match (destination.module, section) {
         (Patients, "directory") | (Clinical, "realcost") => &[],
-        (Patients, _) => &["patterns", "icd", "los", "readmisi", "visite", "pemulangan", "case-mix"],
+        (Patients, _) => &[
+            "patterns",
+            "icd",
+            "los",
+            "readmisi",
+            "visite",
+            "pemulangan",
+            "case-mix",
+        ],
         (Clinical, "audit-pathway" | "pathway-analysis" | "pathway-manual") => {
             &["audit-pathway", "pathway-manual", "pathway-analysis"]
         }
@@ -502,17 +514,31 @@ pub fn contextual_sections(destination: &Destination) -> Vec<&'static SectionLin
         (Settings, "appearance" | "system" | "audit" | "legal") => {
             &["system", "appearance", "audit", "legal"]
         }
-        (Settings, _) => &["profile", "security", "users", "permissions", "units", "mydata"],
+        (Settings, _) => &[
+            "profile",
+            "security",
+            "users",
+            "permissions",
+            "units",
+            "mydata",
+        ],
         (Secretariat, _) | (Analytics, "programs" | "priorities" | "timeline" | "proposals") => {
-            return ["register", "invitations", "programs", "timeline", "priorities", "proposals"]
-                .iter()
-                .filter_map(|section| {
-                    preview_sections(Secretariat)
-                        .iter()
-                        .chain(preview_sections(Analytics))
-                        .find(|link| link.section == *section)
-                })
-                .collect();
+            return [
+                "register",
+                "invitations",
+                "programs",
+                "timeline",
+                "priorities",
+                "proposals",
+            ]
+            .iter()
+            .filter_map(|section| {
+                preview_sections(Secretariat)
+                    .iter()
+                    .chain(preview_sections(Analytics))
+                    .find(|link| link.section == *section)
+            })
+            .collect();
         }
         (Analytics, "recommendations") => &["recommendations"],
         _ => return preview_sections(destination.module).iter().collect(),
@@ -594,25 +620,67 @@ mod tests {
     #[test]
     fn contextual_tabs_do_not_mix_legacy_navigation_owners() {
         let cases: &[(&str, &[&str], &[&str])] = &[
-            ("#/indikator-mutu", &["audit-indicators", "profile-indicators"], &["spm", "sop"]),
-            ("#/indikator-mutu/spm", &["spm", "sop"], &["audit-indicators", "profile-indicators"]),
+            (
+                "#/indikator-mutu",
+                &["audit-indicators", "profile-indicators"],
+                &["spm", "sop"],
+            ),
+            (
+                "#/indikator-mutu/spm",
+                &["spm", "sop"],
+                &["audit-indicators", "profile-indicators"],
+            ),
             ("#indikator-mutu/spo", &["spm", "sop"], &["result-unit"]),
-            ("#/peningkatan-kinerja-klinis/clinical-pathway", &["audit-pathway", "pathway-manual"], &["realcost", "audit-death"]),
-            ("#/peningkatan-kinerja-klinis/audit-klinis", &["audit-clinical", "audit-death"], &["audit-pathway", "realcost"]),
-            ("#/sumber-daya-manusia/directory", &["directory", "team"], &["training", "student-orientation"]),
-            ("#/pengaturan/profile", &["profile", "users"], &["appearance", "system"]),
-            ("#/pengaturan/appearance", &["appearance", "system"], &["profile", "users"]),
-            ("#/sekretariat", &["register", "timeline", "proposals"], &["recommendations"]),
-            ("#/program/recommendations", &["recommendations"], &["programs", "register"]),
+            (
+                "#/peningkatan-kinerja-klinis/clinical-pathway",
+                &["audit-pathway", "pathway-manual"],
+                &["realcost", "audit-death"],
+            ),
+            (
+                "#/peningkatan-kinerja-klinis/audit-klinis",
+                &["audit-clinical", "audit-death"],
+                &["audit-pathway", "realcost"],
+            ),
+            (
+                "#/sumber-daya-manusia/directory",
+                &["directory", "team"],
+                &["training", "student-orientation"],
+            ),
+            (
+                "#/pengaturan/profile",
+                &["profile", "users"],
+                &["appearance", "system"],
+            ),
+            (
+                "#/pengaturan/appearance",
+                &["appearance", "system"],
+                &["profile", "users"],
+            ),
+            (
+                "#/sekretariat",
+                &["register", "timeline", "proposals"],
+                &["recommendations"],
+            ),
+            (
+                "#/program/recommendations",
+                &["recommendations"],
+                &["programs", "register"],
+            ),
         ];
         for (hash, required, forbidden) in cases {
             let destination = current_workspace(hash).unwrap();
             let tabs = contextual_sections(&destination);
             for section in *required {
-                assert!(tabs.iter().any(|tab| tab.section == *section), "{hash}: missing {section}");
+                assert!(
+                    tabs.iter().any(|tab| tab.section == *section),
+                    "{hash}: missing {section}"
+                );
             }
             for section in *forbidden {
-                assert!(!tabs.iter().any(|tab| tab.section == *section), "{hash}: unexpected {section}");
+                assert!(
+                    !tabs.iter().any(|tab| tab.section == *section),
+                    "{hash}: unexpected {section}"
+                );
             }
         }
         for hash in [
