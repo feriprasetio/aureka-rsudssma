@@ -433,6 +433,12 @@ try {
  await page.getByRole('link',{name:'Stroke — contoh'}).click();
  await page.locator('#cp-diagnosis-detail[data-diagnosis=stroke]').waitFor();
  assert.equal(await page.locator('#cp-diagnosis-detail .portal-value').first().innerText(),'80.00%');
+ await page.locator('#cp-library-toggle').click();
+ await page.locator('#cp-context-library, .cp-context-library #cp-diagnosis-list').first().waitFor();
+ assert.equal(await page.locator('#cp-diagnosis-search').inputValue(),'stroke');
+ assert.equal(await page.locator('#cp-diagnosis-detail .portal-value').first().innerText(),'80.00%');
+ await page.locator('#cp-library-toggle').click();
+ assert.equal(await page.locator('.cp-context-library').count(),0);
  await page.getByRole('link',{name:'Kembali ke daftar diagnosis'}).click();
  await page.locator('#cp-diagnosis-list').waitFor();
  assert.equal(await page.locator('#cp-diagnosis-search').inputValue(),'stroke');
