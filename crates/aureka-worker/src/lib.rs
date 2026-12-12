@@ -15,6 +15,10 @@ mod native_auth;
 mod native_auth_routes;
 #[cfg(any(target_arch = "wasm32", test))]
 mod neon_token;
+#[cfg(any(target_arch = "wasm32", test))]
+mod pmkp_report;
+#[cfg(target_arch = "wasm32")]
+mod pmkp_scheduled;
 #[cfg(target_arch = "wasm32")]
 mod quality_calculator_routes;
 #[cfg(target_arch = "wasm32")]

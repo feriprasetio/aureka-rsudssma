@@ -1,0 +1,3 @@
+# PMKP Rust scheduler candidate
+
+Ports the existing Neon report into a platform scheduled handler (no public HTTP trigger), retaining 17:05 UTC, Pontianak date, previous closed month, source aggregate definitions, delivery age limits and conflict-safe snapshot insert. The feature defaults off; no cron is registered. Requires the dedicated restricted role, forced RLS and existing reporting policies. No new dependencies. Before activation: verify role and SQL parity in ephemeral PostgreSQL, actual Workerd delivery and concurrent duplicate behavior, artifact size and release gates. Arrange exactly one production scheduler, retaining the JavaScript reference for rollback. No production execution or writes; Rust compilation and full integration CI pending.

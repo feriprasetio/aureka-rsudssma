@@ -2230,5 +2230,16 @@
     "scope": "Combine source visual restoration, typography, legacy API proxy, and Rust NARA summary; no release promotion.",
     "validation": "Combined exact-commit CI required; individual PR evidence not equivalent.",
     "release_allowed": false
+  },
+  "pmkp_rust_scheduler_candidate_2026_12_12": {
+    "source_observed_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "base_sha": "9e8f3e67fcfd0c43742ce32b1d2c9b88a030f73e",
+    "previous_head": "2a84aec86e1fa804a3e7a2f91d958d8c81bda350",
+    "previous_ci_counts": {
+      "success": 27
+    },
+    "scope": "Port scheduler into Rust Worker, preserving closed month and aggregate SQL. Feature disabled; no production activation.",
+    "verification": "Combined exact-commit CI and synthetic scheduler delivery/DB authorization tests required.",
+    "release_allowed": false
   }
 }
