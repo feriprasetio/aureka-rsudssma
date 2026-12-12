@@ -34,7 +34,7 @@ pub fn WorkspaceHeading(destination: Destination) -> impl IntoView {
 }
 
 #[component]
-pub fn WorkspaceTabs(sections: &'static [SectionLink], active_section: String) -> impl IntoView {
+pub fn WorkspaceTabs(sections: Vec<&'static SectionLink>, active_section: String) -> impl IntoView {
     let strip = NodeRef::<leptos::html::Nav>::new();
     let active_link = NodeRef::<leptos::html::A>::new();
     Effect::new(move |_| {

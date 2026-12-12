@@ -2390,5 +2390,28 @@
     ],
     "prior_validated_head": "29342a1bc7f9aba71cf7e7a05a19d41b23be1625",
     "reconciled_main_sha": "f734dc945673ff68eb2f36eec638b7945d13e2cd"
+  },
+  "contextual_navigation_owner_2026_12_12": {
+    "status": "implementation_candidate_ci_pending",
+    "source_design_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "target_base_sha": "1493bab87116071a375ab25c1427c9f2bad944dd",
+    "scope": "Separate contextual navigation ownership from shared Module transport; keep legacy hash aliases, fix SPM/SPO, clinical, patients, education, account/system and secretariat grouping, mobile active state. Historical records excluded from owner-requested parity score; no data changes.",
+    "changed_files": [
+      "apps/web/src/workspace_navigation.rs",
+      "apps/web/src/main.rs",
+      "apps/web/src/adaptive_layout.rs",
+      "audit/browser-preview.mjs"
+    ],
+    "tests": [
+      "cargo fmt --all --check",
+      "cargo test --locked --workspace",
+      "browser-preview.mjs contextual owner regression"
+    ],
+    "remaining": [
+      "Exact commit CI and browser checks",
+      "Nested tab/subtab parity and dynamic permissions, pin/skill menu, full route inventory",
+      "Redesign after navigation acceptance, global import entry with domain adapters, performance measurements"
+    ],
+    "release_allowed": false
   }
 }

@@ -116,7 +116,7 @@ pub fn preview_sections(module: Module) -> &'static [SectionLink] {
             "#/indikator-mutu/hasil-capaian",
             "Capaian unit",
         ),
-        link("spm", "#/indikator-mutu/spm", "SPM"),
+        link("spm", "#/indikator-mutu/spm", "Standar Pelayanan Minimal"),
         link(
             "pic-performance",
             "#/indikator-mutu/monitoring/kinerja-pic",
@@ -127,7 +127,7 @@ pub fn preview_sections(module: Module) -> &'static [SectionLink] {
             "#/indikator-mutu/hasil-capaian/kategori-indikator",
             "Capaian kategori",
         ),
-        link("sop", "#/indikator-mutu/spo", "SPO"),
+        link("sop", "#/indikator-mutu/spo", "Standar Prosedur Operasional"),
         link(
             "profile-indicators",
             "#/indikator-mutu/profil-indikator",
@@ -474,6 +474,69 @@ pub const LEGACY_QUICK_LINKS: &[LegacyLink] = &[
     },
 ];
 
+/// The transport module is not the navigation owner. Keep legacy bookmarks and
+/// shared engines, but expose only tabs belonging to the selected workspace.
+pub fn contextual_sections(destination: &Destination) -> Vec<&'static SectionLink> {
+    use Module::*;
+    let section = destination.section.as_str();
+    let allowed: &[&str] = match (destination.module, section) {
+        (Patients, "directory") | (Clinical, "realcost") => &[],
+        (Patients, _) => &["patterns", "icd", "los", "readmisi", "visite", "pemulangan", "case-mix"],
+        (Clinical, "audit-pathway" | "pathway-analysis" | "pathway-manual") => {
+            &["audit-pathway", "pathway-manual", "pathway-analysis"]
+        }
+        (Clinical, _) => &["audit-clinical", "audit-death", "result-clinical-death"],
+        (Quality, "spm" | "sop") => &["spm", "sop"],
+        (Quality, _) => &[
+            "quality-overview",
+            "audit-indicators",
+            "result-unit",
+            "result-category",
+            "profile-indicators",
+            "quality-reporting",
+            "pic-performance",
+            "quality-reconciliation",
+        ],
+        (Staff, "training" | "student-orientation") => &[],
+        (Staff, _) => &["directory", "team", "oppe-fppe", "fppe"],
+        (Settings, "appearance" | "system" | "audit" | "legal") => {
+            &["system", "appearance", "audit", "legal"]
+        }
+        (Settings, _) => &["profile", "security", "users", "permissions", "units", "mydata"],
+        (Secretariat, _) | (Analytics, "programs" | "priorities" | "timeline" | "proposals") => {
+            return ["register", "invitations", "programs", "timeline", "priorities", "proposals"]
+                .iter()
+                .filter_map(|section| {
+                    preview_sections(Secretariat)
+                        .iter()
+                        .chain(preview_sections(Analytics))
+                        .find(|link| link.section == *section)
+                })
+                .collect();
+        }
+        (Analytics, "recommendations") => &["recommendations"],
+        _ => return preview_sections(destination.module).iter().collect(),
+    };
+    allowed
+        .iter()
+        .filter_map(|section| {
+            preview_sections(destination.module)
+                .iter()
+                .find(|link| link.section == *section)
+        })
+        .collect()
+}
+
+/// Match the source Material dock: SPM/SPO and reactive FMEA belong to Lainnya.
+pub fn mobile_dock_module(destination: &Destination) -> Option<Module> {
+    use Module::*;
+    match (destination.module, destination.section.as_str()) {
+        (Quality, "spm" | "sop") | (Safety, "fmea-reactive") => None,
+        (Home | Quality | Safety | Risk, _) => Some(destination.module),
+        _ => None,
+    }
+}
+
 pub fn active_legacy_href(destination: &Destination) -> &'static str {
     use Module::*;
     match (destination.module, destination.section.as_str()) {
@@ -484,10 +547,11 @@ pub fn active_legacy_href(destination: &Destination) -> &'static str {
             "#/peningkatan-kinerja-klinis/audit-klinis"
         }
         (Clinical, _) => "#/peningkatan-kinerja-klinis",
-        (Quality, "spm") => "#/indikator-mutu/spm",
+        (Quality, "spm" | "sop") => "#/indikator-mutu/spm",
         (Staff, "training") => "#/sumber-daya-manusia/training",
         (Staff, "student-orientation") => "#/sumber-daya-manusia/student-orientation",
         (Analytics, "recommendations") => "#/program/recommendations",
+        (Analytics, _) => "#/sekretariat",
         (
             Settings,
             "appearance" | "system" | "units" | "users" | "permissions" | "audit" | "legal",
@@ -512,13 +576,65 @@ mod tests {
         for link in links {
             assert!(seen.insert(link.href));
             let destination = current_workspace(link.href).unwrap();
-            assert_eq!(active_legacy_href(&destination), link.href);
+            let expected = if link.href == "#/program" {
+                "#/sekretariat"
+            } else {
+                link.href
+            };
+            assert_eq!(active_legacy_href(&destination), expected);
         }
         assert_eq!(seen.len(), 20);
         assert!(current_workspace("#preview").is_none());
         assert_eq!(
             current_workspace("#pasien/statistik/los").unwrap().section,
             "los"
+        );
+    }
+
+    #[test]
+    fn contextual_tabs_do_not_mix_legacy_navigation_owners() {
+        let cases: &[(&str, &[&str], &[&str])] = &[
+            ("#/indikator-mutu", &["audit-indicators", "profile-indicators"], &["spm", "sop"]),
+            ("#/indikator-mutu/spm", &["spm", "sop"], &["audit-indicators", "profile-indicators"]),
+            ("#indikator-mutu/spo", &["spm", "sop"], &["result-unit"]),
+            ("#/peningkatan-kinerja-klinis/clinical-pathway", &["audit-pathway", "pathway-manual"], &["realcost", "audit-death"]),
+            ("#/peningkatan-kinerja-klinis/audit-klinis", &["audit-clinical", "audit-death"], &["audit-pathway", "realcost"]),
+            ("#/sumber-daya-manusia/directory", &["directory", "team"], &["training", "student-orientation"]),
+            ("#/pengaturan/profile", &["profile", "users"], &["appearance", "system"]),
+            ("#/pengaturan/appearance", &["appearance", "system"], &["profile", "users"]),
+            ("#/sekretariat", &["register", "timeline", "proposals"], &["recommendations"]),
+            ("#/program/recommendations", &["recommendations"], &["programs", "register"]),
+        ];
+        for (hash, required, forbidden) in cases {
+            let destination = current_workspace(hash).unwrap();
+            let tabs = contextual_sections(&destination);
+            for section in *required {
+                assert!(tabs.iter().any(|tab| tab.section == *section), "{hash}: missing {section}");
+            }
+            for section in *forbidden {
+                assert!(!tabs.iter().any(|tab| tab.section == *section), "{hash}: unexpected {section}");
+            }
+        }
+        for hash in [
+            "#/register-pasien",
+            "#/peningkatan-kinerja-klinis/realcost",
+            "#/sumber-daya-manusia/training",
+            "#/sumber-daya-manusia/student-orientation",
+        ] {
+            assert!(contextual_sections(&current_workspace(hash).unwrap()).is_empty());
+        }
+        for hash in ["#/indikator-mutu/spm", "#indikator-mutu/spo"] {
+            let destination = current_workspace(hash).unwrap();
+            assert_eq!(active_legacy_href(&destination), "#/indikator-mutu/spm");
+            assert_eq!(mobile_dock_module(&destination), None);
+        }
+        assert_eq!(
+            mobile_dock_module(&current_workspace("#/keselamatan-pasien/fmea-reactive").unwrap()),
+            None
+        );
+        assert_eq!(
+            mobile_dock_module(&current_workspace("#/indikator-mutu").unwrap()),
+            Some(Module::Quality)
         );
     }
 

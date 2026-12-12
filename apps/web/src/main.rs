@@ -104,8 +104,8 @@ mod preview {
     use crate::quality_aggregate::QualityAggregate;
     use crate::risk_workspace::RiskWorkspace;
     use crate::workspace_navigation::{
-        LEGACY_GROUPS, LEGACY_QUICK_LINKS, active_legacy_href, current_workspace, preview_sections,
-        related_preview,
+        LEGACY_GROUPS, LEGACY_QUICK_LINKS, active_legacy_href, contextual_sections, current_workspace,
+        mobile_dock_module, related_preview,
     };
     use aureka_contracts::Module;
     use aureka_engine::preview::{CALCULATORS, Failure, evaluate_text, example};
@@ -358,7 +358,7 @@ mod preview {
                                 (Module::Risk, "Risiko", "#/manajemen-risiko/register", "M12 3 22 20H2L12 3zm0 6v4m0 3h.01"),
                             ].into_iter().map(|(module, label, href, icon)| view! {
                                 <button type="button" data-mobile-destination=href title=label aria-label=label
-                                    aria-current=move || route().is_some_and(|destination| destination.module == module).then_some("page")
+                                    aria-current=move || route().is_some_and(|destination| mobile_dock_module(&destination) == Some(module)).then_some("page")
                                     on:click=move |_| {
                                         mobile_menu_open.set(false);
                                         if let Some(window) = web_sys::window() {
@@ -371,7 +371,7 @@ mod preview {
                             }).collect_view()}
                             <button id="mobile-menu-toggle" class="secondary mobile-menu-toggle" type="button"
                                 node_ref=mobile_trigger aria-controls="workspace-nav"
-                                aria-current=move || route().is_some_and(|destination| !matches!(destination.module, Module::Home | Module::Quality | Module::Safety | Module::Risk)).then_some("page")
+                                aria-current=move || route().is_some_and(|destination| mobile_dock_module(&destination).is_none()).then_some("page")
                                 aria-expanded=move || mobile_menu_open.get().to_string()
                                 on:click=move |_| {
                                     mobile_menu_open.update(|open| *open = !*open);
@@ -495,7 +495,7 @@ mod preview {
                         {move || show_dashboard().then(|| view! { <ActionableDashboard/> })}
                         {move || active_workspace().map(|destination| {
                             let related = related_preview(&destination);
-                            let sections = preview_sections(destination.module);
+                            let sections = contextual_sections(&destination);
                             let active_section = destination.section.clone();
                             let show_quality = destination.module == Module::Quality
                                 && matches!(
