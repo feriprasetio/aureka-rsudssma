@@ -140,6 +140,9 @@ button{background:var(--accent);color:var(--on-accent);border-color:var(--accent
 .legacy-arctic-shell #actionable-dashboard{display:grid;gap:clamp(12px,2vw,22px)}
 .dashboard-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px 24px;flex-wrap:wrap;border-bottom:1px solid var(--border);padding-block:4px 16px}
 .dashboard-head .intro{margin:0;font-size:12px}
+.dashboard-controls{display:flex;flex-wrap:wrap;gap:8px}
+.dashboard-controls .workspace-section-link{border-radius:10px;justify-content:center}
+@media(max-width:768px){.dashboard-controls .workspace-section-link{flex:1 1 125px;min-height:48px}}
 .dashboard-period{display:grid;gap:5px;min-width:0}
 .dashboard-period label{margin:0}
 .dashboard-period select{min-height:44px;border-radius:10px}
