@@ -1,7 +1,9 @@
 name = "aureka-rsudssma"
 main = "build/index.js"
 compatibility_date = "2026-12-10"
-workers_dev = true
+# Public workers.dev endpoint is enabled through the production account settings.
+# Keep this checked-in no-deploy candidate private by default.
+workers_dev = false
 preview_urls = false
 
 [build]
