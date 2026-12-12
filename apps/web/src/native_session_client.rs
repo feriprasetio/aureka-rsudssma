@@ -67,51 +67,149 @@ async fn call(
     serde_json::from_str(&raw).map_err(|_| "Respons tidak valid.")
 }
 
+pub fn production_origin() -> bool {
+    web_sys::window()
+        .and_then(|window| window.location().origin().ok())
+        .as_deref()
+        == Some("https://aureka-rsudssma.pages.dev")
+}
+
+fn navigate(hash: &str) {
+    if let Some(window) = web_sys::window() {
+        let _ = window.location().set_hash(hash);
+    }
+}
+
+fn sign_out(
+    login: RwSignal<Option<Login>>,
+    account_name: RwSignal<String>,
+    notice: RwSignal<String>,
+    busy: RwSignal<bool>,
+) {
+    if busy.get_untracked() {
+        return;
+    }
+    let Some(current) = login.get_untracked() else {
+        return;
+    };
+    login.set(None);
+    account_name.set(String::new());
+    busy.set(true);
+    navigate("#native-session");
+    spawn_local(async move {
+        let result = call(LOGOUT_PATH, None, Some(&current.access_token)).await;
+        notice.set(if result.is_ok_and(|v| v["signed_out"] == true) {
+            "Sesi server diakhiri.".into()
+        } else {
+            "Sesi lokal dihapus; pencabutan server belum terkonfirmasi.".into()
+        });
+        busy.set(false);
+    });
+}
+
 #[component]
-pub fn NativeSessionPanel() -> impl IntoView {
-    let login = RwSignal::new(None::<Login>);
+pub fn HeaderAccount(
+    login: RwSignal<Option<Login>>,
+    account_name: RwSignal<String>,
+    notice: RwSignal<String>,
+    busy: RwSignal<bool>,
+) -> impl IntoView {
+    view! {
+        <div id="header-account" class="header-account">
+            {move || match login.with(|v| v.as_ref().map(|item| item.session.clone())) {
+                None => view! { <a class="entry-primary" href="#native-session">"Masuk ke AUREKA"</a> }.into_any(),
+                Some(session) => view! {
+                    <details class="account-menu">
+                        <summary aria-label="Buka menu akun">
+                            <span class="account-avatar" aria-hidden="true">"A"</span>
+                            <span class="account-identity"><strong>{move || account_name.get()}</strong><small>{session.role_code}</small></span>
+                        </summary>
+                        <div class="account-menu-panel">
+                            <strong>"Akun AUREKA"</strong>
+                            <p>{if session.must_change_password { "Wajib mengganti kata sandi." } else { "Sesi terverifikasi." }}</p>
+                            {(!session.must_change_password).then(|| view! { <a href="#/pengaturan/profile">"Profil dan pengaturan akun"</a> })}
+                            <a href="#native-session">"Keamanan dan sesi"</a>
+                            <button type="button" class="secondary" disabled=move || busy.get() on:click=move |_| sign_out(login, account_name, notice, busy)>"Keluar dari AUREKA"</button>
+                        </div>
+                    </details>
+                }.into_any(),
+            }}
+        </div>
+    }
+}
+
+#[component]
+pub fn NativeSessionPanel(
+    login: RwSignal<Option<Login>>,
+    account_name: RwSignal<String>,
+    notice: RwSignal<String>,
+    busy: RwSignal<bool>,
+) -> impl IntoView {
     let username = RwSignal::new(String::new());
     let password = RwSignal::new(String::new());
     let next_password = RwSignal::new(String::new());
-    let busy = RwSignal::new(false);
-    let message = RwSignal::new(String::new());
-    let clear = move || {
-        login.set(None);
-        password.set(String::new());
-        next_password.set(String::new());
-    };
+    let show_password = RwSignal::new(false);
+    let enabled = configured();
     view! {
-        <section id="native-session" class="portal workspace-form">
-            <h2>"Masuk ke AUREKA"</h2>
-            <div hidden=move || login.with(|v| v.is_some())>
-                <label>"Username"<input id="native-user" autocomplete="username" maxlength="30" prop:value=move || username.get() on:input=move |ev| username.set(event_target_value(&ev))/></label>
-                <label>"Kata sandi"<input id="native-password" type="password" autocomplete="current-password" prop:value=move || password.get() on:input=move |ev| password.set(event_target_value(&ev))/></label>
-                <button id="native-login" type="button" disabled=move || busy.get() on:click=move |_| {
-                    if busy.get_untracked() { return; }
-                    let user = username.get_untracked().trim().to_ascii_lowercase();
-                    let secret = password.get_untracked();
-                    password.set(String::new());
-                    if user.is_empty() || secret.is_empty() || secret.len() > 72 {
-                        message.set("Kredensial tidak valid.".into());
+        <section id="native-session" class="portal workspace-form native-auth-card">
+            <p class="eyebrow">"RSUD Sultan Syarif Mohamad Alkadrie"</p>
+            <h1>{move || if login.with(|v| v.is_some()) { "Akun dan keamanan" } else { "Masuk ke AUREKA" }}</h1>
+            <p class="hint">"Gunakan username akun terdaftar untuk membuka workspace."</p>
+            {(!enabled).then(|| view! { <p role="note">"Layanan masuk tidak tersedia pada alamat ini."</p> })}
+            <form hidden=move || login.with(|v| v.is_some()) on:submit=move |event| {
+                event.prevent_default();
+                if !enabled || busy.get_untracked() { return; }
+                let user = username.get_untracked().trim().to_ascii_lowercase();
+                let secret = password.get_untracked();
+                password.set(String::new());
+                if user.is_empty() || secret.is_empty() || secret.len() > 72 {
+                    notice.set("Kredensial tidak valid.".into());
+                    return;
+                }
+                busy.set(true);
+                spawn_local(async move {
+                    let result = call(LOGIN_PATH, Some(json!({"username":user,"password":secret})), None).await
+                        .and_then(|v| serde_json::from_value::<Login>(v).map_err(|_| "Respons sesi tidak valid."))
+                        .and_then(|v| if v.valid() { Ok(v) } else { Err("Respons sesi tidak valid.") });
+                    if username.try_get_untracked().is_none() {
+                        busy.set(false);
+                        if let Ok(value) = result {
+                            let _ = call(LOGOUT_PATH, None, Some(&value.access_token)).await;
+                        }
                         return;
                     }
-                    busy.set(true);
-                    spawn_local(async move {
-                        let result = call(LOGIN_PATH, Some(json!({"username":user,"password":secret})), None).await
-                            .and_then(|value| serde_json::from_value::<Login>(value).map_err(|_| "Respons sesi tidak valid."))
-                            .and_then(|value| if value.valid() { Ok(value) } else { Err("Respons sesi tidak valid.") });
-                        if busy.try_get_untracked().is_none() { return; }
-                        match result {
-                            Ok(value) => { login.set(Some(value)); message.set("Sesi terverifikasi oleh API.".into()); }
-                            Err(error) => { login.set(None); message.set(error.into()); }
+                    busy.set(false);
+                    match result {
+                        Ok(value) => {
+                            let token = value.access_token.clone();
+                            let expires = value.expires_in;
+                            let rotate = value.session.must_change_password;
+                            account_name.set(user);
+                            login.set(Some(value));
+                            notice.set("Sesi terverifikasi.".into());
+                            leptos::leptos_dom::helpers::set_timeout(move || {
+                                if login.try_get_untracked().flatten().is_some_and(|v| v.access_token == token) {
+                                    login.set(None);
+                                    account_name.set(String::new());
+                                    notice.set("Sesi berakhir. Silakan masuk kembali.".into());
+                                }
+                            }, std::time::Duration::from_secs(u64::from(expires)));
+                            navigate(if rotate { "#native-session" } else { "#/dashboard" });
                         }
-                        busy.set(false);
-                    });
-                }>"Masuk"</button>
-            </div>
+                        Err(error) => { login.set(None); account_name.set(String::new()); notice.set(error.into()); }
+                    }
+                });
+            }>
+                <label>"Username"<input id="native-user" disabled=move || !enabled || busy.get() autocomplete="username" maxlength="30" required=true prop:value=move || username.get() on:input=move |ev| username.set(event_target_value(&ev))/></label>
+                <label>"Kata sandi"<input id="native-password" disabled=move || !enabled || busy.get() type=move || if show_password.get() { "text" } else { "password" } autocomplete="current-password" maxlength="72" required=true prop:value=move || password.get() on:input=move |ev| password.set(event_target_value(&ev))/></label>
+                <button type="button" class="secondary" aria-pressed=move || show_password.get().to_string() disabled=move || !enabled || busy.get() on:click=move |_| show_password.update(|v| *v = !*v)>{move || if show_password.get() { "Sembunyikan kata sandi" } else { "Tampilkan kata sandi" }}</button>
+                <button id="native-login" type="submit" disabled=move || !enabled || busy.get()>{move || if busy.get() { "Memproses…" } else { "Masuk" }}</button>
+                <p class="hint">"Lupa kata sandi? Hubungi Super Admin atau Komite PMKP untuk pemulihan akun."</p>
+            </form>
             {move || login.with(|v| v.as_ref().map(|l| l.session.clone())).map(|session| view! {
                 <div id="native-active">
-                    <p>{format!("Role: {}", session.role_code)}</p>
+                    <p>{format!("Peran: {}", session.role_code)}</p>
+                    <p>{session.primary_room_id.map_or_else(|| "Unit belum ditetapkan".into(), |id| format!("Unit: {id}"))}</p>
                     <p>{if session.must_change_password { "Wajib mengganti kata sandi." } else { "Sesi aktif; izin modul tetap diperiksa server." }}</p>
                     <button id="native-refresh" type="button" disabled=move || busy.get() on:click=move |_| {
                         if busy.get_untracked() { return; }
@@ -120,13 +218,13 @@ pub fn NativeSessionPanel() -> impl IntoView {
                         spawn_local(async move {
                             let result = call(SESSION_PATH, None, Some(&current.access_token)).await
                                 .and_then(|v| serde_json::from_value::<Session>(v).map_err(|_| "Respons sesi tidak valid."));
-                            if busy.try_get_untracked().is_none() { return; }
+                            if !login.with_untracked(|v| v.as_ref().is_some_and(|item| item.access_token == current.access_token)) { busy.set(false); return; }
                             match result {
                                 Ok(session) if session.valid() && session.user_id == current.session.user_id => {
                                     login.set(Some(Login { session, ..current }));
-                                    message.set("Sesi diperbarui.".into());
+                                    notice.set("Sesi diperbarui.".into());
                                 }
-                                _ => { clear(); message.set("Sesi tidak dapat diverifikasi.".into()); }
+                                _ => { login.set(None); account_name.set(String::new()); notice.set("Sesi tidak dapat diverifikasi.".into()); }
                             }
                             busy.set(false);
                         });
@@ -140,34 +238,26 @@ pub fn NativeSessionPanel() -> impl IntoView {
                         let new = next_password.get_untracked();
                         password.set(String::new());
                         next_password.set(String::new());
-                        if old.is_empty() || new.is_empty() || old.len() > 72 || new.len() > 72 {
-                            message.set("Kata sandi tidak valid.".into());
+                        if old.is_empty() || new.len() < 12 || old.len() > 72 || new.len() > 72 {
+                            notice.set("Gunakan kata sandi baru minimal 12 karakter.".into());
                             return;
                         }
                         busy.set(true);
                         spawn_local(async move {
                             let result = call(CHANGE_PASSWORD_PATH, Some(json!({"current_password":old,"new_password":new})), Some(&current.access_token)).await;
-                            if busy.try_get_untracked().is_none() { return; }
-                            clear();
-                            message.set(if result.is_ok_and(|v| v["changed"] == true && v["reauthenticate"] == true) { "Kata sandi diperbarui; masuk kembali." } else { "Perubahan tidak terkonfirmasi; masuk kembali." }.into());
+                            login.set(None);
+                            account_name.set(String::new());
+                            notice.set(if result.is_ok_and(|v| v["changed"] == true && v["reauthenticate"] == true) { "Kata sandi diperbarui; masuk kembali." } else { "Perubahan tidak terkonfirmasi; masuk kembali." }.into());
                             busy.set(false);
+                            navigate("#native-session");
                         });
                     }>"Ganti kata sandi"</button>
-                    <button id="native-logout" type="button" disabled=move || busy.get() on:click=move |_| {
-                        if busy.get_untracked() { return; }
-                        let Some(current) = login.get_untracked() else { return; };
-                        clear();
-                        busy.set(true);
-                        spawn_local(async move {
-                            let result = call(LOGOUT_PATH, None, Some(&current.access_token)).await;
-                            if busy.try_get_untracked().is_none() { return; }
-                            message.set(if result.is_ok_and(|v| v["signed_out"] == true) { "Sesi server diakhiri." } else { "Sesi lokal dihapus; pencabutan server belum terkonfirmasi." }.into());
-                            busy.set(false);
-                        });
-                    }>"Keluar"</button>
+                    {(!session.must_change_password).then(|| view! { <a class="entry-primary" href="#/dashboard">"Buka workspace"</a> })}
+                    <button id="native-logout" type="button" disabled=move || busy.get() on:click=move |_| sign_out(login, account_name, notice, busy)>"Keluar"</button>
                 </div>
             })}
-            <p role="status">{move || message.get()}</p>
+            <p role="status">{move || notice.get()}</p>
+            <a href="#landing">"Kembali ke beranda publik"</a>
         </section>
     }
 }

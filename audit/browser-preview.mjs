@@ -32,6 +32,33 @@ try {
  await firstPaint.close();
  await page.goto('http://127.0.0.1:8765/',{waitUntil:'networkidle'});
  await page.locator('#calculate').waitFor();
+ const entry=await context.newPage();
+ await entry.route('**/api/v1/native/login', async route=>{
+   assert.deepEqual(route.request().postDataJSON(),{username:'synthetic.admin',password:'synthetic-password'});
+   await route.fulfill({json:{access_token:'a'.repeat(64),expires_in:900,session:{user_id:'00000000-0000-4000-8000-000000000001',role_code:'ADMIN',primary_room_id:30,must_change_password:false}}});
+ });
+ await entry.route('**/api/v1/native/logout', async route=>{
+   assert.equal(route.request().headers().authorization,'Bearer '+'a'.repeat(64));
+   await route.fulfill({json:{signed_out:true}});
+ });
+ await entry.goto(localUrl+'#landing');
+ await entry.locator('#public-landing').waitFor();
+ assert.equal(await entry.locator('.entry-indicator').count(),13);
+ assert.equal(await entry.locator('#workspace-nav').count(),0);
+ await entry.locator('#header-account a[href="#native-session"]').click();
+ await entry.locator('#native-user').fill('synthetic.admin');
+ await entry.locator('#native-password').fill('synthetic-password');
+ await entry.locator('#native-password').press('Enter');
+ await entry.locator('#actionable-dashboard').waitFor();
+ assert.match(await entry.locator('#header-account').innerText(),/synthetic.admin/);
+ await entry.evaluate(()=>location.hash='#/pengaturan/profile');
+ await entry.locator('#workspace-route[data-workspace-section="profile"]').waitFor();
+ await entry.locator('#header-account summary').click();
+ await entry.getByRole('button',{name:'Keluar dari AUREKA'}).click();
+ await entry.locator('#native-login').waitFor();
+ assert.equal(await entry.locator('#header-account a[href="#native-session"]').count(),1);
+ await entry.close();
+ console.log('AUREKA_ENTRY_ACCOUNT=landing, login, header, navigation and logout');
  const loadedFont = await page.evaluate(async()=>{
    const faces=await document.fonts.load('600 16px "Plus Jakarta Sans"','AUREKA');
    return faces.some(face=>face.family.replaceAll('"','')==='Plus Jakarta Sans'&&face.status==='loaded')&&getComputedStyle(document.documentElement).fontFamily.includes('Plus Jakarta Sans');

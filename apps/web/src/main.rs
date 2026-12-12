@@ -55,6 +55,9 @@ mod staging_session;
 mod native_session_client;
 
 #[cfg(target_arch = "wasm32")]
+mod public_landing;
+
+#[cfg(target_arch = "wasm32")]
 mod workspace_navigation;
 
 #[cfg(target_arch = "wasm32")]
@@ -167,14 +170,23 @@ mod preview {
         };
         let location = window.location();
         let hash = location.hash().unwrap_or_default();
-        // Hosted builds share the normal workspace entry. Internal test anchors
-        // must never expose the developer laboratory on a deployed host.
+        // Public root on hosted origins. Retain isolated loopback laboratory.
+        if hash.is_empty() && !crate::staging_session::local_origin() {
+            return "#landing".to_owned();
+        }
+        if matches!(hash.as_str(), "#landing" | "#native-session") {
+            return hash;
+        }
+        // Internal anchors cannot expose the laboratory on a hosted origin.
         if !crate::staging_session::local_origin()
             && current_workspace(&hash).is_none()
             && !hash.starts_with("#v/")
-            && !(hash == "#native-session" && crate::native_session_client::configured())
         {
-            "#/dashboard".to_owned()
+            if crate::native_session_client::production_origin() {
+                "#landing".to_owned()
+            } else {
+                "#/dashboard".to_owned()
+            }
         } else {
             hash
         }
@@ -183,10 +195,31 @@ mod preview {
     #[component]
     pub fn App() -> impl IntoView {
         let route_hash = RwSignal::new(browser_hash());
+        let login = RwSignal::new(None::<aureka_engine::native_session::Login>);
+        let account_name = RwSignal::new(String::new());
+        let account_notice = RwSignal::new(String::new());
+        let account_busy = RwSignal::new(false);
+        let production = crate::native_session_client::production_origin();
+        let signed_in = move || {
+            login.with(|value| {
+                value.as_ref().is_some_and(|item| !item.session.must_change_password)
+            })
+        };
         let resolved_route = Memo::new(move |_| current_workspace(&route_hash.get()));
-        let route = move || resolved_route.get();
+        let route = move || {
+            if production && !signed_in() {
+                None
+            } else {
+                resolved_route.get()
+            }
+        };
         let verification_route = move || route_hash.get().starts_with("#v/");
-        let native_route = move || route_hash.get() == "#native-session";
+        let landing_route = move || route_hash.get() == "#landing";
+        let native_route = move || {
+            route_hash.get() == "#native-session"
+                || (production && resolved_route.get().is_some() && !signed_in())
+        };
+        let entry_route = move || landing_route() || native_route() || verification_route();
         let active_workspace = move || route().filter(|value| value.module != Module::Home);
         let show_dashboard = move || route().is_some_and(|value| value.module == Module::Home);
         // Keep laboratory state after its first visit, but avoid constructing
@@ -194,7 +227,7 @@ mod preview {
         let is_laboratory = |hash: &str| {
             current_workspace(hash).is_none()
                 && !hash.starts_with("#v/")
-                && hash != "#native-session"
+                && !matches!(hash, "#native-session" | "#landing")
         };
         let lab_visited = RwSignal::new(is_laboratory(&route_hash.get_untracked()));
         let clinical_search = RwSignal::new(String::new());
@@ -286,7 +319,7 @@ mod preview {
         let error = RwSignal::new(false);
         let main_content = NodeRef::<leptos::html::Main>::new();
         view! {
-            <div class="shell legacy-arctic-shell" data-theme=move || theme.get() data-mode=move || mode.get()
+            <div class="shell legacy-arctic-shell" data-entry=move || entry_route().to_string() data-theme=move || theme.get() data-mode=move || mode.get()
                 data-aureka-text-size=move || crate::appearance_settings::selected(&appearance.get(), "textSize")
                 data-aureka-density=move || crate::appearance_settings::selected(&appearance.get(), "density")
                 data-aureka-table-density=move || crate::appearance_settings::selected(&appearance.get(), "tableDensity")
@@ -307,9 +340,10 @@ mod preview {
                     }
                 }>"Lewati ke konten utama"</a>
                 <header class="topbar">
-                    <a class="brand" href="#/dashboard" aria-label="AUREKA - Dashboard"><img class="brandmark" src="./logo-aureka-v2.svg" alt="" width="160" height="136"/><div><strong>"AUREKA"</strong><small>"Hospital Quality Intelligence"</small></div></a>
+                    <a class="brand" href=move || if entry_route() { "#landing" } else { "#/dashboard" } aria-label="AUREKA"><img class="brandmark" src="./logo-aureka-v2.svg" alt="" width="160" height="136"/><div><strong>"AUREKA"</strong><small>"Hospital Quality Intelligence"</small></div></a>
                     <div class="preferences">
-                        {crate::native_session_client::configured().then(|| view! { <a class="appearance-link" href="#native-session">"Masuk"</a> })}
+                        <crate::native_session_client::HeaderAccount login=login account_name=account_name notice=account_notice busy=account_busy/>
+                        <div class="workspace-header-preferences" hidden=move || entry_route()>
                         <button type="button" class="secondary nav-mode-control" title="Ubah mode navigasi" aria-label="Ubah mode navigasi" on:click=move |_|{
                             mobile_menu_open.set(false);
                             crate::spatial_settings::cycle(spatial);
@@ -352,9 +386,11 @@ mod preview {
                                 <option value="dark">"Gelap"</option>
                             </select>
                         </label>
+                        </div>
                     </div>
                 </header>
                 <div class="layout">
+                    <Show when=move || !entry_route()>
                     <aside class="sidebar">
                         <div class="legacy-mobile-dock" aria-label="Navigasi utama AUREKA">
                             {[
@@ -484,19 +520,13 @@ mod preview {
                             </div></details> })}
                         </nav>
                     </aside>
+                    </Show>
                     <main id="main-content" class="main" tabindex="-1" node_ref=main_content>
-                        {option_env!("AUREKA_NEON_AUTH_URL")
-                            .is_some_and(|url| !url.is_empty() && web_sys::window()
-                                .and_then(|window| window.location().origin().ok())
-                                .as_deref() == Some("https://aureka-rsudssma.pages.dev"))
-                            .then(|| view! {
-                                <section id="managed-session" class="portal workspace-form">
-                                    <h2>"Masuk ke AUREKA"</h2>
-                                    <aureka-managed-auth></aureka-managed-auth>
-                                </section>
-                            })}
-                        {move || (native_route() && crate::native_session_client::configured()).then(|| view! { <crate::native_session_client::NativeSessionPanel/> })}
-                        {move || (!verification_route()).then(|| view! { <crate::workspace_tools::WorkspaceTools/> })}
+                        {move || landing_route().then(|| view! { <crate::public_landing::PublicLanding signed_in=signed_in()/> })}
+                        {move || native_route().then(|| view! {
+                            <crate::native_session_client::NativeSessionPanel login=login account_name=account_name notice=account_notice busy=account_busy/>
+                        })}
+                        {move || (!entry_route()).then(|| view! { <crate::workspace_tools::WorkspaceTools/> })}
                         {move || verification_route().then(|| view! { <crate::legal_workspace::DocumentVerification/> })}
                         {move || show_dashboard().then(|| view! { <ActionableDashboard/> })}
                         {move || active_workspace().map(|destination| {
@@ -596,7 +626,7 @@ mod preview {
                                 </section>
                             }
                         })}
-                        <Show when=move || lab_visited.get()>
+                        <Show when=move || lab_visited.get() && !entry_route()>
                         <div id="preview" class="preview-content" hidden=move || active_workspace().is_some() || show_dashboard() || verification_route() || native_route()>
                         <p class="eyebrow">"WORKSPACE / PENGEMBANGAN"</p>
                         <h1>"Laboratorium kalkulasi Rust"</h1>

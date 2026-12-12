@@ -2478,5 +2478,26 @@
     "scope": "Clinical Pathway metadata-only catalog visibility/search and pre-read Excel Logbook selection checks. No live reads, upload, or saved data. Indonesian ICU collation equivalence unproven.",
     "verification": "Exact combined CI required. No release promotion.",
     "release_allowed": false
+  },
+  "public_landing_native_header_2026_12_12": {
+    "status": "candidate_ci_pending",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "target_base_sha": "fcfb698cf000575d315f4a71fa956dd2333100ac",
+    "scope": "Public landing and native login with shared in-memory account header. Unauthenticated production routes render login. Nonproduction hosted forms disable credential transport. Approved public aggregates, actual account provisioning, role permission context, managed auth integration, registration/recovery remain gated.",
+    "changed_files": [
+      "apps/web/src/main.rs",
+      "apps/web/src/native_session_client.rs",
+      "apps/web/style.css",
+      "audit/browser-github-pages.mjs",
+      "audit/browser-preview.mjs",
+      "apps/web/src/public_landing.rs"
+    ],
+    "tests": [
+      "cargo fmt --all --check",
+      "WASM clippy",
+      "browser-preview.mjs native login/logout mock",
+      "browser-github-pages.mjs disabled credential form"
+    ],
+    "release_allowed": false
   }
 }
