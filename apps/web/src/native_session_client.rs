@@ -105,19 +105,6 @@ pub fn production_origin() -> bool {
         == Some("https://aureka-rsudssma.pages.dev")
 }
 
-const AUREKA_PRODUCTION_LOGIN: &str = "https://aureka-rsudssma.pages.dev/#native-session";
-
-fn github_public_page() -> bool {
-    let Some(window) = web_sys::window() else {
-        return false;
-    };
-    let location = window.location();
-    location.origin().as_deref() == Ok("https://feriprasetio.github.io")
-        && location
-            .pathname()
-            .is_ok_and(|path| matches!(path.as_str(), "/aureka-rsudssma" | "/aureka-rsudssma/"))
-}
-
 fn navigate(hash: &str) {
     if let Some(window) = web_sys::window() {
         let _ = window.location().set_hash(hash);
@@ -194,7 +181,6 @@ pub fn NativeSessionPanel(
     let next_password = RwSignal::new(String::new());
     let show_password = RwSignal::new(false);
     let enabled = configured();
-    let show_production_login = !enabled && github_public_page();
     let managed_email = production_origin()
         && option_env!("AUREKA_NEON_AUTH_URL").is_some_and(|url| !url.is_empty());
     view! {
@@ -211,12 +197,6 @@ pub fn NativeSessionPanel(
             {(!managed_email).then(|| view! { <p class="hint" id="email-login-status">"Layanan login email dan pemulihan melalui email belum tersedia pada versi ini."</p> })}
             <p class="hint" id="staff-enrollment-status">"Registrasi akun unit belum terhubung ke layanan aktivasi. Hubungi Komite PMKP."</p>
             {(!enabled).then(|| view! { <p role="note">"Layanan masuk tidak tersedia pada alamat ini."</p> })}
-            {show_production_login.then(|| view! {
-                <div>
-                    <p class="hint">"Masuk dengan aman di domain autentikasi resmi AUREKA baru."</p>
-                    <a class="entry-primary" href=AUREKA_PRODUCTION_LOGIN>"Masuk ke AUREKA"</a>
-                </div>
-            })}
             <form hidden=move || login.with(|v| v.is_some()) on:submit=move |event| {
                 event.prevent_default();
                 if !enabled || busy.get_untracked() { return; }
