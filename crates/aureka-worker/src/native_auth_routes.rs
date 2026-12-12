@@ -152,13 +152,31 @@ struct LegacyLogin {
     #[serde(default)]
     password: String,
 }
-pub async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
+pub async fn dispatch(req: Request, env: &Env) -> Result<Response> {
     let path = req.path();
     let origin = req.headers().get("Origin")?;
+    let github = origin.as_deref() == Some("https://feriprasetio.github.io")
+        && matches!(
+            path.as_str(),
+            LOGIN_PATH | SESSION_PATH | LOGOUT_PATH | CHANGE_PASSWORD_PATH
+        );
     let cors = origin.as_deref() == Some(ORIGIN);
-    if origin.is_some() && !cors {
+    if origin.is_some() && !cors && !github {
         return respond(json!({"error":"origin_not_allowed"}), 403, false);
     }
+    // Only native bearer-session routes accept GitHub's exact origin.
+    // Do not enable legacy or administrator reset routes cross-origin.
+    let mut response = dispatch_allowed(req, env, cors || github).await?;
+    if github {
+        response
+            .headers_mut()
+            .set("Access-Control-Allow-Origin", "https://feriprasetio.github.io")?;
+    }
+    Ok(response)
+}
+
+async fn dispatch_allowed(mut req: Request, env: &Env, cors: bool) -> Result<Response> {
+    let path = req.path();
     if req.method() == Method::Options {
         let mut r = respond(json!({}), 200, cors)?;
         r.headers_mut().set("Access-Control-Max-Age", "600")?;
