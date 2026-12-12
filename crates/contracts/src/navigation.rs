@@ -300,3 +300,98 @@ fn quality_route(root: &str, part: &str, detail: &str) -> (Module, &'static str)
         _ => (Quality, "quality-overview"),
     }
 }
+
+/// A destination in the legacy header import chooser. Not an upload endpoint.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct CentralImportTarget {
+    pub href: &'static str,
+    pub label: &'static str,
+}
+
+impl CentralImportTarget {
+    const fn new(href: &'static str, label: &'static str) -> Self {
+        Self { href, label }
+    }
+}
+
+/// Source: components/UnifiedImportCenter.tsx at 2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311.
+/// The order is user-visible. Routes use canonical permission keys (including OPPE).
+pub const CENTRAL_IMPORT_TARGETS: &[CentralImportTarget] = &[
+    CentralImportTarget::new("#/indikator-mutu/form-logbook", "Indikator Mutu / Logbook"),
+    CentralImportTarget::new("#/indikator-mutu/spm", "Standar Pelayanan Minimal"),
+    CentralImportTarget::new("#/keselamatan-pasien/incidents", "Register Insiden"),
+    CentralImportTarget::new("#/manajemen-risiko/register", "Manajemen Risiko"),
+    CentralImportTarget::new(
+        "#/peningkatan-kinerja-klinis/clinical-pathway",
+        "Clinical Pathway",
+    ),
+    CentralImportTarget::new("#/peningkatan-kinerja-klinis/realcost", "Real Cost"),
+    CentralImportTarget::new("#/sumber-daya-manusia/oppe-fppe", "OPPE"),
+    CentralImportTarget::new(
+        "#/sumber-daya-manusia/student-orientation",
+        "Orientasi Mahasiswa",
+    ),
+    CentralImportTarget::new("#/sumber-daya-manusia/training", "In House Training"),
+];
+
+/// Filter presentation using current trusted route permissions and importer availability.
+/// The Worker must independently authorize every eventual import request.
+pub fn central_import_choices(
+    can_open: impl Fn(&Destination) -> bool,
+    importer_enabled: impl Fn(&Destination) -> bool,
+) -> Vec<CentralImportTarget> {
+    CENTRAL_IMPORT_TARGETS
+        .iter()
+        .copied()
+        .filter(|choice| {
+            let destination = resolve_workspace_hash(choice.href);
+            can_open(&destination) && importer_enabled(&destination)
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod central_import_tests {
+    use super::*;
+
+    #[test]
+    fn header_destinations_use_the_legacy_order_and_canonical_sections() {
+        use Module::*;
+        let expected = [
+            (Quality, "audit-indicators"),
+            (Quality, "spm"),
+            (Safety, "incidents"),
+            (Risk, "register"),
+            (Clinical, "audit-pathway"),
+            (Clinical, "realcost"),
+            (Staff, "oppe-fppe"),
+            (Staff, "student-orientation"),
+            (Staff, "training"),
+        ];
+        assert_eq!(CENTRAL_IMPORT_TARGETS.len(), expected.len());
+        for (target, (module, section)) in CENTRAL_IMPORT_TARGETS.iter().zip(expected) {
+            let resolved = resolve_workspace_hash(target.href);
+            assert_eq!(
+                (resolved.module, resolved.section.as_str()),
+                (module, section)
+            );
+        }
+        assert_eq!(
+            resolve_workspace_hash("#/sumber-daya-manusia/oppe"),
+            resolve_workspace_hash(CENTRAL_IMPORT_TARGETS[6].href),
+        );
+    }
+
+    #[test]
+    fn chooser_hides_disabled_importers_and_denied_destinations() {
+        assert!(central_import_choices(|_| false, |_| true).is_empty());
+        assert!(central_import_choices(|_| true, |_| false).is_empty());
+        assert_eq!(
+            central_import_choices(
+                |destination| destination.module == Module::Quality,
+                |destination| destination.section == "spm",
+            ),
+            vec![CENTRAL_IMPORT_TARGETS[1]],
+        );
+    }
+}
