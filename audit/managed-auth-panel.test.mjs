@@ -7,9 +7,12 @@ const source = readFileSync(new URL("../apps/web/managed-auth/panel.js", import.
   .replace(/^import .*createAuthClient.*\n/m, "");
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
-function setup({getSession} = {}) {
+function setup({getSession, href = "https://aureka-rsudssma.pages.dev/"} = {}) {
   let tokenCalls = 0, fetchCalls = 0, loginCalls = 0, id = 0;
   const timers = new Map();
+  const location = new URL(href);
+  const requests = [], navigation = [];
+  let authInitCalls = 0, resetCalls = 0;
   const fields = {
     email: {value: "", checkValidity: () => true},
     password: {value: "", autocomplete: "current-password"},
@@ -45,24 +48,25 @@ function setup({getSession} = {}) {
     getSession: getSession || (async()=>({data:{user:{emailVerified:true}}})),
     token:async()=>{tokenCalls++;return {data:{token:"aaa.bbb.ccc"}};},
     signIn:{email:async()=>{loginCalls++;return {data:{}};}},
-    signOut:async()=>({data:{}})
+    signOut:async()=>({data:{}}),
+    resetPassword: async()=>{resetCalls++;return {data:{}};}
   };
   vm.runInNewContext(source,{
-    createAuthClient:()=>auth, AUREKA_NEON_AUTH_URL:"https://fixture.invalid/auth",
-    AUREKA_API_ORIGIN:"https://aureka-rsudssma.pages.dev",
+    createAuthClient:()=>{authInitCalls++;return auth;}, AUREKA_NEON_AUTH_URL:"https://fixture.invalid/auth",
+    AUREKA_API_ORIGIN:"https://not-the-app.invalid",
     HTMLElement:Element, customElements:{define:(_name,ctor)=>{Panel=ctor;}},
-    location:{origin:"https://aureka-rsudssma.pages.dev",href:"https://aureka-rsudssma.pages.dev/"},
-    URL, history:{replaceState(){}}, document:{activeElement:null},
+    location, window:{dispatchEvent(event){navigation.push(event.type);}}, Event,
+    URL, history:{replaceState(_state,_title,url){location.href=url.href;}}, document:{activeElement:null},
     FormData:class {get(name){return fields[name]?.value ?? null;}},
     AbortSignal,
-    fetch:async()=>{fetchCalls++;return {ok:true,json:async()=>({role_code:"fixture"})};},
+    fetch:async(url, options)=>{fetchCalls++;requests.push({url,options});return {ok:true,json:async()=>({role_code:"fixture"})};},
     setTimeout:fn=>{timers.set(++id,fn);return id;},
     clearTimeout:key=>{timers.delete(key);}
   });
   const panel = new Panel();
   panel.connectedCallback();
-  return {panel,form,fields,buttons,status,session,timers,
-    calls:()=>({tokenCalls,fetchCalls,loginCalls})};
+  return {panel,form,fields,buttons,status,session,timers,location,requests,navigation,
+    calls:()=>({tokenCalls,fetchCalls,loginCalls,authInitCalls,resetCalls})};
 }
 
 test("closed enrollment and manual refresh preserve entered password",async()=>{
@@ -101,4 +105,41 @@ test("disconnection during provider lookup prevents token and backend fetch",asy
   assert.equal(h.calls().tokenCalls,0);
   assert.equal(h.calls().fetchCalls,0);
   assert.equal(h.timers.size,0);
+});
+
+test("email login does not initialize on GitHub or preview origin",async()=>{
+  const h=setup({href:"https://feriprasetio.github.io/aureka-rsudssma/?token=synthetic"});
+  await flush();
+  assert.equal(h.panel.markup,"");
+  assert.equal(h.calls().authInitCalls,0);
+  assert.equal(h.calls().fetchCalls,0);
+  assert.deepEqual(h.navigation,[]);
+});
+
+test("email sign-in confirms app identity only through the same-origin Worker proxy",async()=>{
+  const h=setup({href:"https://aureka-rsudssma.pages.dev/#native-session"});
+  await flush();
+  h.fields.email.value="synthetic@example.invalid";
+  h.fields.password.value="synthetic-not-a-real-credential";
+  h.form.submit({preventDefault(){}});await flush();
+  assert.equal(h.calls().loginCalls,1);
+  assert.equal(h.fields.password.value,"");
+  assert.equal(h.requests.at(-1).url,"/api/v1/managed/session");
+  assert.equal(h.requests.at(-1).options.mode,"same-origin");
+  assert.equal(h.requests.at(-1).options.redirect,"error");
+  assert.match(h.session.textContent,/Akses workspace melalui email belum tersedia/);
+});
+
+test("root recovery callback mounts on the login hash and removes callback parameters",async()=>{
+  const h=setup({href:"https://aureka-rsudssma.pages.dev/?token=synthetic"});
+  await flush();
+  assert.deepEqual(h.navigation,["hashchange"]);
+  assert.equal(h.location.hash,"#native-session");
+  assert.equal(h.location.search,"");
+  assert.equal(h.buttons.reset.hidden,false);
+  assert.equal(h.calls().tokenCalls,0);
+  h.fields.password.value="synthetic-not-a-real-credential";
+  h.form.submit({preventDefault(){}});await flush();
+  assert.equal(h.calls().resetCalls,1);
+  assert.equal(h.buttons.reset.hidden,true);
 });
