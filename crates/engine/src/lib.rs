@@ -33,6 +33,7 @@ pub mod risk_workflow;
 pub mod safety_survey;
 pub mod source_snapshot;
 pub mod spm;
+pub mod staff_enrollment;
 pub mod tabular;
 pub mod workbook;
 pub mod workbook_routing;
