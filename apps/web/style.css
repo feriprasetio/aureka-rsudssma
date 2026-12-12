@@ -414,3 +414,26 @@ button{background:var(--accent);color:var(--on-accent);border-color:var(--accent
   .staff-login-identity h2{font-size:1.35rem}
   .staff-login-content{padding:20px}
 }
+
+/* Public aggregate charts: native markup; no invented bar lengths or counts. */
+.entry-chart{margin:16px 0;padding:clamp(12px,3vw,24px);border:1px solid var(--border);border-radius:12px;background:var(--surface);min-width:0}
+.entry-chart figcaption{font-weight:700;margin-bottom:16px}
+.incident-rows{display:grid;gap:12px}
+.incident-row{display:grid;grid-template-columns:minmax(64px,auto) minmax(0,1fr) minmax(32px,auto);align-items:center;gap:12px}
+.incident-track{display:block;height:18px;border:1px dashed var(--border);border-radius:4px;overflow:hidden}
+.incident-bar{display:block;height:100%;background:var(--accent)}
+.incident-count{text-align:end;font-variant-numeric:tabular-nums}
+.entry-chart-status{border-block-start:1px solid var(--border);padding-block-start:12px;color:var(--muted)}
+.public-risk-table{border-collapse:separate;border-spacing:4px;width:100%;table-layout:fixed;font-size:clamp(.65rem,1.2vw,.85rem)}
+.public-risk-table th{font-weight:600;text-align:center;overflow-wrap:anywhere}
+.public-risk-table th:first-child{width:22%}
+.public-risk-table td{height:clamp(48px,7vw,72px);padding:4px 2px;text-align:center;border:1px solid var(--border);border-radius:4px;color:var(--text);overflow-wrap:anywhere;background:var(--field)}
+.risk-cell-count,.risk-cell-zone{display:block}
+.risk-cell-count{font-weight:700;font-variant-numeric:tabular-nums;font-size:1rem}
+.risk-cell-zone{font-size:.85em;line-height:1.2}
+.public-risk-table td[data-zone="very-low"]{background:color-mix(in srgb,var(--surface) 84%,#3282c4)}
+.public-risk-table td[data-zone="low"]{background:color-mix(in srgb,var(--surface) 78%,#31945b)}
+.public-risk-table td[data-zone="moderate"]{background:color-mix(in srgb,var(--surface) 76%,#deb943)}
+.public-risk-table td[data-zone="high"]{background:color-mix(in srgb,var(--surface) 76%,#df8033)}
+.public-risk-table td[data-zone="very-high"]{background:color-mix(in srgb,var(--surface) 76%,#c84a4a)}
+@media(max-width:600px){.entry-chart{padding:10px}.public-risk-table{border-spacing:2px}.public-risk-table th:first-child{width:20%}.risk-cell-zone{font-size:.75em}}
