@@ -1,5 +1,5 @@
 //! Native session transport. No token persistence, no fixture fallback.
-//! Production uses the exact Pages origin and its private Worker service binding.
+//! Hosted transport uses an explicitly configured, fixed HTTPS Worker origin.
 use aureka_engine::native_session::{
     CHANGE_PASSWORD_PATH, LOGIN_PATH, LOGOUT_PATH, Login, SESSION_PATH, Session,
 };
@@ -8,9 +8,14 @@ use leptos::{prelude::*, task::spawn_local};
 use serde_json::{Value, json};
 use web_sys::{RequestCredentials, RequestMode, RequestRedirect};
 
+const WORKER_ORIGIN: &str = "https://aureka-rsudssma.feri-prasetio.workers.dev";
+
 fn api_origin() -> Option<&'static str> {
     let window = web_sys::window()?;
     let origin = window.location().origin().ok()?;
+    if github_public_page() && option_env!("AUREKA_API_ORIGIN") == Some(WORKER_ORIGIN) {
+        return Some(WORKER_ORIGIN);
+    }
     aureka_engine::native_session::same_origin_transport(
         &origin,
         crate::staging_session::local_origin(),
@@ -35,7 +40,11 @@ async fn call(
         Request::post(&url)
     }
     .credentials(RequestCredentials::Omit)
-    .mode(RequestMode::SameOrigin)
+    .mode(if origin.is_empty() {
+        RequestMode::SameOrigin
+    } else {
+        RequestMode::Cors
+    })
     .redirect(RequestRedirect::Error)
     .header("Accept", "application/json");
     if let Some(token) = token {
@@ -70,10 +79,24 @@ async fn call(
 }
 
 pub fn production_origin() -> bool {
+    if github_public_page() && option_env!("AUREKA_API_ORIGIN") == Some(WORKER_ORIGIN) {
+        return true;
+    }
     web_sys::window()
         .and_then(|window| window.location().origin().ok())
         .as_deref()
         == Some("https://aureka-rsudssma.pages.dev")
+}
+
+fn github_public_page() -> bool {
+    let Some(window) = web_sys::window() else {
+        return false;
+    };
+    let location = window.location();
+    location.origin().as_deref() == Ok("https://feriprasetio.github.io")
+        && location
+            .pathname()
+            .is_ok_and(|path| matches!(path.as_str(), "/aureka-rsudssma" | "/aureka-rsudssma/"))
 }
 
 fn navigate(hash: &str) {
