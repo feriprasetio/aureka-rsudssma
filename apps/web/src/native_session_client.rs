@@ -85,9 +85,9 @@ fn github_public_page() -> bool {
     };
     let location = window.location();
     location.origin().as_deref() == Ok("https://feriprasetio.github.io")
-        && location.pathname().is_ok_and(|path| {
-            matches!(path.as_str(), "/aureka-rsudssma" | "/aureka-rsudssma/")
-        })
+        && location
+            .pathname()
+            .is_ok_and(|path| matches!(path.as_str(), "/aureka-rsudssma" | "/aureka-rsudssma/"))
 }
 
 fn navigate(hash: &str) {
