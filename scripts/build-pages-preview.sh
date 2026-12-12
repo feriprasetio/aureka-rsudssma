@@ -44,6 +44,8 @@ mkdir "$tmp/expected-headers"
 cp _headers dist/index.html "$tmp/expected-headers/"
 AUREKA_VERIFY_PAGES_CSP=1 TRUNK_PROFILE=release TRUNK_STAGING_DIR="$tmp/expected-headers" python3 write-csp.py
 cmp "$tmp/expected-headers/_headers" dist/_headers
+test -s dist/logo-aureka-v2.svg
+cmp logo-aureka-v2.svg dist/logo-aureka-v2.svg
 test -s dist/models/nara-mascot.glb
 cmp models/nara-mascot.glb dist/models/nara-mascot.glb
 find dist -type f -name '*.wasm' -print -quit | grep -q .
