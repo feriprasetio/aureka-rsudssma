@@ -71,10 +71,12 @@ class ManagedAuthPanel extends HTMLElement {
       session.textContent = "";
       session.hidden = true;
     };
-    const applySession = async () => {
+    const applySession = async (expectedEmail = null) => {
       clear();
       const providerSession = assertSuccess(await auth.getSession());
       if (!active || !providerSession?.user) return false;
+      if (expectedEmail !== null && (typeof providerSession.user.email !== "string"
+          || providerSession.user.email.toLowerCase() !== expectedEmail.toLowerCase())) return false;
       if (!providerSession.user.emailVerified) {
         status.textContent = "Verifikasi email untuk melanjutkan.";
         return false;
@@ -116,7 +118,9 @@ class ManagedAuthPanel extends HTMLElement {
       },
       verify: async ({ email, code }) => {
         assertSuccess(await auth.emailOtp.verifyEmail({ email, otp: code }));
-        status.textContent = "Email terverifikasi. Silakan masuk.";
+        form.elements.namedItem("code").value = "";
+        status.textContent = "Email terverifikasi. Silakan masuk jika sesi belum aktif.";
+        if (await applySession(email)) status.textContent = "Email dan profil AUREKA terverifikasi.";
       },
       forgot: async ({ email }) => {
         assertSuccess(await auth.requestPasswordReset({ email, redirectTo: recoveryUrl }));
