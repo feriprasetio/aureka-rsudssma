@@ -1,6 +1,10 @@
 // Candidate Pages advanced-mode service proxy. No external fetch or credentials.
 const PRODUCTION_ORIGIN = "https://aureka-rsudssma.pages.dev";
-const isApi = path => path === "/api" || path.startsWith("/api/") || path === "/healthz" || path === "/readyz";
+// Reserve the old Edge Function namespace as well as native API routes.
+// The Rust Worker owns route allowlisting, authorization and all business logic.
+const isApi = path => path === "/api" || path.startsWith("/api/") ||
+  path === "/functions/v1" || path.startsWith("/functions/v1/") ||
+  path === "/healthz" || path === "/readyz";
 function fail(status) {
   return new Response(JSON.stringify({error:status === 403 ? "origin_not_allowed" : "unavailable"}), {
     status, headers:{"Content-Type":"application/json","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}

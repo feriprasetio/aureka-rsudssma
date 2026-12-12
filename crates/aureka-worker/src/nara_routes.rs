@@ -5,19 +5,10 @@ use crate::{
     native_auth::AuthError,
     native_auth_routes::{bounded_body, connect_binding, fail, respond, token},
 };
-use futures_util::{
-    StreamExt,
-    future::{Either, select},
-    pin_mut,
-};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use std::time::Duration;
 use tokio_postgres::{Client, Transaction};
-use worker::{
-    AbortController, Delay, Env, Fetch, Headers, Method, Request, RequestInit, RequestRedirect,
-    Response,
-};
+use worker::{Env, Method, Request, Response};
 #[derive(Deserialize)]
 struct Input {
     question: Option<String>,
@@ -491,63 +482,58 @@ struct SummaryInput {
     topic: String,
 }
 
+// Separate read-only identity: never grant the general NARA session role
+// access to the underlying PMKP snapshot or its exact counts.
 async fn fetch_summary(env: &Env, topic: &str) -> R<Value> {
-    const ENDPOINT: &str = "https://br-autumn-sunset-biqs81el-naraagent.compute.c-5.ap-southeast-1.aws.neon.tech/analysis";
-    let secret = env
-        .secret("NARA_ORIGIN_SECRET")
-        .map_err(|_| AuthError::Unavailable)?
-        .to_string();
-    if !(32..=256).contains(&secret.len()) {
+    let mut client = connect_binding(env, "NARA_REPORT_HYPERDRIVE").await?;
+    let tx = client
+        .build_transaction()
+        .read_only(true)
+        .start()
+        .await
+        .map_err(|_| AuthError::Unavailable)?;
+    tx.batch_execute("SET LOCAL statement_timeout = '5s'; SET LOCAL lock_timeout = '2s'")
+        .await
+        .map_err(|_| AuthError::Unavailable)?;
+    let role = tx
+        .query_one(
+            "SELECT current_user='aureka_nara_report_runtime'
+             AND session_user=current_user
+             AND NOT rolsuper AND NOT rolbypassrls AND NOT rolcreaterole
+             AND NOT rolcreatedb AND NOT rolreplication
+             AND NOT EXISTS(SELECT 1 FROM pg_auth_members m WHERE m.member=r.oid)
+             AND NOT has_any_column_privilege(current_user,
+                 'aureka_automation.daily_reports','SELECT')
+             AND has_table_privilege(current_user,'aureka_automation.nara_reports','SELECT')
+             FROM pg_roles r WHERE rolname=current_user",
+            &[],
+        )
+        .await
+        .map_err(|_| AuthError::Unavailable)?;
+    if role.try_get::<_, bool>(0).ok() != Some(true) {
         return Err(AuthError::Unavailable);
     }
-    let headers = Headers::new();
-    headers
-        .set("Content-Type", "application/json")
-        .map_err(|_| AuthError::Unavailable)?;
-    headers
-        .set("Accept", "application/json")
-        .map_err(|_| AuthError::Unavailable)?;
-    headers
-        .set("x-secret", &secret)
-        .map_err(|_| AuthError::Unavailable)?;
-    let mut init = RequestInit::new();
-    init.with_method(Method::Post)
-        .with_headers(headers)
-        .with_redirect(RequestRedirect::Error)
-        .with_body(Some(json!({"topic":topic}).to_string().into()));
-    let request = Request::new_with_init(ENDPOINT, &init).map_err(|_| AuthError::Unavailable)?;
-    let abort = AbortController::default();
-    let signal = abort.signal();
-    let fetch = async {
-        let mut response = Fetch::Request(request)
-            .send_with_signal(&signal)
-            .await
-            .map_err(|_| AuthError::Unavailable)?;
-        if response.status_code() != 200 {
-            return Err(AuthError::Unavailable);
-        }
-        let stream = response.stream().map_err(|_| AuthError::Unavailable)?;
-        pin_mut!(stream);
-        let mut bytes = Vec::new();
-        while let Some(chunk) = stream.next().await {
-            let chunk = chunk.map_err(|_| AuthError::Unavailable)?;
-            if bytes.len().saturating_add(chunk.len()) > 8192 {
-                return Err(AuthError::Unavailable);
-            }
-            bytes.extend_from_slice(&chunk);
-        }
-        let value: Value = serde_json::from_slice(&bytes).map_err(|_| AuthError::Unavailable)?;
-        aureka_engine::nara_summary::validate(topic, &value).ok_or(AuthError::Unavailable)
-    };
-    let timer = Delay::from(Duration::from_secs(12));
-    pin_mut!(fetch, timer);
-    match select(fetch, timer).await {
-        Either::Left((value, _)) => value,
-        Either::Right((_, _)) => {
-            abort.abort();
-            Err(AuthError::Unavailable)
-        }
+    let row = tx
+        .query_opt(
+            "SELECT period_start::text,report::text
+             FROM aureka_automation.nara_reports
+             WHERE as_of_date >= (now() AT TIME ZONE 'Asia/Pontianak')::date-2
+             ORDER BY as_of_date DESC LIMIT 1",
+            &[],
+        )
+        .await
+        .map_err(|_| AuthError::Unavailable)?
+        .ok_or(AuthError::Unavailable)?;
+    let period: &str = row.try_get(0).map_err(|_| AuthError::Unavailable)?;
+    let raw: &str = row.try_get(1).map_err(|_| AuthError::Unavailable)?;
+    if raw.len() > 8192 {
+        return Err(AuthError::Unavailable);
     }
+    let report: Value = serde_json::from_str(raw).map_err(|_| AuthError::Unavailable)?;
+    let summary = aureka_engine::nara_summary::from_banded_report(topic, period, &report)
+        .ok_or(AuthError::Unavailable)?;
+    tx.commit().await.map_err(|_| AuthError::Unavailable)?;
+    Ok(summary)
 }
 
 async fn run_summary(client: &mut Client, env: &Env, token: &str, input: SummaryInput) -> R<Value> {
@@ -571,7 +557,7 @@ async fn run_summary(client: &mut Client, env: &Env, token: &str, input: Summary
         return Err(AuthError::Limited);
     }
     let summary = fetch_summary(env, &input.topic).await?;
-    // Re-check session and role after the remote request; no stale authorization.
+    // Re-check session and role after the separate report read; no stale authorization.
     let tx = client
         .transaction()
         .await

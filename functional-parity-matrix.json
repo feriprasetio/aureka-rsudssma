@@ -2289,5 +2289,70 @@
       "Complete per-module visual and interaction parity against original source; original font, exact authenticated header and account/service UI, source portal/login/register, production data integration and all release gates. No actual clinical or authentication parity claimed."
     ],
     "release_allowed": false
+  },
+  "frontend_backend_legacy_transport_2026_12_12": {
+    "source_observed_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "target_base_sha": "57dd2dac28edda73fbc68bab8db40eb4036f4914",
+    "scope": "Pages transport only: route all 11 legacy Edge Function paths to Rust Worker instead of static SPA fallback. Worker retains all auth, route decisions and business logic. No deployment or feature activation.",
+    "files": [
+      "apps/web/pages-service-proxy.mjs",
+      "audit/pages-service-proxy.test.mjs"
+    ],
+    "verification_command": "node --test audit/pages-service-proxy.test.mjs",
+    "verification": "pending exact-commit CI; synthetic transport test is not workflow parity",
+    "remaining": [
+      "All Rust business endpoints and UI session integration",
+      "Production RLS, scoped grants and data reconciliation",
+      "Full source differential and browser-to-Worker workflow tests",
+      "Replace non-Rust Neon application functions"
+    ]
+  },
+  "nara_summary_rust_transport_2026_12_12": {
+    "source_observed_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "target_base_sha": "57dd2dac28edda73fbc68bab8db40eb4036f4914",
+    "scope": "Replace NARA summary Worker HTTP call to JavaScript Neon function with Rust read-only query of existing privacy-banded view; preserve response contract, role/session recheck and quotas.",
+    "verification": "pending exact-commit CI; no production execution",
+    "remaining": [
+      "Provision and verify separate NARA_REPORT_HYPERDRIVE with restricted identity",
+      "Synthetic PostgreSQL authorization and end-to-end browser tests",
+      "Port daily PMKP scheduler to Rust",
+      "Retire legacy Neon Functions only after replacement acceptance"
+    ]
+  },
+  "integrated_candidate_2026_12_12": {
+    "source_observed_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "base_sha": "57dd2dac28edda73fbc68bab8db40eb4036f4914",
+    "source_prs": [
+      {
+        "number": 117,
+        "sha": "09a6bd7f667619df99da567d5d979daed87a0f85"
+      },
+      {
+        "number": 118,
+        "sha": "45e87d3ba93fb6918afd33af3db0cb01bea84bb0"
+      },
+      {
+        "number": 119,
+        "sha": "c0e21c7e48b0286f6bf8f4e4a4d905e0a520d974"
+      },
+      {
+        "number": 120,
+        "sha": "ccfa7dab67e8a4342345237880595a34b6672aab"
+      }
+    ],
+    "scope": "Combine source visual restoration, typography, legacy API proxy, and Rust NARA summary; no release promotion.",
+    "validation": "Combined exact-commit CI required; individual PR evidence not equivalent.",
+    "release_allowed": false
+  },
+  "pmkp_rust_scheduler_candidate_2026_12_12": {
+    "source_observed_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "base_sha": "9e8f3e67fcfd0c43742ce32b1d2c9b88a030f73e",
+    "previous_head": "2a84aec86e1fa804a3e7a2f91d958d8c81bda350",
+    "previous_ci_counts": {
+      "success": 27
+    },
+    "scope": "Port scheduler into Rust Worker, preserving closed month and aggregate SQL. Feature disabled; no production activation.",
+    "verification": "Combined exact-commit CI and synthetic scheduler delivery/DB authorization tests required.",
+    "release_allowed": false
   }
 }
