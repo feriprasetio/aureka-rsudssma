@@ -55,6 +55,31 @@ jobs:
           [[ "$(result)" == f ]]
           sql -c 'CREATE ROLE aureka_document_ingest_runtime NOLOGIN'
           sql -c 'GRANT aureka_document_ingest_runtime TO neondb_owner'
+          [[ "$(result)" == f ]]
+          sql -c 'CREATE ROLE aureka_pmkp_report_runtime NOLOGIN'
+          [[ "$(result)" == f ]]
+          sql -c 'CREATE ROLE aureka_nara_report_runtime NOLOGIN'
+          [[ "$(result)" == t ]]
+          sql -c 'ALTER ROLE aureka_pmkp_report_runtime LOGIN'
+          [[ "$(result)" == f ]]
+          sql -c 'ALTER ROLE aureka_pmkp_report_runtime NOLOGIN'
+          sql -c 'CREATE ROLE aureka_managed_auth_runtime LOGIN'
+          [[ "$(result)" == f ]]
+          sql -c 'ALTER ROLE aureka_managed_auth_runtime NOLOGIN'
+          sql -c 'CREATE ROLE aureka_runtime LOGIN'
+          sql -c 'CREATE ROLE aureka_readiness_runtime LOGIN'
+          sql -c 'CREATE SCHEMA aureka_probe'
+          sql -c 'CREATE TABLE aureka_probe.probe (id integer)'
+          sql -c 'GRANT SELECT ON aureka_probe.probe TO aureka_readiness_runtime'
+          [[ "$(result)" == t ]]
+          sql -c 'CREATE SCHEMA aureka_quality'
+          sql -c 'CREATE TABLE aureka_quality.synthetic_record (id integer, value text)'
+          sql -c 'GRANT SELECT (value) ON aureka_quality.synthetic_record TO aureka_runtime'
+          [[ "$(result)" == f ]]
+          sql -c 'REVOKE SELECT (value) ON aureka_quality.synthetic_record FROM aureka_runtime'
+          sql -c 'GRANT UPDATE (value) ON aureka_quality.synthetic_record TO aureka_runtime'
+          [[ "$(result)" == f ]]
+          sql -c 'REVOKE UPDATE (value) ON aureka_quality.synthetic_record FROM aureka_runtime'
           [[ "$(result)" == t ]]
           sql -c 'ALTER ROLE aureka_document_ingest_runtime LOGIN'
           [[ "$(result)" == f ]]
