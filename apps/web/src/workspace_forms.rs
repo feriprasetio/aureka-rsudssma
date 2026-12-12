@@ -83,7 +83,7 @@ pub fn ClinicalForm() -> impl IntoView {
     };
     view! {
         <section id="clinical-form" class="panel portal workspace-form">
-            <h2>"Clinical Pathway — simulasi audit"</h2><p class="hint">"Jumlah sintetis per kategori, bukan episode pasien. Eksklusi dianggap sudah tervalidasi untuk simulasi saja."</p>
+            <h2>"Audit Clinical Pathway"</h2><p class="hint">"Data contoh per kategori. Eksklusi klinis aktual memerlukan validasi."</p>
             <div class="portal-grid">
                 <CountField id="cp-pass" label="PPA patuh" value=ppa/>
                 <CountField id="cp-fail" label="PPA tidak patuh" value=ppa_fail/>
@@ -113,7 +113,7 @@ pub fn IncidentForm() -> impl IntoView {
     let impact = RwSignal::new("moderat".to_owned());
     view! {
         <section id="incident-form" class="panel portal workspace-form">
-            <h2>"Keselamatan pasien — grading insiden"</h2><p class="hint">"Simulasi matriks sumber, bukan laporan insiden atau keputusan Tim KP."</p>
+            <h2>"Keselamatan pasien — grading insiden"</h2><p class="hint">"Data contoh penilaian. Bukan laporan insiden atau keputusan Tim KP."</p>
             <div class="portal-grid">
                 <label>"Jenis insiden"<select id="incident-kind" prop:value=move||kind.get() on:change=move|ev|kind.set(event_target_value(&ev))>{["KPC","KNC","KTC","KTD","Sentinel"].into_iter().map(|s|view!{<option value=s>{s}</option>}).collect_view()}</select></label>
                 <label>"Probabilitas"<select id="incident-likelihood" prop:value=move||likelihood.get() on:change=move|ev|likelihood.set(event_target_value(&ev))>{["","sangat jarang","jarang","mungkin","sering","sangat sering"].into_iter().map(|s|view!{<option value=s>{if s.is_empty(){"Belum dinilai"}else{s}}</option>}).collect_view()}</select></label>
@@ -167,7 +167,7 @@ pub fn SpmForm() -> impl IntoView {
     };
     view! {
         <section id="spm-form" class="panel portal workspace-form">
-            <h2>"SPM — rekap rasio bulanan"</h2><p class="hint">"Simulasi indikator rasio manual dengan agregasi pembilang/penyebut berbobot. Bukan seluruh katalog SPM."</p>
+            <h2>"SPM — rekap rasio bulanan"</h2><p class="hint">"Perhitungan rasio berbobot berdasarkan pembilang dan penyebut. Data contoh."</p>
             <label>"Target persentase"<input id="spm-target" type="number" step="any" prop:value=move||target.get() on:input=move|ev|target.set(event_target_value(&ev))/></label>
             <div class="table-scroll"><table class="portal-table"><thead><tr><th scope="col">"Bulan"</th><th scope="col">"Pembilang"</th><th scope="col">"Penyebut"</th><th scope="col">"Capaian"</th></tr></thead>
                 <tbody>{rows.into_iter().enumerate().map(|(m,(n,d))|view!{
@@ -201,7 +201,7 @@ pub fn ImportForm() -> impl IntoView {
     let export = RwSignal::new(String::new());
     view! {
         <section id="import-form" class="panel portal workspace-form">
-            <h2>"Import Excel — validasi tempelan"</h2><p class="hint">"Gunakan tab-delimited sintetis. Header contoh: Indikator, Pembilang, Penyebut. Tidak ada unggah atau simpan."</p>
+            <h2>"Import Excel — validasi tempelan"</h2><p class="hint">"Gunakan data contoh dipisahkan tab: Indikator, Pembilang, Penyebut. Data tidak diunggah."</p>
             <label for="paste-input">"Tempel tabel Excel"</label>
             <textarea id="paste-input" maxlength="131072" prop:value=move||text.get() on:input=move|ev|{text.set(event_target_value(&ev));status.set(String::new());export.set(String::new());}></textarea>
             <div class="actions"><button id="paste-validate" type="button" on:click=move|_|{
