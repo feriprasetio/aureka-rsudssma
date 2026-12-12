@@ -2264,5 +2264,18 @@
       "Preserve typography regression and merged migration evidence"
     ],
     "prior_validated_head": "044b6d1ae99a63924d125412419f293529bf3ba1"
+  },
+  "offline_transfer_guard_expansion_2026_12_12": {
+    "status": "prior_head_24_workflows_passed_reconciled_main_ci_pending",
+    "scope": "Extend offline transfer target gate for scheduler roles, optional managed auth role and generic/readiness runtime effective table and column permissions.",
+    "release_allowed": false,
+    "production_write_performed": false,
+    "remaining": [
+      "Exact commit synthetic guard CI",
+      "Direct private transfer under reviewed backup and source freeze",
+      "Independent identity and RLS acceptance"
+    ],
+    "prior_validated_head": "29342a1bc7f9aba71cf7e7a05a19d41b23be1625",
+    "reconciled_main_sha": "f734dc945673ff68eb2f36eec638b7945d13e2cd"
   }
 }
