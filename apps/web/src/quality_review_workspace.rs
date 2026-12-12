@@ -78,7 +78,7 @@ fn LogbookReview() -> impl IntoView {
     let choice = RwSignal::new("ready".to_owned());
     view! {<section class="portal workspace-form" id="logbook-evidence-review">
         <h2>"Rekonsiliasi bukti logbook"</h2><p class="hint">"Data contoh. Pemeriksaan bukti bukan keputusan validasi."</p>
-        <label>"Skenario bukti"<select prop:value=move||choice.get() on:change=move|ev|choice.set(event_target_value(&ev))>
+        <label hidden=!crate::staging_session::local_origin()>"Skenario bukti"<select prop:value=move||choice.get() on:change=move|ev|choice.set(event_target_value(&ev))>
             {["ready","validated","draft","review","review_unknown","missing_date","inactive_room","pending","profile_mismatch","source_warning","no_evidence","provider_day","archived"].into_iter().map(|s|view!{<option value=s>{s}</option>}).collect_view()}
         </select></label>
         <div class="actions"><button type="button" disabled=move||records.get().len()>=200 on:click=move|_|{if records.get_untracked().len()<200{records.update(|r|r.push(choice.get_untracked()));}}>"Tambah bukti contoh"</button><button type="button" class="secondary" on:click=move|_|records.set(Vec::new())>"Kosongkan contoh"</button></div>
