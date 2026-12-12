@@ -145,12 +145,14 @@ pub(crate) async fn verify(
 }
 
 async fn web_verify(n: &str, sig: &[u8], message: &[u8]) -> Option<bool> {
-    use js_sys::{Array, Function, JSON, Promise, Reflect, Uint8Array};
-    use wasm_bindgen::{JsCast, JsValue};
-    use wasm_bindgen_futures::JsFuture;
+    use worker::{
+        js_sys::{Array, Function, JSON, Promise, Reflect, Uint8Array},
+        wasm_bindgen::{JsCast, JsValue},
+        wasm_bindgen_futures::JsFuture,
+    };
 
     let get = |obj: &JsValue, name: &str| Reflect::get(obj, &JsValue::from_str(name)).ok();
-    let crypt = get(&js_sys::global(), "crypto")?;
+    let crypt = get(&worker::js_sys::global(), "crypto")?;
     let subtle = get(&crypt, "subtle")?;
     let import: Function = get(&subtle, "importKey")?.dyn_into().ok()?;
     let jwk = JSON::parse(&serde_json::json!({"kty":"RSA","n":n,"e":"AQAB"}).to_string()).ok()?;
