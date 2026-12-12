@@ -1,0 +1,62 @@
+name: First admin offline bootstrap (synthetic only)
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'apps/api/src/bin/first_admin.rs'
+      - '.github/workflows/first-admin-bootstrap.yml'
+      - 'db/migrations/0001_identity_foundation.sql'
+      - 'db/migrations/0002_password_rotation_metadata.sql'
+      - 'db/neon/native_auth_sessions_candidate.sql'
+      - 'Cargo.lock'
+  push:
+    branches: [main]
+    paths:
+      - 'apps/api/src/bin/first_admin.rs'
+      - '.github/workflows/first-admin-bootstrap.yml'
+      - 'db/migrations/0001_identity_foundation.sql'
+      - 'db/migrations/0002_password_rotation_metadata.sql'
+      - 'db/neon/native_auth_sessions_candidate.sql'
+      - 'Cargo.lock'
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: aureka_ci
+          POSTGRES_PASSWORD: synthetic_only
+          POSTGRES_DB: aureka_synthetic
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U aureka_ci -d aureka_synthetic"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGPASSWORD: synthetic_only
+      AUREKA_OFFLINE_ADMIN_DATABASE_URL: postgres://aureka_ci:synthetic_only@127.0.0.1:5432/aureka_synthetic?sslmode=disable
+      AUREKA_OFFLINE_ADMIN_EXPECTED_HOST: 127.0.0.1
+      AUREKA_OFFLINE_ADMIN_EXPECTED_DATABASE: aureka_synthetic
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Rehearse first admin in disposable PostgreSQL
+        run: |
+          set -euo pipefail
+          for file in db/migrations/0001_identity_foundation.sql db/migrations/0002_password_rotation_metadata.sql db/neon/native_auth_sessions_candidate.sql; do
+            psql -X -h 127.0.0.1 -U aureka_ci -d aureka_synthetic -v ON_ERROR_STOP=1 -f "$file"
+          done
+          psql -X -h 127.0.0.1 -U aureka_ci -d aureka_synthetic -v ON_ERROR_STOP=1 -c "INSERT INTO aureka_system.app_roles(code,name) VALUES('ADMIN','Synthetic Admin')"
+          cargo build --locked -p aureka-api --bin first_admin
+          target/debug/first_admin
+          test "$(psql -X -At -h 127.0.0.1 -U aureka_ci -d aureka_synthetic -c 'SELECT count(*) FROM aureka_auth.auth_users')" = 0
+          if printf '%s\n' 'plaintext-synthetic' | target/debug/first_admin --execute-first-admin synthetic.admin 'Synthetic Admin'; then exit 1; fi
+          psql -X -At -h 127.0.0.1 -U aureka_ci -d aureka_synthetic -c "SELECT extensions.crypt('synthetic-fixture-only',extensions.gen_salt('bf',12))" | target/debug/first_admin --execute-first-admin synthetic.admin 'Synthetic Admin'
+          test "$(psql -X -At -h 127.0.0.1 -U aureka_ci -d aureka_synthetic -c "SELECT count(*) FROM aureka_auth.auth_users u JOIN aureka_system.user_profiles p ON p.user_id=u.id JOIN aureka_system.app_roles r ON r.id=p.role_id WHERE p.username='synthetic.admin' AND r.code='ADMIN' AND p.must_change_password AND p.must_change_password_at IS NOT NULL AND extensions.crypt('synthetic-fixture-only',u.password_hash)=u.password_hash")" = 1
+          if target/debug/first_admin; then exit 1; fi
+          if printf '%s\n' 'unused' | target/debug/first_admin --execute-first-admin another.admin 'Another Admin'; then exit 1; fi
+          test "$(psql -X -At -h 127.0.0.1 -U aureka_ci -d aureka_synthetic -c 'SELECT count(*) FROM aureka_auth.auth_users')" = 1
