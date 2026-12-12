@@ -64,9 +64,10 @@ PY
 }
 expect() {
   local route=$1 status=$2 body=$3
+  shift 3
   local actual
   actual=$(curl --silent --max-time 10 --dump-header "$fixture_dir/headers" \
-    --output "$fixture_dir/body" --write-out '%{http_code}' "http://127.0.0.1:$port$route")
+    "$@" --output "$fixture_dir/body" --write-out '%{http_code}' "http://127.0.0.1:$port$route")
   if [[ "$actual" != "$status" ]]; then
     printf 'Unexpected status for %s: %s vs %s\n' "$route" "$actual" "$status"
     tail -20 "$fixture_dir/workerd.log" || true
@@ -84,6 +85,24 @@ expect /healthz 200 '{"status":"ok"}'
 expect /readyz 503 '{"status":"unavailable"}'
 expect /api/v1/quality 404 '{"error":"not_found"}'
 expect "$scope" 404 '{"error":"not_found"}'
+
+# Compare request boundaries on actual default Worker WASM, with flags off and
+# no business bindings. These local requests cannot run calculations or publish.
+quality_origin=https://aureka-rsudssma.pages.dev
+for route in aureka-inm-calculate aureka-spm-source aureka-public-dashboard; do
+  expect "/functions/v1/$route" 204 '' --request OPTIONS --header "Origin: $quality_origin"
+  test ! -s "$fixture_dir/body"
+  grep -qi "^access-control-allow-origin: $quality_origin" "$fixture_dir/headers"
+done
+for route in aureka-inm-calculate aureka-spm-source; do
+  expect "/functions/v1/$route" 405 '{"error":"Metode tidak tersedia."}'
+  expect "/functions/v1/$route" 503 '{"error":"unavailable"}' --request POST
+done
+expect /functions/v1/aureka-public-dashboard 400 '{"error":"Permintaan tidak tersedia."}' --request POST
+expect '/functions/v1/aureka-public-dashboard?period=2027' 400 '{"error":"Permintaan tidak tersedia."}'
+expect /functions/v1/aureka-public-dashboard 503 '{"error":"unavailable"}'
+echo '10/10 default Workerd legacy quality request boundaries; no business bindings'
+
 unset QUALITY_MARKER
 cleanup
 make_config build/ci-local off "$fixture_dir/disabled.toml"
