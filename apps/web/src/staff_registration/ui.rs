@@ -24,7 +24,11 @@ pub fn StaffRegistration(
                 RegistrationState::Ready | RegistrationState::Rejected(_)
             )
     };
-    let has_units = move || units.get().is_some_and(|rows| rows.iter().any(|unit| unit.id > 0));
+    let has_units = move || {
+        units
+            .get()
+            .is_some_and(|rows| rows.iter().any(|unit| unit.id > 0))
+    };
     let full_name = RwSignal::new(String::new());
     let room = RwSignal::new(String::new());
     let username = RwSignal::new(String::new());
