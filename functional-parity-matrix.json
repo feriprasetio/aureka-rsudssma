@@ -2499,5 +2499,22 @@
       "browser-github-pages.mjs disabled credential form"
     ],
     "release_allowed": false
+  },
+  "blueprint_p01_navigation_owner_candidate": {
+    "status": "implemented_unverified",
+    "spec_version": "1.0.0",
+    "requirement": "ENG-01 partial",
+    "source_candidate_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "reviewed_target_sha": "fcfb698cf000575d315f4a71fa956dd2333100ac",
+    "files_changed": [
+      "crates/contracts/src/navigation.rs",
+      "apps/web/src/workspace_navigation.rs"
+    ],
+    "test_evidence": "Initial candidate failed cargo fmt; frontend WASM clippy/build/browser smoke and dependency audit passed in run 48930470516. Formatting fixed in integration candidate; final CI pending.",
+    "remaining_risks": [
+      "Full role and record authorization is separate",
+      "Full live visual parity, CP operational race, and runtime deployment not verified"
+    ],
+    "release_allowed": false
   }
 }
