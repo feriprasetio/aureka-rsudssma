@@ -32,6 +32,11 @@ try {
  await firstPaint.close();
  await page.goto('http://127.0.0.1:8765/',{waitUntil:'networkidle'});
  await page.locator('#calculate').waitFor();
+ const loadedFont = await page.evaluate(async()=>{
+   const faces=await document.fonts.load('600 16px "Plus Jakarta Sans"','AUREKA');
+   return faces.some(face=>face.family.replaceAll('"','')==='Plus Jakarta Sans'&&face.status==='loaded')&&getComputedStyle(document.documentElement).fontFamily.includes('Plus Jakarta Sans');
+ });
+ assert.equal(loadedFont,true,'source typography must load without external requests');
  await page.keyboard.press('Tab');
  assert.equal(await page.evaluate(()=>document.activeElement?.className),'skip-link');
  await page.keyboard.press('Enter');
@@ -295,12 +300,19 @@ try {
  assert.equal(await page.locator('#workspace-nav').isVisible(),true);
  assert.equal(await page.locator('#mobile-menu-toggle').getAttribute('aria-expanded'),'true');
  assert.equal(await page.locator('.legacy-mobile-dock button').count(),5);
- await page.locator('[data-mobile-arctic-category="clinical_performance"]').click();
+ assert.deepEqual(await page.locator('.legacy-mobile-dock button').allInnerTexts(),['Ringkasan','Indikator','Insiden','Risiko','Lainnya']);
+ await page.locator('#mobile-menu-toggle').click();
+ await page.locator('[data-mobile-destination="#/indikator-mutu"]').click();
+ await page.locator('#workspace-route[data-workspace-section="quality-overview"]').waitFor();
+ assert.equal(await page.locator('[data-mobile-destination="#/indikator-mutu"]').getAttribute('aria-current'),'page');
+ await page.locator('#mobile-menu-toggle').click();
  const clinicalCategory=page.locator('details[data-arctic-category="clinical_performance"]');
  assert.equal(await clinicalCategory.isVisible(),true);
  if(!await clinicalCategory.evaluate(node=>node.open)) await clinicalCategory.locator('summary').click();
  await page.locator('a.workspace-link[href="#/peningkatan-kinerja-klinis"]').click();
- await page.locator('#workspace-route').waitFor();
+ // The previous route remains mounted until the hashchange is processed.
+ // Wait for the actual destination, not merely the shared route container.
+ await page.locator('#workspace-route[data-workspace-section="audit-pathway"]').waitFor();
  await page.locator('#workspace-nav').waitFor({state:'hidden'});
  assert.equal(await page.locator('#mobile-menu-toggle').getAttribute('aria-expanded'),'false');
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);

@@ -197,10 +197,10 @@ mod preview {
         };
         let lab_visited = RwSignal::new(is_laboratory(&route_hash.get_untracked()));
         let mobile_menu_open = RwSignal::new(false);
-        let mobile_category = RwSignal::new(None::<&'static str>);
+        let mobile_trigger = NodeRef::<leptos::html::Button>::new();
+        let mobile_close = NodeRef::<leptos::html::Button>::new();
         let listener = window_event_listener_untyped("hashchange", move |_| {
             mobile_menu_open.set(false);
-            mobile_category.set(None);
             let hash = browser_hash();
             if is_laboratory(&hash) && !lab_visited.get_untracked() {
                 lab_visited.set(true);
@@ -300,12 +300,11 @@ mod preview {
                     }
                 }>"Lewati ke konten utama"</a>
                 <header class="topbar">
-                    <a class="brand" href="#/dashboard" aria-label="AUREKA - Dashboard"><span class="brandmark" aria-hidden="true">"A"</span><div><strong>"AUREKA"</strong><small>"Hospital Quality Intelligence"</small></div></a>
+                    <a class="brand" href="#/dashboard" aria-label="AUREKA - Dashboard"><img class="brandmark" src="./logo-aureka-v2.svg" alt="" width="160" height="136"/><div><strong>"AUREKA"</strong><small>"Hospital Quality Intelligence"</small></div></a>
                     <div class="preferences">
                         {crate::native_session_client::configured().then(|| view! { <a class="appearance-link" href="#native-session">"Sesi native"</a> })}
                         <button type="button" class="secondary nav-mode-control" title="Ubah mode navigasi" aria-label="Ubah mode navigasi" on:click=move |_|{
                             mobile_menu_open.set(false);
-                            mobile_category.set(None);
                             crate::spatial_settings::cycle(spatial);
                         }>{move || match spatial.get().mode { "compact" => "Ringkas", "hidden" => "Tampilkan navigasi", _ => "Navigasi lengkap" }}</button>
                         <a class="appearance-link" href="#/pengaturan/appearance">"Tampilan"</a>
@@ -351,50 +350,62 @@ mod preview {
                 <div class="layout">
                     <aside class="sidebar">
                         <div class="legacy-mobile-dock" aria-label="Navigasi utama AUREKA">
-                            {LEGACY_GROUPS.iter().take(4).map(|group| view! {
-                                <button type="button" data-mobile-arctic-category=group.id title=group.label
-                                    aria-label=group.label aria-controls="workspace-nav"
-                                    aria-expanded=move || (mobile_menu_open.get() && mobile_category.get() == Some(group.id)).to_string()
-                                    aria-current=move || route().is_some_and(|destination| group.items.iter().any(|item| item.href == active_legacy_href(&destination))).then_some("true")
+                            {[
+                                (Module::Home, "Ringkasan", "#/dashboard", "M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6"),
+                                (Module::Quality, "Indikator", "#/indikator-mutu", "M4 20h16M6 16v-4m6 4V5m6 11V9"),
+                                (Module::Safety, "Insiden", "#/keselamatan-pasien/incidents", "M12 3l9 5v5c0 4-5 7-9 9-4-2-9-5-9-9V8l9-5zM12 8v5m0 3h.01"),
+                                (Module::Risk, "Risiko", "#/manajemen-risiko/register", "M12 3 22 20H2L12 3zm0 6v4m0 3h.01"),
+                            ].into_iter().map(|(module, label, href, icon)| view! {
+                                <button type="button" data-mobile-destination=href title=label aria-label=label
+                                    aria-current=move || route().is_some_and(|destination| destination.module == module).then_some("page")
                                     on:click=move |_| {
-                                        if group.id == "command_center" {
-                                            if let Some(window) = web_sys::window() {
-                                                let _ = window.location().set_hash("/dashboard");
-                                            }
-                                            mobile_menu_open.set(false);
-                                            mobile_category.set(None);
-                                        } else {
-                                            let same = mobile_category.get_untracked() == Some(group.id) && mobile_menu_open.get_untracked();
-                                            mobile_category.set(Some(group.id));
-                                            mobile_menu_open.set(!same);
+                                        mobile_menu_open.set(false);
+                                        if let Some(window) = web_sys::window() {
+                                            let _ = window.location().set_hash(href.trim_start_matches('#'));
                                         }
                                     }>
-                                    <svg class="legacy-category-icon" viewBox="0 0 24 24" aria-hidden="true"><path d=group.icon/></svg>
-                                    <span>{group.short_label}</span>
+                                    <span class="material-mobile-indicator"><svg class="legacy-category-icon" viewBox="0 0 24 24" aria-hidden="true"><path d=icon/></svg></span>
+                                    <span>{label}</span>
                                 </button>
                             }).collect_view()}
                             <button id="mobile-menu-toggle" class="secondary mobile-menu-toggle" type="button"
-                                aria-controls="workspace-nav"
-                                aria-expanded=move || (mobile_menu_open.get() && mobile_category.get().is_none()).to_string()
+                                node_ref=mobile_trigger aria-controls="workspace-nav"
+                                aria-current=move || route().is_some_and(|destination| !matches!(destination.module, Module::Home | Module::Quality | Module::Safety | Module::Risk)).then_some("page")
+                                aria-expanded=move || mobile_menu_open.get().to_string()
                                 on:click=move |_| {
-                                    let same = mobile_category.get_untracked().is_none() && mobile_menu_open.get_untracked();
-                                    mobile_category.set(None);
-                                    mobile_menu_open.set(!same);
+                                    mobile_menu_open.update(|open| *open = !*open);
+                                    if mobile_menu_open.get_untracked() {
+                                        leptos::leptos_dom::helpers::request_animation_frame(move || {
+                                            if let Some(close) = mobile_close.get_untracked() {
+                                                let _ = close.focus();
+                                            }
+                                        });
+                                    }
                                 }>
-                                <svg class="legacy-category-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg>
+                                <span class="material-mobile-indicator"><svg class="legacy-category-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></span>
                                 <span>"Lainnya"</span>
                             </button>
                         </div>
                         <nav id="workspace-nav" aria-label="Kategori utama AUREKA"
                             class:mobile-menu-open=move || mobile_menu_open.get()
-                            class:mobile-category-filter=move || mobile_category.get().is_some()
                             on:keydown=move |event| {
                                 if event.key() == "Escape" {
                                     mobile_menu_open.set(false);
-                                    mobile_category.set(None);
+                                    if let Some(trigger) = mobile_trigger.get_untracked() {
+                                        let _ = trigger.focus();
+                                    }
                                 }
                             }>
-                            <p class="eyebrow">"NAVIGASI AUREKA"</p>
+                            <div class="mobile-menu-heading">
+                                <strong>"Lainnya"</strong>
+                                <button class="secondary" type="button" node_ref=mobile_close aria-label="Tutup menu navigasi" on:click=move |_| {
+                                    mobile_menu_open.set(false);
+                                    if let Some(trigger) = mobile_trigger.get_untracked() {
+                                        let _ = trigger.focus();
+                                    }
+                                }>"Tutup"</button>
+                            </div>
+                            <p class="eyebrow">"Navigasi AUREKA"</p>
                             {LEGACY_GROUPS.iter().map(|group| {
                                 let disclosure = NodeRef::<leptos::html::Details>::new();
                                 let trigger = NodeRef::<leptos::html::Summary>::new();
@@ -410,16 +421,12 @@ mod preview {
                                                 let _ = node.focus();
                                             }
                                             mobile_menu_open.set(false);
-                                            mobile_category.set(None);
                                         }
                                     }
-                                    class:mobile-category-selected=move || mobile_category.get() == Some(group.id)
                                     open=move || {
-                                        let selected = mobile_category.get();
                                         let layout = spatial.get();
-                                        selected == Some(group.id) || (selected.is_none()
-                                            && layout.mode == "expanded" && matches!(layout.position, "left" | "right")
-                                            && route().is_some_and(|destination| group.items.iter().any(|item| item.href == active_legacy_href(&destination))))
+                                        layout.mode == "expanded" && matches!(layout.position, "left" | "right")
+                                            && route().is_some_and(|destination| group.items.iter().any(|item| item.href == active_legacy_href(&destination)))
                                     }>
                                     <summary title=group.label aria-label=group.label node_ref=trigger>
                                         <svg class="legacy-category-icon" viewBox="0 0 24 24" aria-hidden="true"><path d=group.icon/></svg>
@@ -437,7 +444,6 @@ mod preview {
                                                         let _ = node.remove_attribute("open");
                                                     }
                                                     mobile_menu_open.set(false);
-                                                    mobile_category.set(None);
                                                 }
                                                 aria-current=move || route().is_some_and(|destination| active_legacy_href(&destination) == item.href).then_some("page")>
                                                 {item.label}
@@ -447,7 +453,7 @@ mod preview {
                                 </details>
                             }}).collect_view()}
                             <div class="legacy-quick-links" aria-label="Akses cepat">
-                                <p class="eyebrow">"AKSES CEPAT"</p>
+                                <p class="eyebrow">"Akses cepat"</p>
                                 {LEGACY_QUICK_LINKS.iter().map(|item| view! {
                                     <a class="workspace-link" href=item.href title=item.label aria-label=item.label
                                         aria-current=move || route().is_some_and(|destination| active_legacy_href(&destination) == item.href).then_some("page")>
@@ -456,7 +462,7 @@ mod preview {
                                     </a>
                                 }).collect_view()}
                             </div>
-                            <details class="legacy-lab"><summary title="Laboratorium sintetis" aria-label="Laboratorium sintetis"><span class="module-symbol" aria-hidden="true">"⚗"</span><span class="legacy-lab-label">"Laboratorium sintetis"</span></summary><div class="legacy-lab-items">
+                            <details class="legacy-lab"><summary title="Laboratorium sintetis" aria-label="Laboratorium sintetis"><svg class="legacy-category-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v7l-6 9a1 1 0 0 0 1 2h14a1 1 0 0 0 1-2l-6-9V3M7 16h10"/></svg><span class="legacy-lab-label">"Laboratorium sintetis"</span></summary><div class="legacy-lab-items">
                             <a class="active-link" href="#preview">"Laboratorium kalkulasi"</a>
                             <a class="active-link" href="#quality-preview">"Indikator mutu (simulasi)"</a>
                             <a class="active-link" href="#clinical-form">"Clinical Pathway (simulasi)"</a>

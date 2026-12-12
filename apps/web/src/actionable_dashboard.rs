@@ -222,15 +222,26 @@ mod ui {
         let target_total = format!("{} profil aktif sintetis", targets.total);
         view! {
             <section id="actionable-dashboard" class="panel" aria-labelledby="dashboard-title">
-                <p class="eyebrow">"DASHBOARD / CONTOH SINTETIS"</p>
-                <h1 id="dashboard-title">"Dashboard mutu & keselamatan pasien"</h1>
-                <p class="intro">"Periode fiktif · Bukan data rumah sakit"</p>
-                <label for="dashboard-period">"Periode contoh"</label>
-                <select id="dashboard-period" prop:value=move || period.get()
-                    on:change=move |event| period.set(event_target_value(&event))>
-                    <option value="2027-01">"Januari 2027"</option>
-                    <option value="2026-12">"Desember 2026"</option>
-                </select>
+                <header class="dashboard-head">
+                    <div>
+                        <p class="eyebrow">"Ringkasan"</p>
+                        <h1 id="dashboard-title">"Dashboard mutu & keselamatan pasien"</h1>
+                        <p class="intro">"Periode fiktif · Bukan data rumah sakit"</p>
+                    </div>
+                    <div class="dashboard-period">
+                        <label for="dashboard-period">"Periode contoh"</label>
+                        <select id="dashboard-period" prop:value=move || period.get()
+                            on:change=move |event| period.set(event_target_value(&event))>
+                            <option value="2027-01">"Januari 2027"</option>
+                            <option value="2026-12">"Desember 2026"</option>
+                        </select>
+                    </div>
+                </header>
+                <div class="dashboard-controls" aria-label="Akses ruang kerja">
+                    <a class="workspace-section-link" href="#/analitik-rumah-sakit">"Analitik lengkap"</a>
+                    <a class="workspace-section-link" href="#/nara-ai">"NARA"</a>
+                    <a class="workspace-section-link" href="#/pengaturan/appearance">"Atur tampilan"</a>
+                </div>
                 <p class="notice" role="note">
                     "Pratinjau tampilan antrean. Semua angka merupakan contoh; belum ada koneksi data atau pemeriksaan hak akses produksi."
                 </p>
@@ -285,10 +296,10 @@ mod ui {
                         view! {
                             <article class="portal-card dashboard-action">
                                 <h4>{action.label}</h4>
-                                <p><strong class="portal-value">
+                                <p class="dashboard-action-count"><strong class="portal-value">
                                     {action.count.map(|count| count.to_string()).unwrap_or_else(|| "—".to_owned())}
                                 </strong></p>
-                                <p>{label(state)}</p>
+                                <p class="dashboard-action-state">{label(state)}</p>
                                 <a class="workspace-shortcut" href=action.href>"Buka ruang kerja (simulasi)"</a>
                             </article>
                         }
