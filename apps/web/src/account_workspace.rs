@@ -192,7 +192,7 @@ fn SystemReference() -> impl IntoView {
 }
 #[component]
 pub fn AccountWorkspace(section: String) -> impl IntoView {
-    let permissions = section == "permissions";
+    let permissions = matches!(section.as_str(), "permissions" | "users");
     let system = section == "system";
     let label = match section.as_str() {
         "profile" => "Profil akun",

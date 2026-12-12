@@ -154,7 +154,7 @@ try {
      await spatial.getByRole('button',{name:position,exact:true}).click();
      for(const mode of modes){
        await spatial.getByRole('button',{name:mode,exact:true}).click();
-       assert.equal(await appearance.locator('a.workspace-link').count(),20);
+       assert.equal(await appearance.locator('a.workspace-link').count(),19);
        assert.equal(await appearance.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,`spatial ${width} ${position} ${mode}`);
        if(mode==='Ringkas'&&width>=769&&(position==='Kiri'||position==='Kanan')){
          const rail=await appearance.locator('.sidebar').boundingBox();
@@ -502,7 +502,6 @@ try {
    ['#/indikator-mutu/spo','#/indikator-mutu/spm','spm','spm-form'],
    ['#/keselamatan-pasien','#/keselamatan-pasien/incidents','incidents','incident-form'],
    ['#/sumber-daya-manusia','#/sumber-daya-manusia/oppe-fppe','oppe-fppe','oppe-preview'],
-   ['#/program/recommendations','#/program/recommendations','recommendations','governance-preview'],
    ['#/manajemen-risiko','#/manajemen-risiko/register','register','risk-workspace']
  ]){
    await page.goto('http://127.0.0.1:8765/'+root);
@@ -512,7 +511,7 @@ try {
    assert.equal(await page.locator('.workspace-section-link[aria-current=page]').getAttribute('href'),hash);
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
  }
- console.log('AUREKA_WORKSPACE_SECTION_NAV=5 module paths, active section and mobile width');
+ console.log('AUREKA_WORKSPACE_SECTION_NAV=4 module paths, active section and mobile width');
 
  for(const [hash,expected,forbidden] of [
    ['#/indikator-mutu','quality-overview',['#/indikator-mutu/spm','#/indikator-mutu/spo']],
@@ -551,6 +550,28 @@ try {
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  }
  console.log('AUREKA_CONTEXTUAL_HIERARCHY=primary groups, active child and owner isolation');
+ for(const [hash,active,forbidden] of [
+   ['#/pasien/statistik/ringkasan','#/pasien/statistik/icd',['#/pasien/statistik/ringkasan']],
+   ['#/indikator-mutu','#/indikator-mutu/form-logbook',['#/indikator-mutu']],
+   ['#/program','#/sekretariat/program-kerja/timeline',['#/program']],
+   ['#/keselamatan-pasien','#/keselamatan-pasien/incidents',['#/keselamatan-pasien']],
+   ['#/manajemen-risiko/evaluation','#/manajemen-risiko/fmea',['#/manajemen-risiko/evaluation']],
+   ['#/pengaturan/security','#/pengaturan/profile',['#/pengaturan/security','#/pengaturan/mydata','#/pengaturan/permissions']],
+   ['#/pengaturan/permissions','#/pengaturan/users',['#/pengaturan/permissions']]
+ ]){
+   await page.goto('http://127.0.0.1:8765/'+hash);
+   const selected=page.locator('#workspace-route .workspace-section-link[aria-current=page]');
+   await selected.waitFor();
+   assert.equal(await selected.getAttribute('href'),active);
+   for(const removed of forbidden) {
+     assert.equal(await page.locator('.workspace-subtabs .workspace-section-link[href="'+removed+'"], .legacy-workspace-tabs .workspace-section-link:not(.workspace-group-link)[href="'+removed+'"]').count(),0);
+   }
+ }
+ await page.goto('http://127.0.0.1:8765/#/program/recommendations');
+ await page.locator('#workspace-route #governance-preview').waitFor();
+ assert.equal(await page.locator('#workspace-route .workspace-section-link').count(),0);
+ assert.equal(await page.locator('#workspace-nav a.workspace-link[href="#/program"]').count(),0);
+ console.log('AUREKA_LEGACY_TAB_EXACT=canonical leaves, alias selection and no duplicate RTL');
 
  await page.goto('http://127.0.0.1:8765/#/pasien/statistik/ringkasan');
  await page.locator('.workspace-section-link[href="#/pasien/statistik/icd"]').click();
