@@ -2,7 +2,18 @@ import { createAuthClient } from "@neon/auth";
 
 const production = "https://aureka-rsudssma.pages.dev";
 const recoveryUrl = production + "/";
-const auth = createAuthClient(AUREKA_NEON_AUTH_URL);
+
+// Recovery callbacks already issued by the provider return to "/". Hand the
+// callback to the login view before the custom element consumes its parameters.
+if (location.origin === production) {
+  const callback = new URL(location.href);
+  if (callback.pathname === "/" && (!callback.hash || callback.hash === "#landing")
+      && (callback.searchParams.has("token") || callback.searchParams.get("error") === "INVALID_TOKEN")) {
+    callback.hash = "#native-session";
+    history.replaceState(history.state, "", callback);
+    window.dispatchEvent(new Event("hashchange"));
+  }
+}
 
 function assertSuccess(result) {
   if (result.error) throw new Error("Authentication request failed");
@@ -12,6 +23,7 @@ function assertSuccess(result) {
 class ManagedAuthPanel extends HTMLElement {
   connectedCallback() {
     if (location.origin !== production || this.querySelector("form")) return;
+    const auth = createAuthClient(AUREKA_NEON_AUTH_URL);
     const callback = new URL(location.href);
     let resetToken = callback.searchParams.get("token");
     const resetError = callback.searchParams.get("error");
@@ -72,7 +84,8 @@ class ManagedAuthPanel extends HTMLElement {
       if (typeof token !== "string" || !/^[A-Za-z0-9_-]+[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]+$/.test(token)) {
         throw new Error("Missing access token");
       }
-      const response = await fetch(AUREKA_API_ORIGIN + "/api/v1/managed/session", {
+      const response = await fetch("/api/v1/managed/session", {
+        mode: "same-origin",
         headers: { Authorization: `Bearer ${token}` },
         credentials: "omit",
         cache: "no-store",
@@ -87,7 +100,7 @@ class ManagedAuthPanel extends HTMLElement {
       const profile = await response.json();
       if (!active || !this.isConnected) return false;
       if (typeof profile.role_code !== "string" || !profile.role_code) throw new Error("Invalid application session");
-      session.textContent = `Sesi AUREKA aktif (${profile.role_code})`;
+      session.textContent = `Identitas AUREKA terverifikasi (${profile.role_code}). Akses workspace melalui email belum tersedia.`;
       session.hidden = false;
       scheduleRefresh();
       return true;
@@ -95,7 +108,7 @@ class ManagedAuthPanel extends HTMLElement {
     const actions = {
       login: async ({ email, secret }) => {
         assertSuccess(await auth.signIn.email({ email, password: secret }));
-        if (await applySession()) status.textContent = "Berhasil masuk.";
+        if (await applySession()) status.textContent = "Verifikasi masuk berhasil.";
       },
       sendCode: async ({ email }) => {
         assertSuccess(await auth.emailOtp.sendVerificationOtp({ email, type: "email-verification" }));
