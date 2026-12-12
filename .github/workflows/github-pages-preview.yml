@@ -5,11 +5,27 @@ on:
     paths:
       - '.github/workflows/github-pages-preview.yml'
       - 'audit/prepare-github-pages-preview.py'
+      - 'audit/browser-github-pages.mjs'
+      - 'audit/browser-preview.mjs'
+      - 'apps/web/**'
+      - 'crates/contracts/**'
+      - 'crates/engine/**'
+      - 'scripts/build-pages-preview.sh'
+      - 'Cargo.lock'
+      - 'rust-toolchain.toml'
   push:
     branches: [main]
     paths:
       - '.github/workflows/github-pages-preview.yml'
       - 'audit/prepare-github-pages-preview.py'
+      - 'audit/browser-github-pages.mjs'
+      - 'audit/browser-preview.mjs'
+      - 'apps/web/**'
+      - 'crates/contracts/**'
+      - 'crates/engine/**'
+      - 'scripts/build-pages-preview.sh'
+      - 'Cargo.lock'
+      - 'rust-toolchain.toml'
   workflow_dispatch:
 permissions:
   contents: read
