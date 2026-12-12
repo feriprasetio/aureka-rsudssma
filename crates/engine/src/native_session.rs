@@ -8,10 +8,50 @@ pub const LOGOUT_PATH: &str = "/api/v1/native/logout";
 pub const CHANGE_PASSWORD_PATH: &str = "/api/v1/native/change-password";
 pub const SESSION_SECONDS: u32 = 900;
 
-/// Only the exact production Pages origin or the existing trusted loopback
-/// check may transport native credentials. No external API origin override.
+/// A dedicated staff origin must be explicitly configured at build time.
+/// The public preview has no configured staff origin. Never authorize a retired
+/// Pages host or a shared github.io origin, even if misconfigured.
+fn approved_origin_matches(origin: &str, approved: Option<&str>) -> bool {
+    if approved != Some(origin) {
+        return false;
+    }
+    let Some(host) = origin.strip_prefix("https://") else {
+        return false;
+    };
+    let Some((_, tld)) = host.rsplit_once('.') else {
+        return false;
+    };
+    if host.len() > 253
+        || !tld.bytes().any(|byte| byte.is_ascii_lowercase())
+        || host == "github.io"
+        || host.ends_with(".github.io")
+        || host == "pages.dev"
+        || host.ends_with(".pages.dev")
+        || host.ends_with(".localhost")
+    {
+        return false;
+    }
+    host.split('.').all(|label| {
+        !label.is_empty()
+            && label.len() <= 63
+            && !label.starts_with('-')
+            && !label.ends_with('-')
+            && label.bytes().all(|byte| {
+                byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-'
+            })
+    })
+}
+
+/// The approved origin is immutable in the staff artifact; there is no
+/// runtime override, fallback, or cross-origin credential transport.
+pub fn staff_origin(origin: &str) -> bool {
+    approved_origin_matches(origin, option_env!("AUREKA_STAFF_ORIGIN"))
+}
+
+/// Only the exact approved staff origin or an independently verified
+/// trusted loopback may transport native credentials.
 pub fn same_origin_transport(origin: &str, trusted_loopback: bool) -> bool {
-    origin == "https://aureka-rsudssma.pages.dev" || trusted_loopback
+    staff_origin(origin) || trusted_loopback
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -80,20 +120,39 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn credentials_are_only_available_on_production_or_trusted_loopback() {
-        assert!(same_origin_transport(
-            "https://aureka-rsudssma.pages.dev",
-            false
-        ));
+    fn credentials_require_an_exact_approved_staff_origin_or_trusted_loopback() {
+        let approved = "https://staff.example.org";
+        assert!(approved_origin_matches(approved, Some(approved)));
+        assert!(!approved_origin_matches(approved, None));
         assert!(same_origin_transport("http://127.0.0.1:8765", true));
         for origin in [
             "https://feriprasetio.github.io",
+            "https://github.io",
+            "https://aureka-rsudssma.pages.dev",
             "https://preview.aureka-rsudssma.pages.dev",
-            "https://aureka-rsudssma.pages.dev.example.invalid",
-            "http://aureka-rsudssma.pages.dev",
+            "https://staff.example.org.evil.invalid",
+            "https://staff.example.org/path",
+            "https://staff.example.org:443",
+            "https://staff.example.org@evil.invalid",
+            "https://staff.example.org.",
+            "http://staff.example.org",
+            "https://127.0.0.1",
             "null",
         ] {
-            assert!(!same_origin_transport(origin, false));
+            assert!(!approved_origin_matches(origin, Some(approved)));
+        }
+        for forbidden in [
+            "https://feriprasetio.github.io",
+            "https://aureka-rsudssma.pages.dev",
+            "https://staff.example.org/path",
+            "https://staff.example.org:443",
+            "https://staff.example.org@evil.invalid",
+            "http://staff.example.org",
+            "https://127.0.0.1",
+            "null",
+        ] {
+            assert!(!approved_origin_matches(forbidden, Some(forbidden)));
+            assert!(!same_origin_transport(forbidden, false));
         }
     }
 
