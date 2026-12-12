@@ -1,19 +1,4 @@
 {
-  "hosted_user_facing_copy_2026_12_12": {
-    "status": "implemented_ci_pending",
-    "scope": "Common hosted workspace UI; remove development terminology from ordinary navigation, dashboard, clinical and governance workflows, keep test laboratory and fixture selectors loopback-only. No deployment-specific visual banner.",
-    "verified_prior_pr": 117,
-    "verified_prior_ci_count": 28,
-    "source_reference": "Owner-requested production-style UI review; legacy source terminology preserved.",
-    "data_safety": "Hosted dashboard displays unavailable values, not fixture KPI values. Other fixture-only forms and rows retain explicit sample or unsubmitted draft labels, and no production data writes. Remove example labels only after verified live adapters replace their fixtures.",
-    "tests": [
-      "Hosted browser assertions for absence of developer lab and banner; verify deep link fallback, unknown KPI values, visible copy checks across 36 workspace/viewport combinations; existing loopback tests retained."
-    ],
-    "remaining": [
-      "Exact commit CI; reconcile parallel integrated parity PR; full live data, identity, permission, clinical and production acceptance; production base path and security configuration differ from GitHub hosting."
-    ],
-    "release_allowed": false
-  },
   "project": "AUREKA Full Rust Clean Rewrite",
   "schema_version": 1,
   "source": {
@@ -2191,5 +2176,81 @@
       "Complete per-module visual and interaction parity against original source; original font, exact authenticated header and account/service UI, source portal/login/register, production data integration and all release gates. No actual clinical or authentication parity claimed."
     ],
     "release_allowed": false
+  },
+  "frontend_backend_legacy_transport_2026_12_12": {
+    "source_observed_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "target_base_sha": "57dd2dac28edda73fbc68bab8db40eb4036f4914",
+    "scope": "Pages transport only: route all 11 legacy Edge Function paths to Rust Worker instead of static SPA fallback. Worker retains all auth, route decisions and business logic. No deployment or feature activation.",
+    "files": [
+      "apps/web/pages-service-proxy.mjs",
+      "audit/pages-service-proxy.test.mjs"
+    ],
+    "verification_command": "node --test audit/pages-service-proxy.test.mjs",
+    "verification": "pending exact-commit CI; synthetic transport test is not workflow parity",
+    "remaining": [
+      "All Rust business endpoints and UI session integration",
+      "Production RLS, scoped grants and data reconciliation",
+      "Full source differential and browser-to-Worker workflow tests",
+      "Replace non-Rust Neon application functions"
+    ]
+  },
+  "nara_summary_rust_transport_2026_12_12": {
+    "source_observed_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "target_base_sha": "57dd2dac28edda73fbc68bab8db40eb4036f4914",
+    "scope": "Replace NARA summary Worker HTTP call to JavaScript Neon function with Rust read-only query of existing privacy-banded view; preserve response contract, role/session recheck and quotas.",
+    "verification": "pending exact-commit CI; no production execution",
+    "remaining": [
+      "Provision and verify separate NARA_REPORT_HYPERDRIVE with restricted identity",
+      "Synthetic PostgreSQL authorization and end-to-end browser tests",
+      "Port daily PMKP scheduler to Rust",
+      "Retire legacy Neon Functions only after replacement acceptance"
+    ]
+  },
+  "integrated_candidate_2026_12_12": {
+    "source_observed_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "base_sha": "57dd2dac28edda73fbc68bab8db40eb4036f4914",
+    "source_prs": [
+      {
+        "number": 117,
+        "sha": "09a6bd7f667619df99da567d5d979daed87a0f85"
+      },
+      {
+        "number": 118,
+        "sha": "45e87d3ba93fb6918afd33af3db0cb01bea84bb0"
+      },
+      {
+        "number": 119,
+        "sha": "c0e21c7e48b0286f6bf8f4e4a4d905e0a520d974"
+      },
+      {
+        "number": 120,
+        "sha": "ccfa7dab67e8a4342345237880595a34b6672aab"
+      }
+    ],
+    "scope": "Combine source visual restoration, typography, legacy API proxy, and Rust NARA summary; no release promotion.",
+    "validation": "Combined exact-commit CI required; individual PR evidence not equivalent.",
+    "release_allowed": false
+  },
+  "hosted_user_facing_copy_2026_12_12": {
+    "status": "compile_and_format_fixes_submitted_ci_pending",
+    "scope": "Common hosted workspace UI; remove development terminology from ordinary navigation, dashboard, clinical and governance workflows, keep test laboratory and fixture selectors loopback-only. No deployment-specific visual banner.",
+    "verified_prior_pr": 117,
+    "verified_prior_ci_count": 28,
+    "source_reference": "Owner-requested production-style UI review; legacy source terminology preserved.",
+    "data_safety": "Hosted dashboard displays unavailable values, not fixture KPI values. Other fixture-only forms and rows retain explicit sample or unsubmitted draft labels, and no production data writes. Remove example labels only after verified live adapters replace their fixtures.",
+    "tests": [
+      "Hosted browser assertions for absence of developer lab and banner; verify deep link fallback, unknown KPI values, visible copy checks across 36 workspace/viewport combinations; existing loopback tests retained."
+    ],
+    "remaining": [
+      "Exact commit CI; reconcile parallel integrated parity PR; full live data, identity, permission, clinical and production acceptance; production base path and security configuration differ from GitHub hosting."
+    ],
+    "release_allowed": false,
+    "reconciled_main_sha": "9e8f3e67fcfd0c43742ce32b1d2c9b88a030f73e",
+    "prior_failed_head": "03a8a5ef3e58fdb1f65b7cd4ad1b4e4b0f3a794f",
+    "fixes": [
+      "Disambiguate dashboard Action from Leptos Action",
+      "Restore rustfmt layout",
+      "Preserve typography regression and merged migration evidence"
+    ]
   }
 }

@@ -48,11 +48,7 @@ fn csv(details: bool, notes: bool) -> String {
             json!("Status"),
             json!("Draf contoh belum disahkan"),
         ],
-        vec![
-            json!("Metadata"),
-            json!("Sumber"),
-            json!("Data contoh"),
-        ],
+        vec![json!("Metadata"), json!("Sumber"), json!("Data contoh")],
         vec![json!("Metadata"), json!("Cakupan"), json!("Unit A dan B")],
         vec![json!("Metadata"), json!("Snapshot"), json!("Contoh 2026")],
         vec![

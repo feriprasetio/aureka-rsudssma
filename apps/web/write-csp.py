@@ -70,7 +70,7 @@ if os.environ["TRUNK_PROFILE"] == "release":
         "default-src 'none'; "
         f"script-src 'self' 'wasm-unsafe-eval' 'sha256-{digest}'; "
         "style-src 'self'; style-src-attr 'unsafe-inline'; "
-        f"{connect}img-src 'self' data:; "
+        f"{connect}img-src 'self' data:; font-src data:; "
         "base-uri 'none'; frame-ancestors 'none'; form-action 'none'; object-src 'none'"
     )
     headers = output / "_headers"
@@ -81,12 +81,12 @@ if os.environ["TRUNK_PROFILE"] == "release":
         # Trunk 0.22.1 formats its u64 SeaHasher with {hash:x} (no zero padding).
         # Derive exact paths from the same HTML during header verification; never cache APIs.
         fingerprints = sorted(set(re.findall(
-            r"""["'](?:/aureka-rsudssma)?/((?:aureka-web-[0-9a-f]{1,16}(?:_bg\.wasm|\.js)|(?:style|palette)-[0-9a-f]{1,16}\.css))["']""",
+            r"""["'](?:/aureka-rsudssma)?/((?:aureka-web-[0-9a-f]{1,16}(?:_bg\.wasm|\.js)|(?:style|palette|typography)-[0-9a-f]{1,16}\.css))["']""",
             html_source,
         )))
         if not any(name.endswith(".wasm") for name in fingerprints):
             raise SystemExit("Missing fingerprinted WASM preload")
         for name in fingerprints:
             file.write(f"\n/{name}\n  Cache-Control: public, max-age=31536000, immutable\n")
-        for name in ("/", "/index.html", "/theme-init.js", "/managed-auth.js", "/models/nara-mascot.glb"):
+        for name in ("/", "/index.html", "/theme-init.js", "/managed-auth.js", "/models/nara-mascot.glb", "/typography-license.html"):
             file.write(f"\n{name}\n  Cache-Control: no-cache, must-revalidate\n")

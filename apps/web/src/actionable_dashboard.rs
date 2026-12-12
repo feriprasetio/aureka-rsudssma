@@ -302,7 +302,7 @@ mod ui {
                 </div>
                 <p class="hint">"Jumlah pada filter adalah kategori pekerjaan, bukan jumlah kasus gabungan. — = belum tersedia, bukan nol."</p>
                 <div id="dashboard-action-list" class="portal-grid" aria-live="polite">
-                    {move || { let actions = period_actions(&period.get()).iter().copied().map(|action| Action { count: if fixture_mode { action.count } else { None }, ..action }).collect::<Vec<_>>(); visible_actions(&actions, filter.get()).into_iter().map(|action| {
+                    {move || { let actions = period_actions(&period.get()).iter().copied().map(|action| super::Action { count: if fixture_mode { action.count } else { None }, ..action }).collect::<Vec<_>>(); visible_actions(&actions, filter.get()).into_iter().map(|action| {
                         let state = status(action.count);
                         view! {
                             <article class="portal-card dashboard-action">

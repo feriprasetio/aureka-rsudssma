@@ -35,3 +35,50 @@ test("missing binding, exceptions, redirect, preview and cross-origin fail close
     assert.ok(!(await result.text()).includes("private"));
   }
 });
+
+// All legacy Edge Function slugs observed in the source migration ledger.
+const legacyPaths = [
+  "/functions/v1/aureka-username-auth",
+  "/functions/v1/aureka-admin-reset-unit-password",
+  "/functions/v1/aureka-spo-analyze",
+  "/functions/v1/aureka-secretariat-parse",
+  "/functions/v1/aureka-provision-unit-accounts",
+  "/functions/v1/aureka-document-ingest",
+  "/functions/v1/aureka-inm-calculate",
+  "/functions/v1/aureka-spm-source",
+  "/functions/v1/aureka-public-dashboard",
+  "/functions/v1/nara-ai",
+  "/functions/v1/aureka-tanya"
+];
+test("all eleven source edge function paths reach Rust Worker, not static assets",async()=>{
+  const seen=[];
+  const env={AUREKA_API:{fetch:async req=>{
+    seen.push(new URL(req.url).pathname);
+    assert.equal(req.method,"POST");
+    assert.equal(req.headers.get("Authorization"),"Bearer synthetic");
+    assert.deepEqual(await req.json(),{fixture:true});
+    return Response.json({error:"unavailable"},{status:503});
+  }},ASSETS:{fetch:async()=>assert.fail("API must not fall through to SPA")}};
+  for(const path of legacyPaths){
+    const res=await proxy.fetch(new Request(origin+path,{method:"POST",headers:{Origin:origin,Authorization:"Bearer synthetic","Content-Type":"application/json"},body:JSON.stringify({fixture:true})}),env);
+    assert.equal(res.status,503);
+    assert.deepEqual(await res.json(),{error:"unavailable"});
+    assert.equal(res.headers.get("Cache-Control"),"no-store");
+  }
+  assert.deepEqual(seen,legacyPaths);
+});
+test("legacy namespace preserves Worker status, denies cross-origin and never returns SPA",async()=>{
+  const path="/functions/v1/aureka-spo-analyze";
+  const env={AUREKA_API:{fetch:async()=>Response.json({error:"ENDPOINT_RETIRED_ZERO_FILE"},{status:410})},ASSETS:{fetch:async()=>assert.fail("no static fallback")}};
+  const retired=await proxy.fetch(new Request(origin+path,{method:"POST"}),env);
+  assert.equal(retired.status,410);
+  assert.deepEqual(await retired.json(),{error:"ENDPOINT_RETIRED_ZERO_FILE"});
+  const unknown=await proxy.fetch(new Request(origin+"/functions/v1/not-a-route"),{AUREKA_API:{fetch:async()=>Response.json({error:"not_found"},{status:404})},ASSETS:env.ASSETS});
+  assert.equal(unknown.status,404);
+  for(const target of ["/functions/v1",path]){
+    assert.equal((await proxy.fetch(new Request(origin+target),{})).status,503);
+    assert.equal((await proxy.fetch(new Request(origin+target,{headers:{Origin:"https://example.invalid"}}),env)).status,403);
+  }
+  const asset=await proxy.fetch(new Request(origin+"/functions/v10/example"),{ASSETS:{fetch:async()=>new Response("asset")}});
+  assert.equal(await asset.text(),"asset");
+});

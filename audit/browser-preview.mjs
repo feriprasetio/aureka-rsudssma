@@ -32,6 +32,11 @@ try {
  await firstPaint.close();
  await page.goto('http://127.0.0.1:8765/',{waitUntil:'networkidle'});
  await page.locator('#calculate').waitFor();
+ const loadedFont = await page.evaluate(async()=>{
+   const faces=await document.fonts.load('600 16px "Plus Jakarta Sans"','AUREKA');
+   return faces.some(face=>face.family.replaceAll('"','')==='Plus Jakarta Sans'&&face.status==='loaded')&&getComputedStyle(document.documentElement).fontFamily.includes('Plus Jakarta Sans');
+ });
+ assert.equal(loadedFont,true,'source typography must load without external requests');
  await page.keyboard.press('Tab');
  assert.equal(await page.evaluate(()=>document.activeElement?.className),'skip-link');
  await page.keyboard.press('Enter');
