@@ -168,9 +168,10 @@ pub async fn dispatch(req: Request, env: &Env) -> Result<Response> {
     // Do not enable legacy or administrator reset routes cross-origin.
     let mut response = dispatch_allowed(req, env, cors || github).await?;
     if github {
-        response
-            .headers_mut()
-            .set("Access-Control-Allow-Origin", "https://feriprasetio.github.io")?;
+        response.headers_mut().set(
+            "Access-Control-Allow-Origin",
+            "https://feriprasetio.github.io",
+        )?;
     }
     Ok(response)
 }
