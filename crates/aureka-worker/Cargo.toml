@@ -24,6 +24,8 @@ ed25519-dalek = { version = "=3.0.0", default-features = false, features = ["fas
 worker = { version = "=0.8.7", features = ["tokio-postgres"] }
 tokio-postgres = { version = "=0.7.18", default-features = false, features = ["js"] }
 wasm-bindgen-futures = "0.4"
+wasm-bindgen = "=0.2.130"
+js-sys = "=0.3.107"
 futures-util = "0.3"
 aureka-engine = { path = "../engine" }
 

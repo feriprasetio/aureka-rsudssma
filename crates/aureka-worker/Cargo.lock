@@ -42,11 +42,13 @@ dependencies = [
  "ed25519-dalek",
  "futures-util",
  "hmac",
+ "js-sys",
  "serde",
  "serde_json",
  "sha2",
  "tokio",
  "tokio-postgres",
+ "wasm-bindgen",
  "wasm-bindgen-futures",
  "worker",
 ]
