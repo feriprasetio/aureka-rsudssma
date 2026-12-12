@@ -295,7 +295,12 @@ try {
  assert.equal(await page.locator('#workspace-nav').isVisible(),true);
  assert.equal(await page.locator('#mobile-menu-toggle').getAttribute('aria-expanded'),'true');
  assert.equal(await page.locator('.legacy-mobile-dock button').count(),5);
- await page.locator('[data-mobile-arctic-category="clinical_performance"]').click();
+ assert.deepEqual(await page.locator('.legacy-mobile-dock button').allInnerTexts(),['Ringkasan','Indikator','Insiden','Risiko','Lainnya']);
+ await page.locator('#mobile-menu-toggle').click();
+ await page.locator('[data-mobile-destination="#/indikator-mutu"]').click();
+ await page.locator('#workspace-route[data-workspace-module]').waitFor();
+ assert.equal(await page.locator('[data-mobile-destination="#/indikator-mutu"]').getAttribute('aria-current'),'page');
+ await page.locator('#mobile-menu-toggle').click();
  const clinicalCategory=page.locator('details[data-arctic-category="clinical_performance"]');
  assert.equal(await clinicalCategory.isVisible(),true);
  if(!await clinicalCategory.evaluate(node=>node.open)) await clinicalCategory.locator('summary').click();
