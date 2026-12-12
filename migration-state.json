@@ -2474,5 +2474,11 @@
       "Operational import adapters, authorization, commits and reconciliation are pending."
     ],
     "release_allowed": false
+  },
+  "firebase_staff_identity_candidate": {
+    "baseline_target_sha": "d900b1801beed3d0193af25647d90e266f8dc27c",
+    "status": "candidate_build_only",
+    "verification": "Worker WASM cargo check --locked -Dwarnings passed; no new test accounts or records",
+    "scope": "Firebase staff profile readback only, disabled by default; workspace session, live acceptance, and production release unverified"
   }
 }

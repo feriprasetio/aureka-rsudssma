@@ -4,6 +4,10 @@ pub mod access_token;
 #[cfg(target_arch = "wasm32")]
 mod document_ingest_routes;
 #[cfg(target_arch = "wasm32")]
+mod firebase_auth_routes;
+#[cfg(target_arch = "wasm32")]
+mod firebase_identity;
+#[cfg(target_arch = "wasm32")]
 mod managed_auth_routes;
 #[cfg(target_arch = "wasm32")]
 mod nara_provider;
@@ -151,6 +155,9 @@ mod edge {
         }
         if crate::nara_routes::handles(&path) {
             return crate::nara_routes::dispatch(req, &env).await;
+        }
+        if path == crate::firebase_auth_routes::PATH {
+            return crate::firebase_auth_routes::dispatch(req, &env).await;
         }
         if crate::managed_auth_routes::handles(&path) {
             return crate::managed_auth_routes::dispatch(req, &env).await;
