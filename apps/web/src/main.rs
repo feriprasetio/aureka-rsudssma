@@ -167,11 +167,12 @@ mod preview {
         };
         let location = window.location();
         let hash = location.hash().unwrap_or_default();
-        // Public review opens the workspace dashboard, not the developer lab.
-        // Keep existing explicit hashes and loopback regression entry points.
-        if hash.is_empty()
-            && location.origin().ok().as_deref() == Some("https://feriprasetio.github.io")
-            && location.pathname().ok().as_deref() == Some("/aureka-rsudssma/")
+        // Hosted builds share the normal workspace entry. Internal test anchors
+        // must never expose the developer laboratory on a deployed host.
+        if !crate::staging_session::local_origin()
+            && current_workspace(&hash).is_none()
+            && !hash.starts_with("#v/")
+            && !(hash == "#native-session" && crate::native_session_client::configured())
         {
             "#/dashboard".to_owned()
         } else {
@@ -302,7 +303,7 @@ mod preview {
                 <header class="topbar">
                     <a class="brand" href="#/dashboard" aria-label="AUREKA - Dashboard"><img class="brandmark" src="./logo-aureka-v2.svg" alt="" width="160" height="136"/><div><strong>"AUREKA"</strong><small>"Hospital Quality Intelligence"</small></div></a>
                     <div class="preferences">
-                        {crate::native_session_client::configured().then(|| view! { <a class="appearance-link" href="#native-session">"Sesi native"</a> })}
+                        {crate::native_session_client::configured().then(|| view! { <a class="appearance-link" href="#native-session">"Masuk"</a> })}
                         <button type="button" class="secondary nav-mode-control" title="Ubah mode navigasi" aria-label="Ubah mode navigasi" on:click=move |_|{
                             mobile_menu_open.set(false);
                             crate::spatial_settings::cycle(spatial);
@@ -462,7 +463,7 @@ mod preview {
                                     </a>
                                 }).collect_view()}
                             </div>
-                            <details class="legacy-lab"><summary title="Laboratorium sintetis" aria-label="Laboratorium sintetis"><svg class="legacy-category-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v7l-6 9a1 1 0 0 0 1 2h14a1 1 0 0 0 1-2l-6-9V3M7 16h10"/></svg><span class="legacy-lab-label">"Laboratorium sintetis"</span></summary><div class="legacy-lab-items">
+                            {crate::staging_session::local_origin().then(|| view! { <details class="legacy-lab"><summary title="Laboratorium sintetis" aria-label="Laboratorium sintetis"><svg class="legacy-category-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v7l-6 9a1 1 0 0 0 1 2h14a1 1 0 0 0 1-2l-6-9V3M7 16h10"/></svg><span class="legacy-lab-label">"Laboratorium sintetis"</span></summary><div class="legacy-lab-items">
                             <a class="active-link" href="#preview">"Laboratorium kalkulasi"</a>
                             <a class="active-link" href="#quality-preview">"Indikator mutu (simulasi)"</a>
                             <a class="active-link" href="#clinical-form">"Clinical Pathway (simulasi)"</a>
@@ -474,7 +475,7 @@ mod preview {
                             <a class="active-link" href="#oppe-preview">"OPPE (simulasi)"</a>
                             {crate::staging_session::local_origin().then(|| view! { <a class="active-link" href="#staging-session">"Sesi dan data uji lokal"</a> })}
                             <a class="active-link" href="#public-preview">"Portal publik (simulasi)"</a>
-                            </div></details>
+                            </div></details> })}
                         </nav>
                     </aside>
                     <main id="main-content" class="main" tabindex="-1" node_ref=main_content>
@@ -512,9 +513,15 @@ mod preview {
                                     {(!sections.is_empty()).then(|| view! {
                                         <crate::adaptive_layout::WorkspaceTabs sections=sections active_section=active_section.clone()/>
                                     })}
-                                    <p class="notice" role="status">
-                                        "Rute dikenali. Alur kerja produksi untuk bagian ini belum tersedia."
-                                    </p>
+                                    {(!match destination.module {
+                                        Module::Home | Module::Nara | Module::Insights | Module::Analytics | Module::Secretariat | Module::Settings => true,
+                                        Module::Clinical => matches!(destination.section.as_str(), "audit-pathway" | "realcost" | "audit-clinical" | "audit-death" | "result-clinical-death" | "pathway-analysis" | "pathway-manual"),
+                                        Module::Quality => matches!(destination.section.as_str(), "quality-overview" | "quality-reporting" | "result-unit" | "profile-indicators" | "quality-reconciliation" | "audit-indicators" | "pic-performance" | "sop" | "result-category" | "spm"),
+                                        Module::Safety => matches!(destination.section.as_str(), "overview" | "investigation" | "fmea-reactive" | "survey" | "responses" | "incidents"),
+                                        Module::Risk => matches!(destination.section.as_str(), "overview" | "register" | "fmea" | "fmea-overview" | "mitigation" | "connections" | "profile" | "evaluation"),
+                                        Module::Patients => matches!(destination.section.as_str(), "directory" | "patterns" | "readmisi" | "visite" | "pemulangan" | "case-mix" | "icd" | "los"),
+                                        Module::Staff => matches!(destination.section.as_str(), "" | "directory" | "team" | "training" | "student-orientation" | "fppe" | "oppe-fppe"),
+                                    }).then(|| view! { <p role="status" class="hint">"Belum ada data yang dapat ditampilkan."</p> })}
                                     {(destination.module == Module::Settings && destination.section == "appearance")
                                         .then(|| view! { <crate::appearance_settings::AppearanceSettings prefs=appearance spatial=spatial/> })}
                                     {(destination.module == Module::Secretariat)
@@ -565,7 +572,7 @@ mod preview {
                                     {clinical.map(|slug| view! {
                                         <ClinicalWorkspace slug=slug/>
                                     })}
-                                    {related.map(|(href, label)| view! {
+                                    {related.filter(|(href, _)| crate::staging_session::local_origin() || href.starts_with("#/")).map(|(href, label)| view! {
                                         <p><a class="workspace-shortcut" href=href>{label}</a></p>
                                     })}
                                     <p><a class="workspace-shortcut" href="#/dashboard">"Kembali ke Dashboard"</a></p>
@@ -659,7 +666,7 @@ mod preview {
                         <crate::legal_workspace::PublicationDesk/>
                         </div>
                         </Show>
-                        <footer>"AUREKA · Pengembangan migrasi Rust · Belum siap produksi"</footer>
+                        <footer>"AUREKA · Hospital Quality Intelligence"</footer>
                     </main>
                 </div>
             </div>
