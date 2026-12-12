@@ -56,7 +56,7 @@ pub fn ClinicalAuditWorkspace(section: String) -> impl IntoView {
     view! {
         <section id="clinical-audit-workspace" class="panel portal workspace-form">
             <h2>{if results{"Hasil capaian audit"}else if death{"Audit Kematian"}else{"Audit Klinis"}}</h2>
-            <p class="hint">"Formulir contoh untuk migrasi UI. Jangan masukkan identitas, riwayat medis atau informasi pasien. Tidak ada pengajuan atau validasi klinis nyata."</p>
+            <p class="hint">"Gunakan data contoh tanpa identitas pasien. Draf tidak tersimpan."</p>
             {results.then(||view!{<p role="status">"Agregat audit terotorisasi belum tersedia; tidak ditampilkan sebagai nol."</p>})}
             {(!results).then(||view!{
                 <label>"Latar belakang contoh"<textarea maxlength="1000" prop:value=move||background.get() on:input=move|ev|background.set(event_target_value(&ev))/></label>
@@ -78,8 +78,8 @@ pub fn ClinicalAuditWorkspace(section: String) -> impl IntoView {
                 <label>"Pembelajaran contoh"<textarea maxlength="1000" prop:value=move||learning.get() on:input=move|ev|learning.set(event_target_value(&ev))/></label>
                 <label>"Rencana tindak lanjut contoh"<textarea maxlength="1000" prop:value=move||actions.get() on:input=move|ev|actions.set(event_target_value(&ev))/></label>
                 <p role="status">{move||{let rated=phases.iter().filter(|(s,na,_)|!na.get()&&!s.get().is_empty()).count();format!("{rated}/5 fase dinilai · {}",status.get())}}</p>
-                <div class="actions"><button type="button" class="secondary" on:click=move|_|status.set("Draf simulasi di sesi ini, tidak disimpan.".into())>"Tandai draf contoh"</button>
-                <button type="button" disabled=move||!valid() on:click=move|_|status.set("Syarat minimum form contoh terpenuhi. Tidak ada pengajuan ke server.".into())>"Tinjau kelengkapan contoh"</button></div>
+                <div class="actions"><button type="button" class="secondary" on:click=move|_|status.set("Draf belum tersimpan.".into())>"Tandai draf contoh"</button>
+                <button type="button" disabled=move||!valid() on:click=move|_|status.set("Kelengkapan formulir diperiksa. Belum diajukan.".into())>"Tinjau kelengkapan contoh"</button></div>
             })}
         </section>
     }
