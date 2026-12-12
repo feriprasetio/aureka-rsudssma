@@ -76,8 +76,7 @@ pub fn production_origin() -> bool {
         == Some("https://aureka-rsudssma.pages.dev")
 }
 
-const LEGACY_OPERATIONAL_PORTAL: &str =
-    "https://feriprasetio.github.io/AUREKA-Hospital-Quality-Intelligence/";
+const AUREKA_PRODUCTION_LOGIN: &str = "https://aureka-rsudssma.pages.dev/#native-session";
 
 fn github_public_page() -> bool {
     let Some(window) = web_sys::window() else {
@@ -166,7 +165,7 @@ pub fn NativeSessionPanel(
     let next_password = RwSignal::new(String::new());
     let show_password = RwSignal::new(false);
     let enabled = configured();
-    let show_operational_portal = !enabled && github_public_page();
+    let show_production_login = !enabled && github_public_page();
     let managed_email = production_origin()
         && option_env!("AUREKA_NEON_AUTH_URL").is_some_and(|url| !url.is_empty());
     view! {
@@ -183,10 +182,10 @@ pub fn NativeSessionPanel(
             {(!managed_email).then(|| view! { <p class="hint" id="email-login-status">"Layanan login email dan pemulihan melalui email belum tersedia pada versi ini."</p> })}
             <p class="hint" id="staff-enrollment-status">"Registrasi akun unit belum terhubung ke layanan aktivasi. Hubungi Komite PMKP."</p>
             {(!enabled).then(|| view! { <p role="note">"Layanan masuk tidak tersedia pada alamat ini."</p> })}
-            {show_operational_portal.then(|| view! {
+            {show_production_login.then(|| view! {
                 <div>
-                    <p class="hint">"Untuk masuk dan bekerja sekarang, gunakan portal operasional RSUD."</p>
-                    <a class="entry-primary" href=LEGACY_OPERATIONAL_PORTAL>"Buka AUREKA operasional"</a>
+                    <p class="hint">"Masuk dengan aman di domain autentikasi resmi AUREKA baru."</p>
+                    <a class="entry-primary" href=AUREKA_PRODUCTION_LOGIN>"Masuk ke AUREKA"</a>
                 </div>
             })}
             <form hidden=move || login.with(|v| v.is_some()) on:submit=move |event| {
@@ -227,7 +226,19 @@ pub fn NativeSessionPanel(
                                     notice.set("Sesi berakhir. Silakan masuk kembali.".into());
                                 }
                             }, std::time::Duration::from_secs(u64::from(expires)));
-                            navigate(if rotate { "#native-session" } else { "#/dashboard" });
+                            // Preserve a requested workspace deep link after authentication.
+                            // Forced rotation still takes precedence; never navigate to an external URL.
+                            let requested = web_sys::window()
+                                .and_then(|window| window.location().hash().ok())
+                                .filter(|hash| {
+                                    crate::workspace_navigation::current_workspace(hash).is_some()
+                                });
+                            let target = if rotate {
+                                "#native-session"
+                            } else {
+                                requested.as_deref().unwrap_or("#/dashboard")
+                            };
+                            navigate(target);
                         }
                         Err(error) => { login.set(None); account_name.set(String::new()); notice.set(error.into()); }
                     }
