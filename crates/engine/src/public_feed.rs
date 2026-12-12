@@ -18,7 +18,7 @@ pub fn incident_chart_counts(value: &Value) -> Option<[u64; 5]> {
     }
     let mut counts = [0; 5];
     for (index, kind) in INCIDENT_TYPES.iter().enumerate() {
-        let row = rows.iter().find(|row| row["label"].as_str() == Some(kind))?;
+        let row = rows.iter().find(|row| row["label"].as_str() == Some(*kind))?;
         counts[index] = row["count"].as_f64()? as u64;
     }
     Some(counts)
@@ -39,7 +39,10 @@ pub fn risk_chart_counts(value: &Value) -> Option<[[u64; 5]; 5]> {
     if !date.get(..7).is_some_and(month)
         || date.len() != 10
         || date.as_bytes().get(7) != Some(&b'-')
-        || !date.get(8..).and_then(|s| s.parse::<u8>().ok()).is_some_and(|d| (1..=31).contains(&d))
+        || !date
+            .get(8..)
+            .and_then(|s| s.parse::<u8>().ok())
+            .is_some_and(|d| (1..=31).contains(&d))
     {
         return None;
     }
@@ -64,6 +67,33 @@ pub fn risk_chart_counts(value: &Value) -> Option<[[u64; 5]; 5]> {
         seen[r][c] = true;
     }
     counts.iter().flatten().any(|n| *n > 0).then_some(counts)
+}
+
+/// Whitelist only the chart fields from the already-published domain snapshots.
+/// The caller must have established publication approval, retention and privacy
+/// across related snapshots. Do not call on raw source rows or draft snapshots.
+pub fn public_visual_snapshot(published: &Value) -> Value {
+    let safety = &published["safety"];
+    let risk = &published["risk"]["payload"]["matrix"];
+    let safety = incident_chart_counts(safety).map(|counts| {
+        json!({"period":safety["period"],"payload":{"classifications":
+            INCIDENT_TYPES.into_iter().zip(counts).map(|(label,count)| json!({"label":label,"count":count})).collect::<Vec<_>>()
+        }})
+    });
+    let risk = risk_chart_counts(risk).map(|counts| {
+        let cells: Vec<_> = counts
+            .into_iter()
+            .enumerate()
+            .flat_map(|(l, row)| {
+                row.into_iter().enumerate().map(move |(i, count)| {
+                    json!({"likelihood":l+1,"impact":i+1,"count":count})
+                })
+            })
+            .collect();
+        json!({"schema_version":1,"matrix_version":"aureka-catalog-5x5-v1",
+            "basis":risk["basis"],"as_of":risk["as_of"],"period":risk["period"],"cells":cells})
+    });
+    json!({"safety":safety,"risk":risk})
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -252,11 +282,21 @@ mod tests {
         unsafe_feed["payload"]["classifications"][0]["count"] = json!(1);
         assert_eq!(incident_chart_counts(&unsafe_feed), None);
         assert_eq!(incident_chart_counts(&Value::Null), None);
+        assert_eq!(
+            public_visual_snapshot(&Value::Null),
+            json!({"safety":null,"risk":null})
+        );
         let mut risk = json!({"schema_version":1,"matrix_version":"aureka-catalog-5x5-v1",
             "basis":"inherent","as_of":"2026-12-01","period":"2026","cells":
             (1..=5).flat_map(|l| (1..=5).map(move |i| json!({"likelihood":l,"impact":i,"count":5}))).collect::<Vec<_>>()
         });
         assert_eq!(risk_chart_counts(&risk), Some([[5; 5]; 5]));
+        let exported = public_visual_snapshot(&json!({
+            "safety":feed,"risk":{"payload":{"matrix":risk,"private":"must not export"}}
+        }));
+        assert_eq!(incident_chart_counts(&exported["safety"]), Some([5; 5]));
+        assert_eq!(risk_chart_counts(&exported["risk"]), Some([[5; 5]; 5]));
+        assert!(exported["risk"].get("private").is_none());
         risk["cells"][0]["count"] = json!(2);
         assert_eq!(risk_chart_counts(&risk), None);
         risk["cells"][0]["count"] = Value::Null;
