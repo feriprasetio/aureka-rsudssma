@@ -237,6 +237,11 @@ mod ui {
                         </select>
                     </div>
                 </header>
+                <div class="dashboard-controls" aria-label="Akses ruang kerja">
+                    <a class="workspace-section-link" href="#/analitik-rumah-sakit">"Analitik lengkap"</a>
+                    <a class="workspace-section-link" href="#/nara-ai">"NARA"</a>
+                    <a class="workspace-section-link" href="#/pengaturan/appearance">"Atur tampilan"</a>
+                </div>
                 <p class="notice" role="note">
                     "Pratinjau tampilan antrean. Semua angka merupakan contoh; belum ada koneksi data atau pemeriksaan hak akses produksi."
                 </p>
