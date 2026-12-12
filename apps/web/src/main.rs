@@ -170,8 +170,8 @@ mod preview {
         // Public review opens the workspace dashboard, not the developer lab.
         // Keep existing explicit hashes and loopback regression entry points.
         if hash.is_empty()
-            && location.origin().as_deref() == Ok("https://feriprasetio.github.io")
-            && location.pathname().as_deref() == Ok("/aureka-rsudssma/")
+            && location.origin().ok().as_deref() == Some("https://feriprasetio.github.io")
+            && location.pathname().ok().as_deref() == Some("/aureka-rsudssma/")
         {
             "#/dashboard".to_owned()
         } else {
