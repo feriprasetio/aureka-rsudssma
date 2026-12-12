@@ -2,7 +2,7 @@
 use crate::workspace_navigation::{
     LEGACY_GROUPS, SectionLink, active_legacy_href, contextual_active_section, contextual_groups,
 };
-use aureka_contracts::navigation::Destination;
+use aureka_contracts::{Module, navigation::Destination};
 use leptos::prelude::*;
 
 #[component]
@@ -112,5 +112,73 @@ pub fn WorkspaceTabs(
                 }).collect_view()}
             </nav>
         })}
+    }
+}
+
+
+/// Presentation only: shared transport modules can contain different domain
+/// workspaces. Do not use this classification for navigation or authorization.
+pub fn workspace_pattern(destination: &Destination) -> &'static str {
+    let section = destination.section.as_str();
+    match destination.module {
+        Module::Home => "command-center",
+        Module::Patients if section == "directory" => "split",
+        Module::Patients | Module::Insights => "analytical",
+        Module::Quality => match section {
+            "sop" => "document-evidence",
+            "quality-reconciliation" | "quality-reporting" | "pic-performance" => "workflow",
+            "quality-overview" | "result-unit" | "result-category" => "analytical",
+            _ => "spreadsheet",
+        },
+        Module::Clinical => match section {
+            "realcost" => "spreadsheet",
+            "pathway-analysis" | "result-clinical-death" => "analytical",
+            "pathway-manual" => "workflow",
+            _ => "split",
+        },
+        Module::Safety => match section {
+            "overview" | "responses" => "analytical",
+            "incidents" => "split",
+            _ => "workflow",
+        },
+        Module::Risk => match section {
+            "register" => "spreadsheet",
+            "overview" | "profile" | "evaluation" => "analytical",
+            "connections" => "split",
+            _ => "workflow",
+        },
+        Module::Staff => match section {
+            "training" | "student-orientation" | "oppe-fppe" | "fppe" => "workflow",
+            _ => "split",
+        },
+        Module::Analytics if section == "recommendations" => "command-center",
+        Module::Analytics => "workflow",
+        Module::Secretariat | Module::Nara => "document-evidence",
+        Module::Settings if matches!(section, "legal" | "audit" | "mydata") => "document-evidence",
+        Module::Settings => "split",
+    }
+}
+
+/// Session-local presentation state; never stores a record identifier, filter,
+/// permission or credential, and never changes the active route.
+#[component]
+pub fn WorkspaceLayoutControls(mode: RwSignal<&'static str>) -> impl IntoView {
+    view! {
+        <div class="workspace-layout-controls" role="group" aria-label="Tata letak ruang kerja">
+            <span class="hint">"Tata letak"</span>
+            {[
+                ("standard", "Standar"),
+                ("data", "Data"),
+                ("focus", "Fokus"),
+            ].into_iter().map(|(value, label)| view! {
+                <button type="button" class="secondary workspace-layout-choice"
+                    data-layout-choice=value
+                    aria-pressed=move || (mode.get() == value).to_string()
+                    on:click=move |_| mode.set(value)>{label}</button>
+            }).collect_view()}
+            <span class="hint workspace-focus-hint" hidden=move || mode.get() != "focus">
+                "Escape atau Standar untuk memulihkan navigasi."
+            </span>
+        </div>
     }
 }
