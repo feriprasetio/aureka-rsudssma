@@ -394,12 +394,12 @@ try {
  await page.locator('#cp-diagnosis-list [data-cp-code=SIM-CP-02]').waitFor({state:'detached'});
  console.log('AUREKA_CP_LIBRARY_SEARCH=name, ICD-10, pathway code, no matches, clear');
 
- await page.getByRole('link',{name:'Stroke — contoh sintetis'}).click();
+ await page.getByRole('link',{name:'Stroke — contoh'}).click();
  await page.locator('#cp-diagnosis-detail[data-diagnosis=stroke]').waitFor();
  assert.equal(await page.locator('#cp-diagnosis-detail .portal-value').first().innerText(),'80.00%');
  await page.getByRole('link',{name:'Kembali ke daftar diagnosis'}).click();
  await page.locator('#cp-diagnosis-list').waitFor();
- await page.getByRole('link',{name:'Mastektomi — contoh sintetis'}).click();
+ await page.getByRole('link',{name:'Mastektomi — contoh'}).click();
  await page.locator('#cp-diagnosis-detail[data-diagnosis=mastektomi]').waitFor();
  assert.equal(await page.locator('#cp-diagnosis-detail .portal-value').first().innerText(),'60.00%');
  await page.goBack();
@@ -436,7 +436,7 @@ try {
  await page.locator('#qa-unavailable').waitFor();
  assert.equal(await page.locator('#qa-ready').count(),0);
  await page.selectOption('#qa-scenario','scope');
- await page.getByText('Respons simulasi di luar cakupan unit.',{exact:false}).waitFor();
+ await page.getByText('Data di luar cakupan unit.',{exact:false}).waitFor();
  assert.equal(await page.locator('#qa-profiles').count(),0);
  await page.selectOption('#qa-scenario','envelope');
  await page.locator('#qa-unavailable').waitFor();
