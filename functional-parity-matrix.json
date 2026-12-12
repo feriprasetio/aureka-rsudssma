@@ -2377,5 +2377,17 @@
       "Preserve typography regression and merged migration evidence"
     ],
     "prior_validated_head": "044b6d1ae99a63924d125412419f293529bf3ba1"
+  },
+  "manual_import_initial_release_scope_2026_12_12": {
+    "status": "owner_requested_manual_patient_indicator_import_candidate_pending",
+    "scope": "Owner defers copying historical patient and indicator data; prepare clean-start operational release with manual validated Excel import. Native credentials use only same-origin Pages service binding; preview never submits real credentials.",
+    "historical_data_transfer": "deferred_by_owner_not_verified_or_complete",
+    "release_allowed": false,
+    "remaining": [
+      "Provision independently approved identity and permissions (no default passwords or copied hashes through chat)",
+      "Complete actual authenticated browser and Worker integration, import authorization, dry-run validation and transactional persistence",
+      "Reconcile approved initial reference data and document historical data exclusions; confirm source retained and protected",
+      "All other exact-commit release evidence remains mandatory; no false evidence or bypass"
+    ]
   }
 }

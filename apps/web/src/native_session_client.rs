@@ -1,5 +1,5 @@
 //! Native session transport. No token persistence, no fixture fallback.
-//! Production requires an explicitly configured HTTPS API origin and CSP.
+//! Production uses the exact Pages origin and its private Worker service binding.
 use aureka_engine::native_session::{
     CHANGE_PASSWORD_PATH, LOGIN_PATH, LOGOUT_PATH, Login, SESSION_PATH, Session,
 };
@@ -9,24 +9,13 @@ use serde_json::{Value, json};
 use web_sys::{RequestCredentials, RequestMode, RequestRedirect};
 
 fn api_origin() -> Option<&'static str> {
-    if crate::staging_session::local_origin() {
-        return Some("");
-    }
     let window = web_sys::window()?;
-    if window.location().origin().ok()?.as_str() != "https://aureka-rsudssma.pages.dev" {
-        return None;
-    }
-    let origin = option_env!("AUREKA_API_ORIGIN")?;
-    let host = origin.strip_prefix("https://")?;
-    if host.is_empty()
-        || !host.contains('.')
-        || !host
-            .bytes()
-            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b".-".contains(&b))
-    {
-        return None;
-    }
-    Some(origin)
+    let origin = window.location().origin().ok()?;
+    aureka_engine::native_session::same_origin_transport(
+        &origin,
+        crate::staging_session::local_origin(),
+    )
+    .then_some("")
 }
 
 pub fn configured() -> bool {
@@ -38,7 +27,7 @@ async fn call(
     body: Option<Value>,
     token: Option<&str>,
 ) -> Result<Value, &'static str> {
-    let origin = api_origin().ok_or("API production belum dikonfigurasi.")?;
+    let origin = api_origin().ok_or("Layanan masuk tidak tersedia pada alamat ini.")?;
     let url = format!("{origin}{path}");
     let mut request = if path == SESSION_PATH {
         Request::get(&url)
@@ -46,7 +35,7 @@ async fn call(
         Request::post(&url)
     }
     .credentials(RequestCredentials::Omit)
-    .mode(RequestMode::Cors)
+    .mode(RequestMode::SameOrigin)
     .redirect(RequestRedirect::Error)
     .header("Accept", "application/json");
     if let Some(token) = token {
@@ -93,8 +82,7 @@ pub fn NativeSessionPanel() -> impl IntoView {
     };
     view! {
         <section id="native-session" class="portal workspace-form">
-            <h2>"Sesi native AUREKA"</h2>
-            <p class="notice">"Kontrak autentikasi kandidat. Modul operasional belum diaktifkan. Tidak ada fallback ke sesi simulasi."</p>
+            <h2>"Masuk ke AUREKA"</h2>
             <div hidden=move || login.with(|v| v.is_some())>
                 <label>"Username"<input id="native-user" autocomplete="username" maxlength="30" prop:value=move || username.get() on:input=move |ev| username.set(event_target_value(&ev))/></label>
                 <label>"Kata sandi"<input id="native-password" type="password" autocomplete="current-password" prop:value=move || password.get() on:input=move |ev| password.set(event_target_value(&ev))/></label>
@@ -119,7 +107,7 @@ pub fn NativeSessionPanel() -> impl IntoView {
                         }
                         busy.set(false);
                     });
-                }>"Masuk native"</button>
+                }>"Masuk"</button>
             </div>
             {move || login.with(|v| v.as_ref().map(|l| l.session.clone())).map(|session| view! {
                 <div id="native-active">
@@ -176,7 +164,7 @@ pub fn NativeSessionPanel() -> impl IntoView {
                             message.set(if result.is_ok_and(|v| v["signed_out"] == true) { "Sesi server diakhiri." } else { "Sesi lokal dihapus; pencabutan server belum terkonfirmasi." }.into());
                             busy.set(false);
                         });
-                    }>"Keluar native"</button>
+                    }>"Keluar"</button>
                 </div>
             })}
             <p role="status">{move || message.get()}</p>
