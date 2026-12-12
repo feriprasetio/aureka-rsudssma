@@ -1,5 +1,7 @@
 //! Shared presentation components; canonical routes and authorization are unchanged.
-use crate::workspace_navigation::{LEGACY_GROUPS, SectionLink, active_legacy_href};
+use crate::workspace_navigation::{
+    LEGACY_GROUPS, SectionLink, active_legacy_href, contextual_groups,
+};
 use aureka_contracts::navigation::Destination;
 use leptos::prelude::*;
 
@@ -34,7 +36,20 @@ pub fn WorkspaceHeading(destination: Destination) -> impl IntoView {
 }
 
 #[component]
-pub fn WorkspaceTabs(sections: &'static [SectionLink], active_section: String) -> impl IntoView {
+pub fn WorkspaceTabs(
+    sections: Vec<&'static SectionLink>,
+    destination: Destination,
+) -> impl IntoView {
+    let groups = contextual_groups(&destination);
+    let active_section = destination.section.as_str();
+    let selected = groups
+        .iter()
+        .find(|group| group.members.contains(&active_section));
+    let secondary: Vec<_> = sections
+        .iter()
+        .copied()
+        .filter(|link| selected.is_some_and(|group| group.members.contains(&link.section)))
+        .collect();
     let strip = NodeRef::<leptos::html::Nav>::new();
     let active_link = NodeRef::<leptos::html::A>::new();
     Effect::new(move |_| {
@@ -65,17 +80,37 @@ pub fn WorkspaceTabs(sections: &'static [SectionLink], active_section: String) -
             <button type="button" class="secondary workspace-tab-arrow"
                 aria-label="Geser tab ke kiri" on:click=move |_| shift(-1)>"‹"</button>
             <nav node_ref=strip class="portal-tabs legacy-workspace-tabs" aria-label="Bagian modul">
-                {sections.iter().map(|link| {
+                {sections.iter().filter_map(|link| {
+                    if let Some(group) = groups.iter().find(|group| group.members.contains(&link.section)) {
+                        // Emit one primary link at the first visible member, not one per leaf.
+                        let first = sections.iter().find(|item| group.members.contains(&item.section));
+                        if first.is_none_or(|item| item.section != link.section) {
+                            return None;
+                        }
+                        let active = selected.is_some_and(|item| item.id == group.id);
+                        return Some(if active {
+                            view! { <a node_ref=active_link class="workspace-section-link workspace-group-link" data-contextual-group=group.id href=group.href aria-current="location">{group.label}</a> }.into_any()
+                        } else {
+                            view! { <a class="workspace-section-link workspace-group-link" data-contextual-group=group.id href=group.href>{group.label}</a> }.into_any()
+                        });
+                    }
                     let active = link.section == active_section;
-                    if active {
+                    Some(if active {
                         view! { <a node_ref=active_link class="workspace-section-link" href=link.href aria-current="page">{link.label}</a> }.into_any()
                     } else {
                         view! { <a class="workspace-section-link" href=link.href>{link.label}</a> }.into_any()
-                    }
+                    })
                 }).collect_view()}
             </nav>
             <button type="button" class="secondary workspace-tab-arrow"
                 aria-label="Geser tab ke kanan" on:click=move |_| shift(1)>"›"</button>
         </div>
+        {selected.map(|group| view! {
+            <nav class="portal-tabs workspace-subtabs" aria-label="Subbagian modul" data-contextual-parent=group.id>
+                {secondary.into_iter().map(|link| view! {
+                    <a class="workspace-section-link" href=link.href aria-current=(link.section == active_section).then_some("page")>{link.label}</a>
+                }).collect_view()}
+            </nav>
+        })}
     }
 }

@@ -2414,5 +2414,55 @@
     "scope": "Same-origin auth transport, legacy quality HTTP boundaries, Clinical Pathway search/navigation; no redesign.",
     "verification": "Run exact combined Rust, browser, Workerd, and packaging CI before merging. Individual PR results do not prove the combined candidate. Clinical Pathway fixture tests do not establish live catalog parity.",
     "release_allowed": false
+  },
+  "contextual_navigation_owner_2026_12_12": {
+    "status": "implementation_candidate_ci_pending",
+    "source_design_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "target_base_sha": "1493bab87116071a375ab25c1427c9f2bad944dd",
+    "scope": "Separate contextual navigation ownership from shared Module transport; keep legacy hash aliases, fix SPM/SPO, clinical, patients, education, account/system and secretariat grouping, mobile active state. Historical records excluded from owner-requested parity score; no data changes.",
+    "changed_files": [
+      "apps/web/src/workspace_navigation.rs",
+      "apps/web/src/main.rs",
+      "apps/web/src/adaptive_layout.rs",
+      "audit/browser-preview.mjs"
+    ],
+    "tests": [
+      "cargo fmt --all --check",
+      "cargo test --locked --workspace",
+      "browser-preview.mjs contextual owner regression"
+    ],
+    "remaining": [
+      "Exact commit CI and browser checks",
+      "Nested tab/subtab parity and dynamic permissions, pin/skill menu, full route inventory",
+      "Redesign after navigation acceptance, global import entry with domain adapters, performance measurements"
+    ],
+    "release_allowed": false
+  },
+  "contextual_navigation_hierarchy_2026_12_12": {
+    "status": "integrated_candidate_ci_pending",
+    "source_design_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "target_base_sha": "c18519b94f5037cf9e767559c391dbbdbcccd804",
+    "scope": "Stacked after PR 132. Restore primary and secondary contextual navigation groups, source labels, owner-aware local search and aliases. Preserve all legacy deep links and underlying Rust engines.",
+    "changed_files": [
+      "apps/web/src/workspace_navigation.rs",
+      "apps/web/src/adaptive_layout.rs",
+      "apps/web/src/main.rs",
+      "apps/web/src/workspace_tools.rs",
+      "apps/web/style.css",
+      "audit/browser-preview.mjs"
+    ],
+    "tests": [
+      "cargo fmt --all --check",
+      "cargo test --locked --workspace",
+      "browser-preview.mjs contextual group regression"
+    ],
+    "remaining": [
+      "Exact commit CI",
+      "Role filtered navigation requires shared authenticated session and permission flags",
+      "Legacy pins, skills, special mobile shortcuts and full workflow parity",
+      "Full visual redesign and authorized import"
+    ],
+    "release_allowed": false,
+    "integrated_main_sha": "286c7bc9f1b41cfa10826b721cd64b6519227f66"
   }
 }

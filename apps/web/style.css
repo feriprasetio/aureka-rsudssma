@@ -282,3 +282,9 @@ button{background:var(--accent);color:var(--on-accent);border-color:var(--accent
   .legacy-arctic-shell .main .table-scroll{overflow:visible}
   .legacy-arctic-shell .main .portal-table th{position:static}
 }
+
+/* Contextual parent and child navigation share the same token system. */
+.workspace-group-link[aria-current=location]{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:650}
+.workspace-subtabs{display:flex;flex-wrap:nowrap;overflow-x:auto;max-width:100%;min-width:0;padding:4px 0;gap:6px;overscroll-behavior-inline:contain;scrollbar-width:thin}
+.workspace-subtabs .workspace-section-link{flex:none;white-space:nowrap}
+@media print{.workspace-subtabs{display:none!important}}

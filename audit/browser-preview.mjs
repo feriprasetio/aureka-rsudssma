@@ -499,14 +499,14 @@ try {
  console.log('AUREKA_DIRECT_WORKSPACES=SPM, incidents, OPPE and RTL; direct route, reload, unique IDs, laboratory retained');
 
  for(const [root,hash,section,id] of [
-   ['#/indikator-mutu','#/indikator-mutu/spm','spm','spm-form'],
+   ['#/indikator-mutu/spo','#/indikator-mutu/spm','spm','spm-form'],
    ['#/keselamatan-pasien','#/keselamatan-pasien/incidents','incidents','incident-form'],
    ['#/sumber-daya-manusia','#/sumber-daya-manusia/oppe-fppe','oppe-fppe','oppe-preview'],
-   ['#/program','#/program/recommendations','recommendations','governance-preview'],
+   ['#/program/recommendations','#/program/recommendations','recommendations','governance-preview'],
    ['#/manajemen-risiko','#/manajemen-risiko/register','register','risk-workspace']
  ]){
    await page.goto('http://127.0.0.1:8765/'+root);
-   await page.locator('#workspace-route .workspace-section-link[href="'+hash+'"]').click();
+   await page.locator('#workspace-route .workspace-section-link[href="'+hash+'"]').first().click();
    await page.locator('#workspace-route[data-workspace-section="'+section+'"] #'+id).waitFor();
    assert.equal(await page.locator('.workspace-section-link[aria-current=page]').count(),1);
    assert.equal(await page.locator('.workspace-section-link[aria-current=page]').getAttribute('href'),hash);
@@ -514,7 +514,45 @@ try {
  }
  console.log('AUREKA_WORKSPACE_SECTION_NAV=5 module paths, active section and mobile width');
 
- await page.goto('http://127.0.0.1:8765/#/register-pasien');
+ for(const [hash,expected,forbidden] of [
+   ['#/indikator-mutu','quality-overview',['#/indikator-mutu/spm','#/indikator-mutu/spo']],
+   ['#/indikator-mutu/spm','spm',['#/indikator-mutu/form-logbook','#/indikator-mutu/profil-indikator']],
+   ['#/indikator-mutu/spo','sop',['#/indikator-mutu/form-logbook']],
+   ['#/peningkatan-kinerja-klinis/clinical-pathway','audit-pathway',['#/peningkatan-kinerja-klinis/realcost','#/peningkatan-kinerja-klinis/audit-klinis']],
+   ['#/sumber-daya-manusia/directory','directory',['#/sumber-daya-manusia/training','#/sumber-daya-manusia/student-orientation']],
+   ['#/pengaturan/profile','profile',['#/pengaturan/appearance']],
+   ['#/pengaturan/appearance','appearance',['#/pengaturan/profile']],
+   ['#/sekretariat','register',['#/program/recommendations']]
+ ]){
+   await page.goto('http://127.0.0.1:8765/'+hash);
+   await page.locator('#workspace-route[data-workspace-section="'+expected+'"]').waitFor();
+   for(const hidden of forbidden) assert.equal(await page.locator('.workspace-section-link[href="'+hidden+'"]').count(),0);
+   if(['spm','sop'].includes(expected)){
+     assert.equal(await page.locator('#mobile-menu-toggle').getAttribute('aria-current'),'page');
+     assert.notEqual(await page.locator('[data-mobile-destination="#/indikator-mutu"]').getAttribute('aria-current'),'page');
+     assert.equal(await page.locator('a.workspace-link[aria-current=page]').getAttribute('href'),'#/indikator-mutu/spm');
+   }
+ }
+ console.log('AUREKA_CONTEXTUAL_OWNER=SPM/SPO, clinical, SDM, settings and secretariat boundaries');
+ for(const [hash,parent,other] of [
+   ['#/indikator-mutu/hasil-capaian','quality-results','quality-monitoring'],
+   ['#/indikator-mutu/monitoring','quality-monitoring','quality-results'],
+   ['#/peningkatan-kinerja-klinis/clinical-pathway/manual','audit-pathway',null],
+   ['#/keselamatan-pasien/survey','grp-culture','grp-incident'],
+   ['#/manajemen-risiko/mitigation','grp-fmea','grp-register'],
+   ['#/sekretariat/program-kerja/timeline','programs','administration'],
+   ['#/sumber-daya-manusia/fppe','professional-performance',null]
+ ]){
+   await page.goto('http://127.0.0.1:8765/'+hash);
+   await page.locator('.workspace-subtabs[data-contextual-parent="'+parent+'"]').waitFor();
+   assert.equal(await page.locator('[data-contextual-group="'+parent+'"][aria-current=location]').count(),1);
+   assert.equal(await page.locator('.workspace-subtabs [aria-current=page]').count(),1);
+   if(other) assert.equal(await page.locator('.workspace-subtabs[data-contextual-parent="'+other+'"]').count(),0);
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ }
+ console.log('AUREKA_CONTEXTUAL_HIERARCHY=primary groups, active child and owner isolation');
+
+ await page.goto('http://127.0.0.1:8765/#/pasien/statistik/ringkasan');
  await page.locator('.workspace-section-link[href="#/pasien/statistik/icd"]').click();
  await page.locator('#patient-ready').waitFor();
  assert.equal(await page.locator('#patient-months tbody tr').count(),12);
