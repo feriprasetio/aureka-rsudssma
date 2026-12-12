@@ -202,7 +202,9 @@ mod preview {
         let production = crate::native_session_client::production_origin();
         let signed_in = move || {
             login.with(|value| {
-                value.as_ref().is_some_and(|item| !item.session.must_change_password)
+                value
+                    .as_ref()
+                    .is_some_and(|item| !item.session.must_change_password)
             })
         };
         let resolved_route = Memo::new(move |_| current_workspace(&route_hash.get()));
