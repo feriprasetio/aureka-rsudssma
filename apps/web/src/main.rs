@@ -496,7 +496,6 @@ mod preview {
                         {move || active_workspace().map(|destination| {
                             let related = related_preview(&destination);
                             let sections = contextual_sections(&destination);
-                            let active_section = destination.section.clone();
                             let show_quality = destination.module == Module::Quality
                                 && matches!(
                                     destination.section.as_str(),
@@ -511,7 +510,7 @@ mod preview {
                                     data-workspace-module=destination.module.label()>
                                     <crate::adaptive_layout::WorkspaceHeading destination=destination.clone()/>
                                     {(!sections.is_empty()).then(|| view! {
-                                        <crate::adaptive_layout::WorkspaceTabs sections=sections active_section=active_section.clone()/>
+                                        <crate::adaptive_layout::WorkspaceTabs sections=sections destination=destination.clone()/>
                                     })}
                                     {(!match destination.module {
                                         Module::Home | Module::Nara | Module::Insights | Module::Analytics | Module::Secretariat | Module::Settings => true,

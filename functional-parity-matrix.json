@@ -2413,5 +2413,31 @@
       "Redesign after navigation acceptance, global import entry with domain adapters, performance measurements"
     ],
     "release_allowed": false
+  },
+  "contextual_navigation_hierarchy_2026_12_12": {
+    "status": "candidate_ci_pending",
+    "source_design_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "target_base_sha": "c18519b94f5037cf9e767559c391dbbdbcccd804",
+    "scope": "Stacked after PR 132. Restore primary and secondary contextual navigation groups, source labels, owner-aware local search and aliases. Preserve all legacy deep links and underlying Rust engines.",
+    "changed_files": [
+      "apps/web/src/workspace_navigation.rs",
+      "apps/web/src/adaptive_layout.rs",
+      "apps/web/src/main.rs",
+      "apps/web/src/workspace_tools.rs",
+      "apps/web/style.css",
+      "audit/browser-preview.mjs"
+    ],
+    "tests": [
+      "cargo fmt --all --check",
+      "cargo test --locked --workspace",
+      "browser-preview.mjs contextual group regression"
+    ],
+    "remaining": [
+      "Exact commit CI",
+      "Role filtered navigation requires shared authenticated session and permission flags",
+      "Legacy pins, skills, special mobile shortcuts and full workflow parity",
+      "Full visual redesign and authorized import"
+    ],
+    "release_allowed": false
   }
 }

@@ -504,7 +504,7 @@ try {
    ['#/manajemen-risiko','#/manajemen-risiko/register','register','risk-workspace']
  ]){
    await page.goto('http://127.0.0.1:8765/'+root);
-   await page.locator('#workspace-route .workspace-section-link[href="'+hash+'"]').click();
+   await page.locator('#workspace-route .workspace-section-link[href="'+hash+'"]').first().click();
    await page.locator('#workspace-route[data-workspace-section="'+section+'"] #'+id).waitFor();
    assert.equal(await page.locator('.workspace-section-link[aria-current=page]').count(),1);
    assert.equal(await page.locator('.workspace-section-link[aria-current=page]').getAttribute('href'),hash);
@@ -532,6 +532,23 @@ try {
    }
  }
  console.log('AUREKA_CONTEXTUAL_OWNER=SPM/SPO, clinical, SDM, settings and secretariat boundaries');
+ for(const [hash,parent,other] of [
+   ['#/indikator-mutu/hasil-capaian','quality-results','quality-monitoring'],
+   ['#/indikator-mutu/monitoring','quality-monitoring','quality-results'],
+   ['#/peningkatan-kinerja-klinis/clinical-pathway/manual','audit-pathway',null],
+   ['#/keselamatan-pasien/survey','grp-culture','grp-incident'],
+   ['#/manajemen-risiko/mitigation','grp-fmea','grp-register'],
+   ['#/sekretariat/program-kerja/timeline','programs','administration'],
+   ['#/sumber-daya-manusia/fppe','professional-performance',null]
+ ]){
+   await page.goto('http://127.0.0.1:8765/'+hash);
+   await page.locator('.workspace-subtabs[data-contextual-parent="'+parent+'"]').waitFor();
+   assert.equal(await page.locator('[data-contextual-group="'+parent+'"][aria-current=location]').count(),1);
+   assert.equal(await page.locator('.workspace-subtabs [aria-current=page]').count(),1);
+   if(other) assert.equal(await page.locator('.workspace-subtabs[data-contextual-parent="'+other+'"]').count(),0);
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ }
+ console.log('AUREKA_CONTEXTUAL_HIERARCHY=primary groups, active child and owner isolation');
 
  await page.goto('http://127.0.0.1:8765/#/pasien/statistik/ringkasan');
  await page.locator('.workspace-section-link[href="#/pasien/statistik/icd"]').click();

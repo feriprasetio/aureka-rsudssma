@@ -95,12 +95,12 @@ const fn link(section: &'static str, href: &'static str, label: &'static str) ->
 // These links are navigation, never a permission decision.
 pub fn preview_sections(module: Module) -> &'static [SectionLink] {
     const PATIENTS: &[SectionLink] = &[
-        link("icd", "#/pasien/statistik/icd", "Distribusi ICD-10"),
-        link("los", "#/pasien/statistik/los", "Lama rawat (LOS)"),
+        link("icd", "#/pasien/statistik/icd", "ICD-10"),
+        link("los", "#/pasien/statistik/los", "Length of Stay"),
         link("directory", "#/register-pasien", "Direktori pasien"),
         link("patterns", "#/pasien/statistik/ringkasan", "Pola perawatan"),
         link("readmisi", "#/pasien/statistik/readmisi", "Readmisi"),
-        link("visite", "#/pasien/statistik/visite", "Visite"),
+        link("visite", "#/pasien/statistik/visite", "Visite Dokter"),
         link("pemulangan", "#/pasien/statistik/pemulangan", "Pemulangan"),
         link("case-mix", "#/pasien/statistik/case-mix", "Case Mix"),
     ];
@@ -109,12 +109,12 @@ pub fn preview_sections(module: Module) -> &'static [SectionLink] {
         link(
             "quality-reporting",
             "#/indikator-mutu/monitoring",
-            "Monitoring pelaporan",
+            "Monitoring Pelaporan",
         ),
         link(
             "result-unit",
             "#/indikator-mutu/hasil-capaian",
-            "Capaian unit",
+            "Per Unit",
         ),
         link("spm", "#/indikator-mutu/spm", "Standar Pelayanan Minimal"),
         link(
@@ -125,7 +125,7 @@ pub fn preview_sections(module: Module) -> &'static [SectionLink] {
         link(
             "result-category",
             "#/indikator-mutu/hasil-capaian/kategori-indikator",
-            "Capaian kategori",
+            "Per Kategori",
         ),
         link(
             "sop",
@@ -140,29 +140,29 @@ pub fn preview_sections(module: Module) -> &'static [SectionLink] {
         link(
             "quality-reconciliation",
             "#/indikator-mutu/rekonsiliasi",
-            "Rekonsiliasi bukti",
+            "Validasi dan Rekonsiliasi",
         ),
         link(
             "audit-indicators",
             "#/indikator-mutu/form-logbook",
-            "Telaah logbook",
+            "Form Logbook",
         ),
     ];
     const CLINICAL: &[SectionLink] = &[
         link(
             "audit-pathway",
             "#/peningkatan-kinerja-klinis/clinical-pathway",
-            "Clinical Pathway",
+            "Isi Otomatis dari SOAP",
         ),
         link(
             "pathway-analysis",
             "#/peningkatan-kinerja-klinis/clinical-pathway/hasil-capaian",
-            "Capaian Clinical Pathway",
+            "Analisis Clinical Pathway",
         ),
         link(
             "pathway-manual",
             "#/peningkatan-kinerja-klinis/clinical-pathway/manual",
-            "Audit manual",
+            "Isi Manual",
         ),
         link(
             "audit-clinical",
@@ -190,12 +190,12 @@ pub fn preview_sections(module: Module) -> &'static [SectionLink] {
         link(
             "incidents",
             "#/keselamatan-pasien/incidents",
-            "Grading insiden",
+            "Register Insiden",
         ),
         link(
             "investigation",
             "#/keselamatan-pasien/investigation",
-            "Investigasi IKP",
+            "Investigasi",
         ),
         link(
             "fmea-reactive",
@@ -205,27 +205,27 @@ pub fn preview_sections(module: Module) -> &'static [SectionLink] {
         link(
             "survey",
             "#/keselamatan-pasien/survey",
-            "Survei budaya keselamatan",
+            "Form Survei Tahunan",
         ),
         link(
             "responses",
             "#/keselamatan-pasien/responses",
-            "Ringkasan survei",
+            "Register Survei Tahunan",
         ),
     ];
     const RISK: &[SectionLink] = &[
         link("overview", "#/manajemen-risiko", "Ringkasan risiko"),
-        link("register", "#/manajemen-risiko/register", "Matriks risiko"),
-        link("fmea", "#/manajemen-risiko/fmea", "FMEA Proaktif"),
+        link("register", "#/manajemen-risiko/register", "Daftar Risiko"),
+        link("fmea", "#/manajemen-risiko/fmea", "Analisis FMEA Preventif"),
         link(
             "mitigation",
             "#/manajemen-risiko/mitigation",
-            "Rencana mitigasi",
+            "Mitigasi dan Rencana Tindak Pengendalian",
         ),
         link(
             "connections",
             "#/manajemen-risiko/connections",
-            "Keterkaitan risiko",
+            "Konektor Risiko",
         ),
         link("profile", "#/manajemen-risiko/profile", "Profil risiko"),
         link(
@@ -238,15 +238,15 @@ pub fn preview_sections(module: Module) -> &'static [SectionLink] {
         link(
             "directory",
             "#/sumber-daya-manusia/directory",
-            "Direktori SDM",
+            "Tenaga Kerja",
         ),
-        link("team", "#/sumber-daya-manusia/team", "Tim unit"),
+        link("team", "#/sumber-daya-manusia/team", "Tim dan Penugasan"),
         link(
             "oppe-fppe",
             "#/sumber-daya-manusia/oppe-fppe",
-            "Penilaian OPPE",
+            "OPPE",
         ),
-        link("fppe", "#/sumber-daya-manusia/fppe", "Evaluasi FPPE"),
+        link("fppe", "#/sumber-daya-manusia/fppe", "FPPE"),
         link(
             "training",
             "#/sumber-daya-manusia/training",
@@ -282,8 +282,8 @@ pub fn preview_sections(module: Module) -> &'static [SectionLink] {
         ),
     ];
     const SECRETARIAT: &[SectionLink] = &[
-        link("register", "#/sekretariat", "Register dokumen"),
-        link("invitations", "#/sekretariat/undangan", "Undangan PIC"),
+        link("register", "#/sekretariat", "Register Kegiatan"),
+        link("invitations", "#/sekretariat/undangan", "Kirim Undangan"),
     ];
     const SETTINGS: &[SectionLink] = &[
         link(
@@ -541,6 +541,23 @@ pub fn contextual_sections(destination: &Destination) -> Vec<&'static SectionLin
             .collect();
         }
         (Analytics, "recommendations") => &["recommendations"],
+        (Safety, _) => &[
+            "overview",
+            "incidents",
+            "investigation",
+            "fmea-reactive",
+            "survey",
+            "responses",
+        ],
+        (Risk, _) => &[
+            "overview",
+            "register",
+            "connections",
+            "profile",
+            "fmea",
+            "mitigation",
+            "evaluation",
+        ],
         _ => return preview_sections(destination.module).iter().collect(),
     };
     allowed
@@ -551,6 +568,110 @@ pub fn contextual_sections(destination: &Destination) -> Vec<&'static SectionLin
                 .find(|link| link.section == *section)
         })
         .collect()
+}
+
+/// Primary tab groups preserve the legacy contextual rail. Membership uses
+/// section IDs rather than URL prefixes, so shared engines stay independent.
+pub struct ContextualGroup {
+    pub id: &'static str,
+    pub label: &'static str,
+    pub href: &'static str,
+    pub members: &'static [&'static str],
+}
+
+pub fn contextual_groups(destination: &Destination) -> &'static [ContextualGroup] {
+    use Module::*;
+    const QUALITY: &[ContextualGroup] = &[
+        ContextualGroup {
+            id: "quality-results",
+            label: "Hasil Capaian dan Analitik",
+            href: "#/indikator-mutu/hasil-capaian",
+            members: &["result-unit", "result-category"],
+        },
+        ContextualGroup {
+            id: "quality-monitoring",
+            label: "Monitoring Pelaporan dan Kinerja PIC",
+            href: "#/indikator-mutu/monitoring",
+            members: &["quality-reporting", "pic-performance"],
+        },
+    ];
+    const PATHWAY: &[ContextualGroup] = &[ContextualGroup {
+        id: "audit-pathway",
+        label: "Form Clinical Pathway",
+        href: "#/peningkatan-kinerja-klinis/clinical-pathway",
+        members: &["audit-pathway", "pathway-manual"],
+    }];
+    const SECRETARIAT: &[ContextualGroup] = &[
+        ContextualGroup {
+            id: "administration",
+            label: "Administrasi Kegiatan",
+            href: "#/sekretariat",
+            members: &["register", "invitations"],
+        },
+        ContextualGroup {
+            id: "programs",
+            label: "Program Kerja Tahunan",
+            href: "#/program",
+            members: &["programs", "timeline", "priorities", "proposals"],
+        },
+    ];
+    const SAFETY: &[ContextualGroup] = &[
+        ContextualGroup {
+            id: "grp-incident",
+            label: "Insiden",
+            href: "#/keselamatan-pasien",
+            members: &["overview", "incidents", "investigation", "fmea-reactive"],
+        },
+        ContextualGroup {
+            id: "grp-culture",
+            label: "Budaya",
+            href: "#/keselamatan-pasien/survey",
+            members: &["survey", "responses"],
+        },
+    ];
+    const RISK: &[ContextualGroup] = &[
+        ContextualGroup {
+            id: "grp-register",
+            label: "Register Risiko",
+            href: "#/manajemen-risiko",
+            members: &["overview", "register", "connections", "profile"],
+        },
+        ContextualGroup {
+            id: "grp-fmea",
+            label: "FMEA",
+            href: "#/manajemen-risiko/fmea-overview",
+            members: &["fmea-overview", "fmea", "mitigation", "evaluation"],
+        },
+    ];
+    const STAFF: &[ContextualGroup] = &[ContextualGroup {
+        id: "professional-performance",
+        label: "OPPE dan FPPE",
+        href: "#/sumber-daya-manusia/oppe-fppe",
+        members: &["oppe-fppe", "fppe"],
+    }];
+    match (destination.module, destination.section.as_str()) {
+        (Quality, "spm" | "sop") => &[],
+        (Quality, _) => QUALITY,
+        (Clinical, "audit-pathway" | "pathway-manual" | "pathway-analysis") => PATHWAY,
+        (Secretariat, _) | (Analytics, "programs" | "timeline" | "priorities" | "proposals") => {
+            SECRETARIAT
+        }
+        (Safety, _) => SAFETY,
+        (Risk, _) => RISK,
+        (Staff, "training" | "student-orientation") => &[],
+        (Staff, _) => STAFF,
+        _ => &[],
+    }
+}
+
+pub fn navigation_owner_label(destination: &Destination) -> &'static str {
+    let href = active_legacy_href(destination);
+    LEGACY_GROUPS
+        .iter()
+        .flat_map(|group| group.items.iter())
+        .chain(LEGACY_QUICK_LINKS.iter())
+        .find(|link| link.href == href)
+        .map_or(destination.module.label(), |link| link.label)
 }
 
 /// Match the source Material dock: SPM/SPO and reactive FMEA belong to Lainnya.
@@ -716,6 +837,41 @@ mod tests {
             let destination = current_workspace(&format!("#/pengaturan/{section}")).unwrap();
             assert_eq!(active_legacy_href(&destination), "#/pengaturan/appearance");
         }
+    }
+
+    #[test]
+    fn contextual_groups_preserve_route_ownership() {
+        let cases = [
+            ("#/indikator-mutu/hasil-capaian", "quality-results"),
+            ("#/indikator-mutu/monitoring", "quality-monitoring"),
+            ("#/peningkatan-kinerja-klinis/clinical-pathway/manual", "audit-pathway"),
+            ("#/keselamatan-pasien/survey", "grp-culture"),
+            ("#/manajemen-risiko/fmea-overview", "grp-fmea"),
+            ("#/sekretariat/undangan", "administration"),
+            ("#/sekretariat/program-kerja/timeline", "programs"),
+            ("#/sumber-daya-manusia/fppe", "professional-performance"),
+        ];
+        for (hash, group_id) in cases {
+            let destination = current_workspace(hash).unwrap();
+            let groups = contextual_groups(&destination);
+            let selected = groups
+                .iter()
+                .find(|group| group.members.contains(&destination.section.as_str()))
+                .unwrap();
+            assert_eq!(selected.id, group_id);
+            let default = current_workspace(selected.href).unwrap();
+            assert!(selected.members.contains(&default.section.as_str()));
+            let mut unique = std::collections::BTreeSet::new();
+            for group in groups {
+                assert!(group.members.iter().all(|member| unique.insert(member)));
+            }
+        }
+        let spm = current_workspace("#/indikator-mutu/spm").unwrap();
+        assert!(contextual_groups(&spm).is_empty());
+        assert_eq!(
+            navigation_owner_label(&spm),
+            "Pengembangan dan Pengendalian Mutu"
+        );
     }
 
     #[test]
