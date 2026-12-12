@@ -7,6 +7,7 @@ const base = new URL('https://feriprasetio.github.io/aureka-rsudssma/');
 const root = path.resolve(process.argv[2] || 'apps/web/dist');
 const mime = {'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.wasm':'application/wasm','.glb':'model/gltf-binary','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.ico':'image/x-icon','.woff':'font/woff','.woff2':'font/woff2'};
 const visualOut = process.env.AUREKA_VISUAL_REVIEW_DIR;
+const developerCopy = /\b(?:preview|pratinjau|sintetis|simulasi|fiktif|migrasi|backend|wasm|rust|api|provider)\b/i;
 const browser = await chromium.launch({headless:true,args:['--no-sandbox']});
 try {
   const context = await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
@@ -53,7 +54,11 @@ try {
   assert.equal(await page.locator('#dashboard-quality-kpi .portal-value').innerText(),'Belum dinilai');
   assert.equal(await page.locator('#dashboard-pic-kpi .portal-value').innerText(),'—');
   assert.ok((await page.locator('.dashboard-action .portal-value').allInnerTexts()).every(v=>v==='—'));
-  assert.doesNotMatch(await page.locator('body').innerText(),/pratinjau|preview|sintetis|simulasi|migrasi Rust|belum siap produksi/i);
+  assert.doesNotMatch(await page.locator('body').innerText(),developerCopy);
+  await page.locator('#mobile-menu-toggle').click();
+  assert.equal(await page.locator('.legacy-lab').count(),0);
+  assert.doesNotMatch(await page.locator('#workspace-nav').innerText(),developerCopy);
+  await page.locator('#mobile-menu-toggle').click();
   for (const hash of ['#preview','#quality-preview','#staging-session','#clinical-form']) {
     await page.goto(base.href+hash);
     await page.locator('#actionable-dashboard').waitFor();
@@ -106,6 +111,7 @@ try {
         await page.locator(module ? '#workspace-route[data-workspace-module="'+module+'"]' : '#actionable-dashboard').waitFor();
         await page.evaluate(()=>window.scrollTo(0,0));
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,id+' '+width);
+        assert.doesNotMatch(await page.locator('body').innerText(),developerCopy,id+' '+width+' contains development terminology');
         await page.screenshot({path:path.join(visualOut,id+'-'+width+'.png'),animations:'disabled'});
       }
     }
