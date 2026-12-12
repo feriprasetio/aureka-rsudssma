@@ -42,3 +42,19 @@ After schema application, run
 `db/verification/firebase_workspace_sessions_catalog.sql` using the reviewing
 administrator account. This read-only check does not replace browser login,
 cross-unit denial, role change, logout, replay, or recovery acceptance.
+
+
+## Private Email/Password entry
+The isolated Worker provides the candidate staff sign-in page at
+`/staff-login`. A same-origin POST exchanges the password with the Firebase
+project and checks the provider identity before issuing the app cookie.
+The browser does not store a password, provider token or refresh token.
+Page reload checks the app cookie once; logout revokes it. No new accounts
+are automatically provisioned and GitHub Pages never receives credentials.
+
+`AUREKA_FIREBASE_PASSWORD_PORTAL_ENABLED` defaults to zero and also requires
+both existing Firebase auth/session flags. Keep it disabled until the Worker
+release, real account mapping and authorization tests pass. The candidate
+does not yet open business modules, renew provider sessions, or implement
+account recovery. Run `node --test audit/staff-password-portal.test.mjs`
+to verify browser event wiring without any account or token.
