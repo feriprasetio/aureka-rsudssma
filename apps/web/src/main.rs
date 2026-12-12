@@ -345,7 +345,7 @@ mod preview {
                     <a class="brand" href=move || if entry_route() { "#landing" } else { "#/dashboard" } aria-label="AUREKA"><img class="brandmark" src="./logo-aureka-v2.svg" alt="" width="160" height="136"/><div><strong>"AUREKA"</strong><small>"Hospital Quality Intelligence"</small></div></a>
                     <div class="preferences">
                         <crate::native_session_client::HeaderAccount login=login account_name=account_name notice=account_notice busy=account_busy/>
-                        <div class="workspace-header-preferences" hidden=move || entry_route()>
+                        <div class="workspace-header-preferences" hidden=entry_route>
                         <button type="button" class="secondary nav-mode-control" title="Ubah mode navigasi" aria-label="Ubah mode navigasi" on:click=move |_|{
                             mobile_menu_open.set(false);
                             crate::spatial_settings::cycle(spatial);
