@@ -138,7 +138,13 @@ fn submission_requires_exact_verified_issuer_and_active_unit_without_existing_li
 
 #[test]
 fn activation_plan_needs_independent_scoped_authority_and_fresh_subject_evidence() {
-    assert!(may_prepare_staff_activation(PENDING, PROOF, REVIEW, &[30], false));
+    assert!(may_prepare_staff_activation(
+        PENDING,
+        PROOF,
+        REVIEW,
+        &[30],
+        false
+    ));
     let denied = [
         Review {
             reviewer: APPLICANT,
@@ -158,12 +164,36 @@ fn activation_plan_needs_independent_scoped_authority_and_fresh_subject_evidence
         },
     ];
     for review in denied {
-        assert!(!may_prepare_staff_activation(PENDING, PROOF, review, &[30], false));
+        assert!(!may_prepare_staff_activation(
+            PENDING,
+            PROOF,
+            review,
+            &[30],
+            false
+        ));
     }
     let changed = ProviderEvidence {
         verified_identity: Some(REVIEWER),
     };
-    assert!(!may_prepare_staff_activation(PENDING, changed, REVIEW, &[30], false));
-    assert!(!may_prepare_staff_activation(PENDING, PROOF, REVIEW, &[31], false));
-    assert!(!may_prepare_staff_activation(PENDING, PROOF, REVIEW, &[30], true));
+    assert!(!may_prepare_staff_activation(
+        PENDING,
+        changed,
+        REVIEW,
+        &[30],
+        false
+    ));
+    assert!(!may_prepare_staff_activation(
+        PENDING,
+        PROOF,
+        REVIEW,
+        &[31],
+        false
+    ));
+    assert!(!may_prepare_staff_activation(
+        PENDING,
+        PROOF,
+        REVIEW,
+        &[30],
+        true
+    ));
 }
