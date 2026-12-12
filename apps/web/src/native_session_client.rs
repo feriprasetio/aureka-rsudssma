@@ -227,7 +227,17 @@ pub fn NativeSessionPanel(
                                     notice.set("Sesi berakhir. Silakan masuk kembali.".into());
                                 }
                             }, std::time::Duration::from_secs(u64::from(expires)));
-                            navigate(if rotate { "#native-session" } else { "#/dashboard" });
+                            // Preserve a requested workspace deep link after authentication.
+                            // Forced rotation still takes precedence; never navigate to an external URL.
+                            let requested = web_sys::window()
+                                .and_then(|window| window.location().hash().ok())
+                                .filter(|hash| crate::workspace_navigation::current_workspace(hash).is_some());
+                            let target = if rotate {
+                                "#native-session"
+                            } else {
+                                requested.as_deref().unwrap_or("#/dashboard")
+                            };
+                            navigate(target);
                         }
                         Err(error) => { login.set(None); account_name.set(String::new()); notice.set(error.into()); }
                     }
