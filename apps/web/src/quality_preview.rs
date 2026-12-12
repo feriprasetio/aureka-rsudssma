@@ -22,8 +22,8 @@ pub fn QualityPreview() -> impl IntoView {
     };
     view! {
         <section id="quality-preview" class="panel portal" aria-label="Workspace indikator mutu">
-            <h2>"Indikator mutu — workspace simulasi"</h2>
-            <p class="hint">"Contoh sintetis. Tidak membaca database atau menyimpan data klinis."</p>
+            <h2>"Indikator mutu"</h2>
+            <p class="hint">"Data contoh. Perubahan belum tersimpan."</p>
             <label for="quality-month">"Bulan laporan"</label>
             <select id="quality-month" prop:value=move||month.get().to_string() on:change=move|ev|month.set(event_target_value(&ev).parse().unwrap_or(1))>
                 {(1..=12).zip(["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"]).map(|(m,label)|view!{<option value=m.to_string()>{label}</option>}).collect_view()}

@@ -90,11 +90,11 @@ pub fn WorkspaceTools() -> impl IntoView {
         <div id="workspace-search-panel" hidden=move||!open.get() class="portal-card">
             <label for="workspace-global-query">"Cari nama modul atau bagian"</label>
             <input id="workspace-global-query" type="search" maxlength="120" prop:value=move||query.get() on:input=move|ev|query.set(event_target_value(&ev)) on:keydown=move|ev|{if ev.key()=="Escape"{open.set(false);query.set(String::new());}}/>
-            <p class="hint">"Hanya navigasi antarmuka migrasi. Tidak mencari pasien, staf, atau data rumah sakit."</p>
+            <p class="hint">"Cari menu dan halaman AUREKA."</p>
             {move||open.get().then(||{let q=normalize(&query.get());let terms=q.split_whitespace().collect::<Vec<_>>();let list=search_index().iter().filter(|(_,text)|terms.iter().all(|term|text.contains(*term))).map(|(e,_)|*e).collect::<Vec<_>>();
                 view!{<p role="status">{format!("{} halaman ditemukan",list.len())}</p><ul class="workspace-search-results">{list.into_iter().map(|e|view!{<li><a href=e.href on:click=move|_|{open.set(false);query.set(String::new());}>{e.label}</a><small>{e.module}</small></li>}).collect_view()}</ul>}
             })}
         </div>
-        <div id="workspace-share-panel" hidden=move||!share_open.get() class="portal-card"><label>"Tautan relatif yang aman"<input readonly=true prop:value=move||route_only.get()/></label><p class="hint">"Salin rute modul saja. Parameter, tautan detail sensitif dan token tidak disertakan."</p><a href=move||route_only.get()>"Buka rute"</a></div>
+        <div id="workspace-share-panel" hidden=move||!share_open.get() class="portal-card"><label>"Tautan relatif yang aman"<input readonly=true prop:value=move||route_only.get()/></label><p class="hint">"Salin tautan halaman."</p><a href=move||route_only.get()>"Buka rute"</a></div>
     </section>}
 }

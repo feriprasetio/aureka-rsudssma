@@ -64,7 +64,7 @@ pub fn WorkspaceTabs(sections: &'static [SectionLink], active_section: String) -
         <div class="workspace-tab-band">
             <button type="button" class="secondary workspace-tab-arrow"
                 aria-label="Geser tab ke kiri" on:click=move |_| shift(-1)>"‹"</button>
-            <nav node_ref=strip class="portal-tabs legacy-workspace-tabs" aria-label="Bagian modul (simulasi)">
+            <nav node_ref=strip class="portal-tabs legacy-workspace-tabs" aria-label="Bagian modul">
                 {sections.iter().map(|link| {
                     let active = link.section == active_section;
                     if active {

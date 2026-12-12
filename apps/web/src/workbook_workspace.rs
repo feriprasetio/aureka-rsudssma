@@ -28,19 +28,19 @@ pub fn WorkbookWorkspace() -> impl IntoView {
         busy.set(false);
     };
     view! {<section class="panel portal workspace-form" id="workbook-inspector">
-        <h2>"Inspeksi file XLSX lokal"</h2>
-        <p class="notice">"Gunakan workbook sintetis. Maksimal 5 MiB. File dibaca di perangkat, tidak dikirim ke server. Hanya metadata lembar kerja ditampilkan; bukan izin impor."</p>
+        <h2>"Pemeriksaan file Excel"</h2>
+        <p class="notice">"Pilih file contoh tanpa data pribadi, maksimal 5 MiB. File diperiksa di perangkat dan tidak diunggah."</p>
         <label>"ID unit contoh"<input type="number" min="1" max="100000" prop:value=move||room.get() on:input=move|ev|{room.set(event_target_value(&ev));invalidate();}/></label>
-        <label>"File XLSX sintetis"<input node_ref=selected type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" on:change=move|_|invalidate()/></label>
+        <label>"File Excel"<input node_ref=selected type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" on:change=move|_|invalidate()/></label>
         <div class="actions">
         <button type="button" disabled=move||busy.get() on:click=move|_|{
             invalidate();
             let Some(unit)=room.get_untracked().parse::<u32>().ok().filter(|n|*n>0&&*n<=100000)else{status.set("ID unit tidak valid.".into());return;};
-            let Some(file)=selected.get_untracked().and_then(|el|el.files()).and_then(|files|files.get(0))else{status.set("Pilih file XLSX sintetis.".into());return;};
+            let Some(file)=selected.get_untracked().and_then(|el|el.files()).and_then(|files|files.get(0))else{status.set("Pilih file Excel.".into());return;};
             let name=file.name();
             if !name.to_ascii_lowercase().ends_with(".xlsx")||file.size()<1.0||file.size()>MAX_FILE as f64{status.set("Hanya XLSX berukuran 1 byte–5 MiB.".into());return;}
             let ticket=generation.get_untracked();
-            busy.set(true);status.set("Membaca file secara lokal…".into());
+            busy.set(true);status.set("Membaca file…".into());
             leptos::task::spawn_local(async move{
                 let result=async{
                     let buffer=JsFuture::from(file.array_buffer()).await.map_err(|_|"Tidak dapat membaca file.")?;

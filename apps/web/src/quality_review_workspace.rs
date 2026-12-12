@@ -24,11 +24,11 @@ fn ProfileReview() -> impl IntoView {
     let ambiguous = RwSignal::new(false);
     let reverse = RwSignal::new(false);
     view! {<section class="portal workspace-form" id="profile-version-review">
-        <h2>"Profil indikator · Perbandingan versi"</h2><p class="hint">"Metadata fiktif. Tidak membuat atau menerbitkan profil indikator resmi."</p>
+        <h2>"Profil indikator · Perbandingan versi"</h2><p class="hint">"Data contoh. Profil indikator belum diterbitkan."</p>
         <div class="portal-grid">
             <label class="form-check"><input type="checkbox" prop:checked=move||changes.get() on:change=move|ev|changes.set(event_target_checked(&ev))/>"Hanya perubahan"</label>
             <label class="form-check"><input type="checkbox" prop:checked=move||reverse.get() on:change=move|ev|reverse.set(event_target_checked(&ev))/>"Balik versi pembanding"</label>
-            <label class="form-check"><input type="checkbox" prop:checked=move||ambiguous.get() on:change=move|ev|ambiguous.set(event_target_checked(&ev))/>"Simulasi versi ganda"</label>
+            <label class="form-check"><input type="checkbox" prop:checked=move||ambiguous.get() on:change=move|ev|ambiguous.set(event_target_checked(&ev))/>"Periksa versi ganda"</label>
         </div>
         {move||{let rows=profiles(ambiguous.get());let history=profile_versions::resolve(&rows,&rows[1]);
             if history.ambiguous{return view!{<p role="status">"Riwayat ambigu; perbandingan dihentikan."</p>}.into_any();}
@@ -77,16 +77,16 @@ fn LogbookReview() -> impl IntoView {
     ]);
     let choice = RwSignal::new("ready".to_owned());
     view! {<section class="portal workspace-form" id="logbook-evidence-review">
-        <h2>"Rekonsiliasi bukti logbook"</h2><p class="hint">"Pratinjau kelayakan teknis bukti sintetis; bukan validasi otomatis atau perubahan respons sumber."</p>
-        <label>"Skenario bukti"<select prop:value=move||choice.get() on:change=move|ev|choice.set(event_target_value(&ev))>
+        <h2>"Rekonsiliasi bukti logbook"</h2><p class="hint">"Data contoh. Pemeriksaan bukti bukan keputusan validasi."</p>
+        <label hidden=!crate::staging_session::local_origin()>"Skenario bukti"<select prop:value=move||choice.get() on:change=move|ev|choice.set(event_target_value(&ev))>
             {["ready","validated","draft","review","review_unknown","missing_date","inactive_room","pending","profile_mismatch","source_warning","no_evidence","provider_day","archived"].into_iter().map(|s|view!{<option value=s>{s}</option>}).collect_view()}
         </select></label>
         <div class="actions"><button type="button" disabled=move||records.get().len()>=200 on:click=move|_|{if records.get_untracked().len()<200{records.update(|r|r.push(choice.get_untracked()));}}>"Tambah bukti contoh"</button><button type="button" class="secondary" on:click=move|_|records.set(Vec::new())>"Kosongkan contoh"</button></div>
         {move||{let batch=EvidenceBatch{year:2026,room_id:Some(30),records:records.get().iter().map(|s|evidence(s)).collect()};let p=logbook::preview_evidence(&batch);
             view!{<div class="portal-grid">{[("Bukti nonarsip",p.total),("Eligible teknis",p.eligible),("Tervalidasi",p.validated)].into_iter().map(|(label,n)|view!{<article class="portal-card"><h3>{label}</h3><strong class="portal-value">{n}</strong></article>}).collect_view()}</div>
-                <table class="portal-table"><thead><tr><th>"Status pemeriksaan Rust"</th><th>"Jumlah contoh"</th></tr></thead><tbody>{p.states.into_iter().map(|s|view!{<tr><th scope="row">{s.state}</th><td>{s.count}</td></tr>}).collect_view()}</tbody></table>}
+                <table class="portal-table"><thead><tr><th>"Status pemeriksaan"</th><th>"Jumlah contoh"</th></tr></thead><tbody>{p.states.into_iter().map(|s|view!{<tr><th scope="row">{s.state}</th><td>{s.count}</td></tr>}).collect_view()}</tbody></table>}
         }}
-        <p>"Perubahan pemetaan sumber, koreksi respons, audit trail dan konfirmasi validasi memerlukan API berwenang."</p>
+        <p>"Pemetaan, koreksi respons dan konfirmasi validasi belum tersedia."</p>
     </section>}
 }
 fn risk_fixture(scenario: &str) -> Value {
@@ -102,7 +102,7 @@ fn display(v: &Value) -> String {
 #[component]
 pub fn RiskEffectiveness() -> impl IntoView {
     let scenario = RwSignal::new("pending".to_owned());
-    view! {<section class="portal workspace-form" id="risk-effectiveness"><h2>"Evaluasi efektivitas pengendalian risiko"</h2><p class="hint">"Relasi eksplisit risiko–FMEA–RTP–RTL menggunakan contoh sintetis. Penurunan skor tidak membuktikan efektivitas tanpa evaluasi."</p>
+    view! {<section class="portal workspace-form" id="risk-effectiveness"><h2>"Evaluasi efektivitas pengendalian risiko"</h2><p class="hint">"Data contoh risiko–FMEA–RTP–RTL. Penurunan skor tidak membuktikan efektivitas tanpa evaluasi."</p>
         <label>"Skenario"<select prop:value=move||scenario.get() on:change=move|ev|scenario.set(event_target_value(&ev))><option value="pending">"Belum dievaluasi"</option><option value="evaluated">"Evaluasi contoh tersedia"</option><option value="invalid">"Agregat inkonsisten"</option></select></label>
         {move||{let v=risk_fixture(&scenario.get());if !clinical_contracts::risk_effectiveness(&v,"SYN-RISK"){return view!{<p role="status">"Agregat ditolak karena tidak konsisten."</p>}.into_any();}
             let plans=v["plans"].as_array().cloned().unwrap_or_default();let acts=v["actions"].as_array().cloned().unwrap_or_default();

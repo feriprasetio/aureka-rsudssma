@@ -53,9 +53,9 @@ mod ui {
         let inherent = move || score(likelihood.get(), impact.get());
         let residual = move || score(residual_likelihood.get(), residual_impact.get());
         view! {
-            <section id="risk-workspace" class="portal workspace-form" aria-label="Simulasi matriks risiko">
+            <section id="risk-workspace" class="portal workspace-form" aria-label="Matriks risiko">
                 <h2>"Matriks penilaian risiko"</h2>
-                <p class="notice">"Contoh sintetis; tidak menyimpan register atau menetapkan risiko klinis."</p>
+                <p class="notice">"Data contoh. Hasil tidak menetapkan tingkat risiko resmi."</p>
                 <div class="portal-grid">
                     <article class="portal-card">
                         <h4>"Risiko inheren"</h4>

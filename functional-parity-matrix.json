@@ -2354,5 +2354,28 @@
     "scope": "Port scheduler into Rust Worker, preserving closed month and aggregate SQL. Feature disabled; no production activation.",
     "verification": "Combined exact-commit CI and synthetic scheduler delivery/DB authorization tests required.",
     "release_allowed": false
+  },
+  "hosted_user_facing_copy_2026_12_12": {
+    "status": "prior_head_28_workflows_passed_reconciled_main_ci_pending",
+    "scope": "Common hosted workspace UI; remove development terminology from ordinary navigation, dashboard, clinical and governance workflows, keep test laboratory and fixture selectors loopback-only. No deployment-specific visual banner.",
+    "verified_prior_pr": 117,
+    "verified_prior_ci_count": 28,
+    "source_reference": "Owner-requested production-style UI review; legacy source terminology preserved.",
+    "data_safety": "Hosted dashboard displays unavailable values, not fixture KPI values. Other fixture-only forms and rows retain explicit sample or unsubmitted draft labels, and no production data writes. Remove example labels only after verified live adapters replace their fixtures.",
+    "tests": [
+      "Hosted browser assertions for absence of developer lab and banner; verify deep link fallback, unknown KPI values, visible copy checks across 36 workspace/viewport combinations; existing loopback tests retained."
+    ],
+    "remaining": [
+      "Exact commit CI; reconcile parallel integrated parity PR; full live data, identity, permission, clinical and production acceptance; production base path and security configuration differ from GitHub hosting."
+    ],
+    "release_allowed": false,
+    "reconciled_main_sha": "0e520878d755ed5926e312374efce11d6a280f1b",
+    "prior_failed_head": "03a8a5ef3e58fdb1f65b7cd4ad1b4e4b0f3a794f",
+    "fixes": [
+      "Disambiguate dashboard Action from Leptos Action",
+      "Restore rustfmt layout",
+      "Preserve typography regression and merged migration evidence"
+    ],
+    "prior_validated_head": "044b6d1ae99a63924d125412419f293529bf3ba1"
   }
 }

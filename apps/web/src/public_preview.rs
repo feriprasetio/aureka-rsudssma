@@ -63,9 +63,9 @@ pub fn PublicPreview() -> impl IntoView {
     let levels = aggregate_rows(&risk, "levels");
     let controls = aggregate_rows(&risk, "controls");
     view! {
-        <section id="public-preview" class="panel portal" aria-label="Pratinjau portal publik">
-            <h2>"Portal publik — simulasi"</h2>
-            <p class="hint">"Seluruh angka di bawah adalah contoh sintetis, bukan capaian RS. Belum terhubung ke sumber resmi."</p>
+        <section id="public-preview" class="panel portal" aria-label="Portal informasi publik">
+            <h2>"Portal informasi publik"</h2>
+            <p class="hint">"Data contoh, bukan capaian rumah sakit."</p>
             <div class="portal-tabs" aria-label="Bagian portal">
                 <button id="portal-inm" class="secondary" type="button" aria-pressed=move || (tab.get()=="inm").to_string() on:click=move |_|tab.set("inm")>"INM"</button>
                 <button id="portal-kp" class="secondary" type="button" aria-pressed=move || (tab.get()=="kp").to_string() on:click=move |_|tab.set("kp")>"KP"</button>

@@ -35,7 +35,7 @@ pub fn GovernancePreview() -> impl IntoView {
     };
     view! {
         <section id="governance-preview" class="panel portal workspace-form">
-            <h2>"Tata kelola — tinjauan PDSA sintetis"</h2><p class="hint">"Tanggal contoh: 10 Desember 2026. Tidak mengubah tindak lanjut RS."</p>
+            <h2>"Tinjauan PDSA"</h2><p class="hint">"Tanggal contoh: 10 Desember 2026. Tidak mengubah tindak lanjut RS."</p>
             <div class="portal-grid">
                 <label>"Status"<select id="gov-status" prop:value=move||state.get() on:change=move|ev|state.set(event_target_value(&ev))>{["terbuka","berjalan","selesai","terverifikasi","dibatalkan"].into_iter().map(|s|view!{<option value=s>{s}</option>}).collect_view()}</select></label>
                 <label>"Tenggat"<input id="gov-due" type="date" prop:value=move||due.get() on:input=move|ev|due.set(event_target_value(&ev))/></label>
@@ -54,7 +54,7 @@ pub fn OppePreview() -> impl IntoView {
     let critical = RwSignal::new("standard".to_owned());
     view! {
         <section id="oppe-preview" class="panel portal workspace-form">
-            <h2>"OPPE — skor tiga ranah sintetis"</h2><p class="hint">"Ringkasan contoh, bukan penilaian staf atau keputusan kewenangan klinis."</p>
+            <h2>"OPPE — skor tiga ranah"</h2><p class="hint">"Ringkasan contoh, bukan penilaian staf atau keputusan kewenangan klinis."</p>
             <div class="portal-grid">
                 <label>"Perilaku"<select id="oppe-behavior" prop:value=move||behavior.get() on:change=move|ev|behavior.set(event_target_value(&ev))>{["good","needs_review","pending","na","insufficient_data"].into_iter().map(|s|view!{<option value=s>{s}</option>}).collect_view()}</select></label>
                 <label>"Profesionalisme"<select id="oppe-professional" prop:value=move||professional.get() on:change=move|ev|professional.set(event_target_value(&ev))>{["good","needs_review","pending","na","insufficient_data"].into_iter().map(|s|view!{<option value=s>{s}</option>}).collect_view()}</select></label>
@@ -63,7 +63,7 @@ pub fn OppePreview() -> impl IntoView {
             </div>
             <p id="oppe-summary" role="status">{move||{
                 let c=clinical.get();
-                let items=[ClinicalItem{profile_id:"synthetic".into(),code:"SYN".into(),title:"Contoh".into(),reason:"Contoh sintetis".into(),status:match c.as_str(){"met"=>"meets_target","not_met"=>"below_target",_=>"insufficient_data"}.into(),target_met:match c.as_str(){"met"=>Some(true),"not_met"=>Some(false),_=>None},criticality:critical.get()}];
+                let items=[ClinicalItem{profile_id:"synthetic".into(),code:"SYN".into(),title:"Contoh".into(),reason:"Data contoh".into(),status:match c.as_str(){"met"=>"meets_target","not_met"=>"below_target",_=>"insufficient_data"}.into(),target_met:match c.as_str(){"met"=>Some(true),"not_met"=>Some(false),_=>None},criticality:critical.get()}];
                 let b=[ManualItem{id:"b".into(),status:behavior.get()}];
                 let p=[ManualItem{id:"p".into(),status:professional.get()}];
                 let score=build(&b,&p,&items,4);
