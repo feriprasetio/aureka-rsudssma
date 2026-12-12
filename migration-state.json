@@ -2432,5 +2432,26 @@
     ],
     "next_gate": "G1: verify the candidate in the browser; complete source-to-target route, role and visual coverage.",
     "release_allowed": false
+  },
+  "blueprint_p02_native_auth_fetch": {
+    "status": "implemented_unverified",
+    "requirement": "P02 / ENG-09 and ENG-13, browser native auth transport",
+    "source_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "reviewed_target_sha": "2ff328922d8187f97eb75291713345be78a08e9d",
+    "files_changed": [
+      "apps/web/Cargo.toml",
+      "apps/web/src/native_session_client.rs",
+      "audit/browser-preview.mjs",
+      "functional-parity-matrix.json",
+      "migration-state.json"
+    ],
+    "scope": "Set native authentication fetches to no-store; abort stalled requests after a 20-second deadline, surface a timeout, and leave explicit retry to the operator.",
+    "test_evidence": "Cargo formatting and browser script syntax checked locally. Synthetic browser regression asserts abort, no-store, exactly one attempted login and a re-enabled submit button. Exact integrated candidate CI is required.",
+    "performance_evidence": "Deadline bounds an indefinitely stalled request; no throughput, quota or provider measurements attributed to this patch.",
+    "blockers": [
+      "Operational authorization and native authentication must be exercised through the exact production binding before cutover.",
+      "Additional request coordination and scoped caching requirements remain open."
+    ],
+    "release_allowed": false
   }
 }

@@ -740,6 +740,32 @@ try {
  assert.equal(await native.locator('#native-active').count(),0);
  assert.equal(nativeCalls,3);
  assert.equal(await page.evaluate(()=>JSON.stringify(localStorage).includes('a'.repeat(64))),false);
+ const timed = await context.newPage();
+ await timed.addInitScript(() => {
+   const originalTimeout = window.setTimeout.bind(window);
+   window.setTimeout = (callback, delay, ...args) =>
+     originalTimeout(callback, delay === 20_000 ? 75 : delay, ...args);
+   const originalFetch = window.fetch.bind(window);
+   window.fetch = (request, options) => {
+     if (!(request instanceof Request) || !request.url.endsWith('/api/v1/native/login')) {
+       return originalFetch(request, options);
+     }
+     window.nativeRequestCache = request.cache;
+     window.nativeLoginAttempts = (window.nativeLoginAttempts || 0) + 1;
+     return new Promise((_, reject) => {
+       request.signal.addEventListener('abort', () => reject(request.signal.reason), {once:true});
+     });
+   };
+ });
+ await timed.goto(localUrl+'#native-session');
+ await timed.locator('#native-user').fill('unit.test');
+ await timed.locator('#native-password').fill('synthetic');
+ await timed.locator('#native-login').click();
+ await timed.locator('#native-session').getByRole('status')
+   .filter({hasText:'Waktu permintaan habis.'}).waitFor();
+ assert.equal(await timed.locator('#native-login').isEnabled(),true);
+ assert.deepEqual(await timed.evaluate(() => [window.nativeRequestCache, window.nativeLoginAttempts]),['no-store',1]);
+ await timed.close();
  console.log('AUREKA_NATIVE_SESSION=opaque token, role_code, refresh, logout, no token persistence');
  assert.deepEqual(errors,[]);
  console.log('AUREKA_BROWSER_PREVIEW=7 calculators, 9 theme/mode selections, invalid input, reset, mobile width');
