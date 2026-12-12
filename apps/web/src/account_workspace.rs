@@ -135,7 +135,7 @@ fn PermissionReference() -> impl IntoView {
     view! {
         <section class="panel portal workspace-form" id="permission-reference">
             <h2>"Matriks hak akses"</h2>
-            <p class="hint">"Matriks aktif belum tersedia. Referensi default berasal dari migrasi lama dan tidak mencerminkan izin aktual. Tidak ada perubahan izin melalui halaman ini."</p>
+            <p class="hint">"Hak akses aktual belum tersedia. Matriks berikut merupakan referensi, bukan izin akun."</p>
             <div class="portal-grid">
                 <label>"Cari izin"<input type="search" prop:value=move||search.get() on:input=move|ev|search.set(event_target_value(&ev))/></label>
                 <label>"Tampilkan"<select prop:value=move||mode.get() on:change=move|ev|mode.set(event_target_value(&ev))><option value="unknown">"Status aktual (belum tersedia)"</option><option value="defaults">"Referensi default lama"</option></select></label>
@@ -168,24 +168,24 @@ fn NavigationReference() -> impl IntoView {
     let rotate = RwSignal::new(false);
     view! {
         <section class="panel portal workspace-form">
-            <h2>"Simulasi navigasi berdasarkan peran"</h2><p class="hint">"Peran pilihan hanya untuk simulasi kontrak Rust, bukan sesi atau izin pengguna."</p>
+            <h2>"Referensi navigasi berdasarkan peran"</h2><p class="hint">"Pilihan peran tidak mengubah izin akun."</p>
             <div class="portal-grid">
                 <label>"Peran contoh"<select prop:value=move||role.get() on:change=move|ev|role.set(event_target_value(&ev))>{ROLES.into_iter().map(|(code,label,_)|view!{<option value=code>{label}</option>}).collect_view()}</select></label>
-                <label class="form-check"><input type="checkbox" prop:checked=move||ready.get() on:change=move|ev|ready.set(event_target_checked(&ev))/>"Simulasikan sesi siap"</label>
+                <label class="form-check"><input type="checkbox" prop:checked=move||ready.get() on:change=move|ev|ready.set(event_target_checked(&ev))/>"Lihat menu berdasarkan peran"</label>
                 <label class="form-check"><input type="checkbox" prop:checked=move||rotate.get() on:change=move|ev|rotate.set(event_target_checked(&ev))/>"Wajib ganti kata sandi"</label>
             </div>
             <table class="portal-table"><thead><tr><th>"Bagian Pengaturan"</th><th>"Navigasi contoh"</th></tr></thead><tbody>
             {move||{
                 let r=ROLES.into_iter().find(|(code,_,_)|*code==role.get()).map(|(_,_,r)|r).unwrap_or(Role::Pic);
                 let ctx=WorkspaceContext{role:r,room_id:None,active:ready.get(),permissions_ready:ready.get(),password_change_required:rotate.get(),flags:PermissionFlags::default()};
-                ["profile","security","users","units","system","permissions","mydata","audit","legal","appearance"].into_iter().map(|section|view!{<tr><th scope="row">{section}</th><td>{if ctx.can_open(Module::Settings,section){"Terlihat pada simulasi"}else{"Tidak tersedia"}}</td></tr>}).collect_view()
+                ["profile","security","users","units","system","permissions","mydata","audit","legal","appearance"].into_iter().map(|section|view!{<tr><th scope="row">{section}</th><td>{if ctx.can_open(Module::Settings,section){"Menu referensi"}else{"Tidak tersedia"}}</td></tr>}).collect_view()
             }}</tbody></table>
         </section>
     }
 }
 #[component]
 fn SystemReference() -> impl IntoView {
-    view! {<section class="panel portal"><h2>"Konfigurasi sistem"</h2><p class="hint">"Nilai contoh dari struktur konfigurasi lama; nilai aktual belum dapat dibaca dari server Rust."</p>
+    view! {<section class="panel portal"><h2>"Konfigurasi sistem"</h2><p class="hint">"Nilai referensi. Pengaturan akun aktual belum tersedia."</p>
     <div class="table-scroll"><table class="portal-table"><thead><tr><th>"Konfigurasi"</th><th>"Nilai referensi"</th><th>"Nilai aktif"</th></tr></thead><tbody>
     {SETTINGS.into_iter().map(|(key,label,value)|view!{<tr><th scope="row">{label}<small>{format!(" · {key}")}</small></th><td>{if value.is_empty(){"—"}else{value}}</td><td>"Belum tersedia"</td></tr>}).collect_view()}
     </tbody></table></div></section>}
@@ -209,8 +209,8 @@ pub fn AccountWorkspace(section: String) -> impl IntoView {
         {system.then(||view!{<SystemReference/>})}
         {(!permissions&&!system).then(||view!{
             <section class="panel portal" id="account-workspace">
-            <h2>{label}</h2><p class="hint">"Sesi produksi, data akun dan API administrasi belum tersedia. Tidak ada kredensial yang diminta atau disimpan."</p>
-            <div class="portal-grid"><article class="portal-card"><h3>"Status akun"</h3><p>"Belum terverifikasi"</p></article><article class="portal-card"><h3>"Peran dan unit"</h3><p>"Belum tersedia"</p></article><article class="portal-card"><h3>"Perubahan akun"</h3><p>"Dinonaktifkan sampai API terotorisasi tersedia"</p></article></div>
+            <h2>{label}</h2><p class="hint">"Data akun belum tersedia."</p>
+            <div class="portal-grid"><article class="portal-card"><h3>"Status akun"</h3><p>"Belum terverifikasi"</p></article><article class="portal-card"><h3>"Peran dan unit"</h3><p>"Belum tersedia"</p></article><article class="portal-card"><h3>"Perubahan akun"</h3><p>"Tindakan belum tersedia"</p></article></div>
             <a class="workspace-shortcut" href="#staging-session">"Buka sesi pengembangan (loopback saja)"</a>
             </section>
         })}
