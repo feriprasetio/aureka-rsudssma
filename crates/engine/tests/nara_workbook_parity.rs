@@ -52,8 +52,24 @@ fn source_nara_workbook_parity() {
             "{c}"
         );
     }
+    for c in f["logbookRouting"].as_array().unwrap() {
+        let actual: Vec<_> = w::logbook_routing_blockers(
+            c["name"].as_str().unwrap(),
+            c["room"].as_u64().unwrap() as u32,
+            c["year"].as_u64().unwrap() as u32,
+        )
+        .into_iter()
+        .map(|blocker| match blocker {
+            w::LogbookRoutingBlocker::YearMismatch(year) => json!(["year", year]),
+            w::LogbookRoutingBlocker::AnnualMaster => json!(["master"]),
+            w::LogbookRoutingBlocker::OtherRoom { id, label } => json!(["room", id, label]),
+        })
+        .collect();
+        assert_eq!(json!(actual), c["blockers"], "{c}");
+    }
+    let keys = ["tables", "visuals", "workbooks", "logbookRouting"];
     println!(
         "AUREKA_NARA_WORKBOOK_PARITY={:?}",
-        ["tables", "visuals", "workbooks"].map(|k| f[k].as_array().unwrap().len())
+        keys.map(|k| f[k].as_array().unwrap().len())
     );
 }
