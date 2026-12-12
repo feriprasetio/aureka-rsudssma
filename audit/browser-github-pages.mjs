@@ -48,6 +48,33 @@ try {
   await page.getByRole('button',{name:'Semua',exact:true}).click();
   assert.equal(await page.locator('#public-landing .entry-indicator:visible').count(),13);
   assert.equal(await page.locator('#workspace-nav').count(),0);
+  assert.equal(await page.locator('#public-landing a[href="#native-session"]').count(),0);
+  const entryRequests=served.length;
+  for(const width of [320,390,768,1363,1440]){
+    await page.setViewportSize({width,height:936});
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'entry '+width);
+    await page.locator('#entry-explore').click();
+    assert.equal(await page.locator('.entry-tabs').evaluate(el=>el===document.activeElement),true);
+    await page.getByRole('button',{name:'Keselamatan Pasien',exact:true}).click();
+    await page.locator('#public-safety').waitFor();
+    assert.equal(await page.locator('.entry-indicator').count(),0);
+    assert.match(await page.locator('#public-safety').innerText(),/berdasarkan Jenis Insiden/);
+    assert.equal(await page.locator('#public-incident-chart[data-state="unavailable"] .incident-row').count(),5);
+    assert.equal(await page.locator('#public-incident-chart .incident-bar').count(),0);
+    assert.ok((await page.locator('#public-incident-chart .incident-count').allInnerTexts()).every(v=>v==='—'));
+    await page.getByRole('button',{name:'Manajemen Risiko',exact:true}).click();
+    await page.locator('#public-risk').waitFor();
+    assert.match(await page.locator('#public-risk').innerText(),/Peta Risiko Rumah Sakit/);
+    assert.equal(await page.locator('#public-risk-heatmap[data-state="unavailable"] td').count(),25);
+    assert.ok((await page.locator('#public-risk-heatmap .risk-cell-count').allInnerTexts()).every(v=>v==='—'));
+    assert.match(await page.locator('#public-risk-heatmap figcaption').innerText(),/Template matriks/);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'risk '+width);
+    await page.getByRole('button',{name:'Verifikasi Sertifikat',exact:true}).click();
+    await page.getByRole('button',{name:'Indikator Nasional Mutu',exact:true}).click();
+    assert.equal(await page.locator('.entry-indicator').count(),13);
+  }
+  assert.equal(served.length,entryRequests,'local entry interactions must not request data');
+  await page.setViewportSize({width:390,height:844});
   await page.locator('#header-account a[href="#native-session"]').click();
   await page.locator('#native-session').waitFor();
   assert.equal(await page.locator('#native-user').isDisabled(),true);
@@ -56,10 +83,12 @@ try {
   assert.equal(await page.locator('a[href*="AUREKA-Hospital-Quality-Intelligence"]').count(),0);
   assert.equal(await page.locator('a[href*="aureka-rsudssma.pages.dev"]').count(),0);
   const unavailable = page.locator('#native-session').getByText('Layanan masuk tidak tersedia pada alamat ini.',{exact:true});
-  for (const width of [320,390,1363]) {
+  for (const width of [320,390,768,1363,1440]) {
     await page.setViewportSize({width,height:936});
     assert.equal(await unavailable.isVisible(),true);
     assert.equal(await page.locator('#native-login').isDisabled(),true);
+    assert.equal(await page.locator('#native-session form').isVisible(),false);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'login '+width);
   }
   await page.setViewportSize({width:390,height:844});
   await page.locator('#native-session a[href="#landing"]').click();
