@@ -54,7 +54,7 @@ pub fn InsightsWorkspace() -> impl IntoView {
     view! {
         <section id="hospital-insights" class="panel portal workspace-form">
             <h2>"Analitik Rumah Sakit · Infografis"</h2>
-            <p class="hint">"Data sintetis untuk konversi tampilan. Unit A dan B adalah contoh; bukan data, cakupan akses atau laporan resmi RS."</p>
+            <p class="hint">"Data contoh · Unit A dan B."</p>
             <div class="portal-grid">
                 <label>"Tahun contoh"<select prop:value=move||year.get() on:change=move|ev|year.set(event_target_value(&ev))><option value="2026">"2026"</option><option value="2027">"2027"</option></select></label>
                 <label>"Cakupan contoh"<select prop:value=move||unit.get() on:change=move|ev|unit.set(event_target_value(&ev))><option value="all">"Seluruh unit contoh"</option><option value="a">"Unit A"</option><option value="b">"Unit B"</option></select></label>
@@ -75,7 +75,7 @@ pub fn InsightsWorkspace() -> impl IntoView {
                     "line"=>{
                         let xy=|i:usize,v:u32|(36.0+i as f64*54.0,218.0-v as f64/max*180.0);
                         let segments=values.windows(2).enumerate().filter_map(|(i,w)|Some((xy(i,w[0]?),xy(i+1,w[1]?)))).collect::<Vec<_>>();
-                        view!{<svg class="insights-svg" viewBox="0 0 670 250" role="img" aria-label="Tren volume bulanan sintetis">
+                        view!{<svg class="insights-svg" viewBox="0 0 670 250" role="img" aria-label="Tren volume bulanan (contoh)">
                             <line x1="36" y1="218" x2="630" y2="218" stroke="currentColor"/>
                             {segments.into_iter().map(|((x1,y1),(x2,y2))|view!{<line x1=x1.to_string() y1=y1.to_string() x2=x2.to_string() y2=y2.to_string() stroke="var(--accent)" stroke-width="3"/>}).collect_view()}
                             {values.into_iter().enumerate().filter_map(|(i,v)|v.map(|v|(i,v))).map(|(i,v)|{let (x,y)=xy(i,v);view!{<circle cx=x.to_string() cy=y.to_string() r="4" fill="var(--accent)"><title>{format!("{}: {}",MONTHS[i],v)}</title></circle>}}).collect_view()}

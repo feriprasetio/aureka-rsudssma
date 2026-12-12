@@ -73,7 +73,7 @@ pub fn RealcostWorkspace() -> impl IntoView {
     view! {
         <section id="realcost-workspace" class="panel portal workspace-form">
             <h2>"Realcost · Rekonsiliasi biaya"</h2>
-            <p class="hint">"Simulasi angka sintetis satu episode; jangan masukkan identitas atau tagihan pasien. Tidak ada akses, impor, atau penyimpanan data produksi."</p>
+            <p class="hint">"Data contoh satu episode. Jangan masukkan identitas atau tagihan pasien."</p>
             <div class="portal-grid">
                 <Amount label="Tarif rumah sakit (Rp)" value=hospital/><Amount label="Tarif INA-CBG (Rp)" value=package/>
                 <Amount label="Total tarif (Rp)" value=total/><Amount label="Tarif poli eks (Rp)" value=extra/>
