@@ -444,6 +444,18 @@ try {
  await page.locator('#cp-diagnosis-detail[data-diagnosis=mastektomi]').waitFor();
  assert.equal(await page.locator('#cp-diagnosis-detail .portal-value').first().innerText(),'60.00%');
  assert.equal(await page.locator('#cp-diagnosis-detail[data-diagnosis=stroke]').count(),0);
+ await page.goto('http://127.0.0.1:8765/#MUTU-KLINIS/Clinical-Pathway/STROKE');
+ const mixedCaseStroke = page.locator('#cp-diagnosis-detail[data-diagnosis=stroke]');
+ const mixedCaseMastectomy = page.locator('#cp-diagnosis-detail[data-diagnosis=mastektomi]');
+ await mixedCaseStroke.waitFor();
+ assert.equal(await mixedCaseStroke.locator('.portal-value').first().innerText(),'80.00%');
+ assert.equal(await mixedCaseMastectomy.count(),0);
+ await page.reload();
+ await mixedCaseStroke.waitFor();
+ await page.goto('http://127.0.0.1:8765/#/peningkatan-kinerja-klinis/clinical-pathway/MASTEKTOMI');
+ await mixedCaseMastectomy.waitFor();
+ assert.equal(await mixedCaseMastectomy.locator('.portal-value').first().innerText(),'60.00%');
+ assert.equal(await mixedCaseStroke.count(),0);
  await page.goto('http://127.0.0.1:8765/#/peningkatan-kinerja-klinis/clinical-pathway/contoh-tidak-ada');
  await page.locator('#cp-diagnosis-missing').waitFor();
  assert.equal(await page.locator('#cp-diagnosis-detail').count(),0);

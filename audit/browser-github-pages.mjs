@@ -161,16 +161,6 @@ try {
   await page.reload();
   await mastectomy.waitFor();
   assert.equal(await mastectomy.locator('.portal-value').first().innerText(),'60.00%');
-  await page.goto(base.href+'#MUTU-KLINIS/Clinical-Pathway/STROKE');
-  await stroke.waitFor();
-  assert.equal(await stroke.locator('.portal-value').first().innerText(),'80.00%');
-  assert.equal(await mastectomy.count(),0);
-  await page.reload();
-  await stroke.waitFor();
-  await page.goto(base.href+cp+'/MASTEKTOMI');
-  await mastectomy.waitFor();
-  assert.equal(await mastectomy.locator('.portal-value').first().innerText(),'60.00%');
-  assert.equal(await stroke.count(),0);
   await page.goto(base.href+cp+'/tidak-dikenal');
   await page.locator('#cp-diagnosis-missing').waitFor();
   assert.equal(await page.locator('#cp-diagnosis-detail').count(),0);

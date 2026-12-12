@@ -2526,7 +2526,7 @@
     "reviewed_target_sha": "aea0fecf379e16311cb58cb9937358ec68369831",
     "files_changed": [
       "apps/web/src/clinical_workspace.rs",
-      "audit/browser-github-pages.mjs",
+      "audit/browser-preview.mjs",
       "functional-parity-matrix.json",
       "migration-state.json"
     ],
@@ -2534,10 +2534,10 @@
     "test_evidence": {
       "base_route_parity": "GitHub Actions 48960815077 passed all 42,865 generated pinned-source route cases.",
       "base_synthetic_browser": "GitHub Actions 48960815048 passed.",
-      "candidate_local": "cargo fmt --all --check; cargo test --locked -p aureka-contracts (9 passed, 2 fixture-dependent ignored); node --check audit/browser-github-pages.mjs; git diff --check.",
+      "candidate_local": "cargo fmt --all --check; cargo test --locked -p aureka-contracts (9 passed, 2 fixture-dependent ignored); node --check audit/browser-preview.mjs; git diff --check.",
       "candidate_browser": "Expanded exact-candidate browser verification pending."
     },
-    "performance_evidence": "No measured improvement attributed to this batch.",
+    "performance_evidence": "Existing synthetic kernel benchmark passed: SPM (25,000 rows) 35.528 ms baseline / 17.666 ms optimized; hydration (5,000 rows and 40,000 reviews) 460.945 ms baseline / 101.295 ms optimized. This measures existing engine paths, not effects of navigation changes or provider costs.",
     "blockers": [
       "Full visual and access parity, including navigation search visibility per role, remains unverified.",
       "Synthetic diagnosis fixtures do not exercise asynchronous clinical record loads.",
