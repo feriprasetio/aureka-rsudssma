@@ -2301,5 +2301,19 @@
     "scope": "Same-origin auth transport, legacy quality HTTP boundaries, Clinical Pathway search/navigation; no redesign.",
     "verification": "Run exact combined Rust, browser, Workerd, and packaging CI before merging. Individual PR results do not prove the combined candidate. Clinical Pathway fixture tests do not establish live catalog parity.",
     "release_allowed": false
+  },
+  "verified_metadata_and_workbook_candidates_2026_12_12": {
+    "base_sha": "286c7bc9f1b41cfa10826b721cd64b6519227f66",
+    "source_pr_heads": {
+      "129": "c7c51662eb8046738d2a068e2f9a093850d12e75",
+      "131": "dc1d41cb827d74ab4952204a4347d12fd16dbad8"
+    },
+    "isolated_ci": {
+      "129": 27,
+      "131": 29
+    },
+    "scope": "Clinical Pathway metadata-only catalog visibility/search and pre-read Excel Logbook selection checks. No live reads, upload, or saved data. Indonesian ICU collation equivalence unproven.",
+    "verification": "Exact combined CI required. No release promotion.",
+    "release_allowed": false
   }
 }
