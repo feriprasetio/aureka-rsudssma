@@ -111,11 +111,7 @@ pub fn preview_sections(module: Module) -> &'static [SectionLink] {
             "#/indikator-mutu/monitoring",
             "Monitoring Pelaporan",
         ),
-        link(
-            "result-unit",
-            "#/indikator-mutu/hasil-capaian",
-            "Per Unit",
-        ),
+        link("result-unit", "#/indikator-mutu/hasil-capaian", "Per Unit"),
         link("spm", "#/indikator-mutu/spm", "Standar Pelayanan Minimal"),
         link(
             "pic-performance",
@@ -241,11 +237,7 @@ pub fn preview_sections(module: Module) -> &'static [SectionLink] {
             "Tenaga Kerja",
         ),
         link("team", "#/sumber-daya-manusia/team", "Tim dan Penugasan"),
-        link(
-            "oppe-fppe",
-            "#/sumber-daya-manusia/oppe-fppe",
-            "OPPE",
-        ),
+        link("oppe-fppe", "#/sumber-daya-manusia/oppe-fppe", "OPPE"),
         link("fppe", "#/sumber-daya-manusia/fppe", "FPPE"),
         link(
             "training",
@@ -844,7 +836,10 @@ mod tests {
         let cases = [
             ("#/indikator-mutu/hasil-capaian", "quality-results"),
             ("#/indikator-mutu/monitoring", "quality-monitoring"),
-            ("#/peningkatan-kinerja-klinis/clinical-pathway/manual", "audit-pathway"),
+            (
+                "#/peningkatan-kinerja-klinis/clinical-pathway/manual",
+                "audit-pathway",
+            ),
             ("#/keselamatan-pasien/survey", "grp-culture"),
             ("#/manajemen-risiko/fmea-overview", "grp-fmea"),
             ("#/sekretariat/undangan", "administration"),
