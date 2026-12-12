@@ -7,7 +7,7 @@ const source = readFileSync(new URL("../apps/web/managed-auth/panel.js", import.
   .replace(/^import .*createAuthClient.*\n/m, "");
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
-function setup({getSession, href = "https://aureka-rsudssma.pages.dev/"} = {}) {
+function setup({getSession, verifyEmail, href = "https://aureka-rsudssma.pages.dev/"} = {}) {
   let tokenCalls = 0, fetchCalls = 0, loginCalls = 0, id = 0;
   const timers = new Map();
   const location = new URL(href);
@@ -49,6 +49,7 @@ function setup({getSession, href = "https://aureka-rsudssma.pages.dev/"} = {}) {
     token:async()=>{tokenCalls++;return {data:{token:"aaa.bbb.ccc"}};},
     signIn:{email:async()=>{loginCalls++;return {data:{}};}},
     signOut:async()=>({data:{}}),
+    emailOtp: {verifyEmail: verifyEmail || (async()=>({data:{}}))},
     resetPassword: async()=>{resetCalls++;return {data:{}};}
   };
   vm.runInNewContext(source,{
@@ -142,4 +143,24 @@ test("root recovery callback mounts on the login hash and removes callback param
   h.form.submit({preventDefault(){}});await flush();
   assert.equal(h.calls().resetCalls,1);
   assert.equal(h.buttons.reset.hidden,true);
+});
+
+test("verified email refreshes only the matching provider account without opening workspace", async () => {
+  for (const matching of [true, false]) {
+    let verified = false;
+    const h = setup({
+      getSession: async () => ({data: verified ? {user: {emailVerified: true, email: matching ? "staff@example.invalid" : "other@example.invalid"}} : null}),
+      verifyEmail: async () => { verified = true; return {data: {}}; },
+    });
+    await flush();
+    h.fields.email.value = "staff@example.invalid";
+    h.fields.code.value = "000000";
+    h.buttons.verify.click();
+    await flush();
+    assert.equal(h.fields.code.value, "");
+    assert.equal(h.calls().fetchCalls, matching ? 1 : 0);
+    assert.equal(h.session.hidden, !matching);
+    assert.match(h.status.textContent, /Email.*terverifikasi/);
+    assert.deepEqual(h.navigation, []);
+  }
 });
