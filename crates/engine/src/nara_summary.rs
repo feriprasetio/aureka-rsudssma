@@ -30,6 +30,26 @@ pub fn fields(topic: &str) -> Option<&'static [&'static str]> {
     }
 }
 
+/// Project the existing database privacy-banded view into the same wire contract.
+/// Never accept raw numeric counts, missing bands, or arbitrary topic names.
+pub fn from_banded_report(topic: &str, period: &str, report: &Value) -> Option<Value> {
+    let mut counts = serde_json::Map::new();
+    let report = report.as_object()?;
+    for field in fields(topic)? {
+        counts.insert((*field).to_owned(), report.get(*field)?.clone());
+    }
+    validate(
+        topic,
+        &json!({
+            "mode": "deterministic",
+            "model": "aureka-rule-engine-v1",
+            "topic": topic,
+            "period": period,
+            "counts": counts
+        }),
+    )
+}
+
 /// Reconstruct a response only from allowed fields. Never relay upstream free text.
 pub fn validate(topic: &str, input: &Value) -> Option<Value> {
     let fields = fields(topic)?;
@@ -84,6 +104,33 @@ mod tests {
             counts.insert((*field).to_owned(), json!("10-49"));
         }
         json!({"mode":"deterministic","model":"aureka-rule-engine-v1","topic":"overview","period":"2026-11-01","counts":counts,"answer":"synthetic upstream narrative"})
+    }
+
+    #[test]
+    fn database_projection_preserves_contract_and_suppresses_other_fields() {
+        for topic in ["overview", "quality", "risk"] {
+            let mut report = serde_json::Map::new();
+            for field in fields(topic).unwrap() {
+                report.insert((*field).to_owned(), json!("not shared"));
+            }
+            report.insert("incident_records_in_period".into(), json!(17));
+            let mut report = Value::Object(report);
+            let actual = from_banded_report(topic, "2026-11-01", &report).unwrap();
+            assert_eq!(
+                actual["counts"].as_object().unwrap().len(),
+                fields(topic).unwrap().len()
+            );
+            assert!(actual["counts"].get("incident_records_in_period").is_none());
+            assert!(actual.get("answer").is_none());
+            let key = fields(topic).unwrap()[0];
+            report[key] = json!(12);
+            assert!(from_banded_report(topic, "2026-11-01", &report).is_none());
+            report[key] = json!("10-49");
+            assert!(from_banded_report(topic, "2026-00-01", &report).is_none());
+            report.as_object_mut().unwrap().remove(key);
+            assert!(from_banded_report(topic, "2026-11-01", &report).is_none());
+        }
+        assert!(from_banded_report("unknown", "2026-11-01", &json!({})).is_none());
     }
 
     #[test]
