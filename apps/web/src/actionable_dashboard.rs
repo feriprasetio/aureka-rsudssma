@@ -1,4 +1,4 @@
-//! Synthetic dashboard presentation slice. No clinical records or API access.
+//! Dashboard presentation and period controls. Operational sources are not yet connected.
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Filter {
@@ -178,6 +178,48 @@ const PIC_ASSIGNMENTS: [(&str, bool); 6] = [
     ("PIC-E", false),
 ];
 
+fn recent_months(year: u32, month: u32) -> Vec<(String, String)> {
+    const MONTH_NAMES: [&str; 12] = [
+        "Januari",
+        "Februari",
+        "Maret",
+        "April",
+        "Mei",
+        "Juni",
+        "Juli",
+        "Agustus",
+        "September",
+        "Oktober",
+        "November",
+        "Desember",
+    ];
+    if !(1..=12).contains(&month) || year < 2 {
+        return Vec::new();
+    }
+    let mut periods = Vec::with_capacity(12);
+    for offset in 0..12 {
+        let index = year * 12 + month - 1 - offset;
+        let y = index / 12;
+        let m = index % 12 + 1;
+        periods.push((
+            format!("{y:04}-{m:02}"),
+            format!("{} {y}", MONTH_NAMES[(m - 1) as usize]),
+        ));
+    }
+    periods
+}
+
+fn scoped_actions(month: &str, fixture_mode: bool) -> Vec<Action> {
+    period_actions(month)
+        .iter()
+        .copied()
+        .map(|action| Action {
+            count: if fixture_mode { action.count } else { None },
+            ..action
+        })
+        .collect()
+}
+
 fn period_actions(month: &str) -> &'static [Action] {
     if pic_reporting_active(month) {
         &ACTIONS
@@ -208,7 +250,25 @@ mod ui {
         } else {
             Filter::Unknown
         });
-        let period = RwSignal::new("2027-01".to_owned());
+        // Pontianak uses UTC+07:00 throughout the year. Read the actual
+        // hospital month in hosted builds; keep the isolated test fixture fixed.
+        let clock = js_sys::Date::new(&(js_sys::Date::now() + 25_200_000.0).into());
+        let periods = if fixture_mode {
+            recent_months(2027, 1)
+        } else {
+            recent_months(clock.get_utc_full_year(), clock.get_utc_month() + 1)
+        };
+        let period = RwSignal::new(
+            periods
+                .first()
+                .map(|(value, _)| value.clone())
+                .unwrap_or_default(),
+        );
+        let settings_open = RwSignal::new(false);
+        let show_actions = RwSignal::new(true);
+        let show_trend = RwSignal::new(true);
+        let show_progress = RwSignal::new(true);
+        let show_activity = RwSignal::new(true);
         let targets = summarize_targets(if fixture_mode { &TARGETS } else { &[] });
         let people = summarize_pic(if fixture_mode { &PIC_ASSIGNMENTS } else { &[] });
         let attainment = targets.percentage.map_or_else(
@@ -245,16 +305,40 @@ mod ui {
                         <label for="dashboard-period">"Periode"</label>
                         <select id="dashboard-period" prop:value=move || period.get()
                             on:change=move |event| period.set(event_target_value(&event))>
-                            <option value="2027-01">"Januari 2027"</option>
-                            <option value="2026-12">"Desember 2026"</option>
+                            {periods.into_iter().map(|(value, label)| view! {
+                                <option value=value>{label}</option>
+                            }).collect_view()}
                         </select>
                     </div>
                 </header>
                 <div class="dashboard-controls" aria-label="Akses ruang kerja">
                     <a class="workspace-section-link" href="#/analitik-rumah-sakit">"Analitik lengkap"</a>
                     <a class="workspace-section-link" href="#/nara-ai">"NARA"</a>
+                    <button type="button" class="secondary" id="dashboard-settings-toggle"
+                        aria-expanded=move || settings_open.get().to_string()
+                        aria-controls="dashboard-settings"
+                        on:click=move |_| settings_open.update(|open| *open = !*open)>"Atur dashboard"</button>
                     <a class="workspace-section-link" href="#/pengaturan/appearance">"Atur tampilan"</a>
                 </div>
+                <section id="dashboard-settings" hidden=move || !settings_open.get()>
+                    <h2>"Panel tambahan"</h2>
+                    <div class="dashboard-controls">
+                        <label><input type="checkbox" prop:checked=move || show_actions.get()
+                            on:change=move |event| show_actions.set(event_target_checked(&event))/>" Perhatian manajemen"</label>
+                        <label><input type="checkbox" prop:checked=move || show_trend.get()
+                            on:change=move |event| show_trend.set(event_target_checked(&event))/>" Tren mutu"</label>
+                        <label><input type="checkbox" prop:checked=move || show_progress.get()
+                            on:change=move |event| show_progress.set(event_target_checked(&event))/>" Progres PIC"</label>
+                        <label><input type="checkbox" prop:checked=move || show_activity.get()
+                            on:change=move |event| show_activity.set(event_target_checked(&event))/>" Aktivitas PIC"</label>
+                    </div>
+                    <button type="button" class="secondary" on:click=move |_| {
+                        show_actions.set(true);
+                        show_trend.set(true);
+                        show_progress.set(true);
+                        show_activity.set(true);
+                    }>"Pulihkan default"</button>
+                </section>
                 {fixture_mode.then(|| view! { <p class="hint" role="note">"Data contoh, bukan capaian rumah sakit."</p> })}
                 <h2>"Ringkasan kinerja"</h2>
                 <div id="dashboard-kpis" class="portal-grid">
@@ -289,6 +373,7 @@ mod ui {
                     hidden=move || pic_reporting_active(&period.get())>
                     "Pelaporan PIC belum menjadi periode kepatuhan pada tahun transisi 2026."
                 </p>
+                <section id="dashboard-management" hidden=move || !show_actions.get()>
                 <h2>"Perhatian manajemen"</h2>
                 <div class="portal-tabs" role="group" aria-label="Filter antrean pekerjaan">
                     {[Filter::All, Filter::Attention, Filter::Unknown, Filter::Clear]
@@ -296,13 +381,13 @@ mod ui {
                             <button type="button" class="secondary"
                                 aria-pressed=move || (filter.get() == item).to_string()
                                 on:click=move |_| filter.set(item)>
-                                {label(item)} " " {move || if fixture_mode { visible_actions(period_actions(&period.get()), item).len().to_string() } else { String::new() }}
+                                {label(item)} " " {move || visible_actions(&scoped_actions(&period.get(), fixture_mode), item).len().to_string()}
                             </button>
                         }).collect_view()}
                 </div>
                 <p class="hint">"Jumlah pada filter adalah kategori pekerjaan, bukan jumlah kasus gabungan. — = belum tersedia, bukan nol."</p>
                 <div id="dashboard-action-list" class="portal-grid" aria-live="polite">
-                    {move || { let actions = period_actions(&period.get()).iter().copied().map(|action| super::Action { count: if fixture_mode { action.count } else { None }, ..action }).collect::<Vec<_>>(); visible_actions(&actions, filter.get()).into_iter().map(|action| {
+                    {move || { let actions = scoped_actions(&period.get(), fixture_mode); let visible = visible_actions(&actions, filter.get()); if visible.is_empty() { return view! { <p class="hint">"Tidak ada kategori pada filter ini."</p> }.into_any(); } visible.into_iter().map(|action| {
                         let state = status(action.count);
                         view! {
                             <article class="portal-card dashboard-action">
@@ -314,8 +399,37 @@ mod ui {
                                 <a class="workspace-shortcut" href=action.href>"Buka ruang kerja"</a>
                             </article>
                         }
-                    }).collect_view() }}
+                    }).collect_view().into_any() }}
                 </div>
+                </section>
+                <section id="dashboard-trend" hidden=move || !show_trend.get()>
+                    <h2>"Tren pemenuhan standar mutu"</h2>
+                    <p class="hint">"Belum ada rangkaian hasil bulanan yang dapat ditampilkan. Bulan tanpa nilai bukan nol."</p>
+                    <a class="workspace-shortcut" href="#/indikator-mutu/hasil-capaian">"Hasil capaian"</a>
+                </section>
+                <section id="dashboard-pic-progress" hidden=move || !show_progress.get() || !pic_reporting_active(&period.get())>
+                    <h2>"Progres pelaporan PIC"</h2>
+                    <p class="hint">"Belum ada riwayat tanggal input yang dapat ditampilkan."</p>
+                    <a class="workspace-shortcut" href="#/indikator-mutu/monitoring/kinerja-pic">"Monitoring PIC"</a>
+                </section>
+                <section id="dashboard-pic-activity" hidden=move || !show_activity.get() || !pic_reporting_active(&period.get())>
+                    <h2>"Pelaporan PIC terbaru"</h2>
+                    <p class="hint">"Belum ada aktivitas terverifikasi yang dapat ditampilkan."</p>
+                    <a class="workspace-shortcut" href="#/indikator-mutu/monitoring/kinerja-pic">"Lihat semua"</a>
+                </section>
+                {(!fixture_mode).then(|| view! {
+                    <section id="dashboard-source-status" aria-label="Ketersediaan data dashboard">
+                        <h2>"Status sumber data"</h2>
+                        <p role="status">{move || if pic_reporting_active(&period.get()) { "0 dari 4 sumber terhubung" } else { "0 dari 3 sumber terhubung" }}</p>
+                        <ul>
+                            <li hidden=move || !pic_reporting_active(&period.get())>"Pelaporan PIC — belum terhubung"</li>
+                            <li>"Capaian indikator — belum terhubung"</li>
+                            <li>"Keselamatan pasien — belum terhubung"</li>
+                            <li>"Antrean operasional — belum terhubung"</li>
+                        </ul>
+                        <p class="hint">"— = belum tersedia, bukan nol."</p>
+                    </section>
+                })}
                 {fixture_mode.then(|| view! { <p><a class="workspace-shortcut" href="#preview">"Laboratorium kalkulasi"</a></p> })}
             </section>
         }
@@ -388,6 +502,25 @@ mod tests {
         assert!(!pic_reporting_active("２０２７-01"));
         assert_eq!(period_actions("2026-12").len(), 7);
         assert_eq!(period_actions("2027-01").len(), 8);
+    }
+
+    #[test]
+    fn recent_periods_cross_year_boundary_without_future_months() {
+        let periods = recent_months(2026, 12);
+        assert_eq!(periods.len(), 12);
+        assert_eq!(periods[0], ("2026-12".into(), "Desember 2026".into()));
+        assert_eq!(periods[11].0, "2026-01");
+        assert_eq!(recent_months(2027, 1)[1].0, "2026-12");
+        assert!(recent_months(2027, 13).is_empty());
+    }
+
+    #[test]
+    fn hosted_action_counts_are_never_fabricated() {
+        let actions = scoped_actions("2027-01", false);
+        assert_eq!(visible_actions(&actions, Filter::Unknown).len(), 8);
+        assert!(visible_actions(&actions, Filter::Clear).is_empty());
+        assert!(visible_actions(&actions, Filter::Attention).is_empty());
+        assert_eq!(scoped_actions("2026-12", false).len(), 7);
     }
 
     #[test]
