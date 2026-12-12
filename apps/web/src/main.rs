@@ -231,7 +231,9 @@ mod preview {
                 && !hash.starts_with("#v/")
                 && !matches!(hash, "#native-session" | "#landing")
         };
-        let lab_visited = RwSignal::new(is_laboratory(&route_hash.get_untracked()));
+        let lab_visited = RwSignal::new(
+            crate::staging_session::local_origin() && is_laboratory(&route_hash.get_untracked()),
+        );
         let clinical_search = RwSignal::new(String::new());
         let mobile_menu_open = RwSignal::new(false);
         let mobile_trigger = NodeRef::<leptos::html::Button>::new();
@@ -244,7 +246,10 @@ mod preview {
             }) {
                 clinical_search.set(String::new());
             }
-            if is_laboratory(&hash) && !lab_visited.get_untracked() {
+            if crate::staging_session::local_origin()
+                && is_laboratory(&hash)
+                && !lab_visited.get_untracked()
+            {
                 lab_visited.set(true);
             }
             route_hash.set(hash);
@@ -316,7 +321,11 @@ mod preview {
         on_cleanup(move || storage_listener.remove());
 
         let selected = RwSignal::new("sum".to_owned());
-        let input = RwSignal::new(sample("sum"));
+        let input = RwSignal::new(if crate::staging_session::local_origin() {
+            sample("sum")
+        } else {
+            String::new()
+        });
         let result = RwSignal::new(String::new());
         let error = RwSignal::new(false);
         let main_content = NodeRef::<leptos::html::Main>::new();
@@ -573,6 +582,10 @@ mod preview {
                                     }).then(|| view! { <p role="status" class="hint">"Belum ada data yang dapat ditampilkan."</p> })}
                                     {(destination.module == Module::Settings && destination.section == "appearance")
                                         .then(|| view! { <crate::appearance_settings::AppearanceSettings prefs=appearance spatial=spatial/> })}
+                                    // Only mount synthetic workspaces on trusted local test origins.
+                                    // Hosted routes retain their navigation and show a truthful unavailable
+                                    // state until a verified operational adapter is wired in.
+                                    {if crate::staging_session::local_origin() { view! {
                                     {(destination.module == Module::Secretariat)
                                         .then(|| view! { <crate::secretariat_workspace::SecretariatWorkspace invitations=destination.section == "invitations"/> })}
                                     {(destination.module == Module::Insights).then(|| view! { <crate::insights_workspace::InsightsWorkspace/> })}
@@ -621,6 +634,15 @@ mod preview {
                                     {clinical.map(|slug| view! {
                                         <ClinicalWorkspace slug=slug search=clinical_search/>
                                     })}
+                                    }.into_any() } else { view! {
+                                        {(!(destination.module == Module::Settings && destination.section == "appearance")).then(|| view! {
+                                            <section id="workspace-data-unavailable" role="status" class="portal-card">
+                                                <h2>"Layanan belum tersedia"</h2>
+                                                <p>"Data operasional belum dapat diakses pada ruang kerja ini."</p>
+                                            </section>
+                                        })}
+                                        {(destination.module == Module::Nara).then(|| view! { <crate::nara_mascot::Mascot/> })}
+                                    }.into_any() }}
                                     {related.filter(|(href, _)| crate::staging_session::local_origin() || href.starts_with("#/")).map(|(href, label)| view! {
                                         <p><a class="workspace-shortcut" href=href>{label}</a></p>
                                     })}
@@ -628,7 +650,7 @@ mod preview {
                                 </section>
                             }
                         })}
-                        <Show when=move || lab_visited.get() && !entry_route()>
+                        <Show when=move || crate::staging_session::local_origin() && lab_visited.get() && !entry_route()>
                         <div id="preview" class="preview-content" hidden=move || active_workspace().is_some() || show_dashboard() || verification_route() || native_route()>
                         <p class="eyebrow">"WORKSPACE / PENGEMBANGAN"</p>
                         <h1>"Laboratorium kalkulasi Rust"</h1>

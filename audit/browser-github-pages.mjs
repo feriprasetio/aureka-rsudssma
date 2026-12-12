@@ -9,7 +9,7 @@ const productionLogin = productionPortal+'#native-session';
 const root = path.resolve(process.argv[2] || 'apps/web/dist');
 const mime = {'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.wasm':'application/wasm','.glb':'model/gltf-binary','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.ico':'image/x-icon','.woff':'font/woff','.woff2':'font/woff2'};
 const visualOut = process.env.AUREKA_VISUAL_REVIEW_DIR;
-const developerCopy = /\b(?:preview|pratinjau|sintetis|simulasi|fiktif|migrasi|backend|wasm|rust|api|provider)\b/i;
+const developerCopy = /\b(?:preview|pratinjau|sintetis|simulasi|fiktif|contoh|dummy|migrasi|backend|wasm|rust|api|provider)\b/i;
 const browser = await chromium.launch({headless:true,args:['--no-sandbox']});
 try {
   const context = await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
@@ -123,56 +123,18 @@ try {
   await page.locator('#public-landing').waitFor();
   assert.equal(new URL(page.url()).hash,'#landing');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  // Hosted builds must not mount local fixture records, even via direct deep links.
   const cp = '#/peningkatan-kinerja-klinis/clinical-pathway';
-  await page.goto(base.href+cp);
-  const cpList = page.locator('#cp-diagnosis-list');
-  const cpSearch = cpList.locator('#cp-diagnosis-search');
-  const cpRows = cpList.locator('[data-cp-code] a');
-  const stroke = page.locator('#cp-diagnosis-detail[data-diagnosis="stroke"]');
-  const mastectomy = page.locator('#cp-diagnosis-detail[data-diagnosis="mastektomi"]');
-  await cpList.waitFor();
-  assert.deepEqual(await cpRows.allInnerTexts(),['Mastektomi — contoh','Stroke — contoh']);
-  for (const query of ['  STROKE  ','I63','sim-cp-01']) {
-    await cpSearch.fill(query);
-    await cpList.locator('[data-cp-code="SIM-CP-02"]').waitFor({state:'detached'});
-    assert.deepEqual(await cpRows.allInnerTexts(),['Stroke — contoh']);
+  for (const hash of [cp,cp+'/stroke',cp+'/mastektomi',cp+'/tidak-dikenal']) {
+    await page.goto(base.href+hash);
+    await page.locator('#workspace-data-unavailable').waitFor();
+    assert.equal(await page.locator('#cp-diagnosis-list,#cp-diagnosis-detail,#cp-diagnosis-missing').count(),0);
+    assert.doesNotMatch(await page.locator('#workspace-route').innerText(),/\b(?:contoh|SIM-CP-0[12])\b/i);
   }
-  await cpSearch.fill('tidak-ada-diagnosis-contoh');
-  await cpList.getByRole('status').filter({hasText:'Tidak ada diagnosis contoh'}).waitFor();
-  assert.equal(await cpRows.count(),0);
-  await cpSearch.fill('I63');
-  await cpList.getByRole('link',{name:'Stroke — contoh',exact:true}).click();
-  await stroke.waitFor();
-  assert.equal(await stroke.locator('.portal-value').first().innerText(),'80.00%');
-  await stroke.getByRole('link',{name:'Kembali ke daftar diagnosis'}).click();
-  await cpList.waitFor();
-  assert.equal(await cpSearch.inputValue(),'I63');
-  assert.deepEqual(await cpRows.allInnerTexts(),['Stroke — contoh']);
   await page.goBack();
-  await stroke.waitFor();
-  await page.goForward();
-  await cpList.waitFor();
-  assert.equal(await cpSearch.inputValue(),'I63');
-  await cpList.getByRole('button',{name:'Hapus pencarian'}).click();
-  await cpList.getByRole('link',{name:'Mastektomi — contoh',exact:true}).click();
-  await mastectomy.waitFor();
-  assert.equal(await mastectomy.locator('.portal-value').first().innerText(),'60.00%');
-  assert.equal(await stroke.count(),0);
+  await page.locator('#workspace-data-unavailable').waitFor();
   await page.reload();
-  await mastectomy.waitFor();
-  assert.equal(await mastectomy.locator('.portal-value').first().innerText(),'60.00%');
-  await page.goto(base.href+cp+'/tidak-dikenal');
-  await page.locator('#cp-diagnosis-missing').waitFor();
-  assert.equal(await page.locator('#cp-diagnosis-detail').count(),0);
-  await page.getByRole('link',{name:'Kembali ke daftar diagnosis'}).click();
-  await cpList.waitFor();
-  await cpSearch.fill('Stroke');
-  await page.goto(base.href+'#/dashboard');
-  await page.locator('#actionable-dashboard').waitFor();
-  await page.goto(base.href+cp);
-  await cpList.waitFor();
-  assert.equal(await cpSearch.inputValue(),'');
-  assert.deepEqual(await cpRows.allInnerTexts(),['Mastektomi — contoh','Stroke — contoh']);
+  await page.locator('#workspace-data-unavailable').waitFor();
   await page.goto(base.href+'#/nara-ai');
   const mascot=page.locator('.nara-mascot-card');
   await mascot.getByRole('button',{name:'Buka maskot 3D'}).click();
@@ -209,7 +171,11 @@ try {
         await page.evaluate(()=>window.scrollTo(0,0));
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,id+' '+width);
         assert.doesNotMatch(await page.locator('body').innerText(),developerCopy,id+' '+width+' contains development terminology');
-        routeChecks.push({module:id,width,result:'pass',scope:'synthetic_navigation_render_only'});
+        if (module && id!=='settings') {
+          assert.equal(await page.locator('#workspace-data-unavailable').count(),1,id+' exposes unverified data');
+        }
+        assert.equal(await page.locator('#preview,.legacy-lab,#staging-session').count(),0);
+        routeChecks.push({module:id,width,result:'pass',scope:'hosted_navigation_no_fixture_records'});
         if (visualOut) await page.screenshot({path:path.join(visualOut,id+'-'+width+'.png'),animations:'disabled'});
       }
     }
