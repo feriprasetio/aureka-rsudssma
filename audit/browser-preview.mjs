@@ -143,7 +143,7 @@ try {
  const spatial=appearance.locator('.spatial-settings');
  const positions=['Kiri','Atas','Bawah','Kanan'];
  const modes=['Lengkap','Ringkas','Tersembunyi'];
- for(const width of [390,768,1280]){
+ for(const width of [390,768,769,1280]){
    await appearance.setViewportSize({width,height:844});
    for(const position of positions){
      await spatial.getByRole('button',{name:position,exact:true}).click();
@@ -151,7 +151,7 @@ try {
        await spatial.getByRole('button',{name:mode,exact:true}).click();
        assert.equal(await appearance.locator('a.workspace-link').count(),20);
        assert.equal(await appearance.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,`spatial ${width} ${position} ${mode}`);
-       if(mode==='Ringkas'&&width>=768&&(position==='Kiri'||position==='Kanan')){
+       if(mode==='Ringkas'&&width>=769&&(position==='Kiri'||position==='Kanan')){
          const rail=await appearance.locator('.sidebar').boundingBox();
          assert.ok(rail&&rail.width<=72,'compact rail uses icon width');
          const category=appearance.locator('details[data-arctic-category="clinical_performance"]');
@@ -165,7 +165,7 @@ try {
  }
  await spatial.getByRole('button',{name:'Reset navigasi'}).click();
  await appearance.close();
- console.log('AUREKA_APPEARANCE_SETTINGS=five persisted controls, reading width, reset; 36 spatial combinations, compact rail and Escape');
+ console.log('AUREKA_APPEARANCE_SETTINGS=five persisted controls, reading width, reset; 48 spatial combinations, compact rail and Escape');
  assert.equal(await page.locator('#portal-inm-panel [data-indicator]').count(),13);
  await page.click('#portal-kp');
  assert.equal(await page.locator('#portal-kp-panel').isVisible(),true);
@@ -588,7 +588,7 @@ try {
  await mascot.getByRole('status').filter({hasText:'Model atau klip tidak tersedia; fallback digunakan.'}).waitFor();
  assert.ok(await mascot.getByRole('img',{name:'Avatar fallback NARA'}).isVisible());
  assert.equal(mascotRequests,2);
- for(const width of [320,390,768,1024,1280]){
+ for(const width of [320,390,768,769,1024,1280]){
    await page.setViewportSize({width,height:844});
    await page.goto(localUrl+'#/dashboard');
    await page.locator('#actionable-dashboard').waitFor();
