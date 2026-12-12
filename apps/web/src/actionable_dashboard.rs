@@ -180,8 +180,18 @@ const PIC_ASSIGNMENTS: [(&str, bool); 6] = [
 
 fn recent_months(year: u32, month: u32) -> Vec<(String, String)> {
     const MONTH_NAMES: [&str; 12] = [
-        "Januari", "Februari", "Maret", "April", "Mei", "Juni",
-        "Juli", "Agustus", "September", "Oktober", "November", "Desember",
+        "Januari",
+        "Februari",
+        "Maret",
+        "April",
+        "Mei",
+        "Juni",
+        "Juli",
+        "Agustus",
+        "September",
+        "Oktober",
+        "November",
+        "Desember",
     ];
     if !(1..=12).contains(&month) || year < 2 {
         return Vec::new();
@@ -249,7 +259,10 @@ mod ui {
             recent_months(clock.get_utc_full_year(), clock.get_utc_month() + 1)
         };
         let period = RwSignal::new(
-            periods.first().map(|(value, _)| value.clone()).unwrap_or_default(),
+            periods
+                .first()
+                .map(|(value, _)| value.clone())
+                .unwrap_or_default(),
         );
         let settings_open = RwSignal::new(false);
         let show_actions = RwSignal::new(true);
