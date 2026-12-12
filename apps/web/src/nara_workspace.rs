@@ -5,7 +5,7 @@ use aureka_engine::{
 };
 use leptos::prelude::*;
 use serde_json::json;
-const EXAMPLE: &str = "Contoh respons sintetis, bukan jawaban AI.\n\n| Unit | Indikator |\n| --- | --- |\n| Unit A | 8 |\n| Unit B | 6 |\n\n[[NARA_VISUAL]]{\"title\":\"Contoh jumlah indikator\",\"chartType\":\"bar\",\"xKey\":\"unit\",\"series\":[{\"dataKey\":\"jumlah\",\"label\":\"Jumlah\"}],\"data\":[{\"unit\":\"Unit A\",\"jumlah\":8},{\"unit\":\"Unit B\",\"jumlah\":6}]}[[/NARA_VISUAL]]";
+const EXAMPLE: &str = "Data contoh, bukan jawaban NARA.\n\n| Unit | Indikator |\n| --- | --- |\n| Unit A | 8 |\n| Unit B | 6 |\n\n[[NARA_VISUAL]]{\"title\":\"Contoh jumlah indikator\",\"chartType\":\"bar\",\"xKey\":\"unit\",\"series\":[{\"dataKey\":\"jumlah\",\"label\":\"Jumlah\"}],\"data\":[{\"unit\":\"Unit A\",\"jumlah\":8},{\"unit\":\"Unit B\",\"jumlah\":6}]}[[/NARA_VISUAL]]";
 fn artifact_tables(text: &str) -> (String, Vec<Table>, Option<String>) {
     let parsed = nara_artifacts::parse_visual(text);
     let mut tables = nara_artifacts::read_tables(&parsed.text);
@@ -82,8 +82,8 @@ fn ArtifactWorkspace() -> impl IntoView {
     view! {
         <section class="panel portal workspace-form" id="nara-artifact-workspace">
             <h2>"NARA AI · Artefak jawaban"</h2>
-            <p class="hint">"Pratinjau parser lokal untuk respons contoh. Tidak menghubungi model AI, tidak menyimpan percakapan, dan tidak mengakses data RS. Jangan masukkan data pribadi atau klinis."</p>
-            <label>"Respons sintetis (Markdown / NARA_VISUAL)"<textarea maxlength="65536" prop:value=move||input.get() on:input=move|ev|input.set(event_target_value(&ev))/></label>
+            <p class="hint">"Data contoh. Jangan masukkan informasi pribadi atau klinis."</p>
+            <label>"Isi respons contoh"<textarea maxlength="65536" prop:value=move||input.get() on:input=move|ev|input.set(event_target_value(&ev))/></label>
             <div class="actions"><button type="button" on:click=move|_|{
                 let value=input.get_untracked();
                 if value.len()>65536{notice.set("Respons melebihi batas 64 KiB.".into());return;}
@@ -141,22 +141,22 @@ fn ConversationWorkspace() -> impl IntoView {
     let tab = RwSignal::new("chat");
     let status = RwSignal::new(String::new());
     view! {<section class="panel portal workspace-form" id="nara-conversation">
-        <h2>"NARA AI · Percakapan"</h2><p class="hint">"Mode migrasi lokal: tidak menghubungi AI, tidak menyimpan riwayat antar kunjungan, dan tidak menerima data klinis. Gunakan hanya pertanyaan fiktif."</p>
+        <h2>"NARA AI · Percakapan"</h2><p class="hint">"Draf percakapan tidak tersimpan. Jangan masukkan informasi pribadi atau klinis."</p>
         <crate::nara_mascot::Mascot/>
         <div class="portal-tabs"><button type="button" aria-pressed=move||(tab.get()=="chat").to_string() on:click=move|_|tab.set("chat")>"Percakapan"</button><button type="button" aria-pressed=move||(tab.get()=="icd").to_string() on:click=move|_|tab.set("icd")>"Telaah ICD-10"</button></div>
-        <p role="status">"Provider AI: belum terhubung · Sesi produksi: belum tersedia"</p>
+        <p role="status">"NARA belum tersedia untuk menjawab pertanyaan."</p>
         <div hidden=move||tab.get()!="chat" class="nara-session-layout"><aside class="portal-card">
             <button type="button" class="secondary" aria-expanded=move||history.get().to_string() on:click=move|_|history.update(|v|*v = !*v)>{move||if history.get(){"Ciutkan riwayat"}else{"Tampilkan riwayat"}}</button>
             <div hidden=move||!history.get()>
             <button type="button" disabled=move||sessions.with(|all|all.len()>=50) on:click=move|_|{let id=next.get_untracked();next.set(id.saturating_add(1));sessions.update(|s|s.insert(0,Session{id,title:"Sesi contoh baru".into(),messages:vec![]}));current.set(id);prompt.set(String::new());status.set(String::new());}>"Sesi baru"</button>
             <label>"Cari sesi"<input type="search" prop:value=move||query.get() on:input=move|ev|query.set(event_target_value(&ev))/></label>
-            {move||{let q=query.get().to_lowercase();sessions.with(|all|all.iter().filter(|s|s.title.to_lowercase().contains(&q)).map(|s|(s.id,s.title.clone())).collect::<Vec<_>>()).into_iter().map(|(id,title)|{view!{<div class="actions"><button type="button" class="secondary" aria-pressed=move||(current.get()==id).to_string() on:click=move|_|{current.set(id);prompt.set(String::new());status.set(String::new());}>{title}</button><button type="button" class="secondary" aria-label="Hapus sesi contoh" on:click=move|_|{sessions.update(|all|all.retain(|x|x.id!=id));if current.get_untracked()==id{current.set(sessions.with_untracked(|all|all.first().map(|s|s.id).unwrap_or(0)));prompt.set(String::new());}status.set("Sesi contoh dihapus dari memori lokal.".into());}>"Hapus"</button></div>}}).collect_view()}}
+            {move||{let q=query.get().to_lowercase();sessions.with(|all|all.iter().filter(|s|s.title.to_lowercase().contains(&q)).map(|s|(s.id,s.title.clone())).collect::<Vec<_>>()).into_iter().map(|(id,title)|{view!{<div class="actions"><button type="button" class="secondary" aria-pressed=move||(current.get()==id).to_string() on:click=move|_|{current.set(id);prompt.set(String::new());status.set(String::new());}>{title}</button><button type="button" class="secondary" aria-label="Hapus sesi contoh" on:click=move|_|{sessions.update(|all|all.retain(|x|x.id!=id));if current.get_untracked()==id{current.set(sessions.with_untracked(|all|all.first().map(|s|s.id).unwrap_or(0)));prompt.set(String::new());}status.set("Sesi dihapus.".into());}>"Hapus"</button></div>}}).collect_view()}}
             </div></aside><article class="portal-card">
-            {move||{let id=current.get();sessions.with(|all|all.iter().find(|s|s.id==id).cloned()).map(|s|view!{<h3>{s.title}</h3><div class="nara-message-list">{s.messages.into_iter().map(|m|view!{<article class="portal-card"><strong>"Pertanyaan contoh"</strong><p>{m}</p><p class="hint">"Tidak dikirim: provider AI belum tersedia."</p></article>}).collect_view()}</div>})}}
-            <label>"Pertanyaan fiktif"<textarea maxlength="1000" prop:value=move||prompt.get() on:input=move|ev|prompt.set(event_target_value(&ev))/></label>
+            {move||{let id=current.get();sessions.with(|all|all.iter().find(|s|s.id==id).cloned()).map(|s|view!{<h3>{s.title}</h3><div class="nara-message-list">{s.messages.into_iter().map(|m|view!{<article class="portal-card"><strong>"Pertanyaan contoh"</strong><p>{m}</p><p class="hint">"Pertanyaan belum dikirim."</p></article>}).collect_view()}</div>})}}
+            <label>"Pertanyaan"<textarea maxlength="1000" prop:value=move||prompt.get() on:input=move|ev|prompt.set(event_target_value(&ev))/></label>
             <button type="button" disabled=move||current.get()==0||prompt.get().trim().is_empty() on:click=move|_|{let value=prompt.get_untracked();let id=current.get_untracked();if value.trim().is_empty()||value.len()>4000{return;}
-                    if sessions.with_untracked(|all|all.iter().any(|s|s.id==id&&s.messages.len()>=30)){status.set("Batas 30 pertanyaan per sesi contoh.".into());return;}sessions.update(|all|{if let Some(s)=all.iter_mut().find(|s|s.id==id){if s.messages.is_empty(){s.title=value.chars().take(60).collect();}s.messages.push(value);}});prompt.set(String::new());status.set("Pertanyaan dicatat dalam sesi contoh, tidak dikirim ke AI.".into());}>"Catat pertanyaan contoh"</button><p role="status">{move||status.get()}</p>
+                    if sessions.with_untracked(|all|all.iter().any(|s|s.id==id&&s.messages.len()>=30)){status.set("Batas 30 pertanyaan per sesi contoh.".into());return;}sessions.update(|all|{if let Some(s)=all.iter_mut().find(|s|s.id==id){if s.messages.is_empty(){s.title=value.chars().take(60).collect();}s.messages.push(value);}});prompt.set(String::new());status.set("Pertanyaan ditambahkan ke draf, belum dikirim.".into());}>"Catat pertanyaan contoh"</button><p role="status">{move||status.get()}</p>
         </article></div>
-        <div hidden=move||tab.get()!="icd"><h3>"Telaah diagnosis ICD-10"</h3><p>"Daftar diagnosis, usulan kode dan persetujuan klinis tidak tersedia tanpa API terotorisasi."</p><a href="#/pasien/statistik/icd">"Lihat contoh agregat ICD-10"</a></div>
+        <div hidden=move||tab.get()!="icd"><h3>"Telaah diagnosis ICD-10"</h3><p>"Daftar diagnosis, usulan kode dan persetujuan klinis belum tersedia."</p><a href="#/pasien/statistik/icd">"Lihat contoh agregat ICD-10"</a></div>
     </section>}
 }
