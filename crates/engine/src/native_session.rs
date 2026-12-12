@@ -81,7 +81,10 @@ mod tests {
 
     #[test]
     fn credentials_are_only_available_on_production_or_trusted_loopback() {
-        assert!(same_origin_transport("https://aureka-rsudssma.pages.dev", false));
+        assert!(same_origin_transport(
+            "https://aureka-rsudssma.pages.dev",
+            false
+        ));
         assert!(same_origin_transport("http://127.0.0.1:8765", true));
         for origin in [
             "https://feriprasetio.github.io",
