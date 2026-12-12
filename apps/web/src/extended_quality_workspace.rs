@@ -136,7 +136,7 @@ const FIELDS: [(&str, &str, &str); 10] = [
     ("Status tersimpan", "Diarsipkan", "Draf contoh"),
     ("Tanggal terbit", "2026-01-01", ""),
     ("Jumlah halaman", "2", "3"),
-    ("Pengertian", "Proses fiktif", "Proses fiktif"),
+    ("Pengertian", "Proses contoh", "Proses contoh"),
     (
         "Tujuan",
         "Dokumentasi contoh",
@@ -156,10 +156,10 @@ pub fn SpoWorkspace() -> impl IntoView {
     let only = RwSignal::new(true);
     let reverse = RwSignal::new(false);
     let ambiguous = RwSignal::new(false);
-    view! {<section class="portal workspace-form" id="spo-revision"><h2>"SPO · Riwayat revisi dan referensi"</h2><p class="hint">"Dokumen fiktif; bukan prosedur pelayanan klinis atau SPO yang telah disahkan. E-Regulasi tidak dihidupkan kembali."</p>
+    view! {<section class="portal workspace-form" id="spo-revision"><h2>"SPO · Riwayat revisi dan referensi"</h2><p class="hint">"Dokumen contoh. SPO belum disahkan."</p>
         <label class="form-check"><input type="checkbox" prop:checked=move||only.get() on:change=move|ev|only.set(event_target_checked(&ev))/>"Hanya perubahan"</label>
         <label class="form-check"><input type="checkbox" prop:checked=move||reverse.get() on:change=move|ev|reverse.set(event_target_checked(&ev))/>"Balik urutan revisi"</label>
-        <label class="form-check"><input type="checkbox" prop:checked=move||ambiguous.get() on:change=move|ev|ambiguous.set(event_target_checked(&ev))/>"Simulasi identitas revisi ganda"</label>
+        <label class="form-check"><input type="checkbox" prop:checked=move||ambiguous.get() on:change=move|ev|ambiguous.set(event_target_checked(&ev))/>"Periksa identitas revisi ganda"</label>
         {move||if ambiguous.get(){view!{<p role="status">"Riwayat revisi ambigu; perbandingan dihentikan."</p>}.into_any()}else{view!{<div class="table-scroll"><table class="portal-table"><thead><tr><th>"Bagian"</th><th>{if reverse.get(){"Revisi 2"}else{"Revisi 1"}}</th><th>{if reverse.get(){"Revisi 1"}else{"Revisi 2"}}</th><th>"Status"</th></tr></thead><tbody>{FIELDS.into_iter().filter(|(_,a,b)|!only.get()||a!=b).map(|(l,a,b)|{let (a,b)=if reverse.get(){(b,a)}else{(a,b)};view!{<tr><th scope="row">{l}</th><td style="white-space:pre-wrap">{a}</td><td style="white-space:pre-wrap">{b}</td><td>{if a==b{"Sama"}else{"Berbeda"}}</td></tr>}}).collect_view()}</tbody></table></div>}.into_any()}}
         <h3>"Referensi versi lintas modul"</h3><p>"Relasi menunjuk revisi tertentu, bukan otomatis revisi terbaru."</p><div class="table-scroll"><table class="portal-table"><thead><tr><th>"Target contoh"</th><th>"Revisi saat ditautkan"</th><th>"Status relasi contoh"</th></tr></thead><tbody><tr><td>"Indikator mutu"</td><td>"1"</td><td>"Aktif · isi berubah, periksa ulang"</td></tr><tr><td>"Audit Clinical Pathway"</td><td>"1"</td><td>"Ditarik"</td></tr><tr><td>"RTL"</td><td>"1"</td><td>"Kelola melalui relasi RTL"</td></tr></tbody></table></div><p>"Tidak ada tautan, perubahan status, pengesahan atau distribusi dokumen ke server."</p>
     </section>}
@@ -371,7 +371,7 @@ pub fn CategoryResults() -> impl IntoView {
             .filter(|(_, p, _, _)| program.get() == "all" || program.get() == *p)
             .collect::<Vec<_>>()
     };
-    view! {<section class="portal workspace-form" id="category-results"><h2>"Capaian menurut kategori indikator"</h2><p class="hint">"Katalog klasifikasi 2026 memuat 19 kategori sumber. Seluruh nilai contoh di bawah ini fiktif. Jumlah indikator bukan jumlah pasien, dan satuan menit tidak dirata-ratakan dengan persen."</p>
+    view! {<section class="portal workspace-form" id="category-results"><h2>"Capaian menurut kategori indikator"</h2><p class="hint">"Klasifikasi 2026 · 19 kategori. Data contoh. Jumlah indikator bukan jumlah pasien; satuan menit tidak digabungkan dengan persen."</p>
         <div class="portal-grid"><label>"Program"<select aria-label="Program" prop:value=move||program.get() on:change=move|ev|{program.set(event_target_value(&ev));category.set("all".into());}>{["all","INM","IMP-RS","IMP-Unit","Lainnya"].into_iter().map(|p|view!{<option value=p>{p}</option>}).collect_view()}</select></label>
         <label>"Kategori"<select aria-label="Kategori" prop:value=move||category.get() on:change=move|ev|category.set(event_target_value(&ev))><option value="all">"Semua kategori"</option>{move||categories().into_iter().map(|(id,_,name,_)|view!{<option value=id>{name}</option>}).collect_view()}</select></label>
         <label>"Unit contoh"<select aria-label="Unit contoh" prop:value=move||room.get() on:change=move|ev|room.set(event_target_value(&ev))>{["all","Unit A","Unit B"].into_iter().map(|u|view!{<option value=u>{u}</option>}).collect_view()}</select></label>
@@ -386,7 +386,7 @@ pub fn CategoryResults() -> impl IntoView {
             <h3>"Katalog kategori dan cakupan contoh"</h3><div class="table-scroll"><table class="portal-table"><thead><tr><th>"Program"</th><th>"Kategori"</th><th>"Indikator"</th><th>"Dinilai"</th><th>"Memenuhi"</th></tr></thead><tbody>{catalogue.into_iter().filter(|(id,_,_,_)|cat=="all"||cat==*id).map(|(id,p,name,_)|{let rr=rows.iter().copied().filter(|r|r.category==id).collect::<Vec<_>>();let a=category_count(&rr,m);let n=|v:usize|if a.configured==0{"—".into()}else{v.to_string()};view!{<tr><td>{p}</td><th scope="row">{name}</th><td>{n(a.configured)}</td><td>{n(a.assessed)}</td><td>{n(a.met)}</td></tr>}}).collect_view()}</tbody></table></div>
             <h3>"Rincian indikator contoh"</h3><div class="table-scroll"><table class="portal-table"><thead><tr><th>"Kode contoh"</th><th>"Unit"</th><th>"Capaian"</th><th>"Target"</th><th>"Status"</th></tr></thead><tbody>{rows.iter().copied().filter(|r|{let value=example_value(*r,m);let s=example_status(*r,m);f=="all"||f=="met"&&s==Some(true)||f=="miss"&&s==Some(false)||f=="missing"&&value.is_none()||f=="unknown"&&value.is_some()&&s.is_none()}).map(|r|{let value=example_value(r,m);let unit=if r.continuous{" menit"}else{"%"};let fmt=|v:Option<f64>|v.map(|v|format!("{v:.1}{unit}")).unwrap_or_else(||"—".into());let label=if value.is_none(){"Belum ada data"}else{match example_status(r,m){Some(true)=>"Memenuhi",Some(false)=>"Belum memenuhi",None=>"Target belum ditetapkan"}};view!{<tr><td>{r.code}</td><td>{r.unit}</td><td>{fmt(value)}</td><td>{if r.target.is_some(){format!("{} {}",r.operator,fmt(r.target))}else{"—".into()}}</td><td>{label}</td></tr>}}).collect_view()}</tbody></table></div>
             <h3>"Tren bulanan jumlah indikator"</h3><div class="table-scroll"><table class="portal-table"><thead><tr><th>"Bulan"</th><th>"Dinilai"</th><th>"Memenuhi"</th><th>"Tanpa data"</th></tr></thead><tbody>{(1..=12).map(|m|{let a=category_count(&rows,m);view!{<tr><td>{m}</td><td>{if a.assessed==0{"—".into()}else{a.assessed.to_string()}}</td><td>{if a.assessed==0{"—".into()}else{a.met.to_string()}}</td><td>{a.without_data}</td></tr>}}).collect_view()}</tbody></table></div>
-            <p>"Kategori belum dipetakan dipisahkan. Distribusi Code 1/2/3, jumlah subjek unik, agregasi sumber resmi, dan data pasien tidak tersedia pada pratinjau ini."</p>}
+            <p>"Kategori belum dipetakan ditampilkan terpisah. Distribusi kode dan jumlah subjek belum tersedia."</p>}
         }}
     </section>}
 }
