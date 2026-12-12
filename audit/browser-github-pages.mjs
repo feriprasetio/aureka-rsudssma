@@ -59,11 +59,16 @@ try {
     await page.locator('#public-safety').waitFor();
     assert.equal(await page.locator('.entry-indicator').count(),0);
     assert.match(await page.locator('#public-safety').innerText(),/berdasarkan Jenis Insiden/);
-    assert.equal(await page.locator('#public-safety svg,#public-safety table').count(),0);
+    assert.equal(await page.locator('#public-incident-chart[data-state="unavailable"] .incident-row').count(),5);
+    assert.equal(await page.locator('#public-incident-chart .incident-bar').count(),0);
+    assert.ok((await page.locator('#public-incident-chart .incident-count').allInnerTexts()).every(v=>v==='—'));
     await page.getByRole('button',{name:'Manajemen Risiko',exact:true}).click();
     await page.locator('#public-risk').waitFor();
     assert.match(await page.locator('#public-risk').innerText(),/Peta Risiko Rumah Sakit/);
-    assert.equal(await page.locator('#public-risk svg,#public-risk table').count(),0);
+    assert.equal(await page.locator('#public-risk-heatmap[data-state="unavailable"] td').count(),25);
+    assert.ok((await page.locator('#public-risk-heatmap .risk-cell-count').allInnerTexts()).every(v=>v==='—'));
+    assert.match(await page.locator('#public-risk-heatmap figcaption').innerText(),/Template matriks/);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'risk '+width);
     await page.getByRole('button',{name:'Verifikasi Sertifikat',exact:true}).click();
     await page.getByRole('button',{name:'Indikator Nasional Mutu',exact:true}).click();
     assert.equal(await page.locator('.entry-indicator').count(),13);
