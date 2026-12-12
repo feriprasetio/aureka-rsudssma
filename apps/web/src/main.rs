@@ -197,12 +197,18 @@ mod preview {
                 && hash != "#native-session"
         };
         let lab_visited = RwSignal::new(is_laboratory(&route_hash.get_untracked()));
+        let clinical_search = RwSignal::new(String::new());
         let mobile_menu_open = RwSignal::new(false);
         let mobile_trigger = NodeRef::<leptos::html::Button>::new();
         let mobile_close = NodeRef::<leptos::html::Button>::new();
         let listener = window_event_listener_untyped("hashchange", move |_| {
             mobile_menu_open.set(false);
             let hash = browser_hash();
+            if !current_workspace(&hash).is_some_and(|destination| {
+                destination.module == Module::Clinical && destination.section == "audit-pathway"
+            }) {
+                clinical_search.set(String::new());
+            }
             if is_laboratory(&hash) && !lab_visited.get_untracked() {
                 lab_visited.set(true);
             }
@@ -569,7 +575,7 @@ mod preview {
                                     {(destination.module == Module::Risk && matches!(destination.section.as_str(), "overview" | "register"))
                                         .then(|| view! { <RiskWorkspace/> })}
                                     {clinical.map(|slug| view! {
-                                        <ClinicalWorkspace slug=slug/>
+                                        <ClinicalWorkspace slug=slug search=clinical_search/>
                                     })}
                                     {related.filter(|(href, _)| crate::staging_session::local_origin() || href.starts_with("#/")).map(|(href, label)| view! {
                                         <p><a class="workspace-shortcut" href=href>{label}</a></p>

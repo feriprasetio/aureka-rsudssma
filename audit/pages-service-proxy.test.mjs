@@ -82,3 +82,20 @@ test("legacy namespace preserves Worker status, denies cross-origin and never re
   const asset=await proxy.fetch(new Request(origin+"/functions/v10/example"),{ASSETS:{fetch:async()=>new Response("asset")}});
   assert.equal(await asset.text(),"asset");
 });
+
+test("native session requests stay on production service binding; denied previews never see credentials", async () => {
+  const calls=[];
+  const env={AUREKA_API:{fetch:async req=>{
+    calls.push([req.method,new URL(req.url).pathname,req.headers.get("Authorization")]);
+    if(new URL(req.url).pathname.endsWith("/login")) {
+      assert.deepEqual(await req.json(),{username:"synthetic",password:"fixture-only"});
+      return Response.json({error:"unavailable"},{status:503});
+    }
+    return Response.json({error:"unauthorized"},{status:401});
+  }},ASSETS:{fetch:async()=>assert.fail("native session must not reach static assets")}};
+  const credentials={method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username:"synthetic",password:"fixture-only"})};
+  assert.equal((await proxy.fetch(new Request(origin+"/api/v1/native/login",credentials),env)).status,503);
+  assert.equal((await proxy.fetch(new Request(origin+"/api/v1/native/session",{headers:{Authorization:"Bearer synthetic"}}),env)).status,401);
+  assert.equal((await proxy.fetch(new Request("https://preview.aureka-rsudssma.pages.dev/api/v1/native/login",credentials),env)).status,403);
+  assert.deepEqual(calls,[["POST","/api/v1/native/login",null],["GET","/api/v1/native/session","Bearer synthetic"]]);
+});

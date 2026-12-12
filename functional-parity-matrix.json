@@ -2391,6 +2391,30 @@
     "prior_validated_head": "29342a1bc7f9aba71cf7e7a05a19d41b23be1625",
     "reconciled_main_sha": "f734dc945673ff68eb2f36eec638b7945d13e2cd"
   },
+  "manual_import_initial_release_scope_2026_12_12": {
+    "status": "owner_requested_manual_patient_indicator_import_candidate_pending",
+    "scope": "Owner defers copying historical patient and indicator data; prepare clean-start operational release with manual validated Excel import. Native credentials use only same-origin Pages service binding; preview never submits real credentials.",
+    "historical_data_transfer": "deferred_by_owner_not_verified_or_complete",
+    "release_allowed": false,
+    "remaining": [
+      "Provision independently approved identity and permissions (no default passwords or copied hashes through chat)",
+      "Complete actual authenticated browser and Worker integration, import authorization, dry-run validation and transactional persistence",
+      "Reconcile approved initial reference data and document historical data exclusions; confirm source retained and protected",
+      "All other exact-commit release evidence remains mandatory; no false evidence or bypass"
+    ]
+  },
+  "integrated_workflow_candidate_2026_12_12": {
+    "base_sha": "1493bab87116071a375ab25c1427c9f2bad944dd",
+    "source_pin": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "source_pr_heads": {
+      "126": "5f8e11822d84bfee80b460750e90942c0d6bbfe8",
+      "127": "d129002bafdf3211041604d29e71dfca9f9daf53",
+      "128": "674fc51ca4643ac0f7e99e0ff8c633041da1d19e"
+    },
+    "scope": "Same-origin auth transport, legacy quality HTTP boundaries, Clinical Pathway search/navigation; no redesign.",
+    "verification": "Run exact combined Rust, browser, Workerd, and packaging CI before merging. Individual PR results do not prove the combined candidate. Clinical Pathway fixture tests do not establish live catalog parity.",
+    "release_allowed": false
+  },
   "contextual_navigation_owner_2026_12_12": {
     "status": "implementation_candidate_ci_pending",
     "source_design_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
@@ -2415,7 +2439,7 @@
     "release_allowed": false
   },
   "contextual_navigation_hierarchy_2026_12_12": {
-    "status": "candidate_ci_pending",
+    "status": "integrated_candidate_ci_pending",
     "source_design_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
     "target_base_sha": "c18519b94f5037cf9e767559c391dbbdbcccd804",
     "scope": "Stacked after PR 132. Restore primary and secondary contextual navigation groups, source labels, owner-aware local search and aliases. Preserve all legacy deep links and underlying Rust engines.",
@@ -2438,6 +2462,7 @@
       "Legacy pins, skills, special mobile shortcuts and full workflow parity",
       "Full visual redesign and authorized import"
     ],
-    "release_allowed": false
+    "release_allowed": false,
+    "integrated_main_sha": "286c7bc9f1b41cfa10826b721cd64b6519227f66"
   }
 }

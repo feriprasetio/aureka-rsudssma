@@ -404,6 +404,8 @@ try {
  assert.equal(await page.locator('#cp-diagnosis-detail .portal-value').first().innerText(),'80.00%');
  await page.getByRole('link',{name:'Kembali ke daftar diagnosis'}).click();
  await page.locator('#cp-diagnosis-list').waitFor();
+ assert.equal(await page.locator('#cp-diagnosis-search').inputValue(),'stroke');
+ await page.locator('#cp-diagnosis-clear').click();
  await page.getByRole('link',{name:'Mastektomi — contoh'}).click();
  await page.locator('#cp-diagnosis-detail[data-diagnosis=mastektomi]').waitFor();
  assert.equal(await page.locator('#cp-diagnosis-detail .portal-value').first().innerText(),'60.00%');
