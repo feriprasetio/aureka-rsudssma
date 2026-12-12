@@ -35,6 +35,8 @@ try {
   await page.locator('.shell').waitFor();
   await page.locator('#actionable-dashboard').waitFor();
   assert.equal(await page.locator('#preview').count(),0);
+  await page.waitForFunction(()=>{const img=document.querySelector('.brandmark');return img?.complete&&img.naturalWidth>0});
+  assert.deepEqual(await page.locator('.legacy-mobile-dock button').allInnerTexts(),['Ringkasan','Indikator','Insiden','Risiko','Lainnya']);
   assert.equal(await page.locator('#actionable-dashboard').evaluate(el=>getComputedStyle(el).boxShadow),'none');
   assert.equal(await page.locator('#dashboard-kpis .portal-card').first().evaluate(el=>getComputedStyle(el).backgroundColor),'rgba(0, 0, 0, 0)');
   for (const width of [390, 768, 769, 1280]) {
@@ -66,6 +68,7 @@ try {
   assert.equal(await mascot.getByLabel('Animasi asli').locator('option').count(),6);
   assert.ok(served.some(s=>s.endsWith('.wasm')));
   assert.ok(served.some(s=>s.endsWith('.css')));
+  assert.ok(served.some(s=>s.endsWith('/logo-aureka-v2.svg')));
   assert.ok(served.some(s=>s.endsWith('/models/nara-mascot.glb')));
   assert.deepEqual(denied,[]);
   assert.deepEqual(errors,[]);
