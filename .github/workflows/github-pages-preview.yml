@@ -67,8 +67,14 @@ jobs:
           unset AUREKA_API_ORIGIN AUREKA_NEON_AUTH_URL
           AUREKA_PREVIEW_PUBLIC_URL=/aureka-rsudssma/ bash scripts/build-pages-preview.sh
           python3 audit/prepare-github-pages-preview.py
-          node "$RUNNER_TEMP/aureka-browser/browser-github-pages.mjs" apps/web/dist
+          AUREKA_VISUAL_REVIEW_DIR="$RUNNER_TEMP/aureka-ui-review" node "$RUNNER_TEMP/aureka-browser/browser-github-pages.mjs" apps/web/dist
           git diff --exit-code
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: aureka-synthetic-ui-review-36-views
+          path: ${{ runner.temp }}/aureka-ui-review/
+          if-no-files-found: error
+          retention-days: 7
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b
         with:
           path: apps/web/dist

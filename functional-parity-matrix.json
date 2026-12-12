@@ -2232,7 +2232,7 @@
     "release_allowed": false
   },
   "legacy_shell_preview_parity_2026_12_12": {
-    "status": "implementation_submitted_ci_pending",
+    "status": "merged_pr_validation_passed_main_validation_pending",
     "source_design_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
     "source_parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
     "reviewed_target_sha": "03513d3b8a34e8c6ac1b99d9896280d274f26e66",
@@ -2249,6 +2249,44 @@
     ],
     "remaining": [
       "Reference screenshots and full module-by-module source visual and interaction review, exact logo/font/header/dock, authenticated UAT and all production gates."
+    ],
+    "release_allowed": false,
+    "merge_sha": "57dd2dac28edda73fbc68bab8db40eb4036f4914",
+    "pr_workflows_passed": 28
+  },
+  "legacy_material_navigation_2026_12_12": {
+    "status": "implementation_submitted_ci_pending",
+    "source_design_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "source_parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "source_reference_paths": [
+      "DESIGN.md",
+      "components/HomeClient.tsx",
+      "components/navigation/MobileMaterialNavigation.tsx",
+      "app/aureka-dashboard.css",
+      "app/aureka-canvas-preferences.css",
+      "public/logo-aureka-v2.png"
+    ],
+    "source_logo_blob": "b6e33dd7195aa714ad0d6ab9948b6fe5ef5f96fa",
+    "prior_merge_sha": "57dd2dac28edda73fbc68bab8db40eb4036f4914",
+    "prior_pr": 116,
+    "prior_pr_workflows_passed": 28,
+    "scope": "Source-exact brand artwork, source mobile dock labels/icons/routes, bottom disclosure, cardless dashboard header and work queue, no data/authorization changes.",
+    "changed_files": [
+      "apps/web/src/main.rs",
+      "apps/web/src/actionable_dashboard.rs",
+      "apps/web/style.css",
+      "apps/web/index.html",
+      "apps/web/logo-aureka-v2.svg",
+      "scripts/build-pages-preview.sh",
+      "audit/browser-preview.mjs",
+      "audit/browser-github-pages.mjs",
+      ".github/workflows/github-pages-preview.yml"
+    ],
+    "validation": [
+      "Original logo digest check and browser load; desktop/mobile navigation boundary; existing browser and Rust tests; synthetic UI evidence 12 routes x 3 widths. New CI pending."
+    ],
+    "remaining": [
+      "Complete per-module visual and interaction parity against original source; original font, exact authenticated header and account/service UI, source portal/login/register, production data integration and all release gates. No actual clinical or authentication parity claimed."
     ],
     "release_allowed": false
   }

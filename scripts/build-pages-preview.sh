@@ -44,6 +44,21 @@ mkdir "$tmp/expected-headers"
 cp _headers dist/index.html "$tmp/expected-headers/"
 AUREKA_VERIFY_PAGES_CSP=1 TRUNK_PROFILE=release TRUNK_STAGING_DIR="$tmp/expected-headers" python3 write-csp.py
 cmp "$tmp/expected-headers/_headers" dist/_headers
+test -s dist/logo-aureka-v2.svg
+cmp logo-aureka-v2.svg dist/logo-aureka-v2.svg
+# Ensure embedded original artwork is byte-identical to the reviewed source PNG blob.
+python3 - <<'PY'
+import base64, hashlib, re
+from pathlib import Path
+svg = Path("dist/logo-aureka-v2.svg").read_text()
+match = re.search(r'data:image/png;base64,([A-Za-z0-9+/=]+)"', svg)
+if match is None:
+    raise SystemExit("Original logo artwork missing")
+data = base64.b64decode(match.group(1), validate=True)
+digest = hashlib.sha1(("blob " + str(len(data)) + "\0").encode() + data).hexdigest()
+if digest != "b6e33dd7195aa714ad0d6ab9948b6fe5ef5f96fa":
+    raise SystemExit("Original AUREKA logo differs from reviewed source")
+PY
 test -s dist/models/nara-mascot.glb
 cmp models/nara-mascot.glb dist/models/nara-mascot.glb
 find dist -type f -name '*.wasm' -print -quit | grep -q .

@@ -1,11 +1,12 @@
 // Public-origin test of the exact GitHub Pages artifact; no live requests.
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
-import {readFile, stat} from 'node:fs/promises';
+import {readFile, stat, mkdir} from 'node:fs/promises';
 import path from 'node:path';
 const base = new URL('https://feriprasetio.github.io/aureka-rsudssma/');
 const root = path.resolve(process.argv[2] || 'apps/web/dist');
 const mime = {'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.wasm':'application/wasm','.glb':'model/gltf-binary','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.ico':'image/x-icon','.woff':'font/woff','.woff2':'font/woff2'};
+const visualOut = process.env.AUREKA_VISUAL_REVIEW_DIR;
 const browser = await chromium.launch({headless:true,args:['--no-sandbox']});
 try {
   const context = await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
@@ -35,6 +36,8 @@ try {
   await page.locator('.shell').waitFor();
   await page.locator('#actionable-dashboard').waitFor();
   assert.equal(await page.locator('#preview').count(),0);
+  await page.waitForFunction(()=>{const img=document.querySelector('.brandmark');return img?.complete&&img.naturalWidth>0});
+  assert.deepEqual(await page.locator('.legacy-mobile-dock button').allInnerTexts(),['Ringkasan','Indikator','Insiden','Risiko','Lainnya']);
   assert.equal(await page.locator('#actionable-dashboard').evaluate(el=>getComputedStyle(el).boxShadow),'none');
   assert.equal(await page.locator('#dashboard-kpis .portal-card').first().evaluate(el=>getComputedStyle(el).backgroundColor),'rgba(0, 0, 0, 0)');
   for (const width of [390, 768, 769, 1280]) {
@@ -66,7 +69,36 @@ try {
   assert.equal(await mascot.getByLabel('Animasi asli').locator('option').count(),6);
   assert.ok(served.some(s=>s.endsWith('.wasm')));
   assert.ok(served.some(s=>s.endsWith('.css')));
+  assert.ok(served.some(s=>s.endsWith('/logo-aureka-v2.svg')));
   assert.ok(served.some(s=>s.endsWith('/models/nara-mascot.glb')));
+  // Visual review artifacts contain synthetic UI only; no old hospital screenshots.
+  if (visualOut) {
+    await mkdir(visualOut,{recursive:true});
+    const routes=[
+      ['dashboard','#/dashboard',null],
+      ['patients','#/register-pasien','Register Pasien'],
+      ['quality','#/indikator-mutu','Indikator Mutu'],
+      ['clinical','#/peningkatan-kinerja-klinis/clinical-pathway','Peningkatan Kinerja Klinis'],
+      ['safety','#/keselamatan-pasien/incidents','Keselamatan Pasien'],
+      ['risk','#/manajemen-risiko/register','Manajemen Risiko'],
+      ['insights','#/analitik-rumah-sakit','Analitik Rumah Sakit'],
+      ['program','#/program','Program & RTL'],
+      ['secretariat','#/sekretariat','Sekretariat'],
+      ['staff','#/sumber-daya-manusia','Sumber Daya Manusia'],
+      ['settings','#/pengaturan/appearance','Pengaturan'],
+      ['nara','#/nara-ai','NARA AI'],
+    ];
+    for (const width of [390,768,1363]) {
+      await page.setViewportSize({width,height:900});
+      for (const [id,hash,module] of routes) {
+        await page.goto(base.href+hash);
+        await page.locator(module ? '#workspace-route[data-workspace-module="'+module+'"]' : '#actionable-dashboard').waitFor();
+        await page.evaluate(()=>window.scrollTo(0,0));
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,id+' '+width);
+        await page.screenshot({path:path.join(visualOut,id+'-'+width+'.png'),animations:'disabled'});
+      }
+    }
+  }
   assert.deepEqual(denied,[]);
   assert.deepEqual(errors,[]);
   console.log('GITHUB_PAGES_PREVIEW=project subpath, CSP, assets, navigation, mobile and no authentication or external requests');
