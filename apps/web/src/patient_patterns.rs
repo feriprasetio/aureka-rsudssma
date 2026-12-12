@@ -115,12 +115,12 @@ pub fn PatientPatterns(section: String) -> impl IntoView {
     view! {
         <section class="panel portal workspace-form" id="patient-patterns">
             <h2>{match section.as_str(){"directory"=>"Direktori pasien","readmisi"=>"Readmisi","visite"=>"Pola visite dokter","pemulangan"=>"Pola pemulangan","case-mix"=>"Case Mix Klinis",_=>"Pola perawatan"}}</h2>
-            <p class="hint">"Agregat fiktif, bukan data rumah sakit. Tidak ada identitas, nomor rekam medis, atau kewenangan klinis."</p>
-            {directory.then(||view!{<p role="status">"Direktori produksi belum tersedia. Pencarian pasien dan akses profil longitudinal memerlukan sesi, tujuan akses, dan API terotorisasi."</p>})}
+            <p class="hint">"Data contoh tanpa identitas pasien."</p>
+            {directory.then(||view!{<p role="status">"Belum ada data pasien yang dapat ditampilkan."</p>})}
             {(!directory).then(||view!{
                 <div class="portal-grid"><label>"Tahun contoh"<select prop:value=move||year.get() on:change=move|ev|year.set(event_target_value(&ev))>{["2026","2027"].into_iter().map(|y|view!{<option value=y>{y}</option>}).collect_view()}</select></label>
                 <label>"Unit contoh"<select prop:value=move||unit.get() on:change=move|ev|unit.set(event_target_value(&ev))><option value="30">"Unit A"</option><option value="31">"Unit B"</option></select></label>
-                <label>"Skenario agregat"<select prop:value=move||scenario.get() on:change=move|ev|scenario.set(event_target_value(&ev))><option value="standard">"Tersedia"</option><option value="empty">"Nihil"</option><option value="wrong">"Lingkup tidak cocok"</option></select></label></div>
+                <label hidden=!crate::staging_session::local_origin()>"Skenario agregat"<select prop:value=move||scenario.get() on:change=move|ev|scenario.set(event_target_value(&ev))><option value="standard">"Tersedia"</option><option value="empty">"Nihil"</option><option value="wrong">"Lingkup tidak cocok"</option></select></label></div>
                 {(overview||readmission).then(||view!{
                     <article class="portal-card"><h3>"Kunjungan ulang teramati ≤30 hari"</h3><p>"Bukan angka readmisi klinis resmi; hanya encounter selesai yang disetujui, dengan jendela observasi yang matang. Transfer dan kunjungan terencana belum terkonfirmasi."</p>
                     {move||{let y=year.get().parse::<i32>().unwrap_or(2026);let u=unit.get().parse::<u64>().unwrap_or(30);let v=encounters(y,u,&scenario.get());
