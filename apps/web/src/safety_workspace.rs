@@ -81,7 +81,7 @@ fn Investigation() -> impl IntoView {
     view! {
         <section class="panel portal workspace-form" id="investigation-workspace">
             <h2>"Investigasi IKP · Telaah akar masalah"</h2>
-            <p class="hint">"Formulir sintetis. Jangan masukkan nama, informasi pasien, atau kejadian nyata. Tidak menyimpan investigasi resmi."</p>
+            <p class="hint">"Gunakan data contoh tanpa identitas pasien. Draf tidak tersimpan."</p>
             <label>"Insiden contoh"<select prop:value=move||incident.get() on:change=move|ev|{incident.set(event_target_value(&ev));for v in values{v.set(String::new());}message.set(String::new());}><option value="SYN-IKP-01">"SYN-IKP-01"</option><option value="SYN-IKP-02">"SYN-IKP-02"</option></select></label>
             <div class="portal-grid">
                 {FIELDS.into_iter().enumerate().map(|(i,(code,label,kind))|{
@@ -132,7 +132,7 @@ pub fn FmeaWorkspace(reactive: bool) -> impl IntoView {
     view! {
         <section class="panel portal workspace-form" id="fmea-workspace">
             <h2>{if reactive{"FMEA Reaktif"}else{"FMEA Proaktif"}}</h2>
-            <p class="hint">"Simulasi lokal, bukan penilaian risiko klinis atau rekomendasi resmi. Gunakan data fiktif saja."</p>
+            <p class="hint">"Data contoh. Penilaian belum disahkan."</p>
             <div class="portal-grid">
                 {move||{let rs=rows.get();view!{<article class="portal-card"><h3>"Total analisis contoh"</h3><strong class="portal-value">{rs.len()}</strong></article><article class="portal-card"><h3>"Belum ditutup"</h3><strong class="portal-value">{rs.iter().filter(|r|r.status!="Closed").count()}</strong></article>}}}
             </div>
@@ -142,7 +142,7 @@ pub fn FmeaWorkspace(reactive: bool) -> impl IntoView {
                 <label>"Tenggat"<input type="date" prop:value=move||due.get() on:input=move|ev|due.set(event_target_value(&ev))/></label>
                 <Factor label="Severity (1–5)" value=severity/><Factor label="Occurrence (1–5)" value=occurrence/><Factor label="Detection (1–5)" value=detection/>
             </div>
-            <article class="portal-card"><h3>"RPN pratinjau"</h3><strong class="portal-value">{rpn}</strong><p>"Severity × Occurrence × Detection. Kategori prioritas resmi menunggu aturan server."</p></article>
+            <article class="portal-card"><h3>"RPN"</h3><strong class="portal-value">{rpn}</strong><p>"Severity × Occurrence × Detection. Kategori prioritas resmi menunggu aturan server."</p></article>
             <button type="button" on:click=move|_|{
                 let source=selected.get_untracked();let p=process.get_untracked();let f=failure.get_untracked();
                 if p.trim().is_empty()||f.trim().is_empty()||(reactive&&source.is_empty()){message.set("Lengkapi proses, mode kegagalan dan insiden sumber bila reaktif.".into());return;}
@@ -175,7 +175,7 @@ fn SurveyAggregate() -> impl IntoView {
     view! {
         <section class="panel portal workspace-form" id="safety-survey">
             <h2>"Survei budaya keselamatan · Ringkasan E1"</h2>
-            <p class="hint">"Simulasi respons sintetis untuk rating keselamatan E1, bukan instrumen lengkap atau pengiriman survei. Kelompok di bawah lima respons valid disembunyikan."</p>
+            <p class="hint">"Data contoh penilaian E1. Kelompok di bawah lima respons valid disembunyikan."</p>
             <div class="portal-grid">
                 <label>"Periode contoh"<select prop:value=move||period.get() on:change=move|ev|period.set(event_target_value(&ev))>{["2026-Q4","2027-Q1","2027-Q2","2027-Q3","2027-Q4","2028-Q1"].into_iter().map(|p|view!{<option value=p>{p}</option>}).collect_view()}</select></label>
                 <label>"Unit contoh"<select prop:value=move||unit.get() on:change=move|ev|unit.set(event_target_value(&ev))><option value="Unit A">"Unit A"</option><option value="Unit B">"Unit B"</option></select></label>
@@ -194,6 +194,6 @@ pub fn SafetyWorkspace(section: String) -> impl IntoView {
         "investigation"=>view!{<Investigation/>}.into_any(),
         "fmea-reactive"=>view!{<FmeaWorkspace reactive=true/>}.into_any(),
         "survey"|"responses"=>view!{<SurveyAggregate/>}.into_any(),
-        _=>view!{<section class="panel portal"><h2>"Ringkasan keselamatan pasien"</h2><p>"Data produksi belum tersedia. Pilih alur simulasi pada navigasi modul."</p><div class="portal-grid">{[("Register IKP","#/keselamatan-pasien/incidents"),("Investigasi","#/keselamatan-pasien/investigation"),("FMEA Reaktif","#/keselamatan-pasien/fmea-reactive"),("Survei budaya keselamatan","#/keselamatan-pasien/survey")].into_iter().map(|(label,href)|view!{<article class="portal-card"><h3>{label}</h3><p>"Belum tersedia"</p><a href=href>"Buka simulasi"</a></article>}).collect_view()}</div></section>}.into_any()
+        _=>view!{<section class="panel portal"><h2>"Ringkasan keselamatan pasien"</h2><p>"Belum ada data yang dapat ditampilkan."</p><div class="portal-grid">{[("Register IKP","#/keselamatan-pasien/incidents"),("Investigasi","#/keselamatan-pasien/investigation"),("FMEA Reaktif","#/keselamatan-pasien/fmea-reactive"),("Survei budaya keselamatan","#/keselamatan-pasien/survey")].into_iter().map(|(label,href)|view!{<article class="portal-card"><h3>{label}</h3><p>"Belum tersedia"</p><a href=href>"Buka formulir"</a></article>}).collect_view()}</div></section>}.into_any()
     }
 }
