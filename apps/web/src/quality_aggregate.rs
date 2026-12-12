@@ -176,8 +176,8 @@ fn fixture(input: Fixture) -> Option<Projection> {
     let source_room = if input == Fixture::WrongScope { 31 } else { 30 };
     let profiles = json!({
         "room_id":30,"year":2026,"next_cursor":null,"items":[
-            {"id":"00000000-0000-4000-8000-000000000001","room_id":source_room,"profile_year":2026,"status":"published","is_active":true,"code":"SIM-IGD-01","title":"Ketepatan waktu hasil penunjang (simulasi)","unit_of_measure":"%","target_operator":">=","target_value":90},
-            {"id":"00000000-0000-4000-8000-000000000002","room_id":30,"profile_year":2026,"status":"published","is_active":true,"code":"SIM-IGD-02","title":"Kelengkapan catatan (simulasi)","unit_of_measure":"%","target_operator":null,"target_value":null}
+            {"id":"00000000-0000-4000-8000-000000000001","room_id":source_room,"profile_year":2026,"status":"published","is_active":true,"code":"SIM-IGD-01","title":"Ketepatan waktu hasil penunjang (contoh)","unit_of_measure":"%","target_operator":">=","target_value":90},
+            {"id":"00000000-0000-4000-8000-000000000002","room_id":30,"profile_year":2026,"status":"published","is_active":true,"code":"SIM-IGD-02","title":"Kelengkapan catatan (contoh)","unit_of_measure":"%","target_operator":null,"target_value":null}
         ]
     });
     let counts = json!({
@@ -273,7 +273,7 @@ pub fn QualityAggregate() -> impl IntoView {
                 {if integration {
                     "Pemeriksaan integrasi CI dengan data sintetis; bukan koneksi sistem rumah sakit."
                 } else {
-                    "Unit contoh IGD · 2026 · Data sintetis. Tidak terhubung ke sistem rumah sakit."
+                    "IGD · 2026 · Data contoh"
                 }}
             </p>
             <div class="portal-grid">
@@ -325,9 +325,9 @@ pub fn QualityAggregate() -> impl IntoView {
                     let reason = if integration {
                         "Respons uji integrasi tidak tersedia atau tidak sesuai cakupan."
                     } else if matches!(select, Fixture::WrongScope | Fixture::WrongEnvelope) {
-                        "Respons simulasi di luar cakupan unit. Tidak ada data ditampilkan."
+                        "Data di luar cakupan unit."
                     } else {
-                        "Sumber simulasi tidak tersedia. Tidak ada data ditampilkan."
+                        "Belum ada data yang dapat ditampilkan."
                     };
                     return view! { <p id="qa-unavailable" role="status">{reason}</p> }.into_any();
                 };
