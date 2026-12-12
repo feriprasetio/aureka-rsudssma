@@ -2366,6 +2366,27 @@
     "verification": "Exact combined CI required. No release promotion.",
     "release_allowed": false
   },
+  "public_landing_native_header_2026_12_12": {
+    "status": "candidate_ci_pending",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "target_base_sha": "fcfb698cf000575d315f4a71fa956dd2333100ac",
+    "scope": "Public landing and native login with shared in-memory account header. Unauthenticated production routes render login. Nonproduction hosted forms disable credential transport. Approved public aggregates, actual account provisioning, role permission context, managed auth integration, registration/recovery remain gated.",
+    "changed_files": [
+      "apps/web/src/main.rs",
+      "apps/web/src/native_session_client.rs",
+      "apps/web/style.css",
+      "audit/browser-github-pages.mjs",
+      "audit/browser-preview.mjs",
+      "apps/web/src/public_landing.rs"
+    ],
+    "tests": [
+      "cargo fmt --all --check",
+      "WASM clippy",
+      "browser-preview.mjs native login/logout mock",
+      "browser-github-pages.mjs disabled credential form"
+    ],
+    "release_allowed": false
+  },
   "blueprint_p01_navigation_owner_candidate": {
     "status": "implemented_unverified",
     "spec_version": "1.0.0",
@@ -2376,11 +2397,10 @@
       "crates/contracts/src/navigation.rs",
       "apps/web/src/workspace_navigation.rs"
     ],
-    "test_evidence": "Two additional Rust regression tests authored; candidate CI not yet observed. Existing main source-route and access navigation runs 48928524681/48928524719 are baseline only.",
+    "test_evidence": "Initial candidate failed cargo fmt; frontend WASM clippy/build/browser smoke and dependency audit passed in run 48930470516. Formatting fixed in integration candidate; final CI pending.",
     "remaining_risks": [
       "Full role and record authorization is separate",
-      "Full live visual parity, CP operational race, and runtime deployment not verified",
-      "Pending PRs #136 and #137"
+      "Full live visual parity, CP operational race, and runtime deployment not verified"
     ],
     "release_allowed": false
   }

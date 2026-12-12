@@ -687,7 +687,9 @@ pub fn navigation_owner_label(destination: &Destination) -> &'static str {
 pub fn mobile_dock_module(destination: &Destination) -> Option<Module> {
     use Module::*;
     match (destination.module, destination.section.as_str()) {
-        (Quality, _) if destination.navigation_owner() == NavigationOwner::ManagementQuality => None,
+        (Quality, _) if destination.navigation_owner() == NavigationOwner::ManagementQuality => {
+            None
+        }
         (Safety, "fmea-reactive") => None,
         (Home | Quality | Safety | Risk, _) => Some(destination.module),
         _ => None,
