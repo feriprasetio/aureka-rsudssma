@@ -4,8 +4,8 @@ use aureka_engine::{
     public_feed::{INCIDENT_TYPES, incident_chart_counts, risk_chart_counts},
     publication::NATIONAL,
 };
-use serde_json::Value;
 use leptos::prelude::*;
+use serde_json::Value;
 
 const CLUSTERS: [(&str, &[&str]); 5] = [
     ("Semua", &[]),
@@ -35,6 +35,8 @@ pub fn PublicLanding(signed_in: bool) -> impl IntoView {
     let safety = incident_chart_counts(&snapshot["safety"]);
     let risk = risk_chart_counts(&snapshot["risk"]);
     let risk_basis = snapshot["risk"]["basis"].as_str() == Some("residual");
+    let safety_period = snapshot["safety"]["period"].as_str().unwrap_or("").to_owned();
+    let risk_as_of = snapshot["risk"]["as_of"].as_str().unwrap_or("").to_owned();
     view! {
         <section id="public-landing" class="public-entry" aria-label="Beranda publik AUREKA">
             <div class="entry-hero">
@@ -66,14 +68,14 @@ pub fn PublicLanding(signed_in: bool) -> impl IntoView {
                     <section id="public-safety" class="entry-public-section" aria-labelledby="public-safety-title">
                         <h2 id="public-safety-title">"Insiden Keselamatan Pasien berdasarkan Jenis Insiden"</h2>
                         <p class="hint">"Jumlah laporan dipengaruhi budaya pelaporan dan kelengkapan pencatatan; bukan ukuran tunggal mutu keselamatan."</p>
-                        <IncidentTypeChart counts=safety/>
+                        <IncidentTypeChart counts=safety period=safety_period.clone()/>
                     </section>
                 }.into_any(),
                 "risk" => view! {
                     <section id="public-risk" class="entry-public-section" aria-labelledby="public-risk-title">
                         <h2 id="public-risk-title">"Peta Risiko Rumah Sakit"</h2>
                         <p class="hint">"Pemetaan berdasarkan kemungkinan dan dampak."</p>
-                        <RiskHeatmap counts=risk residual=risk_basis/>
+                        <RiskHeatmap counts=risk residual=risk_basis as_of=risk_as_of.clone()/>
                     </section>
                 }.into_any(),
                 "cert" => view! { <section class="entry-public-section"><h2>"Verifikasi Sertifikat"</h2><p role="status">"Layanan register sertifikat resmi belum terhubung. Hubungi penerbit sertifikat untuk verifikasi."</p></section> }.into_any(),
@@ -119,11 +121,12 @@ pub fn PublicLanding(signed_in: bool) -> impl IntoView {
 }
 
 #[component]
-fn IncidentTypeChart(counts: Option<[u64; 5]>) -> impl IntoView {
+fn IncidentTypeChart(counts: Option<[u64; 5]>, period: String) -> impl IntoView {
     let max = counts.and_then(|v| v.into_iter().max()).unwrap_or(1).max(1);
     view! {
         <figure class="entry-chart" id="public-incident-chart" data-state=if counts.is_some() { "published" } else { "unavailable" }>
             <figcaption>"Jumlah insiden menurut jenis"</figcaption>
+            {counts.is_some().then(|| view! { <p class="hint">{format!("Periode: {period}")}</p> })}
             <div class="incident-rows" role="list" aria-label="Jumlah insiden per jenis">
                 {INCIDENT_TYPES.into_iter().enumerate().map(|(index, label)| {
                     let count = counts.map(|v| v[index]);
@@ -146,10 +149,11 @@ fn IncidentTypeChart(counts: Option<[u64; 5]>) -> impl IntoView {
 }
 
 #[component]
-fn RiskHeatmap(counts: Option<[[u64; 5]; 5]>, residual: bool) -> impl IntoView {
+fn RiskHeatmap(counts: Option<[[u64; 5]; 5]>, residual: bool, as_of: String) -> impl IntoView {
     view! {
         <figure id="public-risk-heatmap" class="entry-chart" data-state=if counts.is_some() { "published" } else { "unavailable" }>
             <figcaption>{if counts.is_some() { if residual { "Risiko residual" } else { "Risiko inheren" } } else { "Template matriks 5 × 5 — bukan posisi risiko aktual" }}</figcaption>
+            {counts.is_some().then(|| view! { <p class="hint">{format!("Posisi: {as_of} · Matriks AUREKA v1")}</p> })}
             <table class="public-risk-table" aria-label="Peta risiko berdasarkan kemungkinan dan dampak">
                 <thead><tr><th scope="col">"Kemungkinan ↓ / Dampak →"</th>
                     {(1..=5).map(|i| view! { <th scope="col">{i}</th> }).collect_view()}
@@ -179,7 +183,7 @@ fn RiskHeatmap(counts: Option<[[u64; 5]; 5]>, residual: bool) -> impl IntoView {
                     }).collect_view()}
                 </tbody>
             </table>
-            <p class="hint">"Sumber: matriks pada engine Risk Register AUREKA. Warna hanya menunjukkan zona matriks, bukan jumlah atau status pengendalian."</p>
+            <p class="hint">"Sumber: matriks pada engine Risk Register AUREKA. Warna merupakan ilustrasi zona template, bukan jumlah atau status pengendalian."</p>
             {counts.is_none().then(|| view! { <p role="status" class="entry-chart-status">"Belum tersedia untuk publik. Tanda — bukan nol. Matriks dan basis penilaian harus disahkan sebelum angka dipublikasikan."</p> })}
         </figure>
     }
