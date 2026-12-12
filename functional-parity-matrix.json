@@ -1,4 +1,19 @@
 {
+  "hosted_user_facing_copy_2026_12_12": {
+    "status": "implemented_ci_pending",
+    "scope": "Common hosted workspace UI; remove development terminology from ordinary navigation, dashboard, clinical and governance workflows, keep test laboratory and fixture selectors loopback-only. No deployment-specific visual banner.",
+    "verified_prior_pr": 117,
+    "verified_prior_ci_count": 28,
+    "source_reference": "Owner-requested production-style UI review; legacy source terminology preserved.",
+    "data_safety": "Hosted dashboard displays unavailable values, not fixture KPI values. Other fixture-only forms and rows retain explicit sample or unsubmitted draft labels, and no production data writes. Remove example labels only after verified live adapters replace their fixtures.",
+    "tests": [
+      "Hosted browser assertions for absence of developer lab and banner; verify deep link fallback, unknown KPI values, visible copy checks across 36 workspace/viewport combinations; existing loopback tests retained."
+    ],
+    "remaining": [
+      "Exact commit CI; reconcile parallel integrated parity PR; full live data, identity, permission, clinical and production acceptance; production base path and security configuration differ from GitHub hosting."
+    ],
+    "release_allowed": false
+  },
   "schema_version": 2,
   "source_repo": "feriprasetio/AUREKA-Hospital-Quality-Intelligence",
   "baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
