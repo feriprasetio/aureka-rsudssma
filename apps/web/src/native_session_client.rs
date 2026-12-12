@@ -1,5 +1,5 @@
 //! Native session transport. No token persistence, no fixture fallback.
-//! Production uses the exact Pages origin and its private Worker service binding.
+//! Staff authentication requires an explicitly approved dedicated same-origin host.
 use aureka_engine::native_session::{
     CHANGE_PASSWORD_PATH, LOGIN_PATH, LOGOUT_PATH, Login, SESSION_PATH, Session,
 };
@@ -101,8 +101,7 @@ async fn send(
 pub fn production_origin() -> bool {
     web_sys::window()
         .and_then(|window| window.location().origin().ok())
-        .as_deref()
-        == Some("https://aureka-rsudssma.pages.dev")
+        .is_some_and(|origin| aureka_engine::native_session::staff_origin(&origin))
 }
 
 fn navigate(hash: &str) {
