@@ -578,10 +578,7 @@ pub fn active_legacy_href(destination: &Destination) -> &'static str {
         (Staff, "student-orientation") => "#/sumber-daya-manusia/student-orientation",
         (Analytics, "recommendations") => "#/program/recommendations",
         (Analytics, _) => "#/sekretariat",
-        (
-            Settings,
-            "appearance" | "system" | "units" | "users" | "permissions" | "audit" | "legal",
-        ) => "#/pengaturan/appearance",
+        (Settings, "appearance" | "system" | "audit" | "legal") => "#/pengaturan/appearance",
         (Settings, _) => "#/pengaturan/profile",
         (module, _) => workspace_href(module),
     }
@@ -704,6 +701,14 @@ mod tests {
             mobile_dock_module(&current_workspace("#/indikator-mutu").unwrap()),
             Some(Module::Quality)
         );
+        for section in ["profile", "security", "users", "units", "permissions", "mydata"] {
+            let destination = current_workspace(&format!("#/pengaturan/{section}")).unwrap();
+            assert_eq!(active_legacy_href(&destination), "#/pengaturan/profile");
+        }
+        for section in ["appearance", "system", "audit-log", "legal"] {
+            let destination = current_workspace(&format!("#/pengaturan/{section}")).unwrap();
+            assert_eq!(active_legacy_href(&destination), "#/pengaturan/appearance");
+        }
     }
 
     #[test]
