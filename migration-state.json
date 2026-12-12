@@ -2138,5 +2138,22 @@
       "Reference screenshots and full module-by-module source visual and interaction review, exact logo/font/header/dock, authenticated UAT and all production gates."
     ],
     "release_allowed": false
+  },
+  "frontend_backend_legacy_transport_2026_12_12": {
+    "source_observed_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "target_base_sha": "57dd2dac28edda73fbc68bab8db40eb4036f4914",
+    "scope": "Pages transport only: route all 11 legacy Edge Function paths to Rust Worker instead of static SPA fallback. Worker retains all auth, route decisions and business logic. No deployment or feature activation.",
+    "files": [
+      "apps/web/pages-service-proxy.mjs",
+      "audit/pages-service-proxy.test.mjs"
+    ],
+    "verification_command": "node --test audit/pages-service-proxy.test.mjs",
+    "verification": "pending exact-commit CI; synthetic transport test is not workflow parity",
+    "remaining": [
+      "All Rust business endpoints and UI session integration",
+      "Production RLS, scoped grants and data reconciliation",
+      "Full source differential and browser-to-Worker workflow tests",
+      "Replace non-Rust Neon application functions"
+    ]
   }
 }
