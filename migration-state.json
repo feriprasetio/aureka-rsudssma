@@ -2403,5 +2403,76 @@
       "Full live visual parity, CP operational race, and runtime deployment not verified"
     ],
     "release_allowed": false
+  },
+  "blueprint_p01_clinical_pathway_deep_links": {
+    "status": "implemented_unverified",
+    "spec_version": "1.0.0",
+    "requirement": "P00 partial, P01 / ENG-01 Clinical Pathway diagnosis links",
+    "source_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "source_candidate_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "reviewed_target_sha": "aea0fecf379e16311cb58cb9937358ec68369831",
+    "files_changed": [
+      "apps/web/src/clinical_workspace.rs",
+      "audit/browser-preview.mjs",
+      "functional-parity-matrix.json",
+      "migration-state.json"
+    ],
+    "scope": "Align case handling for Clinical Pathway diagnosis links with workspace routing. Verify two synthetic diagnoses, legacy alias, reload, and absence of the other diagnosis in the DOM. Reuse the existing navigation owner registry and clinical workspace.",
+    "test_evidence": {
+      "base_route_parity": "GitHub Actions 48960815077 passed all 42,865 generated pinned-source route cases.",
+      "base_synthetic_browser": "GitHub Actions 48960815048 passed.",
+      "candidate_local": "cargo fmt --all --check; cargo test --locked -p aureka-contracts (9 passed, 2 fixture-dependent ignored); node --check audit/browser-preview.mjs; git diff --check.",
+      "candidate_browser": "Expanded exact-candidate browser verification pending."
+    },
+    "performance_evidence": "Existing synthetic kernel benchmark passed: SPM (25,000 rows) 35.528 ms baseline / 17.666 ms optimized; hydration (5,000 rows and 40,000 reviews) 460.945 ms baseline / 101.295 ms optimized. This measures existing engine paths, not effects of navigation changes or provider costs.",
+    "blockers": [
+      "Full visual and access parity, including navigation search visibility per role, remains unverified.",
+      "Synthetic diagnosis fixtures do not exercise asynchronous clinical record loads.",
+      "Production cutover requires the full blueprint gate suite and a verified artifact identity."
+    ],
+    "next_gate": "G1: verify the candidate in the browser; complete source-to-target route, role and visual coverage.",
+    "release_allowed": false
+  },
+  "blueprint_p02_native_auth_fetch": {
+    "status": "implemented_unverified",
+    "requirement": "P02 / ENG-09 and ENG-13, browser native auth transport",
+    "source_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "reviewed_target_sha": "2ff328922d8187f97eb75291713345be78a08e9d",
+    "files_changed": [
+      "apps/web/Cargo.toml",
+      "apps/web/src/native_session_client.rs",
+      "audit/browser-preview.mjs",
+      "functional-parity-matrix.json",
+      "migration-state.json"
+    ],
+    "scope": "Set native authentication fetches to no-store; abort stalled requests after a 20-second deadline, surface a timeout, and leave explicit retry to the operator.",
+    "test_evidence": "Cargo formatting and browser script syntax checked locally. Synthetic browser regression asserts abort, no-store, exactly one attempted login and a re-enabled submit button. Exact integrated candidate CI is required.",
+    "performance_evidence": "Deadline bounds an indefinitely stalled request; no throughput, quota or provider measurements attributed to this patch.",
+    "blockers": [
+      "Operational authorization and native authentication must be exercised through the exact production binding before cutover.",
+      "Additional request coordination and scoped caching requirements remain open."
+    ],
+    "release_allowed": false
+  },
+  "blueprint_p05_workbook_inspection": {
+    "status": "implemented_unverified",
+    "requirement": "P05 / ENG-08, local workbook metadata inspection",
+    "source_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "reviewed_target_sha": "c975d2fdec1f7a69688d7bde39cb287dd772f39b",
+    "files_changed": [
+      "apps/workbook/src/lib.rs",
+      "apps/web/src/workbook_workspace.rs",
+      "audit/browser-preview.mjs",
+      ".github/workflows/github-pages-preview.yml",
+      "functional-parity-matrix.json",
+      "migration-state.json"
+    ],
+    "scope": "Reuse the typed metadata report directly in the local browser workbook inspector. Preserve CLI JSON, CSV columns, structural limits and the existing local-only scope.",
+    "test_evidence": "Locked WASM release clippy and format checks passed locally. Synthetic browser coverage checks metadata table, exact CSV and reset; integrated execution required.",
+    "performance_evidence": "Removed the report-wide conversion to a generic JSON value and cloned row values. Browser time and memory effect not benchmarked.",
+    "blockers": [
+      "Operational import adapters, authorization, commits and reconciliation are pending."
+    ],
+    "release_allowed": false
   }
 }

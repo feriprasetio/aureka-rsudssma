@@ -6,7 +6,12 @@ use aureka_engine::native_session::{
 use gloo_net::http::Request;
 use leptos::{prelude::*, task::spawn_local};
 use serde_json::{Value, json};
-use web_sys::{RequestCredentials, RequestMode, RequestRedirect};
+use std::time::Duration;
+use web_sys::{
+    AbortController, AbortSignal, RequestCache, RequestCredentials, RequestMode, RequestRedirect,
+};
+
+const AUTH_REQUEST_TIMEOUT: Duration = Duration::from_secs(20);
 
 fn api_origin() -> Option<&'static str> {
     let window = web_sys::window()?;
@@ -28,12 +33,36 @@ async fn call(
     token: Option<&str>,
 ) -> Result<Value, &'static str> {
     let origin = api_origin().ok_or("Layanan masuk tidak tersedia pada alamat ini.")?;
+    let controller = AbortController::new().map_err(|_| "API tidak tersedia.")?;
+    let signal = controller.signal();
+    let timer = leptos::leptos_dom::helpers::set_timeout_with_handle(
+        move || controller.abort(),
+        AUTH_REQUEST_TIMEOUT,
+    )
+    .map_err(|_| "API tidak tersedia.")?;
+    let result = send(origin, path, body, token, &signal).await;
+    timer.clear();
+    if signal.aborted() {
+        return Err("Waktu permintaan habis.");
+    }
+    result
+}
+
+async fn send(
+    origin: &str,
+    path: &'static str,
+    body: Option<Value>,
+    token: Option<&str>,
+    signal: &AbortSignal,
+) -> Result<Value, &'static str> {
     let url = format!("{origin}{path}");
     let mut request = if path == SESSION_PATH {
         Request::get(&url)
     } else {
         Request::post(&url)
     }
+    .abort_signal(Some(signal))
+    .cache(RequestCache::NoStore)
     .credentials(RequestCredentials::Omit)
     .mode(RequestMode::SameOrigin)
     .redirect(RequestRedirect::Error)
