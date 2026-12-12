@@ -115,7 +115,7 @@ pub fn IncidentForm() -> impl IntoView {
         <section id="incident-form" class="panel portal workspace-form">
             <h2>"Keselamatan pasien — grading insiden"</h2><p class="hint">"Data contoh penilaian. Bukan laporan insiden atau keputusan Tim KP."</p>
             <div class="portal-grid">
-                <label>"Jenis insiden"<select id="incident-kind" prop:value=move||kind.get() on:change=move|ev|kind.set(event_target_value(&ev))>{["KPC","KNC","KTC","KTD","Sentinel"].into_iter().map(|s|view!{<option value=s>{s}</option>}).collect_view()}</select></label>
+                <label>"Jenis insiden"<select id="incident-kind" prop:value=move||kind.get() on:change=move|ev|kind.set(event_target_value(&ev))>{aureka_engine::public_feed::INCIDENT_TYPES.into_iter().map(|s|view!{<option value=s>{s}</option>}).collect_view()}</select></label>
                 <label>"Probabilitas"<select id="incident-likelihood" prop:value=move||likelihood.get() on:change=move|ev|likelihood.set(event_target_value(&ev))>{["","sangat jarang","jarang","mungkin","sering","sangat sering"].into_iter().map(|s|view!{<option value=s>{if s.is_empty(){"Belum dinilai"}else{s}}</option>}).collect_view()}</select></label>
                 <label>"Dampak"<select id="incident-impact" prop:value=move||impact.get() on:change=move|ev|impact.set(event_target_value(&ev))>{["","tidak signifikan","minor","moderat","mayor","katastropik"].into_iter().map(|s|view!{<option value=s>{if s.is_empty(){"Belum dinilai"}else{s}}</option>}).collect_view()}</select></label>
             </div>
