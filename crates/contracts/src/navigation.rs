@@ -10,6 +10,90 @@ pub struct Destination {
     pub section: String,
 }
 
+/// Navigation ownership is independent of transport modules and authorization.
+/// The variants correspond to the legacy sidebar destinations and quick links.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum NavigationOwner {
+    Dashboard,
+    Nara,
+    PatientDirectory,
+    PatientPatterns,
+    Realcost,
+    ClinicalPathway,
+    ClinicalAudit,
+    QualityIndicators,
+    ManagementQuality,
+    PatientSafety,
+    Risk,
+    Insights,
+    SecretariatPrograms,
+    Staff,
+    InHouseTraining,
+    StudentOrientation,
+    ExecutiveRecommendations,
+    AccountPreferences,
+    SystemPreferences,
+}
+
+impl NavigationOwner {
+    /// Preserve the existing canonical legacy link, including transport aliases.
+    pub const fn href(self) -> &'static str {
+        match self {
+            Self::Dashboard => "#/dashboard",
+            Self::Nara => "#/nara-ai",
+            Self::PatientDirectory => "#/register-pasien",
+            Self::PatientPatterns => "#/pasien/statistik/ringkasan",
+            Self::Realcost => "#/peningkatan-kinerja-klinis/realcost",
+            Self::ClinicalPathway => "#/peningkatan-kinerja-klinis",
+            Self::ClinicalAudit => "#/peningkatan-kinerja-klinis/audit-klinis",
+            Self::QualityIndicators => "#/indikator-mutu",
+            Self::ManagementQuality => "#/indikator-mutu/spm",
+            Self::PatientSafety => "#/keselamatan-pasien",
+            Self::Risk => "#/manajemen-risiko",
+            Self::Insights => "#/analitik-rumah-sakit",
+            Self::SecretariatPrograms => "#/sekretariat",
+            Self::Staff => "#/sumber-daya-manusia",
+            Self::InHouseTraining => "#/sumber-daya-manusia/training",
+            Self::StudentOrientation => "#/sumber-daya-manusia/student-orientation",
+            Self::ExecutiveRecommendations => "#/program/recommendations",
+            Self::AccountPreferences => "#/pengaturan/profile",
+            Self::SystemPreferences => "#/pengaturan/appearance",
+        }
+    }
+}
+
+impl Destination {
+    /// Presentation only. Never use this to grant record or action access.
+    pub fn navigation_owner(&self) -> NavigationOwner {
+        use Module::*;
+        use NavigationOwner as Owner;
+        match (self.module, self.section.as_str()) {
+            (Home, _) => Owner::Dashboard,
+            (Nara, _) => Owner::Nara,
+            (Patients, "directory") => Owner::PatientDirectory,
+            (Patients, _) => Owner::PatientPatterns,
+            (Clinical, "realcost") => Owner::Realcost,
+            (Clinical, "audit-clinical" | "audit-death" | "result-clinical-death") => {
+                Owner::ClinicalAudit
+            }
+            (Clinical, _) => Owner::ClinicalPathway,
+            (Quality, "spm" | "sop") => Owner::ManagementQuality,
+            (Quality, _) => Owner::QualityIndicators,
+            (Safety, _) => Owner::PatientSafety,
+            (Risk, _) => Owner::Risk,
+            (Insights, _) => Owner::Insights,
+            (Secretariat, _) => Owner::SecretariatPrograms,
+            (Analytics, "recommendations") => Owner::ExecutiveRecommendations,
+            (Analytics, _) => Owner::SecretariatPrograms,
+            (Staff, "training") => Owner::InHouseTraining,
+            (Staff, "student-orientation") => Owner::StudentOrientation,
+            (Staff, _) => Owner::Staff,
+            (Settings, "appearance" | "system" | "audit" | "legal") => Owner::SystemPreferences,
+            (Settings, _) => Owner::AccountPreferences,
+        }
+    }
+}
+
 pub fn resolve_workspace_hash(hash: &str) -> Destination {
     use Module::*;
     let input = hash
