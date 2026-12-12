@@ -5,6 +5,67 @@ use crate::publication::{
 };
 use serde_json::{Map, Value, json};
 
+/// Same incident types as the incident register. Unknown master values fail closed.
+pub const INCIDENT_TYPES: [&str; 5] = ["KPC", "KNC", "KTC", "KTD", "Sentinel"];
+
+/// An approved snapshot reader must enforce publication status and scope before
+/// calling this projection. Empty or incomplete partitions are unavailable.
+pub fn incident_chart_counts(value: &Value) -> Option<[u64; 5]> {
+    let projected = public_aggregate(value, Domain::Safety)?;
+    let rows = projected["payload"]["classifications"].as_array()?;
+    if rows.len() != INCIDENT_TYPES.len() {
+        return None;
+    }
+    let mut counts = [0; 5];
+    for (index, kind) in INCIDENT_TYPES.iter().enumerate() {
+        let row = rows.iter().find(|row| row["label"].as_str() == Some(kind))?;
+        counts[index] = row["count"].as_f64()? as u64;
+    }
+    Some(counts)
+}
+
+/// Contract for a complete, approved five-by-five matrix snapshot. It accepts
+/// no raw records, unscored defaults, or inferred coordinates. Matrix version
+/// and assessment basis must be approved by the publisher, not by the browser.
+pub fn risk_chart_counts(value: &Value) -> Option<[[u64; 5]; 5]> {
+    if value["schema_version"].as_u64()? != 1
+        || value["matrix_version"].as_str()? != "aureka-catalog-5x5-v1"
+        || !matches!(value["basis"].as_str()?, "inherent" | "residual")
+        || !year(value["period"].as_str()?)
+    {
+        return None;
+    }
+    let date = value["as_of"].as_str()?;
+    if !date.get(..7).is_some_and(month)
+        || date.len() != 10
+        || date.as_bytes().get(7) != Some(&b'-')
+        || !date.get(8..).and_then(|s| s.parse::<u8>().ok()).is_some_and(|d| (1..=31).contains(&d))
+    {
+        return None;
+    }
+    let rows = value["cells"].as_array()?;
+    if rows.len() != 25 {
+        return None;
+    }
+    let mut counts = [[0; 5]; 5];
+    let mut seen = [[false; 5]; 5];
+    for row in rows {
+        let l = row["likelihood"].as_u64()?;
+        let i = row["impact"].as_u64()?;
+        if !(1..=5).contains(&l) || !(1..=5).contains(&i) {
+            return None;
+        }
+        let (r, c) = ((l - 1) as usize, (i - 1) as usize);
+        let count = row["count"].as_u64()?;
+        if seen[r][c] || (1..5).contains(&count) || count > 9_007_199_254_740_991 {
+            return None;
+        }
+        counts[r][c] = count;
+        seen[r][c] = true;
+    }
+    counts.iter().flatten().any(|n| *n > 0).then_some(counts)
+}
+
 #[derive(Clone, Copy, Debug)]
 pub enum Domain {
     Safety,
@@ -179,6 +240,28 @@ mod tests {
             public_aggregate(&input, Domain::Safety),
             Some(json!({"period":"2026","payload":{"actions":[{"label":"Ditutup","count":9.0}]}}))
         );
+    }
+
+    #[test]
+    fn visual_counts_require_complete_safe_partitions() {
+        let feed = json!({"period":"2026","payload":{"classifications":
+            INCIDENT_TYPES.iter().map(|label| json!({"label":label,"count":5})).collect::<Vec<_>>()
+        }});
+        assert_eq!(incident_chart_counts(&feed), Some([5; 5]));
+        let mut unsafe_feed = feed.clone();
+        unsafe_feed["payload"]["classifications"][0]["count"] = json!(1);
+        assert_eq!(incident_chart_counts(&unsafe_feed), None);
+        assert_eq!(incident_chart_counts(&Value::Null), None);
+        let mut risk = json!({"schema_version":1,"matrix_version":"aureka-catalog-5x5-v1",
+            "basis":"inherent","as_of":"2026-12-01","period":"2026","cells":
+            (1..=5).flat_map(|l| (1..=5).map(move |i| json!({"likelihood":l,"impact":i,"count":5}))).collect::<Vec<_>>()
+        });
+        assert_eq!(risk_chart_counts(&risk), Some([[5; 5]; 5]));
+        risk["cells"][0]["count"] = json!(2);
+        assert_eq!(risk_chart_counts(&risk), None);
+        risk["cells"][0]["count"] = Value::Null;
+        assert_eq!(risk_chart_counts(&risk), None);
+        assert_eq!(risk_chart_counts(&Value::Null), None);
     }
 
     #[test]
