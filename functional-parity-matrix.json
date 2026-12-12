@@ -1,5 +1,17 @@
 {
   "schema_version": 2,
+  "nara_summary_rust_transport_2026_12_12": {
+    "source_observed_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "target_base_sha": "57dd2dac28edda73fbc68bab8db40eb4036f4914",
+    "scope": "Replace NARA summary Worker HTTP call to JavaScript Neon function with Rust read-only query of existing privacy-banded view; preserve response contract, role/session recheck and quotas.",
+    "verification": "pending exact-commit CI; no production execution",
+    "remaining": [
+      "Provision and verify separate NARA_REPORT_HYPERDRIVE with restricted identity",
+      "Synthetic PostgreSQL authorization and end-to-end browser tests",
+      "Port daily PMKP scheduler to Rust",
+      "Retire legacy Neon Functions only after replacement acceptance"
+    ]
+  },
   "source_repo": "feriprasetio/AUREKA-Hospital-Quality-Intelligence",
   "baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
   "status": "partial_target_pure_computation_parity_verified_not_full_workflow",
