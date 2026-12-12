@@ -115,7 +115,6 @@ pub fn WorkspaceTabs(
     }
 }
 
-
 /// Presentation only: shared transport modules can contain different domain
 /// workspaces. Do not use this classification for navigation or authorization.
 pub fn workspace_pattern(destination: &Destination) -> &'static str {
