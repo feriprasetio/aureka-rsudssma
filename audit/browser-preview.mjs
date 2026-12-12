@@ -597,7 +597,7 @@ try {
  mascotUnavailable=true;
  await page.reload();
  await mascot.getByRole('button',{name:'Buka maskot 3D'}).click();
- await mascot.getByRole('status').filter({hasText:'Model atau klip tidak tersedia; fallback digunakan.'}).waitFor();
+ await mascot.getByRole('status').filter({hasText:'Animasi tidak tersedia. Avatar NARA ditampilkan.'}).waitFor();
  assert.ok(await mascot.getByRole('img',{name:'Avatar NARA'}).isVisible());
  assert.equal(mascotRequests,2);
  for(const width of [320,390,768,769,1024,1280]){
