@@ -31,6 +31,16 @@ pub fn StaffRegistration(
     };
     let full_name = RwSignal::new(String::new());
     let room = RwSignal::new(String::new());
+    let selected_unit_is_active = move || {
+        room.with(|selected| {
+            units.with(|rows| {
+                rows.as_ref().is_some_and(|rows| {
+                    rows.iter()
+                        .any(|unit| unit.id > 0 && &unit.id.to_string() == selected)
+                })
+            })
+        })
+    };
     let username = RwSignal::new(String::new());
     let email = RwSignal::new(String::new());
     let password = RwSignal::new(String::new());
@@ -59,10 +69,7 @@ pub fn StaffRegistration(
                 view! {
                     <form on:submit=move |ev| {
                         ev.prevent_default();
-                        if !ready() || !units.get_untracked().is_some_and(|values| {
-                            let selected = room.get_untracked();
-                            values.iter().any(|unit| unit.id > 0 && unit.id.to_string() == selected)
-                        }) {
+                        if !ready() || !selected_unit_is_active() {
                             return;
                         }
                         let request = RegistrationDraft {
@@ -104,6 +111,9 @@ pub fn StaffRegistration(
                             }.into_any(),
                             Some(_) => view! { <span hidden></span> }.into_any(),
                         }}
+                        {move || (!room.get().is_empty() && has_units() && !selected_unit_is_active()).then(|| view! {
+                            <p role="alert">"Unit yang dipilih tidak tersedia lagi. Pilih unit aktif sebelum melanjutkan."</p>
+                        })}
                         <label for="registration-username">"Username"</label>
                         <input id="registration-username" autocomplete="username" autocapitalize="none"
                             spellcheck="false" minlength="3" maxlength="30" required
@@ -137,7 +147,7 @@ pub fn StaffRegistration(
                             }),
                             _ => None,
                         }}
-                        <button type="submit" disabled=move || !ready() || !has_units()>
+                        <button type="submit" disabled=move || !ready() || !selected_unit_is_active()>
                             {move || if state.get() == RegistrationState::Sending {
                                 "Mengirim pendaftaran…"
                             } else {
