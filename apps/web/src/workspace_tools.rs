@@ -74,7 +74,18 @@ fn search_index() -> &'static [(Entry, String)] {
                     .map(|section| section.label)
                     .collect::<Vec<_>>()
                     .join(" ");
-                let key = normalize(&format!("{} {} {}", entry.module, entry.label, aliases));
+                let abbreviation = match entry.href {
+                    "#/indikator-mutu/spm" => "SPM",
+                    "#/indikator-mutu/spo" => "SPO",
+                    "#/peningkatan-kinerja-klinis" => "CP",
+                    "#/keselamatan-pasien/incidents" => "IKP",
+                    "#/manajemen-risiko/mitigation" => "RTP",
+                    _ => "",
+                };
+                let key = normalize(&format!(
+                    "{} {} {} {}",
+                    entry.module, entry.label, aliases, abbreviation
+                ));
                 (entry, key)
             })
             .collect()
