@@ -298,3 +298,75 @@ button{background:var(--accent);color:var(--on-accent);border-color:var(--accent
 
 /* Public catalogue: use existing theme tokens; no private records. */
 .entry-search{display:grid;gap:6px;max-width:540px;margin:16px 0}.entry-search input{min-height:44px;width:100%;box-sizing:border-box;font-size:16px}.entry-clusters{display:flex;gap:8px;flex-wrap:wrap}.entry-clusters button[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}.entry-indicator[hidden]{display:none!important}.entry-detail{border-top:1px solid var(--border);margin-top:12px;padding-top:8px}.entry-footer{border-top:1px solid var(--border);padding:20px 0;color:var(--muted)}
+
+
+/* Blueprint v2 adaptive workspaces. Geometry only; keep the existing palette,
+   typography, sidebar registry, route aliases and synthetic/hosted boundary. */
+.workspace-layout-controls{
+  display:flex;align-items:center;flex-wrap:wrap;gap:6px;min-width:0;
+  padding-block:8px;border-block-end:1px solid var(--border);margin-block-end:12px
+}
+.workspace-layout-controls .workspace-layout-choice{min-height:44px;padding:6px 12px}
+.workspace-layout-controls .workspace-layout-choice[aria-pressed=true]{
+  color:var(--on-accent);background:var(--accent);border-color:var(--accent)
+}
+.workspace-layout-controls .workspace-focus-hint[hidden]{display:none!important}
+.legacy-arctic-shell :is(#workspace-route,#actionable-dashboard)[data-workspace-mode="data"]{
+  --table-pad-block:5px;--table-pad-inline:8px;--workspace-gap:8px
+}
+.legacy-arctic-shell:has(:is(#workspace-route,#actionable-dashboard)[data-workspace-mode="data"]) .main{
+  max-width:none
+}
+.legacy-arctic-shell:has(:is(#workspace-route,#actionable-dashboard)[data-workspace-mode="focus"]) .layout{
+  display:block
+}
+.legacy-arctic-shell:has(:is(#workspace-route,#actionable-dashboard)[data-workspace-mode="focus"]) .sidebar{
+  display:none!important
+}
+.legacy-arctic-shell:has(:is(#workspace-route,#actionable-dashboard)[data-workspace-mode="focus"]) .main{
+  max-width:none;padding-block-end:var(--content-pad)
+}
+#workspace-route[data-workspace-pattern]{min-width:0}
+#workspace-route[data-workspace-pattern] > :is(.portal,.panel){min-width:0}
+#workspace-route[data-workspace-pattern="spreadsheet"] .table-scroll{
+  max-height:min(65dvh,720px);overflow:auto;overscroll-behavior:contain
+}
+#workspace-route[data-workspace-pattern="spreadsheet"] .table-scroll .portal-table{
+  min-width:560px
+}
+#workspace-route[data-workspace-pattern="workflow"] .actions{
+  align-items:center;gap:8px
+}
+#workspace-route[data-workspace-pattern="workflow"] .workspace-form > h2,
+#workspace-route[data-workspace-pattern="document-evidence"] .workspace-form > h2{
+  padding-block-end:8px;border-block-end:1px solid var(--border)
+}
+#workspace-route[data-workspace-pattern="analytical"] .portal-grid{
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))
+}
+#workspace-route[data-workspace-pattern="split"] .portal-grid{
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))
+}
+.cp-adaptive-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--workspace-gap)}
+.cp-adaptive-layout > *{min-width:0}
+.cp-context-library{border:1px solid var(--border);padding:12px;border-radius:8px}
+.cp-context-library .portal-grid{display:grid;grid-template-columns:minmax(0,1fr)!important;padding-inline-start:0;list-style:none}
+.cp-detail-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px}
+.cp-detail-actions a{display:inline-flex;align-items:center;min-height:44px}
+@container(min-width:850px){
+  .cp-adaptive-layout[data-library-open="true"]{grid-template-columns:minmax(220px,1fr) minmax(0,2fr);align-items:start}
+  #actionable-dashboard{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+  #actionable-dashboard > *{grid-column:1 / -1;min-width:0}
+  #actionable-dashboard > :is(#dashboard-trend,#dashboard-pic-progress,#dashboard-pic-activity){grid-column:auto}
+  #actionable-dashboard[data-workspace-mode="data"] > *{grid-column:1 / -1}
+}
+@media(max-width:768px){
+  .workspace-layout-controls .workspace-layout-choice{flex:1 1 auto}
+  .workspace-layout-controls .workspace-focus-hint{flex-basis:100%}
+  .cp-detail-actions > *{flex:1 1 auto}
+}
+@media print{
+  .workspace-layout-controls,.cp-context-library,#cp-library-toggle{display:none!important}
+  .cp-adaptive-layout[data-library-open="true"]{grid-template-columns:minmax(0,1fr)}
+  #workspace-route[data-workspace-pattern="spreadsheet"] .table-scroll{max-height:none;overflow:visible}
+}
