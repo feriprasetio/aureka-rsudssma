@@ -24,7 +24,6 @@ if "managed-auth.js" in source or source.count("<head>") != 1 or source.count("<
     raise SystemExit("Unexpected HTML document structure")
 tag = '<meta http-equiv="Content-Security-Policy" content="' + html.escape(policy, quote=True) + '">'
 source = source.replace("<head>", "<head>\n  " + tag + '\n  <meta name="referrer" content="no-referrer">', 1)
-source = source.replace("<body>", '<body>\n  <aside role="status" id="github-preview-notice">PREVIEW SINTETIS — BUKAN PRODUKSI. Jangan masukkan data pasien, kredensial, atau informasi rumah sakit yang bersifat rahasia.</aside>', 1)
 if not re.search(r'<meta\s+name="robots"\s+content="noindex, nofollow"', source):
     raise SystemExit("Missing noindex")
 if "/aureka-rsudssma/" not in source:
