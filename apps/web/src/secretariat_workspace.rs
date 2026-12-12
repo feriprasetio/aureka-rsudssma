@@ -117,7 +117,7 @@ fn initial_register() -> Vec<Register> {
             number: "SYN-001".into(),
             title: "Contoh undangan rapat mutu".into(),
             kind: "Undangan".into(),
-            unit: "Unit simulasi".into(),
+            unit: "Unit contoh".into(),
             documents: vec![Document {
                 category: "undangan",
                 name: "Contoh surat undangan".into(),
@@ -129,7 +129,7 @@ fn initial_register() -> Vec<Register> {
             number: "SYN-002".into(),
             title: "Contoh monitoring program".into(),
             kind: "Monitoring".into(),
-            unit: "Unit simulasi".into(),
+            unit: "Unit contoh".into(),
             documents: vec![],
         },
     ]
@@ -163,10 +163,10 @@ pub fn SecretariatWorkspace(invitations: bool) -> impl IntoView {
     view! {
         <section class="panel portal workspace-form" id="secretariat-register">
             <h2>{if invitations{"Register Undangan"}else{"Register Sekretariat"}}</h2>
-            <p class="hint">"Simulasi lokal menggunakan data contoh. Jangan masukkan informasi RS atau pribadi. Tidak ada unggah, pengiriman maupun penyimpanan ke server."</p>
+            <p class="hint">"Gunakan data contoh tanpa informasi pribadi. Perubahan belum tersimpan."</p>
             <div class="actions">
                 <label>"Cari register"<input type="search" prop:value=move||query.get() on:input=move|ev|query.set(event_target_value(&ev)) placeholder="Judul, nomor, jenis atau unit"/></label>
-                <button type="button" on:click=move|_|{adding.update(|v|*v = !*v);status.set(String::new());}>"Tambah register simulasi"</button>
+                <button type="button" on:click=move|_|{adding.update(|v|*v = !*v);status.set(String::new());}>"Tambah register"</button>
             </div>
             <div class="portal-grid" hidden=move||!adding.get()>
                 <label>"Tanggal dokumen"<input type="date" prop:value=move||date.get() on:input=move|ev|date.set(event_target_value(&ev))/></label>
@@ -177,7 +177,7 @@ pub fn SecretariatWorkspace(invitations: bool) -> impl IntoView {
                 <button type="button" on:click=move|_|{
                     let t=title.get_untracked().trim().to_owned();let d=date.get_untracked();
                     if t.is_empty()||t.chars().count()>200||d.is_empty(){status.set("Judul dan tanggal wajib diisi.".into());return;}
-                    if rows.get_untracked().len()>=250{status.set("Batas simulasi 250 register.".into());return;}
+                    if rows.get_untracked().len()>=250{status.set("Batas 250 register tercapai.".into());return;}
                     rows.update(|rs|{let id=rs.iter().map(|r|r.id).max().unwrap_or(0)+1;rs.push(Register{id,date:d,number:number.get_untracked(),title:t,kind:kind.get_untracked(),unit:unit.get_untracked(),documents:vec![]});});
                     adding.set(false);title.set(String::new());number.set(String::new());date.set(String::new());unit.set(String::new());status.set("Register contoh ditambahkan pada sesi ini.".into());
                 }>"Tambahkan contoh"</button>
@@ -260,7 +260,7 @@ fn InvitationInbox() -> impl IntoView {
     let visible = move || inbox(&rows.get(), owner, &filter.get());
     view! {
         <section class="panel portal workspace-form" id="invitation-inbox">
-            <h2>"Action Inbox · Undangan PIC"</h2><p class="hint">"Respons hanya simulasi sesi ini, bukan konfirmasi kehadiran atau pengiriman undangan."</p>
+            <h2>"Action Inbox · Undangan PIC"</h2><p class="hint">"Respons belum disimpan atau dikirim."</p>
             <label>"Status tugas"<select prop:value=move||filter.get() on:change=move|ev|{filter.set(event_target_value(&ev));page.set(1);}>
                 <option value="all">"Semua undangan"</option><option value="pending">"Perlu respons"</option><option value="responded">"Sudah direspons"</option><option value="other">"Belum dapat ditindaklanjuti"</option>
             </select></label>
@@ -268,8 +268,8 @@ fn InvitationInbox() -> impl IntoView {
             {move||visible().into_iter().skip((page.get()-1)*25).take(25).map(|r|{let id=r.id;let pending=group(&r)=="pending";view!{
                 <article class="portal-card"><h3>{r.title}</h3><p>{format!("{} · {} · {}",r.code,r.date,r.start)}</p><p>{match r.response{"accepted"=>"Dikonfirmasi","declined"=>"Tidak dapat hadir",_=>if pending{"Menunggu respons"}else{"Belum dapat ditindaklanjuti"}}}</p>
                 {pending.then(||view!{<div class="actions">
-                    <button type="button" on:click=move|_|{rows.update(|rs|{if let Some(x)=rs.iter_mut().find(|x|x.id==id&&x.owner==owner&&group(x)=="pending"){x.response="accepted";}});page.set(1);}>"Simulasi hadir"</button>
-                    <button type="button" class="secondary" on:click=move|_|{rows.update(|rs|{if let Some(x)=rs.iter_mut().find(|x|x.id==id&&x.owner==owner&&group(x)=="pending"){x.response="declined";}});page.set(1);}>"Simulasi tidak hadir"</button>
+                    <button type="button" on:click=move|_|{rows.update(|rs|{if let Some(x)=rs.iter_mut().find(|x|x.id==id&&x.owner==owner&&group(x)=="pending"){x.response="accepted";}});page.set(1);}>"Hadir"</button>
+                    <button type="button" class="secondary" on:click=move|_|{rows.update(|rs|{if let Some(x)=rs.iter_mut().find(|x|x.id==id&&x.owner==owner&&group(x)=="pending"){x.response="declined";}});page.set(1);}>"Tidak hadir"</button>
                 </div>})}</article>}}).collect_view()}
             <div class="actions"><button type="button" disabled=move||page.get()<=1 on:click=move|_|page.update(|p|*p=p.saturating_sub(1).max(1))>"Sebelumnya"</button><button type="button" disabled=move||page.get()*25>=visible().len() on:click=move|_|page.update(|p|*p+=1)>"Berikutnya"</button></div>
         </section>
