@@ -120,7 +120,7 @@ fn AnnualProgram(section: String) -> impl IntoView {
     view! {
         <section class="panel portal workspace-form" id="annual-program-workspace">
             <h2>{if timeline{"Rencana kegiatan dan timeline"}else if home{"Program kerja tahunan"}else{"Area prioritas"}}</h2>
-            <p class="hint">"Perencanaan fiktif, hanya berlaku pada sesi halaman ini. Tidak mengubah program resmi atau menyimpan data RS."</p>
+            <p class="hint">"Data contoh. Perubahan belum tersimpan."</p>
             <label>"Tahun contoh"<select prop:value=move||year.get() on:change=move|ev|year.set(event_target_value(&ev))>{["2026","2027","2028"].into_iter().map(|y|view!{<option value=y>{y}</option>}).collect_view()}</select></label>
             {home.then(||view!{<div class="portal-grid"><article class="portal-card"><h3>"Area prioritas"</h3><a href="#/sekretariat/program-kerja/area-prioritas">"Buka perencanaan"</a></article><article class="portal-card"><h3>"Timeline"</h3><a href="#/sekretariat/program-kerja/timeline">"Buka jadwal"</a></article><article class="portal-card"><h3>"Usulan indikator"</h3><a href="#/indikator-mutu/usulan-indikator">"Buka usulan"</a></article><article class="portal-card"><h3>"Rekomendasi & RTL"</h3><a href="#/program/recommendations">"Buka pemantauan"</a></article></div>})}
             <div class="portal-grid">
@@ -142,7 +142,7 @@ fn AnnualProgram(section: String) -> impl IntoView {
                     if areas.get_untracked().len()>=100{return;}
                     areas.update(|rows|rows.push(Area{year:y,title:t,problem:description.get_untracked(),rationale:rationale.get_untracked(),target:output.get_untracked(),owner:owner.get_untracked(),due:e,priority:priority.get_untracked(),status:area_status.get_untracked()}));
                 }
-                for v in [title,description,rationale,output,owner,start,end]{v.set(String::new());}notice.set("Baris contoh ditambahkan, tanpa penyimpanan server.".into());
+                for v in [title,description,rationale,output,owner,start,end]{v.set(String::new());}notice.set("Baris ditambahkan ke draf.".into());
             }>"Tambah contoh"</button>
             <p role="status">{move||notice.get()}</p>
             <label>"Cari"<input type="search" prop:value=move||query.get() on:input=move|ev|query.set(event_target_value(&ev))/></label>
@@ -187,15 +187,15 @@ fn Proposals() -> impl IntoView {
     let category = RwSignal::new(String::new());
     let indicator_type = RwSignal::new("IMP-Unit".to_owned());
     view! {<section class="panel portal workspace-form" id="indicator-proposals">
-        <h2>"Usulan indikator mutu"</h2><p class="hint">"Usulan fiktif, tidak mengaktifkan indikator atau mengirim telaah ke PMKP."</p>
+        <h2>"Usulan indikator mutu"</h2><p class="hint">"Data contoh. Usulan belum diajukan."</p>
         <div class="portal-grid"><Field label="Judul indikator" value=title/><Field label="Kode usulan" value=code/><Field label="Unit contoh" value=unit/><Field label="Rasional (minimal 20 karakter)" value=rationale/><Field label="Jenis indikator" value=indicator_type/><Field label="Kategori" value=category/><Field label="Satuan" value=measure/><Field label="Target" value=target/><Choice label="Operator target" value=operator options=&[">=",">","<=","<","="]/><Field label="Definisi numerator" value=num/><Field label="Definisi denominator" value=den/><Choice label="Grain" value=grain options=&["patient_episode","provider_day","daily_metric","event","activity","aggregate"]/><Choice label="Arah indikator" value=direction options=&["positive","negative"]/><Choice label="Tipe pengukuran" value=metric options=&["ratio","compliance","visit","door","minutes","numeric","occurrence"]/></div>
         <button type="button" on:click=move|_|{
             if title.get_untracked().trim().chars().count()<5||rationale.get_untracked().trim().chars().count()<20||num.get_untracked().trim().chars().count()<5||den.get_untracked().trim().chars().count()<5||unit.get_untracked().trim().is_empty()||measure.get_untracked().trim().is_empty(){note.set("Lengkapi judul, rasional, unit, satuan, numerator dan denominator sesuai batas minimal.".into());return;}
             if rows.get_untracked().len()>=100{return;}
-            rows.update(|r|r.push(Proposal{title:title.get_untracked(),code:code.get_untracked(),unit:unit.get_untracked(),status:"diajukan"}));note.set("Usulan contoh masuk antrean lokal; bukan pengajuan resmi.".into());title.set(String::new());code.set(String::new());
-        }>"Simulasi pengajuan"</button><p role="status">{move||note.get()}</p>
+            rows.update(|r|r.push(Proposal{title:title.get_untracked(),code:code.get_untracked(),unit:unit.get_untracked(),status:"diajukan"}));note.set("Usulan ditambahkan ke draf, belum diajukan.".into());title.set(String::new());code.set(String::new());
+        }>"Susun draf pengajuan"</button><p role="status">{move||note.get()}</p>
         <Choice label="Filter status" value=filter options=&["all","diajukan","perlu_revisi","disetujui","ditolak","aktif"]/>
-        <div class="table-scroll"><table class="portal-table"><thead><tr><th>"Kode"</th><th>"Judul"</th><th>"Unit"</th><th>"Status simulasi"</th></tr></thead><tbody>{move||{let f=filter.get();rows.get().into_iter().filter(|r|f=="all"||r.status==f).map(|r|view!{<tr><td>{r.code}</td><td>{r.title}</td><td>{r.unit}</td><td>{r.status}</td></tr>}).collect_view()}}</tbody></table></div>
+        <div class="table-scroll"><table class="portal-table"><thead><tr><th>"Kode"</th><th>"Judul"</th><th>"Unit"</th><th>"Status draf"</th></tr></thead><tbody>{move||{let f=filter.get();rows.get().into_iter().filter(|r|f=="all"||r.status==f).map(|r|view!{<tr><td>{r.code}</td><td>{r.title}</td><td>{r.unit}</td><td>{r.status}</td></tr>}).collect_view()}}</tbody></table></div>
     </section>}
 }
 #[derive(Clone)]
@@ -225,7 +225,7 @@ fn Recommendations() -> impl IntoView {
     let message = RwSignal::new(String::new());
     let review_date = RwSignal::new("2026-12-10".to_owned());
     view! {<section class="panel portal workspace-form" id="program-rtl">
-        <h2>"Rekomendasi dan Rencana Tindak Lanjut"</h2><p class="hint">"Simulasi siklus perbaikan; tidak ada penetapan, evaluasi, atau persetujuan resmi."</p>
+        <h2>"Rekomendasi dan Rencana Tindak Lanjut"</h2><p class="hint">"Data contoh. Evaluasi dan persetujuan belum disahkan."</p>
         <div class="portal-grid"><Field label="Judul rekomendasi contoh" value=title/><label>"Pemberi rekomendasi"<select prop:value=move||issuer.get() on:change=move|ev|issuer.set(event_target_value(&ev))>{ISSUERS.into_iter().map(|(k,l)|view!{<option value=k>{l}</option>}).collect_view()}</select></label><Field label="Penanggung jawab contoh" value=owner/><Choice label="Metode" value=method options=&["PDSA","PDCA"]/><Field label="Tenggat" value=due kind="date"/><Choice label="Status contoh" value=status options=&RTL_STATES/><Field label="Plan" value=plan/><Field label="Do" value=do_/><Field label="Study / Check" value=study/><Field label="Act" value=act/></div>
         <button type="button" on:click=move|_|{let t=title.get_untracked();let d=due.get_untracked();if t.trim().is_empty()||(!d.is_empty()&&(d.len()!=10||!valid_date(&d,&d[..4]))){message.set("Judul atau tanggal tidak valid.".into());return;}
                     if rows.get_untracked().len()>=100{return;}rows.update(|r|r.push(Rtl{issuer:issuer.get_untracked(),title:t,owner:owner.get_untracked(),method:method.get_untracked(),due:d,status:status.get_untracked(),cycle:[plan.get_untracked(),do_.get_untracked(),study.get_untracked(),act.get_untracked()]}));message.set("RTL contoh ditambahkan.".into());title.set(String::new());}>"Tambah RTL contoh"</button><p role="status">{move||message.get()}</p>
@@ -233,7 +233,7 @@ fn Recommendations() -> impl IntoView {
         {move||{let f=filter.get();let rs=rows.get().into_iter().filter(|r|f=="ALL"||r.issuer==f).collect::<Vec<_>>();
             let actions=rs.iter().map(|r|Action{recommendation_id:Some("SYN".into()),status:r.status.clone(),due_date:if r.due.is_empty(){None}else{Some(r.due.clone())},improvement_method:r.method.clone(),cycle_plan:r.cycle[0].clone(),cycle_do:r.cycle[1].clone(),cycle_study_check:r.cycle[2].clone(),cycle_act:r.cycle[3].clone()}).collect::<Vec<_>>();
             let d=review_date.get();let report=if d.len()==10&&valid_date(&d,&d[..4]){Some(review(&actions,&d))}else{None};
-            view!{<div class="portal-card"><h3>"Ringkasan pemeriksaan Rust"</h3><pre>{report.map(|r|serde_json::to_string_pretty(&r).unwrap_or_default()).unwrap_or_else(||"Tanggal contoh tidak valid".into())}</pre></div><div class="table-scroll"><table class="portal-table"><thead><tr><th>"Rekomendasi"</th><th>"Metode"</th><th>"Penanggung jawab"</th><th>"Tenggat"</th><th>"Status"</th></tr></thead><tbody>{rs.into_iter().map(|r|view!{<tr><td>{r.title}</td><td>{r.method}</td><td>{r.owner}</td><td>{r.due}</td><td>{r.status}</td></tr>}).collect_view()}</tbody></table></div>}
+            view!{<div class="portal-card"><h3>"Ringkasan pemeriksaan"</h3><pre>{report.map(|r|serde_json::to_string_pretty(&r).unwrap_or_default()).unwrap_or_else(||"Tanggal contoh tidak valid".into())}</pre></div><div class="table-scroll"><table class="portal-table"><thead><tr><th>"Rekomendasi"</th><th>"Metode"</th><th>"Penanggung jawab"</th><th>"Tenggat"</th><th>"Status"</th></tr></thead><tbody>{rs.into_iter().map(|r|view!{<tr><td>{r.title}</td><td>{r.method}</td><td>{r.owner}</td><td>{r.due}</td><td>{r.status}</td></tr>}).collect_view()}</tbody></table></div>}
         }}
     </section>}
 }
