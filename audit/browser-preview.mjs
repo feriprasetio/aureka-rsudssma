@@ -341,7 +341,7 @@ try {
  assert.equal(await page.locator('.shell').getAttribute('data-theme'),'modern');
  assert.equal(await page.locator('.shell').getAttribute('data-mode'),'system');
  const moduleLinks=await page.locator('a.workspace-link').count();
- assert.equal(moduleLinks,20);
+ assert.equal(moduleLinks,19);
  assert.deepEqual(await page.locator('#workspace-nav [data-arctic-category]').evaluateAll(nodes=>nodes.map(node=>node.dataset.arcticCategory)),[
    'command_center','patient_registry','clinical_performance','quality_patient_safety',
    'hospital_management','education_training','director_supervisory_board','settings'

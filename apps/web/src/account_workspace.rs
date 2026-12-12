@@ -207,7 +207,7 @@ pub fn AccountWorkspace(section: String) -> impl IntoView {
     view! {
         {permissions.then(||view!{<PermissionReference/><NavigationReference/>})}
         {system.then(||view!{<SystemReference/>})}
-        {(!permissions&&!system).then(||view!{
+        {(section != "permissions" && !system).then(||view!{
             <section class="panel portal" id="account-workspace">
             <h2>{label}</h2><p class="hint">"Data akun belum tersedia."</p>
             <div class="portal-grid"><article class="portal-card"><h3>"Status akun"</h3><p>"Belum terverifikasi"</p></article><article class="portal-card"><h3>"Peran dan unit"</h3><p>"Belum tersedia"</p></article><article class="portal-card"><h3>"Perubahan akun"</h3><p>"Tindakan belum tersedia"</p></article></div>
