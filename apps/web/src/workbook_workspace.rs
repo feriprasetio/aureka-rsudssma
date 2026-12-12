@@ -1,5 +1,6 @@
 //! Local XLSX metadata, no upload.
 use aureka_engine::tabular;
+use aureka_engine::workbook_routing::{LogbookRoutingBlocker, logbook_routing_blockers};
 use aureka_workbook::{MAX_FILE, inspect_bytes};
 use js_sys::Uint8Array;
 use leptos::prelude::*;
@@ -16,6 +17,7 @@ fn data_url(text: &str) -> String {
 #[component]
 pub fn WorkbookWorkspace() -> impl IntoView {
     let room = RwSignal::new("6".to_owned());
+    let year = RwSignal::new("2026".to_owned());
     let selected = NodeRef::<leptos::html::Input>::new();
     let report = RwSignal::new(None::<Value>);
     let status = RwSignal::new(String::new());
@@ -29,16 +31,27 @@ pub fn WorkbookWorkspace() -> impl IntoView {
     };
     view! {<section class="panel portal workspace-form" id="workbook-inspector">
         <h2>"Pemeriksaan file Excel"</h2>
-        <p class="notice">"Pilih file contoh tanpa data pribadi, maksimal 5 MiB. File diperiksa di perangkat dan tidak diunggah."</p>
+        <p class="notice">"Pilih workbook logbook contoh tanpa data pribadi, maksimal 5 MiB. File diperiksa di perangkat dan tidak diunggah."</p>
         <label>"ID unit contoh"<input type="number" min="1" max="100000" prop:value=move||room.get() on:input=move|ev|{room.set(event_target_value(&ev));invalidate();}/></label>
+        <label>"Tahun profil contoh"<input type="number" min="2000" max="2100" prop:value=move||year.get() on:input=move|ev|{year.set(event_target_value(&ev));invalidate();}/></label>
         <label>"File Excel"<input node_ref=selected type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" on:change=move|_|invalidate()/></label>
         <div class="actions">
         <button type="button" disabled=move||busy.get() on:click=move|_|{
             invalidate();
             let Some(unit)=room.get_untracked().parse::<u32>().ok().filter(|n|*n>0&&*n<=100000)else{status.set("ID unit tidak valid.".into());return;};
+            let Some(profile_year)=year.get_untracked().parse::<u32>().ok().filter(|n|(2000..=2100).contains(n))else{status.set("Tahun profil tidak valid.".into());return;};
             let Some(file)=selected.get_untracked().and_then(|el|el.files()).and_then(|files|files.get(0))else{status.set("Pilih file Excel.".into());return;};
             let name=file.name();
             if !name.to_ascii_lowercase().ends_with(".xlsx")||file.size()<1.0||file.size()>MAX_FILE as f64{status.set("Hanya XLSX berukuran 1 byte–5 MiB.".into());return;}
+            let blockers=logbook_routing_blockers(&name,unit,profile_year);
+            if !blockers.is_empty(){
+                status.set(blockers.into_iter().map(|blocker|match blocker{
+                    LogbookRoutingBlocker::YearMismatch(declared)=>format!("Tahun pada nama workbook ({declared}) berbeda dari tahun profil ({profile_year})."),
+                    LogbookRoutingBlocker::AnnualMaster=>"Workbook tahunan adalah referensi master indikator, bukan logbook unit.".to_owned(),
+                    LogbookRoutingBlocker::OtherRoom{id,label}=>format!("Nama workbook merujuk ke {label} (unit {id}), bukan unit {unit}. Pilih unit yang sesuai."),
+                }).collect::<Vec<_>>().join(" "));
+                return;
+            }
             let ticket=generation.get_untracked();
             busy.set(true);status.set("Membaca file…".into());
             leptos::task::spawn_local(async move{

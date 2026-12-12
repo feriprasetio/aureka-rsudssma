@@ -230,6 +230,53 @@ pub fn classify(filename: &str) -> Option<Hint> {
     })
 }
 
+/// Filename conflicts in the legacy generic logbook workflow, not an import permission.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum LogbookRoutingBlocker {
+    YearMismatch(u32),
+    AnnualMaster,
+    OtherRoom { id: u32, label: &'static str },
+}
+
+fn declared_year(filename: &str) -> Option<u32> {
+    let bytes = filename.as_bytes();
+    bytes.windows(4).enumerate().find_map(|(offset, window)| {
+        let has_boundaries = (offset == 0 || !bytes[offset - 1].is_ascii_digit())
+            && !bytes.get(offset + 4).is_some_and(u8::is_ascii_digit);
+        if has_boundaries
+            && window.starts_with(b"20")
+            && window[2].is_ascii_digit()
+            && window[3].is_ascii_digit()
+        {
+            Some(2000 + 10 * u32::from(window[2] - b'0') + u32::from(window[3] - b'0'))
+        } else {
+            None
+        }
+    })
+}
+
+pub fn logbook_routing_blockers(
+    filename: &str,
+    selected_room: u32,
+    selected_year: u32,
+) -> Vec<LogbookRoutingBlocker> {
+    let mut blockers = Vec::new();
+    if let Some(year) = declared_year(filename).filter(|year| *year != selected_year) {
+        blockers.push(LogbookRoutingBlocker::YearMismatch(year));
+    }
+    if let Some(hint) = classify(filename) {
+        if hint.kind == "annual_master" {
+            blockers.push(LogbookRoutingBlocker::AnnualMaster);
+        } else if let Some(id) = hint.room_id.filter(|id| *id != selected_room) {
+            blockers.push(LogbookRoutingBlocker::OtherRoom {
+                id,
+                label: hint.unit,
+            });
+        }
+    }
+    blockers
+}
+
 pub fn standard(hint: Option<&Hint>, room: u32, sheets: &[String]) -> bool {
     let Some(hint) = hint.filter(|h| h.room_id == Some(room)) else {
         return false;
@@ -245,6 +292,33 @@ pub fn standard(hint: Option<&Hint>, room: u32, sheets: &[String]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn logbook_filename_conflicts_preserve_legacy_order_and_ascii_boundaries() {
+        use LogbookRoutingBlocker::*;
+        assert_eq!(
+            logbook_routing_blockers("Instalasi Gawat Darurat 2025.xlsx", 9, 2026),
+            [
+                YearMismatch(2025),
+                OtherRoom {
+                    id: 6,
+                    label: "Instalasi Gawat Darurat",
+                }
+            ]
+        );
+        assert_eq!(
+            logbook_routing_blockers("Indikator Mutu Tahunan 2025.xlsx", 6, 2026),
+            [YearMismatch(2025), AnnualMaster]
+        );
+        assert_eq!(
+            logbook_routing_blockers("Contoh 12025 2027–2026.xlsx", 6, 2026),
+            [YearMismatch(2027)]
+        );
+        assert!(logbook_routing_blockers("Contoh 12025 20260.xlsx", 6, 2026).is_empty());
+        let matching = "Instalasi Gawat Darurat 2026.xlsx";
+        assert!(logbook_routing_blockers(matching, 6, 2026).is_empty());
+        assert!(logbook_routing_blockers("Tidak dikenal.xlsx", 6, 2026).is_empty());
+    }
 
     #[test]
     fn neonatal_is_not_icu() {
