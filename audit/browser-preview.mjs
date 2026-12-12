@@ -176,7 +176,7 @@ try {
  await page.click('#portal-cert');
  assert.match(await page.locator('#portal-cert-panel').innerText(),/belum terhubung/);
  await page.click('#portal-inm');
- assert.match(await page.locator('#public-preview').innerText(),/sintetis/);
+ assert.match(await page.locator('#public-preview').innerText(),/Data contoh, bukan capaian rumah sakit/);
  console.log('AUREKA_PUBLIC_PREVIEW=13 indicators, KP, risk and unavailable certificate state');
  assert.equal(await page.locator('[data-coverage=active]').innerText(),'6');
  await page.selectOption('#quality-month','2');
