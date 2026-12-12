@@ -58,8 +58,8 @@ mod ui {
             <section id="patient-aggregate" class="portal workspace-form">
                 <h2>"Analitik agregat pasien"</h2>
                 <p class="notice">"Data contoh · Unit 30 · 2027."</p>
-                <label for="patient-scenario">"Skenario data"</label>
-                <select id="patient-scenario" on:change=move |ev| {
+                <label for="patient-scenario" hidden=!crate::staging_session::local_origin()>"Skenario data"</label>
+                <select id="patient-scenario" hidden=!crate::staging_session::local_origin() on:change=move |ev| {
                     scenario.set(match event_target_value(&ev).as_str() {
                         "empty" => Scenario::Empty,
                         "denied" => Scenario::Denied,
