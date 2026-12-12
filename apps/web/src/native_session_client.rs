@@ -231,7 +231,9 @@ pub fn NativeSessionPanel(
                             // Forced rotation still takes precedence; never navigate to an external URL.
                             let requested = web_sys::window()
                                 .and_then(|window| window.location().hash().ok())
-                                .filter(|hash| crate::workspace_navigation::current_workspace(hash).is_some());
+                                .filter(|hash| {
+                                    crate::workspace_navigation::current_workspace(hash).is_some()
+                                });
                             let target = if rotate {
                                 "#native-session"
                             } else {
