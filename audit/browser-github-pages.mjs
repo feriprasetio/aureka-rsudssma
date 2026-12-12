@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import {readFile, stat, mkdir} from 'node:fs/promises';
 import path from 'node:path';
 const base = new URL('https://feriprasetio.github.io/aureka-rsudssma/');
+const workerOrigin = 'https://aureka-rsudssma.feri-prasetio.workers.dev';
+const configured = process.env.AUREKA_API_ORIGIN === workerOrigin;
 const root = path.resolve(process.argv[2] || 'apps/web/dist');
 const mime = {'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.wasm':'application/wasm','.glb':'model/gltf-binary','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.ico':'image/x-icon','.woff':'font/woff','.woff2':'font/woff2'};
 const visualOut = process.env.AUREKA_VISUAL_REVIEW_DIR;
@@ -50,6 +52,54 @@ try {
   assert.equal(await page.locator('#workspace-nav').count(),0);
   await page.locator('#header-account a[href="#native-session"]').click();
   await page.locator('#native-session').waitFor();
+  if (configured) {
+    const token = 'a'.repeat(64);
+    const requests = [];
+    const session = {user_id:'00000000-0000-4000-8000-000000000001',role_code:'PIC',primary_room_id:30,must_change_password:false};
+    let acceptLogin = false;
+    await page.route(workerOrigin+'/**',async route=>{
+      const req = route.request(), pathname = new URL(req.url()).pathname;
+      const headers = {'access-control-allow-origin':base.origin,'access-control-allow-methods':'GET, POST, OPTIONS','access-control-allow-headers':'authorization, content-type','cache-control':'no-store'};
+      if(req.method()==='OPTIONS') return route.fulfill({status:200,headers,body:''});
+      requests.push(pathname);
+      assert.equal(req.headers().cookie,undefined);
+      let status=401, data={error:'unauthorized'};
+      if(pathname==='/api/v1/native/login'&&req.method()==='POST'){
+        assert.equal(req.postDataJSON().username,'ci-only');
+        if(acceptLogin){status=200;data={access_token:token,session,expires_in:900};}
+      } else if(pathname==='/api/v1/native/logout'&&req.method()==='POST'){
+        assert.equal(req.headers().authorization,'Bearer '+token);
+        status=200;data={signed_out:true};
+      }
+      return route.fulfill({status,headers,contentType:'application/json',body:JSON.stringify(data)});
+    });
+    assert.equal(await page.locator('#native-login').isEnabled(),true);
+    assert.equal(await page.locator('a[href*="pages.dev"]').count(),0);
+    await page.evaluate(()=>location.hash='#/dashboard');
+    await page.locator('#native-login').waitFor();
+    assert.equal(await page.locator('#actionable-dashboard').count(),0);
+    const submit = async()=>{
+      await page.locator('#native-user').fill('ci-only');
+      await page.locator('#native-password').fill('test-credential-only');
+      await page.locator('#native-login').click();
+    };
+    await submit();
+    await page.getByText('Kredensial atau sesi tidak valid.',{exact:true}).waitFor();
+    assert.equal(await page.locator('#actionable-dashboard').count(),0);
+    acceptLogin=true;
+    await submit();
+    await page.locator('#actionable-dashboard').waitFor();
+    assert.equal(await page.evaluate(t=>JSON.stringify(localStorage).includes(t)||JSON.stringify(sessionStorage).includes(t),token),false);
+    await page.locator('#header-account summary').click();
+    await page.getByRole('button',{name:'Keluar dari AUREKA',exact:true}).click();
+    await page.locator('#native-login').waitFor();
+    await page.waitForFunction(()=>!document.querySelector('#native-login')?.disabled);
+    assert.deepEqual(requests,['/api/v1/native/login','/api/v1/native/login','/api/v1/native/logout']);
+    await page.goto(base.href+'#/dashboard');
+    await page.locator('#native-login').waitFor();
+    assert.equal(await page.locator('#actionable-dashboard').count(),0);
+    console.log('GITHUB_PAGES_AUTH_TRANSPORT=passed isolated browser contract; no live credentials');
+  } else {
   assert.equal(await page.locator('#native-user').isDisabled(),true);
   assert.equal(await page.locator('#native-password').isDisabled(),true);
   assert.equal(await page.locator('#native-login').isDisabled(),true);
@@ -182,6 +232,7 @@ try {
     assert.equal(routeChecks.length,36);
     assert.equal(new Set(routeChecks.map(check=>check.module)).size,12);
     console.log('WORKSPACE_ROUTE_COVERAGE='+JSON.stringify(routeChecks));
+  }
   }
   assert.deepEqual(denied,[]);
   assert.deepEqual(errors,[]);
