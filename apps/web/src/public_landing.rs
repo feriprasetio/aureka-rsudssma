@@ -30,12 +30,15 @@ pub fn PublicLanding(signed_in: bool) -> impl IntoView {
     let public_navigation = NodeRef::<leptos::html::Nav>::new();
     // This public-only artifact is empty until the approved export is supplied.
     // No staff credentials, raw module rows, or client-side database queries.
-    let snapshot: Value = serde_json::from_str(include_str!("../public-charts.json"))
-        .unwrap_or(Value::Null);
+    let snapshot: Value =
+        serde_json::from_str(include_str!("../public-charts.json")).unwrap_or(Value::Null);
     let safety = incident_chart_counts(&snapshot["safety"]);
     let risk = risk_chart_counts(&snapshot["risk"]);
     let risk_basis = snapshot["risk"]["basis"].as_str() == Some("residual");
-    let safety_period = snapshot["safety"]["period"].as_str().unwrap_or("").to_owned();
+    let safety_period = snapshot["safety"]["period"]
+        .as_str()
+        .unwrap_or("")
+        .to_owned();
     let risk_as_of = snapshot["risk"]["as_of"].as_str().unwrap_or("").to_owned();
     view! {
         <section id="public-landing" class="public-entry" aria-label="Beranda publik AUREKA">
