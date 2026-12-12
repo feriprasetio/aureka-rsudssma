@@ -404,6 +404,14 @@ impl PublicSnapshotReader {
     pub fn new_internal(pool: PgPool) -> Self {
         Self { pool }
     }
+    /// Candidate static publication export. The configured pool must be
+    /// restricted to published snapshots; no frontend route or deployment is
+    /// authorized by this method. Legacy level-only risk snapshots remain null.
+    pub async fn public_visuals(&self) -> Result<Value> {
+        let published = self.public_intelligence().await?;
+        Ok(aureka_engine::public_feed::public_visual_snapshot(&published))
+    }
+
     pub async fn public_intelligence(&self) -> Result<Value> {
         parse(sqlx::query_scalar::<_,String>("SELECT jsonb_object_agg(d.domain,(SELECT jsonb_build_object('period',s.period_label,'published_at',s.published_at,'payload',s.payload)
             FROM aureka_system.public_portal_snapshots s WHERE s.domain=d.domain AND s.status='published' ORDER BY s.published_at DESC,s.id LIMIT 1))::text
