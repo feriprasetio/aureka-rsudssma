@@ -150,10 +150,18 @@ pub fn NativeSessionPanel(
     let next_password = RwSignal::new(String::new());
     let show_password = RwSignal::new(false);
     let enabled = configured();
+    let managed_email = production_origin()
+        && option_env!("AUREKA_NEON_AUTH_URL").is_some_and(|url| !url.is_empty());
     view! {
         <section id="native-session" class="portal workspace-form native-auth-card">
             <p class="eyebrow">"RSUD Sultan Syarif Mohamad Alkadrie"</p>
             <h1>{move || if login.with(|v| v.is_some()) { "Akun dan keamanan" } else { "Masuk ke AUREKA" }}</h1>
+            {move || (managed_email && login.with(|v| v.is_none())).then(|| view! {
+                <section id="managed-session" aria-labelledby="managed-session-title">
+                    <h2 id="managed-session-title">"Masuk dengan email"</h2>
+                    <aureka-managed-auth></aureka-managed-auth>
+                </section>
+            })}
             <p class="hint">"Gunakan username akun terdaftar untuk membuka workspace."</p>
             {(!enabled).then(|| view! { <p role="note">"Layanan masuk tidak tersedia pada alamat ini."</p> })}
             <form hidden=move || login.with(|v| v.is_some()) on:submit=move |event| {
