@@ -1,10 +1,10 @@
 //! Local XLSX metadata, no upload.
 use aureka_engine::tabular;
 use aureka_engine::workbook_routing::{LogbookRoutingBlocker, logbook_routing_blockers};
-use aureka_workbook::{MAX_FILE, inspect_bytes};
+use aureka_workbook::{MAX_FILE, Report, inspect_bytes};
 use js_sys::Uint8Array;
 use leptos::prelude::*;
-use serde_json::{Value, json};
+use serde_json::json;
 use std::fmt::Write;
 use wasm_bindgen_futures::JsFuture;
 fn data_url(text: &str) -> String {
@@ -19,7 +19,7 @@ pub fn WorkbookWorkspace() -> impl IntoView {
     let room = RwSignal::new("6".to_owned());
     let year = RwSignal::new("2026".to_owned());
     let selected = NodeRef::<leptos::html::Input>::new();
-    let report = RwSignal::new(None::<Value>);
+    let report = RwSignal::new(None::<Report>);
     let status = RwSignal::new(String::new());
     let busy = RwSignal::new(false);
     let generation = RwSignal::new(0u32);
@@ -59,8 +59,7 @@ pub fn WorkbookWorkspace() -> impl IntoView {
                     let buffer=JsFuture::from(file.array_buffer()).await.map_err(|_|"Tidak dapat membaca file.")?;
                     let bytes=Uint8Array::new(&buffer);
                     if bytes.length() as u64>MAX_FILE{return Err("Ukuran file melebihi batas.");}
-                    let report=inspect_bytes(&name,bytes.to_vec(),unit)?;
-                    serde_json::to_value(report).map_err(|_|"Tidak dapat membuat ringkasan.")
+                    inspect_bytes(&name,bytes.to_vec(),unit)
                 }.await;
                 if generation.try_get_untracked()!=Some(ticket){return;}
                 match result{Ok(v)=>{let _=report.try_set(Some(v));let _=status.try_set("Inspeksi metadata selesai. Tidak ada data tersimpan.".into());},Err(_)=>{let _=status.try_set("Workbook ditolak: struktur tidak valid, tidak didukung, atau melewati batas keamanan.".into());}}
@@ -69,17 +68,40 @@ pub fn WorkbookWorkspace() -> impl IntoView {
         }>"Periksa file"</button>
         <button type="button" class="secondary" on:click=move|_|{invalidate();if let Some(el)=selected.get_untracked(){el.set_value("");}}>"Bersihkan"</button></div>
         <p role="status">{move||status.get()}</p>
-        {move||report.get().map(|r|{
-            let rows=r["sheets"].as_array().cloned().unwrap_or_default();
-            let label=r["hint"]["unit"].as_str().unwrap_or("Tidak dikenali").to_owned();
-            let standard=r["standard_for_selected_room"].as_bool()==Some(true);
-            let headers=["Lembar","Sel terisi","Baris","Kolom","Sel error"].map(|s|json!(s));
-            let exported=rows.iter().map(|v|["index","used_cells","rows","columns","error_cells"].iter().map(|k|v[*k].clone()).collect::<Vec<_>>()).collect::<Vec<_>>();
-            let url=data_url(&tabular::csv_table(&headers,&exported));
-            view!{<article class="portal-card"><h3>"Ringkasan workbook"</h3><p>{format!("Petunjuk unit: {label}")}</p><p>{if standard{"Nama dan struktur standar cocok (bukan izin impor)."}else{"Struktur atau petunjuk unit tidak cocok; perlu telaah."}}</p>
-                <div class="table-scroll"><table class="portal-table"><thead><tr>{["Lembar","Sel terisi","Baris","Kolom","Sel error"].into_iter().map(|s|view!{<th scope="col">{s}</th>}).collect_view()}</tr></thead><tbody>{rows.into_iter().map(|v|view!{<tr>{["index","used_cells","rows","columns","error_cells"].into_iter().map(|k|view!{<td>{v[k].to_string()}</td>}).collect_view()}</tr>}).collect_view()}</tbody></table></div>
-                <a href=url download="aureka-metadata-workbook.csv">"Unduh ringkasan metadata CSV"</a>
-            </article>}
-        })}
+        {move || report.with(|report| report.as_ref().map(|report| {
+            let label = report.hint.as_ref().map_or("Tidak dikenali", |hint| hint.unit);
+            let headers = ["Lembar", "Sel terisi", "Baris", "Kolom", "Sel error"];
+            let exported = report.sheets.iter().map(|sheet| vec![
+                json!(sheet.index), json!(sheet.used_cells), json!(sheet.rows),
+                json!(sheet.columns), json!(sheet.error_cells),
+            ]).collect::<Vec<_>>();
+            let url = data_url(&tabular::csv_table(&headers.map(|text| json!(text)), &exported));
+            view! {
+                <article class="portal-card">
+                    <h3>"Ringkasan workbook"</h3>
+                    <p>{format!("Petunjuk unit: {label}")}</p>
+                    <p>{if report.standard_for_selected_room {
+                        "Nama dan struktur standar cocok (bukan izin impor)."
+                    } else {
+                        "Struktur atau petunjuk unit tidak cocok; perlu telaah."
+                    }}</p>
+                    <div class="table-scroll">
+                        <table class="portal-table">
+                            <thead><tr>{headers.into_iter().map(|text| view! {
+                                <th scope="col">{text}</th>
+                            }).collect_view()}</tr></thead>
+                            <tbody>{report.sheets.iter().map(|sheet| view! {
+                                <tr>
+                                    <td>{sheet.index}</td><td>{sheet.used_cells}</td>
+                                    <td>{sheet.rows}</td><td>{sheet.columns}</td>
+                                    <td>{sheet.error_cells}</td>
+                                </tr>
+                            }).collect_view()}</tbody>
+                        </table>
+                    </div>
+                    <a href=url download="aureka-metadata-workbook.csv">"Unduh ringkasan metadata CSV"</a>
+                </article>
+            }
+        }))}
     </section>}
 }

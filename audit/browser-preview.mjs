@@ -1,6 +1,10 @@
 // Browser interaction checks against locally served synthetic WASM build.
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import {mkdtemp, readFile, rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 // Values transcribed from the six approved source palette blocks at 2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311.
 const approved={"alkadrie/terang":{"canvas":"#f7faf8","surface":"#ffffff","elevated":"#ffffff","field":"#edf5ef","text":"#142019","muted":"#506359","border":"#dce7df","accent":"#087a3c","on-accent":"#ffffff","gold":"#ffc810","header-bg":"#ffffff","header-text":"#142019","header-muted":"#506359","header-border":"#dce7df","nav":"#edf5ef","nav-text":"#142019","nav-muted":"#506359","error":"#b91c1c"},"alkadrie/gelap":{"canvas":"#0b1410","surface":"#14201a","elevated":"#14201a","field":"#1b2b22","text":"#eff8f1","muted":"#a0b5a6","border":"#2d4035","accent":"#4ade80","on-accent":"#10261a","gold":"#ffc810","header-bg":"#14201a","header-text":"#eff8f1","header-muted":"#a0b5a6","header-border":"#2d4035","nav":"#1b2b22","nav-text":"#eff8f1","nav-muted":"#a0b5a6","error":"#fca5a5"},"minimalis/terang":{"canvas":"#ffffff","surface":"#ffffff","elevated":"#ffffff","field":"#f4f4f5","text":"#18181b","muted":"#62626b","border":"#e4e4e7","accent":"#18181b","on-accent":"#ffffff","gold":"#71717a","header-bg":"#ffffff","header-text":"#18181b","header-muted":"#62626b","header-border":"#e4e4e7","nav":"#f4f4f5","nav-text":"#18181b","nav-muted":"#62626b","error":"#b91c1c"},"minimalis/gelap":{"canvas":"#09090b","surface":"#141416","elevated":"#141416","field":"#222225","text":"#f4f4f5","muted":"#a1a1aa","border":"#34343a","accent":"#f4f4f5","on-accent":"#18181b","gold":"#a1a1aa","header-bg":"#141416","header-text":"#f4f4f5","header-muted":"#a1a1aa","header-border":"#34343a","nav":"#222225","nav-text":"#f4f4f5","nav-muted":"#a1a1aa","error":"#fca5a5"},"modern/terang":{"canvas":"#f3f6fb","surface":"#ffffff","elevated":"#ffffff","field":"#e9eff7","text":"#101d31","muted":"#52637a","border":"#d9e2ef","accent":"#163c6b","on-accent":"#ffffff","gold":"#3979c9","header-bg":"#10223d","header-text":"#f3f7ff","header-muted":"#bdcde3","header-border":"#345071","nav":"#e9eff7","nav-text":"#101d31","nav-muted":"#52637a","error":"#b91c1c"},"modern/gelap":{"canvas":"#0a1120","surface":"#121e31","elevated":"#121e31","field":"#1b2a41","text":"#eef4ff","muted":"#9cadc4","border":"#2e405d","accent":"#93bbff","on-accent":"#10223d","gold":"#60a5fa","header-bg":"#0d182b","header-text":"#eef4ff","header-muted":"#9cadc4","header-border":"#2e405d","nav":"#1b2a41","nav-text":"#eef4ff","nav-muted":"#9cadc4","error":"#fca5a5"}};
 const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
@@ -767,6 +771,31 @@ try {
  assert.deepEqual(await timed.evaluate(() => [window.nativeRequestCache, window.nativeLoginAttempts]),['no-store',1]);
  await timed.close();
  console.log('AUREKA_NATIVE_SESSION=opaque token, role_code, refresh, logout, no token persistence');
+ const workbookDir = await mkdtemp(join(tmpdir(),'aureka-workbook-'));
+ try {
+   const filename = 'Logbook Instalasi Gawat Darurat 2026.xlsx';
+   const path = join(workbookDir,filename);
+   execFileSync('python3',['audit/synthetic-workbook.py',path]);
+   await page.goto(localUrl+'#workbook-inspector');
+   const inspector = page.locator('#workbook-inspector');
+   await inspector.locator('input[type=file]').setInputFiles({
+     name:filename,
+     mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+     buffer:await readFile(path)
+   });
+   await inspector.getByRole('button',{name:'Periksa file',exact:true}).click();
+   await inspector.getByRole('heading',{name:'Ringkasan workbook',exact:true}).waitFor();
+   assert.deepEqual(await inspector.locator('tbody tr').evaluateAll(rows =>
+     rows.map(row => Array.from(row.cells, cell => cell.textContent))),
+     [['1','4','2','2','1'],['2','1','1','1','0']]);
+   const csv = await inspector.getByRole('link',{name:'Unduh ringkasan metadata CSV'}).getAttribute('href');
+   assert.equal(decodeURIComponent(csv.split(',')[1]),'\uFEFFLembar;Sel terisi;Baris;Kolom;Sel error\r\n1;4;2;2;1\r\n2;1;1;1;0');
+   await inspector.getByRole('button',{name:'Bersihkan',exact:true}).click();
+   assert.equal(await inspector.locator('tbody tr').count(),0);
+ } finally {
+   await rm(workbookDir,{recursive:true,force:true});
+ }
+ console.log('AUREKA_WORKBOOK_INSPECTION=typed metadata, CSV and reset for synthetic workbook');
  assert.deepEqual(errors,[]);
  console.log('AUREKA_BROWSER_PREVIEW=7 calculators, 9 theme/mode selections, invalid input, reset, mobile width');
 }finally{await browser.close();}

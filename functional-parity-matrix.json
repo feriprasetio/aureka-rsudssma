@@ -2566,5 +2566,26 @@
       "Additional request coordination and scoped caching requirements remain open."
     ],
     "release_allowed": false
+  },
+  "blueprint_p05_workbook_inspection": {
+    "status": "implemented_unverified",
+    "requirement": "P05 / ENG-08, local workbook metadata inspection",
+    "source_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "reviewed_target_sha": "c975d2fdec1f7a69688d7bde39cb287dd772f39b",
+    "files_changed": [
+      "apps/workbook/src/lib.rs",
+      "apps/web/src/workbook_workspace.rs",
+      "audit/browser-preview.mjs",
+      ".github/workflows/github-pages-preview.yml",
+      "functional-parity-matrix.json",
+      "migration-state.json"
+    ],
+    "scope": "Reuse the typed metadata report directly in the local browser workbook inspector. Preserve CLI JSON, CSV columns, structural limits and the existing local-only scope.",
+    "test_evidence": "Locked WASM release clippy and format checks passed locally. Synthetic browser coverage checks metadata table, exact CSV and reset; integrated execution required.",
+    "performance_evidence": "Removed the report-wide conversion to a generic JSON value and cloned row values. Browser time and memory effect not benchmarked.",
+    "blockers": [
+      "Operational import adapters, authorization, commits and reconciliation are pending."
+    ],
+    "release_allowed": false
   }
 }

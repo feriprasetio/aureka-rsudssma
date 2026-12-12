@@ -11,18 +11,18 @@ const MAX_ENTRIES: usize = 512;
 const MAX_CELLS: usize = 250_000;
 
 #[derive(Serialize)]
-struct Sheet {
-    index: usize,
-    used_cells: usize,
-    rows: u32,
-    columns: u32,
-    error_cells: usize,
+pub struct Sheet {
+    pub index: usize,
+    pub used_cells: usize,
+    pub rows: u32,
+    pub columns: u32,
+    pub error_cells: usize,
 }
 #[derive(Serialize)]
 pub struct Report {
-    sheets: Vec<Sheet>,
-    hint: Option<aureka_engine::workbook_routing::Hint>,
-    standard_for_selected_room: bool,
+    pub sheets: Vec<Sheet>,
+    pub hint: Option<aureka_engine::workbook_routing::Hint>,
+    pub standard_for_selected_room: bool,
 }
 
 fn preflight(bytes: &[u8]) -> Result<(), &'static str> {
