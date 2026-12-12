@@ -41,10 +41,10 @@ async fn run() -> Result<(), &'static str> {
             );
         }
     };
-    let connection =
-        env::var("AUREKA_OFFLINE_ADMIN_DATABASE_URL").map_err(|_| "Missing protected database URL")?;
-    let expected_host =
-        env::var("AUREKA_OFFLINE_ADMIN_EXPECTED_HOST").map_err(|_| "Missing approved endpoint host")?;
+    let connection = env::var("AUREKA_OFFLINE_ADMIN_DATABASE_URL")
+        .map_err(|_| "Missing protected database URL")?;
+    let expected_host = env::var("AUREKA_OFFLINE_ADMIN_EXPECTED_HOST")
+        .map_err(|_| "Missing approved endpoint host")?;
     let expected_database = env::var("AUREKA_OFFLINE_ADMIN_EXPECTED_DATABASE")
         .map_err(|_| "Missing approved database name")?;
     let mut options = connection
@@ -68,7 +68,10 @@ async fn run() -> Result<(), &'static str> {
     let mut connection = PgConnection::connect_with(&options.disable_statement_logging())
         .await
         .map_err(|_| "Connection failed; check protected operator settings")?;
-    let mut tx = connection.begin().await.map_err(|_| "Cannot start transaction")?;
+    let mut tx = connection
+        .begin()
+        .await
+        .map_err(|_| "Cannot start transaction")?;
     let safe: bool = sqlx::query_scalar(
         "SELECT current_database()=$1 AND (r.rolsuper OR r.rolbypassrls)
          AND (SELECT count(*)=3 AND bool_and(c.relrowsecurity AND c.relforcerowsecurity)
