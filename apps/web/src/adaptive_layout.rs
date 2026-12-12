@@ -1,6 +1,6 @@
 //! Shared presentation components; canonical routes and authorization are unchanged.
 use crate::workspace_navigation::{
-    LEGACY_GROUPS, SectionLink, active_legacy_href, contextual_groups,
+    LEGACY_GROUPS, SectionLink, active_legacy_href, contextual_active_section, contextual_groups,
 };
 use aureka_contracts::navigation::Destination;
 use leptos::prelude::*;
@@ -41,7 +41,7 @@ pub fn WorkspaceTabs(
     destination: Destination,
 ) -> impl IntoView {
     let groups = contextual_groups(&destination);
-    let active_section = destination.section.as_str();
+    let active_section = contextual_active_section(&destination);
     let selected = groups
         .iter()
         .find(|group| group.members.contains(&active_section));

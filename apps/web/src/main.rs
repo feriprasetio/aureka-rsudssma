@@ -518,6 +518,18 @@ mod preview {
                                     {(!sections.is_empty()).then(|| view! {
                                         <crate::adaptive_layout::WorkspaceTabs sections=sections destination=destination.clone()/>
                                     })}
+                                    {let links = crate::workspace_navigation::supplementary_sections(&destination);
+                                        (!links.is_empty()).then(|| view! {
+                                            <details class="workspace-related-pages">
+                                                <summary>"Halaman terkait"</summary>
+                                                <div class="portal-tabs">
+                                                    {links.into_iter().map(|link| view! {
+                                                        <a class="workspace-shortcut" href=link.href>{link.label}</a>
+                                                    }).collect_view()}
+                                                </div>
+                                            </details>
+                                        })
+                                    }
                                     {(!match destination.module {
                                         Module::Home | Module::Nara | Module::Insights | Module::Analytics | Module::Secretariat | Module::Settings => true,
                                         Module::Clinical => matches!(destination.section.as_str(), "audit-pathway" | "realcost" | "audit-clinical" | "audit-death" | "result-clinical-death" | "pathway-analysis" | "pathway-manual"),
