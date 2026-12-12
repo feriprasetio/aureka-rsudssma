@@ -1,27 +1,12 @@
 //! Source risk matrix preview, for synthetic inputs only.
 
-const MATRIX: [[u8; 5]; 5] = [
-    [1, 3, 6, 12, 20],
-    [2, 7, 11, 15, 21],
-    [4, 9, 13, 18, 22],
-    [5, 10, 16, 19, 24],
-    [8, 14, 17, 23, 25],
-];
-
 fn score(likelihood: u8, impact: u8) -> Option<u8> {
-    let row = usize::from(likelihood.checked_sub(1)?);
-    let col = usize::from(impact.checked_sub(1)?);
-    MATRIX.get(row)?.get(col).copied()
+    aureka_engine::catalog_rules::calculate_risk_score(i32::from(likelihood), i32::from(impact))
+        .and_then(|score| u8::try_from(score).ok())
 }
 
 fn level(score: u8) -> &'static str {
-    match score {
-        20.. => "Sangat Tinggi",
-        15..=19 => "Tinggi",
-        10..=14 => "Sedang",
-        5..=9 => "Rendah",
-        _ => "Sangat Rendah",
-    }
+    aureka_engine::catalog_rules::risk_level(i32::from(score))
 }
 
 #[cfg(target_arch = "wasm32")]
