@@ -1,9 +1,9 @@
 #![forbid(unsafe_code)]
 
 #[cfg(test)]
-mod storage_contract;
-#[cfg(test)]
 mod storage_authorization;
+#[cfg(test)]
+mod storage_contract;
 
 pub mod access_token;
 #[cfg(target_arch = "wasm32")]

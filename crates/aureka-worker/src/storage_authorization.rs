@@ -15,9 +15,13 @@ enum Operation {
 enum Scope {
     RoomDocument(u64),
     GlobalDocument,
-    GlobalMeeting { active_meeting: bool },
+    GlobalMeeting {
+        active_meeting: bool,
+    },
     Spo,
-    Export { owner_matches: bool },
+    Export {
+        owner_matches: bool,
+    },
     Workbook(u64),
     Nara {
         owner_matches: bool,
@@ -35,8 +39,7 @@ struct Actor<'a> {
 
 impl Actor<'_> {
     fn has_room(&self, room: u64) -> bool {
-        room > 0
-            && (matches!(self.role, "ADMIN" | "PMKP") || self.active_rooms.contains(&room))
+        room > 0 && (matches!(self.role, "ADMIN" | "PMKP") || self.active_rooms.contains(&room))
     }
 
     fn manages_workspace(&self) -> bool {
@@ -99,16 +102,12 @@ fn allows(actor: &Actor<'_>, scope: Scope, op: Operation, deletion_approved: boo
         }
         (Scope::Spo, Create | Replace) => actor.processes_spo(),
         (Scope::Spo, Delete) => actor.manages_documents(),
-        (Scope::Export { owner_matches }, Read) => {
-            owner_matches || actor.approves_documents()
-        }
+        (Scope::Export { owner_matches }, Read) => owner_matches || actor.approves_documents(),
         (Scope::Export { owner_matches }, Create) => owner_matches,
         (Scope::Export { .. }, Replace) => false,
         (Scope::Export { owner_matches }, Delete) => owner_matches || actor.role == "ADMIN",
         (Scope::Workbook(room), Read) => actor.has_room(room),
-        (Scope::Workbook(room), Create) => {
-            actor.has_room(room) && actor.manages_documents()
-        }
+        (Scope::Workbook(room), Create) => actor.has_room(room) && actor.manages_documents(),
         (Scope::Workbook(_), Replace | Delete) => false,
         (
             Scope::Nara {
@@ -153,24 +152,63 @@ mod tests {
     #[test]
     fn rooms_and_privileged_roles_are_scoped() {
         let pic = actor("PIC");
-        assert!(allows(&pic, Scope::RoomDocument(30), Operation::Read, false));
-        assert!(!allows(&pic, Scope::RoomDocument(31), Operation::Read, false));
-        assert!(!allows(&pic, Scope::RoomDocument(30), Operation::Create, false));
+        assert!(allows(
+            &pic,
+            Scope::RoomDocument(30),
+            Operation::Read,
+            false
+        ));
+        assert!(!allows(
+            &pic,
+            Scope::RoomDocument(31),
+            Operation::Read,
+            false
+        ));
+        assert!(!allows(
+            &pic,
+            Scope::RoomDocument(30),
+            Operation::Create,
+            false
+        ));
         let manager = actor("MANAGEMENT");
-        assert!(allows(&manager, Scope::RoomDocument(30), Operation::Create, false));
-        assert!(!allows(&manager, Scope::RoomDocument(31), Operation::Replace, false));
-        assert!(allows(&actor("PMKP"), Scope::RoomDocument(31), Operation::Read, false));
-        assert!(!allows(&actor("ADMIN"), Scope::RoomDocument(0), Operation::Read, false));
+        assert!(allows(
+            &manager,
+            Scope::RoomDocument(30),
+            Operation::Create,
+            false
+        ));
+        assert!(!allows(
+            &manager,
+            Scope::RoomDocument(31),
+            Operation::Replace,
+            false
+        ));
+        assert!(allows(
+            &actor("PMKP"),
+            Scope::RoomDocument(31),
+            Operation::Read,
+            false
+        ));
+        assert!(!allows(
+            &actor("ADMIN"),
+            Scope::RoomDocument(0),
+            Operation::Read,
+            false
+        ));
     }
 
     #[test]
     fn export_and_nara_ownership_are_not_client_permissions() {
         let pic = actor("PIC");
-        let export = Scope::Export { owner_matches: false };
+        let export = Scope::Export {
+            owner_matches: false,
+        };
         assert!(!allows(&pic, export, Operation::Read, false));
         assert!(allows(&actor("MANAGEMENT"), export, Operation::Read, false));
         assert!(!allows(&actor("ADMIN"), export, Operation::Create, false));
-        let own = Scope::Export { owner_matches: true };
+        let own = Scope::Export {
+            owner_matches: true,
+        };
         assert!(allows(&pic, own, Operation::Create, false));
         assert!(!allows(&pic, own, Operation::Replace, false));
         for owner in [false, true] {
@@ -179,7 +217,10 @@ mod tests {
                     owner_matches: owner,
                     active_attachment_session: active,
                 };
-                assert_eq!(allows(&pic, scope, Operation::Create, false), owner && active);
+                assert_eq!(
+                    allows(&pic, scope, Operation::Create, false),
+                    owner && active
+                );
                 assert_eq!(allows(&pic, scope, Operation::Read, false), owner && active);
             }
         }
@@ -194,11 +235,28 @@ mod tests {
         assert!(allows(&pic, Scope::Spo, Operation::Read, false));
         assert!(!allows(&pic, Scope::Spo, Operation::Create, false));
         assert!(allows(&pmkp, Scope::Spo, Operation::Create, false));
-        let meeting = Scope::GlobalMeeting { active_meeting: false };
+        let meeting = Scope::GlobalMeeting {
+            active_meeting: false,
+        };
         assert!(!allows(&admin, meeting, Operation::Create, true));
         assert!(allows(&pmkp, Scope::Workbook(30), Operation::Create, false));
-        assert!(!allows(&admin, Scope::Workbook(30), Operation::Delete, true));
-        assert!(!allows(&admin, Scope::GlobalDocument, Operation::Delete, false));
-        assert!(allows(&admin, Scope::GlobalDocument, Operation::Delete, true));
+        assert!(!allows(
+            &admin,
+            Scope::Workbook(30),
+            Operation::Delete,
+            true
+        ));
+        assert!(!allows(
+            &admin,
+            Scope::GlobalDocument,
+            Operation::Delete,
+            false
+        ));
+        assert!(allows(
+            &admin,
+            Scope::GlobalDocument,
+            Operation::Delete,
+            true
+        ));
     }
 }
