@@ -1,9 +1,10 @@
 //! Staff identity and optional private browser session lifecycle.
 use crate::{
     firebase_identity::verify_active_google_account,
-    firebase_password, firebase_workspace_session as sessions, supabase_identity,
+    firebase_password, firebase_workspace_session as sessions,
     native_auth::{self, AuthError},
     native_auth_routes::{bounded_body, connect_binding, fail, respond},
+    supabase_identity,
 };
 use serde_json::json;
 use std::net::IpAddr;
@@ -64,8 +65,11 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
         .map(|flag| flag.to_string())
         .as_deref()
         == Some("1");
-    let provider = env.var("AUREKA_STAFF_AUTH_PROVIDER").ok()
-        .map(|value| value.to_string()).unwrap_or_else(|| "firebase".to_owned());
+    let provider = env
+        .var("AUREKA_STAFF_AUTH_PROVIDER")
+        .ok()
+        .map(|value| value.to_string())
+        .unwrap_or_else(|| "firebase".to_owned());
     let supabase = match provider.as_str() {
         "supabase" => true,
         "firebase" => false,
@@ -242,8 +246,10 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
             return Err(AuthError::Limited);
         }
         let (issuer, subject, expires_at) = if supabase {
-            let key = env.secret("AUREKA_SUPABASE_PUBLISHABLE_KEY")
-                .map_err(|_| AuthError::Unavailable)?.to_string();
+            let key = env
+                .secret("AUREKA_SUPABASE_PUBLISHABLE_KEY")
+                .map_err(|_| AuthError::Unavailable)?
+                .to_string();
             let credentials = bounded_body(&mut req, 8192).await?;
             if path == REGISTER {
                 supabase_identity::register(credentials, &key).await?;
@@ -259,8 +265,10 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
             let identity = supabase_identity::exchange(credentials, &key).await?;
             (identity.issuer, identity.subject, identity.expires_at)
         } else {
-            let api_key = env.secret("AUREKA_FIREBASE_WEB_API_KEY")
-                .map_err(|_| AuthError::Unavailable)?.to_string();
+            let api_key = env
+                .secret("AUREKA_FIREBASE_WEB_API_KEY")
+                .map_err(|_| AuthError::Unavailable)?
+                .to_string();
             if path == REGISTER {
                 let credentials = bounded_body(&mut req, 8192).await?;
                 let token = firebase_password::register(credentials, &api_key).await?;
@@ -281,16 +289,13 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
             (identity.issuer, identity.subject, identity.expires_at)
         };
         let mut client = connect_binding(env, "FIREBASE_AUTH_HYPERDRIVE").await?;
-        let staff =
-            native_auth::managed_session(&mut client, &issuer, &subject).await?;
+        let staff = native_auth::managed_session(&mut client, &issuer, &subject).await?;
         require_admin(&staff, admin_only)?;
         if !persistence {
             return Ok(Some((staff, None)));
         }
         let now = Date::now().as_millis() / 1000;
-        let max_age = expires_at
-            .saturating_sub(now)
-            .min(sessions::MAX_AGE);
+        let max_age = expires_at.saturating_sub(now).min(sessions::MAX_AGE);
         if max_age == 0 {
             return Err(AuthError::Denied);
         }
@@ -298,14 +303,7 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
             sessions::revoke(&mut client, &old_token).await?;
         }
         let token = sessions::generate_token()?;
-        sessions::issue(
-            &mut client,
-            &token,
-            &issuer,
-            &subject,
-            max_age,
-        )
-        .await?;
+        sessions::issue(&mut client, &token, &issuer, &subject, max_age).await?;
         Ok(Some((staff, Some((token, max_age)))))
     }
     .await;
