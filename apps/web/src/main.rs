@@ -67,6 +67,9 @@ mod workspace_tools;
 mod adaptive_layout;
 
 #[cfg(target_arch = "wasm32")]
+mod empty_workspace;
+
+#[cfg(target_arch = "wasm32")]
 mod clinical_workspace;
 
 #[cfg(target_arch = "wasm32")]
@@ -646,10 +649,7 @@ mod preview {
                                     })}
                                     }.into_any() } else { view! {
                                         {(!(destination.module == Module::Settings && destination.section == "appearance")).then(|| view! {
-                                            <section id="workspace-data-unavailable" role="status" class="portal-card">
-                                                <h2>"Layanan belum tersedia"</h2>
-                                                <p>"Data operasional belum dapat diakses pada ruang kerja ini."</p>
-                                            </section>
+                                            <crate::empty_workspace::EmptyWorkspace destination=destination.clone()/>
                                         })}
                                         {(destination.module == Module::Nara).then(|| view! { <crate::nara_mascot::Mascot/> })}
                                     }.into_any() }}

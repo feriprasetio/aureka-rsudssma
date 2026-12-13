@@ -349,6 +349,16 @@ mod ui {
                     }>"Pulihkan default"</button>
                 </section>
                 {fixture_mode.then(|| view! { <p class="hint" role="note">"Data contoh, bukan capaian rumah sakit."</p> })}
+                <div class="dashboard-workspace-quick" aria-label="Ruang kerja utama">
+                    {[
+                        ("Indikator mutu", "Pemantauan capaian dan pelaporan", "#/indikator-mutu"),
+                        ("Keselamatan pasien", "Register dan investigasi insiden", "#/keselamatan-pasien"),
+                        ("Manajemen risiko", "Daftar risiko dan pengendalian", "#/manajemen-risiko/register"),
+                        ("Kinerja klinis", "Audit dan analisis pelayanan", "#/peningkatan-kinerja-klinis"),
+                    ].into_iter().map(|(title, description, href)| view! {
+                        <a href=href><strong>{title}</strong><span>{description}</span><span aria-hidden="true">"→"</span></a>
+                    }).collect_view()}
+                </div>
                 <h2>"Ringkasan kinerja"</h2>
                 <div id="dashboard-kpis" class="portal-grid">
                     <article id="dashboard-pic-kpi" class="portal-card"
