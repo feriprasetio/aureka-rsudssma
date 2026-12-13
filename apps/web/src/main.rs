@@ -65,6 +65,8 @@ mod workspace_tools;
 
 #[cfg(target_arch = "wasm32")]
 mod adaptive_layout;
+
+#[cfg(target_arch = "wasm32")]
 mod empty_workspace;
 
 #[cfg(target_arch = "wasm32")]
