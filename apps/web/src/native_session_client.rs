@@ -155,12 +155,6 @@ pub fn HeaderAccount(
 ) -> impl IntoView {
     let entry_href = if !configured() && firebase_portal_available() {
         FIREBASE_PORTAL_URL
-    } else if !configured()
-        && web_sys::window()
-            .and_then(|window| window.location().origin().ok())
-            .is_some_and(|origin| origin == "https://feriprasetio.github.io")
-    {
-        "./login-review.html"
     } else {
         "#native-session"
     };
@@ -216,7 +210,7 @@ pub fn NativeSessionPanel(
             <h1 id="staff-login-title">{move || if login.with(|v| v.is_some()) { "Akun dan keamanan" } else { "Masuk ke AUREKA" }}</h1>
             {move || (managed_email && login.with(|v| v.is_none())).then(|| view! {
                 <section id="managed-session" aria-labelledby="managed-session-title">
-                    <h2 id="managed-session-title">"Masuk dengan email"</h2>
+                    <h2 id="managed-session-title">"Masuk dengan Google"</h2>
                     <aureka-managed-auth></aureka-managed-auth>
                 </section>
             })}
@@ -232,12 +226,6 @@ pub fn NativeSessionPanel(
                     } else {
                         view! {
                             <p id="staff-portal-unavailable">"Layanan login produksi belum tersedia melalui halaman ini. Jangan memasukkan kredensial pada situs informasi publik."</p>
-                            {web_sys::window()
-                                .and_then(|window| window.location().origin().ok())
-                                .is_some_and(|origin| origin == "https://feriprasetio.github.io")
-                                .then(|| view! {
-                                    <a id="login-visual-review" class="entry-secondary" href="./login-review.html">"Lihat tampilan form login"</a>
-                                })}
                         }.into_any()
                     }}
                 </div>
