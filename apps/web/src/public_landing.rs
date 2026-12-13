@@ -51,9 +51,11 @@ pub fn PublicLanding(signed_in: bool) -> impl IntoView {
     view! {
         <section id="public-landing" class="public-entry" aria-label="Beranda publik AUREKA">
             <div class="entry-hero">
+                <div class="entry-hero-copy">
+                <p class="entry-kicker">"Portal informasi mutu rumah sakit"</p>
                 <p class="eyebrow">"RSUD Sultan Syarif Mohamad Alkadrie · Kota Pontianak"</p>
                 <h1>"Mutu pelayanan. Keselamatan pasien."</h1>
-                <p>"Informasi resmi kinerja mutu rumah sakit."</p>
+                <p>"Informasi resmi kinerja mutu rumah sakit dalam satu akses yang mudah dipahami."</p>
                 <div class="entry-actions">
                     <button id="entry-explore" type="button" on:click=move |_| {
                         if let Some(nav) = public_navigation.get_untracked() {
@@ -63,15 +65,29 @@ pub fn PublicLanding(signed_in: bool) -> impl IntoView {
                     }>"Jelajahi informasi mutu"</button>
                     {signed_in.then(|| view! { <a class="workspace-shortcut" href="#/dashboard">"Buka workspace"</a> })}
                 </div>
+                </div>
+                <aside class="entry-hero-index" aria-label="Cakupan informasi publik">
+                    <p class="entry-index-label">"Cakupan informasi"</p>
+                    <dl>
+                        <div><dt>"Indikator nasional mutu"</dt><dd>"13"</dd></div>
+                        <div><dt>"Jenis insiden"</dt><dd>"5"</dd></div>
+                        <div><dt>"Matriks risiko"</dt><dd>"5 × 5"</dd></div>
+                    </dl>
+                    <p class="entry-index-note">"Cakupan katalog, bukan angka capaian pelayanan."</p>
+                </aside>
             </div>
             <nav node_ref=public_navigation class="portal-tabs entry-tabs" aria-label="Informasi publik" tabindex="-1">
                 {[
-                    ("inm", "Indikator Nasional Mutu"),
-                    ("kp", "Keselamatan Pasien"),
-                    ("risk", "Manajemen Risiko"),
-                    ("cert", "Verifikasi Sertifikat"),
-                ].into_iter().map(|(id, label)| view! {
-                    <button type="button" class="secondary" aria-pressed=move || (tab.get() == id).to_string() on:click=move |_| tab.set(id)>{label}</button>
+                    ("inm", "Indikator Nasional Mutu", "01", "Katalog 13 indikator"),
+                    ("kp", "Keselamatan Pasien", "02", "Grafik jenis insiden"),
+                    ("risk", "Manajemen Risiko", "03", "Peta risiko 5 × 5"),
+                    ("cert", "Verifikasi Sertifikat", "04", "Register sertifikat"),
+                ].into_iter().map(|(id, label, number, description)| view! {
+                    <button type="button" class="secondary" aria-label=label aria-pressed=move || (tab.get() == id).to_string() on:click=move |_| tab.set(id)>
+                        <span class="entry-tab-number" aria-hidden="true">{number}</span>
+                        <span class="entry-tab-copy"><strong>{label}</strong><small>{description}</small></span>
+                        <span class="entry-tab-arrow" aria-hidden="true">"↗"</span>
+                    </button>
                 }).collect_view()}
             </nav>
             {move || match tab.get() {
@@ -113,7 +129,8 @@ pub fn PublicLanding(signed_in: bool) -> impl IntoView {
                         <div class="entry-indicators">
                             {NATIONAL.into_iter().enumerate().map(|(index, (code, title))| view! {
                                 <article class="entry-indicator" hidden=move || !matches.with(|rows| rows[index])>
-                                    <small>{code}</small><h3>{title}</h3><p>"Belum tersedia"</p>
+                                    <div class="entry-indicator-main"><small>{code}</small><h3>{title}</h3></div>
+                                    <div class="entry-indicator-value"><strong aria-hidden="true">"—"</strong><p>"Belum tersedia"</p></div>
                                     <button type="button" class="secondary" aria-expanded=move || (selected.get() == Some(code)).to_string()
                                         on:click=move |_| selected.set(if selected.get_untracked() == Some(code) { None } else { Some(code) })>"Lihat rincian"</button>
                                     {move || (selected.get() == Some(code)).then(|| view! {
@@ -126,7 +143,7 @@ pub fn PublicLanding(signed_in: bool) -> impl IntoView {
                     </section>
                 }.into_any(),
             }}
-            <footer class="entry-footer"><strong>"AUREKA"</strong><p>"RSUD Sultan Syarif Mohamad Alkadrie Kota Pontianak"</p></footer>
+            <footer class="entry-footer"><div><strong>"AUREKA"</strong><p>"Hospital Quality Intelligence"</p></div><p>"RSUD Sultan Syarif Mohamad Alkadrie · Kota Pontianak"</p></footer>
         </section>
     }
 }
