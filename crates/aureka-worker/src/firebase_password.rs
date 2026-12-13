@@ -20,6 +20,17 @@ struct SignIn {
 }
 
 pub(crate) async fn exchange(p: Credentials, key: &str) -> Result<String, AuthError> {
+    exchange_at(p, key, false).await
+}
+
+pub(crate) async fn register(p: Credentials, key: &str) -> Result<String, AuthError> {
+    if p.password.len() < 12 {
+        return Err(AuthError::Invalid);
+    }
+    exchange_at(p, key, true).await
+}
+
+async fn exchange_at(p: Credentials, key: &str, signup: bool) -> Result<String, AuthError> {
     let email = p.email.trim();
     if email.is_empty()
         || email.len() > 254
@@ -53,8 +64,13 @@ pub(crate) async fn exchange(p: Credentials, key: &str) -> Result<String, AuthEr
             .to_string()
             .into(),
         ));
+    let action = if signup {
+        "signUp"
+    } else {
+        "signInWithPassword"
+    };
     let req = Request::new_with_init(
-        &format!("https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key={key}"),
+        &format!("https://identitytoolkit.googleapis.com/v1/accounts:{action}?key={key}"),
         &init,
     )
     .map_err(|_| AuthError::Unavailable)?;

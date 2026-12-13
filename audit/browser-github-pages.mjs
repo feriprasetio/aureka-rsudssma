@@ -77,9 +77,7 @@ try {
   await page.setViewportSize({width:390,height:844});
   await page.locator('#header-account a[href="#native-session"]').click();
   await page.locator('#native-session').waitFor();
-  assert.equal(await page.locator('#native-user').isDisabled(),true);
-  assert.equal(await page.locator('#native-password').isDisabled(),true);
-  assert.equal(await page.locator('#native-login').isDisabled(),true);
+  assert.equal(await page.locator('#native-session form, #native-user, #native-password, #native-login').count(),0);
   assert.equal(await page.locator('a[href*="AUREKA-Hospital-Quality-Intelligence"]').count(),0);
   assert.equal(await page.locator('a[href*="aureka-rsudssma.pages.dev"]').count(),0);
   const unavailable = page.locator('#native-session').getByText('Portal masuk staf',{exact:true});
@@ -90,8 +88,7 @@ try {
     await page.setViewportSize({width,height:936});
     assert.equal(await unavailable.isVisible(),true);
     assert.equal(await staffPortal.isVisible(),true);
-    assert.equal(await page.locator('#native-login').isDisabled(),true);
-    assert.equal(await page.locator('#native-session form').isVisible(),false);
+    assert.equal(await page.locator('#native-session form').count(),0);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'login '+width);
   }
   await page.setViewportSize({width:390,height:844});
@@ -150,7 +147,7 @@ try {
   await page.goto(base.href+'#native-session');
   await page.locator('.shell').waitFor();
   await page.locator('#native-session').waitFor();
-  assert.equal(await page.locator('#native-login').isDisabled(),true);
+  assert.equal(await page.locator('#native-session form').count(),0);
   assert.equal(await page.locator('#workspace-nav').count(),0);
   await page.locator('a.brand').click();
   await page.locator('#public-landing').waitFor();
