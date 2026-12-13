@@ -2,6 +2,8 @@
 
 #[cfg(test)]
 mod storage_contract;
+#[cfg(test)]
+mod storage_authorization;
 
 pub mod access_token;
 #[cfg(target_arch = "wasm32")]
