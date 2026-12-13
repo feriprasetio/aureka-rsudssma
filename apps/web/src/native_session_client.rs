@@ -145,11 +145,16 @@ pub fn HeaderAccount(
     notice: RwSignal<String>,
     busy: RwSignal<bool>,
 ) -> impl IntoView {
+    let entry_href = if configured() {
+        "#native-session"
+    } else {
+        STAFF_LOGIN_URL
+    };
     view! {
         <div id="header-account" class="header-account">
             {move || match login.with(|v| v.as_ref().map(|item| item.session.clone())) {
                 None => view! {
-                    <a class="entry-primary" href=if configured() { "#native-session" } else { STAFF_LOGIN_URL } rel="noreferrer">"Masuk ke AUREKA"</a>
+                    <a class="entry-primary" href=entry_href rel="noreferrer">"Masuk ke AUREKA"</a>
                 }.into_any(),
                 Some(session) => view! {
                     <details class="account-menu">
