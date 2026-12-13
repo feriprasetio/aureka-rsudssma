@@ -1,0 +1,83 @@
+name: Cloudflare Pages root candidate (no deploy)
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/cloudflare-pages-root-candidate.yml'
+      - 'apps/web/**'
+      - 'apps/workbook/**'
+      - 'crates/contracts/**'
+      - 'crates/engine/**'
+      - 'scripts/build-pages-preview.sh'
+      - 'audit/package-release-candidate.py'
+      - 'audit/test-package-release-candidate.py'
+      - 'audit/pages-service-proxy.test.mjs'
+      - 'Cargo.lock'
+      - 'rust-toolchain.toml'
+  workflow_dispatch:
+    inputs:
+      neon_auth_url:
+        description: 'Reviewed public Neon Auth base URL (not a credential); empty uses synthetic fixture'
+        required: false
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: cloudflare-pages-root-candidate-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      AUREKA_API_ORIGIN: https://aureka-rsudssma.pages.dev
+      AUREKA_NEON_AUTH_URL: ${{ inputs.neon_auth_url || 'https://fixture.neon.tech/aureka_identity/auth' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Validate proxy and packaging
+        run: |
+          python3 -B audit/test-package-release-candidate.py
+          node --test audit/pages-service-proxy.test.mjs
+      - name: Build root-hosted WASM candidate only
+        run: |
+          set -euo pipefail
+          unset AUREKA_PREVIEW_PUBLIC_URL AUREKA_STAFF_ORIGIN AUREKA_PUBLIC_STAFF_PORTAL_AVAILABLE
+          bash scripts/build-pages-preview.sh
+          git diff --exit-code
+      - name: Verify Pages-only assets and freeze candidate
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, importlib.util, json, os, re
+          from pathlib import Path
+          spec = importlib.util.spec_from_file_location("pack", "audit/package-release-candidate.py")
+          p = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(p)
+          root = Path("apps/web/dist")
+          routes = {"version":1,"include":["/api","/api/*","/functions/v1","/functions/v1/*","/healthz","/readyz"],"exclude":[]}
+          assert json.loads((root/"_routes.json").read_text()) == routes
+          assert (root/"_worker.js").read_bytes() == Path("apps/web/pages-service-proxy.mjs").read_bytes()
+          html = (root/"index.html").read_text()
+          assert '/aureka-rsudssma/' not in html, "Wrong base path"
+          assert '<script type="module" src="./managed-auth.js"></script>' in html
+          assert (root/"managed-auth.js").stat().st_size > 0
+          assert any(f.suffix == ".wasm" for f in root.glob("*.wasm"))
+          out = Path(os.environ["RUNNER_TEMP"])/"cf-pages-root"
+          out.mkdir()
+          digest = p.snapshot(out/"pages.tar", p.files(root))
+          auth = os.environ["AUREKA_NEON_AUTH_URL"]
+          (out/"candidate.json").write_text(json.dumps({
+              "candidate_sha": os.environ["GITHUB_SHA"], "frontend_target":"cloudflare-pages",
+              "pages_sha256":digest, "neon_auth_url":auth,
+              "synthetic_origin":p.synthetic_origin(os.environ["AUREKA_API_ORIGIN"],auth),
+              "release_authorization":False
+          }, indent=2)+"\n")
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: aureka-cloudflare-pages-root-not-authorized
+          path: ${{ runner.temp }}/cf-pages-root/
+          if-no-files-found: error
+          retention-days: 7

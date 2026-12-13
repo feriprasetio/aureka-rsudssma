@@ -27,3 +27,7 @@ credentials are for development only. Configure an organization-owned Google
 OAuth client directly in Neon before production. Never commit its secret.
 Existing authorized recovery routes remain unchanged until the replacement
 passes real account login, logout, expiry, revocation and authorization checks.
+
+## Canonical Pages entry correction
+
+The exact canonical Pages hostname is now a production UI boundary even without an Auth build variable. The Google panel mounts only on that hostname when both the public Neon base URL and the same-origin API are configured. Native username/password transport remains restricted to its previously approved dedicated origin or isolated loopback. Do not interpret the successful managed identity readback as a native access session. The production gate remains in place pending the session exchange and module authorization.

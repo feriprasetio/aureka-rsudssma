@@ -107,10 +107,28 @@ async fn send(
         .map_err(|_| "Respons API tidak valid. Layanan autentikasi mungkin belum terhubung.")
 }
 
+const PAGES_ORIGIN: &str = "https://aureka-rsudssma.pages.dev";
+
+fn pages_origin() -> bool {
+    web_sys::window()
+        .and_then(|window| window.location().origin().ok())
+        .is_some_and(|origin| origin == PAGES_ORIGIN)
+}
+
+pub fn managed_google_configured() -> bool {
+    pages_origin()
+        && option_env!("AUREKA_API_ORIGIN") == Some(PAGES_ORIGIN)
+        && option_env!("AUREKA_NEON_AUTH_URL").is_some_and(|url| !url.is_empty())
+}
+
+// Treat the canonical Pages host as production even when auth is unavailable.
+// This does not enable the native password transport on shared Pages hosts.
 pub fn production_origin() -> bool {
     web_sys::window()
         .and_then(|window| window.location().origin().ok())
-        .is_some_and(|origin| aureka_engine::native_session::staff_origin(&origin))
+        .is_some_and(|origin| {
+            origin == PAGES_ORIGIN || aureka_engine::native_session::staff_origin(&origin)
+        })
 }
 
 fn navigate(hash: &str) {
@@ -196,8 +214,7 @@ pub fn NativeSessionPanel(
     let next_password = RwSignal::new(String::new());
     let show_password = RwSignal::new(false);
     let enabled = configured();
-    let managed_email = production_origin()
-        && option_env!("AUREKA_NEON_AUTH_URL").is_some_and(|url| !url.is_empty());
+    let managed_google = managed_google_configured();
     view! {
         <section id="native-session" class="portal workspace-form native-auth-card" aria-labelledby="staff-login-title">
             <div class="staff-login-identity">
@@ -208,14 +225,14 @@ pub fn NativeSessionPanel(
             </div>
             <div class="staff-login-content">
             <h1 id="staff-login-title">{move || if login.with(|v| v.is_some()) { "Akun dan keamanan" } else { "Masuk ke AUREKA" }}</h1>
-            {move || (managed_email && login.with(|v| v.is_none())).then(|| view! {
+            {move || (managed_google && login.with(|v| v.is_none())).then(|| view! {
                 <section id="managed-session" aria-labelledby="managed-session-title">
                     <h2 id="managed-session-title">"Masuk dengan Google"</h2>
                     <aureka-managed-auth></aureka-managed-auth>
                 </section>
             })}
             {enabled.then(|| view! { <p class="hint">"Gunakan username akun terdaftar untuk membuka workspace."</p> })}
-            {(!enabled).then(|| view! {
+            {(!enabled && !managed_google).then(|| view! {
                 <div class="entry-unavailable" role="status">
                     <strong>"Portal masuk staf"</strong>
                     {if firebase_portal_available() {
@@ -348,7 +365,7 @@ pub fn NativeSessionPanel(
             <p role="status">{move || notice.get()}</p>
             <details class="staff-login-help">
                 <summary>"Bantuan akses"</summary>
-                {(!managed_email).then(|| view! { <p class="hint" id="email-login-status">"Layanan login email dan pemulihan melalui email belum tersedia pada versi ini."</p> })}
+                {(!managed_google).then(|| view! { <p class="hint" id="email-login-status">"Layanan login Google belum tersedia pada alamat ini."</p> })}
                 <p class="hint" id="staff-enrollment-status">"Registrasi akun unit belum terhubung ke layanan aktivasi. Hubungi Komite PMKP."</p>
             </details>
             <a class="staff-login-back" href="#landing">"Kembali ke beranda publik"</a>
