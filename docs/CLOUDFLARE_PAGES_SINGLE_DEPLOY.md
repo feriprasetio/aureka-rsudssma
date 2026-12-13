@@ -1,16 +1,15 @@
-# Cloudflare Pages single deployment hold
+# AUREKA deployment policy: continuous preview, approved production
 
-Target: https://aureka-rsudssma.pages.dev, project aureka-rsudssma, branch main.
-Direct Upload only; keep Git integration and automated deploy disabled.
-The dedicated root candidate workflow builds and packages without consuming a Pages deployment.
-Never upload the GitHub Pages subpath artifact or a synthetic Neon fixture.
+GitHub Pages: keep the existing automatic synthetic preview workflow on relevant changes to main. No clinical records, secrets or operational staff credentials in the preview bundle.
 
-Before the first and only production upload:
-- merge and verify Google login and application-session authorization; review production OAuth credentials and callback with the owner;
-- run the root candidate workflow on main using the reviewed public Neon Auth URL;
-- validate the artifact's commit, SHA-256, root asset paths, CSP, exact routes, service binding AUREKA_API, and browser regression;
-- confirm via Cloudflare API that no production deployment exists, then use the existing Pages project with one reviewed manual Direct Upload;
-- no deployment on pull request, push, rerun, or failure; do not retry an uncertain response, read deployment status instead.
-- after the upload, check canonical deployment, HTML/WASM MIME, health, login and authorization. Keep production online and all further deployments on hold until the owner explicitly reauthorizes.
+Cloudflare Pages: existing Direct Upload project https://aureka-rsudssma.pages.dev, production branch main. No Git integration, push-triggered or PR-triggered production deployments. Candidate builds and regression tests do not consume Pages deployments.
 
-No credentials belong in this repository. No Worker, database, R2 or auth provider mutation is part of this Pages change.
+## One approval, one release
+1. Build the root candidate from main via workflow_dispatch, with the reviewed production Neon Auth URL. No upload in that workflow. Reject synthetic URLs and GitHub Pages subpath artifacts.
+2. Verify exact commit, artifact ID, run ID, SHA-256, root routes, CSP, Pages service binding and browser evidence; Google OAuth and server-side workspace authorization must pass release acceptance. Do not use preview or synthetic artifacts.
+3. Configure the GitHub environment cloudflare-pages-production with owner-required reviewers, prevent self-review where available, restrict to main, and keep the scoped Pages Write token exclusively in this environment. Only after confirming these controls set environment variable AUREKA_PAGES_APPROVAL_GATE_CONFIGURED=1 and CLOUDFLARE_ACCOUNT_ID. If independent review is unavailable, keep this workflow disabled and use a separately owner-approved manual Direct Upload instead.
+4. For each approved release read Cloudflare's latest deployment ID (NONE if project has never deployed). Dispatch the manual release workflow with the approved run_id, artifact_id, candidate_sha, pages_sha256, expected_latest and authorization DEPLOY-ONCE. Approve the environment job for those exact inputs. No broad or standing release authorization.
+5. Workflow serializes releases, rejects reruns, stale latest IDs, nonterminal previous deployment and recent duplicate SHA (including canonical and latest). One Wrangler invocation only; if it errors or its response is uncertain, inspect Cloudflare deployment history; do not retry automatically. A new attempt requires fresh owner approval and reviewed candidate. 
+6. Verify deployment ID and canonical production URL, HTML/WASM MIME, CSP, health, login and authorization. Keep production online. Subsequent releases require a new explicit approval and updated expected_latest; no permanent first-deployment lock.
+
+Do not change database, backend Worker or auth provider configuration as part of Pages publishing. Never commit credentials. Environment protection configuration is a release prerequisite, not implied by the workflow file.
