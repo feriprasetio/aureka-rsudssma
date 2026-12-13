@@ -17,3 +17,10 @@ button:disabled{opacity:.65;cursor:wait}:focus-visible{outline:3px solid #1a787c
 .registration-entry p{font-size:.9rem;color:#49616c;margin:.25rem 0}
 button.secondary{background:#fff;color:#095659}
 button:disabled,input:disabled{opacity:.65;cursor:not-allowed}
+
+/* Single-card Arctic entry aligned to the legacy AUREKA login. */
+body{min-height:100vh;padding:clamp(1rem,4vw,2.5rem);background:linear-gradient(155deg,#f7fafb,#e8f1f3)}
+main{max-width:29rem;margin:clamp(1rem,7vh,5rem) auto}
+header{padding:.75rem .25rem}header p:last-child{font-size:.82rem;color:#49616c}.brand{font-size:1.5rem;letter-spacing:.09em}
+section{border-radius:1.25rem;box-shadow:0 16px 48px #153b4510;padding:clamp(1.25rem,5vw,2rem)}
+.auth-intro,.back{font-size:.9rem;color:#49616c}.pw-wrap{display:flex;gap:.5rem;align-items:stretch}.pw-wrap input{min-width:0;flex:1}.pw-wrap button{width:auto;margin:0;font-size:.85rem;white-space:nowrap}.back{text-align:center;margin:1.5rem 0 0}.back a{color:#095659}
