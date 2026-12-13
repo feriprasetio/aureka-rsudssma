@@ -35,12 +35,21 @@ pub(crate) fn handles(path: &str) -> bool {
     )
 }
 const STAFF_ORIGIN: &str = "https://aureka-rsudssma.feri-prasetio.workers.dev";
+const PUBLIC_PORTAL_ORIGIN: &str = "https://aureka-rsudssma-staff.feri-prasetio.workers.dev";
 const PROJECT: &str = "aureka-rsudssma";
 
 pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
-    if !req.url().is_ok_and(|url| {
-        url.origin().ascii_serialization() == STAFF_ORIGIN && url.query().is_none()
-    }) {
+    let Ok(url) = req.url() else {
+        return respond(json!({"error":"not_found"}), 404, false);
+    };
+    let origin = url.origin().ascii_serialization();
+    let public_portal = origin == PUBLIC_PORTAL_ORIGIN;
+    let public_enabled = env
+        .var("AUREKA_FIREBASE_PUBLIC_PORTAL_ENABLED")
+        .ok()
+        .is_some_and(|value| value.to_string() == "1");
+    let accepted_origin = origin == STAFF_ORIGIN || (public_portal && public_enabled);
+    if url.query().is_some() || !accepted_origin {
         return respond(json!({"error":"not_found"}), 404, false);
     }
     let auth_enabled = env
@@ -60,6 +69,16 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
         .var("AUREKA_FIREBASE_ADMIN_ONLY")
         .ok()
         .is_some_and(|value| value.to_string() == "1");
+    // Public onboarding initially supports only the reviewed Super Admin scope.
+    // The Access-protected recovery origin retains its existing behavior.
+    if public_portal && !admin_only {
+        return respond(json!({"error":"not_found"}), 404, false);
+    }
+    // The public password portal uses cookie-session readback only.
+    // Keep the separate bearer-token exchange on the protected recovery origin.
+    if public_portal && path == PATH && req.method() != Method::Get {
+        return method_error("GET");
+    }
     let form_enabled = persistence
         && env
             .var("AUREKA_FIREBASE_PASSWORD_PORTAL_ENABLED")
@@ -144,7 +163,7 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
         if req.method() != Method::Post {
             return method_error("POST");
         }
-        if req.headers().get("Origin")?.as_deref() != Some(STAFF_ORIGIN) {
+        if req.headers().get("Origin")?.as_deref() != Some(origin.as_str()) {
             return respond(json!({"error":"origin_not_allowed"}), 403, false);
         }
         let result = async {
@@ -186,7 +205,7 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
             "POST"
         });
     }
-    if req.headers().get("Origin")?.as_deref() != Some(STAFF_ORIGIN) {
+    if req.headers().get("Origin")?.as_deref() != Some(origin.as_str()) {
         return respond(json!({"error":"origin_not_allowed"}), 403, false);
     }
 
@@ -348,6 +367,7 @@ fn static_resource(contents: &'static str, content_type: &str) -> Result<Respons
     let mut response = Response::ok(contents)?;
     let headers = response.headers_mut();
     headers.set("Content-Type", content_type)?;
+    headers.set("X-Aureka-Staff-Portal", "1")?;
     headers.set("Cache-Control", "no-store, max-age=0")?;
     headers.set("X-Content-Type-Options", "nosniff")?;
     headers.set("Referrer-Policy", "no-referrer")?;

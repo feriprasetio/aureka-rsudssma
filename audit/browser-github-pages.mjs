@@ -81,19 +81,24 @@ try {
   assert.equal(served.length,entryRequests,'local entry interactions must not request data');
   await page.setViewportSize({width:390,height:844});
   const directEntry = page.locator('#header-account a.entry-primary');
-  assert.equal(await directEntry.getAttribute('href'),'https://aureka-rsudssma.feri-prasetio.workers.dev/staff-login');
+  const publicPortalAvailable = process.env.AUREKA_PUBLIC_STAFF_PORTAL_AVAILABLE === '1';
+  const portalUrl = 'https://aureka-rsudssma-staff.feri-prasetio.workers.dev/staff-login';
+  assert.equal(await directEntry.getAttribute('href'),publicPortalAvailable ? portalUrl : '#native-session');
   assert.equal(await directEntry.getAttribute('rel'),'noreferrer');
-  // The live protected destination is not fetched by synthetic public CI.
-  // Old bookmarks must still show a safe official link, never a credential form.
+  // Never contact a live auth service from synthetic CI.
   await page.goto(base.href+'#native-session');
   await page.locator('#native-session').waitFor();
   assert.equal(await page.locator('#native-session form, #native-user, #native-password, #native-login').count(),0);
   assert.equal(await page.locator('a[href*="AUREKA-Hospital-Quality-Intelligence"]').count(),0);
   assert.equal(await page.locator('a[href*="aureka-rsudssma.pages.dev"]').count(),0);
   const unavailable = page.locator('#native-session').getByText('Portal masuk staf',{exact:true});
-  const staffPortal = page.locator('#official-staff-login');
-  assert.equal(await staffPortal.getAttribute('href'),'https://aureka-rsudssma.feri-prasetio.workers.dev/staff-login');
-  assert.equal(await staffPortal.getAttribute('rel'),'noreferrer');
+  const staffPortal = page.locator(publicPortalAvailable ? '#official-staff-login' : '#staff-portal-unavailable');
+  assert.equal(await page.locator('#official-staff-login').count(),publicPortalAvailable ? 1 : 0);
+  if (publicPortalAvailable) {
+    assert.equal(await staffPortal.getAttribute('href'),portalUrl);
+    assert.equal(await staffPortal.getAttribute('rel'),'noreferrer');
+  }
+  assert.equal(await page.locator('a[href*="aureka-rsudssma.feri-prasetio.workers.dev"]').count(),0);
   for (const width of [320,390,768,1363,1440]) {
     await page.setViewportSize({width,height:936});
     assert.equal(await unavailable.isVisible(),true);

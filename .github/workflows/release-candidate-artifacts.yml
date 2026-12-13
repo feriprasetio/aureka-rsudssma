@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - 'audit/package-release-candidate.py'
+      - 'audit/prepare-github-pages-preview.py'
       - 'audit/test-package-release-candidate.py'
       - 'audit/pages-service-proxy.test.mjs'
       - 'audit/staff-password-portal.test.mjs'
@@ -16,6 +17,7 @@ on:
     branches: [main]
     paths:
       - 'audit/package-release-candidate.py'
+      - 'audit/prepare-github-pages-preview.py'
       - 'audit/test-package-release-candidate.py'
       - 'audit/pages-service-proxy.test.mjs'
       - 'audit/staff-password-portal.test.mjs'
@@ -29,6 +31,7 @@ on:
       api_origin:
         description: 'Reviewed HTTPS API origin for candidate packaging (does not deploy)'
         required: true
+        default: 'https://aureka-rsudssma-staff.feri-prasetio.workers.dev'
         type: string
       neon_auth_url:
         description: 'Optional reviewed Neon Auth base URL, no credentials'
@@ -42,8 +45,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     env:
-      AUREKA_API_ORIGIN: ${{ inputs.api_origin || 'https://aureka-rsudssma.pages.dev' }}
-      AUREKA_NEON_AUTH_URL: ${{ github.event_name != 'workflow_dispatch' && 'https://fixture.neon.tech/aureka_identity/auth' || inputs.neon_auth_url || '' }}
+      AUREKA_API_ORIGIN: ${{ inputs.api_origin || 'https://aureka-rsudssma-staff.feri-prasetio.workers.dev' }}
+      AUREKA_NEON_AUTH_URL: ${{ inputs.neon_auth_url || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -53,8 +56,17 @@ jobs:
         run: |
           python3 -B audit/test-package-release-candidate.py
           node --test audit/pages-service-proxy.test.mjs audit/staff-password-portal.test.mjs
-      - name: Build locked Pages distribution
-        run: bash scripts/build-pages-preview.sh
+      - name: Build exact frontend candidate (not published)
+        run: |
+          set -euo pipefail
+          if [[ "$AUREKA_API_ORIGIN" == "https://aureka-rsudssma-staff.feri-prasetio.workers.dev" ]]; then
+            test -z "$AUREKA_NEON_AUTH_URL"
+            unset AUREKA_API_ORIGIN AUREKA_NEON_AUTH_URL AUREKA_STAFF_ORIGIN
+            AUREKA_PUBLIC_STAFF_PORTAL_AVAILABLE=1 AUREKA_PREVIEW_PUBLIC_URL=/aureka-rsudssma/ bash scripts/build-pages-preview.sh
+            python3 audit/prepare-github-pages-preview.py
+          else
+            bash scripts/build-pages-preview.sh
+          fi
       - name: Build locked Worker module without provider calls
         working-directory: crates/aureka-worker
         run: |
@@ -68,8 +80,12 @@ jobs:
           CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           set -euo pipefail
+          target_args=()
+          if [[ "$AUREKA_API_ORIGIN" == "https://aureka-rsudssma-staff.feri-prasetio.workers.dev" ]]; then
+            target_args+=(--github-portal)
+          fi
           python3 audit/package-release-candidate.py --root . --sha "$CANDIDATE_SHA" \
-            --origin "$AUREKA_API_ORIGIN" --neon-auth-url "$AUREKA_NEON_AUTH_URL" --out "$RUNNER_TEMP/review-payload"
+            --origin "$AUREKA_API_ORIGIN" --neon-auth-url "$AUREKA_NEON_AUTH_URL" "${target_args[@]}" --out "$RUNNER_TEMP/review-payload"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: aureka-review-payload-not-authorized

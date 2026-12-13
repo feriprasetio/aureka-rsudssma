@@ -1,0 +1,13 @@
+name = "aureka-rsudssma-staff"
+main = "worker.mjs"
+compatibility_date = "2026-12-10"
+# Reviewed activation only: never publish preview URLs.
+workers_dev = false
+preview_urls = false
+
+[[services]]
+binding = "AUREKA_API"
+service = "aureka-rsudssma"
+
+[vars]
+AUREKA_FIREBASE_PUBLIC_PORTAL_ENABLED = "0"

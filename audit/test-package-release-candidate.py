@@ -103,6 +103,41 @@ class Candidate(unittest.TestCase):
         with tarfile.open(out) as tar:
             self.assertEqual(tar.getnames(), ["index.js", "index_bg.wasm", "worker/shim.mjs"])
 
+    def test_github_portal_package_has_no_fixture_or_live_auth_assets(self):
+        (self.pages / "_headers").unlink()
+        (self.pages / ".nojekyll").touch()
+        (self.pages / "index.html").write_text(
+            '<meta http-equiv="Content-Security-Policy" content="'
+            + p.GITHUB_STATIC_CSP + '">'
+        )
+        prepared = sorted(p.files(self.pages) + [(".nojekyll", self.pages / ".nojekyll")])
+        p.validate_github_portal(prepared, p.files(self.worker), p.GITHUB_PORTAL_ORIGIN)
+        for bad in ("https://fixture.invalid", "https://aureka-rsudssma.pages.dev"):
+            with self.assertRaisesRegex(ValueError, "exact dedicated"):
+                p.validate_github_portal(prepared, p.files(self.worker), bad)
+        with self.assertRaisesRegex(ValueError, "no Neon Auth fixture"):
+            p.validate_github_portal(prepared, p.files(self.worker), p.GITHUB_PORTAL_ORIGIN,
+                                     "https://fixture.neon.tech/aureka_identity/auth")
+        (self.pages / "managed-auth.js").write_text("fixture")
+        with self.assertRaisesRegex(ValueError, "Unexpected live integration"):
+            p.validate_github_portal(sorted(p.files(self.pages) + [(".nojekyll", self.pages / ".nojekyll")]),
+                                     p.files(self.worker), p.GITHUB_PORTAL_ORIGIN)
+
+    def test_staff_portal_in_exact_worker_archive(self):
+        portal = self.root / "portal"
+        portal.mkdir()
+        (portal / "worker.mjs").write_text("export default {};")
+        (portal / "wrangler.toml").write_text('workers_dev = false')
+        packed = p.include_staff_portal(p.files(self.worker), portal)
+        out = self.root / "staff-worker.tar"
+        p.snapshot(out, packed)
+        with tarfile.open(out) as tar:
+            self.assertIn("portal/worker.mjs", tar.getnames())
+            self.assertIn("portal/wrangler.toml", tar.getnames())
+        (portal / "unexpected.txt").write_text("unexpected")
+        with self.assertRaisesRegex(ValueError, "Unexpected staff portal"):
+            p.include_staff_portal(p.files(self.worker), portal)
+
     def test_worker_without_compatibility_shim(self):
         (self.worker / "worker/shim.mjs").unlink()
         p.validate(p.files(self.pages), p.files(self.worker), "https://api.aureka.invalid")
