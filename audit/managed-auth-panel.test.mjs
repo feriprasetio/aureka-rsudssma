@@ -7,7 +7,7 @@ const source = readFileSync(new URL("../apps/web/managed-auth/panel.js", import.
   .replace(/^import .*createAuthClient.*\n/m, "");
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
-function setup({getSession, verifyEmail, href = "https://aureka-rsudssma.pages.dev/"} = {}) {
+function setup({getSession, verifyEmail, loginOtp, sendOtp, href = "https://aureka-rsudssma.pages.dev/"} = {}) {
   let tokenCalls = 0, fetchCalls = 0, loginCalls = 0, id = 0;
   const timers = new Map();
   const location = new URL(href);
@@ -19,7 +19,7 @@ function setup({getSession, verifyEmail, href = "https://aureka-rsudssma.pages.d
     code: {value: ""}
   };
   const status = {textContent: ""}, session = {textContent: "", hidden:true};
-  const buttons = Object.fromEntries(["sendCode","verify","forgot","reset","refresh","logout"].map(action => [action,{
+  const buttons = Object.fromEntries(["sendLoginCode","loginOtp","sendCode","verify","forgot","reset","refresh","logout"].map(action => [action,{
     dataset:{action}, disabled:false, hidden:false,
     addEventListener(name, fn){this[name]=fn;}
   }]));
@@ -45,11 +45,11 @@ function setup({getSession, verifyEmail, href = "https://aureka-rsudssma.pages.d
   }
   let Panel;
   const auth = {
-    getSession: getSession || (async()=>({data:{user:{emailVerified:true}}})),
+    getSession: getSession || (async()=>({data:{user:{emailVerified:true,email:"synthetic@example.invalid"}}})),
     token:async()=>{tokenCalls++;return {data:{token:"aaa.bbb.ccc"}};},
-    signIn:{email:async()=>{loginCalls++;return {data:{}};}},
+    signIn:{email:async()=>{loginCalls++;return {data:{}};},emailOtp:loginOtp || (async()=>({data:{}}))},
     signOut:async()=>({data:{}}),
-    emailOtp: {verifyEmail: verifyEmail || (async()=>({data:{}}))},
+    emailOtp: {verifyEmail: verifyEmail || (async()=>({data:{}})),sendVerificationOtp:sendOtp || (async()=>({data:{}}))},
     resetPassword: async()=>{resetCalls++;return {data:{}};}
   };
   vm.runInNewContext(source,{
@@ -162,5 +162,34 @@ test("verified email refreshes only the matching provider account without openin
     assert.equal(h.session.hidden, !matching);
     assert.match(h.status.textContent, /Email.*terverifikasi/);
     assert.deepEqual(h.navigation, []);
+  }
+});
+
+
+test("OTP sign-in and verification email use distinct purposes", async () => {
+  const sent = [];
+  const h = setup({getSession: async () => ({data:null}),sendOtp:async request=>{sent.push(request.type);return {data:{}};}});
+  await flush();
+  h.fields.email.value = "staff@example.invalid";
+  h.fields.code.value = "123456";
+  h.buttons.sendLoginCode.click();await flush();
+  assert.equal(h.fields.code.value,"");
+  h.buttons.sendCode.click();await flush();
+  assert.deepEqual(sent,["sign-in","email-verification"]);
+  assert.equal(h.calls().fetchCalls,0);
+});
+test("OTP login only confirms a matching verified provider account", async () => {
+  for (const matching of [true,false]) {
+    let signedIn=false, otpCalls=0;
+    const h=setup({getSession:async()=>({data:signedIn?{user:{emailVerified:true,email:matching?"staff@example.invalid":"other@example.invalid"}}:null}),loginOtp:async request=>{otpCalls++;assert.equal(request.otp,"123456");signedIn=true;return {data:{}};}});
+    await flush();
+    h.fields.email.value="staff@example.invalid";
+    h.fields.code.value="not-a-code";h.buttons.loginOtp.click();await flush();
+    assert.equal(otpCalls,0);
+    h.fields.code.value="123456";h.buttons.loginOtp.click();await flush();
+    assert.equal(otpCalls,1);
+    assert.equal(h.fields.code.value,"");
+    assert.equal(h.calls().fetchCalls,matching?1:0);
+    assert.equal(h.session.hidden,!matching);
   }
 });
