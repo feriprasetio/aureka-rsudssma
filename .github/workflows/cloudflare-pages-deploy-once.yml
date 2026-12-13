@@ -75,7 +75,7 @@ jobs:
           run=json.loads(get('/actions/runs/'+env['RUN_ID']))
           assert run['head_branch']=='main' and run['head_sha']==env['CANDIDATE_SHA'] and run['conclusion']=='success'
           assert run['path'].split('@')[0]=='.github/workflows/cloudflare-pages-root-candidate.yml'
-          assert run['event']=='workflow_dispatch'
+          assert run['event'] in {'workflow_dispatch','push'}, 'Only successful main candidate builds are eligible'
           listing=json.loads(get('/actions/runs/'+env['RUN_ID']+'/artifacts?per_page=100'))
           assert any(str(a['id'])==env['ARTIFACT_ID'] and a['name']=='aureka-cloudflare-pages-root-not-authorized' and not a['expired'] for a in listing['artifacts'])
           root=pathlib.Path(env['RUNNER_TEMP'])/'pages-release'

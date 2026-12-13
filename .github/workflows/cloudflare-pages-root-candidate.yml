@@ -82,6 +82,7 @@ jobs:
               "synthetic_origin":p.synthetic_origin(os.environ["AUREKA_API_ORIGIN"],auth),
               "release_authorization":False
           }, indent=2)+"\n")
+          print(json.dumps({"candidate_sha":os.environ["GITHUB_SHA"],"pages_sha256":digest,"synthetic_origin":p.synthetic_origin(os.environ["AUREKA_API_ORIGIN"],auth)},sort_keys=True))
           PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
