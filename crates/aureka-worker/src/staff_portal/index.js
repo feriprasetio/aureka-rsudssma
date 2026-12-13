@@ -97,7 +97,7 @@ form.addEventListener('submit', async event => {
     if (registering) {
       view(false, res.status === 202 ? 'Periksa email verifikasi. Akses staf menunggu persetujuan pengelola.' : 'Pendaftaran belum berhasil. Gunakan kata sandi minimal 12 karakter atau hubungi pengelola.');
     } else if (verifying) {
-      view(false, res.status === 202 ? 'Buka tautan verifikasi dari Firebase, lalu masuk kembali.' : failure(res.status));
+      view(false, res.status === 202 ? 'Buka tautan verifikasi email, lalu masuk kembali.' : failure(res.status));
     } else if (res.ok) {
       await showSession(res);
     } else {
