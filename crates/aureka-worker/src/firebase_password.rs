@@ -64,7 +64,11 @@ async fn exchange_at(p: Credentials, key: &str, signup: bool) -> Result<String, 
             .to_string()
             .into(),
         ));
-    let action = if signup { "signUp" } else { "signInWithPassword" };
+    let action = if signup {
+        "signUp"
+    } else {
+        "signInWithPassword"
+    };
     let req = Request::new_with_init(
         &format!("https://identitytoolkit.googleapis.com/v1/accounts:{action}?key={key}"),
         &init,
