@@ -220,7 +220,7 @@ pub fn NativeSessionPanel(
                     <strong>"Portal masuk staf"</strong>
                     {if firebase_portal_available() {
                         view! {
-                            <p>"Masuk melalui akun Firebase AUREKA yang telah disetujui."</p>
+                            <p>"Masuk melalui akun AUREKA yang telah disetujui."</p>
                             <a id="official-staff-login" class="entry-primary" href=FIREBASE_PORTAL_URL rel="noreferrer">"Masuk / Daftar akun"</a>
                         }.into_any()
                     } else {
