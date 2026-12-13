@@ -79,7 +79,7 @@ test('verification is explicit, same-origin, and never appears as a session', as
   assert.equal(h.secret.value, '');
   assert.equal(h.form.hidden, false);
   assert.equal(h.logout.hidden, true);
-  assert.match(h.notice.textContent, /verifikasi dari Firebase/);
+  assert.match(h.notice.textContent, /verifikasi email/);
 });
 
 test('inactive staff portal shows the form but disables every credential control and request', async () => {
