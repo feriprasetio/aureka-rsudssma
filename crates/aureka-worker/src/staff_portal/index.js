@@ -4,15 +4,18 @@ const email = document.querySelector('#email');
 const password = document.querySelector('#password');
 const logout = document.querySelector('#logout');
 const verifyEmail = document.querySelector('#verify-email');
+const register = document.querySelector('#register');
 const notice = document.querySelector('#notice');
 const workspace = document.querySelector('#workspace');
 const onWorkspace = location.pathname === '/staff-workspace';
 let busy = false;
+let portalAvailable = false;
+let registrationAvailable = false;
 const call = (url, options = {}) => fetch(url, {
   ...options, credentials: 'same-origin', cache: 'no-store', redirect: 'error',
 });
 const view = (signedIn, message) => {
-  form.hidden = signedIn || onWorkspace;
+  form.hidden = signedIn || !portalAvailable || onWorkspace;
   logout.hidden = !signedIn;
   workspace.hidden = !signedIn || !onWorkspace;
   notice.textContent = message;
@@ -21,6 +24,11 @@ async function showSession(res) {
   const session = await res.json();
   if (session.admin_workspace === true && !onWorkspace) {
     location.replace('/staff-workspace');
+    return;
+  }
+  if (onWorkspace && session.admin_workspace !== true) {
+    view(false, 'Sesi tidak memiliki hak akses Super Admin.');
+    location.replace('/staff-login');
     return;
   }
   view(true, 'Sesi staf terverifikasi.');
@@ -34,35 +42,54 @@ const failure = status => {
 };
 async function restore() {
   try {
+    portalAvailable = false;
+    registrationAvailable = false;
+    register.hidden = true;
+    form.hidden = true;
+    const availability = await call('/staff-login/status');
+    portalAvailable = availability.ok;
+    if (!portalAvailable) {
+      view(false, 'Aktivasi akses staf belum selesai. Hubungi pengelola akses staf.');
+      return;
+    }
+    const status = await availability.json();
+    registrationAvailable = status.registration === true;
+    register.hidden = !registrationAvailable;
     const res = await call('/api/v1/firebase/staff-session');
     if (res.ok) {
       await showSession(res);
-    } else if (onWorkspace && res.status === 401) {
+    } else if (onWorkspace && (res.status === 401 || res.status === 403)) {
+      view(false, 'Sesi berakhir.');
       location.replace('/staff-login');
     } else {
       view(false, res.status === 401 ? 'Masuk dengan akun staf yang sudah diaktifkan.' : failure(res.status));
     }
   } catch {
+    portalAvailable = false;
     view(false, 'Tidak dapat menghubungi layanan sesi. Periksa jaringan.');
   }
 }
 form.addEventListener('submit', async event => {
   event.preventDefault();
-  if (busy) return;
+  const registering = event.submitter?.id === 'register';
+  if (busy || !portalAvailable || (registering && !registrationAvailable)) return;
   busy = true;
   const button = form.querySelector('button');
   const verifying = event.submitter?.id === 'verify-email';
   button.disabled = true;
   verifyEmail.disabled = true;
-  notice.textContent = verifying ? 'Meminta email verifikasi…' : 'Memeriksa akun…';
+  register.disabled = true;
+  notice.textContent = registering ? 'Mendaftarkan akun…' : verifying ? 'Meminta email verifikasi…' : 'Memeriksa akun…';
   try {
-    const pending = call(verifying ? '/api/v1/firebase/verify-email' : '/api/v1/firebase/password', {
+    const pending = call(registering ? '/api/v1/firebase/register' : verifying ? '/api/v1/firebase/verify-email' : '/api/v1/firebase/password', {
       method: 'POST', headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({email: email.value, password: password.value}),
     });
     password.value = '';
     const res = await pending;
-    if (verifying) {
+    if (registering) {
+      view(false, res.status === 202 ? 'Periksa email verifikasi. Akses staf menunggu persetujuan pengelola.' : 'Pendaftaran belum berhasil. Gunakan kata sandi minimal 12 karakter atau hubungi pengelola.');
+    } else if (verifying) {
       view(false, res.status === 202 ? 'Buka tautan verifikasi dari Firebase, lalu masuk kembali.' : failure(res.status));
     } else if (res.ok) {
       await showSession(res);
@@ -76,6 +103,7 @@ form.addEventListener('submit', async event => {
     busy = false;
     button.disabled = false;
     verifyEmail.disabled = false;
+    register.disabled = false;
   }
 });
 logout.addEventListener('click', async () => {

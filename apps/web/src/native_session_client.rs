@@ -1,5 +1,5 @@
 //! Native session transport. No token persistence, no fixture fallback.
-//! Production uses the exact Pages origin and its private Worker service binding.
+//! Staff authentication requires an explicitly approved dedicated same-origin host.
 use aureka_engine::native_session::{
     CHANGE_PASSWORD_PATH, LOGIN_PATH, LOGOUT_PATH, Login, SESSION_PATH, Session,
 };
@@ -101,8 +101,7 @@ async fn send(
 pub fn production_origin() -> bool {
     web_sys::window()
         .and_then(|window| window.location().origin().ok())
-        .as_deref()
-        == Some("https://aureka-rsudssma.pages.dev")
+        .is_some_and(|origin| aureka_engine::native_session::staff_origin(&origin))
 }
 
 fn navigate(hash: &str) {
@@ -202,9 +201,10 @@ pub fn NativeSessionPanel(
             {enabled.then(|| view! { <p class="hint">"Gunakan username akun terdaftar untuk membuka workspace."</p> })}
             {(!enabled).then(|| view! {
                 <div class="entry-unavailable" role="status">
-                    <strong>"Akses staf belum tersedia"</strong>
-                    <p>"Layanan masuk tidak tersedia pada alamat ini."</p>
-                    <p>"Hubungi Super Admin atau Komite PMKP untuk informasi akses resmi."</p>
+                    <strong>"Portal masuk staf"</strong>
+                    <p>"Gunakan portal resmi staf AUREKA. Akun harus diaktifkan oleh pengelola akses."</p>
+                    <a id="official-staff-login" class="entry-primary" href="https://aureka-rsudssma.feri-prasetio.workers.dev/staff-login" rel="noreferrer">"Buka portal staf"</a>
+                    <p>"Jika layanan belum aktif, hubungi Super Admin atau Komite PMKP. Jangan memasukkan kata sandi pada situs publik ini."</p>
                 </div>
             })}
             {enabled.then(|| view! {

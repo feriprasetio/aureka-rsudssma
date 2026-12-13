@@ -13,9 +13,11 @@ pub(crate) const PATH: &str = "/api/v1/firebase/staff-session";
 const LOGOUT: &str = "/api/v1/firebase/staff-logout";
 const PASSWORD: &str = "/api/v1/firebase/password";
 const VERIFY_EMAIL: &str = "/api/v1/firebase/verify-email";
+const REGISTER: &str = "/api/v1/firebase/register";
 const LOGIN_PAGE: &str = "/staff-login";
 const LOGIN_SCRIPT: &str = "/staff-login.js";
 const LOGIN_STYLE: &str = "/staff-login.css";
+const LOGIN_STATUS: &str = "/staff-login/status";
 const WORKSPACE: &str = "/staff-workspace";
 
 pub(crate) fn handles(path: &str) -> bool {
@@ -24,9 +26,11 @@ pub(crate) fn handles(path: &str) -> bool {
         PATH | LOGOUT
             | PASSWORD
             | VERIFY_EMAIL
+            | REGISTER
             | LOGIN_PAGE
             | LOGIN_SCRIPT
             | LOGIN_STYLE
+            | LOGIN_STATUS
             | WORKSPACE
     )
 }
@@ -34,18 +38,17 @@ const STAFF_ORIGIN: &str = "https://aureka-rsudssma.feri-prasetio.workers.dev";
 const PROJECT: &str = "aureka-rsudssma";
 
 pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
-    if env
+    if !req.url().is_ok_and(|url| {
+        url.origin().ascii_serialization() == STAFF_ORIGIN && url.query().is_none()
+    }) {
+        return respond(json!({"error":"not_found"}), 404, false);
+    }
+    let auth_enabled = env
         .var("AUREKA_FIREBASE_AUTH_ENABLED")
         .ok()
         .map(|value| value.to_string())
         .as_deref()
-        != Some("1")
-        || !req.url().is_ok_and(|url| {
-            url.origin().ascii_serialization() == STAFF_ORIGIN && url.query().is_none()
-        })
-    {
-        return respond(json!({"error":"not_found"}), 404, false);
-    }
+        == Some("1");
     let persistence = env
         .var("AUREKA_FIREBASE_WORKSPACE_SESSIONS_ENABLED")
         .ok()
@@ -64,8 +67,16 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
             .map(|value| value.to_string())
             .as_deref()
             == Some("1");
+    let registration_enabled = auth_enabled
+        && form_enabled
+        && env
+            .var("AUREKA_FIREBASE_REGISTRATION_ENABLED")
+            .ok()
+            .map(|flag| flag.to_string())
+            .as_deref()
+            == Some("1");
     if path == WORKSPACE {
-        if !form_enabled || !admin_only {
+        if !auth_enabled || !form_enabled || !admin_only {
             return respond(json!({"error":"not_found"}), 404, false);
         }
         if req.method() != Method::Get {
@@ -85,9 +96,6 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
         };
     }
     if matches!(path.as_str(), LOGIN_PAGE | LOGIN_SCRIPT | LOGIN_STYLE) {
-        if !form_enabled {
-            return respond(json!({"error":"not_found"}), 404, false);
-        }
         if req.method() != Method::Get {
             return method_error("GET");
         }
@@ -106,7 +114,27 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
             ),
         };
     }
-    if matches!(path.as_str(), PASSWORD | VERIFY_EMAIL) && !form_enabled {
+    if path == LOGIN_STATUS {
+        if req.method() != Method::Get {
+            return method_error("GET");
+        }
+        if req.headers().get("Sec-Fetch-Site")?.as_deref() != Some("same-origin") {
+            return respond(json!({"error":"origin_not_allowed"}), 403, false);
+        }
+        return if auth_enabled && form_enabled {
+            respond(
+                json!({"available":true,"registration":registration_enabled}),
+                200,
+                false,
+            )
+        } else {
+            respond(json!({"available":false}), 503, false)
+        };
+    }
+    if !auth_enabled
+        || (matches!(path.as_str(), PASSWORD | VERIFY_EMAIL) && !form_enabled)
+        || (path == REGISTER && !registration_enabled)
+    {
         return respond(json!({"error":"not_found"}), 404, false);
     }
     if path == LOGOUT {
@@ -191,6 +219,14 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
             .secret("AUREKA_FIREBASE_WEB_API_KEY")
             .map_err(|_| AuthError::Unavailable)?
             .to_string();
+        if path == REGISTER {
+            let credentials = bounded_body(&mut req, 8192).await?;
+            let token = firebase_password::register(credentials, &api_key).await?;
+            // Registration creates only a Firebase identity. No AUREKA profile,
+            // role, identity link, database session or cookie is issued.
+            firebase_password::send_verification(&token, &api_key).await?;
+            return Ok(None);
+        }
         let token = if matches!(path.as_str(), PASSWORD | VERIFY_EMAIL) {
             let credentials = bounded_body(&mut req, 8192).await?;
             firebase_password::exchange(credentials, &api_key).await?
@@ -243,6 +279,11 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
             max_age,
         ),
         Ok(Some((staff, None))) => respond(json!({"staff":staff}), 200, false),
+        Ok(None) if path == REGISTER => respond(
+            json!({"verification_requested":true,"staff_access":"pending_approval"}),
+            202,
+            false,
+        ),
         Ok(None) => respond(json!({"verification_requested":true}), 202, false),
         Err(error) => fail(error, false),
     }

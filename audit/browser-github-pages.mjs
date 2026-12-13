@@ -80,10 +80,14 @@ try {
   assert.equal(await page.locator('#native-session form, #native-user, #native-password, #native-login').count(),0);
   assert.equal(await page.locator('a[href*="AUREKA-Hospital-Quality-Intelligence"]').count(),0);
   assert.equal(await page.locator('a[href*="aureka-rsudssma.pages.dev"]').count(),0);
-  const unavailable = page.locator('#native-session').getByText('Layanan masuk tidak tersedia pada alamat ini.',{exact:true});
+  const unavailable = page.locator('#native-session').getByText('Portal masuk staf',{exact:true});
+  const staffPortal = page.locator('#official-staff-login');
+  assert.equal(await staffPortal.getAttribute('href'),'https://aureka-rsudssma.feri-prasetio.workers.dev/staff-login');
+  assert.equal(await staffPortal.getAttribute('rel'),'noreferrer');
   for (const width of [320,390,768,1363,1440]) {
     await page.setViewportSize({width,height:936});
     assert.equal(await unavailable.isVisible(),true);
+    assert.equal(await staffPortal.isVisible(),true);
     assert.equal(await page.locator('#native-session form').count(),0);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'login '+width);
   }

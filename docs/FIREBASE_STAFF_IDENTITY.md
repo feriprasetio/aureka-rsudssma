@@ -59,6 +59,12 @@ does not yet open business modules, renew provider sessions, or implement
 account recovery. Run `node --test audit/staff-password-portal.test.mjs`
 to verify browser event wiring without any account or token.
 
+## Public entry and unavailable state
+GitHub Pages links to the fixed staff Worker origin at /staff-login without collecting credentials. The Worker serves the static staff entry only on the approved origin, behind existing Access controls, even if the Firebase flags are off. A same-origin /staff-login/status check keeps the password form hidden until all three flags are on. This status checks feature flags, not actual account mappings or business-module readiness. All identity/session endpoints retain their original authorization gates. An empty identity-link table must be resolved by an authorized operator before enabling login. Do not grant anonymous access, remove Access policies, or auto-link by email.
+
+## Opt-in self-service registration
+The registration endpoint uses the fixed Firebase signUp endpoint, the existing same-origin request and IP rate limit, and requests email verification. It never inserts a staff profile, role, identity link or app session. Enable the separate registration flag only after Firebase signup quota, abuse controls and an approved onboarding procedure are verified. The existing Cloudflare Access boundary remains; publicly reachable onboarding requires a separately reviewed narrow entry policy, not removal of staff access controls. If verification delivery fails after account creation, use the existing verification action rather than creating duplicate accounts.
+
 ## Super Admin release candidate
 
 For a reviewed private Super Admin release, supply
