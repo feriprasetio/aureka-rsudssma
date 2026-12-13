@@ -155,6 +155,12 @@ pub fn HeaderAccount(
 ) -> impl IntoView {
     let entry_href = if !configured() && firebase_portal_available() {
         FIREBASE_PORTAL_URL
+    } else if !configured()
+        && web_sys::window()
+            .and_then(|window| window.location().origin().ok())
+            .is_some_and(|origin| origin == "https://feriprasetio.github.io")
+    {
+        "./login-review.html"
     } else {
         "#native-session"
     };
