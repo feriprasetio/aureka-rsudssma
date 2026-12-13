@@ -125,7 +125,10 @@ fn github_release_location() -> bool {
         let location = window.location();
         location.origin().ok().as_deref() == Some(GITHUB_ORIGIN)
             && location.pathname().ok().is_some_and(|path| {
-                matches!(path.as_str(), "/aureka-rsudssma/" | "/aureka-rsudssma/index.html")
+                matches!(
+                    path.as_str(),
+                    "/aureka-rsudssma/" | "/aureka-rsudssma/index.html"
+                )
             })
     })
 }
@@ -297,7 +300,8 @@ pub fn HeaderAccount(
     notice: RwSignal<String>,
     busy: RwSignal<bool>,
 ) -> impl IntoView {
-    let entry_href = if !managed_google_configured() && !configured() && firebase_portal_available() {
+    let entry_href = if !managed_google_configured() && !configured() && firebase_portal_available()
+    {
         FIREBASE_PORTAL_URL
     } else {
         "#native-session"
