@@ -5,6 +5,8 @@ use calamine::{DataRef, Reader, Xlsx, open_workbook_from_rs};
 use serde::Serialize;
 use std::io::{Cursor, Read};
 
+pub mod csv_preflight;
+
 pub const MAX_FILE: u64 = 5 * 1024 * 1024;
 const MAX_EXPANDED: u64 = 64 * 1024 * 1024;
 const MAX_ENTRIES: usize = 512;

@@ -784,7 +784,7 @@ try {
    execFileSync('python3',['audit/synthetic-workbook.py',path]);
    await page.goto(localUrl+'#workbook-inspector');
    const inspector = page.locator('#workbook-inspector');
-   await inspector.locator('input[type=file]').setInputFiles({
+   await inspector.locator('input[type=file][accept^=".xlsx"]').setInputFiles({
      name:filename,
      mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
      buffer:await readFile(path)
