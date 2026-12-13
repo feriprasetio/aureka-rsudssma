@@ -2797,5 +2797,28 @@
       "Real login requires independently authorized Worker activation"
     ],
     "release_allowed": false
+  },
+  "inactive_worker_upload_preparation": {
+    "scope": "Inactive exact Worker version upload tooling only; no traffic activation or Pages deployment",
+    "target_base_sha": "40d83e2c53ec056c647a690fd0e1738fdd1ff6de",
+    "changed_files": [
+      "audit/upload-worker-candidate.py",
+      ".github/workflows/prepare-worker-version.yml",
+      "docs/WORKER_VERSION_PREPARATION.md",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "verified_input": {
+      "run_id": 49094331867,
+      "artifact_id": 16668341751,
+      "zip_sha256": "95e5f8baed5ae1edfe5facba5f0dfd84c414d314f7a596cd5bf923e8ef06a9ac",
+      "worker_sha256": "d38020cd1b021687c082761d588e925c1d74e9812e517cf6dd483788cb91c479",
+      "wasm_bytes": 2358936
+    },
+    "remaining": [
+      "Operator protected environment token and manual dispatch",
+      "Exact release authorization and authenticated UAT"
+    ],
+    "release_allowed": false
   }
 }
