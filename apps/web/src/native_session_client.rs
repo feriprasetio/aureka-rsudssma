@@ -173,10 +173,17 @@ pub fn install_managed_session_listener(
         spawn_local(async move {
             let result = call(MANAGED_ACTIVE_PATH, None, Some(&value.access_token))
                 .await
-                .and_then(|profile| serde_json::from_value::<Session>(profile).map_err(|_| "Respons sesi tidak valid."));
+                .and_then(|profile| {
+                    serde_json::from_value::<Session>(profile)
+                        .map_err(|_| "Respons sesi tidak valid.")
+                });
             busy.set(false);
             match result {
-                Ok(session) if session.valid() && session.user_id == value.session.user_id && !session.must_change_password => {
+                Ok(session)
+                    if session.valid()
+                        && session.user_id == value.session.user_id
+                        && !session.must_change_password =>
+                {
                     let token = value.access_token.clone();
                     let lifetime = value.expires_in.saturating_sub(5);
                     if lifetime == 0 {
@@ -186,14 +193,21 @@ pub fn install_managed_session_listener(
                     account_name.set(session.role_code.clone());
                     login.set(Some(Login { session, ..value }));
                     notice.set("Sesi AUREKA terverifikasi.".into());
-                    leptos::leptos_dom::helpers::set_timeout(move || {
-                        if login.try_get_untracked().flatten().is_some_and(|item| item.access_token == token) {
-                            login.set(None);
-                            account_name.set(String::new());
-                            notice.set("Sesi berakhir. Silakan masuk kembali.".into());
-                            navigate("#native-session");
-                        }
-                    }, Duration::from_secs(u64::from(lifetime)));
+                    leptos::leptos_dom::helpers::set_timeout(
+                        move || {
+                            if login
+                                .try_get_untracked()
+                                .flatten()
+                                .is_some_and(|item| item.access_token == token)
+                            {
+                                login.set(None);
+                                account_name.set(String::new());
+                                notice.set("Sesi berakhir. Silakan masuk kembali.".into());
+                                navigate("#native-session");
+                            }
+                        },
+                        Duration::from_secs(u64::from(lifetime)),
+                    );
                     navigate("#/dashboard");
                 }
                 _ => {
@@ -231,7 +245,11 @@ fn sign_out(
     busy.set(true);
     navigate("#native-session");
     spawn_local(async move {
-        let path = if managed { MANAGED_LOGOUT_PATH } else { LOGOUT_PATH };
+        let path = if managed {
+            MANAGED_LOGOUT_PATH
+        } else {
+            LOGOUT_PATH
+        };
         let result = call(path, None, Some(&current.access_token)).await;
         notice.set(if result.is_ok_and(|v| v["signed_out"] == true) {
             "Sesi server diakhiri.".into()

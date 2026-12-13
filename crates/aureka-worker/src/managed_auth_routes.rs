@@ -5,13 +5,16 @@ use crate::{
     neon_token::Token,
 };
 use aureka_engine::native_session::{MANAGED_ACTIVE_PATH, MANAGED_LOGOUT_PATH, MANAGED_SESSION_PATH};
-use std::net::IpAddr;
 use futures_util::StreamExt;
 use serde_json::json;
+use std::net::IpAddr;
 use worker::*;
 
 pub(crate) fn handles(path: &str) -> bool {
-    matches!(path, MANAGED_SESSION_PATH | MANAGED_ACTIVE_PATH | MANAGED_LOGOUT_PATH)
+    matches!(
+        path,
+        MANAGED_SESSION_PATH | MANAGED_ACTIVE_PATH | MANAGED_LOGOUT_PATH
+    )
 }
 
 async fn jwks(base: &str) -> std::result::Result<Vec<u8>, AuthError> {
@@ -63,10 +66,12 @@ pub(crate) async fn dispatch(req: Request, env: &Env) -> Result<Response> {
     }
     let path = req.path();
     let method = req.method();
-    if !matches!((path.as_str(), method.clone()),
-        (MANAGED_SESSION_PATH, Method::Get | Method::Post) |
-        (MANAGED_ACTIVE_PATH, Method::Get) |
-        (MANAGED_LOGOUT_PATH, Method::Post)) {
+    if !matches!(
+        (path.as_str(), &method),
+        (MANAGED_SESSION_PATH, Method::Get | Method::Post)
+            | (MANAGED_ACTIVE_PATH, Method::Get)
+            | (MANAGED_LOGOUT_PATH, Method::Post)
+    ) {
         return respond(json!({"error":"method_not_allowed"}), 405, cors);
     }
     if method == Method::Post && !cors {
@@ -87,19 +92,28 @@ pub(crate) async fn dispatch(req: Request, env: &Env) -> Result<Response> {
         } else {
             "FIREBASE_AUTH_HYPERDRIVE"
         };
-        let ip: IpAddr = req.headers().get("CF-Connecting-IP")
-            .map_err(|_| AuthError::Unavailable)?.ok_or(AuthError::Unavailable)?
-            .parse().map_err(|_| AuthError::Unavailable)?;
+        let ip: IpAddr = req
+            .headers()
+            .get("CF-Connecting-IP")
+            .map_err(|_| AuthError::Unavailable)?
+            .ok_or(AuthError::Unavailable)?
+            .parse()
+            .map_err(|_| AuthError::Unavailable)?;
         let key = match ip {
             IpAddr::V4(addr) => format!("neon:v4:{addr}"),
             IpAddr::V6(addr) => {
-                let [a,b,c,d,..] = addr.segments();
+                let [a, b, c, d, ..] = addr.segments();
                 format!("neon:v6:{a:x}:{b:x}:{c:x}:{d:x}")
             }
         };
-        if !env.rate_limiter("FIREBASE_AUTH_RATE_LIMITER")
-            .map_err(|_| AuthError::Unavailable)?.limit(key).await
-            .map_err(|_| AuthError::Unavailable)?.success {
+        if !env
+            .rate_limiter("FIREBASE_AUTH_RATE_LIMITER")
+            .map_err(|_| AuthError::Unavailable)?
+            .limit(key)
+            .await
+            .map_err(|_| AuthError::Unavailable)?
+            .success
+        {
             return Err(AuthError::Limited);
         }
         if path == MANAGED_ACTIVE_PATH || path == MANAGED_LOGOUT_PATH {
@@ -148,8 +162,12 @@ pub(crate) async fn dispatch(req: Request, env: &Env) -> Result<Response> {
             .ok_or(AuthError::Denied)?;
         let mut client = connect_binding(env, binding).await?;
         if method == Method::Post {
-            let seconds = expiry.saturating_sub(Date::now().as_millis() / 1000).saturating_sub(5).min(300);
-            let login = native_auth::managed_login(&mut client, &issuer, &subject, seconds as u32).await?;
+            let seconds = expiry
+                .saturating_sub(Date::now().as_millis() / 1000)
+                .saturating_sub(5)
+                .min(300);
+            let login =
+                native_auth::managed_login(&mut client, &issuer, &subject, seconds as u32).await?;
             Ok(json!(login))
         } else {
             let session = native_auth::managed_session(&mut client, &issuer, &subject).await?;
