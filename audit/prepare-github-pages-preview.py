@@ -53,7 +53,7 @@ body = re.sub(r'(<button\b[^>]*)(>)', lambda m: m[1] + ('' if re.search(r'\bdisa
 header = re.search(r'<header class="authArcticTopbar">.*?</header>', card.group(), re.S)
 if not header:
     raise SystemExit("Staff login header changed")
-header_html = header.group().replace('https://aureka-rsudssma.pages.dev/logo-aureka-v2.svg', './logo-aureka-v2.svg')
+header_html = header.group().replace('https://feriprasetio.github.io/aureka-rsudssma/logo-aureka-v2.svg', './logo-aureka-v2.svg')
 if 'https://' in header_html or '<script' in body.lower() or '<form' in body.lower():
     raise SystemExit("Unsafe visual review template")
 review_policy = "default-src 'none'; style-src 'self'; img-src 'self'; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'"
