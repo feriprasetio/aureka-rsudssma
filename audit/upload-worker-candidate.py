@@ -137,7 +137,13 @@ def upload(manifest, payload, expected, account, token):
     # Recheck lease immediately before upload. Never call a deployment endpoint.
     require(api(config + "/versions/latest")["id"] == expected, "Concurrent version change")
     version = api(config + "/versions?deploy=false", json.dumps(metadata).encode(), "application/json")
-    after = api(config + "/versions/" + version["id"])
+    after = api(config + "/versions/" + version["id"] + "?include=modules")
+    modules = {x["name"]: x for x in after.get("modules", [])}
+    require(set(modules) == set(MODULES) and len(after["modules"]) == len(MODULES),
+            "Uploaded module set changed")
+    require(all(modules[k]["content_type"] == MODULES[k]
+                and base64.b64decode(modules[k]["content_base64"], validate=True) == v
+                for k, v in payload.items()), "Uploaded module bytes changed")
     require(api(config + "/versions/latest")["id"] == version["id"], "Uploaded version is not latest")
     actual = {x["name"]: x for x in after["bindings"]}
     require(len(actual) == len(after["bindings"]) and set(actual) == set(old) | set(overrides),
