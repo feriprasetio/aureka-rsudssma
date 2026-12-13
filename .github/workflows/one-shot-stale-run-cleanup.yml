@@ -1,0 +1,99 @@
+name: One-shot obsolete PR CI cleanup
+on:
+  push:
+    branches: [ci/one-shot-stale-run-cleanup]
+    paths: ['.github/workflows/one-shot-stale-run-cleanup.yml']
+permissions:
+  actions: write
+  pull-requests: read
+  contents: read
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Cancel only obsolete same-repository PR validation runs
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request, urllib.parse, urllib.error
+          base = 'https://api.github.com/repos/' + os.environ['GITHUB_REPOSITORY']
+          headers = {'Authorization': 'Bearer ' + os.environ['GH_TOKEN'],
+                     'Accept': 'application/vnd.github+json',
+                     'X-GitHub-Api-Version': '2022-11-28'}
+          def call(path, method='GET'):
+              req = urllib.request.Request(base + path, headers=headers, method=method)
+              with urllib.request.urlopen(req, timeout=20) as resp:
+                  return json.load(resp) if method == 'GET' else resp.status
+          allowed = {
+              'Public publication source parity', 'Native workbook and NARA source parity',
+              'INM internal source projection parity (synthetic)', 'Server auth adapter',
+              'Staging quality read adapter', 'Access navigation source parity',
+              'Rust backend performance parity', 'Import and clinical contract source parity',
+              'Public feed source parity', 'Cloudflare edge foundation (no deploy)',
+              'Rust foundation', 'Safety survey source parity',
+              'Authorized quality loopback (no deploy)', 'Frontend Pages release candidate (no deploy)',
+              'Neon schema foundation (synthetic)', 'Source computation parity',
+              'Password rotation metadata (synthetic)', 'Indicator metadata and coverage source parity',
+              'Tabular import and CSV source parity', 'Resume source delta audit (no deploy)',
+              'Clinical and safety source parity', 'Effective source audit (no deploy)',
+              'Staging session adapter', 'Package Worker and Pages candidate (no deploy)',
+              'SPM source parity', 'Frontend Quality CI bridge build (no deploy)',
+              'Governance and workforce source parity', 'Source route parity',
+              'Workerd and local PostgreSQL probe (no deploy)'
+          }
+          repo = os.environ['GITHUB_REPOSITORY'].lower()
+          prs = {}
+          for page in range(1, 11):
+              batch = call('/pulls?state=open&per_page=100&page=' + str(page))
+              for pr in batch:
+                  h = pr['head']
+                  if (h.get('repo') or {}).get('full_name', '').lower() == repo:
+                      prs.setdefault(h['ref'], []).append(pr['number'])
+              if len(batch) < 100:
+                  break
+          candidates = {}
+          statuses = {'queued', 'pending', 'in_progress', 'waiting', 'requested'}
+          for status in sorted(statuses):
+              for page in range(1, 11):
+                  batch = call('/actions/runs?event=pull_request&status=' + status + '&per_page=100&page=' + str(page))['workflow_runs']
+                  for run in batch:
+                      candidates[run['id']] = run
+                  if len(batch) < 100:
+                      break
+          cancelled, skipped, errors = 0, 0, 0
+          for rid, snapshot in sorted(candidates.items()):
+              branch = snapshot.get('head_branch')
+              if branch == 'main' or snapshot.get('name') not in allowed or not prs.get(branch):
+                  skipped += 1
+                  continue
+              try:
+                  run = call('/actions/runs/' + str(rid))
+                  if (run.get('event') != 'pull_request' or run.get('status') not in statuses
+                      or run.get('name') not in allowed or run.get('head_branch') != branch
+                      or (run.get('head_repository') or {}).get('full_name', '').lower() != repo):
+                      skipped += 1
+                      continue
+                  heads = [call('/pulls/' + str(n)) for n in prs[branch]]
+                  if any(p['state'] != 'open' or p['head']['ref'] != branch
+                         or (p['head'].get('repo') or {}).get('full_name', '').lower() != repo
+                         or p['head']['sha'] == run['head_sha'] for p in heads):
+                      skipped += 1
+                      continue
+                  # Re-read branch head too; a mismatch means concurrent updates, so skip.
+                  head = call('/branches/' + urllib.parse.quote(branch, safe=''))['commit']['sha']
+                  if any(p['head']['sha'] != head for p in heads) or head == run['head_sha']:
+                      skipped += 1
+                      continue
+                  result = call('/actions/runs/' + str(rid) + '/cancel', 'POST')
+                  print('Cancellation accepted:', rid, branch, run['head_sha'], result)
+                  cancelled += 1
+              except (urllib.error.URLError, ValueError, KeyError) as exc:
+                  errors += 1
+                  print('Not cancelled:', rid, str(exc))
+          print(f'Accepted={cancelled}; skipped={skipped}; errors={errors}; candidates={len(candidates)}')
+          if errors:
+              raise SystemExit(1)
+          PY
