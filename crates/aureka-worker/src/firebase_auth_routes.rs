@@ -151,7 +151,16 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
         if req.headers().get("Sec-Fetch-Site")?.as_deref() != Some("same-origin") {
             return respond(json!({"error":"origin_not_allowed"}), 403, false);
         }
-        return if auth_enabled && form_enabled {
+        let provider_key = if supabase {
+            "AUREKA_SUPABASE_PUBLISHABLE_KEY"
+        } else {
+            "AUREKA_FIREBASE_WEB_API_KEY"
+        };
+        let provider_configured = env.secret(provider_key).is_ok_and(|secret| {
+            let key = secret.to_string();
+            !key.is_empty() && (!supabase || key.starts_with("sb_publishable_"))
+        });
+        return if auth_enabled && form_enabled && provider_configured {
             respond(
                 json!({"available":true,"registration":registration_enabled,"provider":provider}),
                 200,
@@ -250,18 +259,20 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
                 .secret("AUREKA_SUPABASE_PUBLISHABLE_KEY")
                 .map_err(|_| AuthError::Unavailable)?
                 .to_string();
-            let credentials = bounded_body(&mut req, 8192).await?;
             if path == REGISTER {
+                let credentials = bounded_body(&mut req, 8192).await?;
                 supabase_identity::register(credentials, &key).await?;
                 return Ok(None);
             }
             if path == VERIFY_EMAIL {
-                supabase_identity::resend(credentials, &key).await?;
+                let email = bounded_body(&mut req, 8192).await?;
+                supabase_identity::resend(email, &key).await?;
                 return Ok(None);
             }
             if path != PASSWORD {
                 return Err(AuthError::Denied);
             }
+            let credentials = bounded_body(&mut req, 8192).await?;
             let identity = supabase_identity::exchange(credentials, &key).await?;
             (identity.issuer, identity.subject, identity.expires_at)
         } else {

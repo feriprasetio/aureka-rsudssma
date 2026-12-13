@@ -24,3 +24,8 @@ main{max-width:29rem;margin:clamp(1rem,7vh,5rem) auto}
 header{padding:.75rem .25rem}header p:last-child{font-size:.82rem;color:#49616c}.brand{font-size:1.5rem;letter-spacing:.09em}
 section{border-radius:1.25rem;box-shadow:0 16px 48px #153b4510;padding:clamp(1.25rem,5vw,2rem)}
 .auth-intro,.back{font-size:.9rem;color:#49616c}.pw-wrap{display:flex;gap:.5rem;align-items:stretch}.pw-wrap input{min-width:0;flex:1}.pw-wrap button{width:auto;margin:0;font-size:.85rem;white-space:nowrap}.back{text-align:center;margin:1.5rem 0 0}.back a{color:#095659}
+
+/* Keep primary sign-in distinct from optional account actions. */
+button.text-action{background:transparent;border:0;color:#095659;font-weight:600;text-decoration:underline;margin:.5rem 0;padding:.4rem;min-height:44px}
+#notice{min-height:1.5em;font-size:.9rem;overflow-wrap:anywhere}
+@media(max-width:480px){input,button{min-height:48px}.pw-wrap button{min-width:4.5rem}}

@@ -52,3 +52,7 @@ References:
 - https://supabase.com/docs/reference/javascript/auth-getuser
 - https://supabase.com/docs/guides/auth/jwts
 - docs/PRODUCTION_RELEASE_EVIDENCE.md
+
+## Login form follow-up
+
+Preserve the single-card Arctic sign-in layout, primary login action, password visibility, and Indonesian labels. Supabase resend uses only the email address; Firebase compatibility resend still requires its existing password exchange. A disabled/unconfigured portal offers retry without credential transmission. Availability requires the selected provider key to exist, but is not proof of account mapping or database readiness. The public return link targets the canonical Pages site. Username resolution, password recovery, and full unit onboarding remain separate reviewed work; no unsupported actions are presented as working.

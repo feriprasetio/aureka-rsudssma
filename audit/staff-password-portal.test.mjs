@@ -5,7 +5,7 @@ import vm from 'node:vm';
 
 const source = readFileSync(new URL('../crates/aureka-worker/src/staff_portal/index.js', import.meta.url), 'utf8');
 
-function harness(statuses, registration = false, pathname = '/staff-login', adminWorkspace = false) {
+function harness(statuses, registration = false, pathname = '/staff-login', adminWorkspace = false, provider = 'firebase') {
   const make = () => {
     const events = new Map();
     return { hidden: true, value: '', textContent: '', disabled: false, events,
@@ -16,9 +16,11 @@ function harness(statuses, registration = false, pathname = '/staff-login', admi
   const register = make();
   const verifyEmail = make();
   const workspace = make();
+  const retry = make();
+  const registrationEntry = make();
   const redirects = [];
   form.querySelector = () => submit;
-  const doc = new Map([['#login', form], ['#email', email], ['#password', secret], ['#logout', logout], ['#notice', notice], ['#verify-email', verifyEmail], ['#register', register], ['#workspace', workspace]]);
+  const doc = new Map([['#login', form], ['#email', email], ['#password', secret], ['#logout', logout], ['#notice', notice], ['#verify-email', verifyEmail], ['#register', register], ['#workspace', workspace], ['#retry', retry], ['#registration-entry', registrationEntry]]);
   const requests = [];
   const events = new Map();
   vm.runInNewContext(source, {
@@ -28,10 +30,10 @@ function harness(statuses, registration = false, pathname = '/staff-login', admi
     fetch: async (path, options) => {
       requests.push({path, options});
       const status = statuses.shift();
-      return {ok: status >= 200 && status < 300, status, json: async () => ({registration, admin_workspace: adminWorkspace})};
+      return {ok: status >= 200 && status < 300, status, json: async () => ({available: true, provider, registration, admin_workspace: adminWorkspace})};
     },
   });
-  return {form,email,secret,submit,verifyEmail,register,logout,notice,requests,events,workspace,redirects};
+  return {form,email,secret,submit,verifyEmail,register,logout,notice,requests,events,workspace,redirects,retry,registrationEntry};
 }
 
 test('checked session is read once on page entry, and logout is same-origin POST', async () => {
@@ -57,6 +59,8 @@ test('a denied password request clears the field and never reports a session', a
   const h = harness([200,401,429]);
   h.events.get('pageshow')();
   await new Promise(resolve => setImmediate(resolve));
+    h.email.value = 'staff@example.invalid';
+  h.secret.value = 'synthetic-password';
   await h.form.events.get('submit')({preventDefault() {}});
   assert.equal(h.secret.value, '');
   assert.equal(h.form.hidden, false);
@@ -70,7 +74,9 @@ test('verification is explicit, same-origin, and never appears as a session', as
   const h = harness([200,401,202]);
   h.events.get('pageshow')();
   await new Promise(resolve => setImmediate(resolve));
-  await h.form.events.get('submit')({preventDefault() {}, submitter: {id: 'verify-email'}});
+  h.email.value = 'staff@example.invalid';
+  h.secret.value = 'synthetic-password';
+  await h.verifyEmail.events.get('click')();
   assert.equal(h.requests.length, 3);
   assert.equal(h.requests[2].path, '/api/v1/firebase/verify-email');
   assert.equal(h.requests[2].options.method, 'POST');
@@ -88,6 +94,8 @@ test('inactive staff portal shows the form but disables every credential control
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(h.form.hidden, false);
   for (const control of [h.email,h.secret,h.submit,h.verifyEmail,h.register]) assert.equal(control.disabled,true);
+    h.email.value = 'staff@example.invalid';
+  h.secret.value = 'synthetic-password';
   await h.form.events.get('submit')({preventDefault() {}});
   assert.equal(h.requests.length, 1);
   assert.equal(h.requests[0].path, '/staff-login/status');
@@ -98,6 +106,8 @@ test('registration creates no staff session and is opt-in', async () => {
   const h = harness([200,401,202], true);
   h.events.get('pageshow')();
   await new Promise(resolve => setImmediate(resolve));
+  h.email.value = 'staff@example.invalid';
+  h.secret.value = 'synthetic-password';
   await h.form.events.get('submit')({preventDefault() {}, submitter: {id:'register'}});
   assert.equal(h.requests[2].path, '/api/v1/firebase/register');
   assert.equal(h.form.hidden, false);
@@ -118,6 +128,8 @@ test('admin sign-in opens the workspace, refresh checks the session, and logout 
   const login = harness([200,401,200], false, '/staff-login', true);
   login.events.get('pageshow')();
   await new Promise(resolve => setImmediate(resolve));
+    login.email.value = 'staff@example.invalid';
+  login.secret.value = 'synthetic-password';
   await login.form.events.get('submit')({preventDefault() {}});
   assert.deepEqual(login.redirects, ['/staff-workspace']);
   const workspace = harness([200,200,200], false, '/staff-workspace', true);
@@ -135,4 +147,26 @@ test('workspace rejects non-admin session readback', async () => {
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(h.workspace.hidden, true);
   assert.deepEqual(h.redirects, ['/staff-login']);
+});
+
+ test('Supabase resend needs email only and does not send a password', async () => {
+  const h = harness([200,401,202], false, '/staff-login', false, 'supabase');
+  h.events.get('pageshow')();
+  await new Promise(resolve => setImmediate(resolve));
+  h.email.value = 'staff@example.invalid';
+  await h.verifyEmail.events.get('click')();
+  assert.deepEqual(JSON.parse(h.requests[2].options.body), {email:'staff@example.invalid'});
+  assert.equal(h.logout.hidden, true);
+  assert.equal(h.registrationEntry.hidden, true);
+});
+
+test('unavailable portal can retry without transmitting credentials', async () => {
+  const h = harness([503,200,401], false, '/staff-login', false, 'supabase');
+  h.events.get('pageshow')();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(h.retry.hidden, false);
+  await h.retry.events.get('click')();
+  assert.equal(h.retry.hidden, true);
+  assert.equal(h.submit.disabled, false);
+  assert.deepEqual(h.requests.map(r => r.path), ['/staff-login/status','/staff-login/status','/api/v1/firebase/staff-session']);
 });

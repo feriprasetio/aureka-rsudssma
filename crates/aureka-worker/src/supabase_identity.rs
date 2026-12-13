@@ -19,6 +19,12 @@ pub(crate) struct Credentials {
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct EmailAddress {
+    email: String,
+}
+
+#[derive(Deserialize)]
 struct Token {
     access_token: String,
 }
@@ -216,8 +222,10 @@ pub(crate) async fn register(p: Credentials, key: &str) -> AuthResult<()> {
     Ok(())
 }
 
-pub(crate) async fn resend(p: Credentials, key: &str) -> AuthResult<()> {
-    credentials(&p, false)?;
+pub(crate) async fn resend(p: EmailAddress, key: &str) -> AuthResult<()> {
+    if p.email.trim().is_empty() || p.email.trim().len() > 254 || !p.email.contains('@') {
+        return Err(AuthError::Invalid);
+    }
     let _: Value = request(
         "/resend",
         key,

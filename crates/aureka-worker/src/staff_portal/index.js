@@ -7,16 +7,23 @@ const logout = document.querySelector('#logout');
 const verifyEmail = document.querySelector('#verify-email');
 const register = document.querySelector('#register');
 const notice = document.querySelector('#notice');
+const retry = document.querySelector('#retry');
+const registrationEntry = document.querySelector('#registration-entry');
 const workspace = document.querySelector('#workspace');
 const onWorkspace = location.pathname === '/staff-workspace';
 let busy = false;
+let restoring = false;
+let provider = null;
 let portalAvailable = false;
 let registrationAvailable = false;
 const call = (url, options = {}) => fetch(url, {
   ...options, credentials: 'same-origin', cache: 'no-store', redirect: 'error',
 });
 const syncControls = () => {
-  const disabled = busy || !portalAvailable || onWorkspace;
+  const disabled = busy || restoring || !portalAvailable || onWorkspace;
+  if (retry) retry.disabled = busy || restoring;
+  if (registrationEntry) registrationEntry.hidden = !registrationAvailable;
+  form.setAttribute?.('aria-busy', String(busy || restoring));
   email.disabled = disabled;
   password.disabled = disabled;
   if (togglePassword) togglePassword.disabled = disabled;
@@ -26,6 +33,7 @@ const syncControls = () => {
 };
 const view = (signedIn, message) => {
   form.hidden = signedIn || onWorkspace;
+  if (retry) retry.hidden = signedIn || portalAvailable || restoring || onWorkspace;
   syncControls();
   logout.hidden = !signedIn;
   workspace.hidden = !signedIn || !onWorkspace;
@@ -52,19 +60,22 @@ const failure = status => {
   return 'Layanan masuk belum tersedia. Coba lagi nanti.';
 };
 async function restore() {
+  if (busy || restoring) return;
+  restoring = true;
   try {
     portalAvailable = false;
     registrationAvailable = false;
-    email.value = '';
-    password.value = '';
+    provider = null;
     view(false, 'Memeriksa ketersediaan layanan masuk…');
     const availability = await call('/staff-login/status');
-    portalAvailable = availability.ok;
-    if (!portalAvailable) {
+    if (!availability.ok) {
       view(false, 'Aktivasi akses staf belum selesai. Hubungi pengelola akses staf.');
       return;
     }
     const status = await availability.json();
+    if (status.available !== true || !['firebase', 'supabase'].includes(status.provider)) throw new Error('Invalid availability response');
+    provider = status.provider;
+    portalAvailable = true;
     registrationAvailable = status.registration === true;
     syncControls();
     const res = await call('/api/v1/firebase/staff-session');
@@ -79,6 +90,10 @@ async function restore() {
   } catch {
     portalAvailable = false;
     view(false, 'Tidak dapat menghubungi layanan sesi. Periksa jaringan.');
+  } finally {
+    restoring = false;
+    syncControls();
+    if (retry) retry.hidden = portalAvailable || onWorkspace;
   }
 }
 togglePassword?.addEventListener('click', () => {
@@ -88,25 +103,39 @@ togglePassword?.addEventListener('click', () => {
   togglePassword.textContent = show ? 'Sembunyikan' : 'Lihat';
   togglePassword.setAttribute('aria-pressed', String(show));
 });
-form.addEventListener('submit', async event => {
-  event.preventDefault();
-  const registering = event.submitter?.id === 'register';
-  if (busy || !portalAvailable || onWorkspace || (registering && !registrationAvailable)) return;
+async function submit(action) {
+  const registering = action === 'register';
+  const verifying = action === 'verify-email';
+  const emailOnly = verifying && provider === 'supabase';
+  if (busy || restoring || !portalAvailable || onWorkspace || (registering && !registrationAvailable)) return;
+  if (!email.value.trim() || (email.checkValidity && !email.checkValidity())) {
+    notice.textContent = 'Masukkan alamat email terdaftar yang valid.';
+    email.focus?.();
+    return;
+  }
+  if (!emailOnly && !password.value) {
+    notice.textContent = 'Masukkan kata sandi.';
+    password.focus?.();
+    return;
+  }
+  if (registering && password.value.length < 12) {
+    notice.textContent = 'Gunakan kata sandi minimal 12 karakter.';
+    return;
+  }
   busy = true;
-  const verifying = event.submitter?.id === 'verify-email';
   syncControls();
   notice.textContent = registering ? 'Mendaftarkan akun…' : verifying ? 'Meminta email verifikasi…' : 'Memeriksa akun…';
   try {
     const pending = call(registering ? '/api/v1/firebase/register' : verifying ? '/api/v1/firebase/verify-email' : '/api/v1/firebase/password', {
       method: 'POST', headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({email: email.value, password: password.value}),
+      body: JSON.stringify(emailOnly ? {email: email.value.trim()} : {email: email.value.trim(), password: password.value}),
     });
     password.value = '';
     const res = await pending;
     if (registering) {
       view(false, res.status === 202 ? 'Periksa email verifikasi. Akses staf menunggu persetujuan pengelola.' : 'Pendaftaran belum berhasil. Gunakan kata sandi minimal 12 karakter atau hubungi pengelola.');
     } else if (verifying) {
-      view(false, res.status === 202 ? 'Buka tautan verifikasi email, lalu masuk kembali.' : failure(res.status));
+      view(false, res.status === 202 ? 'Jika email terdaftar, buka tautan verifikasi email pada kotak masuk, lalu masuk kembali.' : failure(res.status));
     } else if (res.ok) {
       await showSession(res);
     } else {
@@ -121,7 +150,13 @@ form.addEventListener('submit', async event => {
     busy = false;
     syncControls();
   }
+}
+form.addEventListener('submit', event => {
+  event.preventDefault();
+  return submit(event.submitter?.id === 'register' ? 'register' : 'login');
 });
+verifyEmail.addEventListener('click', () => submit('verify-email'));
+retry?.addEventListener('click', () => restore());
 logout.addEventListener('click', async () => {
   if (busy) return;
   busy = true;
@@ -141,4 +176,7 @@ logout.addEventListener('click', async () => {
     busy = false;
   }
 });
-addEventListener('pageshow', () => void restore());
+addEventListener('pageshow', event => {
+  if (event?.persisted) password.value = '';
+  void restore();
+});
