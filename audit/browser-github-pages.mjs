@@ -37,11 +37,16 @@ try {
   await page.locator('.shell').waitFor();
   await page.locator('#public-landing').waitFor();
   assert.equal(await page.locator('#public-landing .entry-indicator').count(),13);
-  await page.locator('#public-inm-search').fill('KKT');
+  await page.locator('#public-inm-search').fill('  kkt  ');
   await page.locator('#public-inm-count').filter({hasText:'1 dari 13 indikator'}).waitFor();
   assert.equal(await page.locator('#public-landing .entry-indicator:visible').count(),1);
   await page.getByRole('button',{name:'Lihat rincian',exact:true}).click();
   await page.locator('.entry-detail').waitFor();
+  await page.locator('#public-inm-search').fill('zzzz');
+  await page.locator('#public-inm-count').filter({hasText:'0 dari 13 indikator'}).waitFor();
+  await page.getByText('Tidak ada indikator sesuai pencarian.',{exact:true}).waitFor();
+  assert.equal(await page.locator('#public-landing .entry-indicator:visible').count(),0);
+  assert.equal(await page.locator('.entry-detail').count(),0);
   await page.locator('#public-inm-search').fill('');
   await page.getByRole('button',{name:'Pencegahan Infeksi',exact:true}).click();
   assert.equal(await page.locator('#public-landing .entry-indicator:visible').count(),2);
@@ -212,6 +217,11 @@ try {
           assert.equal(await page.locator('#workspace-data-unavailable input:not([disabled]),#workspace-data-unavailable textarea:not([disabled]),#workspace-data-unavailable button:not([disabled])').count(),0,id+' unverified edit control');
           if (id==='nara') {
             assert.equal(await page.locator('.empty-conversation').count(),1);
+            const guidance=page.locator('#nara-local-guidance');
+            assert.equal(await guidance.count(),1);
+            assert.equal(await guidance.locator('option').count(),8);
+            await guidance.locator('select').selectOption('6');
+            assert.match(await guidance.locator('article').innerText(),/Register risiko/);
           } else {
             assert.equal(await page.locator('.empty-register-table th').count(),4);
             assert.equal(await page.locator('.empty-register-table tbody tr').count(),1);

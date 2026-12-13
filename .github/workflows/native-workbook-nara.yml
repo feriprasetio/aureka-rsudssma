@@ -4,6 +4,9 @@ on:
     branches: ['main', 'migration/consolidate-workbook-nara']
   pull_request:
     branches: ['main']
+concurrency:
+  group: native-workbook-nara-${{ github.event_name == 'pull_request' && github.run_attempt == 1 && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.run_attempt == 1 }}
 permissions:
   contents: read
 jobs:

@@ -16,9 +16,10 @@ const CLUSTERS: [(&str, &[&str]); 5] = [
 ];
 
 fn matches_indicator(code: &str, title: &str, query: &str, cluster: usize) -> bool {
-    let query = query.trim().to_lowercase();
     (CLUSTERS[cluster].1.is_empty() || CLUSTERS[cluster].1.contains(&code))
-        && (code.to_lowercase().contains(&query) || title.to_lowercase().contains(&query))
+        && (query.is_empty()
+            || code.to_lowercase().contains(query)
+            || title.to_lowercase().contains(query))
 }
 
 #[component]
@@ -26,12 +27,19 @@ pub fn PublicLanding(signed_in: bool) -> impl IntoView {
     let tab = RwSignal::new("inm");
     let query = RwSignal::new(String::new());
     let cluster = RwSignal::new(0usize);
+    let matches = Memo::new(move |_| {
+        let normalized = query.with(|text| text.trim().to_lowercase());
+        let group = cluster.get();
+        NATIONAL.map(|(code, title)| matches_indicator(code, title, &normalized, group))
+    });
+    let match_count = Memo::new(move |_| matches.with(|rows| rows.iter().filter(|&&v| v).count()));
     let selected = RwSignal::new(None::<&'static str>);
     let public_navigation = NodeRef::<leptos::html::Nav>::new();
     // This public-only artifact is empty until the approved export is supplied.
     // No staff credentials, raw module rows, or client-side database queries.
+    let artifact = include_str!(concat!(env!("OUT_DIR"), "/public-charts.json"));
     let snapshot: Value =
-        serde_json::from_str(include_str!("../public-charts.json")).unwrap_or(Value::Null);
+        serde_json::from_str(artifact).expect("public chart artifact validated at build time");
     let safety = incident_chart_counts(&snapshot["safety"]);
     let risk = risk_chart_counts(&snapshot["risk"]);
     let risk_basis = snapshot["risk"]["basis"].as_str() == Some("residual");
@@ -100,11 +108,11 @@ pub fn PublicLanding(signed_in: bool) -> impl IntoView {
                                     on:click=move |_| { cluster.set(i); selected.set(None); }>{label}</button>
                             }).collect_view()}
                         </div>
-                        <p id="public-inm-count" role="status">{move || format!("{} dari 13 indikator", NATIONAL.iter().filter(|(code, title)| matches_indicator(code, title, &query.get(), cluster.get())).count())}</p>
+                        <p id="public-inm-count" role="status">{move || format!("{} dari 13 indikator", match_count.get())}</p>
                         </div>
                         <div class="entry-indicators">
-                            {NATIONAL.into_iter().map(|(code, title)| view! {
-                                <article class="entry-indicator" hidden=move || !matches_indicator(code, title, &query.get(), cluster.get())>
+                            {NATIONAL.into_iter().enumerate().map(|(index, (code, title))| view! {
+                                <article class="entry-indicator" hidden=move || !matches.with(|rows| rows[index])>
                                     <small>{code}</small><h3>{title}</h3><p>"Belum tersedia"</p>
                                     <button type="button" class="secondary" aria-expanded=move || (selected.get() == Some(code)).to_string()
                                         on:click=move |_| selected.set(if selected.get_untracked() == Some(code) { None } else { Some(code) })>"Lihat rincian"</button>
@@ -114,7 +122,7 @@ pub fn PublicLanding(signed_in: bool) -> impl IntoView {
                                 </article>
                             }).collect_view()}
                         </div>
-                        {move || (!NATIONAL.iter().any(|(code, title)| matches_indicator(code, title, &query.get(), cluster.get()))).then(|| view! { <p>"Tidak ada indikator sesuai pencarian."</p> })}
+                        {move || (match_count.get() == 0).then(|| view! { <p>"Tidak ada indikator sesuai pencarian."</p> })}
                     </section>
                 }.into_any(),
             }}

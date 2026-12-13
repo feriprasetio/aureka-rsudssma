@@ -31,6 +31,51 @@ fn rating_error(_: rules::RiskError) -> RpcError {
 }
 
 impl QualityRepository {
+    /// Internal review candidate only. The aggregate is not evidence of an
+    /// approved matrix or complete hospital-wide RLS scope. No public route.
+    pub async fn risk_residual_matrix_review(&self, actor: Uuid) -> Result<Value> {
+        let mut tx = self.pool.begin().await?;
+        let c = super::governance_rpc::me(&mut tx, actor).await?;
+        if !matches!(c.role.as_str(), "ADMIN" | "PMKP") {
+            return Err(RpcError::Forbidden);
+        }
+        for permission in ["risk.read", "dashboard.read.infographics"] {
+            super::canonical_encounter::require(&mut tx, &c, permission).await?;
+        }
+        // Group in PostgreSQL, including missing/invalid residual values.
+        // 26 distinct groups cannot represent a valid five-by-five matrix.
+        let rows =
+            sqlx::query_as::<_, (Option<i16>, Option<i16>, Option<i16>, Option<String>, i64)>(
+                "SELECT residual_likelihood,residual_impact,residual_score,residual_level,count(*)
+            FROM aureka_risk.risk_register
+            GROUP BY residual_likelihood,residual_impact,residual_score,residual_level
+            LIMIT 26",
+            )
+            .fetch_all(&mut *tx)
+            .await?;
+        let groups = rows
+            .into_iter()
+            .map(|(l, i, s, level, count)| {
+                Ok(rules::ResidualGroup {
+                    likelihood: l.map(i32::from),
+                    impact: i.map(i32::from),
+                    score: s.map(i32::from),
+                    level,
+                    count: u64::try_from(count).map_err(|_| RpcError::Database)?,
+                })
+            })
+            .collect::<Result<Vec<_>>>()?;
+        let matrix = rules::residual_review_matrix(&groups);
+        tx.commit().await?;
+        Ok(serde_json::json!({
+            "status": "review_required",
+            "basis": "residual",
+            "matrix_version_candidate": "aureka-catalog-5x5-v1",
+            "review_matrix": matrix,
+            "publication_allowed": false
+        }))
+    }
+
     pub async fn update_risk_rating(
         &self,
         actor: Uuid,
