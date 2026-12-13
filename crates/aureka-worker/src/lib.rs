@@ -1,5 +1,8 @@
 #![forbid(unsafe_code)]
 
+#[cfg(test)]
+mod storage_contract;
+
 pub mod access_token;
 #[cfg(target_arch = "wasm32")]
 mod document_ingest_routes;
@@ -48,6 +51,9 @@ mod quality_integration_tests;
 
 #[cfg(all(target_arch = "wasm32", feature = "ci-workerd-quality"))]
 mod workerd_quality_ci;
+
+#[cfg(all(target_arch = "wasm32", feature = "ci-workerd-quality"))]
+mod workerd_r2_ci;
 
 #[cfg(target_arch = "wasm32")]
 mod edge {
@@ -180,6 +186,10 @@ mod edge {
             #[cfg(feature = "ci-workerd-quality")]
             (Method::Get, super::workerd_quality_ci::PATH) => {
                 super::workerd_quality_ci::get(&req, &env).await
+            }
+            #[cfg(feature = "ci-workerd-quality")]
+            (Method::Post, super::workerd_r2_ci::PATH) => {
+                super::workerd_r2_ci::post(&req, &env).await
             }
             // Additional routes above remain behind explicit release gates.
             _ => reply(r#"{"error":"not_found"}"#, 404),

@@ -47,7 +47,7 @@ jobs:
           worker-build --release --out-dir build/ci-local -- --features ci-local-pg,ci-workerd-quality
           python3 - <<'PY'
           from pathlib import Path
-          markers = (b'aureka-ci-local-probe-v1', b'aureka-ci-workerd-quality-v1', b'/__ci/workerd-quality')
+          markers = (b'aureka-ci-local-probe-v1', b'aureka-ci-workerd-quality-v1', b'/__ci/workerd-quality', b'aureka-ci-workerd-r2-v1', b'/__ci/workerd-r2', b'CI_R2_FIXTURE')
           default = list(Path('build/ci-default').rglob('*.wasm'))
           local = list(Path('build/ci-local').rglob('*.wasm'))
           assert default and local

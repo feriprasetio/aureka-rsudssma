@@ -4,6 +4,9 @@ on:
     branches: [main]
     paths:
       - 'audit/package-release-candidate.py'
+      - 'audit/upload-worker-candidate.py'
+      - 'audit/test-upload-worker-candidate.py'
+      - '.github/workflows/prepare-worker-version.yml'
       - 'audit/prepare-github-pages-preview.py'
       - 'audit/test-package-release-candidate.py'
       - 'audit/pages-service-proxy.test.mjs'
@@ -17,6 +20,9 @@ on:
     branches: [main]
     paths:
       - 'audit/package-release-candidate.py'
+      - 'audit/upload-worker-candidate.py'
+      - 'audit/test-upload-worker-candidate.py'
+      - '.github/workflows/prepare-worker-version.yml'
       - 'audit/prepare-github-pages-preview.py'
       - 'audit/test-package-release-candidate.py'
       - 'audit/pages-service-proxy.test.mjs'
