@@ -202,6 +202,12 @@ mod preview {
         let account_name = RwSignal::new(String::new());
         let account_notice = RwSignal::new(String::new());
         let account_busy = RwSignal::new(false);
+        crate::native_session_client::install_managed_session_listener(
+            login,
+            account_name,
+            account_notice,
+            account_busy,
+        );
         let production = crate::native_session_client::production_origin();
         let signed_in = move || {
             login.with(|value| {

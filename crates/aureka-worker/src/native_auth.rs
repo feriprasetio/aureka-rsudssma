@@ -153,25 +153,17 @@ pub async fn session(client: &Client, token: &str) -> Result<Session> {
         AND p.is_active AND p.deactivated_at IS NULL AND r.is_active",&[&token]).await.map_err(|_|AuthError::Unavailable)?.ok_or(AuthError::Denied)?;
     decode(&row)
 }
-pub(crate) async fn managed_session(
-    client: &mut Client,
-    issuer: &str,
-    subject: &str,
-) -> Result<Session> {
-    let tx = client
-        .transaction()
-        .await
-        .map_err(|_| AuthError::Unavailable)?;
-    let safe = tx
+async fn verify_managed_role(client: &Client) -> Result<()> {
+    let safe = client
         .query_one(
             "SELECT current_user='aureka_managed_auth_runtime'
          AND NOT r.rolsuper AND NOT r.rolbypassrls AND NOT r.rolcreaterole
          AND NOT r.rolcreatedb AND NOT r.rolreplication
-         AND (SELECT count(*)=4 AND bool_and(c.relrowsecurity AND c.relforcerowsecurity
+         AND (SELECT count(*)=5 AND bool_and(c.relrowsecurity AND c.relforcerowsecurity
               AND NOT pg_has_role(current_user,c.relowner,'MEMBER'))
               FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
               WHERE (n.nspname,c.relname) IN
-              (('aureka_auth','external_identity_links'),('aureka_auth','auth_users'),
+              (('aureka_auth','external_identity_links'),('aureka_auth','auth_users'),('aureka_auth','access_sessions'),
                ('aureka_system','user_profiles'),('aureka_system','app_roles')))
          FROM pg_roles r WHERE r.rolname=current_user",
             &[],
@@ -181,6 +173,19 @@ pub(crate) async fn managed_session(
     if safe.try_get::<_, bool>(0).ok() != Some(true) {
         return Err(AuthError::Unavailable);
     }
+    Ok(())
+}
+
+pub(crate) async fn managed_session(
+    client: &mut Client,
+    issuer: &str,
+    subject: &str,
+) -> Result<Session> {
+    verify_managed_role(client).await?;
+    let tx = client
+        .transaction()
+        .await
+        .map_err(|_| AuthError::Unavailable)?;
     tx.query_one(
         "SELECT set_config('app.managed_issuer',$1,true),set_config('app.managed_subject',$2,true)",
         &[&issuer, &subject],
@@ -207,6 +212,94 @@ pub(crate) async fn managed_session(
     }
     tx.commit().await.map_err(|_| AuthError::Unavailable)?;
     Ok(session)
+}
+
+pub(crate) async fn managed_login(
+    client: &mut Client,
+    issuer: &str,
+    subject: &str,
+    lifetime: u32,
+) -> Result<Login> {
+    if !(1..=300).contains(&lifetime) {
+        return Err(AuthError::Denied);
+    }
+    let session = managed_session(client, issuer, subject).await?;
+    if session.must_change_password {
+        return Err(AuthError::Denied);
+    }
+    let tx = client
+        .transaction()
+        .await
+        .map_err(|_| AuthError::Unavailable)?;
+    tx.query_one(
+        "SELECT set_config('app.managed_issuer',$1,true),set_config('app.managed_subject',$2,true)",
+        &[&issuer, &subject],
+    )
+    .await
+    .map_err(|_| AuthError::Unavailable)?;
+    let token: String = tx
+        .query_one("SELECT encode(extensions.gen_random_bytes(32),'hex')", &[])
+        .await
+        .map_err(|_| AuthError::Unavailable)?
+        .try_get(0)
+        .map_err(|_| AuthError::Unavailable)?;
+    if !valid_token(&token) {
+        return Err(AuthError::Unavailable);
+    }
+    let seconds = i32::try_from(lifetime).map_err(|_| AuthError::Denied)?;
+    tx.execute("INSERT INTO aureka_auth.access_sessions(user_id,token_digest,expires_at,provider_issuer,provider_subject)
+        VALUES($1::text::uuid,sha256(convert_to($2,'UTF8')),statement_timestamp()+make_interval(secs=>$3::int),$4,$5)",
+        &[&session.user_id,&token,&seconds,&issuer,&subject]).await.map_err(|_| AuthError::Unavailable)?;
+    tx.commit().await.map_err(|_| AuthError::Unavailable)?;
+    Ok(Login {
+        access_token: token,
+        session,
+        expires_in: lifetime,
+    })
+}
+
+pub(crate) async fn managed_active(client: &mut Client, token: &str) -> Result<Session> {
+    if !valid_token(token) {
+        return Err(AuthError::Denied);
+    }
+    verify_managed_role(client).await?;
+    let tx = client
+        .transaction()
+        .await
+        .map_err(|_| AuthError::Unavailable)?;
+    tx.query_one("SELECT set_config('app.current_access_digest',encode(sha256(convert_to($1,'UTF8')),'hex'),true)", &[&token])
+        .await.map_err(|_| AuthError::Unavailable)?;
+    let row = tx.query_opt("SELECT user_id::text,provider_issuer,provider_subject FROM aureka_auth.access_sessions
+        WHERE token_digest=sha256(convert_to($1,'UTF8')) AND provider_issuer IS NOT NULL AND revoked_at IS NULL
+        AND created_at<=statement_timestamp() AND expires_at>statement_timestamp()", &[&token])
+        .await.map_err(|_| AuthError::Unavailable)?.ok_or(AuthError::Denied)?;
+    let user: String = row.try_get(0).map_err(|_| AuthError::Unavailable)?;
+    let issuer: String = row.try_get(1).map_err(|_| AuthError::Unavailable)?;
+    let subject: String = row.try_get(2).map_err(|_| AuthError::Unavailable)?;
+    tx.commit().await.map_err(|_| AuthError::Unavailable)?;
+    let session = managed_session(client, &issuer, &subject).await?;
+    if session.user_id != user || session.must_change_password {
+        return Err(AuthError::Denied);
+    }
+    Ok(session)
+}
+
+pub(crate) async fn managed_logout(client: &mut Client, token: &str) -> Result<()> {
+    if !valid_token(token) {
+        return Err(AuthError::Denied);
+    }
+    verify_managed_role(client).await?;
+    let tx = client
+        .transaction()
+        .await
+        .map_err(|_| AuthError::Unavailable)?;
+    tx.query_one("SELECT set_config('app.current_access_digest',encode(sha256(convert_to($1,'UTF8')),'hex'),true)", &[&token])
+        .await.map_err(|_| AuthError::Unavailable)?;
+    tx.execute("UPDATE aureka_auth.access_sessions SET revoked_at=statement_timestamp()
+        WHERE token_digest=sha256(convert_to($1,'UTF8')) AND provider_issuer IS NOT NULL AND revoked_at IS NULL", &[&token])
+        .await.map_err(|_| AuthError::Unavailable)?;
+    tx.commit().await.map_err(|_| AuthError::Unavailable)?;
+    Ok(())
 }
 
 pub async fn logout(client: &Client, token: &str) -> Result<()> {

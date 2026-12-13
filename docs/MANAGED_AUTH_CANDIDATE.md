@@ -11,3 +11,29 @@ Worker menyediakan `GET /api/v1/managed/session` ketika `AUREKA_MANAGED_AUTH_ENA
 3. Verifikasi login, pemulihan sesi, keluar, verifikasi email, dan reset dengan akun uji sintetis setelah layanan tersedia. Verifikasi seluruh jalur aplikasi yang menerima sesi, matriks izin efektif, unit scope, dan pencabutan akses. Terapkan pembatasan permintaan di edge sebelum membuka endpoint yang mengakses JWKS.
 4. Untuk uji pemilik, gunakan identitas Neon terverifikasi yang sudah disetujui; periksa tujuan pemetaan terhadap profil admin AUREKA yang sah. Tautkan `(issuer, sub)` hasil token provider yang diverifikasi, jangan menggunakan persamaan alamat email sebagai dasar penetapan hak admin. Jangan menyalin kredensial atau membuat profil admin kedua. Pendaftaran publik tetap tertutup. Uji admin dan staf nonadmin secara terpisah, termasuk pemisahan akses unit. Pemeriksaan identitas saja tidak membuat workspace operasional.
 5. Proses aktivasi menggunakan bukti rilis repositori. Flag Worker bernilai `0` pada kandidat.
+
+## Google-only cutover candidate (owner direction, 2026-12-13)
+
+The managed panel now uses Google social sign-in rather than password or OTP.
+The GitHub Pages build must not generate or advertise dummy login pages.
+The existing staff-origin restriction deliberately rejects shared github.io and
+pages.dev hosts for native workspace sessions; do not relax that guard.
+The existing managed panel's Pages callback and readback are historical,
+not evidence of an operational staff login. Before production cutover, choose
+the approved dedicated staff origin, align the SDK callback, trusted origins,
+CSP and Worker service routes, and implement a verified session bridge with
+revocation and effective unit/role checks. The current shared Google OAuth
+credentials are for development only. Configure an organization-owned Google
+OAuth client directly in Neon before production. Never commit its secret.
+Existing authorized recovery routes remain unchanged until the replacement
+passes real account login, logout, expiry, revocation and authorization checks.
+
+## Canonical Pages entry correction
+
+The exact canonical Pages hostname is now a production UI boundary even without an Auth build variable. The Google panel mounts only on that hostname when both the public Neon base URL and the same-origin API are configured. Native username/password transport remains restricted to its previously approved dedicated origin or isolated loopback. Do not interpret the successful managed identity readback as a native access session. The production gate remains in place pending the session exchange and module authorization.
+
+## Google-only application-session exchange candidate
+
+The canonical Pages host now mounts the managed Google form and denies unauthenticated private workspace navigation. POST /api/v1/managed/session verifies the signed Neon identity and exchanges it for an opaque access session bounded by the provider JWT expiry and five minutes. GET /api/v1/managed/active rechecks the application session and profile before frontend navigation; POST /api/v1/managed/logout revokes it. The candidate migration db/neon/managed_google_access_sessions_candidate.sql adds scoped write/read policies and a restricted link checker so disabled provider links deny access in known opaque-session consumers. The synthetic schema rehearsal covers cross-subject denial, expiry bounds, logout and disabled-link denial.
+
+Release hold: run all CI at the final SHA, verify exact Pages browser behavior, rehearse and approve the migration against the real role/catalog configuration, verify the restricted Hyperdrive and edge rate limiter through the Pages service binding, deploy the reviewed Worker, and test real Google callback/claims and Super Admin identity mapping. Do not enable old password auth to make Google work; disable other Neon login methods only after the Google cutover and recovery review. The existing UI modules may remain synthetic/unconnected; the session bridge alone does not make every module operational. No production deployment or migration is implied by this commit.
