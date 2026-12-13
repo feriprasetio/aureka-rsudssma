@@ -207,6 +207,11 @@ try {
           assert.equal(await page.locator('#workspace-data-unavailable input:not([disabled]),#workspace-data-unavailable textarea:not([disabled]),#workspace-data-unavailable button:not([disabled])').count(),0,id+' unverified edit control');
           if (id==='nara') {
             assert.equal(await page.locator('.empty-conversation').count(),1);
+            const guidance=page.locator('#nara-local-guidance');
+            assert.equal(await guidance.count(),1);
+            assert.equal(await guidance.locator('option').count(),8);
+            await guidance.locator('select').selectOption('6');
+            assert.match(await guidance.locator('article').innerText(),/Register risiko/);
           } else {
             assert.equal(await page.locator('.empty-register-table th').count(),4);
             assert.equal(await page.locator('.empty-register-table tbody tr').count(),1);

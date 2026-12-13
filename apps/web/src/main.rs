@@ -651,7 +651,10 @@ mod preview {
                                         {(!(destination.module == Module::Settings && destination.section == "appearance")).then(|| view! {
                                             <crate::empty_workspace::EmptyWorkspace destination=destination.clone()/>
                                         })}
-                                        {(destination.module == Module::Nara).then(|| view! { <crate::nara_mascot::Mascot/> })}
+                                        {(destination.module == Module::Nara).then(|| view! {
+                                            <crate::nara_mascot::Mascot/>
+                                            <crate::nara_workspace::LocalGuidanceWorkspace/>
+                                        })}
                                     }.into_any() }}
                                     {related.filter(|(href, _)| crate::staging_session::local_origin() || href.starts_with("#/")).map(|(href, label)| view! {
                                         <p><a class="workspace-shortcut" href=href>{label}</a></p>

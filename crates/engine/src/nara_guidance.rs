@@ -6,7 +6,7 @@ pub struct Guidance {
     pub text: &'static str,
 }
 
-pub const TOPICS: [Guidance; 4] = [
+pub const TOPICS: [Guidance; 8] = [
     Guidance {
         prompt: "panduan pdsa",
         title: "Siklus PDSA",
@@ -27,6 +27,26 @@ pub const TOPICS: [Guidance; 4] = [
         title: "Statistical Process Control",
         text: "Pilih control chart sesuai tipe data dan denominator. Gunakan baseline yang stabil, batas kendali yang sesuai, serta aturan variasi khusus; batas kendali berbeda dari target mutu.",
     },
+    Guidance {
+        prompt: "panduan rca",
+        title: "Analisis akar masalah",
+        text: "Tetapkan ruang lingkup insiden, kumpulkan bukti dan kronologi yang terverifikasi, analisis faktor kontribusi, susun tindakan perbaikan sistem, lalu pantau efektivitas. Hindari menyalahkan individu tanpa analisis sistem.",
+    },
+    Guidance {
+        prompt: "panduan indikator mutu",
+        title: "Indikator mutu",
+        text: "Gunakan definisi operasional, numerator, denominator, kriteria inklusi dan eksklusi serta periode yang disahkan. Validasi kelengkapan data sebelum menghitung capaian. Denominator tidak tersedia bukan capaian nol.",
+    },
+    Guidance {
+        prompt: "panduan register risiko",
+        title: "Register risiko",
+        text: "Identifikasi proses, kejadian, penyebab, dampak dan kontrol yang ada. Nilai kemungkinan dan dampak menggunakan matriks resmi rumah sakit. Tetapkan pemilik risiko dan tindak pengendalian; bedakan risiko inheren dan residual.",
+    },
+    Guidance {
+        prompt: "panduan audit klinis",
+        title: "Audit klinis",
+        text: "Tim klinis berwenang menetapkan kriteria berbasis standar, memilih sampel, menilai kesesuaian, membahas deviasi dan menyusun perbaikan. Ulangi audit setelah intervensi. Panduan ini tidak menetapkan keputusan klinis individual.",
+    },
 ];
 
 /// Exact bounded topic matching; no user content is echoed or forwarded.
@@ -45,12 +65,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn four_topics_are_available_without_network() {
+    fn all_topics_are_available_without_network() {
         for topic in TOPICS {
             assert_eq!(lookup(topic.prompt), Some(topic));
             assert!(!topic.text.is_empty());
         }
         assert_eq!(lookup("  PANDUAN FMEA  "), Some(TOPICS[2]));
+        assert_eq!(lookup("panduan register risiko"), Some(TOPICS[6]));
+        assert_eq!(lookup("panduan audit klinis"), Some(TOPICS[7]));
     }
 
     #[test]
