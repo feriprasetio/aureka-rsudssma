@@ -207,7 +207,8 @@ pub fn NativeSessionPanel(
                     <p>"Hubungi Super Admin atau Komite PMKP untuk informasi akses resmi."</p>
                 </div>
             })}
-            <form hidden=move || !enabled || login.with(|v| v.is_some()) on:submit=move |event| {
+            {enabled.then(|| view! {
+            <form hidden=move || login.with(|v| v.is_some()) on:submit=move |event| {
                 event.prevent_default();
                 if !enabled || busy.get_untracked() { return; }
                 let user = username.get_untracked().trim().to_ascii_lowercase();
@@ -270,6 +271,7 @@ pub fn NativeSessionPanel(
                 <button id="native-login" type="submit" disabled=move || !enabled || busy.get()>{move || if busy.get() { "Memproses…" } else { "Masuk" }}</button>
                 <p class="hint">"Lupa kata sandi? Hubungi Super Admin atau Komite PMKP untuk pemulihan akun."</p>
             </form>
+            })}
             {move || login.with(|v| v.as_ref().map(|l| l.session.clone())).map(|session| view! {
                 <div id="native-active">
                     <p>{format!("Peran: {}", session.role_code)}</p>

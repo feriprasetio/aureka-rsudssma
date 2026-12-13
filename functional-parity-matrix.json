@@ -2611,6 +2611,8 @@
     "baseline_target_sha": "d6a89b0f97ee3048bf9b4cb94267cb7c7d3a6f6a",
     "status": "candidate_disabled_by_default",
     "files_changed": [
+      "apps/web/src/native_session_client.rs",
+      "audit/browser-github-pages.mjs",
       "audit/staff-password-portal.test.mjs",
       "crates/aureka-worker/src/firebase_auth_routes.rs",
       "crates/aureka-worker/src/staff_portal/index.html",
@@ -2620,7 +2622,7 @@
       "functional-parity-matrix.json",
       "migration-state.json"
     ],
-    "scope": "Access-protected Super Admin landing page with Neon role revalidation and the existing revocable Firebase session.",
+    "scope": "Access-protected Super Admin landing page with Neon role revalidation and the existing revocable Firebase session. Omit the credential form from the public Pages DOM.",
     "verification": "Local Node portal, release guard and Pages proxy suites passed. Baseline CI packaging run 49050342713 succeeded. Review the PR checks for exact candidate CI.",
     "blockers": [
       "Approved Firebase-to-ADMIN profile linkage and real account acceptance are pending.",
