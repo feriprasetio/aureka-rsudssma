@@ -94,7 +94,7 @@ jobs:
           retention-days: 7
   deploy:
     # Publish only the production build from main; never deploy a PR.
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.AUREKA_GITHUB_PRODUCTION_ENABLED != '0'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-24.04
     permissions:
