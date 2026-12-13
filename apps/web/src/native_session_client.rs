@@ -14,6 +14,10 @@ use web_sys::{
 const AUTH_REQUEST_TIMEOUT: Duration = Duration::from_secs(20);
 const STAFF_LOGIN_URL: &str = "https://aureka-rsudssma.feri-prasetio.workers.dev/staff-login";
 
+fn staff_portal_available() -> bool {
+    option_env!("AUREKA_STAFF_PORTAL_AVAILABLE") == Some("1")
+}
+
 fn api_origin() -> Option<&'static str> {
     let window = web_sys::window()?;
     let origin = window.location().origin().ok()?;
@@ -145,10 +149,10 @@ pub fn HeaderAccount(
     notice: RwSignal<String>,
     busy: RwSignal<bool>,
 ) -> impl IntoView {
-    let entry_href = if configured() {
-        "#native-session"
-    } else {
+    let entry_href = if !configured() && staff_portal_available() {
         STAFF_LOGIN_URL
+    } else {
+        "#native-session"
     };
     view! {
         <div id="header-account" class="header-account">
@@ -188,6 +192,7 @@ pub fn NativeSessionPanel(
     let next_password = RwSignal::new(String::new());
     let show_password = RwSignal::new(false);
     let enabled = configured();
+    let staff_available = staff_portal_available();
     let managed_email = production_origin()
         && option_env!("AUREKA_NEON_AUTH_URL").is_some_and(|url| !url.is_empty());
     view! {
@@ -210,9 +215,14 @@ pub fn NativeSessionPanel(
             {(!enabled).then(|| view! {
                 <div class="entry-unavailable" role="status">
                     <strong>"Portal masuk staf"</strong>
-                    <p>"Gunakan portal resmi staf AUREKA. Akun harus diaktifkan oleh pengelola akses."</p>
-                    <a id="official-staff-login" class="entry-primary" href=STAFF_LOGIN_URL rel="noreferrer">"Masuk / Daftar akun"</a>
-                    <p>"Jika layanan belum aktif, hubungi Super Admin atau Komite PMKP. Jangan memasukkan kata sandi pada situs publik ini."</p>
+                    {if staff_available {
+                        view! {
+                            <p>"Portal privat membuka formulir AUREKA setelah pemeriksaan akses."</p>
+                            <a id="official-staff-login" class="entry-primary" href=STAFF_LOGIN_URL rel="noreferrer">"Buka portal staf"</a>
+                        }.into_any()
+                    } else {
+                        view! { <p>"Layanan masuk staf belum tersedia. Hubungi Super Admin atau Komite PMKP untuk informasi akses."</p> }.into_any()
+                    }}
                 </div>
             })}
             {enabled.then(|| view! {

@@ -85,3 +85,14 @@ same origin. Keep the exact release procedure in
 
 ## Direct staff entry and visible registration control
 The hosted landing header links directly to the existing Access-protected `/staff-login` rather than requiring a second click on a public credential-free interstitial. Local synthetic native-login tests retain their same-origin route. The protected form displays disabled credential controls until the availability check succeeds, and the registration action remains visible but disabled unless its separate opt-in flag is active. No credentials are accepted from GitHub Pages, and this UI change does not enable registration, authentication or production release.
+
+## Publish the public entry link
+
+The GitHub Pages account button opens the local availability panel by default.
+After deploying the approved private Worker, verify that a user admitted by
+Cloudflare Access reaches AUREKA's form at `/staff-login`. Verify Firebase
+sign-in for an approved profile and confirm anonymous requests still reach
+Access. Then set the GitHub repository variable
+`AUREKA_STAFF_PORTAL_AVAILABLE=1` and rebuild GitHub Pages. Clear the variable
+and rebuild when withdrawing the link. GitHub Pages serves link and status
+copy only. Credential exchange stays on the private Worker.

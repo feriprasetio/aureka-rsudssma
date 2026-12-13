@@ -68,6 +68,8 @@ jobs:
           for i in $(seq 1 30); do if curl -fs http://127.0.0.1:8765/ >/dev/null; then break; fi; sleep 1; done
           node "$RUNNER_TEMP/aureka-browser/browser-preview.mjs"
       - name: Build public project subpath and verify synthetic artifact
+        env:
+          AUREKA_STAFF_PORTAL_AVAILABLE: ${{ github.event_name != 'pull_request' && vars.AUREKA_STAFF_PORTAL_AVAILABLE || '0' }}
         run: |
           set -euo pipefail
           unset AUREKA_API_ORIGIN AUREKA_NEON_AUTH_URL

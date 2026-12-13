@@ -2629,5 +2629,22 @@
       "Exact-candidate production gates, artifacts, approval and production readback are pending."
     ],
     "release_allowed": false
+  },
+  "staff_public_entry_availability": {
+    "baseline_target_sha": "ddec1f36b813d765000644867bec0b3fa98cc2d2",
+    "scope": "Show the public portal status by default and publish the private entry link only after verified availability.",
+    "changed_files": [
+      ".github/workflows/github-pages-preview.yml",
+      "apps/web/src/native_session_client.rs",
+      "audit/browser-github-pages.mjs",
+      "docs/FIREBASE_STAFF_IDENTITY.md",
+      "functional-parity-matrix.json",
+      "migration-state.json"
+    ],
+    "verification": "GitHub Pages browser contract checks the local status, absence of credential fields, and approved-link rendering when explicitly enabled.",
+    "blockers": [
+      "Exact private Worker release evidence and real Firebase account acceptance remain pending."
+    ],
+    "release_allowed": false
   }
 }
