@@ -13,7 +13,7 @@ the approved legacy reference. The production release gates still apply.
 | A06–A10 | Existing hosted unavailable states, parity suites and workspace candidates. | Wire and verify each protected operational adapter with its existing authorization and approved records. Full parity is open. |
 | A11 | PR #170 adds bounded, local CSV structural preflight. Workbook inspection is also local. | Approved schema mapping, dry-run results, idempotent persistence, recovery and operational throughput. |
 | A12 | PR #166 adds domain-specific empty workspace layouts. | Complete per-module adaptive, keyboard and assistive-technology review on the actual app. |
-| A13, LP-21 | Neon reports one active read/write compute with a 0.25–2 CU autoscaling range and suspend timeout set to zero. Its consumption API rejected the seven-day request at the plan gate. Cloudflare reports an AUREKA D1 database with zero tables and zero D1 bindings on the Worker. Serve the static chart snapshot without a D1 dependency. | Obtain CU-hours, wakeups, queries, egress and public traffic from approved provider telemetry before tuning compute or proposing a D1 read model. |
+| A13, LP-21 | Neon reports one active read/write compute with a 0.25–2 CU autoscaling range and suspend timeout set to zero. Its consumption API rejected the seven-day request at the plan gate. Cloudflare reports an AUREKA D1 database with zero tables and zero D1 bindings on the Worker. The existing Worker recorded 17 requests, zero errors and zero subrequests during Dec 6–12 UTC. Serve the static chart snapshot without a D1 dependency. | Obtain CU-hours, wakeups, queries, egress and representative public traffic before tuning compute or proposing a D1 read model. |
 | A14, LP-12 | Public charts use an embedded snapshot with no idle polling. | Authoritative cache expiry, invalidation and revocation tests before publishing a populated snapshot. |
 | A15 | R2 managed public access is off, with zero custom domains and one enabled lifecycle rule for incomplete multipart uploads. | Verify upload and retrieval scope, record retention, orphan handling and rollback with approved objects. |
 | A16 | Cloudflare inventory shows zero dedicated NARA or PMKP report Hyperdrive bindings on the running Worker. Existing candidates remain gated. | Validate approved aggregate inputs, budget, read-only dry run, scheduled delivery and recovery. |
@@ -29,3 +29,10 @@ A01, A02 and LP-14–LP-17 are outside this checkpoint. Protected live acceptanc
 that depends on those items remains open. Provider configuration was inspected
 read-only. Populated chart publication and production cutover require separate
 approval.
+
+Open source-projection review is tracked in
+[PR #172](https://github.com/feriprasetio/aureka-rsudssma/pull/172),
+offline NARA guidance in
+[PR #173](https://github.com/feriprasetio/aureka-rsudssma/pull/173), and
+residual-matrix review in
+[PR #175](https://github.com/feriprasetio/aureka-rsudssma/pull/175).

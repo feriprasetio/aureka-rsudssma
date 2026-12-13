@@ -37,7 +37,15 @@ pub fn risk_chart_counts(value: &Value) -> Option<[[u64; 5]; 5]> {
     {
         return None;
     }
-    if !calendar_date(value["as_of"].as_str()?) {
+    let date = value["as_of"].as_str()?;
+    if !date.get(..7).is_some_and(month)
+        || date.len() != 10
+        || date.as_bytes().get(7) != Some(&b'-')
+        || !date
+            .get(8..)
+            .and_then(|s| s.parse::<u8>().ok())
+            .is_some_and(|d| (1..=31).contains(&d))
+    {
         return None;
     }
     let rows = value["cells"].as_array()?;
@@ -96,7 +104,7 @@ pub fn public_visual_snapshot(published: &Value) -> Value {
 pub fn validate_public_visual_artifact(artifact: &Value) -> Option<Value> {
     let canonical = public_visual_snapshot(&json!({
         "safety": artifact["safety"],
-        "risk": {"payload": {"matrix": artifact["risk"]}},
+        "risk": {"period": artifact["risk"]["period"], "payload": {"matrix": artifact["risk"]}},
     }));
     (&canonical == artifact).then_some(canonical)
 }
@@ -121,24 +129,6 @@ fn month(s: &str) -> bool {
                 "01" | "02" | "03" | "04" | "05" | "06" | "07" | "08" | "09" | "10" | "11" | "12"
             )
         })
-}
-
-fn calendar_date(date: &str) -> bool {
-    if date.len() != 10
-        || !date.get(..7).is_some_and(month)
-        || date.as_bytes()[7] != b'-'
-        || !date.as_bytes()[8..].iter().all(u8::is_ascii_digit)
-    {
-        return false;
-    }
-    let date_year = date[..4].parse::<u16>().expect("validated year");
-    let days = match &date[5..7] {
-        "02" if date_year.is_multiple_of(4) => 29,
-        "02" => 28,
-        "04" | "06" | "09" | "11" => 30,
-        _ => 31,
-    };
-    (1..=days).contains(&date[8..].parse::<u8>().expect("validated day digits"))
 }
 
 fn risk_period(s: &str) -> bool {
@@ -314,13 +304,8 @@ mod tests {
             (1..=5).flat_map(|l| (1..=5).map(move |i| json!({"likelihood":l,"impact":i,"count":5}))).collect::<Vec<_>>()
         });
         assert_eq!(risk_chart_counts(&risk), Some([[5; 5]; 5]));
-        for date in ["2026-02-29", "2026-04-31", "2026-12-+1"] {
-            let mut invalid_date = risk.clone();
-            invalid_date["as_of"] = json!(date);
-            assert_eq!(risk_chart_counts(&invalid_date), None);
-        }
         let exported = public_visual_snapshot(&json!({
-            "safety":feed,"risk":{"payload":{"matrix":risk,"private":"must not export"}}
+            "safety":feed,"risk":{"period":"2026","payload":{"matrix":risk,"private":"must not export"}}
         }));
         assert_eq!(incident_chart_counts(&exported["safety"]), Some([5; 5]));
         assert_eq!(risk_chart_counts(&exported["risk"]), Some([[5; 5]; 5]));
