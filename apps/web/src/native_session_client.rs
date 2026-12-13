@@ -12,12 +12,14 @@ use web_sys::{
 };
 
 const AUTH_REQUEST_TIMEOUT: Duration = Duration::from_secs(20);
-const FIREBASE_PORTAL_ORIGIN: &str = "https://aureka-rsudssma.pages.dev";
+const FIREBASE_PORTAL_URL: &str =
+    "https://aureka-rsudssma-staff.feri-prasetio.workers.dev/staff-login";
 
-fn firebase_portal_origin() -> bool {
-    web_sys::window()
-        .and_then(|window| window.location().origin().ok())
-        .is_some_and(|origin| origin == FIREBASE_PORTAL_ORIGIN)
+fn firebase_portal_available() -> bool {
+    option_env!("AUREKA_PUBLIC_STAFF_PORTAL_AVAILABLE") == Some("1")
+        && web_sys::window()
+            .and_then(|window| window.location().origin().ok())
+            .is_some_and(|origin| origin == "https://feriprasetio.github.io")
 }
 
 fn api_origin() -> Option<&'static str> {
@@ -151,8 +153,8 @@ pub fn HeaderAccount(
     notice: RwSignal<String>,
     busy: RwSignal<bool>,
 ) -> impl IntoView {
-    let entry_href = if firebase_portal_origin() {
-        "/staff-login"
+    let entry_href = if !configured() && firebase_portal_available() {
+        FIREBASE_PORTAL_URL
     } else {
         "#native-session"
     };
@@ -216,10 +218,10 @@ pub fn NativeSessionPanel(
             {(!enabled).then(|| view! {
                 <div class="entry-unavailable" role="status">
                     <strong>"Portal masuk staf"</strong>
-                    {if firebase_portal_origin() {
+                    {if firebase_portal_available() {
                         view! {
                             <p>"Masuk melalui akun Firebase AUREKA yang telah disetujui."</p>
-                            <a id="official-staff-login" class="entry-primary" href="/staff-login">"Masuk / Daftar akun"</a>
+                            <a id="official-staff-login" class="entry-primary" href=FIREBASE_PORTAL_URL rel="noreferrer">"Masuk / Daftar akun"</a>
                         }.into_any()
                     } else {
                         view! {

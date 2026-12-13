@@ -34,7 +34,7 @@ AUREKA_FIREBASE_AUTH_ENABLED = "0"
 AUREKA_FIREBASE_WORKSPACE_SESSIONS_ENABLED = "0"
 AUREKA_FIREBASE_PASSWORD_PORTAL_ENABLED = "0"
 AUREKA_FIREBASE_REGISTRATION_ENABLED = "0"
-# Independently reviewed same-origin public Firebase portal; recovery Access unchanged.
+# Public portal Worker via a restricted service binding; recovery Access unchanged.
 AUREKA_FIREBASE_PUBLIC_PORTAL_ENABLED = "0"
 # Enable only for an approved private Super Admin release.
 AUREKA_FIREBASE_ADMIN_ONLY = "0"

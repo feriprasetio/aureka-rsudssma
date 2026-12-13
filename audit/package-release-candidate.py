@@ -71,7 +71,7 @@ def validate(pages, worker, origin, neon_auth_url=""):
         if not proxy_files <= p.keys() or not p["_worker.js"].stat().st_size:
             raise ValueError("Same-origin Pages proxy missing")
         routes = json.loads(p["_routes.json"].read_text(encoding="utf-8"))
-        if routes != {"version": 1, "include": ["/api", "/api/*", "/healthz", "/readyz", "/staff-login", "/staff-login.js", "/staff-login.css", "/staff-login/*", "/staff-workspace", "/staff-workspace/*"], "exclude": []}:
+        if routes != {"version": 1, "include": ["/api", "/api/*", "/healthz", "/readyz"], "exclude": []}:
             raise ValueError("Unexpected Pages service proxy routes")
     elif proxy_files & p.keys():
         raise ValueError("Unexpected Pages service proxy in separate-origin build")
@@ -88,6 +88,17 @@ def validate(pages, worker, origin, neon_auth_url=""):
     wasm = [f.stat().st_size for n, f in worker if n.endswith(".wasm")]
     if not wasm or any(s == 0 for s in wasm) or sum(wasm) >= 3_000_000:
         raise ValueError("Worker WASM missing or too large")
+
+
+def include_staff_portal(worker, root):
+    portal = files(root)
+    if {name for name, _ in portal} != {"worker.mjs", "wrangler.toml"}:
+        raise ValueError("Unexpected staff portal deployment files")
+    if any(name == "portal" or name.startswith("portal/") for name, _ in worker):
+        raise ValueError("Staff portal archive collision")
+    if any(path.stat().st_size == 0 for _, path in portal):
+        raise ValueError("Empty staff portal deployment file")
+    return sorted(worker + [("portal/" + name, path) for name, path in portal])
 
 
 def snapshot(output, files_to_pack):
@@ -122,6 +133,9 @@ def main():
     pages = files(a.root / "apps/web/dist")
     worker = files(a.root / "crates/aureka-worker/build")
     validate(pages, worker, a.origin, a.neon_auth_url)
+    # Freeze the public gateway and its disabled-default deployment configuration
+    # in the same reviewed worker.tar; deploy its entrypoint separately.
+    worker = include_staff_portal(worker, a.root / "crates/aureka-worker/portal")
     if a.origin == "https://aureka-rsudssma.pages.dev":
         if (a.root / "apps/web/dist/_worker.js").read_bytes() != (a.root / "apps/web/pages-service-proxy.mjs").read_bytes():
             raise ValueError("Pages service proxy differs from reviewed source")

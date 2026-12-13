@@ -42,7 +42,7 @@ class Candidate(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "proxy missing"):
             p.validate(p.files(self.pages), p.files(self.worker), origin)
         (self.pages / "_worker.js").write_text("export default {};")
-        (self.pages / "_routes.json").write_text('{"version":1,"include":["/api","/api/*","/healthz","/readyz","/staff-login","/staff-login.js","/staff-login.css","/staff-login/*","/staff-workspace","/staff-workspace/*"],"exclude":[]}')
+        (self.pages / "_routes.json").write_text('{"version":1,"include":["/api","/api/*","/healthz","/readyz"],"exclude":[]}')
         p.validate(p.files(self.pages), p.files(self.worker), origin)
         (self.pages / "_routes.json").write_text('{"version":1,"include":["/*"],"exclude":[]}')
         with self.assertRaisesRegex(ValueError, "proxy routes"):
@@ -102,6 +102,21 @@ class Candidate(unittest.TestCase):
         p.snapshot(out, p.files(self.worker))
         with tarfile.open(out) as tar:
             self.assertEqual(tar.getnames(), ["index.js", "index_bg.wasm", "worker/shim.mjs"])
+
+    def test_staff_portal_in_exact_worker_archive(self):
+        portal = self.root / "portal"
+        portal.mkdir()
+        (portal / "worker.mjs").write_text("export default {};")
+        (portal / "wrangler.toml").write_text('workers_dev = false')
+        packed = p.include_staff_portal(p.files(self.worker), portal)
+        out = self.root / "staff-worker.tar"
+        p.snapshot(out, packed)
+        with tarfile.open(out) as tar:
+            self.assertIn("portal/worker.mjs", tar.getnames())
+            self.assertIn("portal/wrangler.toml", tar.getnames())
+        (portal / "unexpected.txt").write_text("unexpected")
+        with self.assertRaisesRegex(ValueError, "Unexpected staff portal"):
+            p.include_staff_portal(p.files(self.worker), portal)
 
     def test_worker_without_compatibility_shim(self):
         (self.worker / "worker/shim.mjs").unlink()

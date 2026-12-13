@@ -35,7 +35,7 @@ pub(crate) fn handles(path: &str) -> bool {
     )
 }
 const STAFF_ORIGIN: &str = "https://aureka-rsudssma.feri-prasetio.workers.dev";
-const PUBLIC_PORTAL_ORIGIN: &str = "https://aureka-rsudssma.pages.dev";
+const PUBLIC_PORTAL_ORIGIN: &str = "https://aureka-rsudssma-staff.feri-prasetio.workers.dev";
 const PROJECT: &str = "aureka-rsudssma";
 
 pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
@@ -73,6 +73,11 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
     // The Access-protected recovery origin retains its existing behavior.
     if public_portal && !admin_only {
         return respond(json!({"error":"not_found"}), 404, false);
+    }
+    // The public password portal uses cookie-session readback only.
+    // Keep the separate bearer-token exchange on the protected recovery origin.
+    if public_portal && path == PATH && req.method() != Method::Get {
+        return method_error("GET");
     }
     let form_enabled = persistence
         && env
