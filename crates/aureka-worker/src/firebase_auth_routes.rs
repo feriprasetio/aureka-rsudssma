@@ -21,7 +21,13 @@ const LOGIN_STATUS: &str = "/staff-login/status";
 pub(crate) fn handles(path: &str) -> bool {
     matches!(
         path,
-        PATH | LOGOUT | PASSWORD | VERIFY_EMAIL | LOGIN_PAGE | LOGIN_SCRIPT | LOGIN_STYLE | LOGIN_STATUS
+        PATH | LOGOUT
+            | PASSWORD
+            | VERIFY_EMAIL
+            | LOGIN_PAGE
+            | LOGIN_SCRIPT
+            | LOGIN_STYLE
+            | LOGIN_STATUS
     )
 }
 const STAFF_ORIGIN: &str = "https://aureka-rsudssma.feri-prasetio.workers.dev";
