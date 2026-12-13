@@ -118,6 +118,27 @@ try {
     assert.equal(await page.locator('#native-session form').count(),0);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'login '+width);
   }
+  if (!publicPortalAvailable) {
+    const reviewLink = page.locator('#login-visual-review');
+    assert.equal(await reviewLink.getAttribute('href'),'./login-review.html');
+    await reviewLink.click();
+    await page.locator('#login-review').waitFor();
+    assert.equal(await page.locator('form,script').count(),0);
+    assert.equal(await page.locator('input:not(:disabled),button:not(:disabled)').count(),0);
+    assert.match(await page.locator('#review-notice').innerText(),/Tidak menerima username atau kata sandi asli/);
+    assert.equal(await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content').then(s=>s.includes("connect-src 'none'; form-action 'none'")),true);
+    for (const width of [320,390,768,1440]) {
+      await page.setViewportSize({width,height:844});
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'login review '+width);
+      assert.equal(await page.locator('.authArcticShell').evaluate(el=>el.getBoundingClientRect().width<=421),true);
+      if (visualOut && [390,1440].includes(width)) {
+        await mkdir(visualOut,{recursive:true});
+        await page.screenshot({path:path.join(visualOut,'staff-login-review-'+width+'.png'),fullPage:true,animations:'disabled'});
+      }
+    }
+    await page.locator('a.authArcticEntryHome').click();
+    await page.locator('#native-session').waitFor();
+  }
   await page.setViewportSize({width:390,height:844});
   await page.locator('#native-session a[href="#landing"]').click();
   await page.locator('#public-landing').waitFor();

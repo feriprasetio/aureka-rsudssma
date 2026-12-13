@@ -226,6 +226,12 @@ pub fn NativeSessionPanel(
                     } else {
                         view! {
                             <p id="staff-portal-unavailable">"Layanan login produksi belum tersedia melalui halaman ini. Jangan memasukkan kredensial pada situs informasi publik."</p>
+                            {web_sys::window()
+                                .and_then(|window| window.location().origin().ok())
+                                .is_some_and(|origin| origin == "https://feriprasetio.github.io")
+                                .then(|| view! {
+                                    <a id="login-visual-review" class="entry-secondary" href="./login-review.html">"Lihat tampilan form login"</a>
+                                })}
                         }.into_any()
                     }}
                 </div>

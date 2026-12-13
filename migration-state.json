@@ -2622,5 +2622,24 @@
       "Android build/device testing and release approval"
     ],
     "release_allowed": false
+  },
+  "github_pages_staff_login_review": {
+    "scope": "Owner-selected GitHub Pages visual login review; Cloudflare Pages held until final approved deploy",
+    "target_base_sha": "b6ba91cb3799f11531393772edb2a70dfdadde54",
+    "source": "Existing source-derived staff portal HTML/CSS and font",
+    "changed_files": [
+      "audit/prepare-github-pages-preview.py",
+      "audit/browser-github-pages.mjs",
+      ".github/workflows/github-pages-preview.yml",
+      "apps/web/src/native_session_client.rs",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "test_evidence": "Pending exact candidate CI; public review has disabled controls, no form, no scripts, no auth traffic",
+    "blockers": [
+      "Actual Supabase login still requires approved Worker runtime; GitHub Pages static only",
+      "Exact production release approval and visual comparison remain open"
+    ],
+    "release_allowed": false
   }
 }
