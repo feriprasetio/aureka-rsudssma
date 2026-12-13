@@ -10,6 +10,7 @@ use worker::{
 
 pub(crate) const ISSUER: &str = "https://cgiznqvgrwpgmxqrmlga.supabase.co/auth/v1";
 type AuthResult<T> = Result<T, AuthError>;
+const LOCAL_LOGOUT: &str = "/logout?scope=local";
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -81,6 +82,16 @@ fn credentials(c: &Credentials, signup: bool) -> AuthResult<()> {
     Ok(())
 }
 
+fn request_method(endpoint: &str, has_body: bool) -> Method {
+    if endpoint == "/user" && has_body {
+        Method::Put
+    } else if endpoint == LOCAL_LOGOUT || has_body {
+        Method::Post
+    } else {
+        Method::Get
+    }
+}
+
 async fn request<T: serde::de::DeserializeOwned>(
     endpoint: &'static str,
     key: &str,
@@ -111,15 +122,9 @@ async fn request<T: serde::de::DeserializeOwned>(
             .map_err(|_| AuthError::Denied)?;
     }
     let mut init = RequestInit::new();
-    init.with_method(if endpoint == "/user" && body.is_some() {
-        Method::Put
-    } else if body.is_some() {
-        Method::Post
-    } else {
-        Method::Get
-    })
-    .with_headers(headers)
-    .with_redirect(RequestRedirect::Error);
+    init.with_method(request_method(endpoint, body.is_some()))
+        .with_headers(headers)
+        .with_redirect(RequestRedirect::Error);
     if let Some(body) = body {
         init.with_body(Some(body.to_string().into()));
     }
@@ -137,6 +142,13 @@ async fn request<T: serde::de::DeserializeOwned>(
             400 | 401 | 403 | 422 => return Err(AuthError::Denied),
             429 => return Err(AuthError::Limited),
             _ => return Err(AuthError::Unavailable),
+        }
+        // GoTrue local sign-out returns 204 without a JSON body.
+        if endpoint == LOCAL_LOGOUT {
+            if res.status_code() != 204 {
+                return Err(AuthError::Unavailable);
+            }
+            return serde_json::from_value(Value::Null).map_err(|_| AuthError::Unavailable);
         }
         let stream = res.stream().map_err(|_| AuthError::Unavailable)?;
         futures_util::pin_mut!(stream);
@@ -204,6 +216,10 @@ pub(crate) async fn exchange(p: Credentials, key: &str) -> AuthResult<Identity> 
     {
         return Err(AuthError::Denied);
     }
+    // This bridge does not retain or refresh the provider session. Revoke only
+    // that session before issuing the independent bounded application session.
+    // Never use global logout here: other devices must remain unaffected.
+    let _: Value = request(LOCAL_LOGOUT, key, None, Some(&token.access_token)).await?;
     Ok(Identity {
         issuer: c.iss,
         subject: c.sub,
@@ -389,6 +405,15 @@ mod tests {
             "aud":"authenticated","role":role,"exp":expiry});
         format!("a.{}.b", URL_SAFE_NO_PAD.encode(payload.to_string()))
     }
+    #[test]
+    fn local_logout_uses_post_without_a_request_body() {
+        assert!(matches!(request_method(LOCAL_LOGOUT, false), Method::Post));
+        assert_eq!(LOCAL_LOGOUT, "/logout?scope=local");
+        assert!(matches!(request_method("/user", false), Method::Get));
+        assert!(matches!(request_method("/user", true), Method::Put));
+        assert!(matches!(request_method("/recover", true), Method::Post));
+    }
+
     #[test]
     fn rejects_wrong_project_role_and_expiry() {
         assert!(claims(&token(ISSUER, "authenticated", 101), 100).is_ok());
