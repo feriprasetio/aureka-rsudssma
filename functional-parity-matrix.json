@@ -2651,5 +2651,30 @@
       "Production release requires independent evidence and approval."
     ],
     "release_allowed": false
+  },
+  "supabase_legacy_login_visual_candidate": {
+    "scope": "Source-derived compact login and gated Supabase recovery candidate; no production activation",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "target_base_sha": "a9bbce50904f05e5a323602e79cd768ee708135e",
+    "changed_files": [
+      "crates/aureka-worker/src/staff_portal/index.html",
+      "crates/aureka-worker/src/staff_portal/index.js",
+      "crates/aureka-worker/src/staff_portal/index.css",
+      "crates/aureka-worker/src/firebase_auth_routes.rs",
+      "crates/aureka-worker/src/supabase_identity.rs",
+      "crates/aureka-worker/portal/worker.mjs",
+      "crates/aureka-worker/wrangler.toml",
+      "audit/staff-password-portal.test.mjs",
+      "docs/SUPABASE_STAFF_AUTH.md",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "test_evidence": "Pending exact candidate CI and real-account/screenshot comparison",
+    "blockers": [
+      "Username and complete unit onboarding parity",
+      "Recovery template/MFA/global app-session revocation review",
+      "Worker size, CI, browser and production release evidence"
+    ],
+    "release_allowed": false
   }
 }

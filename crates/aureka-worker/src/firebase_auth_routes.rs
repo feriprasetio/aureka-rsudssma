@@ -15,6 +15,8 @@ const LOGOUT: &str = "/api/v1/firebase/staff-logout";
 const PASSWORD: &str = "/api/v1/firebase/password";
 const VERIFY_EMAIL: &str = "/api/v1/firebase/verify-email";
 const REGISTER: &str = "/api/v1/firebase/register";
+const RECOVER: &str = "/api/v1/supabase/recover";
+const RESET: &str = "/api/v1/supabase/reset";
 const LOGIN_PAGE: &str = "/staff-login";
 const LOGIN_SCRIPT: &str = "/staff-login.js";
 const LOGIN_STYLE: &str = "/staff-login.css";
@@ -28,6 +30,8 @@ pub(crate) fn handles(path: &str) -> bool {
             | PASSWORD
             | VERIFY_EMAIL
             | REGISTER
+            | RECOVER
+            | RESET
             | LOGIN_PAGE
             | LOGIN_SCRIPT
             | LOGIN_STYLE
@@ -105,6 +109,13 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
             .map(|flag| flag.to_string())
             .as_deref()
             == Some("1");
+    let recovery_enabled = supabase
+        && auth_enabled
+        && form_enabled
+        && env
+            .var("AUREKA_SUPABASE_RECOVERY_ENABLED")
+            .ok()
+            .is_some_and(|value| value.to_string() == "1");
     if path == WORKSPACE {
         if !auth_enabled || !form_enabled || !admin_only {
             return respond(json!({"error":"not_found"}), 404, false);
@@ -139,7 +150,10 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
                 "text/javascript; charset=utf-8",
             ),
             _ => static_resource(
-                include_str!("staff_portal/index.css"),
+                concat!(
+                    include_str!("../../../apps/web/typography.css"),
+                    include_str!("staff_portal/index.css")
+                ),
                 "text/css; charset=utf-8",
             ),
         };
@@ -162,7 +176,7 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
         });
         return if auth_enabled && form_enabled && provider_configured {
             respond(
-                json!({"available":true,"registration":registration_enabled,"provider":provider}),
+                json!({"available":true,"registration":registration_enabled,"provider":provider,"recovery":recovery_enabled}),
                 200,
                 false,
             )
@@ -173,6 +187,7 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
     if !auth_enabled
         || (matches!(path.as_str(), PASSWORD | VERIFY_EMAIL) && !form_enabled)
         || (path == REGISTER && !registration_enabled)
+        || (matches!(path.as_str(), RECOVER | RESET) && !recovery_enabled)
     {
         return respond(json!({"error":"not_found"}), 404, false);
     }
@@ -259,6 +274,28 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
                 .secret("AUREKA_SUPABASE_PUBLISHABLE_KEY")
                 .map_err(|_| AuthError::Unavailable)?
                 .to_string();
+            if path == RECOVER {
+                let email = bounded_body(&mut req, 8192).await?;
+                supabase_identity::recover(email, &key).await?;
+                return Ok(None);
+            }
+            if path == RESET {
+                let payload = bounded_body(&mut req, 8192).await?;
+                let reset = supabase_identity::verify_recovery(payload, &key).await?;
+                let mut client = connect_binding(env, "FIREBASE_AUTH_HYPERDRIVE").await?;
+                let staff = native_auth::managed_session(
+                    &mut client,
+                    &reset.identity.issuer,
+                    &reset.identity.subject,
+                )
+                .await?;
+                require_admin(&staff, admin_only)?;
+                reset.update(&key).await?;
+                if let Ok(token) = sessions::token_from_cookie(&req) {
+                    sessions::revoke(&mut client, &token).await?;
+                }
+                return Ok(None);
+            }
             if path == REGISTER {
                 let credentials = bounded_body(&mut req, 8192).await?;
                 supabase_identity::register(credentials, &key).await?;
@@ -329,6 +366,12 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
             max_age,
         ),
         Ok(Some((staff, None))) => respond(json!({"staff":staff}), 200, false),
+        Ok(None) if path == RESET => with_cookie(
+            respond(json!({"password_updated":true}), 200, false)?,
+            "",
+            0,
+        ),
+        Ok(None) if path == RECOVER => respond(json!({"recovery_requested":true}), 202, false),
         Ok(None) if path == REGISTER => respond(
             json!({"verification_requested":true,"staff_access":"pending_approval"}),
             202,
@@ -413,6 +456,6 @@ fn static_resource(contents: &'static str, content_type: &str) -> Result<Respons
     headers.set("Referrer-Policy", "no-referrer")?;
     headers.set("X-Frame-Options", "DENY")?;
     headers.set("Content-Security-Policy",
-        "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")?;
+        "default-src 'none'; script-src 'self'; style-src 'self'; font-src data:; img-src https://aureka-rsudssma.pages.dev/logo-aureka-v2.svg; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")?;
     Ok(response)
 }

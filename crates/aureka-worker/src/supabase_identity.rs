@@ -111,7 +111,9 @@ async fn request<T: serde::de::DeserializeOwned>(
             .map_err(|_| AuthError::Denied)?;
     }
     let mut init = RequestInit::new();
-    init.with_method(if body.is_some() {
+    init.with_method(if endpoint == "/user" && body.is_some() {
+        Method::Put
+    } else if body.is_some() {
         Method::Post
     } else {
         Method::Get
@@ -234,6 +236,96 @@ pub(crate) async fn resend(p: EmailAddress, key: &str) -> AuthResult<()> {
     )
     .await?;
     Ok(())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct RecoveryPayload {
+    token_hash: String,
+    password: String,
+}
+
+pub(crate) struct RecoveryExchange {
+    pub identity: Identity,
+    token: String,
+    password: String,
+}
+
+pub(crate) async fn recover(p: EmailAddress, key: &str) -> AuthResult<()> {
+    if p.email.trim().is_empty() || p.email.trim().len() > 254 || !p.email.contains('@') {
+        return Err(AuthError::Invalid);
+    }
+    // Do not disclose whether the address has an account.
+    match request::<Value>(
+        "/recover",
+        key,
+        Some(json!({"email":p.email.trim()})),
+        None,
+    )
+    .await
+    {
+        Ok(_) | Err(AuthError::Denied) => Ok(()),
+        Err(e) => Err(e),
+    }
+}
+
+pub(crate) async fn verify_recovery(p: RecoveryPayload, key: &str) -> AuthResult<RecoveryExchange> {
+    if !(32..=128).contains(&p.token_hash.len())
+        || !p
+            .token_hash
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+        || !(12..=128).contains(&p.password.chars().count())
+        || p.password.contains('\0')
+    {
+        return Err(AuthError::Invalid);
+    }
+    let token: Token = request(
+        "/verify",
+        key,
+        Some(json!({"token_hash":p.token_hash,"type":"recovery"})),
+        None,
+    )
+    .await?;
+    let now = Date::now().as_millis() / 1000;
+    let c = claims(&token.access_token, now)?;
+    let user: User = request("/user", key, None, Some(&token.access_token)).await?;
+    if user.id != c.sub
+        || user.role != "authenticated"
+        || user.is_anonymous
+        || user
+            .email_confirmed_at
+            .as_ref()
+            .is_none_or(|s| s.is_empty())
+        || c.exp <= Date::now().as_millis() / 1000
+    {
+        return Err(AuthError::Denied);
+    }
+    Ok(RecoveryExchange {
+        identity: Identity {
+            issuer: c.iss,
+            subject: c.sub,
+            expires_at: c.exp,
+        },
+        token: token.access_token,
+        password: p.password,
+    })
+}
+
+impl RecoveryExchange {
+    pub(crate) async fn update(self, key: &str) -> AuthResult<()> {
+        let user: User = request(
+            "/user",
+            key,
+            Some(json!({"password":self.password})),
+            Some(&self.token),
+        )
+        .await?;
+        if user.id != self.identity.subject {
+            return Err(AuthError::Denied);
+        }
+        Ok(())
+    }
 }
 
 #[cfg(test)]
