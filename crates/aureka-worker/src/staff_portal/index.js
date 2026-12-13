@@ -20,7 +20,7 @@ const syncControls = () => {
   email.disabled = disabled;
   password.disabled = disabled;
   if (togglePassword) togglePassword.disabled = disabled;
-  form.querySelector('button').disabled = disabled;
+  form.querySelector('button[type="submit"]').disabled = disabled;
   verifyEmail.disabled = disabled;
   register.disabled = disabled || !registrationAvailable;
 };
