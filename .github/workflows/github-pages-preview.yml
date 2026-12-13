@@ -1,10 +1,12 @@
-name: GitHub Pages synthetic preview
+name: GitHub Pages production release
 on:
   pull_request:
     branches: [main]
     paths:
       - '.github/workflows/github-pages-preview.yml'
       - 'audit/prepare-github-pages-preview.py'
+      - 'audit/prepare-github-pages-release.py'
+      - 'audit/browser-github-production.mjs'
       - 'crates/aureka-worker/src/staff_portal/index.html'
       - 'crates/aureka-worker/src/staff_portal/index.css'
       - 'audit/browser-github-pages.mjs'
@@ -24,7 +26,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: github-pages-synthetic-preview-${{ github.ref }}
+  group: github-pages-production-${{ github.ref }}
   cancel-in-progress: false
 jobs:
   build:
@@ -48,14 +50,14 @@ jobs:
           unset AUREKA_API_ORIGIN AUREKA_NEON_AUTH_URL AUREKA_PREVIEW_PUBLIC_URL
           bash scripts/build-pages-preview.sh
           mkdir -p "$RUNNER_TEMP/aureka-browser"
-          cp audit/browser-preview.mjs audit/browser-github-pages.mjs "$RUNNER_TEMP/aureka-browser/"
+          cp audit/browser-preview.mjs audit/browser-github-pages.mjs audit/browser-github-production.mjs "$RUNNER_TEMP/aureka-browser/"
           npm install --prefix "$RUNNER_TEMP/aureka-browser" --ignore-scripts --no-audit --no-fund --save-exact playwright@1.58.2
           bash audit/install-ci-chromium.sh "$RUNNER_TEMP/aureka-browser/node_modules/.bin/playwright"
           python3 -m http.server 8765 --bind 127.0.0.1 --directory apps/web/dist > "$RUNNER_TEMP/aureka-http.log" 2>&1 &
           trap 'kill $! 2>/dev/null || true' EXIT
           for i in $(seq 1 30); do if curl -fs http://127.0.0.1:8765/ >/dev/null; then break; fi; sleep 1; done
           node "$RUNNER_TEMP/aureka-browser/browser-preview.mjs"
-      - name: Build public project subpath and verify synthetic artifact
+      - name: Run isolated project-subpath fixture regression (never published)
         env:
           # Explicit owner activation after the separate Worker is verified.
           # PR previews remain credential-free and never advertise an unverified portal.
@@ -67,25 +69,32 @@ jobs:
           python3 audit/prepare-github-pages-preview.py
           AUREKA_VISUAL_REVIEW_DIR="$RUNNER_TEMP/aureka-ui-review" node "$RUNNER_TEMP/aureka-browser/browser-github-pages.mjs" apps/web/dist
           git diff --exit-code
+
+      - name: Build exact production frontend for GitHub Pages
+        env:
+          AUREKA_API_ORIGIN: https://aureka-rsudssma.pages.dev
+          AUREKA_NEON_AUTH_URL: https://ep-bold-mode-bip987bx.neonauth.c-5.ap-southeast-1.aws.neon.tech/aureka_identity/auth
+        run: |
+          set -euo pipefail
+          unset AUREKA_STAFF_ORIGIN AUREKA_PUBLIC_STAFF_PORTAL_AVAILABLE
+          AUREKA_PREVIEW_PUBLIC_URL=/aureka-rsudssma/ bash scripts/build-pages-preview.sh
+          python3 audit/prepare-github-pages-release.py
+          node "$RUNNER_TEMP/aureka-browser/browser-github-production.mjs" apps/web/dist
+          git diff --exit-code
           printf '%s\n' "$GITHUB_SHA" > apps/web/dist/aureka-build.txt
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: aureka-synthetic-ui-review-36-views
-          path: ${{ runner.temp }}/aureka-ui-review/
-          if-no-files-found: error
-          retention-days: 7
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b
+        if: github.event_name != 'pull_request'
         with:
           path: apps/web/dist
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: aureka-github-pages-synthetic-preview
+          name: aureka-github-pages-production
           path: apps/web/dist/
           if-no-files-found: error
           retention-days: 7
   deploy:
-    # Owner-authorized static preview only. Never deploy a PR or production backend.
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.AUREKA_GITHUB_PREVIEW_ENABLED != '0'
+    # Publish only the production build from main; never deploy a PR.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.AUREKA_GITHUB_PRODUCTION_ENABLED != '0'
     needs: build
     runs-on: ubuntu-24.04
     permissions:
@@ -97,7 +106,7 @@ jobs:
     steps:
       - name: Verify GitHub Pages publishing configuration
         uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b
-      - name: Publish validated synthetic static artifact only
+      - name: Publish validated production static artifact
         id: deployment
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e
       - name: Verify live site serves this Rust build (not README)
@@ -110,7 +119,7 @@ jobs:
             marker="$(curl --fail --silent --show-error --max-time 10 -H 'Cache-Control: no-cache' "${site}aureka-build.txt?sha=${EXPECTED_SHA}" || true)"
             if [[ "$marker" == "$EXPECTED_SHA" ]] && curl --fail --silent --show-error --max-time 10 -H 'Cache-Control: no-cache' "${site}?sha=${EXPECTED_SHA}" -o "$RUNNER_TEMP/aureka-live.html"; then
               if grep -q 'TrunkApplicationStarted' "$RUNNER_TEMP/aureka-live.html" && grep -Eq 'aureka-web-[0-9a-f]+_bg\.wasm' "$RUNNER_TEMP/aureka-live.html"; then
-                echo "Verified live Rust/WASM preview at $site ($EXPECTED_SHA)"
+                echo "Verified live Rust/WASM production release at $site ($EXPECTED_SHA)"
                 exit 0
               fi
             fi

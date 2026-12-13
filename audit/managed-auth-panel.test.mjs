@@ -73,8 +73,8 @@ test("unverified identity does not fetch a token",async()=>{
   assert.equal(h.calls().tokens,0);
   assert.equal(h.requests.length,0);
 });
-test("no provider initialization on GitHub or preview",async()=>{
-  for (const href of ["https://feriprasetio.github.io/aureka-rsudssma/","https://preview.aureka-rsudssma.pages.dev/"]) {
+test("no provider initialization on unrelated GitHub paths or nonproduction hosts",async()=>{
+  for (const href of ["https://feriprasetio.github.io/other-project/","https://preview.aureka-rsudssma.pages.dev/"]) {
     const h=setup({href});await flush();
     assert.equal(h.calls().init,0);
     assert.equal(h.panel.markup,"");
@@ -86,4 +86,14 @@ test("disconnect during provider lookup stops token retrieval",async()=>{
   h.panel.isConnected=false;h.panel.disconnectedCallback();
   resolve({data:{user:{emailVerified:true}}});await flush();
   assert.equal(h.calls().tokens,0);
+});
+
+test("GitHub production sign-in uses its own callback and shared canonical API",async()=>{
+  const h=setup({href:"https://feriprasetio.github.io/aureka-rsudssma/",getSession:async()=>({data:{user:{emailVerified:true}}})});await flush();
+  assert.equal(h.requests[0].url,"https://aureka-rsudssma.pages.dev/api/v1/managed/session");
+  assert.equal(h.requests[0].options.mode,"cors");
+  assert.equal(h.requests[0].options.credentials,"omit");
+  assert.equal(h.events.length,1);
+  h.form.submit({preventDefault(){}});await flush();
+  assert.equal(h.social[0].callbackURL,"https://feriprasetio.github.io/aureka-rsudssma/#native-session");
 });

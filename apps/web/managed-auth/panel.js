@@ -1,7 +1,14 @@
 import { createAuthClient } from "@neon/auth";
 
 const production = "https://aureka-rsudssma.pages.dev";
-const callbackURL = production + "/#native-session";
+const github = "https://feriprasetio.github.io";
+const githubPath = "/aureka-rsudssma/";
+const githubRelease = location.origin === github &&
+  [githubPath, githubPath + "index.html"].includes(location.pathname);
+const allowedRelease = location.origin === production || githubRelease;
+const callbackURL = githubRelease ? github + githubPath + "#native-session" : production + "/#native-session";
+const apiBase = githubRelease ? production : "";
+const requestMode = githubRelease ? "cors" : "same-origin";
 let authClient;
 let restoreAllowed = true;
 let signingOut = false;
@@ -22,7 +29,7 @@ async function providerLogout() {
     signingOut = false;
   }
 }
-if (location.origin === production) {
+if (allowedRelease) {
   window.addEventListener("aureka-managed-signout", () => {
     void providerLogout().catch(() => {});
   });
@@ -30,7 +37,7 @@ if (location.origin === production) {
 
 class ManagedAuthPanel extends HTMLElement {
   connectedCallback() {
-    if (location.origin !== production || this.querySelector("form")) return;
+    if (!allowedRelease || window.top !== window.self || this.querySelector("form")) return;
     const client = auth();
     this.innerHTML = `
       <form>
@@ -59,9 +66,9 @@ class ManagedAuthPanel extends HTMLElement {
       const token = assertSuccess(await client.token())?.token;
       if (!active || !restoreAllowed) return;
       if (typeof token !== "string" || !/^[A-Za-z0-9_-]+[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]+$/.test(token)) throw new Error("Missing access token");
-      const response = await fetch("/api/v1/managed/session", {
+      const response = await fetch(apiBase + "/api/v1/managed/session", {
         method: "POST",
-        mode: "same-origin",
+        mode: requestMode,
         headers: { Authorization: `Bearer ${token}` },
         credentials: "omit",
         cache: "no-store",
@@ -84,8 +91,8 @@ class ManagedAuthPanel extends HTMLElement {
       }
       if (!active || !this.isConnected || !restoreAllowed) {
         // Best effort revoke a newly issued session when the entry is unmounted.
-        await fetch("/api/v1/managed/logout", {
-          method: "POST", mode: "same-origin", credentials: "omit", cache: "no-store", redirect: "error",
+        await fetch(apiBase + "/api/v1/managed/logout", {
+          method: "POST", mode: requestMode, credentials: "omit", cache: "no-store", redirect: "error",
           headers: { Authorization: `Bearer ${application.access_token}` },
           signal: AbortSignal.timeout(10000),
         });
