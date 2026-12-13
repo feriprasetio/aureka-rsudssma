@@ -340,7 +340,14 @@ try {
  const clinicalCategory=page.locator('details[data-arctic-category="clinical_performance"]');
  assert.equal(await clinicalCategory.isVisible(),true);
  if(!await clinicalCategory.evaluate(node=>node.open)) await clinicalCategory.locator('summary').click();
- await page.locator('a.workspace-link[href="#/peningkatan-kinerja-klinis"]').click();
+ const clinicalDestination=clinicalCategory.locator('a.workspace-link[href="#/peningkatan-kinerja-klinis"]');
+ await clinicalDestination.press('Escape');
+ await page.locator('#workspace-nav').waitFor({state:'hidden'});
+ assert.equal(await page.locator('#mobile-menu-toggle').getAttribute('aria-expanded'),'false');
+ assert.equal(await page.evaluate(()=>document.activeElement?.id),'mobile-menu-toggle');
+ await page.locator('#mobile-menu-toggle').click();
+ if(!await clinicalCategory.evaluate(node=>node.open)) await clinicalCategory.locator('summary').click();
+ await clinicalDestination.click();
  // The previous route remains mounted until the hashchange is processed.
  // Wait for the actual destination, not merely the shared route container.
  await page.locator('#workspace-route[data-workspace-section="audit-pathway"]').waitFor();
