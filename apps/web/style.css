@@ -488,56 +488,64 @@ button{background:var(--accent);color:var(--on-accent);border-color:var(--accent
 }
 @media(max-width:480px){.empty-flow li{flex-direction:column;align-items:start;font-size:.8rem}.empty-register-table{min-width:400px}.empty-workspace-head{padding:12px}}
 
-/* Public landing: quiet, editorial interface with existing approved theme tokens.
-   No visual or behavior changes to login or internal workspaces. */
-.shell[data-entry=true]:has(#public-landing) .main{max-width:1240px;width:100%;padding:clamp(18px,4vw,52px)}
-.shell[data-entry=true]:has(#public-landing) .topbar{padding-inline:max(16px,calc((100% - 1136px)/2));min-height:72px}
-#public-landing{gap:0}
-#public-landing .entry-hero{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:24px;background:transparent;border:0;border-radius:0;min-height:0;padding:clamp(18px,4vw,48px) 0 clamp(28px,4vw,46px)}
+/* V4: brand-led public portal. Preserve workspace preferences; public entry
+   uses a dedicated hospital accent with light/dark variants. */
+.shell[data-entry=true]:has(#public-landing){--public-accent:#08766b;--public-ink:#122b31;--public-muted:#47616a;--public-bg:#f2f7f7;--public-card:#fff;--public-line:#d6e4e5;--public-tint:#e3f3ef;--public-on-accent:#fff;background:var(--public-bg);color:var(--public-ink)}
+.shell[data-entry=true][data-mode=dark]:has(#public-landing){--public-accent:#79d9c5;--public-ink:#eaf5f3;--public-muted:#b2ccca;--public-bg:#0d1e23;--public-card:#152a30;--public-line:#30484b;--public-tint:#203e3b;--public-on-accent:#102b2a}
+@media(prefers-color-scheme:dark){.shell[data-entry=true][data-mode=system]:has(#public-landing){--public-accent:#79d9c5;--public-ink:#eaf5f3;--public-muted:#b2ccca;--public-bg:#0d1e23;--public-card:#152a30;--public-line:#30484b;--public-tint:#203e3b;--public-on-accent:#102b2a}}
+.shell[data-entry=true]:has(#public-landing) .main{max-width:1320px;width:100%;padding:clamp(16px,3.5vw,44px)}
+.shell[data-entry=true]:has(#public-landing) .topbar{padding-inline:max(16px,calc((100% - 1232px)/2));min-height:76px;background:var(--public-card);color:var(--public-ink);border-color:var(--public-line)}
+.shell[data-entry=true]:has(#public-landing) .topbar .brand small{color:var(--public-muted)}
+.shell[data-entry=true]:has(#public-landing) .topbar .brand strong{font-size:1.1rem}
+.shell[data-entry=true]:has(#public-landing) .header-account .entry-primary{background:var(--public-accent);border-color:var(--public-accent);color:var(--public-on-accent)!important;border-radius:10px;min-height:46px}
+#public-landing{gap:24px;color:var(--public-ink);--text:var(--public-ink);--muted:var(--public-muted);--surface:var(--public-card);--field:var(--public-tint);--border:var(--public-line);--accent:var(--public-accent);--on-accent:var(--public-on-accent)}
+#public-landing .entry-hero{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:24px;background:linear-gradient(120deg,var(--public-card),var(--public-tint));border:1px solid var(--public-line);border-radius:22px;min-height:0;padding:clamp(24px,4vw,46px)}
 #public-landing .entry-hero-copy{min-width:0}
-#public-landing .entry-hero .eyebrow{font-size:.8rem;line-height:1.5;font-weight:550;color:var(--muted);margin:0 0 14px}
-#public-landing .entry-hero h1{font-size:clamp(2.15rem,4.5vw,3.7rem);line-height:1.12;letter-spacing:-.045em;margin:0 0 14px;max-width:none;font-weight:750}
-#public-landing .entry-hero h1 span{display:block;color:var(--accent)}
-#public-landing .entry-hero p:not(.eyebrow){font-size:clamp(.95rem,1.5vw,1.05rem);line-height:1.6;margin:0;color:var(--muted)}
+#public-landing .entry-hero .eyebrow{font-size:.88rem;line-height:1.5;font-weight:600;color:var(--public-muted);margin:0 0 16px}
+#public-landing .entry-hero h1{font-size:clamp(2.2rem,4.3vw,3.6rem);line-height:1.1;letter-spacing:-.045em;margin:0 0 14px;max-width:none;font-weight:750}
+#public-landing .entry-hero h1 span{display:block;color:var(--public-accent)}
+#public-landing .entry-hero p:not(.eyebrow){font-size:1rem;line-height:1.6;margin:0;color:var(--public-muted)}
 #public-landing .entry-actions{margin:0;justify-content:flex-end;align-items:center;gap:8px}
-#public-landing #entry-explore{display:inline-flex;align-items:center;justify-content:center;gap:12px;background:var(--surface);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:10px 15px;font-size:.85rem;min-height:44px}
-#public-landing #entry-explore span{color:var(--accent);font-size:1.1rem}
-#public-landing #entry-explore:hover{border-color:var(--accent)}
-#public-landing .entry-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin:0;padding:0;background:transparent;border-bottom:1px solid var(--border)}
-#public-landing .entry-tabs button{position:relative;border:0;border-radius:0;background:transparent;color:var(--muted);min-height:56px;font-size:.9rem;line-height:1.45;padding:12px 8px;text-align:center}
-#public-landing .entry-tabs button[aria-pressed=true]{color:var(--accent);background:transparent;box-shadow:inset 0 -3px var(--accent);font-weight:750}
-#public-landing .entry-tabs button:hover{color:var(--text);background:var(--field)}
-#public-landing .entry-public-section{min-width:0;padding:clamp(24px,4vw,38px) 0 0}
-#public-landing .entry-public-section h2{font-size:clamp(1.35rem,2.1vw,1.8rem);letter-spacing:-.025em;line-height:1.3}
-#public-landing .entry-section-heading .hint{margin:7px 0 0;font-size:.85rem;line-height:1.55}
+#public-landing #entry-explore{display:inline-flex;align-items:center;justify-content:center;gap:12px;background:var(--public-accent);border:1px solid var(--public-accent);color:var(--public-on-accent);border-radius:10px;padding:12px 16px;font-size:.92rem;min-height:46px}
+#public-landing #entry-explore span{font-size:1.1rem}
+#public-landing .entry-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:0;padding:6px;background:var(--public-card);border:1px solid var(--public-line);border-radius:13px}
+#public-landing .entry-tabs button{position:relative;border:0;border-radius:8px;background:transparent;color:var(--public-muted);min-height:54px;font-size:.9rem;line-height:1.45;padding:12px 8px;text-align:center}
+#public-landing .entry-tabs button[aria-pressed=true]{color:var(--public-on-accent);background:var(--public-accent);font-weight:700}
+#public-landing .entry-tabs button:not([aria-pressed=true]):hover{color:var(--public-ink);background:var(--public-tint)}
+#public-landing .entry-public-section{min-width:0;padding:4px 0 0}
+#public-landing .entry-public-section h2{font-size:clamp(1.4rem,2.2vw,1.9rem);letter-spacing:-.025em;line-height:1.3}
+#public-landing .entry-section-heading .hint{margin:7px 0 0;font-size:.9rem;line-height:1.55}
 #public-landing .entry-filter{display:grid;gap:12px;margin-block:20px 16px}
-#public-landing .entry-filter .entry-search{margin:0;max-width:460px;gap:5px;font-size:.82rem}
-#public-landing .entry-search input{background:var(--surface);border:1px solid var(--border);border-radius:10px;color:var(--text);padding:11px 14px}
+#public-landing .entry-filter .entry-search{margin:0;max-width:500px;gap:6px;font-size:.88rem}
+#public-landing .entry-search input{background:var(--public-card);border:1px solid var(--public-line);border-radius:10px;color:var(--public-ink);padding:12px 14px;min-height:48px}
 #public-landing .entry-clusters{gap:6px}
-#public-landing .entry-clusters button{border-radius:8px;font-size:.8rem;min-height:44px;padding:8px 12px}
-#public-landing .entry-clusters button[aria-pressed=true]{background:var(--field);border-color:var(--accent);color:var(--accent)}
-#public-landing .entry-filter #public-inm-count{font-size:.78rem}
-#public-landing .entry-indicators{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px;border-top:1px solid var(--border)}
-#public-landing .entry-indicator{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:7px 12px;padding:18px 0;border:0;border-radius:0;border-bottom:1px solid var(--border);background:transparent;min-height:104px}
-#public-landing .entry-indicator-main{min-width:0;display:grid;gap:6px}
-#public-landing .entry-indicator-main small{font-size:.72rem;font-weight:750;letter-spacing:.04em;color:var(--accent)}
-#public-landing .entry-indicator h3{font-size:.95rem;font-weight:650;line-height:1.5}
-#public-landing .entry-indicator-value{max-width:100px;text-align:right;padding-top:2px}
-#public-landing .entry-indicator-value p{font-size:.73rem;line-height:1.45}
-#public-landing .entry-indicator button{grid-column:1/-1;justify-self:start;margin:0;background:transparent;color:var(--accent);border:0;padding:0 6px 0 0;font-size:.8rem;min-height:44px;border-radius:6px}
+#public-landing .entry-clusters button{border-radius:8px;font-size:.85rem;min-height:44px;padding:8px 12px}
+#public-landing .entry-clusters button[aria-pressed=true]{background:var(--public-tint);border-color:var(--public-accent);color:var(--public-accent)}
+#public-landing .entry-filter #public-inm-count{font-size:.85rem}
+#public-landing .entry-indicators{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+#public-landing .entry-indicator{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:12px;padding:20px;border:1px solid var(--public-line);border-radius:16px;background:var(--public-card);min-height:166px}
+#public-landing .entry-indicator-main{min-width:0;display:grid;gap:9px}
+#public-landing .entry-indicator-main small{font-size:.76rem;font-weight:750;letter-spacing:.04em;color:var(--public-accent);background:var(--public-tint);border-radius:6px;padding:4px 8px;justify-self:start}
+#public-landing .entry-indicator h3{font-size:1rem;font-weight:650;line-height:1.5}
+#public-landing .entry-indicator-value{min-width:0;text-align:left;padding:0}
+#public-landing .entry-indicator-value p{font-size:.85rem;line-height:1.45}
+#public-landing .entry-indicator button{display:flex;align-items:center;justify-content:space-between;gap:8px;grid-column:1/-1;justify-self:stretch;margin:0;background:transparent;color:var(--public-accent);border:0;border-top:1px solid var(--public-line);padding:8px 0 0;font-size:.88rem;min-height:44px;border-radius:0;text-align:left}
 #public-landing .entry-indicator button:hover{text-decoration:underline}
-#public-landing .entry-detail{grid-column:1/-1;line-height:1.6;font-size:.85rem}
-#public-landing .entry-chart{margin:20px 0 0;border-radius:14px;padding:clamp(14px,3vw,28px)}
-#public-landing .entry-footer{margin-top:36px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-#public-landing .entry-footer p{margin:0;font-size:.78rem}
-@media(max-width:720px){
+#public-landing .entry-detail{grid-column:1/-1;line-height:1.6;font-size:.9rem}
+#public-landing .entry-chart{margin:20px 0 0;border-radius:16px;padding:clamp(12px,3vw,28px)}
+#public-landing .entry-footer{margin-top:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#public-landing .entry-footer p{margin:0;font-size:.82rem}
+@media(max-width:1050px){#public-landing .entry-indicators{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:720px),(pointer:coarse) and (orientation:portrait) and (max-width:1100px){
   .shell[data-entry=true]:has(#public-landing) .main{padding:16px 14px 24px}
   .shell[data-entry=true]:has(#public-landing) .topbar{padding:10px 12px;min-height:64px}
   .shell[data-entry=true]:has(#public-landing) .topbar .preferences{width:auto;justify-content:flex-end}
-  #public-landing .entry-hero{grid-template-columns:minmax(0,1fr);gap:16px;padding:18px 0 24px}
+  #public-landing{gap:18px}
+  #public-landing .entry-hero{grid-template-columns:minmax(0,1fr);gap:18px;padding:22px 18px;border-radius:16px}
   #public-landing .entry-hero h1{font-size:clamp(1.95rem,7.4vw,2.65rem)}
   #public-landing .entry-actions{justify-content:flex-start}
   #public-landing .entry-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
-  #public-landing .entry-tabs button{font-size:.83rem;min-height:52px;padding:10px 6px}
+  #public-landing .entry-tabs button{font-size:.85rem;min-height:54px;padding:10px 6px}
   #public-landing .entry-indicators{grid-template-columns:minmax(0,1fr)}
+  #public-landing .entry-indicator{padding:16px;min-height:0;gap:9px}
 }
