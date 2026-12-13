@@ -2630,6 +2630,28 @@
     ],
     "release_allowed": false
   },
+  "blueprint_v3_public_checkpoint": {
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "baseline_target_sha": "683584fecae6dd1eff540267bc6fa45be6c6bd4d",
+    "scope": "Blueprint v3 LP-01, LP-06, LP-08, LP-09, LP-11, LP-13 and LP-18: canonical build-time chart artifact validation and shared INM filter results.",
+    "files_changed": [
+      "apps/web/Cargo.toml",
+      "apps/web/build.rs",
+      "apps/web/src/public_landing.rs",
+      "crates/engine/src/public_feed.rs",
+      "audit/browser-github-pages.mjs",
+      "docs/BLUEPRINT_V3_NON_LOGIN_EVIDENCE.md",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "test_evidence": "Canonical/invalid snapshot regression assertions, existing source public feed and public Pages browser workflows.",
+    "performance_evidence": "One filter pass per query/group update; no network fetch. Exact browser and WASM budgets require CI and measurement.",
+    "blockers": [
+      "Approved provider data, publisher and cross-snapshot privacy evidence are pending.",
+      "Production release requires independent evidence and approval."
+    ],
+    "release_allowed": false
+  },
   "staff_public_entry_availability": {
     "baseline_target_sha": "ddec1f36b813d765000644867bec0b3fa98cc2d2",
     "scope": "Show the public portal status by default and publish the private entry link only after verified availability.",

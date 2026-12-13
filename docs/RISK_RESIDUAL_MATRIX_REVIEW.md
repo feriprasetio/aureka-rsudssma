@@ -1,0 +1,5 @@
+# Residual risk matrix: internal review candidate
+
+The source register has nullable residual coordinates and scores, whereas inherent fields have defaults. Do not treat default inherent fields as assessed evidence. The native repository review method checks ADMIN/PMKP and two existing permissions before one grouped query. It returns only aggregate candidate cells with consistent residual coordinates, scores and levels, no small nonzero counts, no empty or duplicate groups. The pure engine withholds the whole matrix when any source group is missing or invalid. PostgreSQL grouping is bounded to at most 26 returned rows, not a full record transfer.
+
+This is not an approved public snapshot: the method has no HTTP route, does not write snapshots, and explicitly marks publication_allowed false. A reviewer must establish hospital-wide visibility, the official matrix and assessment provenance, verify as-of and period, and follow existing dual approval and privacy checks. No new schema, provider call, or production mutation. Do not infer assessment approval from non-null values alone.
