@@ -144,3 +144,29 @@ test("staff gateway never forwards placeholder, Access redirect or disabled auth
   const disabled=await staffPortal.fetch(new Request(staffOrigin+"/staff-login"),{AUREKA_API:{fetch:async()=>assert.fail("flag off")}});
   assert.equal(disabled.status,503);
 });
+
+test("GitHub production origin can call only bearer-only managed session routes",async()=>{
+  const github="https://feriprasetio.github.io";
+  const calls=[];
+  const env={AUREKA_API:{fetch:async req=>{
+    calls.push(new URL(req.url).pathname);
+    assert.equal(req.headers.get("Origin"),origin);
+    assert.equal(req.headers.get("Cookie"),null);
+    assert.equal(req.headers.get("Authorization"),"Bearer synthetic");
+    return Response.json({error:"unauthorized"},{status:401,headers:{"Set-Cookie":"forbidden=1","Access-Control-Allow-Credentials":"true"}});
+  }}};
+  for(const [path,method] of [["/api/v1/managed/session","POST"],["/api/v1/managed/active","GET"],["/api/v1/managed/logout","POST"]]){
+    const opts=await proxy.fetch(new Request(origin+path,{method:"OPTIONS",headers:{Origin:github,"Access-Control-Request-Method":method,"Access-Control-Request-Headers":"authorization"}}),env);
+    assert.equal(opts.status,204);
+    assert.equal(opts.headers.get("Access-Control-Allow-Origin"),github);
+    const result=await proxy.fetch(new Request(origin+path,{method,headers:{Origin:github,Authorization:"Bearer synthetic"}}),env);
+    assert.equal(result.status,401);
+    assert.equal(result.headers.get("Access-Control-Allow-Origin"),github);
+    assert.equal(result.headers.get("Access-Control-Allow-Credentials"),null);
+    assert.equal(result.headers.get("Set-Cookie"),null);
+  }
+  assert.equal((await proxy.fetch(new Request(origin+"/api/v1/native/login",{method:"POST",headers:{Origin:github,Authorization:"Bearer synthetic"}}),env)).status,403);
+  assert.equal((await proxy.fetch(new Request(origin+"/api/v1/managed/session",{method:"POST",headers:{Origin:github,Cookie:"a=b",Authorization:"Bearer synthetic"}}),env)).status,403);
+  assert.equal((await proxy.fetch(new Request(origin+"/api/v1/managed/session",{method:"POST",headers:{Origin:github}}),env)).status,401);
+  assert.equal(calls.length,3);
+});

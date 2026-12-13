@@ -43,7 +43,7 @@ async fn call(
     token: Option<&str>,
 ) -> Result<Value, &'static str> {
     let origin = if matches!(path, MANAGED_ACTIVE_PATH | MANAGED_LOGOUT_PATH) {
-        managed_google_configured().then_some("")
+        managed_google_api()
     } else {
         api_origin()
     }
@@ -79,7 +79,11 @@ async fn send(
     .abort_signal(Some(signal))
     .cache(RequestCache::NoStore)
     .credentials(RequestCredentials::Omit)
-    .mode(RequestMode::SameOrigin)
+    .mode(if origin.is_empty() {
+        RequestMode::SameOrigin
+    } else {
+        RequestMode::Cors
+    })
     .redirect(RequestRedirect::Error)
     .header("Accept", "application/json");
     if let Some(token) = token {
@@ -114,6 +118,20 @@ async fn send(
 }
 
 const PAGES_ORIGIN: &str = "https://aureka-rsudssma.pages.dev";
+const GITHUB_ORIGIN: &str = "https://feriprasetio.github.io";
+
+fn github_release_location() -> bool {
+    web_sys::window().is_some_and(|window| {
+        let location = window.location();
+        location.origin().ok().as_deref() == Some(GITHUB_ORIGIN)
+            && location.pathname().ok().is_some_and(|path| {
+                matches!(
+                    path.as_str(),
+                    "/aureka-rsudssma/" | "/aureka-rsudssma/index.html"
+                )
+            })
+    })
+}
 
 fn pages_origin() -> bool {
     web_sys::window()
@@ -121,20 +139,36 @@ fn pages_origin() -> bool {
         .is_some_and(|origin| origin == PAGES_ORIGIN)
 }
 
-pub fn managed_google_configured() -> bool {
-    pages_origin()
-        && option_env!("AUREKA_API_ORIGIN") == Some(PAGES_ORIGIN)
+fn google_release_configured() -> bool {
+    option_env!("AUREKA_API_ORIGIN") == Some(PAGES_ORIGIN)
         && option_env!("AUREKA_NEON_AUTH_URL").is_some_and(|url| !url.is_empty())
 }
 
-// Treat the canonical Pages host as production even when auth is unavailable.
-// This does not enable the native password transport on shared Pages hosts.
+fn managed_google_api() -> Option<&'static str> {
+    if !google_release_configured() {
+        return None;
+    }
+    if pages_origin() {
+        Some("")
+    } else if github_release_location() {
+        Some(PAGES_ORIGIN)
+    } else {
+        None
+    }
+}
+
+pub fn managed_google_configured() -> bool {
+    managed_google_api().is_some()
+}
+
+// Both published release hosts require an application session. Unconfigured
+// GitHub-shaped artifacts are used only by the isolated browser fixture CI.
 pub fn production_origin() -> bool {
-    web_sys::window()
-        .and_then(|window| window.location().origin().ok())
-        .is_some_and(|origin| {
-            origin == PAGES_ORIGIN || aureka_engine::native_session::staff_origin(&origin)
-        })
+    pages_origin()
+        || (google_release_configured() && github_release_location())
+        || web_sys::window()
+            .and_then(|window| window.location().origin().ok())
+            .is_some_and(|origin| aureka_engine::native_session::staff_origin(&origin))
 }
 
 fn navigate(hash: &str) {
@@ -266,7 +300,8 @@ pub fn HeaderAccount(
     notice: RwSignal<String>,
     busy: RwSignal<bool>,
 ) -> impl IntoView {
-    let entry_href = if !configured() && firebase_portal_available() {
+    let entry_href = if !managed_google_configured() && !configured() && firebase_portal_available()
+    {
         FIREBASE_PORTAL_URL
     } else {
         "#native-session"

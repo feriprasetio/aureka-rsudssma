@@ -8,7 +8,7 @@ const source = readFileSync(new URL("../apps/web/managed-auth/panel.js", import.
 const flush = () => new Promise(resolve => setImmediate(resolve));
 const profile = { access_token:"a".repeat(64), expires_in:240, session:{role_code:"PMKP",must_change_password:false,user_id:"00000000-0000-4000-8000-000000000001",primary_room_id:1} };
 
-function setup({href="https://aureka-rsudssma.pages.dev/#native-session", getSession=async()=>({data:null}), code=200, application=profile}={}) {
+function setup({href="https://aureka-rsudssma.pages.dev/#native-session", getSession=async()=>({data:null}), tokenResult={data:{token:"aaa.bbb.ccc"}}, code=200, application=profile}={}) {
   const requests=[], social=[], events=[], listeners={};
   let init=0, tokens=0, signouts=0, Panel;
   const login={}, logout={hidden:true,addEventListener(name,fn){this[name]=fn;}};
@@ -24,7 +24,7 @@ function setup({href="https://aureka-rsudssma.pages.dev/#native-session", getSes
   vm.runInNewContext(source,{
     location:new URL(href),AUREKA_NEON_AUTH_URL:"https://fixture.invalid/auth",
     createAuthClient:()=>{init++;return {
-      getSession,token:async()=>{tokens++;return {data:{token:"aaa.bbb.ccc"}};},
+      getSession,token:async()=>{tokens++;return tokenResult;},
       signIn:{social:async v=>{social.push(v);return {data:{}};}},
       signOut:async()=>{signouts++;return {data:{}};}
     };},HTMLElement:Element,customElements:{define:(_,ctor)=>{Panel=ctor;}},
@@ -33,7 +33,7 @@ function setup({href="https://aureka-rsudssma.pages.dev/#native-session", getSes
     AbortSignal,fetch:async(url,options)=>{requests.push({url,options});return {status:code,ok:code===200,json:async()=>application};}
   });
   const panel=new Panel();panel.connectedCallback();
-  return {panel,form,logout,status,requests,social,events,listeners,calls:()=>({init,tokens,signouts})};
+  return {panel,form,login,logout,status,requests,social,events,listeners,calls:()=>({init,tokens,signouts})};
 }
 test("only Google login, fixed callback and no password or OTP fields",async()=>{
   const h=setup();await flush();
@@ -73,8 +73,8 @@ test("unverified identity does not fetch a token",async()=>{
   assert.equal(h.calls().tokens,0);
   assert.equal(h.requests.length,0);
 });
-test("no provider initialization on GitHub or preview",async()=>{
-  for (const href of ["https://feriprasetio.github.io/aureka-rsudssma/","https://preview.aureka-rsudssma.pages.dev/"]) {
+test("no provider initialization on unrelated GitHub paths or nonproduction hosts",async()=>{
+  for (const href of ["https://feriprasetio.github.io/other-project/","https://preview.aureka-rsudssma.pages.dev/"]) {
     const h=setup({href});await flush();
     assert.equal(h.calls().init,0);
     assert.equal(h.panel.markup,"");
@@ -86,4 +86,43 @@ test("disconnect during provider lookup stops token retrieval",async()=>{
   h.panel.isConnected=false;h.panel.disconnectedCallback();
   resolve({data:{user:{emailVerified:true}}});await flush();
   assert.equal(h.calls().tokens,0);
+});
+
+test("GitHub production sign-in uses its own callback and shared canonical API",async()=>{
+  const h=setup({href:"https://feriprasetio.github.io/aureka-rsudssma/",getSession:async()=>({data:{user:{emailVerified:true}}})});await flush();
+  assert.equal(h.requests[0].url,"https://aureka-rsudssma.pages.dev/api/v1/managed/session");
+  assert.equal(h.requests[0].options.mode,"cors");
+  assert.equal(h.requests[0].options.credentials,"omit");
+  assert.equal(h.events.length,1);
+  h.form.submit({preventDefault(){}});await flush();
+  assert.equal(h.social.length,0);
+  assert.equal(h.requests.length,2);
+  const fresh=setup({href:"https://feriprasetio.github.io/aureka-rsudssma/"});await flush();
+  fresh.form.submit({preventDefault(){}});await flush();
+  assert.equal(fresh.social[0].callbackURL,"https://feriprasetio.github.io/aureka-rsudssma/#native-session");
+});
+
+test("existing Google account can retry session exchange without repeating OAuth",async()=>{
+  const h=setup({getSession:async()=>({data:{user:{emailVerified:true}}}),code:503});await flush();
+  assert.equal(h.login.textContent,"Lanjutkan ke AUREKA");
+  assert.equal(h.logout.hidden,false);
+  assert.match(h.status.textContent,/HTTP 503/);
+  h.form.submit({preventDefault(){}});await flush();
+  assert.equal(h.requests.length,2);
+  assert.equal(h.social.length,0);
+  assert.equal(h.events.length,0);
+});
+test("token failure is distinguished from server session failure",async()=>{
+  const h=setup({getSession:async()=>({data:{user:{emailVerified:true}}}),tokenResult:{error:{message:"private detail"}}});await flush();
+  assert.match(h.status.textContent,/token Neon/);
+  assert.doesNotMatch(h.status.textContent,/private detail/);
+  assert.equal(h.requests.length,0);
+});
+test("rate limit and invalid application response never grant workspace",async()=>{
+  const limited=setup({getSession:async()=>({data:{user:{emailVerified:true}}}),code:429});await flush();
+  assert.match(limited.status.textContent,/Terlalu banyak/);
+  assert.equal(limited.events.length,0);
+  const bad=setup({getSession:async()=>({data:{user:{emailVerified:true}}}),application:{session:{}}});await flush();
+  assert.match(bad.status.textContent,/Respons sesi AUREKA tidak valid/);
+  assert.equal(bad.events.length,0);
 });

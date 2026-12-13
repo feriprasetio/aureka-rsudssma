@@ -1,5 +1,20 @@
 // Candidate Pages advanced-mode service proxy. No external fetch or credentials.
 const PRODUCTION_ORIGIN = "https://aureka-rsudssma.pages.dev";
+const GITHUB_ORIGIN = "https://feriprasetio.github.io";
+const githubMethods = new Map([
+  ["/api/v1/managed/session", "POST"],
+  ["/api/v1/managed/active", "GET"],
+  ["/api/v1/managed/logout", "POST"],
+]);
+function githubCors(response) {
+  const headers = new Headers(response.headers);
+  headers.set("Access-Control-Allow-Origin", GITHUB_ORIGIN);
+  headers.set("Vary", "Origin");
+  headers.set("Cache-Control", "no-store");
+  headers.delete("Access-Control-Allow-Credentials");
+  headers.delete("Set-Cookie");
+  return new Response(response.body, {status:response.status,statusText:response.statusText,headers});
+}
 // Reserve the old Edge Function namespace as well as native API routes.
 // The Rust Worker owns route allowlisting, authorization and all business logic.
 const isApi = path => path === "/api" || path.startsWith("/api/") ||
@@ -16,17 +31,48 @@ export default {
     if (!isApi(url.pathname)) return env.ASSETS.fetch(request);
     if (url.origin !== PRODUCTION_ORIGIN) return fail(403);
     const origin = request.headers.get("Origin");
-    if (origin !== null && origin !== PRODUCTION_ORIGIN) return fail(403);
-    if (!env.AUREKA_API || typeof env.AUREKA_API.fetch !== "function") return fail(503);
+    const githubRequest = origin === GITHUB_ORIGIN;
+    if (origin !== null && origin !== PRODUCTION_ORIGIN && !githubRequest) return fail(403);
+    if (githubRequest) {
+      const allowedMethod = githubMethods.get(url.pathname);
+      if (!allowedMethod || url.search) return fail(403);
+      if (request.method === "OPTIONS") {
+        const requestedMethod = request.headers.get("Access-Control-Request-Method");
+        const requestedHeaders = (request.headers.get("Access-Control-Request-Headers") || "")
+          .toLowerCase().split(",").map(value => value.trim()).filter(Boolean);
+        if (requestedMethod !== allowedMethod ||
+            requestedHeaders.some(value => !["authorization","content-type"].includes(value))) return fail(403);
+        return githubCors(new Response(null,{status:204,headers:{
+          "Access-Control-Allow-Methods": allowedMethod,
+          "Access-Control-Allow-Headers":"authorization, content-type",
+          "X-Content-Type-Options":"nosniff"
+        }}));
+      }
+      if (request.method !== allowedMethod || request.headers.has("Cookie")) return fail(403);
+      if (!/^Bearer [A-Za-z0-9._-]{1,8192}$/.test(request.headers.get("Authorization") || "")) {
+        return githubCors(new Response('{"error":"unauthorized"}',{status:401,headers:{"Content-Type":"application/json"}}));
+      }
+    }
+    const unavailable = () => githubRequest ? githubCors(fail(503)) : fail(503);
+    if (!env.AUREKA_API || typeof env.AUREKA_API.fetch !== "function") return unavailable();
     try {
-      const upstream = await env.AUREKA_API.fetch(new Request(request, {redirect:"manual"}));
-      if (upstream.status >= 300 && upstream.status < 400) return fail(503);
+      // The trusted edge translates only the three bearer-only managed routes
+      // after checking the exact caller origin/method. Rust still validates
+      // token signature, identity, session, role and rate limit.
+      const forwarded = new Headers(request.headers);
+      if (githubRequest) {
+        forwarded.set("Origin", PRODUCTION_ORIGIN);
+        forwarded.delete("Cookie");
+      }
+      const upstream = await env.AUREKA_API.fetch(new Request(request, {redirect:"manual",headers:forwarded}));
+      if (upstream.status >= 300 && upstream.status < 400) return unavailable();
       const headers = new Headers(upstream.headers);
       headers.set("Cache-Control","no-store");
       headers.set("X-Content-Type-Options","nosniff");
-      return new Response(upstream.body, {status:upstream.status,statusText:upstream.statusText,headers});
+      const response = new Response(upstream.body, {status:upstream.status,statusText:upstream.statusText,headers});
+      return githubRequest ? githubCors(response) : response;
     } catch {
-      return fail(503);
+      return unavailable();
     }
   }
 };
