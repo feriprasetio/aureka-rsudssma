@@ -167,7 +167,7 @@ class ManagedAuthPanel extends HTMLElement {
       if ((["login", "sendLoginCode", "loginOtp", "sendCode", "verify", "forgot"].includes(action)
           && (!email || !form.elements.namedItem("email").checkValidity()))
           || (consumesPassword && !secret)
-          || (["verify", "loginOtp"].includes(action) && !code)) {
+          || (["verify", "loginOtp"].includes(action) && !/^\d{1,10}$/.test(code))) {
         status.textContent = "Lengkapi data yang diperlukan.";
         return;
       }
