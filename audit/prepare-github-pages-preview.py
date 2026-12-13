@@ -46,6 +46,9 @@ body = body.replace('class="authArcticForgot" hidden disabled', 'class="authArct
 # Registration remains disabled on the public visual-only artifact.
 body = body.replace('id="registration-entry" class="authArcticSwitch" hidden', 'id="registration-entry" class="authArcticSwitch"')
 body = body.replace('type="submit"', 'type="button"')
+# The original normal login state only shows resend after a verification error.
+body = re.sub(r'<button id="verify-email"[^>]*>.*?</button>', '', body, flags=re.S)
+body = re.sub(r'<p id="registration-note">.*?</p>', '', body, flags=re.S)
 # Refuse to ship any editable control. Remove name and autocomplete hints.
 body = re.sub(r' autocomplete="[^"]*"', ' autocomplete="off"', body)
 body = re.sub(r'(<input\b[^>]*)(>)', lambda m: m[1] + ('' if re.search(r'\bdisabled\b', m[1]) else ' disabled') + m[2], body)
@@ -53,7 +56,7 @@ body = re.sub(r'(<button\b[^>]*)(>)', lambda m: m[1] + ('' if re.search(r'\bdisa
 header = re.search(r'<header class="authArcticTopbar">.*?</header>', card.group(), re.S)
 if not header:
     raise SystemExit("Staff login header changed")
-header_html = header.group().replace('https://aureka-rsudssma.pages.dev/logo-aureka-v2.svg', './logo-aureka-v2.svg')
+header_html = header.group().replace('https://feriprasetio.github.io/aureka-rsudssma/logo-aureka-v2.svg', './logo-aureka-v2.svg')
 if 'https://' in header_html or '<script' in body.lower() or '<form' in body.lower():
     raise SystemExit("Unsafe visual review template")
 review_policy = "default-src 'none'; style-src 'self'; img-src 'self'; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'"
@@ -65,11 +68,13 @@ review = (
     '<title>Pratinjau tampilan masuk AUREKA</title><link rel="stylesheet" href="./login-review.css">'
     '</head><body><main class="authArctic authArcticEntry">' + header_html +
     '<div class="authArcticShell authArcticShellSingle"><section class="authArcticCard" aria-labelledby="heading">'
+    '<div id="login-review" class="authArcticForm" aria-describedby="review-notice">'
     '<div class="authArcticFormIntro"><h1 id="heading">Masuk ke AUREKA</h1>'
-    '<p>Gunakan username atau email terdaftar.</p></div>'
+    '<p>Gunakan username atau email terdaftar.</p></div>' + body +
+    '</div></section></div>'
     '<p id="review-notice" class="authArcticNotice" role="status">Pratinjau tampilan saja. Tidak menerima username atau kata sandi asli.</p>'
-    '<div id="login-review" class="authArcticForm" aria-describedby="review-notice">' + body +
-    '</div></section></div><a class="authArcticBack authArcticEntryHome" href="./#native-session">Kembali ke halaman utama</a>'
+    '<a class="authArcticBack authArcticEntryHome" href="./">'
+    '<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg> Kembali ke halaman utama</a>'
     '</main></body></html>'
 )
 (dist / "login-review.html").write_text(review, encoding="utf-8")
@@ -78,9 +83,7 @@ review = (
     (portal / "index.css").read_text(encoding="utf-8"), encoding="utf-8"
 )
 
-# Owner-authorized direct provider sign-in; the landing and review pages keep
-# their credential-free CSP. This separate page does not issue an AUREKA
-# workspace session and never embeds a service-role key.
+# Separate provider-only candidate; keep the Arctic visual review inert and the production portal gated.
 for name in ("supabase-login.html", "supabase-login.js"):
     (dist / name).write_bytes((Path("apps/web") / name).read_bytes())
 

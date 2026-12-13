@@ -482,6 +482,6 @@ fn static_resource(contents: &'static str, content_type: &str) -> Result<Respons
     headers.set("Referrer-Policy", "no-referrer")?;
     headers.set("X-Frame-Options", "DENY")?;
     headers.set("Content-Security-Policy",
-        "default-src 'none'; script-src 'self'; style-src 'self'; font-src data:; img-src https://aureka-rsudssma.pages.dev/logo-aureka-v2.svg; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")?;
+        "default-src 'none'; script-src 'self'; style-src 'self'; font-src data:; img-src https://feriprasetio.github.io/aureka-rsudssma/logo-aureka-v2.svg; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")?;
     Ok(response)
 }

@@ -2641,5 +2641,48 @@
       "Exact production release approval and visual comparison remain open"
     ],
     "release_allowed": false
+  },
+  "staff_portal_github_pages_origin_fix": {
+    "scope": "GitHub Pages phase: correct staff login logo and return navigation, no auth activation",
+    "target_base_sha": "2af87be0a48c443c37b5ef291bb845f60eadeda3",
+    "source": "PR 181 source-derived portal template",
+    "changed_files": [
+      "crates/aureka-worker/src/staff_portal/index.html",
+      "crates/aureka-worker/src/firebase_auth_routes.rs",
+      "crates/aureka-worker/portal/worker.mjs",
+      "audit/prepare-github-pages-preview.py",
+      "audit/staff-password-portal.test.mjs",
+      "docs/SUPABASE_STAFF_AUTH.md",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "test_evidence": "Targeted static regression added; exact candidate CI pending",
+    "blockers": [
+      "Worker credential binding and authorized gateway deployment",
+      "Actual account UAT and exact release approval"
+    ],
+    "release_allowed": false
+  },
+  "direct_arctic_login_visual_first": {
+    "scope": "Owner requested original Arctic login appearance first, direct GitHub Pages entry",
+    "target_base_sha": "67a94081314a0b31e703dde824f2ad126ea21256",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "source_paths": [
+      "components/HomeClient.tsx",
+      "app/public-landing-auth-redesign.css"
+    ],
+    "changed_files": [
+      "apps/web/src/native_session_client.rs",
+      "audit/prepare-github-pages-preview.py",
+      "audit/browser-github-pages.mjs",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "test_evidence": "Source inspected; browser test covers direct entry, normal-state controls, disabled inputs, CSP and return link; CI pending",
+    "blockers": [
+      "Visual side-by-side review pending",
+      "Real login requires independently authorized Worker activation"
+    ],
+    "release_allowed": false
   }
 }
