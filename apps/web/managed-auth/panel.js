@@ -42,7 +42,7 @@ class ManagedAuthPanel extends HTMLElement {
     this.innerHTML = `
       <form>
         <button type="submit">Login with Google</button>
-        <button type="button" data-action="logout" hidden>Keluar dari akun Google</button>
+        <button type="button" data-action="logout" hidden>Ganti akun Google</button>
       </form>
       <p>Hak akses operasional ditentukan oleh Super Admin AUREKA.</p>
       <p role="status" aria-live="polite"></p>
@@ -53,19 +53,35 @@ class ManagedAuthPanel extends HTMLElement {
     const status = this.querySelector("[role=status]");
     let busy = false;
     let active = true;
+    let hasProvider = false;
+    let phase = "provider";
+    const showProvider = present => {
+      hasProvider = present;
+      logout.hidden = !present;
+      login.textContent = present ? "Lanjutkan ke AUREKA" : "Login with Google";
+    };
     const refresh = async () => {
       if (!restoreAllowed || signingOut) return;
+      phase = "provider";
+      status.textContent = "Memeriksa akun Google…";
       const provider = assertSuccess(await client.getSession());
       if (!active || !restoreAllowed) return;
-      logout.hidden = !provider?.user;
-      if (!provider?.user) return;
+      showProvider(Boolean(provider?.user));
+      if (!provider?.user) {
+        status.textContent = "";
+        return;
+      }
       if (provider.user.emailVerified !== true) {
         status.textContent = "Identitas Google belum terverifikasi.";
         return;
       }
+      phase = "token";
+      status.textContent = "Memvalidasi identitas Google…";
       const token = assertSuccess(await client.token())?.token;
       if (!active || !restoreAllowed) return;
       if (typeof token !== "string" || !/^[A-Za-z0-9_-]+[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]+$/.test(token)) throw new Error("Missing access token");
+      phase = "exchange";
+      status.textContent = "Membuka sesi AUREKA…";
       const response = await fetch(apiBase + "/api/v1/managed/session", {
         method: "POST",
         mode: requestMode,
@@ -73,7 +89,7 @@ class ManagedAuthPanel extends HTMLElement {
         credentials: "omit",
         cache: "no-store",
         redirect: "error",
-        signal: AbortSignal.timeout(10000),
+        signal: AbortSignal.timeout(20000),
       });
       if (!response.ok) {
         if (!active) return;
@@ -81,8 +97,14 @@ class ManagedAuthPanel extends HTMLElement {
           status.textContent = "Akun belum memiliki akses AUREKA atau sesi tidak valid. Hubungi Super Admin.";
           return;
         }
-        throw new Error("Application session unavailable");
+        if (response.status === 429) {
+          status.textContent = "Terlalu banyak percobaan. Coba lagi setelah satu menit.";
+          return;
+        }
+        status.textContent = "Akun Google terhubung, tetapi server AUREKA belum menerbitkan sesi (HTTP " + response.status + "). Tekan Lanjutkan ke AUREKA untuk mencoba kembali.";
+        return;
       }
+      phase = "response";
       const application = await response.json();
       if (typeof application.access_token !== "string" || !/^[0-9a-f]{64}$/.test(application.access_token)
           || !Number.isInteger(application.expires_in) || application.expires_in < 1 || application.expires_in > 300
@@ -108,18 +130,34 @@ class ManagedAuthPanel extends HTMLElement {
       try {
         if (action === "login") {
           restoreAllowed = true;
-          status.textContent = "Membuka Google…";
-          assertSuccess(await client.signIn.social({ provider: "google", callbackURL }));
+          if (hasProvider) {
+            await refresh();
+          } else {
+            phase = "redirect";
+            status.textContent = "Membuka Google…";
+            assertSuccess(await client.signIn.social({ provider: "google", callbackURL }));
+          }
         } else if (action === "logout") {
+          phase = "logout";
           await providerLogout();
           if (!active) return;
-          logout.hidden = true;
-          status.textContent = "Sesi Neon diakhiri.";
+          showProvider(false);
+          status.textContent = "Pilih akun Google untuk masuk kembali.";
         } else {
           await refresh();
         }
       } catch {
-        if (active) status.textContent = "Layanan autentikasi belum tersedia atau permintaan gagal. Silakan coba lagi.";
+        if (active) {
+          const errors = {
+            provider: "Sesi Google tidak dapat diperiksa. Tekan Login with Google untuk mencoba kembali.",
+            redirect: "Google tidak dapat dibuka. Coba kembali.",
+            token: "Akun Google terhubung, tetapi token Neon tidak dapat diperoleh. Coba lanjutkan atau ganti akun.",
+            exchange: "Koneksi ke server AUREKA gagal atau melewati batas waktu. Coba lanjutkan kembali.",
+            response: "Respons sesi AUREKA tidak valid. Hubungi pengelola AUREKA.",
+            logout: "Sesi Google belum berhasil diakhiri. Coba ganti akun kembali."
+          };
+          status.textContent = errors[phase] || "Autentikasi belum berhasil. Coba kembali.";
+        }
       } finally {
         busy = false;
         login.disabled = logout.disabled = false;
