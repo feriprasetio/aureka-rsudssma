@@ -48,9 +48,8 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
         .var("AUREKA_FIREBASE_PUBLIC_PORTAL_ENABLED")
         .ok()
         .is_some_and(|value| value.to_string() == "1");
-    if url.query().is_some()
-        || (origin != STAFF_ORIGIN && !(public_portal && public_enabled))
-    {
+    let accepted_origin = origin == STAFF_ORIGIN || (public_portal && public_enabled);
+    if url.query().is_some() || !accepted_origin {
         return respond(json!({"error":"not_found"}), 404, false);
     }
     let auth_enabled = env
