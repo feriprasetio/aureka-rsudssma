@@ -14,6 +14,14 @@ on:
       - 'audit/pages-service-proxy.test.mjs'
       - 'Cargo.lock'
       - 'rust-toolchain.toml'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/cloudflare-pages-root-candidate.yml'
+      - 'apps/web/**'
+      - 'crates/engine/**'
+      - 'scripts/build-pages-preview.sh'
+      - 'Cargo.lock'
   workflow_dispatch:
     inputs:
       neon_auth_url:
@@ -31,7 +39,7 @@ jobs:
     timeout-minutes: 40
     env:
       AUREKA_API_ORIGIN: https://aureka-rsudssma.pages.dev
-      AUREKA_NEON_AUTH_URL: ${{ inputs.neon_auth_url || 'https://fixture.neon.tech/aureka_identity/auth' }}
+      AUREKA_NEON_AUTH_URL: ${{ inputs.neon_auth_url || (github.event_name == 'push' && 'https://ep-bold-mode-bip987bx.neonauth.c-5.ap-southeast-1.aws.neon.tech/aureka_identity/auth') || 'https://fixture.neon.tech/aureka_identity/auth' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:

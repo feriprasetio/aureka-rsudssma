@@ -51,8 +51,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     env:
-      AUREKA_API_ORIGIN: ${{ inputs.api_origin || 'https://aureka-rsudssma-staff.feri-prasetio.workers.dev' }}
-      AUREKA_NEON_AUTH_URL: ${{ inputs.neon_auth_url || '' }}
+      AUREKA_API_ORIGIN: ${{ inputs.api_origin || (github.event_name == 'push' && 'https://aureka-rsudssma.pages.dev') || 'https://aureka-rsudssma-staff.feri-prasetio.workers.dev' }}
+      AUREKA_NEON_AUTH_URL: ${{ inputs.neon_auth_url || (github.event_name == 'push' && 'https://ep-bold-mode-bip987bx.neonauth.c-5.ap-southeast-1.aws.neon.tech/aureka_identity/auth') || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
