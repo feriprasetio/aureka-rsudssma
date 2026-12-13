@@ -21,7 +21,13 @@ const WORKSPACE: &str = "/staff-workspace";
 pub(crate) fn handles(path: &str) -> bool {
     matches!(
         path,
-        PATH | LOGOUT | PASSWORD | VERIFY_EMAIL | LOGIN_PAGE | LOGIN_SCRIPT | LOGIN_STYLE | WORKSPACE
+        PATH | LOGOUT
+            | PASSWORD
+            | VERIFY_EMAIL
+            | LOGIN_PAGE
+            | LOGIN_SCRIPT
+            | LOGIN_STYLE
+            | WORKSPACE
     )
 }
 const STAFF_ORIGIN: &str = "https://aureka-rsudssma.feri-prasetio.workers.dev";
