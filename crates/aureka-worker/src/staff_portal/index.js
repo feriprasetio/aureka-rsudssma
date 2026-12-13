@@ -4,9 +4,11 @@ const email = document.querySelector('#email');
 const password = document.querySelector('#password');
 const logout = document.querySelector('#logout');
 const verifyEmail = document.querySelector('#verify-email');
+const register = document.querySelector('#register');
 const notice = document.querySelector('#notice');
 let busy = false;
 let portalAvailable = false;
+let registrationAvailable = false;
 const call = (url, options = {}) => fetch(url, {
   ...options, credentials: 'same-origin', cache: 'no-store', redirect: 'error',
 });
@@ -25,6 +27,8 @@ const failure = status => {
 async function restore() {
   try {
     portalAvailable = false;
+    registrationAvailable = false;
+    register.hidden = true;
     form.hidden = true;
     const availability = await call('/staff-login/status');
     portalAvailable = availability.ok;
@@ -32,6 +36,9 @@ async function restore() {
       view(false, 'Aktivasi akses staf belum selesai. Hubungi pengelola akses staf.');
       return;
     }
+    const status = await availability.json();
+    registrationAvailable = status.registration === true;
+    register.hidden = !registrationAvailable;
     const res = await call('/api/v1/firebase/staff-session');
     view(res.ok, res.ok ? 'Sesi staf terverifikasi.' : (res.status === 401 ? 'Masuk dengan akun staf yang sudah diaktifkan.' : failure(res.status)));
   } catch {
@@ -41,21 +48,25 @@ async function restore() {
 }
 form.addEventListener('submit', async event => {
   event.preventDefault();
-  if (busy || !portalAvailable) return;
+  const registering = event.submitter?.id === 'register';
+  if (busy || !portalAvailable || (registering && !registrationAvailable)) return;
   busy = true;
   const button = form.querySelector('button');
   const verifying = event.submitter?.id === 'verify-email';
   button.disabled = true;
   verifyEmail.disabled = true;
-  notice.textContent = verifying ? 'Meminta email verifikasi…' : 'Memeriksa akun…';
+  register.disabled = true;
+  notice.textContent = registering ? 'Mendaftarkan akun…' : verifying ? 'Meminta email verifikasi…' : 'Memeriksa akun…';
   try {
-    const pending = call(verifying ? '/api/v1/firebase/verify-email' : '/api/v1/firebase/password', {
+    const pending = call(registering ? '/api/v1/firebase/register' : verifying ? '/api/v1/firebase/verify-email' : '/api/v1/firebase/password', {
       method: 'POST', headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({email: email.value, password: password.value}),
     });
     password.value = '';
     const res = await pending;
-    if (verifying) {
+    if (registering) {
+      view(false, res.status === 202 ? 'Periksa email verifikasi. Akses staf menunggu persetujuan pengelola.' : 'Pendaftaran belum berhasil. Gunakan kata sandi minimal 12 karakter atau hubungi pengelola.');
+    } else if (verifying) {
       view(false, res.status === 202 ? 'Buka tautan verifikasi dari Firebase, lalu masuk kembali.' : failure(res.status));
     } else {
       view(res.ok, res.ok ? 'Sesi staf terverifikasi.' : failure(res.status));
@@ -67,6 +78,7 @@ form.addEventListener('submit', async event => {
     busy = false;
     button.disabled = false;
     verifyEmail.disabled = false;
+    register.disabled = false;
   }
 });
 logout.addEventListener('click', async () => {
