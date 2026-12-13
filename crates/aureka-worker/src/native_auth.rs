@@ -182,7 +182,10 @@ pub(crate) async fn managed_session(
     subject: &str,
 ) -> Result<Session> {
     verify_managed_role(client).await?;
-    let tx = client.transaction().await.map_err(|_| AuthError::Unavailable)?;
+    let tx = client
+        .transaction()
+        .await
+        .map_err(|_| AuthError::Unavailable)?;
     tx.query_one(
         "SELECT set_config('app.managed_issuer',$1,true),set_config('app.managed_subject',$2,true)",
         &[&issuer, &subject],
@@ -211,7 +214,12 @@ pub(crate) async fn managed_session(
     Ok(session)
 }
 
-pub(crate) async fn managed_login(client: &mut Client, issuer: &str, subject: &str, lifetime: u32) -> Result<Login> {
+pub(crate) async fn managed_login(
+    client: &mut Client,
+    issuer: &str,
+    subject: &str,
+    lifetime: u32,
+) -> Result<Login> {
     if !(1..=300).contains(&lifetime) {
         return Err(AuthError::Denied);
     }
@@ -219,11 +227,22 @@ pub(crate) async fn managed_login(client: &mut Client, issuer: &str, subject: &s
     if session.must_change_password {
         return Err(AuthError::Denied);
     }
-    let tx = client.transaction().await.map_err(|_| AuthError::Unavailable)?;
-    tx.query_one("SELECT set_config('app.managed_issuer',$1,true),set_config('app.managed_subject',$2,true)", &[&issuer, &subject])
-        .await.map_err(|_| AuthError::Unavailable)?;
-    let token: String = tx.query_one("SELECT encode(extensions.gen_random_bytes(32),'hex')", &[])
-        .await.map_err(|_| AuthError::Unavailable)?.try_get(0).map_err(|_| AuthError::Unavailable)?;
+    let tx = client
+        .transaction()
+        .await
+        .map_err(|_| AuthError::Unavailable)?;
+    tx.query_one(
+        "SELECT set_config('app.managed_issuer',$1,true),set_config('app.managed_subject',$2,true)",
+        &[&issuer, &subject],
+    )
+    .await
+    .map_err(|_| AuthError::Unavailable)?;
+    let token: String = tx
+        .query_one("SELECT encode(extensions.gen_random_bytes(32),'hex')", &[])
+        .await
+        .map_err(|_| AuthError::Unavailable)?
+        .try_get(0)
+        .map_err(|_| AuthError::Unavailable)?;
     if !valid_token(&token) {
         return Err(AuthError::Unavailable);
     }
@@ -232,7 +251,11 @@ pub(crate) async fn managed_login(client: &mut Client, issuer: &str, subject: &s
         VALUES($1::text::uuid,sha256(convert_to($2,'UTF8')),statement_timestamp()+make_interval(secs=>$3::int),$4,$5)",
         &[&session.user_id,&token,&seconds,&issuer,&subject]).await.map_err(|_| AuthError::Unavailable)?;
     tx.commit().await.map_err(|_| AuthError::Unavailable)?;
-    Ok(Login { access_token: token, session, expires_in: lifetime })
+    Ok(Login {
+        access_token: token,
+        session,
+        expires_in: lifetime,
+    })
 }
 
 pub(crate) async fn managed_active(client: &mut Client, token: &str) -> Result<Session> {
@@ -240,7 +263,10 @@ pub(crate) async fn managed_active(client: &mut Client, token: &str) -> Result<S
         return Err(AuthError::Denied);
     }
     verify_managed_role(client).await?;
-    let tx = client.transaction().await.map_err(|_| AuthError::Unavailable)?;
+    let tx = client
+        .transaction()
+        .await
+        .map_err(|_| AuthError::Unavailable)?;
     tx.query_one("SELECT set_config('app.current_access_digest',encode(sha256(convert_to($1,'UTF8')),'hex'),true)", &[&token])
         .await.map_err(|_| AuthError::Unavailable)?;
     let row = tx.query_opt("SELECT user_id::text,provider_issuer,provider_subject FROM aureka_auth.access_sessions
@@ -263,7 +289,10 @@ pub(crate) async fn managed_logout(client: &mut Client, token: &str) -> Result<(
         return Err(AuthError::Denied);
     }
     verify_managed_role(client).await?;
-    let tx = client.transaction().await.map_err(|_| AuthError::Unavailable)?;
+    let tx = client
+        .transaction()
+        .await
+        .map_err(|_| AuthError::Unavailable)?;
     tx.query_one("SELECT set_config('app.current_access_digest',encode(sha256(convert_to($1,'UTF8')),'hex'),true)", &[&token])
         .await.map_err(|_| AuthError::Unavailable)?;
     tx.execute("UPDATE aureka_auth.access_sessions SET revoked_at=statement_timestamp()

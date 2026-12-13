@@ -77,10 +77,16 @@ impl<'a> Token<'a> {
         expected_origin: &str,
         now: u64,
     ) -> Option<String> {
-        self.verified_identity(jwks, expected_origin, now).map(|(subject, _)| subject)
+        self.verified_identity(jwks, expected_origin, now)
+            .map(|(subject, _)| subject)
     }
 
-    pub(crate) fn verified_identity(&self, jwks: &[u8], expected_origin: &str, now: u64) -> Option<(String, u64)> {
+    pub(crate) fn verified_identity(
+        &self,
+        jwks: &[u8],
+        expected_origin: &str,
+        now: u64,
+    ) -> Option<(String, u64)> {
         let keys: KeySet = serde_json::from_slice(jwks).ok()?;
         let mut matching = keys.keys.iter().filter(|key| key.kid == self.key_id);
         let key = matching.next()?;

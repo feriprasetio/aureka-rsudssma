@@ -4,7 +4,9 @@ use crate::{
     native_auth_routes::{ORIGIN, connect_binding, fail, respond},
     neon_token::Token,
 };
-use aureka_engine::native_session::{MANAGED_ACTIVE_PATH, MANAGED_LOGOUT_PATH, MANAGED_SESSION_PATH};
+use aureka_engine::native_session::{
+    MANAGED_ACTIVE_PATH, MANAGED_LOGOUT_PATH, MANAGED_SESSION_PATH,
+};
 use futures_util::StreamExt;
 use serde_json::json;
 use std::net::IpAddr;
