@@ -11,3 +11,19 @@ Worker menyediakan `GET /api/v1/managed/session` ketika `AUREKA_MANAGED_AUTH_ENA
 3. Verifikasi login, pemulihan sesi, keluar, verifikasi email, dan reset dengan akun uji sintetis setelah layanan tersedia. Verifikasi seluruh jalur aplikasi yang menerima sesi, matriks izin efektif, unit scope, dan pencabutan akses. Terapkan pembatasan permintaan di edge sebelum membuka endpoint yang mengakses JWKS.
 4. Untuk uji pemilik, gunakan identitas Neon terverifikasi yang sudah disetujui; periksa tujuan pemetaan terhadap profil admin AUREKA yang sah. Tautkan `(issuer, sub)` hasil token provider yang diverifikasi, jangan menggunakan persamaan alamat email sebagai dasar penetapan hak admin. Jangan menyalin kredensial atau membuat profil admin kedua. Pendaftaran publik tetap tertutup. Uji admin dan staf nonadmin secara terpisah, termasuk pemisahan akses unit. Pemeriksaan identitas saja tidak membuat workspace operasional.
 5. Proses aktivasi menggunakan bukti rilis repositori. Flag Worker bernilai `0` pada kandidat.
+
+## Google-only cutover candidate (owner direction, 2026-12-13)
+
+The managed panel now uses Google social sign-in rather than password or OTP.
+The GitHub Pages build must not generate or advertise dummy login pages.
+The existing staff-origin restriction deliberately rejects shared github.io and
+pages.dev hosts for native workspace sessions; do not relax that guard.
+The existing managed panel's Pages callback and readback are historical,
+not evidence of an operational staff login. Before production cutover, choose
+the approved dedicated staff origin, align the SDK callback, trusted origins,
+CSP and Worker service routes, and implement a verified session bridge with
+revocation and effective unit/role checks. The current shared Google OAuth
+credentials are for development only. Configure an organization-owned Google
+OAuth client directly in Neon before production. Never commit its secret.
+Existing authorized recovery routes remain unchanged until the replacement
+passes real account login, logout, expiry, revocation and authorization checks.
