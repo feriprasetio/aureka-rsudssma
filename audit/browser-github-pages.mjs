@@ -99,7 +99,7 @@ try {
   const directEntry = page.locator('#header-account a.entry-primary');
   const publicPortalAvailable = process.env.AUREKA_PUBLIC_STAFF_PORTAL_AVAILABLE === '1';
   const portalUrl = 'https://aureka-rsudssma-staff.feri-prasetio.workers.dev/staff-login';
-  assert.equal(await directEntry.getAttribute('href'),publicPortalAvailable ? portalUrl : './login-review.html');
+  assert.equal(await directEntry.getAttribute('href'),publicPortalAvailable ? portalUrl : '#native-session');
   assert.equal(await directEntry.getAttribute('rel'),'noreferrer');
   // Never contact a live auth service from synthetic CI.
   await page.goto(base.href+'#native-session');
@@ -122,38 +122,14 @@ try {
     assert.equal(await page.locator('#native-session form').count(),0);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'login '+width);
   }
+  assert.equal(await page.locator('#login-visual-review, a[href*="login-review.html"]').count(),0);
+  await page.locator('#native-session a[href="#landing"]').click();
+  await page.locator('#public-landing').waitFor();
   if (!publicPortalAvailable) {
-    const reviewLink = page.locator('#login-visual-review');
-    assert.equal(await reviewLink.getAttribute('href'),'./login-review.html');
-    // Validate the real primary login entry, not a secondary review link.
-    await page.locator('#native-session a[href="#landing"]').click();
-    await page.locator('#public-landing').waitFor();
     await page.locator('#header-account a.entry-primary').click();
-    await page.locator('#login-review').waitFor();
-    assert.equal(await page.locator('form,script').count(),0);
-    assert.equal(new URL(page.url()).pathname,base.pathname+'login-review.html');
-    assert.equal(await page.locator('#login-review h1').innerText(),'Masuk ke AUREKA');
-    assert.equal(await page.locator('label[for="email"]').innerText(),'Username atau email');
-    assert.equal(await page.locator('label[for="password"]').innerText(),'Kata sandi');
-    assert.equal(await page.locator('#verify-email,#registration-note').count(),0);
-    assert.equal(await page.locator('#register').innerText(),'Daftar akun unit');
-    assert.equal(await page.locator('#forgot').innerText(),'Lupa kata sandi?');
-    assert.equal(await page.locator('#toggle-password').innerText(),'Lihat');
-    assert.equal(await page.locator('input:not(:disabled),button:not(:disabled)').count(),0);
-    assert.match(await page.locator('#review-notice').innerText(),/Tidak menerima username atau kata sandi asli/);
-    assert.equal(await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content').then(s=>s.includes("connect-src 'none'; form-action 'none'")),true);
-    for (const width of [320,390,768,1440]) {
-      await page.setViewportSize({width,height:844});
-      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'login review '+width);
-      assert.equal(await page.locator('.authArcticShell').evaluate(el=>el.getBoundingClientRect().width<=421),true);
-      if (visualOut && [390,1440].includes(width)) {
-        await mkdir(visualOut,{recursive:true});
-        await page.screenshot({path:path.join(visualOut,'staff-login-review-'+width+'.png'),fullPage:true,animations:'disabled'});
-      }
-    }
-    await page.locator('a.authArcticEntryHome').click();
-    await page.locator('#public-landing').waitFor();
-  } else {
+    await page.locator('#native-session').waitFor();
+    assert.equal(await page.locator('#native-session form').count(),0);
+    assert.equal(await page.locator('#staff-portal-unavailable').isVisible(),true);
     await page.locator('#native-session a[href="#landing"]').click();
     await page.locator('#public-landing').waitFor();
   }
