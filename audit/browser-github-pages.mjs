@@ -75,7 +75,12 @@ try {
   }
   assert.equal(served.length,entryRequests,'local entry interactions must not request data');
   await page.setViewportSize({width:390,height:844});
-  await page.locator('#header-account a[href="#native-session"]').click();
+  const directEntry = page.locator('#header-account a.entry-primary');
+  assert.equal(await directEntry.getAttribute('href'),'https://aureka-rsudssma.feri-prasetio.workers.dev/staff-login');
+  assert.equal(await directEntry.getAttribute('rel'),'noreferrer');
+  // The live protected destination is not fetched by synthetic public CI.
+  // Old bookmarks must still show a safe official link, never a credential form.
+  await page.goto(base.href+'#native-session');
   await page.locator('#native-session').waitFor();
   assert.equal(await page.locator('#native-session form, #native-user, #native-password, #native-login').count(),0);
   assert.equal(await page.locator('a[href*="AUREKA-Hospital-Quality-Intelligence"]').count(),0);

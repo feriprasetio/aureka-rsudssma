@@ -14,8 +14,17 @@ let registrationAvailable = false;
 const call = (url, options = {}) => fetch(url, {
   ...options, credentials: 'same-origin', cache: 'no-store', redirect: 'error',
 });
+const syncControls = () => {
+  const disabled = busy || !portalAvailable || onWorkspace;
+  email.disabled = disabled;
+  password.disabled = disabled;
+  form.querySelector('button').disabled = disabled;
+  verifyEmail.disabled = disabled;
+  register.disabled = disabled || !registrationAvailable;
+};
 const view = (signedIn, message) => {
-  form.hidden = signedIn || !portalAvailable || onWorkspace;
+  form.hidden = signedIn || onWorkspace;
+  syncControls();
   logout.hidden = !signedIn;
   workspace.hidden = !signedIn || !onWorkspace;
   notice.textContent = message;
@@ -44,8 +53,9 @@ async function restore() {
   try {
     portalAvailable = false;
     registrationAvailable = false;
-    register.hidden = true;
-    form.hidden = true;
+    email.value = '';
+    password.value = '';
+    view(false, 'Memeriksa ketersediaan layanan masuk…');
     const availability = await call('/staff-login/status');
     portalAvailable = availability.ok;
     if (!portalAvailable) {
@@ -54,7 +64,7 @@ async function restore() {
     }
     const status = await availability.json();
     registrationAvailable = status.registration === true;
-    register.hidden = !registrationAvailable;
+    syncControls();
     const res = await call('/api/v1/firebase/staff-session');
     if (res.ok) {
       await showSession(res);
@@ -72,13 +82,10 @@ async function restore() {
 form.addEventListener('submit', async event => {
   event.preventDefault();
   const registering = event.submitter?.id === 'register';
-  if (busy || !portalAvailable || (registering && !registrationAvailable)) return;
+  if (busy || !portalAvailable || onWorkspace || (registering && !registrationAvailable)) return;
   busy = true;
-  const button = form.querySelector('button');
   const verifying = event.submitter?.id === 'verify-email';
-  button.disabled = true;
-  verifyEmail.disabled = true;
-  register.disabled = true;
+  syncControls();
   notice.textContent = registering ? 'Mendaftarkan akun…' : verifying ? 'Meminta email verifikasi…' : 'Memeriksa akun…';
   try {
     const pending = call(registering ? '/api/v1/firebase/register' : verifying ? '/api/v1/firebase/verify-email' : '/api/v1/firebase/password', {
@@ -101,9 +108,7 @@ form.addEventListener('submit', async event => {
   } finally {
     password.value = '';
     busy = false;
-    button.disabled = false;
-    verifyEmail.disabled = false;
-    register.disabled = false;
+    syncControls();
   }
 });
 logout.addEventListener('click', async () => {

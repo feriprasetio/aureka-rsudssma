@@ -82,3 +82,6 @@ direct navigation without a session, a linked non-admin denial, admin
 refresh and logout, and immediate rejection of the revoked session on the
 same origin. Keep the exact release procedure in
 [Production release evidence](PRODUCTION_RELEASE_EVIDENCE.md).
+
+## Direct staff entry and visible registration control
+The hosted landing header links directly to the existing Access-protected `/staff-login` rather than requiring a second click on a public credential-free interstitial. Local synthetic native-login tests retain their same-origin route. The protected form displays disabled credential controls until the availability check succeeds, and the registration action remains visible but disabled unless its separate opt-in flag is active. No credentials are accepted from GitHub Pages, and this UI change does not enable registration, authentication or production release.

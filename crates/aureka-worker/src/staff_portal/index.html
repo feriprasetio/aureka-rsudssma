@@ -11,15 +11,18 @@
     <h1 id="heading">Masuk staf</h1>
     <p id="notice" role="status" aria-live="polite">Memeriksa sesi…</p>
     <noscript><p>Aktifkan JavaScript untuk masuk dengan aman.</p></noscript>
-    <form id="login" method="post" hidden>
+    <form id="login" method="post" hidden aria-describedby="notice">
       <label for="email">Email staf</label>
-      <input id="email" type="email" autocomplete="username" maxlength="254" required>
+      <input id="email" type="email" autocomplete="username" maxlength="254" required disabled>
       <label for="password">Kata sandi</label>
-      <input id="password" type="password" autocomplete="current-password" required>
-      <button type="submit">Masuk</button>
-      <button id="verify-email" type="submit">Kirim email verifikasi</button>
-      <button id="register" type="submit" hidden>Daftar akun</button>
-      <p>Daftar akun tidak memberikan hak akses staf. Verifikasi email dan persetujuan pengelola diperlukan.</p>
+      <input id="password" type="password" autocomplete="current-password" required disabled>
+      <button type="submit" disabled>Masuk</button>
+      <button id="verify-email" type="submit" class="secondary" disabled>Kirim email verifikasi</button>
+      <div class="registration-entry">
+        <h2>Belum punya akun?</h2>
+        <p id="registration-note">Pendaftaran memerlukan verifikasi email dan persetujuan pengelola. Jika tersedia, gunakan email dan kata sandi pada form di atas (minimal 12 karakter untuk pendaftaran).</p>
+        <button id="register" type="submit" class="secondary" aria-describedby="registration-note" disabled>Daftar akun</button>
+      </div>
     </form>
     <button id="logout" type="button" hidden>Keluar</button>
   </section>

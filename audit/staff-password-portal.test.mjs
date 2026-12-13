@@ -13,10 +13,12 @@ function harness(statuses, registration = false, pathname = '/staff-login', admi
   };
   const form = make(), email = make(), secret = make(), logout = make(), notice = make();
   const submit = make();
+  const register = make();
+  const verifyEmail = make();
   const workspace = make();
   const redirects = [];
   form.querySelector = () => submit;
-  const doc = new Map([['#login', form], ['#email', email], ['#password', secret], ['#logout', logout], ['#notice', notice], ['#verify-email', make()], ['#register', make()], ['#workspace', workspace]]);
+  const doc = new Map([['#login', form], ['#email', email], ['#password', secret], ['#logout', logout], ['#notice', notice], ['#verify-email', verifyEmail], ['#register', register], ['#workspace', workspace]]);
   const requests = [];
   const events = new Map();
   vm.runInNewContext(source, {
@@ -29,7 +31,7 @@ function harness(statuses, registration = false, pathname = '/staff-login', admi
       return {ok: status >= 200 && status < 300, status, json: async () => ({registration, admin_workspace: adminWorkspace})};
     },
   });
-  return {form,email,secret,logout,notice,requests,events,workspace,redirects};
+  return {form,email,secret,submit,verifyEmail,register,logout,notice,requests,events,workspace,redirects};
 }
 
 test('checked session is read once on page entry, and logout is same-origin POST', async () => {
@@ -80,11 +82,12 @@ test('verification is explicit, same-origin, and never appears as a session', as
   assert.match(h.notice.textContent, /verifikasi dari Firebase/);
 });
 
-test('inactive staff portal does not collect credentials or attempt sign-in', async () => {
+test('inactive staff portal shows the form but disables every credential control and request', async () => {
   const h = harness([503]);
   h.events.get('pageshow')();
   await new Promise(resolve => setImmediate(resolve));
-  assert.equal(h.form.hidden, true);
+  assert.equal(h.form.hidden, false);
+  for (const control of [h.email,h.secret,h.submit,h.verifyEmail,h.register]) assert.equal(control.disabled,true);
   await h.form.events.get('submit')({preventDefault() {}});
   assert.equal(h.requests.length, 1);
   assert.equal(h.requests[0].path, '/staff-login/status');
@@ -101,9 +104,12 @@ test('registration creates no staff session and is opt-in', async () => {
   assert.equal(h.logout.hidden, true);
   assert.equal(h.secret.value, '');
   assert.match(h.notice.textContent, /menunggu persetujuan/);
+  assert.equal(h.register.disabled, false);
   const disabled = harness([200,401], false);
   disabled.events.get('pageshow')();
   await new Promise(resolve => setImmediate(resolve));
+  assert.equal(disabled.register.disabled, true);
+  assert.equal(disabled.submit.disabled, false);
   await disabled.form.events.get('submit')({preventDefault() {}, submitter: {id:'register'}});
   assert.equal(disabled.requests.length, 2);
 });
