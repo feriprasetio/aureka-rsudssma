@@ -43,18 +43,23 @@ impl StorageArea {
         if size == 0 || size > self.max_bytes() {
             return false;
         }
-        const XLSX: &str =
-            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+        const XLSX: &str = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
         const XLS: &str = "application/vnd.ms-excel";
         const DOCX: &str =
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
         const PDF: &str = "application/pdf";
         const CSV: &str = "text/csv";
         match self {
-            Self::Documents => matches!(mime, PDF | DOCX | XLSX | XLS | "image/png" | "image/jpeg" | CSV),
+            Self::Documents => matches!(
+                mime,
+                PDF | DOCX | XLSX | XLS | "image/png" | "image/jpeg" | CSV
+            ),
             Self::Exports => matches!(mime, XLSX | XLS | CSV | PDF),
             Self::QualityWorkbooks => mime == XLSX,
-            Self::NaraUploads => matches!(mime, CSV | "text/tab-separated-values" | "text/plain" | "application/json" | XLSX | PDF),
+            Self::NaraUploads => matches!(
+                mime,
+                CSV | "text/tab-separated-values" | "text/plain" | "application/json" | XLSX | PDF
+            ),
         }
     }
 
@@ -97,13 +102,28 @@ mod tests {
             StorageArea::NaraUploads,
         ] {
             assert_eq!(StorageArea::from_bucket(area.namespace()), Some(area));
-            assert_eq!(area.object_key(id), Some(format!("{}/{id}", area.namespace())));
+            assert_eq!(
+                area.object_key(id),
+                Some(format!("{}/{id}", area.namespace()))
+            );
         }
-        for bad in ["", "../secret", "global", "_aureka_synthetic_probe", "%2f", "unknown"] {
+        for bad in [
+            "",
+            "../secret",
+            "global",
+            "_aureka_synthetic_probe",
+            "%2f",
+            "unknown",
+        ] {
             assert!(StorageArea::from_bucket(bad).is_none());
             assert!(StorageArea::Documents.object_key(bad).is_none());
         }
-        for bad in ["12345678-1234-0234-8234-123456789abc", "12345678-1234-4234-7234-123456789abc", "12345678-1234-4234-8234-123456789abC", "12345678-1234-4234-8234-123456789abc/"] {
+        for bad in [
+            "12345678-1234-0234-8234-123456789abc",
+            "12345678-1234-4234-7234-123456789abc",
+            "12345678-1234-4234-8234-123456789abC",
+            "12345678-1234-4234-8234-123456789abc/",
+        ] {
             assert!(StorageArea::Documents.object_key(bad).is_none());
         }
     }
@@ -113,7 +133,11 @@ mod tests {
         let cases = [
             (StorageArea::Documents, 25, "application/pdf"),
             (StorageArea::Exports, 50, "text/csv"),
-            (StorageArea::QualityWorkbooks, 15, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
+            (
+                StorageArea::QualityWorkbooks,
+                15,
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            ),
             (StorageArea::NaraUploads, 5, "application/json"),
         ];
         for (area, mib, mime) in cases {
