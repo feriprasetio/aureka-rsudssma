@@ -2,6 +2,7 @@
 const form = document.querySelector('#login');
 const email = document.querySelector('#email');
 const password = document.querySelector('#password');
+const togglePassword = document.querySelector('#toggle-password');
 const logout = document.querySelector('#logout');
 const verifyEmail = document.querySelector('#verify-email');
 const register = document.querySelector('#register');
@@ -18,6 +19,7 @@ const syncControls = () => {
   const disabled = busy || !portalAvailable || onWorkspace;
   email.disabled = disabled;
   password.disabled = disabled;
+  if (togglePassword) togglePassword.disabled = disabled;
   form.querySelector('button').disabled = disabled;
   verifyEmail.disabled = disabled;
   register.disabled = disabled || !registrationAvailable;
@@ -79,6 +81,13 @@ async function restore() {
     view(false, 'Tidak dapat menghubungi layanan sesi. Periksa jaringan.');
   }
 }
+togglePassword?.addEventListener('click', () => {
+  if (busy || !portalAvailable || onWorkspace) return;
+  const show = password.type === 'password';
+  password.type = show ? 'text' : 'password';
+  togglePassword.textContent = show ? 'Sembunyikan' : 'Lihat';
+  togglePassword.setAttribute('aria-pressed', String(show));
+});
 form.addEventListener('submit', async event => {
   event.preventDefault();
   const registering = event.submitter?.id === 'register';
@@ -107,6 +116,8 @@ form.addEventListener('submit', async event => {
     view(false, 'Tidak dapat menghubungi layanan masuk. Periksa jaringan.');
   } finally {
     password.value = '';
+    password.type = 'password';
+    if (togglePassword) { togglePassword.textContent = 'Lihat'; togglePassword.setAttribute('aria-pressed', 'false'); }
     busy = false;
     syncControls();
   }
