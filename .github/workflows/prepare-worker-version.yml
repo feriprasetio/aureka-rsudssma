@@ -7,7 +7,7 @@ on:
         required: true
         type: string
       package_run_id:
-        description: Successful main push package run ID
+        description: Successful main push or manual package run ID
         required: true
         type: string
       artifact_id:
@@ -52,7 +52,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$SHA" =~ ^[0-9a-f]{40}$ && "$RUN" =~ ^[0-9]+$ && "$ARTIFACT" =~ ^[0-9]+$ && "$ZIP_SHA" =~ ^[0-9a-f]{64}$ ]]
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" | jq -e --arg sha "$SHA" '.head_sha==$sha and .head_branch=="main" and .event=="push" and .conclusion=="success" and .path==".github/workflows/release-candidate-artifacts.yml"' >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" | jq -e --arg sha "$SHA" '.head_sha==$sha and .head_branch=="main" and (.event=="push" or .event=="workflow_dispatch") and .conclusion=="success" and .path==".github/workflows/release-candidate-artifacts.yml"' >/dev/null
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/artifacts" | jq -e --arg id "$ARTIFACT" --arg digest "sha256:$ZIP_SHA" '.artifacts | any((.id|tostring)==$id and .name=="aureka-review-payload-not-authorized" and .expired==false and .digest==$digest)' >/dev/null
           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT/zip" > "$RUNNER_TEMP/candidate.zip"
           python3 audit/upload-worker-candidate.py --artifact "$RUNNER_TEMP/candidate.zip" --sha "$SHA" --zip-sha256 "$ZIP_SHA"
