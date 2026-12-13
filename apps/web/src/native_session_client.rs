@@ -233,12 +233,11 @@ fn sign_out(
         return;
     };
     let managed = managed_google_configured();
-    if managed {
-        if let Some(window) = web_sys::window() {
-            if let Ok(event) = web_sys::Event::new("aureka-managed-signout") {
-                let _ = window.dispatch_event(&event);
-            }
-        }
+    if managed
+        && let Some(window) = web_sys::window()
+        && let Ok(event) = web_sys::Event::new("aureka-managed-signout")
+    {
+        let _ = window.dispatch_event(&event);
     }
     login.set(None);
     account_name.set(String::new());
