@@ -8,23 +8,26 @@
 <main>
   <header><p class="brand">AUREKA</p><p>RSUD Sultan Syarif Mohamad Alkadrie</p></header>
   <section aria-labelledby="heading">
-    <h1 id="heading">Masuk staf</h1>
+    <h1 id="heading">Masuk ke AUREKA</h1>
+    <p class="auth-intro">Gunakan email terdaftar pada AUREKA.</p>
     <p id="notice" role="status" aria-live="polite">Memeriksa sesi…</p>
     <noscript><p>Aktifkan JavaScript untuk masuk dengan aman.</p></noscript>
     <form id="login" method="post" hidden aria-describedby="notice">
       <label for="email">Email staf</label>
-      <input id="email" type="email" autocomplete="username" maxlength="254" required disabled>
+      <input id="email" type="email" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Masukkan email" maxlength="254" required disabled>
       <label for="password">Kata sandi</label>
-      <input id="password" type="password" autocomplete="current-password" required disabled>
+      <div class="pw-wrap"><input id="password" type="password" autocomplete="current-password" placeholder="Masukkan kata sandi" required disabled>
+      <button id="toggle-password" type="button" class="secondary" aria-pressed="false" disabled>Lihat</button></div>
       <button type="submit" disabled>Masuk</button>
       <button id="verify-email" type="submit" class="secondary" disabled>Kirim email verifikasi</button>
       <div class="registration-entry">
-        <h2>Belum punya akun?</h2>
+        <h2>Belum punya akun AUREKA?</h2>
         <p id="registration-note">Pendaftaran memerlukan verifikasi email dan persetujuan pengelola. Jika tersedia, gunakan email dan kata sandi pada form di atas (minimal 12 karakter untuk pendaftaran).</p>
         <button id="register" type="submit" class="secondary" aria-describedby="registration-note" disabled>Daftar akun</button>
       </div>
     </form>
     <button id="logout" type="button" hidden>Keluar</button>
+  <p class="back"><a href="https://feriprasetio.github.io/aureka-rsudssma/">Kembali ke beranda</a></p>
   </section>
   <section id="workspace" aria-labelledby="workspace-heading" hidden>
     <h2 id="workspace-heading">Ruang kerja Super Admin</h2>
