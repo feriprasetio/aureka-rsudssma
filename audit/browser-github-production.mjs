@@ -5,12 +5,24 @@ import {readFile} from "node:fs/promises";
 import path from "node:path";
 const root=path.resolve(process.argv[2]||"apps/web/dist");
 const base=new URL("https://feriprasetio.github.io/aureka-rsudssma/");
+const api="https://aureka-github-auth.feri-prasetio.workers.dev";
+const fixtureSession={user_id:"00000000-0000-4000-8000-000000000001",role_code:"ADMIN",primary_room_id:null,must_change_password:false};
+const fixtureToken="a".repeat(64);
+let sessionReadbacks=0;
 const mime={".html":"text/html; charset=utf-8",".js":"text/javascript",".css":"text/css",".wasm":"application/wasm",".svg":"image/svg+xml",".png":"image/png",".glb":"model/gltf-binary",".webmanifest":"application/manifest+json"};
 const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
 try {
   const context=await browser.newContext({serviceWorkers:"block",viewport:{width:390,height:844}});
   await context.route("**/*",async route=>{
     const url=new URL(route.request().url());
+    if(url.origin===api && url.pathname==="/api/v1/managed/active") {
+      const cors={"access-control-allow-origin":base.origin,"access-control-allow-methods":"GET","access-control-allow-headers":"authorization","cache-control":"no-store"};
+      if(route.request().method()==="OPTIONS") return route.fulfill({status:204,headers:cors});
+      if(route.request().method()!=="GET" || route.request().headers().authorization!=="Bearer "+fixtureToken)
+        return route.fulfill({status:401,headers:cors,contentType:"application/json",body:'{"error":"unauthorized"}'});
+      sessionReadbacks++;
+      return route.fulfill({status:200,headers:cors,contentType:"application/json",body:JSON.stringify(fixtureSession)});
+    }
     if(url.origin!==base.origin||!url.pathname.startsWith(base.pathname)) return route.abort();
     const rel=decodeURIComponent(url.pathname.slice(base.pathname.length))||"index.html";
     const file=path.resolve(root,rel);
@@ -29,4 +41,10 @@ try {
   await page.locator("#public-landing").waitFor();
   await page.locator("#header-account a.entry-primary").click();
   await page.getByRole("button",{name:"Login with Google",exact:true}).waitFor();
+  // Inject only a synthetic exchange response; the real Rust listener must
+  // independently read it back from the mock gateway before opening dashboard.
+  await page.evaluate(application=>window.dispatchEvent(new CustomEvent("aureka-managed-session",{detail:JSON.stringify(application)})),{access_token:fixtureToken,expires_in:240,session:fixtureSession});
+  await page.waitForURL(url=>url.hash==="#/dashboard");
+  assert.equal(sessionReadbacks,1);
+  await page.locator("#workspace-nav,#actionable-dashboard").first().waitFor();
 }finally{await browser.close();}
