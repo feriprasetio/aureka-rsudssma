@@ -12,6 +12,7 @@ use web_sys::{
 };
 
 const AUTH_REQUEST_TIMEOUT: Duration = Duration::from_secs(20);
+const STAFF_LOGIN_URL: &str = "https://aureka-rsudssma.feri-prasetio.workers.dev/staff-login";
 
 fn api_origin() -> Option<&'static str> {
     let window = web_sys::window()?;
@@ -147,7 +148,9 @@ pub fn HeaderAccount(
     view! {
         <div id="header-account" class="header-account">
             {move || match login.with(|v| v.as_ref().map(|item| item.session.clone())) {
-                None => view! { <a class="entry-primary" href="#native-session">"Masuk ke AUREKA"</a> }.into_any(),
+                None => view! {
+                    <a class="entry-primary" href=if configured() { "#native-session" } else { STAFF_LOGIN_URL } rel="noreferrer">"Masuk ke AUREKA"</a>
+                }.into_any(),
                 Some(session) => view! {
                     <details class="account-menu">
                         <summary aria-label="Buka menu akun">
@@ -203,7 +206,7 @@ pub fn NativeSessionPanel(
                 <div class="entry-unavailable" role="status">
                     <strong>"Portal masuk staf"</strong>
                     <p>"Gunakan portal resmi staf AUREKA. Akun harus diaktifkan oleh pengelola akses."</p>
-                    <a id="official-staff-login" class="entry-primary" href="https://aureka-rsudssma.feri-prasetio.workers.dev/staff-login" rel="noreferrer">"Buka portal staf"</a>
+                    <a id="official-staff-login" class="entry-primary" href=STAFF_LOGIN_URL rel="noreferrer">"Masuk / Daftar akun"</a>
                     <p>"Jika layanan belum aktif, hubungi Super Admin atau Komite PMKP. Jangan memasukkan kata sandi pada situs publik ini."</p>
                 </div>
             })}
