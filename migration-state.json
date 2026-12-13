@@ -2641,5 +2641,26 @@
       "Exact production release approval and visual comparison remain open"
     ],
     "release_allowed": false
+  },
+  "staff_portal_github_pages_origin_fix": {
+    "scope": "GitHub Pages phase: correct staff login logo and return navigation, no auth activation",
+    "target_base_sha": "2af87be0a48c443c37b5ef291bb845f60eadeda3",
+    "source": "PR 181 source-derived portal template",
+    "changed_files": [
+      "crates/aureka-worker/src/staff_portal/index.html",
+      "crates/aureka-worker/src/firebase_auth_routes.rs",
+      "crates/aureka-worker/portal/worker.mjs",
+      "audit/prepare-github-pages-preview.py",
+      "audit/staff-password-portal.test.mjs",
+      "docs/SUPABASE_STAFF_AUTH.md",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "test_evidence": "Targeted static regression added; exact candidate CI pending",
+    "blockers": [
+      "Worker credential binding and authorized gateway deployment",
+      "Actual account UAT and exact release approval"
+    ],
+    "release_allowed": false
   }
 }

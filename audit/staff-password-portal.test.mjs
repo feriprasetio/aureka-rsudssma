@@ -241,3 +241,16 @@ test('username login is enabled only by verified provider status', async () => {
   await disabled.form.events.get('submit')({preventDefault(){}});
   assert.equal(disabled.requests.length,2);
 });
+
+// Keep the actual portal independent of the deliberately empty final Pages project.
+test('staff login assets and return link use the current approved GitHub Pages frontend', () => {
+  const html = readFileSync(new URL('../crates/aureka-worker/src/staff_portal/index.html', import.meta.url), 'utf8');
+  const routes = readFileSync(new URL('../crates/aureka-worker/src/firebase_auth_routes.rs', import.meta.url), 'utf8');
+  const gateway = readFileSync(new URL('../crates/aureka-worker/portal/worker.mjs', import.meta.url), 'utf8');
+  const landing = 'https://feriprasetio.github.io/aureka-rsudssma/';
+  assert.ok(html.includes('src="' + landing + 'logo-aureka-v2.svg"'));
+  assert.ok(html.includes('href="' + landing + '"'));
+  assert.ok(routes.includes('img-src ' + landing + 'logo-aureka-v2.svg;'));
+  assert.ok(gateway.includes('const LANDING = "' + landing + '";'));
+  assert.ok(!html.includes('https://aureka-rsudssma.pages.dev/'));
+});
