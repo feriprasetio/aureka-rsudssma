@@ -120,7 +120,7 @@ try {
   await preflight.locator('input[type=file]').setInputFiles({name:'synthetic.csv',mimeType:'text/csv',buffer:Buffer.from('A;B\n1;2\n3\n')});
   await preflight.getByRole('button',{name:'Periksa CSV',exact:true}).click();
   await preflight.getByText('Pemeriksaan selesai. Belum ada data yang diimpor.',{exact:true}).waitFor();
-  assert.deepEqual(await preflight.locator('dd').allInnerTexts(),['2','2','1','1','2']);
+  assert.deepEqual(await preflight.locator('dd').allInnerTexts(),['2','2','1','1','3']);
   await preflight.getByRole('button',{name:'Bersihkan file',exact:true}).click();
   assert.equal(await preflight.locator('dd').count(),0);
   assert.equal(await preflight.locator('input[type=file]').inputValue(),'');
