@@ -2538,5 +2538,108 @@
       "Production release requires independent evidence and approval."
     ],
     "release_allowed": false
+  },
+  "supabase_legacy_login_visual_candidate": {
+    "scope": "Source-derived compact login and gated Supabase recovery candidate; no production activation",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "target_base_sha": "a9bbce50904f05e5a323602e79cd768ee708135e",
+    "changed_files": [
+      "crates/aureka-worker/src/staff_portal/index.html",
+      "crates/aureka-worker/src/staff_portal/index.js",
+      "crates/aureka-worker/src/staff_portal/index.css",
+      "crates/aureka-worker/src/firebase_auth_routes.rs",
+      "crates/aureka-worker/src/supabase_identity.rs",
+      "crates/aureka-worker/portal/worker.mjs",
+      "crates/aureka-worker/wrangler.toml",
+      "audit/staff-password-portal.test.mjs",
+      "docs/SUPABASE_STAFF_AUTH.md",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "test_evidence": "Pending exact candidate CI and real-account/screenshot comparison",
+    "blockers": [
+      "Username and complete unit onboarding parity",
+      "Recovery template/MFA/global app-session revocation review",
+      "Worker size, CI, browser and production release evidence"
+    ],
+    "release_allowed": false
+  },
+  "supabase_username_ci_repair_candidate": {
+    "scope": "CI rustfmt repair, browser body fix, gated username alias candidate",
+    "target_base_sha": "5e25de4387189a8f6ca55f7dbc0e9849040e9cbc",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "changed_files": [
+      "crates/aureka-worker/src/supabase_identity.rs",
+      "crates/aureka-worker/src/firebase_auth_routes.rs",
+      "crates/aureka-worker/src/native_auth_routes.rs",
+      "crates/aureka-worker/src/staff_portal/index.html",
+      "crates/aureka-worker/src/staff_portal/index.js",
+      "crates/aureka-worker/wrangler.toml",
+      "audit/staff-password-portal.test.mjs",
+      ".github/workflows/cloudflare-edge-foundation.yml",
+      "docs/SUPABASE_STAFF_AUTH.md",
+      "migration-state.json",
+      "functional-parity-matrix.json",
+      "db/neon/supabase_login_aliases_candidate.sql"
+    ],
+    "previous_ci": {
+      "passed": 35,
+      "failed": 4,
+      "root_cause": "rustfmt output from 49077365843"
+    },
+    "test_evidence": "New exact candidate CI pending; username/alias migration not applied",
+    "blockers": [
+      "Review and apply existing session issuer migration and username alias candidate",
+      "Complete unit registration and visual parity",
+      "Recovery/MFA and production release evidence"
+    ],
+    "release_allowed": false
+  },
+  "android_pwa_foundation_candidate": {
+    "scope": "Independent static Android PWA foundation; not source parity or production release",
+    "target_base_sha": "f7680de511d1948fe26761b6c1b2dc6e9c0d809a",
+    "source_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "changed_files": [
+      "apps/web/index.html",
+      "apps/web/Trunk.toml",
+      "apps/web/write-csp.py",
+      "audit/test-frontend-cache.py",
+      "scripts/build-pages-preview.sh",
+      "migration-state.json",
+      "functional-parity-matrix.json",
+      "apps/web/manifest.webmanifest",
+      "apps/web/generate-mobile-icons.py",
+      "docs/ANDROID_PWA_CANDIDATE.md"
+    ],
+    "test_commands": [
+      "python3 audit/test-frontend-cache.py",
+      "bash scripts/build-pages-preview.sh"
+    ],
+    "test_evidence": "Pending CI and actual device installation; no tests claimed.",
+    "blockers": [
+      "Supabase architecture approval and login/workspace acceptance",
+      "Android signing and verified Digital Asset Links",
+      "Android build/device testing and release approval"
+    ],
+    "release_allowed": false
+  },
+  "github_pages_staff_login_review": {
+    "scope": "Owner-selected GitHub Pages visual login review; Cloudflare Pages held until final approved deploy",
+    "target_base_sha": "b6ba91cb3799f11531393772edb2a70dfdadde54",
+    "source": "Existing source-derived staff portal HTML/CSS and font",
+    "changed_files": [
+      "audit/prepare-github-pages-preview.py",
+      "audit/browser-github-pages.mjs",
+      ".github/workflows/github-pages-preview.yml",
+      "apps/web/src/native_session_client.rs",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "test_evidence": "Pending exact candidate CI; public review has disabled controls, no form, no scripts, no auth traffic",
+    "blockers": [
+      "Actual Supabase login still requires approved Worker runtime; GitHub Pages static only",
+      "Exact production release approval and visual comparison remain open"
+    ],
+    "release_allowed": false
   }
 }

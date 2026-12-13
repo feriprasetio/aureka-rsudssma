@@ -5,6 +5,8 @@ on:
     paths:
       - '.github/workflows/github-pages-preview.yml'
       - 'audit/prepare-github-pages-preview.py'
+      - 'crates/aureka-worker/src/staff_portal/index.html'
+      - 'crates/aureka-worker/src/staff_portal/index.css'
       - 'audit/browser-github-pages.mjs'
       - 'audit/browser-preview.mjs'
       - 'audit/install-ci-chromium.sh'
@@ -21,6 +23,8 @@ on:
     paths:
       - '.github/workflows/github-pages-preview.yml'
       - 'audit/prepare-github-pages-preview.py'
+      - 'crates/aureka-worker/src/staff_portal/index.html'
+      - 'crates/aureka-worker/src/staff_portal/index.css'
       - 'audit/browser-github-pages.mjs'
       - 'audit/browser-preview.mjs'
       - 'audit/install-ci-chromium.sh'

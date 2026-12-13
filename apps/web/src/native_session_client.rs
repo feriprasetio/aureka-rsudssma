@@ -220,12 +220,18 @@ pub fn NativeSessionPanel(
                     <strong>"Portal masuk staf"</strong>
                     {if firebase_portal_available() {
                         view! {
-                            <p>"Masuk melalui akun Firebase AUREKA yang telah disetujui."</p>
+                            <p>"Masuk melalui akun AUREKA yang telah disetujui."</p>
                             <a id="official-staff-login" class="entry-primary" href=FIREBASE_PORTAL_URL rel="noreferrer">"Masuk / Daftar akun"</a>
                         }.into_any()
                     } else {
                         view! {
                             <p id="staff-portal-unavailable">"Layanan login produksi belum tersedia melalui halaman ini. Jangan memasukkan kredensial pada situs informasi publik."</p>
+                            {web_sys::window()
+                                .and_then(|window| window.location().origin().ok())
+                                .is_some_and(|origin| origin == "https://feriprasetio.github.io")
+                                .then(|| view! {
+                                    <a id="login-visual-review" class="entry-secondary" href="./login-review.html">"Lihat tampilan form login"</a>
+                                })}
                         }.into_any()
                     }}
                 </div>

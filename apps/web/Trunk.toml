@@ -6,4 +6,9 @@ public_url = "/"
 [[hooks]]
 stage = "post_build"
 command = "python3"
+command_arguments = ["generate-mobile-icons.py"]
+
+[[hooks]]
+stage = "post_build"
+command = "python3"
 command_arguments = ["write-csp.py"]

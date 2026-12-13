@@ -35,6 +35,8 @@ mod quality_http_contract;
 mod quality_source_queries;
 #[cfg(any(target_arch = "wasm32", test))]
 mod request_body;
+#[cfg(target_arch = "wasm32")]
+mod supabase_identity;
 
 #[cfg(any(target_arch = "wasm32", test))]
 pub mod identity;

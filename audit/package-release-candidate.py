@@ -90,7 +90,7 @@ def validate_github_portal(pages, worker, origin, neon_auth_url=""):
     if "index.html" not in p or ".nojekyll" not in p or p[".nojekyll"].stat().st_size != 0:
         raise ValueError("Missing prepared GitHub Pages entrypoint")
     allowed = {".html", ".js", ".css", ".wasm", ".glb", ".svg", ".png", ".webp", ".ico", ".woff", ".woff2"}
-    if any(name != ".nojekyll" and Path(name).suffix.lower() not in allowed for name in p):
+    if any(name not in {".nojekyll", "manifest.webmanifest"} and Path(name).suffix.lower() not in allowed for name in p):
         raise ValueError("Non-static GitHub portal asset")
     if {"managed-auth.js", "_worker.js", "_routes.json", "_headers"} & p.keys():
         raise ValueError("Unexpected live integration in GitHub landing")
@@ -165,6 +165,14 @@ def main():
     pages = files(pages_root)
     worker = files(a.root / "crates/aureka-worker/build")
     if a.github_portal:
+        # Only the exact reviewed root PWA manifest may enter the archive.
+        manifest = pages_root / "manifest.webmanifest"
+        reviewed_manifest = a.root / "apps/web/manifest.webmanifest"
+        if (manifest.exists() or reviewed_manifest.exists()) and (
+            not manifest.is_file() or manifest.is_symlink()
+            or manifest.read_bytes() != reviewed_manifest.read_bytes()
+        ):
+            raise ValueError("GitHub portal manifest differs from reviewed source")
         nojekyll = pages_root / ".nojekyll"
         if nojekyll.is_symlink() or not nojekyll.is_file():
             raise ValueError("GitHub Pages requires an exact .nojekyll marker")

@@ -655,6 +655,9 @@ mod preview {
                                             <crate::nara_mascot::Mascot/>
                                             <crate::nara_workspace::LocalGuidanceWorkspace/>
                                         })}
+                                        {aureka_contracts::navigation::CENTRAL_IMPORT_TARGETS.iter().any(|target|
+                                            aureka_contracts::navigation::resolve_workspace_hash(target.href) == destination
+                                        ).then(|| view! { <crate::workbook_workspace::CsvPreflight/> })}
                                     }.into_any() }}
                                     {related.filter(|(href, _)| crate::staging_session::local_origin() || href.starts_with("#/")).map(|(href, label)| view! {
                                         <p><a class="workspace-shortcut" href=href>{label}</a></p>
