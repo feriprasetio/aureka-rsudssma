@@ -51,16 +51,18 @@ pub fn PublicLanding(signed_in: bool) -> impl IntoView {
     view! {
         <section id="public-landing" class="public-entry" aria-label="Beranda publik AUREKA">
             <div class="entry-hero">
-                <p class="eyebrow">"RSUD Sultan Syarif Mohamad Alkadrie · Kota Pontianak"</p>
-                <h1>"Mutu pelayanan. Keselamatan pasien."</h1>
-                <p>"Informasi resmi kinerja mutu rumah sakit."</p>
+                <div class="entry-hero-copy">
+                    <p class="eyebrow">"RSUD Sultan Syarif Mohamad Alkadrie · Kota Pontianak"</p>
+                    <h1>"Mutu pelayanan. "<span>"Keselamatan pasien."</span></h1>
+                    <p>"Informasi resmi kinerja mutu rumah sakit."</p>
+                </div>
                 <div class="entry-actions">
                     <button id="entry-explore" type="button" on:click=move |_| {
                         if let Some(nav) = public_navigation.get_untracked() {
                             nav.scroll_into_view();
                             let _ = nav.focus();
                         }
-                    }>"Jelajahi informasi mutu"</button>
+                    }>"Jelajahi informasi mutu"<span aria-hidden="true">"↓"</span></button>
                     {signed_in.then(|| view! { <a class="workspace-shortcut" href="#/dashboard">"Buka workspace"</a> })}
                 </div>
             </div>
@@ -113,7 +115,8 @@ pub fn PublicLanding(signed_in: bool) -> impl IntoView {
                         <div class="entry-indicators">
                             {NATIONAL.into_iter().enumerate().map(|(index, (code, title))| view! {
                                 <article class="entry-indicator" hidden=move || !matches.with(|rows| rows[index])>
-                                    <small>{code}</small><h3>{title}</h3><p>"Belum tersedia"</p>
+                                    <div class="entry-indicator-main"><small>{code}</small><h3>{title}</h3></div>
+                                    <div class="entry-indicator-value"><p>"Belum tersedia"</p></div>
                                     <button type="button" class="secondary" aria-expanded=move || (selected.get() == Some(code)).to_string()
                                         on:click=move |_| selected.set(if selected.get_untracked() == Some(code) { None } else { Some(code) })>"Lihat rincian"</button>
                                     {move || (selected.get() == Some(code)).then(|| view! {
