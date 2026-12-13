@@ -1,0 +1,54 @@
+# Supabase staff authentication candidate
+
+Project ref: cgiznqvgrwpgmxqrmlga. Supabase is the identity provider only.
+Neon remains the authoritative staff profile, role, unit and clinical data store.
+The existing AUREKA same-origin staff form is reused; Firebase remains available
+for non-auth mobile services. No secret/service-role key is required.
+
+## Release steps (not executed by this commit)
+1. Review Supabase Auth email/password settings, email confirmation, allowed
+   redirect URLs, SMTP delivery, CAPTCHA/abuse controls, registration and MFA.
+   Use the fixed approved portal origin only; do not add wildcard redirects.
+2. Verify the Neon managed identity role, RLS and current session schema.
+   Apply the reviewed supabase_staff_sessions_candidate.sql after its Firebase
+   session-table prerequisite. Check any constraints on external_identity_links
+   and its FK. Do not use a database owner connection for runtime.
+3. Provision an existing authorized staff member's Supabase account through
+   approved invitation/enrollment, confirm email ownership, then privately map
+   exact issuer https://cgiznqvgrwpgmxqrmlga.supabase.co/auth/v1 and Supabase UUID
+   to the existing Neon staff user ID. Never link by email alone or create an
+   ADMIN role from registration. Do not commit identity links.
+4. Configure the Worker binding AUREKA_SUPABASE_PUBLISHABLE_KEY with the
+   project publishable key (not a secret/service-role key), and select
+   AUREKA_STAFF_AUTH_PROVIDER=supabase. The existing FIREBASE_AUTH_HYPERDRIVE
+   binding, rate limiter, cookie store and flag/route names are retained as
+   compatibility contracts; they do not invoke Firebase in Supabase mode.
+   Keep the current Access recovery boundary, public gateway allowlist and
+   deployment guard. Tracked defaults remain disabled; registration remains
+   separately gated. No Firebase bearer exchange is accepted in Supabase mode.
+5. Run locked WASM build/check, rustfmt, portal tests, migration verification,
+   exact artifact CI and production release review. Before allowing public
+   Super Admin login, implement and test MFA/step-up if required by policy;
+   the password-only candidate does not implement the MFA challenge.
+6. Real account acceptance: confirmed and linked user succeeds; invalid
+   password, unconfirmed, unmapped, inactive and wrong-role accounts fail.
+   Validate same-origin CSRF, rate limiting, expiry, cookie refresh readback,
+   logout/replay, provider cutover and recovery, and session-level revocation.
+   Provider account changes may lag until the bounded app session expires;
+   urgent revocation requires disabling the Neon link and revoking app sessions.
+   Cookie session lasts at most ten minutes; automatic refresh, password
+   recovery, Android and operational module integration are not implemented.
+7. Only after exact release approval publish the reviewed Worker/gateway
+   artifacts and enable the landing link. Do not enable public data access
+   or bypass release guards.
+
+The provider response is validated against the fixed project's /auth/v1/user
+endpoint; the user ID, issuer, expiry, authenticated role and confirmed email
+must match. Provider tokens are not returned to the browser. Registration and
+email resend never provision Neon roles or a workspace session.
+
+References:
+- https://supabase.com/docs/reference/javascript/auth-signinwithpassword
+- https://supabase.com/docs/reference/javascript/auth-getuser
+- https://supabase.com/docs/guides/auth/jwts
+- docs/PRODUCTION_RELEASE_EVIDENCE.md
