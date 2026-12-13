@@ -78,6 +78,12 @@ review = (
     (portal / "index.css").read_text(encoding="utf-8"), encoding="utf-8"
 )
 
+# Owner-authorized direct provider sign-in; the landing and review pages keep
+# their credential-free CSP. This separate page does not issue an AUREKA
+# workspace session and never embeds a service-role key.
+for name in ("supabase-login.html", "supabase-login.js"):
+    (dist / name).write_bytes((Path("apps/web") / name).read_bytes())
+
 # Remove Trunk's internal build lock, not a runtime asset. Never publish it.
 lock = dist / ".trunk-lock"
 if lock.is_symlink() or (lock.exists() and not lock.is_file()):

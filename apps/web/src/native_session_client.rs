@@ -22,6 +22,12 @@ fn firebase_portal_available() -> bool {
             .is_some_and(|origin| origin == "https://feriprasetio.github.io")
 }
 
+fn public_supabase_login() -> bool {
+    web_sys::window()
+        .and_then(|window| window.location().origin().ok())
+        .is_some_and(|origin| origin == "https://feriprasetio.github.io")
+}
+
 fn api_origin() -> Option<&'static str> {
     let window = web_sys::window()?;
     let origin = window.location().origin().ok()?;
@@ -155,6 +161,8 @@ pub fn HeaderAccount(
 ) -> impl IntoView {
     let entry_href = if !configured() && firebase_portal_available() {
         FIREBASE_PORTAL_URL
+    } else if public_supabase_login() {
+        "./supabase-login.html"
     } else {
         "#native-session"
     };
@@ -225,13 +233,11 @@ pub fn NativeSessionPanel(
                         }.into_any()
                     } else {
                         view! {
-                            <p id="staff-portal-unavailable">"Layanan login produksi belum tersedia melalui halaman ini. Jangan memasukkan kredensial pada situs informasi publik."</p>
-                            {web_sys::window()
-                                .and_then(|window| window.location().origin().ok())
-                                .is_some_and(|origin| origin == "https://feriprasetio.github.io")
-                                .then(|| view! {
-                                    <a id="login-visual-review" class="entry-secondary" href="./login-review.html">"Lihat tampilan form login"</a>
-                                })}
+                            <p id="staff-portal-unavailable">"Akses ruang kerja staf memerlukan sesi dan izin AUREKA yang terverifikasi."</p>
+                            {public_supabase_login().then(|| view! {
+                                <a id="supabase-login-entry" class="entry-primary" href="./supabase-login.html" rel="noreferrer">"Masuk dengan Supabase"</a>
+                                <a id="login-visual-review" class="entry-secondary" href="./login-review.html">"Lihat tampilan form login"</a>
+                            })}
                         }.into_any()
                     }}
                 </div>

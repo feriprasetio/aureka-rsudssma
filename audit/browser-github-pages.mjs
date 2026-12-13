@@ -99,7 +99,7 @@ try {
   const directEntry = page.locator('#header-account a.entry-primary');
   const publicPortalAvailable = process.env.AUREKA_PUBLIC_STAFF_PORTAL_AVAILABLE === '1';
   const portalUrl = 'https://aureka-rsudssma-staff.feri-prasetio.workers.dev/staff-login';
-  assert.equal(await directEntry.getAttribute('href'),publicPortalAvailable ? portalUrl : '#native-session');
+  assert.equal(await directEntry.getAttribute('href'),publicPortalAvailable ? portalUrl : './supabase-login.html');
   assert.equal(await directEntry.getAttribute('rel'),'noreferrer');
   // Never contact a live auth service from synthetic CI.
   await page.goto(base.href+'#native-session');
@@ -123,6 +123,55 @@ try {
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'login '+width);
   }
   if (!publicPortalAvailable) {
+    const direct = page.locator('#supabase-login-entry');
+    assert.equal(await direct.getAttribute('href'),'./supabase-login.html');
+    await direct.click();
+    await page.locator('#login').waitFor();
+    assert.equal(await page.locator('#email').isEnabled(),true);
+    assert.equal(await page.locator('#password').isEnabled(),true);
+    assert.equal(await page.locator('#account').isVisible(),false);
+    assert.match(await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content'),/connect-src https:\/\/cgiznqvgrwpgmxqrmlga\.supabase\.co\/auth\/v1\//);
+    // Synthetic provider responses only; never send credentials to the real provider.
+    const authPattern='https://cgiznqvgrwpgmxqrmlga.supabase.co/auth/v1/**';
+    let authCalls=[];
+    let denyPassword=true;
+    const authMock=async route=>{
+      const req=route.request(),url=new URL(req.url());
+      authCalls.push(url.pathname);
+      const cors={'access-control-allow-origin':base.origin,'access-control-allow-methods':'GET, POST, OPTIONS','access-control-allow-headers':'apikey, authorization, content-type, accept'};
+      if(req.method()==='OPTIONS')return route.fulfill({status:204,headers:cors});
+      let status=200,body={};
+      if(url.pathname.endsWith('/token')&&url.searchParams.get('grant_type')==='password'){
+        assert.deepEqual(req.postDataJSON(),{email:'test@example.invalid',password:'synthetic-only-password'});
+        if(denyPassword){status=400;body={error:'invalid_grant'};}
+        else body={access_token:'synthetic-token',expires_in:600,user:{id:'synthetic-user'}};
+      }else if(url.pathname.endsWith('/user')){
+        assert.equal(req.headers().authorization,'Bearer synthetic-token');
+        body={id:'synthetic-user',email:'test@example.invalid',email_confirmed_at:'2026-01-01T00:00:00Z',role:'authenticated'};
+      }else if(url.pathname.endsWith('/logout')){
+        assert.equal(req.headers().authorization,'Bearer synthetic-token');status=204;
+      }else throw Error('unexpected auth route');
+      return route.fulfill({status,headers:cors,contentType:'application/json',...(status===204?{}:{body:JSON.stringify(body)})});
+    };
+    await context.route(authPattern,authMock);
+    const fill=async()=>{
+      await page.locator('#email').fill('test@example.invalid');
+      await page.locator('#password').fill('synthetic-only-password');
+      await page.locator('#submit').click();
+    };
+    await fill();
+    await page.getByText('Email atau kata sandi tidak valid, atau akun belum terverifikasi.',{exact:true}).waitFor();
+    assert.equal(await page.locator('#password').inputValue(),'');
+    denyPassword=false;await fill();
+    await page.getByText('Login Supabase berhasil.',{exact:true}).waitFor();
+    assert.equal(await page.locator('#account-email').innerText(),'test@example.invalid');
+    assert.equal(await page.evaluate(()=>JSON.stringify([localStorage,sessionStorage]).includes('synthetic-token')),false);
+    await page.locator('#logout').click();
+    await page.getByText('Sesi Supabase diakhiri.',{exact:true}).waitFor();
+    assert.deepEqual(authCalls.filter(p=>p.endsWith('/token')||p.endsWith('/user')||p.endsWith('/logout')).filter((p,i,a)=>i===0||a[i-1]!==p),['/auth/v1/token','/auth/v1/user','/auth/v1/logout']);
+    await context.unroute(authPattern,authMock);
+    await page.goto(base.href+'#native-session');
+    await page.locator('#native-session').waitFor();
     const reviewLink = page.locator('#login-visual-review');
     assert.equal(await reviewLink.getAttribute('href'),'./login-review.html');
     await reviewLink.click();
