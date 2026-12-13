@@ -67,6 +67,9 @@ mod workspace_tools;
 mod adaptive_layout;
 
 #[cfg(target_arch = "wasm32")]
+mod empty_workspace;
+
+#[cfg(target_arch = "wasm32")]
 mod clinical_workspace;
 
 #[cfg(target_arch = "wasm32")]
@@ -543,6 +546,8 @@ mod preview {
                         {move || active_workspace().map(|destination| {
                             let related = related_preview(&destination);
                             let sections = contextual_sections(&destination);
+                            let layout_mode = RwSignal::new("standard");
+                            let workspace_pattern = crate::adaptive_layout::workspace_pattern(&destination);
                             let show_quality = destination.module == Module::Quality
                                 && matches!(
                                     destination.section.as_str(),
@@ -554,8 +559,16 @@ mod preview {
                             view! {
                                 <section id="workspace-route" class="panel workspace-page"
                                     data-workspace-section=destination.section.clone()
-                                    data-workspace-module=destination.module.label()>
+                                    data-workspace-module=destination.module.label()
+                                    data-workspace-pattern=workspace_pattern
+                                    data-workspace-mode=move || layout_mode.get()
+                                    on:keydown=move |event| {
+                                        if event.key() == "Escape" && layout_mode.get_untracked() == "focus" {
+                                            layout_mode.set("standard");
+                                        }
+                                    }>
                                     <crate::adaptive_layout::WorkspaceHeading destination=destination.clone()/>
+                                    <crate::adaptive_layout::WorkspaceLayoutControls mode=layout_mode/>
                                     {(!sections.is_empty()).then(|| view! {
                                         <crate::adaptive_layout::WorkspaceTabs sections=sections destination=destination.clone()/>
                                     })}
@@ -636,10 +649,7 @@ mod preview {
                                     })}
                                     }.into_any() } else { view! {
                                         {(!(destination.module == Module::Settings && destination.section == "appearance")).then(|| view! {
-                                            <section id="workspace-data-unavailable" role="status" class="portal-card">
-                                                <h2>"Layanan belum tersedia"</h2>
-                                                <p>"Data operasional belum dapat diakses pada ruang kerja ini."</p>
-                                            </section>
+                                            <crate::empty_workspace::EmptyWorkspace destination=destination.clone()/>
                                         })}
                                         {(destination.module == Module::Nara).then(|| view! { <crate::nara_mascot::Mascot/> })}
                                     }.into_any() }}

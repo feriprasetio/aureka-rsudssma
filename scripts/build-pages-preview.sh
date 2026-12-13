@@ -26,6 +26,15 @@ chmod +x "$trunk_bin"
 rustup show active-toolchain
 rustup target add wasm32-unknown-unknown
 cd "$root/apps/web"
+# Do not compile arbitrary JSON or private records into a hosted artifact.
+# Until the approved, revocable publication export is connected and reviewed,
+# the public build is intentionally restricted to null chart values.
+python3 - <<'PY'
+import json
+from pathlib import Path
+if json.loads(Path("public-charts.json").read_text()) != {"safety": None, "risk": None}:
+    raise SystemExit("Public chart publication requires approved export and release review")
+PY
 public_url_args=()
 case "${AUREKA_PREVIEW_PUBLIC_URL:-/}" in
   /) ;;

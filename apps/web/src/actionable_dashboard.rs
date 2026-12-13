@@ -265,6 +265,7 @@ mod ui {
                 .unwrap_or_default(),
         );
         let settings_open = RwSignal::new(false);
+        let layout_mode = RwSignal::new("standard");
         let show_actions = RwSignal::new(true);
         let show_trend = RwSignal::new(true);
         let show_progress = RwSignal::new(true);
@@ -294,7 +295,14 @@ mod ui {
             "Belum ada data".to_owned()
         };
         view! {
-            <section id="actionable-dashboard" class="panel" aria-labelledby="dashboard-title">
+            <section id="actionable-dashboard" class="panel" aria-labelledby="dashboard-title"
+                data-workspace-pattern="command-center"
+                data-workspace-mode=move || layout_mode.get()
+                on:keydown=move |event| {
+                    if event.key() == "Escape" && layout_mode.get_untracked() == "focus" {
+                        layout_mode.set("standard");
+                    }
+                }>
                 <header class="dashboard-head">
                     <div>
                         <p class="eyebrow">"Ringkasan"</p>
@@ -311,6 +319,7 @@ mod ui {
                         </select>
                     </div>
                 </header>
+                <crate::adaptive_layout::WorkspaceLayoutControls mode=layout_mode/>
                 <div class="dashboard-controls" aria-label="Akses ruang kerja">
                     <a class="workspace-section-link" href="#/analitik-rumah-sakit">"Analitik lengkap"</a>
                     <a class="workspace-section-link" href="#/nara-ai">"NARA"</a>
@@ -340,6 +349,16 @@ mod ui {
                     }>"Pulihkan default"</button>
                 </section>
                 {fixture_mode.then(|| view! { <p class="hint" role="note">"Data contoh, bukan capaian rumah sakit."</p> })}
+                <div class="dashboard-workspace-quick" aria-label="Ruang kerja utama">
+                    {[
+                        ("Indikator mutu", "Pemantauan capaian dan pelaporan", "#/indikator-mutu"),
+                        ("Keselamatan pasien", "Register dan investigasi insiden", "#/keselamatan-pasien"),
+                        ("Manajemen risiko", "Daftar risiko dan pengendalian", "#/manajemen-risiko/register"),
+                        ("Kinerja klinis", "Audit dan analisis pelayanan", "#/peningkatan-kinerja-klinis"),
+                    ].into_iter().map(|(title, description, href)| view! {
+                        <a href=href><strong>{title}</strong><span>{description}</span><span aria-hidden="true">"→"</span></a>
+                    }).collect_view()}
+                </div>
                 <h2>"Ringkasan kinerja"</h2>
                 <div id="dashboard-kpis" class="portal-grid">
                     <article id="dashboard-pic-kpi" class="portal-card"
