@@ -7,6 +7,7 @@ mod document_ingest_routes;
 mod firebase_auth_routes;
 #[cfg(target_arch = "wasm32")]
 mod firebase_identity;
+mod supabase_identity;
 #[cfg(target_arch = "wasm32")]
 mod firebase_password;
 #[cfg(target_arch = "wasm32")]
