@@ -202,6 +202,15 @@ try {
         assert.doesNotMatch(await page.locator('body').innerText(),developerCopy,id+' '+width+' contains development terminology');
         if (module && id!=='settings') {
           assert.equal(await page.locator('#workspace-data-unavailable').count(),1,id+' exposes unverified data');
+          assert.ok(await page.locator('#empty-workspace-title').innerText(),id+' missing domain title');
+          assert.equal(await page.locator('#workspace-data-unavailable input:not([disabled]),#workspace-data-unavailable textarea:not([disabled]),#workspace-data-unavailable button:not([disabled])').count(),0,id+' unverified edit control');
+          if (id==='nara') {
+            assert.equal(await page.locator('.empty-conversation').count(),1);
+          } else {
+            assert.equal(await page.locator('.empty-register-table th').count(),4);
+            assert.equal(await page.locator('.empty-register-table tbody tr').count(),1);
+            assert.match(await page.locator('.empty-register-table tbody').innerText(),/Belum ada data/);
+          }
         }
         assert.equal(await page.locator('#preview,.legacy-lab,#staging-session').count(),0);
         const workspace=page.locator(module?'#workspace-route':'#actionable-dashboard');
@@ -222,6 +231,29 @@ try {
       }
     }
     assert.equal(routeChecks.length,36);
+    // Distinct sections exercise domain-specific empty structure rather than one generic notice.
+    const sectionRoutes=[
+      ['#/pasien/statistik/icd','Distribusi diagnosis'],
+      ['#/indikator-mutu/spm','Standar Pelayanan Minimal'],
+      ['#/indikator-mutu/profil-indikator','Profil indikator'],
+      ['#/peningkatan-kinerja-klinis/realcost','Audit Realcost'],
+      ['#/peningkatan-kinerja-klinis/audit-kematian','Audit kematian'],
+      ['#/keselamatan-pasien/investigation','Investigasi insiden'],
+      ['#/manajemen-risiko/mitigation','Mitigasi dan RTP'],
+      ['#/sumber-daya-manusia/training','In-house training'],
+      ['#/sekretariat/undangan','Kirim undangan'],
+      ['#/program/recommendations','Pemantauan RTL'],
+      ['#/pengaturan/audit-log','Audit log'],
+    ];
+    for (const width of [390,1363]) {
+      await page.setViewportSize({width,height:900});
+      for (const [hash,title] of sectionRoutes) {
+        await page.goto(base.href+hash);
+        await page.locator('#empty-workspace-title').waitFor();
+        assert.equal(await page.locator('#empty-workspace-title').innerText(),title);
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,hash+' '+width);
+      }
+    }
     assert.equal(new Set(routeChecks.map(check=>check.module)).size,12);
     console.log('WORKSPACE_ROUTE_COVERAGE='+JSON.stringify(routeChecks));
   }
