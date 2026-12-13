@@ -97,3 +97,5 @@ jobs:
           if errors:
               raise SystemExit(1)
           PY
+
+# Recheck superseded PR runs after the combined candidate was updated.
