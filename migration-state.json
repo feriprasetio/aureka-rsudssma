@@ -2563,5 +2563,36 @@
       "Worker size, CI, browser and production release evidence"
     ],
     "release_allowed": false
+  },
+  "supabase_username_ci_repair_candidate": {
+    "scope": "CI rustfmt repair, browser body fix, gated username alias candidate",
+    "target_base_sha": "5e25de4387189a8f6ca55f7dbc0e9849040e9cbc",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "changed_files": [
+      "crates/aureka-worker/src/supabase_identity.rs",
+      "crates/aureka-worker/src/firebase_auth_routes.rs",
+      "crates/aureka-worker/src/native_auth_routes.rs",
+      "crates/aureka-worker/src/staff_portal/index.html",
+      "crates/aureka-worker/src/staff_portal/index.js",
+      "crates/aureka-worker/wrangler.toml",
+      "audit/staff-password-portal.test.mjs",
+      ".github/workflows/cloudflare-edge-foundation.yml",
+      "docs/SUPABASE_STAFF_AUTH.md",
+      "migration-state.json",
+      "functional-parity-matrix.json",
+      "db/neon/supabase_login_aliases_candidate.sql"
+    ],
+    "previous_ci": {
+      "passed": 35,
+      "failed": 4,
+      "root_cause": "rustfmt output from 49077365843"
+    },
+    "test_evidence": "New exact candidate CI pending; username/alias migration not applied",
+    "blockers": [
+      "Review and apply existing session issuer migration and username alias candidate",
+      "Complete unit registration and visual parity",
+      "Recovery/MFA and production release evidence"
+    ],
+    "release_allowed": false
   }
 }

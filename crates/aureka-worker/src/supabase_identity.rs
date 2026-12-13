@@ -14,8 +14,8 @@ type AuthResult<T> = Result<T, AuthError>;
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Credentials {
-    email: String,
-    password: String,
+    pub(crate) email: String,
+    pub(crate) password: String,
 }
 
 #[derive(Deserialize)]
@@ -211,6 +211,66 @@ pub(crate) async fn exchange(p: Credentials, key: &str) -> AuthResult<Identity> 
     })
 }
 
+/// Username aliases are explicitly provisioned by an operator from the verified
+/// provider account; no email equality or username lookup grants access.
+pub(crate) async fn resolve_username(
+    client: &mut tokio_postgres::Client,
+    raw: &str,
+) -> AuthResult<(String, String)> {
+    let username = raw.trim().to_ascii_lowercase();
+    if !(3..=30).contains(&username.len())
+        || !username.as_bytes()[0].is_ascii_alphanumeric()
+        || !username
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"._-".contains(&b))
+    {
+        return Err(AuthError::Invalid);
+    }
+    let tx = client
+        .transaction()
+        .await
+        .map_err(|_| AuthError::Unavailable)?;
+    let safe = tx
+        .query_one(
+            "SELECT current_user='aureka_managed_auth_runtime'
+         AND NOT r.rolsuper AND NOT r.rolbypassrls AND NOT r.rolcreaterole
+         AND NOT r.rolcreatedb AND NOT r.rolreplication
+         AND EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+             WHERE n.nspname='aureka_auth' AND c.relname='supabase_login_aliases'
+             AND c.relrowsecurity AND c.relforcerowsecurity
+             AND NOT pg_has_role(current_user,c.relowner,'MEMBER'))
+         FROM pg_roles r WHERE r.rolname=current_user",
+            &[],
+        )
+        .await
+        .map_err(|_| AuthError::Unavailable)?;
+    if safe.try_get::<_, bool>(0).ok() != Some(true) {
+        return Err(AuthError::Unavailable);
+    }
+    tx.query_one(
+        "SELECT set_config('app.supabase_login_username',$1,true)",
+        &[&username],
+    )
+    .await
+    .map_err(|_| AuthError::Unavailable)?;
+    let row = tx
+        .query_opt(
+            "SELECT email,subject FROM aureka_auth.supabase_login_aliases
+             WHERE username=$1 AND issuer=$2 AND disabled_at IS NULL",
+            &[&username, &ISSUER],
+        )
+        .await
+        .map_err(|_| AuthError::Unavailable)?
+        .ok_or(AuthError::Denied)?;
+    let email: String = row.try_get(0).map_err(|_| AuthError::Unavailable)?;
+    let subject: String = row.try_get(1).map_err(|_| AuthError::Unavailable)?;
+    tx.rollback().await.map_err(|_| AuthError::Unavailable)?;
+    if !subject_valid(&subject) {
+        return Err(AuthError::Denied);
+    }
+    Ok((email, subject))
+}
+
 /// Signup and resend never create a Neon profile, role or application session.
 pub(crate) async fn register(p: Credentials, key: &str) -> AuthResult<()> {
     credentials(&p, true)?;
@@ -256,14 +316,7 @@ pub(crate) async fn recover(p: EmailAddress, key: &str) -> AuthResult<()> {
         return Err(AuthError::Invalid);
     }
     // Do not disclose whether the address has an account.
-    match request::<Value>(
-        "/recover",
-        key,
-        Some(json!({"email":p.email.trim()})),
-        None,
-    )
-    .await
-    {
+    match request::<Value>("/recover", key, Some(json!({"email":p.email.trim()})), None).await {
         Ok(_) | Err(AuthError::Denied) => Ok(()),
         Err(e) => Err(e),
     }

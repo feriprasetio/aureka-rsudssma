@@ -5,7 +5,7 @@ import vm from 'node:vm';
 
 const source = readFileSync(new URL('../crates/aureka-worker/src/staff_portal/index.js', import.meta.url), 'utf8');
 
-function harness(statuses, registration = false, pathname = '/staff-login', adminWorkspace = false, provider = 'firebase', recoveryEnabled = false, hash = '') {
+function harness(statuses, registration = false, pathname = '/staff-login', adminWorkspace = false, provider = 'firebase', recoveryEnabled = false, hash = '', usernameEnabled = false) {
   const make = () => {
     const events = new Map();
     return { hidden: true, value: '', textContent: '', disabled: false, events, checkValidity: () => true,
@@ -35,7 +35,7 @@ function harness(statuses, registration = false, pathname = '/staff-login', admi
     fetch: async (path, options) => {
       requests.push({path, options});
       const status = statuses.shift();
-      return {ok: status >= 200 && status < 300, status, json: async () => ({available: true, provider, registration, recovery: recoveryEnabled, admin_workspace: adminWorkspace})};
+      return {ok: status >= 200 && status < 300, status, json: async () => ({available: true, provider, registration, recovery: recoveryEnabled, username: usernameEnabled, admin_workspace: adminWorkspace})};
     },
   });
   return {form,email,secret,submit,verifyEmail,register,logout,notice,requests,events,workspace,redirects,retry,registrationEntry,doc,historyChanges};
@@ -219,4 +219,25 @@ test('disabled recovery does not send a token or password', async () => {
   h.doc.get('#forgot').events.get('click')();
   assert.equal(h.form.hidden,false);
   assert.equal(h.requests.length,2);
+});
+
+
+test('username login is enabled only by verified provider status', async () => {
+  const h=harness([200,401,401],false,'/staff-login',false,'supabase',false,'',true);
+  h.events.get('pageshow')();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(h.email.type,'text');
+  h.email.value='pic.isolasi';
+  h.secret.value='synthetic-password';
+  await h.form.events.get('submit')({preventDefault(){}});
+  assert.equal(h.requests[2].path,'/api/v1/firebase/password');
+  assert.deepEqual(JSON.parse(h.requests[2].options.body),{email:'pic.isolasi',password:'synthetic-password'});
+  assert.equal(h.logout.hidden,true);
+  const disabled=harness([200,401],false,'/staff-login',false,'supabase');
+  disabled.events.get('pageshow')();
+  await new Promise(resolve => setImmediate(resolve));
+  disabled.email.value='pic.isolasi';
+  disabled.secret.value='synthetic-password';
+  await disabled.form.events.get('submit')({preventDefault(){}});
+  assert.equal(disabled.requests.length,2);
 });

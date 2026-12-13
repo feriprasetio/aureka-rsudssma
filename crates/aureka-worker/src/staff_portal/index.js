@@ -21,6 +21,8 @@ const recoverySubmit = document.querySelector('#recovery-submit');
 const recoveryBack = document.querySelector('#recovery-back');
 const heading = document.querySelector('#heading');
 const intro = document.querySelector('#auth-intro');
+const identifierLabel = document.querySelector('#identifier-label');
+let usernameAvailable = false;
 let recoveryAvailable = false;
 let recoveryMode = null;
 let recoveryHash = null;
@@ -78,7 +80,7 @@ async function showSession(res) {
 const failure = status => {
   if (status === 429) return 'Terlalu banyak percobaan. Tunggu sebentar, lalu coba lagi.';
   if (status === 400 || status === 401 || status === 403) {
-    return 'Tidak dapat masuk. Periksa email dan kata sandi, atau hubungi pengelola akses staf.';
+    return 'Tidak dapat masuk. Periksa username/email dan kata sandi, atau hubungi pengelola akses staf.';
   }
   return 'Layanan masuk belum tersedia. Coba lagi nanti.';
 };
@@ -89,6 +91,7 @@ async function restore() {
     portalAvailable = false;
     registrationAvailable = false;
     recoveryAvailable = false;
+    usernameAvailable = false;
     provider = null;
     view(false, 'Memeriksa ketersediaan layanan masuk…');
     const availability = await call('/staff-login/status');
@@ -102,6 +105,11 @@ async function restore() {
     portalAvailable = true;
     registrationAvailable = status.registration === true;
     recoveryAvailable = provider === 'supabase' && status.recovery === true;
+    usernameAvailable = provider === 'supabase' && status.username === true;
+    email.type = usernameAvailable ? 'text' : 'email';
+    email.placeholder = usernameAvailable ? 'Masukkan username atau email' : 'Masukkan email';
+    if (identifierLabel) identifierLabel.textContent = usernameAvailable ? 'Username atau email' : 'Email';
+    if (intro) intro.textContent = usernameAvailable ? 'Gunakan username atau email terdaftar.' : 'Gunakan email terdaftar.';
     if (recoveryHash && recoveryAvailable && !onWorkspace) {
       openRecovery('reset');
       return;
@@ -140,8 +148,11 @@ async function submit(action) {
   const verifying = action === 'verify-email';
   const emailOnly = verifying && provider === 'supabase';
   if (busy || restoring || !portalAvailable || onWorkspace || (registering && !registrationAvailable)) return;
-  if (!email.value.trim() || (email.checkValidity && !email.checkValidity())) {
-    notice.textContent = 'Masukkan alamat email terdaftar yang valid.';
+  const identifier = email.value.trim();
+  const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier);
+  const validUsername = usernameAvailable && !registering && !verifying && /^[a-z0-9][a-z0-9._-]{2,29}$/i.test(identifier);
+  if (!validEmail && !validUsername) {
+    notice.textContent = usernameAvailable && !registering && !verifying ? 'Masukkan username atau email terdaftar.' : 'Masukkan alamat email terdaftar yang valid.';
     email.focus?.();
     return;
   }
@@ -189,13 +200,16 @@ function openRecovery(mode) {
   password.value = '';
   newPassword.value = '';
   confirmPassword.value = '';
-  recoveryEmail.value = email.value.trim();
+  recoveryEmail.value = email.value.includes('@') ? email.value.trim() : '';
   const reset = mode === 'reset';
   recoveryEmailField.hidden = reset;
   recoveryEmail.required = !reset;
+  recoveryEmail.disabled = reset;
   newPasswordField.hidden = !reset;
   newPassword.required = reset;
   confirmPassword.required = reset;
+  newPassword.disabled = !reset;
+  confirmPassword.disabled = !reset;
   recoverySubmit.textContent = reset ? 'Simpan kata sandi baru' : 'Kirim tautan pemulihan';
   heading.textContent = reset ? 'Atur kata sandi baru' : 'Lupa kata sandi?';
   intro.textContent = reset ? 'Buat kata sandi baru untuk akun AUREKA.' : 'Masukkan email terdaftar untuk menerima tautan pemulihan.';
@@ -209,7 +223,7 @@ function closeRecovery(message = '') {
   if (newPassword) newPassword.value = '';
   if (confirmPassword) confirmPassword.value = '';
   if (heading) heading.textContent = 'Masuk ke AUREKA';
-  if (intro) intro.textContent = 'Gunakan email terdaftar.';
+  if (intro) intro.textContent = usernameAvailable ? 'Gunakan username atau email terdaftar.' : 'Gunakan email terdaftar.';
   view(false, message);
 }
 forgot?.addEventListener('click', () => openRecovery('request'));

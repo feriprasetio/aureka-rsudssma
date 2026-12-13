@@ -35,6 +35,8 @@ AUREKA_FIREBASE_AUTH_ENABLED = "0"
 AUREKA_STAFF_AUTH_PROVIDER = "firebase"
 # Only enable after recovery email template, session revocation and MFA review.
 AUREKA_SUPABASE_RECOVERY_ENABLED = "0"
+# Activate only after reviewed alias migration and operator mapping.
+AUREKA_SUPABASE_USERNAME_ENABLED = "0"
 # AUREKA_SUPABASE_PUBLISHABLE_KEY is configured on the Worker, not in Git.
 AUREKA_FIREBASE_WORKSPACE_SESSIONS_ENABLED = "0"
 AUREKA_FIREBASE_PASSWORD_PORTAL_ENABLED = "0"

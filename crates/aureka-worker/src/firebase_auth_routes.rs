@@ -3,7 +3,7 @@ use crate::{
     firebase_identity::verify_active_google_account,
     firebase_password, firebase_workspace_session as sessions,
     native_auth::{self, AuthError},
-    native_auth_routes::{bounded_body, connect_binding, fail, respond},
+    native_auth_routes::{bounded_staff_body, connect_binding, fail, respond},
     supabase_identity,
 };
 use serde_json::json;
@@ -116,6 +116,13 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
             .var("AUREKA_SUPABASE_RECOVERY_ENABLED")
             .ok()
             .is_some_and(|value| value.to_string() == "1");
+    let username_enabled = supabase
+        && auth_enabled
+        && form_enabled
+        && env
+            .var("AUREKA_SUPABASE_USERNAME_ENABLED")
+            .ok()
+            .is_some_and(|value| value.to_string() == "1");
     if path == WORKSPACE {
         if !auth_enabled || !form_enabled || !admin_only {
             return respond(json!({"error":"not_found"}), 404, false);
@@ -176,7 +183,7 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
         });
         return if auth_enabled && form_enabled && provider_configured {
             respond(
-                json!({"available":true,"registration":registration_enabled,"provider":provider,"recovery":recovery_enabled}),
+                json!({"available":true,"registration":registration_enabled,"provider":provider,"recovery":recovery_enabled,"username":username_enabled}),
                 200,
                 false,
             )
@@ -275,12 +282,12 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
                 .map_err(|_| AuthError::Unavailable)?
                 .to_string();
             if path == RECOVER {
-                let email = bounded_body(&mut req, 8192).await?;
+                let email = bounded_staff_body(&mut req, 8192).await?;
                 supabase_identity::recover(email, &key).await?;
                 return Ok(None);
             }
             if path == RESET {
-                let payload = bounded_body(&mut req, 8192).await?;
+                let payload = bounded_staff_body(&mut req, 8192).await?;
                 let reset = supabase_identity::verify_recovery(payload, &key).await?;
                 let mut client = connect_binding(env, "FIREBASE_AUTH_HYPERDRIVE").await?;
                 let staff = native_auth::managed_session(
@@ -297,20 +304,39 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
                 return Ok(None);
             }
             if path == REGISTER {
-                let credentials = bounded_body(&mut req, 8192).await?;
+                let credentials = bounded_staff_body(&mut req, 8192).await?;
                 supabase_identity::register(credentials, &key).await?;
                 return Ok(None);
             }
             if path == VERIFY_EMAIL {
-                let email = bounded_body(&mut req, 8192).await?;
+                let email = bounded_staff_body(&mut req, 8192).await?;
                 supabase_identity::resend(email, &key).await?;
                 return Ok(None);
             }
             if path != PASSWORD {
                 return Err(AuthError::Denied);
             }
-            let credentials = bounded_body(&mut req, 8192).await?;
+            let mut credentials: supabase_identity::Credentials =
+                bounded_staff_body(&mut req, 8192).await?;
+            let expected_subject = if credentials.email.contains('@') {
+                None
+            } else {
+                if !username_enabled {
+                    return Err(AuthError::Denied);
+                }
+                let mut client = connect_binding(env, "FIREBASE_AUTH_HYPERDRIVE").await?;
+                let (email, subject) =
+                    supabase_identity::resolve_username(&mut client, &credentials.email).await?;
+                credentials.email = email;
+                Some(subject)
+            };
             let identity = supabase_identity::exchange(credentials, &key).await?;
+            if expected_subject
+                .as_ref()
+                .is_some_and(|subject| subject != &identity.subject)
+            {
+                return Err(AuthError::Denied);
+            }
             (identity.issuer, identity.subject, identity.expires_at)
         } else {
             let api_key = env
@@ -318,13 +344,13 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
                 .map_err(|_| AuthError::Unavailable)?
                 .to_string();
             if path == REGISTER {
-                let credentials = bounded_body(&mut req, 8192).await?;
+                let credentials = bounded_staff_body(&mut req, 8192).await?;
                 let token = firebase_password::register(credentials, &api_key).await?;
                 firebase_password::send_verification(&token, &api_key).await?;
                 return Ok(None);
             }
             let token = if matches!(path.as_str(), PASSWORD | VERIFY_EMAIL) {
-                let credentials = bounded_body(&mut req, 8192).await?;
+                let credentials = bounded_staff_body(&mut req, 8192).await?;
                 firebase_password::exchange(credentials, &api_key).await?
             } else {
                 bearer_token(&req)?
