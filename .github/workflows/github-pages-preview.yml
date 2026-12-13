@@ -20,22 +20,6 @@ on:
       - 'rust-toolchain.toml'
   push:
     branches: [main]
-    paths:
-      - '.github/workflows/github-pages-preview.yml'
-      - 'audit/prepare-github-pages-preview.py'
-      - 'crates/aureka-worker/src/staff_portal/index.html'
-      - 'crates/aureka-worker/src/staff_portal/index.css'
-      - 'audit/browser-github-pages.mjs'
-      - 'audit/browser-preview.mjs'
-      - 'audit/install-ci-chromium.sh'
-      - 'audit/synthetic-workbook.py'
-      - 'apps/workbook/**'
-      - 'apps/web/**'
-      - 'crates/contracts/**'
-      - 'crates/engine/**'
-      - 'scripts/build-pages-preview.sh'
-      - 'Cargo.lock'
-      - 'rust-toolchain.toml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -83,6 +67,7 @@ jobs:
           python3 audit/prepare-github-pages-preview.py
           AUREKA_VISUAL_REVIEW_DIR="$RUNNER_TEMP/aureka-ui-review" node "$RUNNER_TEMP/aureka-browser/browser-github-pages.mjs" apps/web/dist
           git diff --exit-code
+          printf '%s\n' "$GITHUB_SHA" > apps/web/dist/aureka-build.txt
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: aureka-synthetic-ui-review-36-views
@@ -115,3 +100,21 @@ jobs:
       - name: Publish validated synthetic static artifact only
         id: deployment
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e
+      - name: Verify live site serves this Rust build (not README)
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          site="https://feriprasetio.github.io/aureka-rsudssma/"
+          for attempt in $(seq 1 18); do
+            marker="$(curl --fail --silent --show-error --max-time 10 -H 'Cache-Control: no-cache' "${site}aureka-build.txt?sha=${EXPECTED_SHA}" || true)"
+            if [[ "$marker" == "$EXPECTED_SHA" ]] && curl --fail --silent --show-error --max-time 10 -H 'Cache-Control: no-cache' "${site}?sha=${EXPECTED_SHA}" -o "$RUNNER_TEMP/aureka-live.html"; then
+              if grep -q 'TrunkApplicationStarted' "$RUNNER_TEMP/aureka-live.html" && grep -Eq 'aureka-web-[0-9a-f]+_bg\.wasm' "$RUNNER_TEMP/aureka-live.html"; then
+                echo "Verified live Rust/WASM preview at $site ($EXPECTED_SHA)"
+                exit 0
+              fi
+            fi
+            sleep 5
+          done
+          echo "::error::GitHub Pages did not serve the expected Rust build. Check Pages source and deployment history."
+          exit 1
