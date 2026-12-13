@@ -93,5 +93,5 @@ fi
 # The proxy is not deployed here. Route only API/health traffic through Functions.
 if [[ ${AUREKA_API_ORIGIN:-} == "https://aureka-rsudssma.pages.dev" ]]; then
   cp pages-service-proxy.mjs dist/_worker.js
-  printf '%s\n' '{"version":1,"include":["/api","/api/*","/healthz","/readyz"],"exclude":[]}' > dist/_routes.json
+  printf '%s\n' '{"version":1,"include":["/api","/api/*","/functions/v1","/functions/v1/*","/healthz","/readyz"],"exclude":[]}' > dist/_routes.json
 fi
