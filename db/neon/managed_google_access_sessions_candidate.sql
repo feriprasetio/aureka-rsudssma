@@ -34,7 +34,7 @@ CREATE POLICY managed_access_insert ON aureka_auth.access_sessions FOR INSERT TO
  AND l.disabled_at IS NULL AND u.disabled_at IS NULL AND p.is_active AND p.deactivated_at IS NULL AND NOT p.must_change_password AND r.is_active));
 CREATE POLICY managed_access_read ON aureka_auth.access_sessions FOR SELECT TO aureka_managed_auth_runtime USING (
  provider_issuer IS NOT NULL AND token_digest=CASE WHEN current_setting('app.current_access_digest',true)~'^[0-9a-f]{64}$'
- THEN decode(current_setting('app.current_access_digest',true),'hex') END AND revoked_at IS NULL AND created_at<=statement_timestamp() AND expires_at>statement_timestamp());
+ THEN decode(current_setting('app.current_access_digest',true),'hex') END AND created_at<=statement_timestamp() AND expires_at>statement_timestamp());
 CREATE POLICY managed_access_revoke ON aureka_auth.access_sessions FOR UPDATE TO aureka_managed_auth_runtime USING (
  provider_issuer IS NOT NULL AND revoked_at IS NULL AND token_digest=CASE WHEN current_setting('app.current_access_digest',true)~'^[0-9a-f]{64}$'
  THEN decode(current_setting('app.current_access_digest',true),'hex') END) WITH CHECK (provider_issuer IS NOT NULL AND revoked_at IS NOT NULL);

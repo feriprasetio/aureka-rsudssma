@@ -1,7 +1,8 @@
 //! Native session transport. No token persistence, no fixture fallback.
 //! Staff authentication requires an explicitly approved dedicated same-origin host.
 use aureka_engine::native_session::{
-    CHANGE_PASSWORD_PATH, LOGIN_PATH, LOGOUT_PATH, Login, SESSION_PATH, Session,
+    CHANGE_PASSWORD_PATH, LOGIN_PATH, LOGOUT_PATH, Login, MANAGED_ACTIVE_PATH, MANAGED_LOGOUT_PATH,
+    SESSION_PATH, Session,
 };
 use gloo_net::http::Request;
 use leptos::{prelude::*, task::spawn_local};
@@ -41,7 +42,12 @@ async fn call(
     body: Option<Value>,
     token: Option<&str>,
 ) -> Result<Value, &'static str> {
-    let origin = api_origin().ok_or("Layanan masuk tidak tersedia pada alamat ini.")?;
+    let origin = if matches!(path, MANAGED_ACTIVE_PATH | MANAGED_LOGOUT_PATH) {
+        managed_google_configured().then_some("")
+    } else {
+        api_origin()
+    }
+    .ok_or("Layanan masuk tidak tersedia pada alamat ini.")?;
     let controller = AbortController::new().map_err(|_| "API tidak tersedia.")?;
     let signal = controller.signal();
     let timer = leptos::leptos_dom::helpers::set_timeout_with_handle(
@@ -65,7 +71,7 @@ async fn send(
     signal: &AbortSignal,
 ) -> Result<Value, &'static str> {
     let url = format!("{origin}{path}");
-    let mut request = if path == SESSION_PATH {
+    let mut request = if matches!(path, SESSION_PATH | MANAGED_ACTIVE_PATH) {
         Request::get(&url)
     } else {
         Request::post(&url)
@@ -137,6 +143,69 @@ fn navigate(hash: &str) {
     }
 }
 
+pub fn install_managed_session_listener(
+    login: RwSignal<Option<Login>>,
+    account_name: RwSignal<String>,
+    notice: RwSignal<String>,
+    busy: RwSignal<bool>,
+) {
+    if !managed_google_configured() {
+        return;
+    }
+    let listener = window_event_listener_untyped("aureka-managed-session", move |event| {
+        if busy.get_untracked() || login.with_untracked(|item| item.is_some()) {
+            return;
+        }
+        let Some(raw) = js_sys::Reflect::get(event.as_ref(), &"detail".into())
+            .ok()
+            .and_then(|value| value.as_string())
+            .filter(|value| value.len() <= 16_384)
+        else {
+            return;
+        };
+        let Ok(value) = serde_json::from_str::<Login>(&raw) else {
+            return;
+        };
+        if !value.valid() || value.expires_in > 300 || value.session.must_change_password {
+            return;
+        }
+        busy.set(true);
+        spawn_local(async move {
+            let result = call(MANAGED_ACTIVE_PATH, None, Some(&value.access_token))
+                .await
+                .and_then(|profile| serde_json::from_value::<Session>(profile).map_err(|_| "Respons sesi tidak valid."));
+            busy.set(false);
+            match result {
+                Ok(session) if session.valid() && session.user_id == value.session.user_id && !session.must_change_password => {
+                    let token = value.access_token.clone();
+                    let lifetime = value.expires_in.saturating_sub(5);
+                    if lifetime == 0 {
+                        notice.set("Sesi terlalu singkat. Silakan masuk kembali.".into());
+                        return;
+                    }
+                    account_name.set(session.role_code.clone());
+                    login.set(Some(Login { session, ..value }));
+                    notice.set("Sesi AUREKA terverifikasi.".into());
+                    leptos::leptos_dom::helpers::set_timeout(move || {
+                        if login.try_get_untracked().flatten().is_some_and(|item| item.access_token == token) {
+                            login.set(None);
+                            account_name.set(String::new());
+                            notice.set("Sesi berakhir. Silakan masuk kembali.".into());
+                            navigate("#native-session");
+                        }
+                    }, Duration::from_secs(u64::from(lifetime)));
+                    navigate("#/dashboard");
+                }
+                _ => {
+                    let _ = call(MANAGED_LOGOUT_PATH, None, Some(&value.access_token)).await;
+                    notice.set("Sesi aplikasi belum dapat diverifikasi.".into());
+                }
+            }
+        });
+    });
+    on_cleanup(move || listener.remove());
+}
+
 fn sign_out(
     login: RwSignal<Option<Login>>,
     account_name: RwSignal<String>,
@@ -149,12 +218,21 @@ fn sign_out(
     let Some(current) = login.get_untracked() else {
         return;
     };
+    let managed = managed_google_configured();
+    if managed {
+        if let Some(window) = web_sys::window() {
+            if let Ok(event) = web_sys::Event::new("aureka-managed-signout") {
+                let _ = window.dispatch_event(&event);
+            }
+        }
+    }
     login.set(None);
     account_name.set(String::new());
     busy.set(true);
     navigate("#native-session");
     spawn_local(async move {
-        let result = call(LOGOUT_PATH, None, Some(&current.access_token)).await;
+        let path = if managed { MANAGED_LOGOUT_PATH } else { LOGOUT_PATH };
+        let result = call(path, None, Some(&current.access_token)).await;
         notice.set(if result.is_ok_and(|v| v["signed_out"] == true) {
             "Sesi server diakhiri.".into()
         } else {
@@ -322,7 +400,8 @@ pub fn NativeSessionPanel(
                         let Some(current) = login.get_untracked() else { return; };
                         busy.set(true);
                         spawn_local(async move {
-                            let result = call(SESSION_PATH, None, Some(&current.access_token)).await
+                            let path = if managed_google { MANAGED_ACTIVE_PATH } else { SESSION_PATH };
+                            let result = call(path, None, Some(&current.access_token)).await
                                 .and_then(|v| serde_json::from_value::<Session>(v).map_err(|_| "Respons sesi tidak valid."));
                             if !login.with_untracked(|v| v.as_ref().is_some_and(|item| item.access_token == current.access_token)) { busy.set(false); return; }
                             match result {
@@ -335,6 +414,7 @@ pub fn NativeSessionPanel(
                             busy.set(false);
                         });
                     }>"Periksa sesi"</button>
+                    {(!managed_google).then(|| view! {
                     <label>"Kata sandi saat ini"<input id="native-current" type="password" autocomplete="current-password" prop:value=move || password.get() on:input=move |ev| password.set(event_target_value(&ev))/></label>
                     <label>"Kata sandi baru"<input id="native-next" type="password" autocomplete="new-password" prop:value=move || next_password.get() on:input=move |ev| next_password.set(event_target_value(&ev))/></label>
                     <button id="native-change" type="button" disabled=move || busy.get() on:click=move |_| {
@@ -358,6 +438,7 @@ pub fn NativeSessionPanel(
                             navigate("#native-session");
                         });
                     }>"Ganti kata sandi"</button>
+                    })}
                     {(!session.must_change_password).then(|| view! { <a class="entry-primary" href="#/dashboard">"Buka workspace"</a> })}
                     <button id="native-logout" type="button" disabled=move || busy.get() on:click=move |_| sign_out(login, account_name, notice, busy)>"Keluar"</button>
                 </div>
