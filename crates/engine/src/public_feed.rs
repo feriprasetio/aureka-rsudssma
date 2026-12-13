@@ -127,6 +127,17 @@ pub fn public_visual_snapshot(published: &Value) -> Value {
     json!({"safety":safety,"risk":risk})
 }
 
+/// Validate the exact static artifact shape using the same projection as the
+/// publisher. Additional fields, suppressed partitions or partial charts fail.
+/// The publication decision and cross-snapshot privacy review happen upstream.
+pub fn validate_public_visual_artifact(artifact: &Value) -> Option<Value> {
+    let canonical = public_visual_snapshot(&json!({
+        "safety": artifact["safety"],
+        "risk": {"period": artifact["risk"]["period"], "payload": {"matrix": artifact["risk"]}},
+    }));
+    (&canonical == artifact).then_some(canonical)
+}
+
 #[derive(Clone, Copy, Debug)]
 pub enum Domain {
     Safety,
@@ -354,6 +365,21 @@ mod tests {
         assert_eq!(incident_chart_counts(&exported["safety"]), Some([5; 5]));
         assert_eq!(risk_chart_counts(&exported["risk"]), Some([[5; 5]; 5]));
         assert!(exported["risk"].get("private").is_none());
+        assert_eq!(
+            validate_public_visual_artifact(&exported),
+            Some(exported.clone())
+        );
+        let mut unexpected = exported.clone();
+        unexpected["safety"]["payload"]["classifications"][0]["private"] = json!("synthetic");
+        assert_eq!(validate_public_visual_artifact(&unexpected), None);
+        let mut suppressed = exported.clone();
+        suppressed["risk"]["cells"][0]["count"] = json!(4);
+        assert_eq!(validate_public_visual_artifact(&suppressed), None);
+        assert_eq!(
+            validate_public_visual_artifact(&json!({"safety":null,"risk":null})),
+            Some(json!({"safety":null,"risk":null}))
+        );
+        assert_eq!(validate_public_visual_artifact(&json!({})), None);
         risk["cells"][0]["count"] = json!(2);
         assert_eq!(risk_chart_counts(&risk), None);
         risk["cells"][0]["count"] = Value::Null;

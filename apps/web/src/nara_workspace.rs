@@ -50,19 +50,25 @@ pub fn NaraWorkspace() -> impl IntoView {
     view! { <LocalGuidanceWorkspace/><ConversationWorkspace/><ArtifactWorkspace/> }
 }
 #[component]
-fn LocalGuidanceWorkspace() -> impl IntoView {
+pub fn LocalGuidanceWorkspace() -> impl IntoView {
     let selected = RwSignal::new(0usize);
     view! {
         <section class="panel portal workspace-form" id="nara-local-guidance">
             <h2>"NARA · Panduan mutu"</h2>
             <p class="hint">"Panduan umum mutu rumah sakit, bukan penilaian operasional."</p>
-            <div class="portal-tabs" role="group" aria-label="Topik panduan mutu">
-                {aureka_engine::nara_guidance::TOPICS.into_iter().enumerate().map(|(index, topic)| view! {
-                    <button type="button"
-                        aria-pressed=move || (selected.get() == index).to_string()
-                        on:click=move |_| selected.set(index)>{topic.title}</button>
-                }).collect_view()}
-            </div>
+            <label>"Topik panduan mutu"
+                <select id="nara-guidance-topic" on:change=move |ev| {
+                    if let Ok(index) = event_target_value(&ev).parse::<usize>()
+                        && index < aureka_engine::nara_guidance::TOPICS.len()
+                    {
+                        selected.set(index);
+                    }
+                }>
+                    {aureka_engine::nara_guidance::TOPICS.into_iter().enumerate().map(|(index, topic)| view! {
+                        <option value=index.to_string()>{topic.title}</option>
+                    }).collect_view()}
+                </select>
+            </label>
             <article class="portal-card" aria-live="polite">
                 <h3>{move || aureka_engine::nara_guidance::TOPICS[selected.get()].title}</h3>
                 <p>{move || aureka_engine::nara_guidance::TOPICS[selected.get()].text}</p>

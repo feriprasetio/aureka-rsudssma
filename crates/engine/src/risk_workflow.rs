@@ -141,3 +141,82 @@ pub fn transition_mitigation(
     };
     Ok(next)
 }
+
+/// A server-grouped residual rating. Missing values must remain missing;
+/// the caller must not substitute the register's inherent-score defaults.
+#[derive(Debug, Clone)]
+pub struct ResidualGroup {
+    pub likelihood: Option<i32>,
+    pub impact: Option<i32>,
+    pub score: Option<i32>,
+    pub level: Option<String>,
+    pub count: u64,
+}
+
+/// Candidate matrix for internal review, not publication authorization.
+/// Withhold the full distribution for invalid ratings, small nonzero cells,
+/// duplicate coordinates or missing residual assessments.
+pub fn residual_review_matrix(groups: &[ResidualGroup]) -> Option<[[u64; 5]; 5]> {
+    if groups.is_empty() || groups.len() > 25 {
+        return None;
+    }
+    let mut cells = [[0; 5]; 5];
+    let mut total = 0_u64;
+    for group in groups {
+        let l = group.likelihood?;
+        let i = group.impact?;
+        let score = calculate_risk_score(l, i)?;
+        if group.score != Some(score)
+            || group.level.as_deref() != Some(risk_level(score))
+            || group.count < 5
+        {
+            return None;
+        }
+        let cell = &mut cells[(l - 1) as usize][(i - 1) as usize];
+        if *cell != 0 {
+            return None;
+        }
+        total = total.checked_add(group.count)?;
+        if total > 9_007_199_254_740_991 {
+            return None;
+        }
+        *cell = group.count;
+    }
+    Some(cells)
+}
+
+#[cfg(test)]
+mod residual_review_tests {
+    use super::*;
+
+    fn group(l: i32, i: i32, count: u64) -> ResidualGroup {
+        let score = calculate_risk_score(l, i).unwrap();
+        ResidualGroup {
+            likelihood: Some(l),
+            impact: Some(i),
+            score: Some(score),
+            level: Some(risk_level(score).to_owned()),
+            count,
+        }
+    }
+
+    #[test]
+    fn uses_only_explicit_consistent_residual_groups() {
+        let first = group(1, 1, 5);
+        let last = group(5, 5, 10);
+        let matrix = residual_review_matrix(&[first.clone(), last]).unwrap();
+        assert_eq!(matrix[0][0], 5);
+        assert_eq!(matrix[4][4], 10);
+        assert_eq!(matrix.iter().flatten().sum::<u64>(), 15);
+        assert!(residual_review_matrix(&[]).is_none());
+        assert!(residual_review_matrix(&[group(1, 1, 4)]).is_none());
+        assert!(residual_review_matrix(&[first.clone(), first.clone()]).is_none());
+        let mut invalid = first;
+        invalid.likelihood = None;
+        assert!(residual_review_matrix(&[invalid.clone()]).is_none());
+        invalid.likelihood = Some(1);
+        invalid.score = Some(25);
+        assert!(residual_review_matrix(&[invalid]).is_none());
+        assert!(residual_review_matrix(&[group(1, 1, u64::MAX)]).is_none());
+    }
+}

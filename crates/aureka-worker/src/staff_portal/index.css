@@ -11,3 +11,9 @@ label{font-weight:600;margin:.8rem 0 .25rem}
 input,button{border:1px solid #65838b;border-radius:.5rem;padding:.65rem;min-height:44px}
 button{color:#fff;background:#095659;margin-top:1rem;cursor:pointer;font-weight:700}
 button:disabled{opacity:.65;cursor:wait}:focus-visible{outline:3px solid #1a787c;outline-offset:3px}
+
+.registration-entry{border-top:1px solid #cbdadb;margin-top:1.25rem;padding-top:1rem}
+.registration-entry h2{font-size:1rem;margin:0 0 .4rem}
+.registration-entry p{font-size:.9rem;color:#49616c;margin:.25rem 0}
+button.secondary{background:#fff;color:#095659}
+button:disabled,input:disabled{opacity:.65;cursor:not-allowed}

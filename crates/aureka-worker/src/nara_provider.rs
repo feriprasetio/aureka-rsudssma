@@ -403,7 +403,14 @@ pub async fn embed_document(
 
 /// Bounded, public educational topic only. Never pass caller text or operational data.
 pub(crate) fn free_ai_topic(question: &str) -> Option<&'static str> {
-    aureka_engine::nara_guidance::lookup(question).map(|topic| topic.title)
+    aureka_engine::nara_guidance::lookup(question)
+        .filter(|topic| {
+            matches!(
+                topic.prompt,
+                "panduan pdsa" | "panduan pareto" | "panduan fmea" | "panduan spc"
+            )
+        })
+        .map(|topic| topic.title)
 }
 
 pub(crate) fn free_ai_enabled(env: &Env) -> bool {
