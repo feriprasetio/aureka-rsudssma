@@ -37,11 +37,16 @@ try {
   await page.locator('.shell').waitFor();
   await page.locator('#public-landing').waitFor();
   assert.equal(await page.locator('#public-landing .entry-indicator').count(),13);
-  await page.locator('#public-inm-search').fill('KKT');
+  await page.locator('#public-inm-search').fill('  kkt  ');
   await page.locator('#public-inm-count').filter({hasText:'1 dari 13 indikator'}).waitFor();
   assert.equal(await page.locator('#public-landing .entry-indicator:visible').count(),1);
   await page.getByRole('button',{name:'Lihat rincian',exact:true}).click();
   await page.locator('.entry-detail').waitFor();
+  await page.locator('#public-inm-search').fill('zzzz');
+  await page.locator('#public-inm-count').filter({hasText:'0 dari 13 indikator'}).waitFor();
+  await page.getByText('Tidak ada indikator sesuai pencarian.',{exact:true}).waitFor();
+  assert.equal(await page.locator('#public-landing .entry-indicator:visible').count(),0);
+  assert.equal(await page.locator('.entry-detail').count(),0);
   await page.locator('#public-inm-search').fill('');
   await page.getByRole('button',{name:'Pencegahan Infeksi',exact:true}).click();
   assert.equal(await page.locator('#public-landing .entry-indicator:visible').count(),2);

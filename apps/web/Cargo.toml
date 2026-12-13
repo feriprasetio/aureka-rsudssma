@@ -7,6 +7,10 @@ publish.workspace = true
 [features]
 quality-ci = []
 
+[build-dependencies]
+aureka-engine = { path = "../../crates/engine" }
+serde_json.workspace = true
+
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 leptos.workspace = true
 aureka-contracts.workspace = true
