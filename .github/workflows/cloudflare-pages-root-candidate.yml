@@ -14,14 +14,9 @@ on:
       - 'audit/pages-service-proxy.test.mjs'
       - 'Cargo.lock'
       - 'rust-toolchain.toml'
+  # Every main SHA needs a matching candidate; this builds only and never uploads to Pages.
   push:
     branches: [main]
-    paths:
-      - '.github/workflows/cloudflare-pages-root-candidate.yml'
-      - 'apps/web/**'
-      - 'crates/engine/**'
-      - 'scripts/build-pages-preview.sh'
-      - 'Cargo.lock'
   workflow_dispatch:
     inputs:
       neon_auth_url:
