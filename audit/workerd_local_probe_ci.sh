@@ -33,6 +33,10 @@ preview_urls = false
 [vars]
 AUREKA_CI_LOCAL_PG = "$marker"
 AUREKA_CI_WORKERD_QUALITY = "${QUALITY_MARKER:-off}"
+AUREKA_CI_WORKERD_R2 = "${R2_MARKER:-off}"
+[[r2_buckets]]
+binding = "CI_R2_FIXTURE"
+bucket_name = "aureka-ci-r2-fixture"
 [[hyperdrive]]
 binding = "HYPERDRIVE"
 id = "00000000000000000000000000000000"
@@ -77,6 +81,7 @@ expect() {
   grep -qi '^cache-control: no-store' "$fixture_dir/headers"
 }
 export QUALITY_MARKER=aureka-ci-workerd-quality-v1
+export R2_MARKER=aureka-ci-workerd-r2-v1
 quality=/__ci/workerd-quality
 scope="$quality?room_id=30&year=2027&limit=1"
 make_config build/ci-default aureka-ci-local-probe-v1 "$fixture_dir/default.toml"
@@ -85,6 +90,7 @@ expect /healthz 200 '{"status":"ok"}'
 expect /readyz 503 '{"status":"unavailable"}'
 expect /api/v1/quality 404 '{"error":"not_found"}'
 expect "$scope" 404 '{"error":"not_found"}'
+expect /__ci/workerd-r2 404 '{"error":"not_found"}' --request POST
 
 # Compare request boundaries on actual default Worker WASM, with flags off and
 # no business bindings. These local requests cannot run calculations or publish.
@@ -103,18 +109,25 @@ expect '/functions/v1/aureka-public-dashboard?period=2027' 400 '{"error":"Permin
 expect /functions/v1/aureka-public-dashboard 503 '{"error":"unavailable"}'
 echo '10/10 default Workerd legacy quality request boundaries; no business bindings'
 
-unset QUALITY_MARKER
+unset QUALITY_MARKER R2_MARKER
 cleanup
 make_config build/ci-local off "$fixture_dir/disabled.toml"
 start "$fixture_dir/disabled.toml"
 expect /readyz 503 '{"status":"unavailable"}'
+expect /__ci/workerd-r2 404 '{"error":"not_found"}' --request POST
 cleanup
+export R2_MARKER=aureka-ci-workerd-r2-v1
 make_config build/ci-local aureka-ci-local-probe-v1 "$fixture_dir/local.toml"
 start "$fixture_dir/local.toml"
 expect /healthz 200 '{"status":"ok"}'
 expect /readyz 200 '{"status":"ok"}'
 expect /api/v1/quality 404 '{"error":"not_found"}'
 expect /readyz 200 '{"status":"ok"}'
+expect /__ci/workerd-r2 404 '{"error":"not_found"}'
+expect '/__ci/workerd-r2?key=untrusted' 404 '{"error":"not_found"}' --request POST
+expect /__ci/workerd-r2 200 '{"status":"ok"}' --request POST
+expect /__ci/workerd-r2 200 '{"status":"ok"}' --request POST
+echo "Local Rust R2 binding: create-only, checksum, read, delete and repeat cleanup passed"
 PGPASSWORD="$PG_ADMIN_FIXTURE_PASSWORD" psql -XAt -h 127.0.0.1 -U postgres -d aureka_ci \
   -v ON_ERROR_STOP=1 -c 'REVOKE SELECT ON aureka_probe.unit_probe FROM aureka_ci_workerd_probe'
 expect /readyz 503 '{"status":"unavailable"}'
