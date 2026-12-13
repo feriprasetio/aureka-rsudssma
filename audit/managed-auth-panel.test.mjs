@@ -127,3 +127,27 @@ test("rate limit and invalid application response never grant workspace",async()
   assert.match(bad.status.textContent,/Respons sesi AUREKA tidak valid/);
   assert.equal(bad.events.length,0);
 });
+
+test("documented session JWT avoids redundant token request",async()=>{
+  const h=setup({getSession:async()=>({data:{user:{emailVerified:true},session:{token:"header.payload.signature"}}}),tokenResult:{error:{message:"token endpoint unavailable"}}});
+  await flush();
+  assert.equal(h.calls().tokens,0);
+  assert.equal(h.requests.length,1);
+  assert.equal(h.requests[0].options.headers.Authorization,"Bearer header.payload.signature");
+  assert.equal(h.events.length,1);
+});
+test("opaque session token uses JWT endpoint and is never forwarded",async()=>{
+  const h=setup({getSession:async()=>({data:{user:{emailVerified:true},session:{token:"opaque-session-value"}}})});
+  await flush();
+  assert.equal(h.calls().tokens,1);
+  assert.equal(h.requests[0].options.headers.Authorization,"Bearer aaa.bbb.ccc");
+  assert.equal(h.events.length,1);
+});
+test("neither opaque nor oversized token can create app access",async()=>{
+  for (const token of ["opaque-token","a".repeat(8192)+".b.c"]) {
+    const h=setup({getSession:async()=>({data:{user:{emailVerified:true},session:{token}}}),tokenResult:{data:{token}}});
+    await flush();
+    assert.equal(h.requests.length,0);
+    assert.equal(h.events.length,0);
+  }
+});

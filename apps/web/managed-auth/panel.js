@@ -22,6 +22,10 @@ function assertSuccess(result) {
   if (result.error) throw new Error("Authentication request failed");
   return result.data;
 }
+function isJwt(value) {
+  return typeof value === "string" && value.length <= 8192 &&
+    /^[A-Za-z0-9_-]+[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]+$/.test(value);
+}
 async function providerLogout() {
   restoreAllowed = false;
   signingOut = true;
@@ -79,9 +83,13 @@ class ManagedAuthPanel extends HTMLElement {
       }
       phase = "token";
       status.textContent = "Memvalidasi identitas Google…";
-      const token = assertSuccess(await client.token())?.token;
+      // Neon SDK documents a JWT in getSession().data.session.token.
+      // Older SDK responses can expose an opaque session token instead.
+      // Only forward JWT-shaped values; the Worker verifies all claims and signatures.
+      const sessionToken = provider.session?.token;
+      const token = isJwt(sessionToken) ? sessionToken : assertSuccess(await client.token())?.token;
       if (!active || !restoreAllowed) return;
-      if (typeof token !== "string" || !/^[A-Za-z0-9_-]+[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]+$/.test(token)) throw new Error("Missing access token");
+      if (!isJwt(token)) throw new Error("Missing access token");
       phase = "exchange";
       status.textContent = "Membuka sesi AUREKA…";
       const response = await fetch(apiBase + "/api/v1/managed/session", {
