@@ -8,6 +8,10 @@ Cloudflare Pages: existing Direct Upload project https://aureka-rsudssma.pages.d
 
 GitHub Pages is the only actively published user-facing frontend. Keep the existing Cloudflare Pages deployment online as the canonical API gateway and retain the Rust Worker, Neon Auth, and storage services. Do not redirect API, health, readiness or OAuth/session requests. Do not redirect the old public frontend until GitHub Pages production login and workspace authorization are verified; then implement a route-specific redirect without breaking the API gateway. Cloudflare Pages publishing is explicitly disabled in the manual deployment workflow. Resume only by owner-approved PR restoring the original job condition and all existing approval safeguards.
 
+## GitHub Google authentication without a Pages release
+
+GitHub Pages uses https://aureka-github-auth.feri-prasetio.workers.dev for only three managed session routes (exchange, active readback, logout). The dedicated Worker has a service binding to the existing Rust Worker and does not use Pages deployments. It rejects unrelated origins, routes, methods, cookies, query strings, and malformed bearer tokens. Authorization and rate limiting remain server-side. Deploy the gateway independently, verify live preflight and unauthorized denial, then validate real Google sign-in with an authorized account before considering the production login ready. No unrestricted clinical routes are exposed by this gateway.
+
 ## One approval, one release (after explicit resumption)
 1. Build the root candidate from a successful main push or workflow_dispatch, with the reviewed production Neon Auth URL. No upload in that workflow. Reject synthetic URLs and GitHub Pages subpath artifacts.
 2. Verify exact commit, artifact ID, run ID, SHA-256, root routes, CSP, Pages service binding and browser evidence; Google OAuth and server-side workspace authorization must pass release acceptance. Do not use preview or synthetic artifacts.

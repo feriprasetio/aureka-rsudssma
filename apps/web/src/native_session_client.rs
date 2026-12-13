@@ -119,6 +119,7 @@ async fn send(
 
 const PAGES_ORIGIN: &str = "https://aureka-rsudssma.pages.dev";
 const GITHUB_ORIGIN: &str = "https://feriprasetio.github.io";
+const GITHUB_API_ORIGIN: &str = "https://aureka-github-auth.feri-prasetio.workers.dev";
 
 fn github_release_location() -> bool {
     web_sys::window().is_some_and(|window| {
@@ -140,7 +141,14 @@ fn pages_origin() -> bool {
 }
 
 fn google_release_configured() -> bool {
-    option_env!("AUREKA_API_ORIGIN") == Some(PAGES_ORIGIN)
+    let expected = if github_release_location() {
+        GITHUB_API_ORIGIN
+    } else if pages_origin() {
+        PAGES_ORIGIN
+    } else {
+        return false;
+    };
+    option_env!("AUREKA_API_ORIGIN") == Some(expected)
         && option_env!("AUREKA_NEON_AUTH_URL").is_some_and(|url| !url.is_empty())
 }
 
@@ -151,7 +159,7 @@ fn managed_google_api() -> Option<&'static str> {
     if pages_origin() {
         Some("")
     } else if github_release_location() {
-        Some(PAGES_ORIGIN)
+        Some(GITHUB_API_ORIGIN)
     } else {
         None
     }

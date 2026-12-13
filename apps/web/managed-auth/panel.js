@@ -3,11 +3,13 @@ import { createAuthClient } from "@neon/auth";
 const production = "https://aureka-rsudssma.pages.dev";
 const github = "https://feriprasetio.github.io";
 const githubPath = "/aureka-rsudssma/";
+const githubApi = "https://aureka-github-auth.feri-prasetio.workers.dev";
 const githubRelease = location.origin === github &&
   [githubPath, githubPath + "index.html"].includes(location.pathname);
-const allowedRelease = location.origin === production || githubRelease;
+const allowedRelease = (location.origin === production && AUREKA_API_ORIGIN === production) ||
+  (githubRelease && AUREKA_API_ORIGIN === githubApi);
 const callbackURL = githubRelease ? github + githubPath + "#native-session" : production + "/#native-session";
-const apiBase = githubRelease ? production : "";
+const apiBase = githubRelease ? githubApi : "";
 const requestMode = githubRelease ? "cors" : "same-origin";
 let authClient;
 let restoreAllowed = true;

@@ -7,6 +7,8 @@ on:
       - 'audit/prepare-github-pages-preview.py'
       - 'audit/prepare-github-pages-release.py'
       - 'audit/browser-github-production.mjs'
+      - 'audit/github-auth-gateway.test.mjs'
+      - 'crates/github-auth-gateway/**'
       - 'crates/aureka-worker/src/staff_portal/index.html'
       - 'crates/aureka-worker/src/staff_portal/index.css'
       - 'audit/browser-github-pages.mjs'
@@ -72,13 +74,14 @@ jobs:
 
       - name: Build exact production frontend for GitHub Pages
         env:
-          AUREKA_API_ORIGIN: https://aureka-rsudssma.pages.dev
+          AUREKA_API_ORIGIN: https://aureka-github-auth.feri-prasetio.workers.dev
           AUREKA_NEON_AUTH_URL: https://ep-bold-mode-bip987bx.neonauth.c-5.ap-southeast-1.aws.neon.tech/aureka_identity/auth
         run: |
           set -euo pipefail
           unset AUREKA_STAFF_ORIGIN AUREKA_PUBLIC_STAFF_PORTAL_AVAILABLE
           AUREKA_PREVIEW_PUBLIC_URL=/aureka-rsudssma/ bash scripts/build-pages-preview.sh
           python3 audit/prepare-github-pages-release.py
+          node --test audit/github-auth-gateway.test.mjs audit/managed-auth-panel.test.mjs
           node "$RUNNER_TEMP/aureka-browser/browser-github-production.mjs" apps/web/dist
           git diff --exit-code
           printf '%s\n' "$GITHUB_SHA" > apps/web/dist/aureka-build.txt

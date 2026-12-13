@@ -11,7 +11,7 @@ matches = re.findall(r"^  Content-Security-Policy: (.+)$", headers, re.M)
 if len(matches) != 1:
     raise SystemExit("Expected one generated CSP")
 policy = matches[0]
-expected = "connect-src 'self' https://aureka-rsudssma.pages.dev https://ep-bold-mode-bip987bx.neonauth.c-5.ap-southeast-1.aws.neon.tech;"
+expected = "connect-src 'self' https://aureka-github-auth.feri-prasetio.workers.dev https://ep-bold-mode-bip987bx.neonauth.c-5.ap-southeast-1.aws.neon.tech;"
 if expected not in policy or source.count("<head>") != 1:
     raise SystemExit("Incorrect production CSP")
 if '<script type="module" src="./managed-auth.js"></script>' not in source or not (dist / "managed-auth.js").stat().st_size:
