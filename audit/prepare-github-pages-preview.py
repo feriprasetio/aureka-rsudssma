@@ -39,6 +39,12 @@ allowed = {".html", ".js", ".css", ".wasm", ".glb", ".svg", ".png", ".webp", ".i
 for file in dist.rglob("*"):
     if file.is_symlink():
         raise SystemExit(f"Unexpected symlink: {file}")
+    # Permit only the reviewed root manifest, not arbitrary manifest files.
+    # The launcher PNGs are verified by build-pages-preview.sh.
+    if file == dist / "manifest.webmanifest":
+        if not file.is_file() or file.read_bytes() != Path("apps/web/manifest.webmanifest").read_bytes():
+            raise SystemExit("Unexpected public PWA manifest content")
+        continue
     if file.is_file() and file.name != "_headers" and file.suffix.lower() not in allowed:
         raise SystemExit(f"Unexpected public artifact file: {file}")
 (dist / "_headers").unlink()
