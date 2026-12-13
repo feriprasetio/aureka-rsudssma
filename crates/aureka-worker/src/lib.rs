@@ -7,7 +7,6 @@ mod document_ingest_routes;
 mod firebase_auth_routes;
 #[cfg(target_arch = "wasm32")]
 mod firebase_identity;
-mod supabase_identity;
 #[cfg(target_arch = "wasm32")]
 mod firebase_password;
 #[cfg(target_arch = "wasm32")]
@@ -34,6 +33,8 @@ mod quality_calculator_routes;
 mod quality_http_contract;
 #[cfg(target_arch = "wasm32")]
 mod quality_source_queries;
+#[cfg(target_arch = "wasm32")]
+mod supabase_identity;
 #[cfg(any(target_arch = "wasm32", test))]
 mod request_body;
 
