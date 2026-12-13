@@ -34,7 +34,10 @@ concurrency:
   cancel-in-progress: false
 jobs:
   deploy-once:
-    if: github.ref == 'refs/heads/main' && github.run_attempt == 1 && inputs.authorization == 'DEPLOY-ONCE'
+    # Owner-directed temporary pause: GitHub Pages is the primary frontend.
+    # Preserve all existing release safeguards; restore this condition only after owner approval.
+    if: ${{ false }} # Paused; do not deploy Cloudflare Pages.
+    # Resume condition: github.ref == 'refs/heads/main' && github.run_attempt == 1 && inputs.authorization == 'DEPLOY-ONCE'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     environment: cloudflare-pages-production
