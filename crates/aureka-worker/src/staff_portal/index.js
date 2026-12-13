@@ -6,11 +6,12 @@ const logout = document.querySelector('#logout');
 const verifyEmail = document.querySelector('#verify-email');
 const notice = document.querySelector('#notice');
 let busy = false;
+let portalAvailable = false;
 const call = (url, options = {}) => fetch(url, {
   ...options, credentials: 'same-origin', cache: 'no-store', redirect: 'error',
 });
 const view = (signedIn, message) => {
-  form.hidden = signedIn;
+  form.hidden = signedIn || !portalAvailable;
   logout.hidden = !signedIn;
   notice.textContent = message;
 };
@@ -23,15 +24,24 @@ const failure = status => {
 };
 async function restore() {
   try {
+    portalAvailable = false;
+    form.hidden = true;
+    const availability = await call('/staff-login/status');
+    portalAvailable = availability.ok;
+    if (!portalAvailable) {
+      view(false, 'Aktivasi akses staf belum selesai. Hubungi pengelola akses staf.');
+      return;
+    }
     const res = await call('/api/v1/firebase/staff-session');
     view(res.ok, res.ok ? 'Sesi staf terverifikasi.' : (res.status === 401 ? 'Masuk dengan akun staf yang sudah diaktifkan.' : failure(res.status)));
   } catch {
+    portalAvailable = false;
     view(false, 'Tidak dapat menghubungi layanan sesi. Periksa jaringan.');
   }
 }
 form.addEventListener('submit', async event => {
   event.preventDefault();
-  if (busy) return;
+  if (busy || !portalAvailable) return;
   busy = true;
   const button = form.querySelector('button');
   const verifying = event.submitter?.id === 'verify-email';

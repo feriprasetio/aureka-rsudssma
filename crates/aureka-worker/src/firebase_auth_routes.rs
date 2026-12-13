@@ -16,29 +16,29 @@ const VERIFY_EMAIL: &str = "/api/v1/firebase/verify-email";
 const LOGIN_PAGE: &str = "/staff-login";
 const LOGIN_SCRIPT: &str = "/staff-login.js";
 const LOGIN_STYLE: &str = "/staff-login.css";
+const LOGIN_STATUS: &str = "/staff-login/status";
 
 pub(crate) fn handles(path: &str) -> bool {
     matches!(
         path,
-        PATH | LOGOUT | PASSWORD | VERIFY_EMAIL | LOGIN_PAGE | LOGIN_SCRIPT | LOGIN_STYLE
+        PATH | LOGOUT | PASSWORD | VERIFY_EMAIL | LOGIN_PAGE | LOGIN_SCRIPT | LOGIN_STYLE | LOGIN_STATUS
     )
 }
 const STAFF_ORIGIN: &str = "https://aureka-rsudssma.feri-prasetio.workers.dev";
 const PROJECT: &str = "aureka-rsudssma";
 
 pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
-    if env
+    if !req.url().is_ok_and(|url| {
+        url.origin().ascii_serialization() == STAFF_ORIGIN && url.query().is_none()
+    }) {
+        return respond(json!({"error":"not_found"}), 404, false);
+    }
+    let auth_enabled = env
         .var("AUREKA_FIREBASE_AUTH_ENABLED")
         .ok()
         .map(|value| value.to_string())
         .as_deref()
-        != Some("1")
-        || !req.url().is_ok_and(|url| {
-            url.origin().ascii_serialization() == STAFF_ORIGIN && url.query().is_none()
-        })
-    {
-        return respond(json!({"error":"not_found"}), 404, false);
-    }
+        == Some("1");
     let persistence = env
         .var("AUREKA_FIREBASE_WORKSPACE_SESSIONS_ENABLED")
         .ok()
@@ -54,9 +54,6 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
             .as_deref()
             == Some("1");
     if matches!(path.as_str(), LOGIN_PAGE | LOGIN_SCRIPT | LOGIN_STYLE) {
-        if !form_enabled {
-            return respond(json!({"error":"not_found"}), 404, false);
-        }
         if req.method() != Method::Get {
             return method_error("GET");
         }
@@ -75,7 +72,20 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
             ),
         };
     }
-    if matches!(path.as_str(), PASSWORD | VERIFY_EMAIL) && !form_enabled {
+    if path == LOGIN_STATUS {
+        if req.method() != Method::Get {
+            return method_error("GET");
+        }
+        if req.headers().get("Sec-Fetch-Site")?.as_deref() != Some("same-origin") {
+            return respond(json!({"error":"origin_not_allowed"}), 403, false);
+        }
+        return if auth_enabled && form_enabled {
+            respond(json!({"available":true}), 200, false)
+        } else {
+            respond(json!({"available":false}), 503, false)
+        };
+    }
+    if !auth_enabled || (matches!(path.as_str(), PASSWORD | VERIFY_EMAIL) && !form_enabled) {
         return respond(json!({"error":"not_found"}), 404, false);
     }
     if path == LOGOUT {
