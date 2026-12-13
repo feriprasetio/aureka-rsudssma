@@ -2594,5 +2594,33 @@
       "Recovery/MFA and production release evidence"
     ],
     "release_allowed": false
+  },
+  "android_pwa_foundation_candidate": {
+    "scope": "Independent static Android PWA foundation; not source parity or production release",
+    "target_base_sha": "f7680de511d1948fe26761b6c1b2dc6e9c0d809a",
+    "source_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "changed_files": [
+      "apps/web/index.html",
+      "apps/web/Trunk.toml",
+      "apps/web/write-csp.py",
+      "audit/test-frontend-cache.py",
+      "scripts/build-pages-preview.sh",
+      "migration-state.json",
+      "functional-parity-matrix.json",
+      "apps/web/manifest.webmanifest",
+      "apps/web/generate-mobile-icons.py",
+      "docs/ANDROID_PWA_CANDIDATE.md"
+    ],
+    "test_commands": [
+      "python3 audit/test-frontend-cache.py",
+      "bash scripts/build-pages-preview.sh"
+    ],
+    "test_evidence": "Pending CI and actual device installation; no tests claimed.",
+    "blockers": [
+      "Supabase architecture approval and login/workspace acceptance",
+      "Android signing and verified Digital Asset Links",
+      "Android build/device testing and release approval"
+    ],
+    "release_allowed": false
   }
 }

@@ -108,7 +108,7 @@ pub fn WorkbookWorkspace() -> impl IntoView {
 }
 
 #[component]
-fn CsvPreflight() -> impl IntoView {
+pub fn CsvPreflight() -> impl IntoView {
     let file = NodeRef::<leptos::html::Input>::new();
     let delimiter = RwSignal::new(";".to_owned());
     let receipt = RwSignal::new(None::<aureka_workbook::csv_preflight::Receipt>);
@@ -174,6 +174,10 @@ fn CsvPreflight() -> impl IntoView {
                     let _ = busy.try_set(false);
                 });
             }>"Periksa CSV"</button>
+            <button type="button" class="secondary" on:click=move |_| {
+                reset();
+                if let Some(el) = file.get_untracked() { el.set_value(""); }
+            }>"Bersihkan file"</button>
             <p role="status">{move || message.get()}</p>
             {move || receipt.with(|value| value.as_ref().map(|value| view! {
                 <dl>
