@@ -1,5 +1,5 @@
 //! Native session transport. No token persistence, no fixture fallback.
-//! Production uses the exact Pages origin and its private Worker service binding.
+//! Staff authentication requires an explicitly approved dedicated same-origin host.
 use aureka_engine::native_session::{
     CHANGE_PASSWORD_PATH, LOGIN_PATH, LOGOUT_PATH, Login, SESSION_PATH, Session,
 };
@@ -101,8 +101,7 @@ async fn send(
 pub fn production_origin() -> bool {
     web_sys::window()
         .and_then(|window| window.location().origin().ok())
-        .as_deref()
-        == Some("https://aureka-rsudssma.pages.dev")
+        .is_some_and(|origin| aureka_engine::native_session::staff_origin(&origin))
 }
 
 fn navigate(hash: &str) {
@@ -208,7 +207,8 @@ pub fn NativeSessionPanel(
                     <p>"Jika layanan belum aktif, hubungi Super Admin atau Komite PMKP. Jangan memasukkan kata sandi pada situs publik ini."</p>
                 </div>
             })}
-            <form hidden=move || !enabled || login.with(|v| v.is_some()) on:submit=move |event| {
+            {enabled.then(|| view! {
+            <form hidden=move || login.with(|v| v.is_some()) on:submit=move |event| {
                 event.prevent_default();
                 if !enabled || busy.get_untracked() { return; }
                 let user = username.get_untracked().trim().to_ascii_lowercase();
@@ -271,6 +271,7 @@ pub fn NativeSessionPanel(
                 <button id="native-login" type="submit" disabled=move || !enabled || busy.get()>{move || if busy.get() { "Memproses…" } else { "Masuk" }}</button>
                 <p class="hint">"Lupa kata sandi? Hubungi Super Admin atau Komite PMKP untuk pemulihan akun."</p>
             </form>
+            })}
             {move || login.with(|v| v.as_ref().map(|l| l.session.clone())).map(|session| view! {
                 <div id="native-active">
                     <p>{format!("Peran: {}", session.role_code)}</p>

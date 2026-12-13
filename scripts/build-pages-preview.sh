@@ -5,6 +5,11 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
 test -s Cargo.lock
 test -s rust-toolchain.toml
+# This public/synthetic build must not embed a staff authentication origin.
+if [[ -n ${AUREKA_STAFF_ORIGIN:-} ]]; then
+  echo "Staff origin is forbidden in the public preview build" >&2
+  exit 1
+fi
 export PATH="$HOME/.cargo/bin:$PATH"
 # Same pinned release and archive checksum as rust-foundation.yml.
 tmp="$(mktemp -d)"
