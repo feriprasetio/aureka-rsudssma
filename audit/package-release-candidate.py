@@ -1,12 +1,15 @@
 """Capture exact build files for review. Does not deploy or authorize release."""
 import argparse
 import hashlib
+import html
 import json
 import re
 import subprocess
 import tarfile
 from pathlib import Path
 
+GITHUB_PORTAL_ORIGIN = "https://aureka-rsudssma-staff.feri-prasetio.workers.dev"
+GITHUB_STATIC_CSP = "connect-src https://feriprasetio.github.io/aureka-rsudssma/;"
 SHA = re.compile(r"[0-9a-f]{40}")
 ORIGIN = re.compile(r"https://(?:[a-z0-9]+(?:-[a-z0-9]+)*\.)+[a-z]{2,63}")
 
@@ -77,6 +80,33 @@ def validate(pages, worker, origin, neon_auth_url=""):
         raise ValueError("Unexpected Pages service proxy in separate-origin build")
     if not any(n.endswith(".wasm") and f.stat().st_size for n, f in pages):
         raise ValueError("Pages WASM missing")
+    validate_worker(worker)
+
+
+def validate_github_portal(pages, worker, origin, neon_auth_url=""):
+    if origin != GITHUB_PORTAL_ORIGIN or neon_auth_url:
+        raise ValueError("GitHub portal requires the exact dedicated Worker origin and no Neon Auth fixture")
+    p = dict(pages)
+    if "index.html" not in p or ".nojekyll" not in p or p[".nojekyll"].stat().st_size != 0:
+        raise ValueError("Missing prepared GitHub Pages entrypoint")
+    allowed = {".html", ".js", ".css", ".wasm", ".glb", ".svg", ".png", ".webp", ".ico", ".woff", ".woff2"}
+    if any(name != ".nojekyll" and Path(name).suffix.lower() not in allowed for name in p):
+        raise ValueError("Non-static GitHub portal asset")
+    if {"managed-auth.js", "_worker.js", "_routes.json", "_headers"} & p.keys():
+        raise ValueError("Unexpected live integration in GitHub landing")
+    source = p["index.html"].read_text(encoding="utf-8")
+    policies = re.findall(r'<meta http-equiv="Content-Security-Policy" content="([^"]+)">', source)
+    if len(policies) != 1 or GITHUB_STATIC_CSP not in html.unescape(policies[0]):
+        raise ValueError("GitHub landing CSP is not project-scoped")
+    if "managed-auth.js" in source or not any(n.endswith(".wasm") and f.stat().st_size for n, f in pages):
+        raise ValueError("Invalid GitHub landing assets")
+    validate_worker(worker)
+
+
+def validate_worker(worker):
+    w = dict(worker)
+    if "index.js" not in w or w["index.js"].stat().st_size == 0:
+        raise ValueError("Missing Worker entrypoint")
     # Wrangler's production entrypoint is build/index.js. The compatibility
     # shim is optional and not part of the canonical module graph.
     required_modules = ("index.js", "index_bg.wasm")
@@ -125,14 +155,23 @@ def main():
     args.add_argument("--sha", required=True)
     args.add_argument("--origin", required=True)
     args.add_argument("--neon-auth-url", default="")
+    args.add_argument("--github-portal", action="store_true")
     a = args.parse_args()
     if not SHA.fullmatch(a.sha) or git(a.root, "rev-parse", "HEAD") != a.sha:
         raise SystemExit("Build revision does not match candidate")
     if git(a.root, "status", "--porcelain", "--untracked-files=no"):
         raise SystemExit("Tracked files changed during build")
-    pages = files(a.root / "apps/web/dist")
+    pages_root = a.root / "apps/web/dist"
+    pages = files(pages_root)
     worker = files(a.root / "crates/aureka-worker/build")
-    validate(pages, worker, a.origin, a.neon_auth_url)
+    if a.github_portal:
+        nojekyll = pages_root / ".nojekyll"
+        if nojekyll.is_symlink() or not nojekyll.is_file():
+            raise ValueError("GitHub Pages requires an exact .nojekyll marker")
+        pages = sorted(pages + [(".nojekyll", nojekyll)])
+        validate_github_portal(pages, worker, a.origin, a.neon_auth_url)
+    else:
+        validate(pages, worker, a.origin, a.neon_auth_url)
     # Freeze the public gateway and its disabled-default deployment configuration
     # in the same reviewed worker.tar; deploy its entrypoint separately.
     worker = include_staff_portal(worker, a.root / "crates/aureka-worker/portal")
@@ -142,6 +181,7 @@ def main():
     a.out.mkdir(parents=True, exist_ok=False)
     manifest = {
         "candidate_sha": a.sha, "api_origin": a.origin, "release_authorization": False,
+        "frontend_target": "github-pages" if a.github_portal else "cloudflare-pages",
         "synthetic_origin": synthetic_origin(a.origin, a.neon_auth_url),
         "neon_auth_url": a.neon_auth_url or None,
         "pages_sha256": snapshot(a.out / "pages.tar", pages),
