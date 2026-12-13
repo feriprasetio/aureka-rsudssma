@@ -16,11 +16,12 @@ const VERIFY_EMAIL: &str = "/api/v1/firebase/verify-email";
 const LOGIN_PAGE: &str = "/staff-login";
 const LOGIN_SCRIPT: &str = "/staff-login.js";
 const LOGIN_STYLE: &str = "/staff-login.css";
+const WORKSPACE: &str = "/staff-workspace";
 
 pub(crate) fn handles(path: &str) -> bool {
     matches!(
         path,
-        PATH | LOGOUT | PASSWORD | VERIFY_EMAIL | LOGIN_PAGE | LOGIN_SCRIPT | LOGIN_STYLE
+        PATH | LOGOUT | PASSWORD | VERIFY_EMAIL | LOGIN_PAGE | LOGIN_SCRIPT | LOGIN_STYLE | WORKSPACE
     )
 }
 const STAFF_ORIGIN: &str = "https://aureka-rsudssma.feri-prasetio.workers.dev";
@@ -46,6 +47,10 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
         .as_deref()
         == Some("1");
     let path = req.path();
+    let admin_only = env
+        .var("AUREKA_FIREBASE_ADMIN_ONLY")
+        .ok()
+        .is_some_and(|value| value.to_string() == "1");
     let form_enabled = persistence
         && env
             .var("AUREKA_FIREBASE_PASSWORD_PORTAL_ENABLED")
@@ -53,6 +58,26 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
             .map(|value| value.to_string())
             .as_deref()
             == Some("1");
+    if path == WORKSPACE {
+        if !form_enabled || !admin_only {
+            return respond(json!({"error":"not_found"}), 404, false);
+        }
+        if req.method() != Method::Get {
+            return method_error("GET");
+        }
+        return match restore_staff(&req, env, true).await {
+            Ok(_) => static_resource(
+                include_str!("staff_portal/index.html"),
+                "text/html; charset=utf-8",
+            ),
+            Err(AuthError::Denied) => {
+                let mut response = respond(json!({"error":"sign_in_required"}), 303, false)?;
+                response.headers_mut().set("Location", LOGIN_PAGE)?;
+                Ok(response)
+            }
+            Err(error) => fail(error, false),
+        };
+    }
     if matches!(path.as_str(), LOGIN_PAGE | LOGIN_SCRIPT | LOGIN_STYLE) {
         if !form_enabled {
             return respond(json!({"error":"not_found"}), 404, false);
@@ -111,15 +136,12 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
         if req.headers().get("Sec-Fetch-Site")?.as_deref() != Some("same-origin") {
             return respond(json!({"error":"origin_not_allowed"}), 403, false);
         }
-        let result = async {
-            let token = sessions::token_from_cookie(&req)?;
-            let mut client = connect_binding(env, "FIREBASE_AUTH_HYPERDRIVE").await?;
-            let (issuer, subject) = sessions::lookup(&mut client, &token).await?;
-            native_auth::managed_session(&mut client, &issuer, &subject).await
-        }
-        .await;
-        return match result {
-            Ok(staff) => respond(json!({"staff":staff}), 200, false),
+        return match restore_staff(&req, env, admin_only).await {
+            Ok(staff) => respond(
+                json!({"staff":staff,"admin_workspace":admin_only && form_enabled}),
+                200,
+                false,
+            ),
             Err(error) => fail(error, false),
         };
     }
@@ -177,6 +199,7 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
         let mut client = connect_binding(env, "FIREBASE_AUTH_HYPERDRIVE").await?;
         let staff =
             native_auth::managed_session(&mut client, &identity.issuer, &identity.subject).await?;
+        require_admin(&staff, admin_only)?;
         if !persistence {
             return Ok(Some((staff, None)));
         }
@@ -205,7 +228,11 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
     .await;
     match result {
         Ok(Some((staff, Some((token, max_age))))) => with_cookie(
-            respond(json!({"staff":staff}), 200, false)?,
+            respond(
+                json!({"staff":staff,"admin_workspace":admin_only && form_enabled}),
+                200,
+                false,
+            )?,
             &token,
             max_age,
         ),
@@ -213,6 +240,29 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
         Ok(None) => respond(json!({"verification_requested":true}), 202, false),
         Err(error) => fail(error, false),
     }
+}
+
+async fn restore_staff(
+    req: &Request,
+    env: &Env,
+    admin_only: bool,
+) -> std::result::Result<native_auth::Session, AuthError> {
+    let token = sessions::token_from_cookie(req)?;
+    let mut client = connect_binding(env, "FIREBASE_AUTH_HYPERDRIVE").await?;
+    let (issuer, subject) = sessions::lookup(&mut client, &token).await?;
+    let staff = native_auth::managed_session(&mut client, &issuer, &subject).await?;
+    require_admin(&staff, admin_only)?;
+    Ok(staff)
+}
+
+fn require_admin(
+    staff: &native_auth::Session,
+    admin_only: bool,
+) -> std::result::Result<(), AuthError> {
+    if admin_only && staff.role_code != "ADMIN" {
+        return Err(AuthError::Denied);
+    }
+    Ok(())
 }
 
 fn method_error(allow: &str) -> Result<Response> {

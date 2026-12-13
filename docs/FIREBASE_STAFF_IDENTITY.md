@@ -58,3 +58,21 @@ release, real account mapping and authorization tests pass. The candidate
 does not yet open business modules, renew provider sessions, or implement
 account recovery. Run `node --test audit/staff-password-portal.test.mjs`
 to verify browser event wiring without any account or token.
+
+## Super Admin release candidate
+
+For a reviewed private Super Admin release, supply
+`AUREKA_FIREBASE_ADMIN_ONLY=1` with the three existing Firebase flags on the
+Access-protected Worker. Review the effective deployment settings together
+with the exact executable artifacts. Preserve the existing scoped Access
+policy, rate limiter, Firebase secret and restricted Hyperdrive binding, and
+keep preview URLs disabled. The tracked Wrangler defaults are disabled.
+
+The Worker requires the existing Neon `ADMIN` role at session issuance,
+session readback and direct navigation to `/staff-workspace`. The workspace
+is an authenticated landing page. Operational modules need their own
+session integration and authorization evidence before activation. Validate
+direct navigation without a session, a linked non-admin denial, admin
+refresh and logout, and immediate rejection of the revoked session on the
+same origin. Keep the exact release procedure in
+[Production release evidence](PRODUCTION_RELEASE_EVIDENCE.md).
