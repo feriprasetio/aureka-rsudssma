@@ -4,6 +4,7 @@ Never deploy, enable routes, activate authentication, write a DB, or touch Pages
 All API error bodies remain private; existing bindings are inherited strictly.
 """
 import argparse
+import base64
 import hashlib
 import io
 import json
@@ -12,7 +13,6 @@ import re
 import tarfile
 import urllib.error
 import urllib.request
-import uuid
 import zipfile
 
 NAME = "aureka-rsudssma"
@@ -29,6 +29,12 @@ DISABLED = (
     "AUREKA_FIREBASE_PASSWORD_PORTAL_ENABLED", "AUREKA_FIREBASE_PUBLIC_PORTAL_ENABLED",
     "AUREKA_FIREBASE_REGISTRATION_ENABLED", "AUREKA_FIREBASE_ADMIN_ONLY",
     "AUREKA_SUPABASE_RECOVERY_ENABLED", "AUREKA_SUPABASE_USERNAME_ENABLED",
+    "AUREKA_NATIVE_AUTH_ENABLED", "AUREKA_MANAGED_AUTH_ENABLED",
+    "AUREKA_PMKP_REPORT_ENABLED", "AUREKA_CALCULATORS_ENABLED",
+    "AUREKA_DOCUMENT_INGEST_ENABLED", "AUREKA_NARA_ENABLED", "NARA_SUMMARY_ENABLED",
+    "NARA_ALLOW_EXTERNAL_AI", "NARA_ALLOW_LEGACY_PROVIDER_BILLING",
+    "NARA_ALLOW_WORKERS_AI", "NARA_ALLOW_APPROVED_AGGREGATES",
+    "NARA_FREE_PLAN_VERIFIED", "AI_ENABLE_DEEPSEEK", "AI_ENABLE_LLM7",
 )
 MODULES = {"index.js": "application/javascript+module", "index_bg.wasm": "application/wasm"}
 ARCHIVE_FILES = set(MODULES) | {"package.json", "worker/shim.mjs", "portal/worker.mjs", "portal/wrangler.toml"}
@@ -100,42 +106,51 @@ def upload(manifest, payload, expected, account, token):
     live = api(script + "/deployments")["deployments"][0]
     worker = api(config)
     require(before["id"] == expected and worker["subdomain"]["previews_enabled"] is False, "Version changed or previews enabled")
-    old = {x["name"]: x["type"] for x in before["bindings"]}
-    require(all(old.get(k) == v for k, v in REQUIRED.items()), "Required bindings missing")
+    old = {x["name"]: x for x in before["bindings"]}
+    require(len(old) == len(before["bindings"]), "Duplicate existing bindings")
+    require(all(old.get(k, {}).get("type") == v for k, v in REQUIRED.items()), "Required bindings missing")
     settings = api(script + "/subdomain")
     require(settings.get("previews_enabled") is False, "Preview URLs must remain disabled")
     overrides = {k: "0" for k in DISABLED}
     overrides["AUREKA_STAFF_AUTH_PROVIDER"] = "supabase"
-    bindings = [{"name": k, "type": "inherit"} for k in sorted(old) if k not in overrides]
+    bindings = [{"name": k, "type": "inherit", "version_id": expected}
+                for k in sorted(old) if k not in overrides]
     bindings += [{"name": k, "type": "plain_text", "text": v} for k, v in sorted(overrides.items())]
+    # Pin inheritance to the exact inspected version. The version API explicitly
+    # supports deploy=false and preserves targeted placement (unlike script upload).
     metadata = {
-        "main_module": "index.js", "compatibility_date": "2026-12-10",
+        "main_module": "index.js", "compatibility_date": before["compatibility_date"],
         "bindings": bindings, "annotations": {
             "workers/commit_sha": manifest["candidate_sha"],
             "workers/message": "Inactive exact build; authentication disabled; no production release",
         },
+        "modules": [
+            {"name": name, "content_type": kind,
+             "content_base64": base64.b64encode(payload[name]).decode("ascii")}
+            for name, kind in MODULES.items()
+        ],
     }
-    if before.get("compatibility_flags"):
-        metadata["compatibility_flags"] = before["compatibility_flags"]
-    boundary = uuid.uuid4().hex
-    parts = []
-    for name, content, kind in [("metadata", json.dumps(metadata).encode(), "application/json")] + [
-        (name, payload[name], kind) for name, kind in MODULES.items()
-    ]:
-        disposition = 'Content-Disposition: form-data; name="' + name + '"'
-        if name != "metadata":
-            disposition += '; filename="' + name + '"'
-        parts.append(("--" + boundary + "\r\n" + disposition + "\r\nContent-Type: " + kind + "\r\n\r\n").encode() + content + b"\r\n")
-    data = b"".join(parts) + ("--" + boundary + "--\r\n").encode()
-    # Recheck lease immediately before upload; strict inheritance prevents dropped bindings.
+    require(metadata["compatibility_date"] == "2026-12-10", "Unexpected runtime compatibility date")
+    for key in ("compatibility_flags", "placement", "limits", "usage_model", "cache_options"):
+        if before.get(key) is not None:
+            metadata[key] = before[key]
+    # Recheck lease immediately before upload. Never call a deployment endpoint.
     require(api(config + "/versions/latest")["id"] == expected, "Concurrent version change")
-    version = api(script + "/versions?bindings_inherit=strict", data, "multipart/form-data; boundary=" + boundary)
-    after = api(config + "/versions/latest")
-    require(after["id"] == version["id"], "Uploaded version is not latest")
-    actual = {x["name"]: x["type"] for x in after["bindings"]}
-    require(all(actual.get(k) == v for k, v in old.items() if k not in overrides), "Inherited binding changed")
-    vals = {x["name"]: x.get("text") for x in after["bindings"] if x["type"] == "plain_text"}
-    require(all(vals.get(k) == v for k, v in overrides.items()), "Activation flags not as expected")
+    version = api(config + "/versions?deploy=false", json.dumps(metadata).encode(), "application/json")
+    after = api(config + "/versions/" + version["id"])
+    require(api(config + "/versions/latest")["id"] == version["id"], "Uploaded version is not latest")
+    actual = {x["name"]: x for x in after["bindings"]}
+    require(len(actual) == len(after["bindings"]) and set(actual) == set(old) | set(overrides),
+            "Unexpected binding set")
+    require(all(actual.get(k) == v for k, v in old.items() if k not in overrides),
+            "Inherited binding configuration changed")
+    require(all(actual[k].get("type") == "plain_text" and actual[k].get("text") == v
+                for k, v in overrides.items()), "Activation flags not as expected")
+    require(all(after.get(k) == before.get(k) for k in
+                ("compatibility_date", "compatibility_flags", "placement", "limits", "usage_model", "cache_options")),
+            "Runtime configuration changed")
+    require(after.get("annotations", {}).get("workers/commit_sha") == manifest["candidate_sha"],
+            "Candidate provenance annotation missing")
     require(api(script + "/deployments")["deployments"][0] == live, "Active deployment changed; investigate immediately")
     require(api(script + "/subdomain") == settings, "Subdomain settings changed; investigate immediately")
     print(json.dumps({"candidate_sha": manifest["candidate_sha"], "worker_sha256": manifest["worker_sha256"],
