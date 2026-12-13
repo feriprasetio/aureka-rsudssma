@@ -4,7 +4,9 @@ use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use futures_util::{StreamExt, future};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use worker::{AbortController, Date, Delay, Fetch, Headers, Method, Request, RequestInit, RequestRedirect};
+use worker::{
+    AbortController, Date, Delay, Fetch, Headers, Method, Request, RequestInit, RequestRedirect,
+};
 
 pub(crate) const ISSUER: &str = "https://cgiznqvgrwpgmxqrmlga.supabase.co/auth/v1";
 type AuthResult<T> = Result<T, AuthError>;
@@ -48,18 +50,24 @@ pub(crate) struct Identity {
 }
 
 fn subject_valid(s: &str) -> bool {
-    s.len() == 36 && s.bytes().enumerate().all(|(i, b)| {
-        if matches!(i, 8 | 13 | 18 | 23) {
-            b == b'-'
-        } else {
-            b.is_ascii_hexdigit()
-        }
-    }) && s != "00000000-0000-0000-0000-000000000000"
+    s.len() == 36
+        && s.bytes().enumerate().all(|(i, b)| {
+            if matches!(i, 8 | 13 | 18 | 23) {
+                b == b'-'
+            } else {
+                b.is_ascii_hexdigit()
+            }
+        })
+        && s != "00000000-0000-0000-0000-000000000000"
 }
 
 fn credentials(c: &Credentials, signup: bool) -> AuthResult<()> {
-    if c.email.trim().is_empty() || c.email.trim().len() > 254 || !c.email.contains('@')
-        || c.password.is_empty() || c.password.len() > 4096 || c.password.contains('\0')
+    if c.email.trim().is_empty()
+        || c.email.trim().len() > 254
+        || !c.email.contains('@')
+        || c.password.is_empty()
+        || c.password.len() > 4096
+        || c.password.contains('\0')
         || (signup && c.password.chars().count() < 12)
     {
         return Err(AuthError::Invalid);
@@ -73,22 +81,37 @@ async fn request<T: serde::de::DeserializeOwned>(
     body: Option<Value>,
     token: Option<&str>,
 ) -> AuthResult<T> {
-    if !key.starts_with("sb_publishable_") || key.len() > 128
-        || !key.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+    if !key.starts_with("sb_publishable_")
+        || key.len() > 128
+        || !key
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
     {
         return Err(AuthError::Unavailable);
     }
     let headers = Headers::new();
-    headers.set("apikey", key).map_err(|_| AuthError::Unavailable)?;
-    headers.set("Content-Type", "application/json").map_err(|_| AuthError::Unavailable)?;
-    headers.set("Cache-Control", "no-store").map_err(|_| AuthError::Unavailable)?;
+    headers
+        .set("apikey", key)
+        .map_err(|_| AuthError::Unavailable)?;
+    headers
+        .set("Content-Type", "application/json")
+        .map_err(|_| AuthError::Unavailable)?;
+    headers
+        .set("Cache-Control", "no-store")
+        .map_err(|_| AuthError::Unavailable)?;
     if let Some(token) = token {
-        headers.set("Authorization", &format!("Bearer {token}")).map_err(|_| AuthError::Denied)?;
+        headers
+            .set("Authorization", &format!("Bearer {token}"))
+            .map_err(|_| AuthError::Denied)?;
     }
     let mut init = RequestInit::new();
-    init.with_method(if body.is_some() { Method::Post } else { Method::Get })
-        .with_headers(headers)
-        .with_redirect(RequestRedirect::Error);
+    init.with_method(if body.is_some() {
+        Method::Post
+    } else {
+        Method::Get
+    })
+    .with_headers(headers)
+    .with_redirect(RequestRedirect::Error);
     if let Some(body) = body {
         init.with_body(Some(body.to_string().into()));
     }
@@ -97,7 +120,9 @@ async fn request<T: serde::de::DeserializeOwned>(
     let controller = AbortController::default();
     let signal = controller.signal();
     let fetch = async {
-        let mut res = Fetch::Request(req).send_with_signal(&signal).await
+        let mut res = Fetch::Request(req)
+            .send_with_signal(&signal)
+            .await
             .map_err(|_| AuthError::Unavailable)?;
         match res.status_code() {
             200..=299 => (),
@@ -130,10 +155,17 @@ fn claims(raw: &str, now: u64) -> AuthResult<Claims> {
         return Err(AuthError::Denied);
     }
     let payload = raw.split('.').nth(1).ok_or(AuthError::Denied)?;
-    let decoded = URL_SAFE_NO_PAD.decode(payload).map_err(|_| AuthError::Denied)?;
+    let decoded = URL_SAFE_NO_PAD
+        .decode(payload)
+        .map_err(|_| AuthError::Denied)?;
     let c: Claims = serde_json::from_slice(&decoded).map_err(|_| AuthError::Denied)?;
-    if c.iss != ISSUER || c.aud != "authenticated" || c.role != "authenticated"
-        || c.is_anonymous || !subject_valid(&c.sub) || c.exp <= now {
+    if c.iss != ISSUER
+        || c.aud != "authenticated"
+        || c.role != "authenticated"
+        || c.is_anonymous
+        || !subject_valid(&c.sub)
+        || c.exp <= now
+    {
         return Err(AuthError::Denied);
     }
     Ok(c)
@@ -143,32 +175,56 @@ fn claims(raw: &str, now: u64) -> AuthResult<Claims> {
 /// authenticate the exact token and return the same verified user.
 pub(crate) async fn exchange(p: Credentials, key: &str) -> AuthResult<Identity> {
     credentials(&p, false)?;
-    let token: Token = request("/token?grant_type=password", key,
-        Some(json!({"email":p.email.trim(),"password":p.password})), None).await?;
+    let token: Token = request(
+        "/token?grant_type=password",
+        key,
+        Some(json!({"email":p.email.trim(),"password":p.password})),
+        None,
+    )
+    .await?;
     let now = Date::now().as_millis() / 1000;
     let c = claims(&token.access_token, now)?;
     let user: User = request("/user", key, None, Some(&token.access_token)).await?;
-    if user.id != c.sub || user.role != "authenticated" || user.is_anonymous
-        || user.email_confirmed_at.as_ref().is_none_or(|s| s.is_empty())
+    if user.id != c.sub
+        || user.role != "authenticated"
+        || user.is_anonymous
+        || user
+            .email_confirmed_at
+            .as_ref()
+            .is_none_or(|s| s.is_empty())
         || c.exp <= Date::now().as_millis() / 1000
     {
         return Err(AuthError::Denied);
     }
-    Ok(Identity { issuer: c.iss, subject: c.sub, expires_at: c.exp })
+    Ok(Identity {
+        issuer: c.iss,
+        subject: c.sub,
+        expires_at: c.exp,
+    })
 }
 
 /// Signup and resend never create a Neon profile, role or application session.
 pub(crate) async fn register(p: Credentials, key: &str) -> AuthResult<()> {
     credentials(&p, true)?;
-    let _: Value = request("/signup", key,
-        Some(json!({"email":p.email.trim(),"password":p.password})), None).await?;
+    let _: Value = request(
+        "/signup",
+        key,
+        Some(json!({"email":p.email.trim(),"password":p.password})),
+        None,
+    )
+    .await?;
     Ok(())
 }
 
 pub(crate) async fn resend(p: Credentials, key: &str) -> AuthResult<()> {
     credentials(&p, false)?;
-    let _: Value = request("/resend", key,
-        Some(json!({"type":"signup","email":p.email.trim()})), None).await?;
+    let _: Value = request(
+        "/resend",
+        key,
+        Some(json!({"type":"signup","email":p.email.trim()})),
+        None,
+    )
+    .await?;
     Ok(())
 }
 
@@ -183,7 +239,13 @@ mod tests {
     #[test]
     fn rejects_wrong_project_role_and_expiry() {
         assert!(claims(&token(ISSUER, "authenticated", 101), 100).is_ok());
-        assert!(claims(&token("https://wrong.example/auth/v1", "authenticated", 101), 100).is_err());
+        assert!(
+            claims(
+                &token("https://wrong.example/auth/v1", "authenticated", 101),
+                100
+            )
+            .is_err()
+        );
         assert!(claims(&token(ISSUER, "service_role", 101), 100).is_err());
         assert!(claims(&token(ISSUER, "authenticated", 100), 100).is_err());
         assert!(claims("invalid", 100).is_err());
