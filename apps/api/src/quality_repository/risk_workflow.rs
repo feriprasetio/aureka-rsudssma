@@ -44,14 +44,15 @@ impl QualityRepository {
         }
         // Group in PostgreSQL, including missing/invalid residual values.
         // 26 distinct groups cannot represent a valid five-by-five matrix.
-        let rows = sqlx::query_as::<_, (Option<i16>, Option<i16>, Option<i16>, Option<String>, i64)>(
-            "SELECT residual_likelihood,residual_impact,residual_score,residual_level,count(*)
+        let rows =
+            sqlx::query_as::<_, (Option<i16>, Option<i16>, Option<i16>, Option<String>, i64)>(
+                "SELECT residual_likelihood,residual_impact,residual_score,residual_level,count(*)
             FROM aureka_risk.risk_register
             GROUP BY residual_likelihood,residual_impact,residual_score,residual_level
             LIMIT 26",
-        )
-        .fetch_all(&mut *tx)
-        .await?;
+            )
+            .fetch_all(&mut *tx)
+            .await?;
         let groups = rows
             .into_iter()
             .map(|(l, i, s, level, count)| {
