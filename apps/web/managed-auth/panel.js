@@ -38,7 +38,9 @@ class ManagedAuthPanel extends HTMLElement {
         <label>Kata sandi <input name="password" type="password" autocomplete="current-password" maxlength="128"></label>
         <label>Kode verifikasi <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10"></label>
         <button type="submit">Masuk</button>
-        <button type="button" data-action="sendCode">Kirim kode verifikasi</button>
+        <button type="button" data-action="sendLoginCode">Kirim OTP masuk</button>
+        <button type="button" data-action="loginOtp">Masuk dengan OTP</button>
+        <button type="button" data-action="sendCode">Kirim kode verifikasi email</button>
         <button type="button" data-action="verify">Verifikasi email</button>
         <button type="button" data-action="forgot">Lupa kata sandi</button>
         <button type="button" data-action="reset" hidden>Atur kata sandi baru</button>
@@ -94,8 +96,8 @@ class ManagedAuthPanel extends HTMLElement {
         redirect: "error",
         signal: AbortSignal.timeout(10000),
       });
-      if (response.status === 401) {
-        status.textContent = "Sesi kedaluwarsa atau akun belum ditautkan ke AUREKA.";
+      if (response.status === 401 || response.status === 403) {
+        status.textContent = "Akun belum memiliki akses AUREKA atau sesi tidak valid. Hubungi Super Admin untuk persetujuan akses.";
         return false;
       }
       if (!response.ok) throw new Error("Application session unavailable");
@@ -110,9 +112,20 @@ class ManagedAuthPanel extends HTMLElement {
     const actions = {
       login: async ({ email, secret }) => {
         assertSuccess(await auth.signIn.email({ email, password: secret }));
-        if (await applySession()) status.textContent = "Verifikasi masuk berhasil.";
+        if (await applySession(email)) status.textContent = "Verifikasi masuk berhasil.";
+      },
+      sendLoginCode: async ({ email }) => {
+        form.elements.namedItem("code").value = "";
+        assertSuccess(await auth.emailOtp.sendVerificationOtp({ email, type: "sign-in" }));
+        status.textContent = "Periksa email untuk kode masuk. Kode verifikasi email berbeda dari kode masuk.";
+      },
+      loginOtp: async ({ email, code }) => {
+        assertSuccess(await auth.signIn.emailOtp({ email, otp: code }));
+        form.elements.namedItem("code").value = "";
+        if (await applySession(email)) status.textContent = "Verifikasi masuk berhasil.";
       },
       sendCode: async ({ email }) => {
+        form.elements.namedItem("code").value = "";
         assertSuccess(await auth.emailOtp.sendVerificationOtp({ email, type: "email-verification" }));
         status.textContent = "Periksa kotak masuk jika kode tersedia.";
       },
@@ -151,10 +164,10 @@ class ManagedAuthPanel extends HTMLElement {
       const code = String(data.get("code")).trim();
       const consumesPassword = ["login", "reset"].includes(action);
       const secret = consumesPassword ? password.value : "";
-      if ((["login", "sendCode", "verify", "forgot"].includes(action)
+      if ((["login", "sendLoginCode", "loginOtp", "sendCode", "verify", "forgot"].includes(action)
           && (!email || !form.elements.namedItem("email").checkValidity()))
           || (consumesPassword && !secret)
-          || (action === "verify" && !code)) {
+          || (["verify", "loginOtp"].includes(action) && !code)) {
         status.textContent = "Lengkapi data yang diperlukan.";
         return;
       }
