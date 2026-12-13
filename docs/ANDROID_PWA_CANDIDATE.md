@@ -1,0 +1,13 @@
+# AUREKA Android: PWA/TWA foundation candidate
+
+Scope: independent public static metadata only; no auth/provider changes, patient data, service worker, offline clinical cache, API changes, or deployment. Reuses Rust/Leptos frontend and the reviewed public logo. No native app or APK is produced by this change.
+
+## Acceptance and subsequent gates
+
+1. CI: run `python3 audit/test-frontend-cache.py` and `bash scripts/build-pages-preview.sh`. Build verifies deterministic launcher PNGs and manifest. Check the actual Chromium manifest and installed launcher (both production root and GitHub preview subpath). Installability not proven by metadata alone.
+2. Keep authentication migration separately reviewed. Supabase Auth is proposed as sole staff identity provider, with verified issuer/subject links and existing Neon roles/unit scope. Existing repository policy forbids frontend Supabase runtime until revised through owner-reviewed architecture change. Do not enable a second login or weaken Access. Complete approved login, refresh, logout/revocation, cross-unit denial and workspace checks before distributing to staff.
+3. Once stable and authorized, choose permanent Android package ID, app signing ownership and distribution channel. Use a pinned reviewed Bubblewrap release to generate an Android Trusted Web Activity against the approved HTTPS origin. Publish Digital Asset Links only after the actual package and signing SHA-256 are verified (including Play signing fingerprint when applicable). Check Android intent/navigation, keyboard, session expiry, logout, and app behavior on failed network. Do not package unverified preview or add a broad origin trust list. No speculative assetlinks.json.
+4. Firebase stays optional and outside identity flow. Native phase may add FCM, Crashlytics, App Check (validate token server-side in addition to staff auth), and App Distribution/Test Lab. PWA/TWA alone does not provide full native Firebase SDK behavior. Require staff opt-in, device token lifecycle and logout unlink, generic notifications only, no identifiers or clinical data in notification/telemetry/crash logs. No production Firebase secrets in repo. Do not add SDKs without pinned dependency review.
+5. No native APK/AAB signing or release until Android CI, synthetic device tests and production release approval pass. No caching protected responses, tokens or patient records by service worker; no offline clinical access is offered.
+
+References: https://web.dev/articles/add-manifest ; https://developer.chrome.com/docs/android/trusted-web-activity/quick-start/ ; https://firebase.google.com/docs/android/android-play-services .

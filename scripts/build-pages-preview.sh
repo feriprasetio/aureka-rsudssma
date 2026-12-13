@@ -58,6 +58,9 @@ mkdir "$tmp/expected-headers"
 cp _headers dist/index.html "$tmp/expected-headers/"
 AUREKA_VERIFY_PAGES_CSP=1 TRUNK_PROFILE=release TRUNK_STAGING_DIR="$tmp/expected-headers" python3 write-csp.py
 cmp "$tmp/expected-headers/_headers" dist/_headers
+test -s dist/manifest.webmanifest
+cmp manifest.webmanifest dist/manifest.webmanifest
+python3 generate-mobile-icons.py --verify dist
 test -s dist/logo-aureka-v2.svg
 cmp logo-aureka-v2.svg dist/logo-aureka-v2.svg
 # Ensure embedded original artwork is byte-identical to the reviewed source PNG blob.

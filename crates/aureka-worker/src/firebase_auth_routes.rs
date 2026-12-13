@@ -3,7 +3,8 @@ use crate::{
     firebase_identity::verify_active_google_account,
     firebase_password, firebase_workspace_session as sessions,
     native_auth::{self, AuthError},
-    native_auth_routes::{bounded_body, connect_binding, fail, respond},
+    native_auth_routes::{bounded_staff_body, connect_binding, fail, respond},
+    supabase_identity,
 };
 use serde_json::json;
 use std::net::IpAddr;
@@ -14,6 +15,8 @@ const LOGOUT: &str = "/api/v1/firebase/staff-logout";
 const PASSWORD: &str = "/api/v1/firebase/password";
 const VERIFY_EMAIL: &str = "/api/v1/firebase/verify-email";
 const REGISTER: &str = "/api/v1/firebase/register";
+const RECOVER: &str = "/api/v1/supabase/recover";
+const RESET: &str = "/api/v1/supabase/reset";
 const LOGIN_PAGE: &str = "/staff-login";
 const LOGIN_SCRIPT: &str = "/staff-login.js";
 const LOGIN_STYLE: &str = "/staff-login.css";
@@ -27,6 +30,8 @@ pub(crate) fn handles(path: &str) -> bool {
             | PASSWORD
             | VERIFY_EMAIL
             | REGISTER
+            | RECOVER
+            | RESET
             | LOGIN_PAGE
             | LOGIN_SCRIPT
             | LOGIN_STYLE
@@ -64,6 +69,16 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
         .map(|flag| flag.to_string())
         .as_deref()
         == Some("1");
+    let provider = env
+        .var("AUREKA_STAFF_AUTH_PROVIDER")
+        .ok()
+        .map(|value| value.to_string())
+        .unwrap_or_else(|| "firebase".to_owned());
+    let supabase = match provider.as_str() {
+        "supabase" => true,
+        "firebase" => false,
+        _ => return fail(AuthError::Unavailable, false),
+    };
     let path = req.path();
     let admin_only = env
         .var("AUREKA_FIREBASE_ADMIN_ONLY")
@@ -76,7 +91,7 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
     }
     // The public password portal uses cookie-session readback only.
     // Keep the separate bearer-token exchange on the protected recovery origin.
-    if public_portal && path == PATH && req.method() != Method::Get {
+    if (public_portal || supabase) && path == PATH && req.method() != Method::Get {
         return method_error("GET");
     }
     let form_enabled = persistence
@@ -94,6 +109,20 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
             .map(|flag| flag.to_string())
             .as_deref()
             == Some("1");
+    let recovery_enabled = supabase
+        && auth_enabled
+        && form_enabled
+        && env
+            .var("AUREKA_SUPABASE_RECOVERY_ENABLED")
+            .ok()
+            .is_some_and(|value| value.to_string() == "1");
+    let username_enabled = supabase
+        && auth_enabled
+        && form_enabled
+        && env
+            .var("AUREKA_SUPABASE_USERNAME_ENABLED")
+            .ok()
+            .is_some_and(|value| value.to_string() == "1");
     if path == WORKSPACE {
         if !auth_enabled || !form_enabled || !admin_only {
             return respond(json!({"error":"not_found"}), 404, false);
@@ -101,7 +130,7 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
         if req.method() != Method::Get {
             return method_error("GET");
         }
-        return match restore_staff(&req, env, true).await {
+        return match restore_staff(&req, env, true, supabase).await {
             Ok(_) => static_resource(
                 include_str!("staff_portal/index.html"),
                 "text/html; charset=utf-8",
@@ -128,7 +157,10 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
                 "text/javascript; charset=utf-8",
             ),
             _ => static_resource(
-                include_str!("staff_portal/index.css"),
+                concat!(
+                    include_str!("../../../apps/web/typography.css"),
+                    include_str!("staff_portal/index.css")
+                ),
                 "text/css; charset=utf-8",
             ),
         };
@@ -140,9 +172,18 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
         if req.headers().get("Sec-Fetch-Site")?.as_deref() != Some("same-origin") {
             return respond(json!({"error":"origin_not_allowed"}), 403, false);
         }
-        return if auth_enabled && form_enabled {
+        let provider_key = if supabase {
+            "AUREKA_SUPABASE_PUBLISHABLE_KEY"
+        } else {
+            "AUREKA_FIREBASE_WEB_API_KEY"
+        };
+        let provider_configured = env.secret(provider_key).is_ok_and(|secret| {
+            let key = secret.to_string();
+            !key.is_empty() && (!supabase || key.starts_with("sb_publishable_"))
+        });
+        return if auth_enabled && form_enabled && provider_configured {
             respond(
-                json!({"available":true,"registration":registration_enabled}),
+                json!({"available":true,"registration":registration_enabled,"provider":provider,"recovery":recovery_enabled,"username":username_enabled}),
                 200,
                 false,
             )
@@ -153,6 +194,7 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
     if !auth_enabled
         || (matches!(path.as_str(), PASSWORD | VERIFY_EMAIL) && !form_enabled)
         || (path == REGISTER && !registration_enabled)
+        || (matches!(path.as_str(), RECOVER | RESET) && !recovery_enabled)
     {
         return respond(json!({"error":"not_found"}), 404, false);
     }
@@ -189,7 +231,7 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
         if req.headers().get("Sec-Fetch-Site")?.as_deref() != Some("same-origin") {
             return respond(json!({"error":"origin_not_allowed"}), 403, false);
         }
-        return match restore_staff(&req, env, admin_only).await {
+        return match restore_staff(&req, env, admin_only, supabase).await {
             Ok(staff) => respond(
                 json!({"staff":staff,"admin_workspace":admin_only && form_enabled}),
                 200,
@@ -234,41 +276,100 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
         {
             return Err(AuthError::Limited);
         }
-        let api_key = env
-            .secret("AUREKA_FIREBASE_WEB_API_KEY")
-            .map_err(|_| AuthError::Unavailable)?
-            .to_string();
-        if path == REGISTER {
-            let credentials = bounded_body(&mut req, 8192).await?;
-            let token = firebase_password::register(credentials, &api_key).await?;
-            // Registration creates only a Firebase identity. No AUREKA profile,
-            // role, identity link, database session or cookie is issued.
-            firebase_password::send_verification(&token, &api_key).await?;
-            return Ok(None);
-        }
-        let token = if matches!(path.as_str(), PASSWORD | VERIFY_EMAIL) {
-            let credentials = bounded_body(&mut req, 8192).await?;
-            firebase_password::exchange(credentials, &api_key).await?
+        let (issuer, subject, expires_at) = if supabase {
+            let key = env
+                .secret("AUREKA_SUPABASE_PUBLISHABLE_KEY")
+                .map_err(|_| AuthError::Unavailable)?
+                .to_string();
+            if path == RECOVER {
+                let email = bounded_staff_body(&mut req, 8192).await?;
+                supabase_identity::recover(email, &key).await?;
+                return Ok(None);
+            }
+            if path == RESET {
+                let payload = bounded_staff_body(&mut req, 8192).await?;
+                let reset = supabase_identity::verify_recovery(payload, &key).await?;
+                let mut client = connect_binding(env, "FIREBASE_AUTH_HYPERDRIVE").await?;
+                let staff = native_auth::managed_session(
+                    &mut client,
+                    &reset.identity.issuer,
+                    &reset.identity.subject,
+                )
+                .await?;
+                require_admin(&staff, admin_only)?;
+                reset.update(&key).await?;
+                if let Ok(token) = sessions::token_from_cookie(&req) {
+                    sessions::revoke(&mut client, &token).await?;
+                }
+                return Ok(None);
+            }
+            if path == REGISTER {
+                let credentials = bounded_staff_body(&mut req, 8192).await?;
+                supabase_identity::register(credentials, &key).await?;
+                return Ok(None);
+            }
+            if path == VERIFY_EMAIL {
+                let email = bounded_staff_body(&mut req, 8192).await?;
+                supabase_identity::resend(email, &key).await?;
+                return Ok(None);
+            }
+            if path != PASSWORD {
+                return Err(AuthError::Denied);
+            }
+            let mut credentials: supabase_identity::Credentials =
+                bounded_staff_body(&mut req, 8192).await?;
+            let expected_subject = if credentials.email.contains('@') {
+                None
+            } else {
+                if !username_enabled {
+                    return Err(AuthError::Denied);
+                }
+                let mut client = connect_binding(env, "FIREBASE_AUTH_HYPERDRIVE").await?;
+                let (email, subject) =
+                    supabase_identity::resolve_username(&mut client, &credentials.email).await?;
+                credentials.email = email;
+                Some(subject)
+            };
+            let identity = supabase_identity::exchange(credentials, &key).await?;
+            if expected_subject
+                .as_ref()
+                .is_some_and(|subject| subject != &identity.subject)
+            {
+                return Err(AuthError::Denied);
+            }
+            (identity.issuer, identity.subject, identity.expires_at)
         } else {
-            bearer_token(&req)?
+            let api_key = env
+                .secret("AUREKA_FIREBASE_WEB_API_KEY")
+                .map_err(|_| AuthError::Unavailable)?
+                .to_string();
+            if path == REGISTER {
+                let credentials = bounded_staff_body(&mut req, 8192).await?;
+                let token = firebase_password::register(credentials, &api_key).await?;
+                firebase_password::send_verification(&token, &api_key).await?;
+                return Ok(None);
+            }
+            let token = if matches!(path.as_str(), PASSWORD | VERIFY_EMAIL) {
+                let credentials = bounded_staff_body(&mut req, 8192).await?;
+                firebase_password::exchange(credentials, &api_key).await?
+            } else {
+                bearer_token(&req)?
+            };
+            if path == VERIFY_EMAIL {
+                firebase_password::send_verification(&token, &api_key).await?;
+                return Ok(None);
+            }
+            let identity = verify_active_google_account(&token, PROJECT, &api_key).await?;
+            (identity.issuer, identity.subject, identity.expires_at)
         };
-        if path == VERIFY_EMAIL {
-            firebase_password::send_verification(&token, &api_key).await?;
-            return Ok(None);
-        }
-        let identity = verify_active_google_account(&token, PROJECT, &api_key).await?;
         let mut client = connect_binding(env, "FIREBASE_AUTH_HYPERDRIVE").await?;
-        let staff =
-            native_auth::managed_session(&mut client, &identity.issuer, &identity.subject).await?;
+        let staff = native_auth::managed_session(&mut client, &issuer, &subject).await?;
         require_admin(&staff, admin_only)?;
         if !persistence {
             return Ok(Some((staff, None)));
         }
         let now = Date::now().as_millis() / 1000;
-        let max_age = identity
-            .expires_at
-            .saturating_sub(now)
-            .min(sessions::MAX_AGE);
+        let max_age = expires_at.saturating_sub(now).min(sessions::MAX_AGE);
         if max_age == 0 {
             return Err(AuthError::Denied);
         }
@@ -276,14 +377,7 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
             sessions::revoke(&mut client, &old_token).await?;
         }
         let token = sessions::generate_token()?;
-        sessions::issue(
-            &mut client,
-            &token,
-            &identity.issuer,
-            &identity.subject,
-            max_age,
-        )
-        .await?;
+        sessions::issue(&mut client, &token, &issuer, &subject, max_age).await?;
         Ok(Some((staff, Some((token, max_age)))))
     }
     .await;
@@ -298,6 +392,12 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
             max_age,
         ),
         Ok(Some((staff, None))) => respond(json!({"staff":staff}), 200, false),
+        Ok(None) if path == RESET => with_cookie(
+            respond(json!({"password_updated":true}), 200, false)?,
+            "",
+            0,
+        ),
+        Ok(None) if path == RECOVER => respond(json!({"recovery_requested":true}), 202, false),
         Ok(None) if path == REGISTER => respond(
             json!({"verification_requested":true,"staff_access":"pending_approval"}),
             202,
@@ -312,10 +412,19 @@ async fn restore_staff(
     req: &Request,
     env: &Env,
     admin_only: bool,
+    supabase: bool,
 ) -> std::result::Result<native_auth::Session, AuthError> {
     let token = sessions::token_from_cookie(req)?;
     let mut client = connect_binding(env, "FIREBASE_AUTH_HYPERDRIVE").await?;
     let (issuer, subject) = sessions::lookup(&mut client, &token).await?;
+    let expected_issuer = if supabase {
+        supabase_identity::ISSUER
+    } else {
+        "https://securetoken.google.com/aureka-rsudssma"
+    };
+    if issuer != expected_issuer {
+        return Err(AuthError::Denied);
+    }
     let staff = native_auth::managed_session(&mut client, &issuer, &subject).await?;
     require_admin(&staff, admin_only)?;
     Ok(staff)
@@ -373,6 +482,6 @@ fn static_resource(contents: &'static str, content_type: &str) -> Result<Respons
     headers.set("Referrer-Policy", "no-referrer")?;
     headers.set("X-Frame-Options", "DENY")?;
     headers.set("Content-Security-Policy",
-        "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")?;
+        "default-src 'none'; script-src 'self'; style-src 'self'; font-src data:; img-src https://aureka-rsudssma.pages.dev/logo-aureka-v2.svg; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")?;
     Ok(response)
 }

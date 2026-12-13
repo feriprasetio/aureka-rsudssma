@@ -2,7 +2,7 @@
 // The existing recovery Worker remains Access-protected; only exact Firebase routes
 // are callable over the service binding after the reviewed public release is enabled.
 const ORIGIN = "https://aureka-rsudssma-staff.feri-prasetio.workers.dev";
-const LANDING = "https://feriprasetio.github.io/aureka-rsudssma/";
+const LANDING = "https://aureka-rsudssma.pages.dev/";
 const routes = new Map([
   ["/staff-login", ["GET", "text/html"]],
   ["/staff-login.js", ["GET", "text/javascript"]],
@@ -12,6 +12,8 @@ const routes = new Map([
   ["/api/v1/firebase/password", ["POST", "application/json"]],
   ["/api/v1/firebase/verify-email", ["POST", "application/json"]],
   ["/api/v1/firebase/register", ["POST", "application/json"]],
+  ["/api/v1/supabase/recover", ["POST", "application/json"]],
+  ["/api/v1/supabase/reset", ["POST", "application/json"]],
   ["/api/v1/firebase/staff-session", ["GET", "application/json"]],
   ["/api/v1/firebase/staff-logout", ["POST", "application/json"]],
 ]);

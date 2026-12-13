@@ -63,6 +63,9 @@ dispatchEvent(new CustomEvent("TrunkApplicationStarted"));
             self.assertIn(f"/{name}\n  Cache-Control: public, max-age=31536000, immutable", rules)
         for name in ("/", "/index.html", "/theme-init.js", "/managed-auth.js", "/models/nara-mascot.glb"):
             self.assertIn(f"\n{name}\n  Cache-Control: no-cache, must-revalidate", rules)
+        for name in ("/manifest.webmanifest", "/icon-192.png", "/icon-512.png"):
+            self.assertIn(f"\n{name}\n  Cache-Control: no-cache, must-revalidate", rules)
+        self.assertIn("manifest-src 'self';", rules)
         self.assertEqual(rules.count("Content-Security-Policy:"), 1)
         self.assertNotIn("/api/", rules)
 

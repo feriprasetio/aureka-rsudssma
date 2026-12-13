@@ -102,6 +102,15 @@ pub(crate) async fn bounded_body<T: serde::de::DeserializeOwned>(
     read_json_body(req, max, true).await
 }
 
+// Service-binding/browser requests may omit Content-Length; the stream cap
+// and exact JSON/content-encoding validation remain in force.
+pub(crate) async fn bounded_staff_body<T: serde::de::DeserializeOwned>(
+    req: &mut Request,
+    max: usize,
+) -> std::result::Result<T, AuthError> {
+    read_json_body(req, max, false).await
+}
+
 async fn read_json_body<T: serde::de::DeserializeOwned>(
     req: &mut Request,
     max: usize,
