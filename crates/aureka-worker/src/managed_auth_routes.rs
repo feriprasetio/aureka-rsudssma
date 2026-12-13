@@ -4,13 +4,14 @@ use crate::{
     native_auth_routes::{ORIGIN, connect_binding, fail, respond},
     neon_token::Token,
 };
-use aureka_engine::native_session::MANAGED_SESSION_PATH;
+use aureka_engine::native_session::{MANAGED_ACTIVE_PATH, MANAGED_LOGOUT_PATH, MANAGED_SESSION_PATH};
+use std::net::IpAddr;
 use futures_util::StreamExt;
 use serde_json::json;
 use worker::*;
 
 pub(crate) fn handles(path: &str) -> bool {
-    path == MANAGED_SESSION_PATH
+    matches!(path, MANAGED_SESSION_PATH | MANAGED_ACTIVE_PATH | MANAGED_LOGOUT_PATH)
 }
 
 async fn jwks(base: &str) -> std::result::Result<Vec<u8>, AuthError> {
@@ -60,8 +61,16 @@ pub(crate) async fn dispatch(req: Request, env: &Env) -> Result<Response> {
     if req.method() == Method::Options {
         return respond(json!({}), 200, cors);
     }
-    if req.method() != Method::Get {
+    let path = req.path();
+    let method = req.method();
+    if !matches!((path.as_str(), method.clone()),
+        (MANAGED_SESSION_PATH, Method::Get | Method::Post) |
+        (MANAGED_ACTIVE_PATH, Method::Get) |
+        (MANAGED_LOGOUT_PATH, Method::Post)) {
         return respond(json!({"error":"method_not_allowed"}), 405, cors);
+    }
+    if method == Method::Post && !cors {
+        return respond(json!({"error":"origin_not_allowed"}), 403, false);
     }
     let result = async {
         if env
@@ -72,6 +81,36 @@ pub(crate) async fn dispatch(req: Request, env: &Env) -> Result<Response> {
             != Some("1")
         {
             return Err(AuthError::Unavailable);
+        }
+        let binding = if env.hyperdrive("MANAGED_AUTH_HYPERDRIVE").is_ok() {
+            "MANAGED_AUTH_HYPERDRIVE"
+        } else {
+            "FIREBASE_AUTH_HYPERDRIVE"
+        };
+        let ip: IpAddr = req.headers().get("CF-Connecting-IP")
+            .map_err(|_| AuthError::Unavailable)?.ok_or(AuthError::Unavailable)?
+            .parse().map_err(|_| AuthError::Unavailable)?;
+        let key = match ip {
+            IpAddr::V4(addr) => format!("neon:v4:{addr}"),
+            IpAddr::V6(addr) => {
+                let [a,b,c,d,..] = addr.segments();
+                format!("neon:v6:{a:x}:{b:x}:{c:x}:{d:x}")
+            }
+        };
+        if !env.rate_limiter("FIREBASE_AUTH_RATE_LIMITER")
+            .map_err(|_| AuthError::Unavailable)?.limit(key).await
+            .map_err(|_| AuthError::Unavailable)?.success {
+            return Err(AuthError::Limited);
+        }
+        if path == MANAGED_ACTIVE_PATH || path == MANAGED_LOGOUT_PATH {
+            let raw = crate::native_auth_routes::token(&req)?;
+            let mut client = connect_binding(env, binding).await?;
+            if path == MANAGED_LOGOUT_PATH {
+                native_auth::managed_logout(&mut client, &raw).await?;
+                return Ok(json!({"signed_out":true}));
+            }
+            let session = native_auth::managed_active(&mut client, &raw).await?;
+            return Ok(json!(session));
         }
         let authorization = req
             .headers()
@@ -104,11 +143,18 @@ pub(crate) async fn dispatch(req: Request, env: &Env) -> Result<Response> {
         }
         let issuer = parsed.origin().ascii_serialization();
         let keys = jwks(&base).await?;
-        let subject = token
-            .verified_subject(&keys, &issuer, Date::now().as_millis() / 1000)
+        let (subject, expiry) = token
+            .verified_identity(&keys, &issuer, Date::now().as_millis() / 1000)
             .ok_or(AuthError::Denied)?;
-        let mut client = connect_binding(env, "MANAGED_AUTH_HYPERDRIVE").await?;
-        native_auth::managed_session(&mut client, &issuer, &subject).await
+        let mut client = connect_binding(env, binding).await?;
+        if method == Method::Post {
+            let seconds = expiry.saturating_sub(Date::now().as_millis() / 1000).saturating_sub(5).min(300);
+            let login = native_auth::managed_login(&mut client, &issuer, &subject, seconds as u32).await?;
+            Ok(json!(login))
+        } else {
+            let session = native_auth::managed_session(&mut client, &issuer, &subject).await?;
+            Ok(json!(session))
+        }
     }
     .await;
     match result {

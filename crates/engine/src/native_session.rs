@@ -4,6 +4,8 @@ use serde::{Deserialize, Serialize};
 pub const LOGIN_PATH: &str = "/api/v1/native/login";
 pub const SESSION_PATH: &str = "/api/v1/native/session";
 pub const MANAGED_SESSION_PATH: &str = "/api/v1/managed/session";
+pub const MANAGED_ACTIVE_PATH: &str = "/api/v1/managed/active";
+pub const MANAGED_LOGOUT_PATH: &str = "/api/v1/managed/logout";
 pub const LOGOUT_PATH: &str = "/api/v1/native/logout";
 pub const CHANGE_PASSWORD_PATH: &str = "/api/v1/native/change-password";
 pub const SESSION_SECONDS: u32 = 900;
@@ -110,7 +112,7 @@ impl Login {
     pub fn valid(&self) -> bool {
         valid_token(&self.access_token)
             && self.session.valid()
-            && self.expires_in == SESSION_SECONDS
+            && (1..=SESSION_SECONDS).contains(&self.expires_in)
     }
 }
 
