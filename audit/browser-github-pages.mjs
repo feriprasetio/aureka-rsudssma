@@ -36,6 +36,9 @@ try {
   await page.goto(base.href);
   await page.locator('.shell').waitFor();
   await page.locator('#public-landing').waitFor();
+  assert.equal(await page.locator('.entry-hero-index,.entry-tab-number,.entry-tab-copy').count(),0);
+  assert.equal(await page.locator('.entry-tabs button').count(),4);
+  assert.equal(await page.locator('.entry-hero h1').innerText(),'Mutu pelayanan.\nKeselamatan pasien.');
   assert.equal(await page.locator('#public-landing .entry-indicator').count(),13);
   await page.locator('#public-inm-search').fill('  kkt  ');
   await page.locator('#public-inm-count').filter({hasText:'1 dari 13 indikator'}).waitFor();
@@ -58,6 +61,10 @@ try {
   for(const width of [320,390,768,1363,1440]){
     await page.setViewportSize({width,height:936});
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'entry '+width);
+    const heroColumns=await page.locator('.entry-hero').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length);
+    assert.equal(heroColumns,width<=720?1:2,'hero layout '+width);
+    assert.equal(await page.locator('.entry-tabs button[aria-pressed=true]').count(),1);
+    assert.equal(await page.locator('.entry-tabs button').evaluateAll(els=>els.every(el=>el.getBoundingClientRect().height>=44)),true);
     await page.locator('#entry-explore').click();
     assert.equal(await page.locator('.entry-tabs').evaluate(el=>el===document.activeElement),true);
     await page.getByRole('button',{name:'Keselamatan Pasien',exact:true}).click();
@@ -77,6 +84,11 @@ try {
     await page.getByRole('button',{name:'Verifikasi Sertifikat',exact:true}).click();
     await page.getByRole('button',{name:'Indikator Nasional Mutu',exact:true}).click();
     assert.equal(await page.locator('.entry-indicator').count(),13);
+    if (visualOut && [390,1440].includes(width)) {
+      await mkdir(visualOut,{recursive:true});
+      await page.evaluate(()=>window.scrollTo(0,0));
+      await page.screenshot({path:path.join(visualOut,'public-landing-'+width+'.png'),fullPage:true,animations:'disabled'});
+    }
   }
   assert.equal(served.length,entryRequests,'local entry interactions must not request data');
   await page.setViewportSize({width:390,height:844});
