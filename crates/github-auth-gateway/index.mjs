@@ -1,0 +1,51 @@
+// Dedicated GitHub Pages authentication gateway. No database or secret bindings.
+const FRONTEND = "https://feriprasetio.github.io";
+const GATEWAY = "https://aureka-github-auth.feri-prasetio.workers.dev";
+const BACKEND_ORIGIN = "https://aureka-rsudssma.pages.dev";
+const routes = new Map([
+  ["/api/v1/managed/session", "POST"],
+  ["/api/v1/managed/active", "GET"],
+  ["/api/v1/managed/logout", "POST"],
+]);
+function headers(cors) {
+  const h = new Headers({"Cache-Control":"no-store, max-age=0","Vary":"Origin","X-Content-Type-Options":"nosniff","Content-Type":"application/json"});
+  if (cors) h.set("Access-Control-Allow-Origin", FRONTEND);
+  return h;
+}
+function fail(status, cors) {
+  const error = status === 401 ? "unauthorized" : status === 403 ? "origin_or_request_not_allowed" : "unavailable";
+  return new Response(JSON.stringify({error}), {status,headers:headers(cors)});
+}
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const allowed = request.headers.get("Origin") === FRONTEND;
+    if (!allowed || url.origin !== GATEWAY) return fail(403,false);
+    const method = routes.get(url.pathname);
+    if (!method || url.search || request.headers.has("Cookie")) return fail(403,true);
+    if (request.method === "OPTIONS") {
+      const asked = request.headers.get("Access-Control-Request-Method");
+      const hs = (request.headers.get("Access-Control-Request-Headers") || "").toLowerCase().split(",").map(v=>v.trim()).filter(Boolean);
+      if (asked !== method || hs.some(v=>!["authorization","content-type"].includes(v))) return fail(403,true);
+      const h = headers(true);
+      h.delete("Content-Type");
+      h.set("Access-Control-Allow-Methods",method);
+      h.set("Access-Control-Allow-Headers","authorization, content-type");
+      return new Response(null,{status:204,headers:h});
+    }
+    if (request.method !== method || request.body !== null) return fail(403,true);
+    const auth = request.headers.get("Authorization") || "";
+    const pattern = url.pathname.endsWith("/session") ? /^Bearer [A-Za-z0-9_-]+[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]+$/ : /^Bearer [0-9a-f]{64}$/;
+    if (auth.length > 8200 || !pattern.test(auth)) return fail(401,true);
+    const ip = request.headers.get("CF-Connecting-IP");
+    if (!ip || !env.AUREKA_API || typeof env.AUREKA_API.fetch !== "function") return fail(503,true);
+    try {
+      const forwarded = new Headers({Origin:BACKEND_ORIGIN,Authorization:auth,Accept:"application/json","CF-Connecting-IP":ip});
+      const upstream = await env.AUREKA_API.fetch(new Request(BACKEND_ORIGIN + url.pathname,{method,headers:forwarded,redirect:"manual"}));
+      if (![200,400,401,403,429,503].includes(upstream.status)) return fail(503,true);
+      return new Response(upstream.body,{status:upstream.status,headers:headers(true)});
+    } catch {
+      return fail(503,true);
+    }
+  }
+};

@@ -23,6 +23,7 @@ function setup({href="https://aureka-rsudssma.pages.dev/#native-session", getSes
   }
   vm.runInNewContext(source,{
     location:new URL(href),AUREKA_NEON_AUTH_URL:"https://fixture.invalid/auth",
+    AUREKA_API_ORIGIN:new URL(href).origin === "https://feriprasetio.github.io" ? "https://aureka-github-auth.feri-prasetio.workers.dev" : "https://aureka-rsudssma.pages.dev",
     createAuthClient:()=>{init++;return {
       getSession,token:async()=>{tokens++;return tokenResult;},
       signIn:{social:async v=>{social.push(v);return {data:{}};}},
@@ -90,7 +91,7 @@ test("disconnect during provider lookup stops token retrieval",async()=>{
 
 test("GitHub production sign-in uses its own callback and shared canonical API",async()=>{
   const h=setup({href:"https://feriprasetio.github.io/aureka-rsudssma/",getSession:async()=>({data:{user:{emailVerified:true}}})});await flush();
-  assert.equal(h.requests[0].url,"https://aureka-rsudssma.pages.dev/api/v1/managed/session");
+  assert.equal(h.requests[0].url,"https://aureka-github-auth.feri-prasetio.workers.dev/api/v1/managed/session");
   assert.equal(h.requests[0].options.mode,"cors");
   assert.equal(h.requests[0].options.credentials,"omit");
   assert.equal(h.events.length,1);

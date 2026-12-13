@@ -1,0 +1,9 @@
+name = "aureka-github-auth"
+main = "index.mjs"
+compatibility_date = "2026-12-13"
+workers_dev = true
+preview_urls = false
+
+[[services]]
+binding = "AUREKA_API"
+service = "aureka-rsudssma"
