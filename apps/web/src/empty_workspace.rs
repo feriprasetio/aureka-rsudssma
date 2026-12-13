@@ -178,7 +178,12 @@ fn spec(destination: &Destination) -> EmptySpec {
         (Safety, "investigation") => EmptySpec {
             title: "Investigasi insiden",
             description: "Pemantauan investigasi dan analisis akar masalah",
-            columns: ["Kode insiden", "Jenis investigasi", "Penanggung jawab", "Status"],
+            columns: [
+                "Kode insiden",
+                "Jenis investigasi",
+                "Penanggung jawab",
+                "Status",
+            ],
             fields: ["Kode insiden", "Jenis investigasi", "Status"],
         },
         (Safety, "fmea-reactive") => EmptySpec {
