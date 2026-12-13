@@ -20,6 +20,15 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version: '24'
+      - name: Restore pinned public Cargo downloads (optional)
+        id: cargo-download-cache
+        continue-on-error: true
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+          key: cargo-registry-public-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}
       - name: Generate synthetic fixtures from exact pinned source
         run: |
           set -euo pipefail
@@ -38,3 +47,12 @@ jobs:
         run: cargo test --locked -p aureka-engine --test spm_parity -- --ignored --nocapture
       - run: cargo build --locked -p aureka-engine --release
       - run: cargo build --locked -p aureka-engine --target wasm32-unknown-unknown --release
+      - name: Save public Cargo downloads from successful main push (optional)
+        if: ${{ success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cargo-download-cache.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+          key: cargo-registry-public-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}
