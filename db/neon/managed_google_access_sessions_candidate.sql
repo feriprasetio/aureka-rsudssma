@@ -17,7 +17,10 @@ RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp SET row_security = on
 AS $$ SELECT EXISTS (SELECT 1 FROM aureka_auth.external_identity_links WHERE issuer=p_issuer AND subject=p_subject AND user_id=p_user AND disabled_at IS NULL) $$;
 REVOKE ALL ON FUNCTION aureka_auth.managed_session_link_active(text,text,uuid) FROM PUBLIC;
+-- Neon database owners need explicit SET permission for the ownership transfer.
+GRANT aureka_managed_link_checker TO CURRENT_USER WITH SET TRUE;
 ALTER FUNCTION aureka_auth.managed_session_link_active(text,text,uuid) OWNER TO aureka_managed_link_checker;
+GRANT aureka_managed_link_checker TO CURRENT_USER WITH SET FALSE;
 REVOKE CREATE ON SCHEMA aureka_auth FROM aureka_managed_link_checker;
 GRANT SELECT (user_id,token_digest,expires_at,created_at,revoked_at,provider_issuer,provider_subject),
  INSERT (user_id,token_digest,expires_at,provider_issuer,provider_subject), UPDATE (revoked_at)
