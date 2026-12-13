@@ -49,7 +49,7 @@ pub fn PublicLanding(signed_in: bool) -> impl IntoView {
         .to_owned();
     let risk_as_of = snapshot["risk"]["as_of"].as_str().unwrap_or("").to_owned();
     view! {
-        <section id="public-landing" class="public-entry" aria-label="Beranda publik AUREKA">
+        <section id="public-landing" class="public-entry" data-landing-design="v4" aria-label="Beranda publik AUREKA">
             <div class="entry-hero">
                 <div class="entry-hero-copy">
                     <p class="eyebrow">"RSUD Sultan Syarif Mohamad Alkadrie · Kota Pontianak"</p>
@@ -117,8 +117,8 @@ pub fn PublicLanding(signed_in: bool) -> impl IntoView {
                                 <article class="entry-indicator" hidden=move || !matches.with(|rows| rows[index])>
                                     <div class="entry-indicator-main"><small>{code}</small><h3>{title}</h3></div>
                                     <div class="entry-indicator-value"><p>"Belum tersedia"</p></div>
-                                    <button type="button" class="secondary" aria-expanded=move || (selected.get() == Some(code)).to_string()
-                                        on:click=move |_| selected.set(if selected.get_untracked() == Some(code) { None } else { Some(code) })>"Lihat rincian"</button>
+                                    <button type="button" class="secondary" aria-label="Lihat rincian" aria-expanded=move || (selected.get() == Some(code)).to_string()
+                                        on:click=move |_| selected.set(if selected.get_untracked() == Some(code) { None } else { Some(code) })>"Lihat rincian"<span aria-hidden="true">"↗"</span></button>
                                     {move || (selected.get() == Some(code)).then(|| view! {
                                         <div class="entry-detail"><p>"Capaian, target, periode dan tren resmi belum tersedia."</p><p>"Belum tersedia bukan berarti capaian nol."</p></div>
                                     })}

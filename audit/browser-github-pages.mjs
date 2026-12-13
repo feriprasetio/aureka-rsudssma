@@ -36,6 +36,7 @@ try {
   await page.goto(base.href);
   await page.locator('.shell').waitFor();
   await page.locator('#public-landing').waitFor();
+  assert.equal(await page.locator('#public-landing').getAttribute('data-landing-design'),'v4');
   assert.equal(await page.locator('.entry-hero-index,.entry-tab-number,.entry-tab-copy').count(),0);
   assert.equal(await page.locator('.entry-tabs button').count(),4);
   assert.equal(await page.locator('.entry-hero h1').innerText(),'Mutu pelayanan.\nKeselamatan pasien.');
@@ -63,6 +64,9 @@ try {
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'entry '+width);
     const heroColumns=await page.locator('.entry-hero').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length);
     assert.equal(heroColumns,width<=720?1:2,'hero layout '+width);
+    assert.equal(await page.locator('.entry-indicators').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),width<=720?1:width<=1050?2:3,'catalogue layout '+width);
+    assert.equal(await page.locator('.entry-hero').evaluate(el=>getComputedStyle(el).backgroundImage.startsWith('linear-gradient')),true);
+    assert.equal(await page.locator('.entry-indicator').first().evaluate(el=>parseFloat(getComputedStyle(el).borderRadius)>=12),true);
     assert.equal(await page.locator('.entry-tabs button[aria-pressed=true]').count(),1);
     assert.equal(await page.locator('.entry-tabs button').evaluateAll(els=>els.every(el=>el.getBoundingClientRect().height>=44)),true);
     await page.locator('#entry-explore').click();
