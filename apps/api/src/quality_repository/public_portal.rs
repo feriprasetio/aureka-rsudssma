@@ -109,11 +109,14 @@ async fn source_aggregate(
     )
     .await?;
     let sql = if domain == "safety" {
-        r#"WITH rows AS MATERIALIZED(SELECT status,extract(month FROM incident_date)::integer month FROM aureka_patient_safety.incidents
+        r#"WITH rows AS MATERIALIZED(SELECT status,incident_type,extract(month FROM incident_date)::integer month FROM aureka_patient_safety.incidents
           WHERE incident_date>=make_date($1,1,1) AND incident_date<make_date($1+1,1,1)),
           monthly AS (SELECT m.n, count(r.month) n_count FROM generate_series(1,12)m(n) LEFT JOIN rows r ON r.month=m.n GROUP BY m.n)
           SELECT jsonb_build_object('total',(SELECT count(*) FROM rows),
           'monthly',(SELECT jsonb_agg(jsonb_build_object('label',$1::text||'-'||lpad(n::text,2,'0'),'count',n_count) ORDER BY n) FROM monthly),
+          'classifications',(SELECT jsonb_agg(jsonb_build_object('label',k.label,'count',
+              (SELECT count(*) FROM rows r WHERE r.incident_type=k.label AND r.status IN ('submitted','under_review','investigation','closed'))) ORDER BY k.ord)
+              FROM (VALUES(1,'KPC'),(2,'KNC'),(3,'KTC'),(4,'KTD'),(5,'Sentinel')) k(ord,label)),
           'actions',jsonb_build_array(jsonb_build_object('label','Terbuka','count',(SELECT count(*) FROM rows WHERE lower(status) IN ('submitted','under_review','investigation'))),
           jsonb_build_object('label','Ditutup','count',(SELECT count(*) FROM rows WHERE lower(status) IN ('closed','resolved','selesai','ditutup')))))::text"#
     } else {
@@ -152,6 +155,12 @@ async fn source_aggregate(
             key.into(),
             serde_json::to_value(p).map_err(|_| RpcError::Database)?,
         );
+    }
+    if domain == "safety"
+        && let Some(classifications) =
+            aureka_engine::public_feed::complete_incident_partition(&source["classifications"], total)
+    {
+        result.insert("classifications".into(), classifications);
     }
     if result.is_empty() {
         return Err(RpcError::Conflict);

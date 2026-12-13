@@ -1,0 +1,5 @@
+# Public visual source validation
+
+The existing snapshot candidate now includes a five-type incident classification partition computed in its existing aggregate query. All five categories are explicit, including zeros; only canonical types and submitted/review/investigation/closed status count. If any incident in the selected yearly population is draft or unknown, or any nonzero cell is smaller than five, the complete chart is withheld. Empty source remains unavailable. Existing monthly/action partitions and dual approval stay intact. When a safe classification partition exists, new submitted snapshots must contain it to pass existing exact payload validation. Existing published snapshots are not changed automatically.
+
+Risk projection now checks a real calendar date and matching published period. Matrix provenance, approval of the hospital's official scoring matrix, assessment basis and snapshot production remain outstanding. No risk coordinates inferred from defaults. No public route, poll, provider binding, new schema or live publication enabled. Cross-snapshot privacy review and source authorization remain release requirements.

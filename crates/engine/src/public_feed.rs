@@ -8,6 +8,40 @@ use serde_json::{Map, Value, json};
 /// Same incident types as the incident register. Unknown master values fail closed.
 pub const INCIDENT_TYPES: [&str; 5] = ["KPC", "KNC", "KTC", "KTD", "Sentinel"];
 
+/// Withhold the whole chart unless the safe canonical partition covers the
+/// entire source population. Never expose arbitrary source fields.
+pub fn complete_incident_partition(rows: &Value, total: f64) -> Option<Value> {
+    let rows = rows.as_array()?;
+    if rows.len() != INCIDENT_TYPES.len()
+        || !total.is_finite()
+        || total <= 0.0
+        || total.fract() != 0.0
+        || total > 9_007_199_254_740_991.0
+    {
+        return None;
+    }
+    let parsed: Option<Vec<PublicCount>> = rows
+        .iter()
+        .map(|row| {
+            let label = row["label"].as_str()?;
+            if !INCIDENT_TYPES.contains(&label) {
+                return None;
+            }
+            Some(PublicCount {
+                label: label.to_owned(),
+                count: row["count"].as_f64()?,
+            })
+        })
+        .collect();
+    let counts = safe_partition(&parsed?);
+    if counts.len() != INCIDENT_TYPES.len()
+        || counts.iter().map(|row| row.count).sum::<f64>() != total
+    {
+        return None;
+    }
+    Some(json!(counts))
+}
+
 /// An approved snapshot reader must enforce publication status and scope before
 /// calling this projection. Empty or incomplete partitions are unavailable.
 pub fn incident_chart_counts(value: &Value) -> Option<[u64; 5]> {
@@ -38,14 +72,7 @@ pub fn risk_chart_counts(value: &Value) -> Option<[[u64; 5]; 5]> {
         return None;
     }
     let date = value["as_of"].as_str()?;
-    if !date.get(..7).is_some_and(month)
-        || date.len() != 10
-        || date.as_bytes().get(7) != Some(&b'-')
-        || !date
-            .get(8..)
-            .and_then(|s| s.parse::<u8>().ok())
-            .is_some_and(|d| (1..=31).contains(&d))
-    {
+    if !calendar_date(date) {
         return None;
     }
     let rows = value["cells"].as_array()?;
@@ -82,7 +109,9 @@ pub fn public_visual_snapshot(published: &Value) -> Value {
             INCIDENT_TYPES.into_iter().zip(counts).map(|(label,count)| json!({"label":label,"count":count})).collect::<Vec<_>>()
         }})
     });
-    let risk = risk_chart_counts(risk).map(|counts| {
+    let risk_counts = risk_chart_counts(risk)
+        .filter(|_| published["risk"]["period"].as_str() == risk["period"].as_str());
+    let risk = risk_counts.map(|counts| {
         let cells: Vec<_> = counts
             .into_iter()
             .enumerate()
@@ -118,6 +147,32 @@ fn month(s: &str) -> bool {
                 "01" | "02" | "03" | "04" | "05" | "06" | "07" | "08" | "09" | "10" | "11" | "12"
             )
         })
+}
+
+fn calendar_date(date: &str) -> bool {
+    if date.len() != 10
+        || !date.get(..7).is_some_and(month)
+        || date.as_bytes().get(7) != Some(&b'-')
+        || !date
+            .get(8..)
+            .is_some_and(|day| day.bytes().all(|b| b.is_ascii_digit()))
+    {
+        return false;
+    }
+    let (Some(y), Some(m), Some(d)) = (
+        date.get(..4).and_then(|s| s.parse::<u32>().ok()),
+        date.get(5..7).and_then(|s| s.parse::<u32>().ok()),
+        date.get(8..).and_then(|s| s.parse::<u32>().ok()),
+    ) else {
+        return false;
+    };
+    let max = match m {
+        2 if y % 4 == 0 && (y % 100 != 0 || y % 400 == 0) => 29,
+        2 => 28,
+        4 | 6 | 9 | 11 => 30,
+        _ => 31,
+    };
+    (1..=max).contains(&d)
 }
 
 fn risk_period(s: &str) -> bool {
@@ -294,7 +349,7 @@ mod tests {
         });
         assert_eq!(risk_chart_counts(&risk), Some([[5; 5]; 5]));
         let exported = public_visual_snapshot(&json!({
-            "safety":feed,"risk":{"payload":{"matrix":risk,"private":"must not export"}}
+            "safety":feed,"risk":{"period":"2026","payload":{"matrix":risk,"private":"must not export"}}
         }));
         assert_eq!(incident_chart_counts(&exported["safety"]), Some([5; 5]));
         assert_eq!(risk_chart_counts(&exported["risk"]), Some([[5; 5]; 5]));
@@ -304,6 +359,29 @@ mod tests {
         risk["cells"][0]["count"] = Value::Null;
         assert_eq!(risk_chart_counts(&risk), None);
         assert_eq!(risk_chart_counts(&Value::Null), None);
+    }
+
+    #[test]
+    fn complete_source_partition_and_calendar_validation() {
+        let rows = json!(INCIDENT_TYPES
+            .iter()
+            .map(|label| json!({"label":label,"count":5,"private":"not exported"}))
+            .collect::<Vec<_>>());
+        let projected = complete_incident_partition(&rows, 25.0).unwrap();
+        assert!(projected[0].get("private").is_none());
+        assert!(complete_incident_partition(&rows, 26.0).is_none());
+        assert!(complete_incident_partition(&rows, 0.0).is_none());
+        let mut small = rows.clone();
+        small[0]["count"] = json!(1);
+        assert!(complete_incident_partition(&small, 21.0).is_none());
+        small[0]["count"] = json!(5);
+        small[0]["label"] = json!("unknown");
+        assert!(complete_incident_partition(&small, 25.0).is_none());
+        for date in ["2026-02-29", "2026-04-31", "2026-01-00", "2026-01-+1"] {
+            assert!(!calendar_date(date), "{date}");
+        }
+        assert!(calendar_date("2028-02-29"));
+        assert!(calendar_date("2026-12-31"));
     }
 
     #[test]
