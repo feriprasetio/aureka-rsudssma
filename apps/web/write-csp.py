@@ -71,7 +71,7 @@ if os.environ["TRUNK_PROFILE"] == "release":
         f"script-src 'self' 'wasm-unsafe-eval' 'sha256-{digest}'; "
         "style-src 'self'; style-src-attr 'unsafe-inline'; "
         f"{connect}img-src 'self' data:; font-src data:; "
-        "base-uri 'none'; frame-ancestors 'none'; form-action 'none'; object-src 'none'"
+        "manifest-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; object-src 'none'"
     )
     headers = output / "_headers"
     with headers.open("a", encoding="utf-8") as file:
@@ -88,5 +88,5 @@ if os.environ["TRUNK_PROFILE"] == "release":
             raise SystemExit("Missing fingerprinted WASM preload")
         for name in fingerprints:
             file.write(f"\n/{name}\n  Cache-Control: public, max-age=31536000, immutable\n")
-        for name in ("/", "/index.html", "/theme-init.js", "/managed-auth.js", "/models/nara-mascot.glb", "/typography-license.html"):
+        for name in ("/", "/index.html", "/theme-init.js", "/managed-auth.js", "/models/nara-mascot.glb", "/typography-license.html", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png"):
             file.write(f"\n{name}\n  Cache-Control: no-cache, must-revalidate\n")
