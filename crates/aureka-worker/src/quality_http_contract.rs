@@ -23,7 +23,17 @@ pub(crate) enum RequestDisposition {
     Reject(u16, &'static str),
 }
 
+pub(crate) const CLOUDFLARE_PAGES_ORIGIN: &str = "https://aureka-rsudssma.pages.dev";
+pub(crate) const GITHUB_PAGES_ORIGIN: &str = "https://feriprasetio.github.io";
+
 impl QualityRoute {
+    /// The GitHub Pages origin is trusted only for the credential-free public feed.
+    /// Keep the existing calculator allowlist unchanged.
+    pub(crate) fn allows_origin(self, origin: &str) -> bool {
+        origin == CLOUDFLARE_PAGES_ORIGIN
+            || (self == Self::PublicDashboard && origin == GITHUB_PAGES_ORIGIN)
+    }
+
     pub(crate) fn from_path(path: &str) -> Option<Self> {
         match path {
             "/functions/v1/aureka-inm-calculate" => Some(Self::Inm),
@@ -53,6 +63,26 @@ mod tests {
     use super::*;
     use RequestDisposition::{Dispatch, Preflight, Reject};
     use RequestMethod::{Get, Options, Other, Post};
+
+    #[test]
+    fn github_pages_is_allowed_for_the_public_feed_only() {
+        for route in [QualityRoute::Inm, QualityRoute::Spm] {
+            assert!(route.allows_origin(CLOUDFLARE_PAGES_ORIGIN));
+            assert!(!route.allows_origin(GITHUB_PAGES_ORIGIN));
+        }
+        let route = QualityRoute::PublicDashboard;
+        assert!(route.allows_origin(CLOUDFLARE_PAGES_ORIGIN));
+        assert!(route.allows_origin(GITHUB_PAGES_ORIGIN));
+        for origin in [
+            "null",
+            "http://feriprasetio.github.io",
+            "https://feriprasetio.github.io.evil.example",
+            "https://feriprasetio.github.io/aureka-rsudssma/",
+            "https://another-owner.github.io",
+        ] {
+            assert!(!route.allows_origin(origin));
+        }
+    }
 
     #[test]
     fn exact_legacy_routes_only() {

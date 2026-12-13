@@ -4,7 +4,9 @@
 use crate::{
     native_auth::AuthError,
     native_auth_routes::{bounded_body, connect_binding, fail, respond, token},
-    quality_http_contract::{QualityRoute, RequestDisposition, RequestMethod},
+    quality_http_contract::{
+        CLOUDFLARE_PAGES_ORIGIN, QualityRoute, RequestDisposition, RequestMethod,
+    },
     quality_source_queries as sql,
 };
 use aureka_engine::{inm_source_projection, public_feed, publication, quality_results};
@@ -433,15 +435,42 @@ async fn timed<F: std::future::Future<Output = R<Value>>>(future: F, secs: u64) 
         Either::Right((_, _)) => Err(AuthError::Unavailable),
     }
 }
-pub async fn dispatch(mut req: Request, env: &Env) -> worker::Result<Response> {
+pub async fn dispatch(req: Request, env: &Env) -> worker::Result<Response> {
+    let Some(route) = QualityRoute::from_path(&req.path()) else {
+        return respond(json!({"error":"not_found"}), 404, false);
+    };
     let origin = req.headers().get("Origin")?;
-    let cors = origin.as_deref() == Some("https://aureka-rsudssma.pages.dev");
-    if origin.is_some() && !cors {
+    if origin
+        .as_deref()
+        .is_some_and(|origin| !route.allows_origin(origin))
+    {
         return respond(json!({"error":"origin_not_allowed"}), 403, false);
     }
-    let Some(route) = QualityRoute::from_path(&req.path()) else {
-        return respond(json!({"error":"not_found"}), 404, cors);
-    };
+    // Public response metadata is applied consistently to normal, preflight and
+    // failure responses; no cross-origin credentials are permitted.
+    let cors = origin.as_deref() == Some(CLOUDFLARE_PAGES_ORIGIN)
+        && route != QualityRoute::PublicDashboard;
+    let mut response = dispatch_route(req, env, route, cors).await?;
+    if route == QualityRoute::PublicDashboard
+        && let Some(origin) = origin
+    {
+        let headers = response.headers_mut();
+        headers.set("Access-Control-Allow-Origin", &origin)?;
+        headers.set("Access-Control-Allow-Methods", "GET, OPTIONS")?;
+        headers.set(
+            "Access-Control-Allow-Headers",
+            "apikey, authorization, x-client-info, content-type",
+        )?;
+    }
+    Ok(response)
+}
+
+async fn dispatch_route(
+    mut req: Request,
+    env: &Env,
+    route: QualityRoute,
+    cors: bool,
+) -> worker::Result<Response> {
     let method = match req.method() {
         Method::Get => RequestMethod::Get,
         Method::Post => RequestMethod::Post,
