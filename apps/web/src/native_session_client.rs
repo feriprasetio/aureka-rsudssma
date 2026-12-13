@@ -12,7 +12,13 @@ use web_sys::{
 };
 
 const AUTH_REQUEST_TIMEOUT: Duration = Duration::from_secs(20);
-const STAFF_LOGIN_URL: &str = "https://aureka-rsudssma.feri-prasetio.workers.dev/staff-login";
+const FIREBASE_PORTAL_ORIGIN: &str = "https://aureka-rsudssma.pages.dev";
+
+fn firebase_portal_origin() -> bool {
+    web_sys::window()
+        .and_then(|window| window.location().origin().ok())
+        .is_some_and(|origin| origin == FIREBASE_PORTAL_ORIGIN)
+}
 
 fn api_origin() -> Option<&'static str> {
     let window = web_sys::window()?;
@@ -145,10 +151,10 @@ pub fn HeaderAccount(
     notice: RwSignal<String>,
     busy: RwSignal<bool>,
 ) -> impl IntoView {
-    let entry_href = if configured() {
-        "#native-session"
+    let entry_href = if firebase_portal_origin() {
+        "/staff-login"
     } else {
-        STAFF_LOGIN_URL
+        "#native-session"
     };
     view! {
         <div id="header-account" class="header-account">
@@ -210,9 +216,16 @@ pub fn NativeSessionPanel(
             {(!enabled).then(|| view! {
                 <div class="entry-unavailable" role="status">
                     <strong>"Portal masuk staf"</strong>
-                    <p>"Gunakan portal resmi staf AUREKA. Akun harus diaktifkan oleh pengelola akses."</p>
-                    <a id="official-staff-login" class="entry-primary" href=STAFF_LOGIN_URL rel="noreferrer">"Masuk / Daftar akun"</a>
-                    <p>"Jika layanan belum aktif, hubungi Super Admin atau Komite PMKP. Jangan memasukkan kata sandi pada situs publik ini."</p>
+                    {if firebase_portal_origin() {
+                        view! {
+                            <p>"Masuk melalui akun Firebase AUREKA yang telah disetujui."</p>
+                            <a id="official-staff-login" class="entry-primary" href="/staff-login">"Masuk / Daftar akun"</a>
+                        }.into_any()
+                    } else {
+                        view! {
+                            <p id="staff-portal-unavailable">"Layanan login produksi belum tersedia melalui halaman ini. Jangan memasukkan kredensial pada situs informasi publik."</p>
+                        }.into_any()
+                    }}
                 </div>
             })}
             {enabled.then(|| view! {

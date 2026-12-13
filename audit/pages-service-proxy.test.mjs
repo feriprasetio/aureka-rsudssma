@@ -99,3 +99,46 @@ test("native session requests stay on production service binding; denied preview
   assert.equal((await proxy.fetch(new Request("https://preview.aureka-rsudssma.pages.dev/api/v1/native/login",credentials),env)).status,403);
   assert.deepEqual(calls,[["POST","/api/v1/native/login",null],["GET","/api/v1/native/session","Bearer synthetic"]]);
 });
+
+const publicPortal = {AUREKA_FIREBASE_PUBLIC_PORTAL_ENABLED:"1"};
+test("public Firebase entry forwards only exact reviewed same-origin portal routes", async()=>{
+  const calls=[];
+  const env={...publicPortal,AUREKA_API:{fetch:async req=>{
+    const p=new URL(req.url).pathname;
+    calls.push([p,req.method]);
+    if(p==="/staff-login") return new Response("<h1>AUREKA</h1>",{headers:{"Content-Type":"text/html","X-Aureka-Staff-Portal":"1"}});
+    if(p==="/staff-workspace") return new Response(null,{status:303,headers:{Location:"/staff-login"}});
+    if(p==="/api/v1/firebase/password") {
+      assert.deepEqual(await req.json(),{email:"synthetic@example.invalid",password:"fixture-only"});
+      return Response.json({admin_workspace:true},{headers:{"Set-Cookie":"__Host-aureka-staff=fixture; Secure; HttpOnly; SameSite=Strict; Path=/"}});
+    }
+    return Response.json({error:"unauthorized"},{status:401});
+  }},ASSETS:{fetch:async()=>assert.fail("no SPA fallback for portal")}};
+  assert.match(await (await proxy.fetch(new Request(origin+"/staff-login"),env)).text(),/AUREKA/);
+  const denied=await proxy.fetch(new Request(origin+"/staff-workspace"),env);
+  assert.equal(denied.status,303);assert.equal(denied.headers.get("Location"),"/staff-login");
+  const request=()=>new Request(origin+"/api/v1/firebase/password",{method:"POST",headers:{Origin:origin,"Content-Type":"application/json"},body:JSON.stringify({email:"synthetic@example.invalid",password:"fixture-only"})});
+  const login=await proxy.fetch(request(),env);
+  assert.equal(login.status,200);assert.match(login.headers.get("Set-Cookie"),/HttpOnly/);
+  assert.equal(login.headers.get("Cache-Control"),"no-store");
+  for(const path of ["/api/v1/native/login","/functions/v1/aureka-admin-reset-unit-password","/api/v1/firebase/unknown","/staff-login?x=1","/staff-login/extra","/readyz"])
+    assert.equal((await proxy.fetch(new Request(origin+path),env)).status,404);
+  assert.equal((await proxy.fetch(new Request(origin+"/api/v1/firebase/password",{method:"POST",body:"fixture"}),env)).status,403);
+  assert.equal((await proxy.fetch(new Request(origin+"/api/v1/firebase/password"),env)).status,405);
+  assert.equal((await proxy.fetch(new Request("https://preview.aureka-rsudssma.pages.dev/staff-login"),env)).status,403);
+  assert.equal((await proxy.fetch(request(),{})).status,503);
+  assert.deepEqual(calls,[["/staff-login","GET"],["/staff-workspace","GET"],["/api/v1/firebase/password","POST"]]);
+});
+test("placeholder Worker and unsafe redirects never become the login page",async()=>{
+  for(const response of [
+    ()=>new Response("Hello World"),
+    ()=>new Response("<h1>Untrusted HTML</h1>",{headers:{"Content-Type":"text/html"}}),
+    ()=>Response.redirect("https://example.invalid"),
+    ()=>new Response(null,{status:303,headers:{Location:"https://example.invalid"}})
+  ]){
+    const res=await proxy.fetch(new Request(origin+"/staff-login"),{...publicPortal,AUREKA_API:{fetch:async()=>response()}});
+    assert.equal(res.status,503);assert.match(await res.text(),/Layanan masuk belum tersedia/);
+  }
+  const disabled=await proxy.fetch(new Request(origin+"/staff-login"),{AUREKA_API:{fetch:async()=>assert.fail("flag off")}});
+  assert.equal(disabled.status,503);
+});

@@ -71,7 +71,7 @@ def validate(pages, worker, origin, neon_auth_url=""):
         if not proxy_files <= p.keys() or not p["_worker.js"].stat().st_size:
             raise ValueError("Same-origin Pages proxy missing")
         routes = json.loads(p["_routes.json"].read_text(encoding="utf-8"))
-        if routes != {"version": 1, "include": ["/api", "/api/*", "/healthz", "/readyz"], "exclude": []}:
+        if routes != {"version": 1, "include": ["/api", "/api/*", "/healthz", "/readyz", "/staff-login", "/staff-login.js", "/staff-login.css", "/staff-login/*", "/staff-workspace", "/staff-workspace/*"], "exclude": []}:
             raise ValueError("Unexpected Pages service proxy routes")
     elif proxy_files & p.keys():
         raise ValueError("Unexpected Pages service proxy in separate-origin build")

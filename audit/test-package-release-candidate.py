@@ -42,7 +42,7 @@ class Candidate(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "proxy missing"):
             p.validate(p.files(self.pages), p.files(self.worker), origin)
         (self.pages / "_worker.js").write_text("export default {};")
-        (self.pages / "_routes.json").write_text('{"version":1,"include":["/api","/api/*","/healthz","/readyz"],"exclude":[]}')
+        (self.pages / "_routes.json").write_text('{"version":1,"include":["/api","/api/*","/healthz","/readyz","/staff-login","/staff-login.js","/staff-login.css","/staff-login/*","/staff-workspace","/staff-workspace/*"],"exclude":[]}')
         p.validate(p.files(self.pages), p.files(self.worker), origin)
         (self.pages / "_routes.json").write_text('{"version":1,"include":["/*"],"exclude":[]}')
         with self.assertRaisesRegex(ValueError, "proxy routes"):
