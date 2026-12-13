@@ -1,5 +1,8 @@
 #![forbid(unsafe_code)]
 
+#[cfg(test)]
+mod storage_contract;
+
 pub mod access_token;
 #[cfg(target_arch = "wasm32")]
 mod document_ingest_routes;
