@@ -58,3 +58,6 @@ release, real account mapping and authorization tests pass. The candidate
 does not yet open business modules, renew provider sessions, or implement
 account recovery. Run `node --test audit/staff-password-portal.test.mjs`
 to verify browser event wiring without any account or token.
+
+## Public entry and unavailable state
+GitHub Pages links to the fixed staff Worker origin at /staff-login without collecting credentials. The Worker serves the static staff entry only on the approved origin, behind existing Access controls, even if the Firebase flags are off. A same-origin /staff-login/status check keeps the password form hidden until all three flags are on. This status checks feature flags, not actual account mappings or business-module readiness. All identity/session endpoints retain their original authorization gates. An empty identity-link table must be resolved by an authorized operator before enabling login. Do not grant anonymous access, remove Access policies, or auto-link by email.

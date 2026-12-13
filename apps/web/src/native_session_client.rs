@@ -202,9 +202,10 @@ pub fn NativeSessionPanel(
             {enabled.then(|| view! { <p class="hint">"Gunakan username akun terdaftar untuk membuka workspace."</p> })}
             {(!enabled).then(|| view! {
                 <div class="entry-unavailable" role="status">
-                    <strong>"Akses staf belum tersedia"</strong>
-                    <p>"Layanan masuk tidak tersedia pada alamat ini."</p>
-                    <p>"Hubungi Super Admin atau Komite PMKP untuk informasi akses resmi."</p>
+                    <strong>"Portal masuk staf"</strong>
+                    <p>"Gunakan portal resmi staf AUREKA. Akun harus diaktifkan oleh pengelola akses."</p>
+                    <a id="official-staff-login" class="entry-primary" href="https://aureka-rsudssma.feri-prasetio.workers.dev/staff-login" rel="noreferrer">"Buka portal staf"</a>
+                    <p>"Jika layanan belum aktif, hubungi Super Admin atau Komite PMKP. Jangan memasukkan kata sandi pada situs publik ini."</p>
                 </div>
             })}
             <form hidden=move || !enabled || login.with(|v| v.is_some()) on:submit=move |event| {
