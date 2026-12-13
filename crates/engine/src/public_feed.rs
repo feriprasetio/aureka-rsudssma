@@ -363,10 +363,12 @@ mod tests {
 
     #[test]
     fn complete_source_partition_and_calendar_validation() {
-        let rows = json!(INCIDENT_TYPES
-            .iter()
-            .map(|label| json!({"label":label,"count":5,"private":"not exported"}))
-            .collect::<Vec<_>>());
+        let rows = json!(
+            INCIDENT_TYPES
+                .iter()
+                .map(|label| json!({"label":label,"count":5,"private":"not exported"}))
+                .collect::<Vec<_>>()
+        );
         let projected = complete_incident_partition(&rows, 25.0).unwrap();
         assert!(projected[0].get("private").is_none());
         assert!(complete_incident_partition(&rows, 26.0).is_none());

@@ -157,8 +157,10 @@ async fn source_aggregate(
         );
     }
     if domain == "safety"
-        && let Some(classifications) =
-            aureka_engine::public_feed::complete_incident_partition(&source["classifications"], total)
+        && let Some(classifications) = aureka_engine::public_feed::complete_incident_partition(
+            &source["classifications"],
+            total,
+        )
     {
         result.insert("classifications".into(), classifications);
     }
