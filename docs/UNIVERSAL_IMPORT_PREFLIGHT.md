@@ -1,0 +1,5 @@
+# Universal Import: bounded CSV preflight (A11)
+
+This increment extends the existing isolated workbook inspector, not the hosted public workspace. The same pure Rust structural check is reusable by an approved server adapter. Explicit UTF-8 comma/semicolon/tab selection, 5 MiB, 100,000 data records, 256 columns, 16 KiB per field, strict quoting and nonempty unique normalized headers. Receipts report counts and up to 20 rejected logical record numbers, not raw values or header text. No database, upload, credentials, polling or new dependencies.
+
+Run `cargo test --locked -p aureka-workbook`. The 10k and 100k cases verify structural parsing only, not throughput or operational import. Blank logical records are counted rather than silently dropped. Width-matched rows are not necessarily valid business data. Nine existing destination contracts remain unchanged; actual schema mapping, authorization, server dry-run, staged transaction, deduplication and commit receipt remain separate release gates. Do not enable a production importer on the basis of this check.
