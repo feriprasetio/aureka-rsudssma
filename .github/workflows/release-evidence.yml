@@ -2,10 +2,10 @@ name: Production evidence validation (no deploy)
 on:
   pull_request:
     branches: [main]
-    paths: ['audit/check-production-release*.mjs', '.github/workflows/release-evidence.yml']
+    paths: ['audit/check-production-release*.mjs', 'audit/release-approved-worker.py', 'audit/test-release-approved-worker.py', 'audit/upload-worker-candidate.py', '.github/workflows/release-approved-worker.yml', '.github/workflows/release-evidence.yml']
   push:
     branches: [main]
-    paths: ['audit/check-production-release*.mjs', '.github/workflows/release-evidence.yml']
+    paths: ['audit/check-production-release*.mjs', 'audit/release-approved-worker.py', 'audit/test-release-approved-worker.py', 'audit/upload-worker-candidate.py', '.github/workflows/release-approved-worker.yml', '.github/workflows/release-evidence.yml']
 permissions:
   contents: read
 jobs:
@@ -18,3 +18,4 @@ jobs:
         with:
           persist-credentials: false
       - run: node --test audit/check-production-release.test.mjs
+      - run: python3 -B audit/test-release-approved-worker.py

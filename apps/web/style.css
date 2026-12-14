@@ -605,19 +605,64 @@ button{background:var(--accent);color:var(--on-accent);border-color:var(--accent
   }
 }
 
-/* NARA Tengkawang: calm clinical presentation and bounded, semantic motion. */
-.nara-mascot-card{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:12px;padding:18px;border:1px solid var(--border);border-radius:14px;background:var(--surface);box-shadow:none}
-.nara-companion-header{grid-column:1/-1;min-width:0}.nara-companion-copy h3{margin:0;font-size:1.1rem;letter-spacing:-.025em}.nara-companion-subtitle{margin:3px 0;color:var(--muted);font-size:.85rem}
-.nara-activity{display:inline-block;margin:8px 0 0;padding:4px 9px;border-radius:999px;font-size:.76rem;font-weight:600;color:var(--text);background:var(--field)}
-.nara-mascot-card>button{grid-column:1;justify-self:start}.nara-mascot-card>div:not(.nara-companion-header):not(.nara-avatar-frame){grid-column:1/-1;min-width:0}
-.nara-avatar-frame{grid-column:2;grid-row:1/3;align-self:center;justify-self:end;display:grid;place-items:center;width:clamp(92px,20vw,148px);aspect-ratio:1;border-radius:50%;background:var(--field);overflow:hidden}
-.nara-avatar-frame[hidden]{display:none!important}.nara-avatar{display:block;width:94%;height:auto;transform-origin:50% 75%;animation:nara-companion-breathe 5.4s ease-in-out 1}
-.nara-mascot-card[data-nara-activity=reading] .nara-avatar{animation:nara-companion-read 3.6s ease-in-out 2}
-.nara-mascot-card[data-nara-activity=drafting] .nara-avatar{animation:nara-companion-listen 3.6s ease-in-out 1}
+/* NARA: approved rendered portrait, automatic finite compositor motion, no model viewer. */
+.nara-mascot-card{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:14px;padding:14px;border:1px solid var(--border);border-radius:14px;background:var(--surface);box-shadow:none;min-width:0;text-align:left}
+.nara-companion-header{min-width:0}.nara-companion-copy h3{margin:0;font-size:1.1rem;letter-spacing:-.025em}.nara-companion-subtitle{margin:3px 0;color:var(--muted);font-size:.85rem}
+.nara-activity{margin:6px 0 0;font-size:.78rem;font-weight:600;color:var(--text);overflow-wrap:anywhere}
+.nara-avatar-frame{display:block;position:relative;width:clamp(76px,15vw,112px);aspect-ratio:152/177;border-radius:16px;background:var(--field);overflow:hidden}
+.nara-avatar{display:block;width:100%;height:100%;object-fit:cover;transform-origin:50% 75%;animation:nara-companion-breathe 3.8s ease-in-out 1}
+.nara-mascot-card[data-nara-activity=reading] .nara-avatar{animation:nara-companion-read 1.4s ease-in-out 1}
+.nara-mascot-card[data-nara-activity=drafting] .nara-avatar{animation:nara-companion-listen 1.6s ease-in-out 1}
 .nara-mascot-card[data-nara-activity=saved] .nara-avatar{animation:nara-companion-ack .65s ease-out 1}
-.nara-mascot-render{margin-inline:auto;max-width:320px;object-fit:contain}
-@keyframes nara-companion-breathe{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-2px) scale(1.012)}}
-@keyframes nara-companion-read{0%,100%{transform:rotate(0)}45%{transform:rotate(-2deg) translateY(-2px)}}
-@keyframes nara-companion-listen{0%,100%{transform:rotate(0)}50%{transform:rotate(2deg)}}
-@keyframes nara-companion-ack{0%,100%{transform:translateY(0)}45%{transform:translateY(-4px)}}
-@media(max-width:480px){.nara-mascot-card{padding:12px;gap:8px}.nara-companion-header{grid-column:1}.nara-avatar-frame{width:92px}.nara-companion-subtitle{font-size:.78rem}}
+@keyframes nara-companion-breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.024)}}
+@keyframes nara-companion-read{0%,100%{transform:scale(1)}45%{transform:scale(1.035) rotate(-1deg)}}
+@keyframes nara-companion-listen{0%,100%{transform:scale(1)}50%{transform:scale(1.028) rotate(1deg)}}
+@keyframes nara-companion-ack{0%,100%{transform:scale(1)}45%{transform:scale(1.05)}}
+@media(max-width:480px){.nara-mascot-card{padding:12px;gap:10px}.nara-companion-subtitle{font-size:.78rem}}
+@media(prefers-reduced-motion:reduce){.nara-avatar{animation:none!important}}
+
+/* Living Intelligence: scoped to the public landing; existing workspace untouched. */
+#public-landing[data-landing-design=v5]{gap:clamp(20px,3vw,36px)}
+#public-landing[data-landing-design=v5] .entry-hero{grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);align-items:center;gap:clamp(22px,4vw,60px);padding:clamp(22px,5vw,68px);border-radius:24px;background:linear-gradient(125deg,var(--public-card) 35%,var(--public-tint));min-height:400px}
+#public-landing[data-landing-design=v5] .entry-hero h1{font-size:clamp(2rem,4.6vw,4.15rem);line-height:1.08;letter-spacing:-.055em;margin-block:14px 20px;max-width:17ch;text-wrap:balance}
+#public-landing[data-landing-design=v5] .entry-hero-copy .aureka-brand-full{width:min(100%,250px);margin-bottom:18px}
+#public-landing[data-landing-design=v5] .entry-actions{justify-content:flex-start;margin-top:26px}
+#public-landing .living-trust{font-size:.78rem!important;margin-top:16px!important;line-height:1.6!important}
+#public-landing .living-stage{min-width:0;display:grid;gap:12px;align-content:center;text-align:center}
+#public-landing .living-kicker{font-size:.74rem;font-weight:750;letter-spacing:.105em;color:var(--public-accent);margin:0 0 10px;line-height:1.5}
+#public-landing .living-stage .nara-mascot-card{grid-template-columns:minmax(0,1fr);gap:12px;justify-items:center;background:transparent;border:0;padding:0;text-align:center;box-shadow:none}
+#public-landing .living-stage .nara-companion-header{grid-column:1;grid-row:2;min-width:0}
+#public-landing .living-stage .nara-companion-header h3{font-size:1.45rem;margin:0 0 6px;color:var(--public-ink)}
+#public-landing .living-stage .nara-avatar-frame{grid-column:1;grid-row:1;justify-self:center;width:min(100%,190px);aspect-ratio:152/177;background:var(--public-card);border:1px solid var(--public-line);border-radius:22px}
+#public-landing .living-concierge{display:grid;grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr);align-items:start;gap:clamp(20px,4vw,56px);border:1px solid var(--public-line);border-radius:20px;background:var(--public-card);padding:clamp(20px,4vw,40px)}
+#public-landing .living-intro h2,#public-landing .living-public-heading h2{font-size:clamp(1.55rem,3vw,2.35rem);letter-spacing:-.035em;line-height:1.18;margin:0 0 12px;text-wrap:balance}
+#public-landing .living-intro p:not(.living-kicker),#public-landing .living-public-heading p:not(.living-kicker){color:var(--public-muted);line-height:1.65;margin:0}
+#public-landing .living-guide{display:grid;gap:12px;min-width:0}
+#public-landing .living-search{display:grid;gap:7px}
+#public-landing .living-search label{font-size:.85rem;font-weight:650}
+#public-landing .living-search-row{display:flex;gap:8px;min-width:0}
+#public-landing .living-search input{flex:1;min-width:0;width:100%;box-sizing:border-box;min-height:48px;padding:10px 12px;font-size:16px;border:1px solid var(--public-line);border-radius:10px;background:var(--public-bg);color:var(--public-ink)}
+#public-landing .living-search button{min-height:48px;border-radius:10px}
+#public-landing .living-topics{display:flex;flex-wrap:wrap;gap:6px}
+#public-landing .living-topics button{white-space:normal;min-height:44px;text-align:left;font-size:.85rem;border-radius:10px}
+#public-landing .living-topics button[aria-pressed=true]{border-color:var(--public-accent);color:var(--public-accent);background:var(--public-tint)}
+#public-landing .living-response{background:var(--public-tint);padding:14px 16px;border-radius:12px;line-height:1.65;overflow-wrap:anywhere}
+#public-landing .living-response p{margin:0;font-size:.92rem}
+#public-landing .living-open-topic{margin-top:10px;min-height:44px}
+#public-landing .living-public-heading{padding:8px 2px 0}
+#public-landing :is(button,input,a):focus-visible{outline:2px solid var(--public-accent);outline-offset:3px}
+@media(max-width:720px){
+  #public-landing[data-landing-design=v5] .entry-hero,#public-landing .living-concierge{grid-template-columns:minmax(0,1fr);min-height:0;border-radius:16px;padding:20px 16px}
+  #public-landing[data-landing-design=v5] .entry-hero h1{font-size:clamp(2rem,8vw,3.15rem)}
+  #public-landing .living-stage .nara-avatar-frame{width:min(100%,152px)}
+}
+@media(prefers-reduced-motion:reduce){#public-landing .nara-avatar{animation:none!important}}
+
+/* Compact authentication entry, aligned with the legacy single-column form. */
+#native-session.native-auth-card:has(#managed-session){grid-template-columns:minmax(0,1fr);max-width:460px;margin:20px auto;border-radius:16px}
+#native-session:has(#managed-session) .staff-login-identity{padding:20px 24px;background:var(--surface);border-inline-end:0;border-block-end:1px solid var(--border);align-items:center;text-align:center}
+#native-session:has(#managed-session) .staff-login-identity>p:last-child{display:none}
+#native-session:has(#managed-session) .staff-login-content{padding:24px;width:100%;max-width:100%;box-sizing:border-box}
+#native-session:has(#managed-session) #staff-login-title,#native-session:has(#managed-session) #managed-session-title{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+aureka-managed-auth{display:block;min-width:0}aureka-managed-auth form{display:grid;gap:12px;margin:0 0 16px}aureka-managed-auth h2{margin:0;font-size:1.45rem}aureka-managed-auth p{margin:0;overflow-wrap:anywhere}aureka-managed-auth label{display:grid;gap:6px;font-weight:600}aureka-managed-auth label small,aureka-managed-auth .managed-auth-hint,aureka-managed-auth [data-password-hint]{font-size:.84rem;color:var(--muted);font-weight:400}aureka-managed-auth .managed-field-heading,aureka-managed-auth .managed-password-row,aureka-managed-auth .managed-switch{display:flex;align-items:center;gap:8px;justify-content:space-between}aureka-managed-auth .managed-password-row input{flex:1;min-width:0}aureka-managed-auth button{min-height:44px}aureka-managed-auth .managed-text-button{background:transparent;border:0;color:var(--accent);text-decoration:underline;padding:6px;font:inherit;font-size:.875rem}aureka-managed-auth :is(button,input,select):focus-visible{outline:2px solid var(--accent);outline-offset:2px}aureka-managed-auth [data-auth-status]{margin-top:12px;font-size:.9rem}aureka-managed-auth form[data-google-auth]{border-top:1px solid var(--border);padding-top:12px}aureka-managed-auth [hidden]{display:none!important}
+@media(max-width:480px){#native-session:has(#managed-session) .staff-login-content{padding:18px}#native-session.native-auth-card:has(#managed-session){margin:8px auto}aureka-managed-auth input,aureka-managed-auth select{font-size:16px}}

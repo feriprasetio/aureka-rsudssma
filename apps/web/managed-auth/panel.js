@@ -100,29 +100,30 @@ class ManagedAuthPanel extends HTMLElement {
     if (!allowedRelease || window.top !== window.self || this.querySelector("form")) return;
     const client = auth();
     this.innerHTML = `
-      <form data-email-auth>
-        <label>Alamat email<input type="email" name="email" autocomplete="email" required maxlength="254"></label>
-        <label>Metode masuk
-          <select name="method">
-            <option value="password">Email dan kata sandi</option>
-            <option value="signup">Daftar akun baru</option>
-            <option value="verify">Aktivasi email (sekali)</option>
-            <option value="reset">Lupa / buat kata sandi</option>
-          </select>
-        </label>
-        <label data-field="name" hidden>Nama lengkap<input name="name" autocomplete="name" maxlength="120"></label>
-        <label data-field="password">Kata sandi<input type="password" name="password" autocomplete="current-password" maxlength="128"></label>
-        <label data-field="otp" hidden>Kode OTP<input name="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="12"></label>
-        <button type="button" data-action="send-otp" hidden>Kirim kode OTP</button>
+      <form data-email-auth aria-busy="false">
+        <h2 data-mode-title>Masuk ke AUREKA</h2>
+        <p data-mode-description>Gunakan username atau email terdaftar.</p>
+        <input type="hidden" name="method" value="password">
+        <label data-field="name" hidden>Nama lengkap<input name="name" autocomplete="name" maxlength="120" placeholder="Nama sesuai identitas pegawai"></label>
+        <label data-field="room" hidden>Ruangan / unit<select name="room" id="signupRoom" disabled><option value="">Pilih unit kerja</option></select></label>
+        <p data-room-status role="status" hidden></p>
+        <button type="button" data-action="reload-rooms" hidden>Coba muat ulang unit</button>
+        <label data-field="username" hidden>Username<input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30" placeholder="contoh: pic.isolasi"><small>Huruf kecil, angka, titik, garis bawah, atau strip.</small></label>
+        <label data-field="email"><span data-identifier-label>Username atau email</span><input type="text" name="email" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="254" placeholder="Masukkan username atau email"></label>
+        <div data-field="password" class="managed-password-field"><div class="managed-field-heading"><label for="managed-password">Kata sandi</label><button type="button" data-action="forgot" class="managed-text-button">Lupa kata sandi?</button></div><div class="managed-password-row"><input id="managed-password" type="password" name="password" autocomplete="current-password" maxlength="128" placeholder="Masukkan kata sandi"><button type="button" data-action="toggle-password" aria-pressed="false">Lihat</button></div><small data-password-hint hidden>Gunakan 12–128 karakter. Jangan gunakan kata sandi akun lain.</small></div>
+        <label data-field="otp" hidden>Kode aktivasi / pemulihan<input name="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="12"></label>
+        <button type="button" data-action="send-otp" hidden>Kirim kode</button>
         <button type="submit">Masuk</button>
+        <div class="managed-switch"><button type="button" data-action="signup" class="managed-text-button">Daftar akun unit</button><button type="button" data-action="back" class="managed-text-button" hidden>Masuk di sini</button></div>
       </form>
       <form data-google-auth>
         <button type="submit">Login with Google</button>
+        <button type="button" data-action="complete" hidden>Lengkapi pengajuan akun unit</button>
         <button type="button" data-action="logout" hidden>Ganti akun / keluar</button>
       </form>
-      <p>Masuk dengan email dan kata sandi tanpa kode OTP setiap kali masuk. Verifikasi email hanya saat aktivasi; kode pemulihan hanya jika lupa kata sandi.</p>
-      <p>Akun baru belum memiliki akses operasional sampai Super Admin AUREKA menyetujui akun, peran dan unit kerja.</p>
-      <p role="status" aria-live="polite"></p>
+      <p class="managed-auth-hint">Masuk dengan email dan kata sandi tanpa kode OTP setiap kali masuk. Username dapat digunakan setelah disetujui dan diaktifkan Super Admin. Verifikasi email hanya saat aktivasi; kode pemulihan hanya jika lupa kata sandi.</p>
+      <p class="managed-auth-hint">Akun baru belum memiliki akses operasional sampai Super Admin AUREKA menyetujui akun, peran dan unit kerja.</p>
+      <p role="status" aria-live="polite" data-auth-status></p>
       <p data-session hidden></p>`;
     const form = this.querySelector("[data-google-auth]");
     const emailForm = this.querySelector("[data-email-auth]");
@@ -131,35 +132,114 @@ class ManagedAuthPanel extends HTMLElement {
     const password = emailForm.querySelector('[name="password"]');
     const otp = emailForm.querySelector('[name="otp"]');
     const nameInput = emailForm.querySelector('[name="name"]');
+    const usernameInput = emailForm.querySelector('[name="username"]');
+    const roomInput = emailForm.querySelector('[name="room"]');
     const sendOtp = emailForm.querySelector('[data-action="send-otp"]');
     const emailSubmit = emailForm.querySelector('[type="submit"]');
+    const signupButton = emailForm.querySelector('[data-action="signup"]');
+    const backButton = emailForm.querySelector('[data-action="back"]');
+    const forgot = emailForm.querySelector('[data-action="forgot"]');
+    const toggle = emailForm.querySelector('[data-action="toggle-password"]');
+    const reloadRooms = emailForm.querySelector('[data-action="reload-rooms"]');
+    const roomStatus = emailForm.querySelector("[data-room-status]");
+    const complete = form.querySelector('[data-action="complete"]');
+    let rooms = [];
+    let loadingRooms = false;
+    let draft;
+    let verifiedToken;
+    const resetVisibility = () => {
+      password.type = "password"; toggle.textContent = "Lihat"; toggle.setAttribute("aria-pressed","false");
+    };
+    const loadRooms = async () => {
+      if (loadingRooms) return;
+      loadingRooms = true; roomInput.disabled = true; reloadRooms.hidden = true;
+      roomStatus.hidden = false; roomStatus.textContent = "Memuat daftar unit…";
+      try {
+        const response = await fetch(apiBase + "/api/v1/managed/rooms", {method:"GET",mode:requestMode,credentials:"omit",cache:"no-store",redirect:"error",signal:AbortSignal.timeout(15000)});
+        if (!response.ok) throw new Error("Rooms unavailable");
+        const result = await response.json();
+        if (!Array.isArray(result.rooms) || !result.rooms.length || result.rooms.length > 1000
+          || result.rooms.some(r => typeof r.id !== "string" || !/^[1-9][0-9]{0,15}$/.test(r.id) || typeof r.name !== "string" || !r.name.trim() || r.name.length > 240)
+          || new Set(result.rooms.map(r=>r.id)).size !== result.rooms.length) throw new Error("Invalid rooms");
+        rooms = result.rooms;
+        const prior = roomInput.value;
+        roomInput.replaceChildren(new Option("Pilih unit kerja",""),...rooms.map(r=>new Option(r.name,r.id)));
+        roomInput.value = rooms.some(r=>r.id===prior) ? prior : "";
+        roomStatus.hidden = true;
+      } catch {
+        rooms = []; roomInput.replaceChildren(new Option("Pilih unit kerja","")); roomInput.value="";
+        roomStatus.textContent = "Daftar unit belum dapat dimuat.";
+        reloadRooms.hidden = false;
+      } finally { loadingRooms = false; roomInput.disabled = !rooms.length || busy; }
+    };
     const renderMethod = () => {
       const mode = method.value;
+      const registering = mode === "signup" || mode === "complete";
       emailForm.querySelector('[data-field="name"]').hidden = mode !== "signup";
+      emailForm.querySelector('[data-field="room"]').hidden = !registering;
+      emailForm.querySelector('[data-field="username"]').hidden = !registering;
+      emailForm.querySelector('[data-field="email"]').hidden = mode === "complete";
       emailForm.querySelector('[data-field="password"]').hidden = !["password","signup","reset"].includes(mode);
       emailForm.querySelector('[data-field="otp"]').hidden = !["verify","reset"].includes(mode);
+      emailInput.required = mode !== "complete";
+      emailInput.type = mode === "password" ? "text" : "email";
+      emailInput.autocomplete = mode === "password" ? "username" : "email";
+      emailInput.placeholder = mode === "password" ? "Masukkan username atau email" : "nama@email.com";
+      emailForm.querySelector("[data-identifier-label]").textContent = mode === "password" ? "Username atau email" : "Email aktif";
       nameInput.required = mode === "signup";
+      roomInput.required = usernameInput.required = registering;
+      roomInput.disabled = !rooms.length || busy;
       password.required = ["password","signup","reset"].includes(mode);
       password.autocomplete = mode === "password" ? "current-password" : "new-password";
-      password.minLength = mode === "password" ? 1 : 8;
+      password.minLength = mode === "password" ? 1 : 12;
+      password.placeholder = mode === "password" ? "Masukkan kata sandi" : "Minimal 12 karakter";
+      emailForm.querySelector("[data-password-hint]").hidden = mode === "password" || !password.required;
       otp.required = ["verify","reset"].includes(mode);
       sendOtp.hidden = !otp.required;
-      emailSubmit.textContent = ({password:"Masuk",signup:"Daftar",verify:"Aktivasi email",reset:"Simpan kata sandi"})[mode];
+      forgot.hidden = mode !== "password";
+      signupButton.hidden = mode !== "password";
+      backButton.hidden = mode === "password";
+      emailForm.querySelector("[data-mode-title]").textContent = ({password:"Masuk ke AUREKA",signup:"Daftar akun unit",complete:"Lengkapi pengajuan akun",verify:"Aktivasi email",reset:"Lupa kata sandi"})[mode] || "Masuk ke AUREKA";
+      emailForm.querySelector("[data-mode-description]").textContent = registering ? "Akun dapat digunakan setelah verifikasi email dan persetujuan Super Admin." : mode === "password" ? "Gunakan username atau email terdaftar." : "Ikuti petunjuk aktivasi atau pemulihan akun.";
+      emailSubmit.textContent = ({password:"Masuk",signup:"Daftar akun unit",complete:"Ajukan akun unit",verify:"Aktivasi email",reset:"Simpan kata sandi"})[mode] || "Masuk";
+      if (registering && !rooms.length) void loadRooms();
+      else if (!registering) { roomStatus.hidden = true; reloadRooms.hidden = true; }
     };
-    method.addEventListener("change", () => { password.value = ""; otp.value = ""; renderMethod(); });
-    renderMethod();
+    const switchMode = mode => { method.value=mode; password.value=""; otp.value=""; resetVisibility(); renderMethod(); };
+    method.addEventListener("change", () => switchMode(method.value));
+    signupButton.addEventListener("click",()=>switchMode("signup"));
+    forgot.addEventListener("click",()=>switchMode("reset"));
+    backButton.addEventListener("click",()=>{ if(hasProvider){emailForm.hidden=true;method.value="password";renderMethod();}else switchMode("password"); });
+    toggle.addEventListener("click",()=>{const show=password.type!=="text";password.type=show?"text":"password";toggle.textContent=show?"Sembunyikan":"Lihat";toggle.setAttribute("aria-pressed",String(show));});
+    reloadRooms.addEventListener("click",()=>void loadRooms());
+    usernameInput.addEventListener("input",()=>{usernameInput.value=usernameInput.value.toLowerCase().replace(/\\s+/g,".");});
     const login = form.querySelector('[type="submit"]');
     const logout = form.querySelector('[data-action="logout"]');
-    const status = this.querySelector("[role=status]");
+    const status = this.querySelector("[data-auth-status]");
     let busy = false;
     let active = true;
     let hasProvider = false;
     let phase = "provider";
+    renderMethod();
+    const submitApplication = async token => {
+      const response = await fetch(apiBase + "/api/v1/managed/registration", {
+        method:"POST",mode:requestMode,credentials:"omit",cache:"no-store",redirect:"error",
+        headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},
+        body:JSON.stringify(draft),signal:AbortSignal.timeout(15000),
+      });
+      if (!response.ok || (await response.json()).submitted !== true) throw new Error("Registration request not saved");
+      draft = undefined;
+      complete.hidden=true;
+      emailForm.hidden=true;
+      status.textContent="Akun berhasil diajukan. Menunggu aktivasi Super Admin. Setelah disetujui, masuk dengan email dan kata sandi.";
+    };
     const showProvider = present => {
       hasProvider = present;
       logout.hidden = !present;
       login.textContent = present ? "Lanjutkan ke AUREKA" : "Login with Google";
       emailForm.hidden = present;
+      complete.hidden = true;
+      if (!present) { verifiedToken=undefined; switchMode("password"); }
     };
     const refresh = async (initial, initialHeader) => {
       if (!restoreAllowed || signingOut) return;
@@ -207,6 +287,12 @@ class ManagedAuthPanel extends HTMLElement {
       }
       if (!active || !restoreAllowed) return;
       if (!isJwt(token)) throw new Error("Missing access token");
+      verifiedToken=token;
+      if (draft) {
+        phase="registration";
+        try { await submitApplication(token); } catch { complete.hidden=false; status.textContent="Identitas telah terverifikasi, tetapi pengajuan unit belum tersimpan. Lengkapi pengajuan dan coba kembali."; }
+        return;
+      }
       phase = "exchange";
       status.textContent = "Membuka sesi AUREKA…";
       const response = await fetch(apiBase + "/api/v1/managed/session", {
@@ -221,7 +307,8 @@ class ManagedAuthPanel extends HTMLElement {
       if (!response.ok) {
         if (!active) return;
         if (response.status === 401 || response.status === 403) {
-          status.textContent = "Akun belum memiliki akses AUREKA atau sesi tidak valid. Jika akun baru, tunggu persetujuan Super Admin; jika sudah disetujui, coba lanjutkan kembali.";
+          complete.hidden=false;
+          status.textContent = "Akun belum memiliki akses AUREKA atau sesi tidak valid. Jika akun baru, lengkapi pengajuan dan tunggu persetujuan Super Admin; jika sudah disetujui, coba lanjutkan kembali.";
           return;
         }
         if (response.status === 429) {
@@ -251,15 +338,17 @@ class ManagedAuthPanel extends HTMLElement {
     const run = async (action) => {
       if (!active || busy || signingOut) return;
       busy = true;
-      login.disabled = logout.disabled = emailSubmit.disabled = sendOtp.disabled = method.disabled = true;
+      const controls=[login,logout,emailSubmit,sendOtp,method,emailInput,password,otp,nameInput,usernameInput,roomInput,signupButton,backButton,forgot,toggle,reloadRooms,complete];
+      controls.forEach(el=>el.disabled=true);
+      emailForm.setAttribute("aria-busy","true");
       try {
         if (action === "email" || action === "send-otp") {
           restoreAllowed = true;
           phase = "email";
-          const email = emailInput.value.trim();
+          let email = emailInput.value.trim();
           const mode = method.value;
-          if (!emailInput.checkValidity() || !email) {
-            status.textContent = "Masukkan alamat email yang valid.";
+          if (mode !== "complete" && (!emailInput.checkValidity() || !email)) {
+            status.textContent = mode === "password" ? "Masukkan username atau email yang valid." : "Masukkan alamat email yang valid.";
             return;
           }
           if (action === "send-otp") {
@@ -269,10 +358,25 @@ class ManagedAuthPanel extends HTMLElement {
             status.textContent = "Jika email dapat menerima kode, periksa kotak masuk dan folder spam.";
             return;
           }
+          if (mode === "signup" || mode === "complete") {
+            const username=usernameInput.value.trim().toLowerCase();
+            if (!/^[a-z0-9][a-z0-9._-]{2,29}$/.test(username) || !rooms.some(r=>r.id===roomInput.value)) {
+              status.textContent="Pilih unit aktif dan username 3–30 karakter yang valid."; return;
+            }
+            draft={username,room_id:roomInput.value};
+            if (mode === "complete") {
+              if(!isJwt(verifiedToken)) {status.textContent="Sesi verifikasi berakhir. Masuk kembali.";return;}
+              phase="registration"; await submitApplication(verifiedToken);return;
+            }
+            if (!nameInput.value.trim() || password.value.length < 12 || password.value.length > 128) {
+              draft=undefined; status.textContent="Nama lengkap dan kata sandi 12–128 karakter wajib diisi.";return;
+            }
+          }
           const secret = password.value;
           const code = otp.value.trim();
           password.value = "";
           otp.value = "";
+          resetVisibility();
           let signInHeader;
           const fetchOptions = {onSuccess: ctx => {
             const value = ctx.response?.headers?.get("set-auth-jwt");
@@ -280,22 +384,46 @@ class ManagedAuthPanel extends HTMLElement {
           }};
           let result;
           if (mode === "password") {
+            if (!email.includes("@")) {
+              const username=email.toLowerCase();
+              if (!/^[a-z0-9][a-z0-9._-]{2,29}$/.test(username) || !secret || secret.length>128) {
+                status.textContent="Username atau kata sandi tidak valid."; return;
+              }
+              phase="alias";
+              const alias=await fetch(apiBase+"/api/v1/managed/username-login",{
+                method:"POST",mode:requestMode,credentials:"omit",cache:"no-store",redirect:"error",
+                headers:{"Content-Type":"application/json"},body:JSON.stringify({username,password:secret}),
+                signal:AbortSignal.timeout(25000),
+              });
+              if (!alias.ok) {
+                status.textContent=alias.status===429 ? "Terlalu banyak percobaan. Coba kembali nanti." :
+                  alias.status===401 ? "Username atau kata sandi tidak valid." :
+                  "Login username belum tersedia. Gunakan email terdaftar.";
+                return;
+              }
+              const identity=await alias.json();
+              if(typeof identity.email!=="string" || identity.email.length>254 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(identity.email)) throw new Error("Invalid alias result");
+              email=identity.email;
+            } else if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+              status.textContent="Masukkan alamat email yang valid.";return;
+            }
+            phase="email";
             result = await client.signIn.email({email,password:secret,fetchOptions});
             if (result.error?.code === "EMAIL_NOT_VERIFIED") {
-              method.value = "verify"; renderMethod();
+              switchMode("verify");
               status.textContent = "Email belum diaktivasi. Kirim kode verifikasi sekali; login selanjutnya cukup dengan kata sandi.";
               return;
             }
           } else if (mode === "signup") {
             assertSuccess(await client.signUp.email({email,password:secret,name:nameInput.value.trim(),callbackURL}));
-            method.value = "verify"; renderMethod();
-            status.textContent = "Aktifkan email satu kali menggunakan kode verifikasi. Tunggu persetujuan Super Admin untuk akses operasional.";
+            switchMode("verify");
+            status.textContent = "Akun identitas dibuat. Aktifkan email sekali untuk mengirim pengajuan unit; Super Admin akan memeriksa dan mengaktifkan akun.";
             return;
           } else if (mode === "verify") {
             result = await client.emailOtp.verifyEmail({email,otp:code,fetchOptions});
           } else if (mode === "reset") {
             assertSuccess(await client.emailOtp.resetPassword({email,otp:code,password:secret}));
-            method.value = "password"; renderMethod();
+            switchMode("password");
             status.textContent = "Kata sandi diperbarui. Silakan masuk.";
             return;
           } else return;
@@ -313,6 +441,7 @@ class ManagedAuthPanel extends HTMLElement {
         } else if (action === "logout") {
           phase = "logout";
           await providerLogout();
+          draft=undefined; verifiedToken=undefined;
           if (!active) return;
           showProvider(false);
           status.textContent = "Pilih metode masuk untuk melanjutkan.";
@@ -322,6 +451,8 @@ class ManagedAuthPanel extends HTMLElement {
       } catch {
         if (active) {
           const errors = {
+            alias: "Login username belum dapat diselesaikan. Gunakan email terdaftar atau coba kembali.",
+            registration: "Pengajuan akun unit belum tersimpan. Coba lagi; tidak ada hak akses yang diberikan.",
             email: "Autentikasi belum berhasil. Periksa email dan kata sandi, atau kode khusus aktivasi/pemulihan jika digunakan.",
             provider: "Sesi Neon tidak dapat diperiksa. Coba masuk kembali.",
             redirect: "Google tidak dapat dibuka. Coba kembali.",
@@ -334,7 +465,9 @@ class ManagedAuthPanel extends HTMLElement {
         }
       } finally {
         busy = false;
-        login.disabled = logout.disabled = emailSubmit.disabled = sendOtp.disabled = method.disabled = false;
+        controls.forEach(el=>el.disabled=false);
+        roomInput.disabled=loadingRooms||!rooms.length;
+        emailForm.setAttribute("aria-busy","false");
       }
     };
     emailForm.addEventListener("submit", event => {
@@ -347,6 +480,7 @@ class ManagedAuthPanel extends HTMLElement {
       void run("login");
     });
     logout.addEventListener("click", () => void run("logout"));
+    complete.addEventListener("click",()=>{emailForm.hidden=false;switchMode("complete");});
     this.stopRefresh = () => { active = false; };
     void run("refresh");
   }
