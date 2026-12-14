@@ -30,10 +30,7 @@ mod ui {
     ];
 
     #[component]
-    fn AdvisoryFactor(
-        label: &'static str,
-        value: RwSignal<i32>,
-    ) -> impl IntoView {
+    fn AdvisoryFactor(label: &'static str, value: RwSignal<i32>) -> impl IntoView {
         view! {
             <label>{label}
                 <select prop:value=move || value.get().to_string()
@@ -78,7 +75,9 @@ mod ui {
                     r.risk_score, r.risk_level
                 )
             })
-            .unwrap_or_else(|_| "Lengkapi skor inheren dan kedua faktor residual bila dinilai.".into())
+            .unwrap_or_else(|_| {
+                "Lengkapi skor inheren dan kedua faktor residual bila dinilai.".into()
+            })
         };
         view! {
             <section id="risk-advisory" class="portal workspace-form">
