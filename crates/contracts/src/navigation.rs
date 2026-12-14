@@ -132,6 +132,28 @@ pub fn workspace_archetype(destination: &Destination) -> &'static str {
     }
 }
 
+/// Clinical Pathway deep-link identity, not a clinical record lookup or grant.
+/// Reserved tab names are never treated as diagnosis identifiers. Preserve the
+/// legacy module/section resolver separately, including the mutu-klinis alias.
+pub fn diagnosis_slug(hash: &str) -> Option<&str> {
+    let path = hash.strip_prefix('#')?;
+    let path = path.strip_prefix('/').unwrap_or(path).trim_end_matches('/');
+    let mut parts = path.split('/');
+    let root = parts.next()?;
+    let section = parts.next()?;
+    let slug = parts.next()?;
+    (["peningkatan-kinerja-klinis", "mutu-klinis"]
+        .iter()
+        .any(|legacy_root| root.eq_ignore_ascii_case(legacy_root))
+        && section.eq_ignore_ascii_case("clinical-pathway")
+        && !slug.is_empty()
+        && !["manual", "hasil-capaian"]
+            .iter()
+            .any(|tab| slug.eq_ignore_ascii_case(tab))
+        && parts.next().is_none())
+    .then_some(slug)
+}
+
 pub fn resolve_workspace_hash(hash: &str) -> Destination {
     use Module::*;
     let input = hash
@@ -452,5 +474,55 @@ mod workspace_archetype_tests {
         assert_eq!(workspace_archetype(&nara), "chat-artifact");
         let settings = resolve_workspace_hash("#/pengaturan/appearance");
         assert_eq!(workspace_archetype(&settings), "settings-form");
+    }
+}
+
+#[cfg(test)]
+mod diagnosis_slug_tests {
+    use super::*;
+
+    #[test]
+    fn list_and_reserved_tabs_are_not_diagnoses() {
+        for hash in [
+            "#/peningkatan-kinerja-klinis/clinical-pathway",
+            "#/peningkatan-kinerja-klinis/clinical-pathway/manual",
+            "#/peningkatan-kinerja-klinis/clinical-pathway/hasil-capaian",
+            "#/mutu-klinis/clinical-pathway/MANUAL/",
+            "#/mutu-klinis/clinical-pathway/HASIL-CAPAIAN",
+            "#/peningkatan-kinerja-klinis/clinical-pathway/stroke/extra",
+            "#/indikator-mutu/clinical-pathway/stroke",
+        ] {
+            assert_eq!(diagnosis_slug(hash), None, "{hash}");
+        }
+    }
+
+    #[test]
+    fn legacy_and_canonical_diagnoses_keep_their_own_identity() {
+        for (hash, expected) in [
+            (
+                "#/peningkatan-kinerja-klinis/clinical-pathway/stroke",
+                "stroke",
+            ),
+            ("#mutu-klinis/clinical-pathway/mastektomi/", "mastektomi"),
+            ("#/MUTU-KLINIS/CLINICAL-PATHWAY/Stroke", "Stroke"),
+        ] {
+            assert_eq!(diagnosis_slug(hash), Some(expected));
+            let destination = resolve_workspace_hash(hash);
+            assert_eq!(destination.module, Module::Clinical);
+            assert_eq!(destination.section, "audit-pathway");
+        }
+    }
+
+    #[test]
+    fn legacy_manual_alias_retains_source_section() {
+        let canonical =
+            resolve_workspace_hash("#/peningkatan-kinerja-klinis/clinical-pathway/manual");
+        let legacy = resolve_workspace_hash("#/mutu-klinis/clinical-pathway/manual");
+        assert_eq!(canonical.section, "pathway-manual");
+        assert_eq!(legacy.section, "audit-pathway");
+        assert_eq!(
+            diagnosis_slug("#/mutu-klinis/clinical-pathway/manual"),
+            None
+        );
     }
 }

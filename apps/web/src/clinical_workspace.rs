@@ -33,21 +33,7 @@ const DIAGNOSES: [Diagnosis; 2] = [
     },
 ];
 
-pub fn diagnosis_slug(hash: &str) -> Option<&str> {
-    let path = hash.strip_prefix('#')?;
-    let path = path.strip_prefix('/').unwrap_or(path).trim_end_matches('/');
-    let mut parts = path.split('/');
-    let root = parts.next()?;
-    let section = parts.next()?;
-    let slug = parts.next()?;
-    (["peningkatan-kinerja-klinis", "mutu-klinis"]
-        .iter()
-        .any(|legacy_root| root.eq_ignore_ascii_case(legacy_root))
-        && section.eq_ignore_ascii_case("clinical-pathway")
-        && !slug.is_empty()
-        && parts.next().is_none())
-    .then_some(slug)
-}
+pub use aureka_contracts::navigation::diagnosis_slug;
 
 fn aggregate(diagnosis: Diagnosis) -> [(cp::Rate, &'static str); 3] {
     let [
