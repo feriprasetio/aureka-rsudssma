@@ -36,80 +36,41 @@ try {
   await page.goto(base.href);
   await page.locator('.shell').waitFor();
   await page.locator('#public-landing').waitFor();
-  assert.equal(await page.locator('#public-landing').getAttribute('data-landing-design'),'v5');
-  assert.equal(await page.locator('.entry-hero-index,.entry-tab-number,.entry-tab-copy').count(),0);
-  assert.equal(await page.locator('.entry-tabs button').count(),4);
-  assert.equal(await page.locator('.entry-hero h1').innerText(),'Data yang bermakna.\nPelayanan yang lebih baik.');
-  assert.equal(await page.locator('#public-landing .entry-indicator').count(),13);
-  await page.locator('#public-inm-search').fill('  kkt  ');
-  await page.locator('#public-inm-count').filter({hasText:'1 dari 13 indikator'}).waitFor();
-  assert.equal(await page.locator('#public-landing .entry-indicator:visible').count(),1);
-  await page.getByRole('button',{name:'Lihat rincian',exact:true}).click();
-  await page.locator('.entry-detail').waitFor();
-  await page.locator('#public-inm-search').fill('zzzz');
-  await page.locator('#public-inm-count').filter({hasText:'0 dari 13 indikator'}).waitFor();
-  await page.getByText('Tidak ada indikator sesuai pencarian.',{exact:true}).waitFor();
-  assert.equal(await page.locator('#public-landing .entry-indicator:visible').count(),0);
-  assert.equal(await page.locator('.entry-detail').count(),0);
-  await page.locator('#public-inm-search').fill('');
-  await page.getByRole('button',{name:'Pencegahan Infeksi',exact:true}).click();
-  assert.equal(await page.locator('#public-landing .entry-indicator:visible').count(),2);
-  await page.getByRole('button',{name:'Semua',exact:true}).click();
-  assert.equal(await page.locator('#public-landing .entry-indicator:visible').count(),13);
+  assert.equal(await page.locator('#public-landing').getAttribute('data-landing-design'),'v6-minimal');
+  assert.equal(await page.locator('#public-landing :is(.entry-tabs,.entry-indicator,.living-concierge,#public-risk,#public-safety)').count(),0);
   assert.equal(await page.locator('#workspace-nav').count(),0);
-  assert.equal(await page.locator('#public-landing a[href="#native-session"]').count(),0);
-  await page.locator('#public-landing .nara-avatar').waitFor();
+  assert.equal(await page.locator('#gateway-access').getAttribute('href'),'#native-session');
   await page.locator('#public-landing .nara-avatar').evaluate(image=>image.decode());
-  assert.equal(served.some(s=>s.endsWith('/models/nara-mascot.glb')),false,'production must not load the low-poly GLB');
-  assert.equal(await page.locator('#public-landing .nara-mascot-card :is(button,select,input,output)').count(),0);
   assert.match(await page.locator('#public-landing .nara-avatar').getAttribute('src'),/nara-tengkawang-portrait\.webp$/);
-  const beforeGuide=served.length;
-  await page.locator('#living-question').fill('apa itu FMEA');
-  await page.locator('.living-search button').click();
-  await page.locator('.living-response').filter({hasText:'FMEA menilai potensi kegagalan'}).waitFor();
-  await page.locator('.living-open-topic').click();
-  await page.locator('#public-risk').waitFor();
-  await page.locator('#living-question').fill('zzzz');
-  await page.locator('.living-search button').click();
-  await page.locator('.living-response').filter({hasText:'Topik belum ditemukan'}).waitFor();
-  await page.getByRole('button',{name:'Indikator Nasional Mutu',exact:true}).click();
-  assert.equal(served.length,beforeGuide,'NARA local guide must not request data');
+  assert.equal(served.some(s=>s.endsWith('/models/nara-mascot.glb')),false);
   const entryRequests=served.length;
   for(const width of [320,390,768,1363,1440]){
     await page.setViewportSize({width,height:936});
-    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'entry '+width);
-    const heroColumns=await page.locator('.entry-hero').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length);
-    assert.equal(heroColumns,width<=720?1:2,'hero layout '+width);
-    assert.equal(await page.locator('.entry-indicators').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),width<=720?1:width<=1050?2:3,'catalogue layout '+width);
-    assert.equal(await page.locator('.entry-hero').evaluate(el=>getComputedStyle(el).backgroundImage.startsWith('linear-gradient')),true);
-    assert.equal(await page.locator('.entry-indicator').first().evaluate(el=>parseFloat(getComputedStyle(el).borderRadius)>=12),true);
-    assert.equal(await page.locator('.entry-tabs button[aria-pressed=true]').count(),1);
-    assert.equal(await page.locator('.entry-tabs button').evaluateAll(els=>els.every(el=>el.getBoundingClientRect().height>=44)),true);
-    await page.locator('#entry-explore').click();
-    assert.equal(await page.locator('.entry-tabs').evaluate(el=>el===document.activeElement),true);
-    await page.getByRole('button',{name:'Keselamatan Pasien',exact:true}).click();
-    await page.locator('#public-safety').waitFor();
-    assert.equal(await page.locator('.entry-indicator').count(),0);
-    assert.match(await page.locator('#public-safety').innerText(),/berdasarkan Jenis Insiden/);
-    assert.equal(await page.locator('#public-incident-chart[data-state="unavailable"] .incident-row').count(),5);
-    assert.equal(await page.locator('#public-incident-chart .incident-bar').count(),0);
-    assert.ok((await page.locator('#public-incident-chart .incident-count').allInnerTexts()).every(v=>v==='—'));
-    await page.getByRole('button',{name:'Manajemen Risiko',exact:true}).click();
-    await page.locator('#public-risk').waitFor();
-    assert.match(await page.locator('#public-risk').innerText(),/Peta Risiko Rumah Sakit/);
-    assert.equal(await page.locator('#public-risk-heatmap[data-state="unavailable"] td').count(),25);
-    assert.ok((await page.locator('#public-risk-heatmap .risk-cell-count').allInnerTexts()).every(v=>v==='—'));
-    assert.match(await page.locator('#public-risk-heatmap figcaption').innerText(),/Template matriks/);
-    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'risk '+width);
-    await page.getByRole('button',{name:'Verifikasi Sertifikat',exact:true}).click();
-    await page.getByRole('button',{name:'Indikator Nasional Mutu',exact:true}).click();
-    assert.equal(await page.locator('.entry-indicator').count(),13);
+    for(const theme of ['alkadrie','minimalis','modern']){
+      await page.locator('#theme').selectOption(theme);
+      for(const mode of ['light','dark','system']){
+        await page.locator('#mode').selectOption(mode);
+        await page.waitForFunction(([theme,mode])=>document.querySelector('.shell')?.dataset.theme===theme&&document.querySelector('.shell')?.dataset.mode===mode,[theme,mode]);
+        const state=await page.evaluate(()=>{
+          const shell=document.querySelector('.shell'), entry=document.querySelector('#public-landing');
+          const logo=entry.querySelector('.aureka-brand-full').getBoundingClientRect();
+          const mascot=entry.querySelector('.gateway-mascot-frame').getBoundingClientRect();
+          return {overflow:document.documentElement.scrollWidth>innerWidth, overlap:logo.left<mascot.right&&logo.right>mascot.left&&logo.top<mascot.bottom&&logo.bottom>mascot.top, token:getComputedStyle(entry).color===getComputedStyle(shell).color, cta:entry.querySelector('#gateway-access').getBoundingClientRect().height, headerLogo:getComputedStyle(document.querySelector('.topbar>.brand')).display};
+        });
+        assert.equal(state.overflow,false,'entry '+width+' '+theme+' '+mode);
+        assert.equal(state.overlap,false,'logo/mascot '+width);
+        assert.equal(state.token,true);
+        assert.ok(state.cta>=48);
+        assert.equal(state.headerLogo,'none');
+      }
+    }
     if (visualOut && [390,1440].includes(width)) {
       await mkdir(visualOut,{recursive:true});
-      await page.evaluate(()=>window.scrollTo(0,0));
       await page.screenshot({path:path.join(visualOut,'public-landing-'+width+'.png'),fullPage:true,animations:'disabled'});
     }
   }
+  await page.locator('#theme').selectOption('alkadrie');
+  await page.locator('#mode').selectOption('system');
   assert.equal(served.length,entryRequests,'local entry interactions must not request data');
   await page.setViewportSize({width:390,height:844});
   const directEntry = page.locator('#header-account a.entry-primary');
@@ -142,7 +103,7 @@ try {
   await page.locator('#native-session a[href="#landing"]').click();
   await page.locator('#public-landing').waitFor();
   if (!publicPortalAvailable) {
-    await page.locator('#header-account a.entry-primary').click();
+    await page.locator('#gateway-access').click();
     await page.locator('#native-session').waitFor();
     assert.equal(await page.locator('#native-session form').count(),0);
     assert.equal(await page.locator('#staff-portal-unavailable').isVisible(),true);

@@ -56,7 +56,7 @@ try {
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await page.goto(base.href);
   await page.locator("#public-landing").waitFor();
-  await page.locator("#header-account a.entry-primary").click();
+  await page.locator("#gateway-access").click();
   await page.getByRole("button",{name:"Login with Google",exact:true}).waitFor();
   // Inject only a synthetic exchange response; the real Rust listener must
   // independently read it back from the mock gateway before opening dashboard.
