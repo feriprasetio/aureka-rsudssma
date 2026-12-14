@@ -73,6 +73,9 @@ assert {p.attrib["id"] for p in root.findall(".//s:path", ns)} == {"symbol-prima
 PY
 test -s dist/models/nara-mascot.glb
 cmp models/nara-mascot.glb dist/models/nara-mascot.glb
+test -s dist/models/nara-tengkawang-portrait.webp
+cmp models/nara-tengkawang-portrait.webp dist/models/nara-tengkawang-portrait.webp
+test "$(wc -c < dist/models/nara-tengkawang-portrait.webp)" -le 16384
 test -s dist/models/nara-tengkawang-avatar.svg
 cmp models/nara-tengkawang-avatar.svg dist/models/nara-tengkawang-avatar.svg
 # Explicit transfer budgets for the optional local mascot assets.
