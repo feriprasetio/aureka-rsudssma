@@ -1,4 +1,4 @@
-//! Source risk matrix preview, for synthetic inputs only.
+//! Source risk matrix preview and stateless, advisory hosted calculators.
 
 fn score(likelihood: u8, impact: u8) -> Option<u8> {
     aureka_engine::catalog_rules::calculate_risk_score(i32::from(likelihood), i32::from(impact))
@@ -28,6 +28,80 @@ mod ui {
         "Besar",
         "Katastropik",
     ];
+
+    #[component]
+    fn AdvisoryFactor(label: &'static str, value: RwSignal<i32>) -> impl IntoView {
+        view! {
+            <label>{label}
+                <select prop:value=move || value.get().to_string()
+                    on:change=move |ev| value.set(event_target_value(&ev).parse().unwrap_or(0))>
+                    <option value="0">"Belum dinilai"</option>
+                    {(1..=5).map(|n| view! { <option value=n.to_string()>{n}</option> }).collect_view()}
+                </select>
+            </label>
+        }
+    }
+
+    /// No record IDs, free-text clinical input, persistence, or approval actions.
+    /// The published register remains unavailable until its authorized adapter exists.
+    #[component]
+    pub fn RiskAdvisory(fmea: bool) -> impl IntoView {
+        let first = RwSignal::new(0_i32);
+        let second = RwSignal::new(0_i32);
+        let third = RwSignal::new(0_i32);
+        let residual_likelihood = RwSignal::new(0_i32);
+        let residual_impact = RwSignal::new(0_i32);
+        let assessment = move || {
+            use aureka_engine::risk_workflow::{recalculate_fmea, recalculate_risk_register};
+            if fmea {
+                return recalculate_fmea(first.get(), second.get(), third.get())
+                    .map(|r| format!("RPN {} · Prioritas {}", r.rpn, r.priority))
+                    .unwrap_or_else(|_| "Lengkapi ketiga faktor (1–5).".into());
+            }
+            recalculate_risk_register(
+                first.get(),
+                second.get(),
+                (residual_likelihood.get() != 0).then(|| residual_likelihood.get()),
+                (residual_impact.get() != 0).then(|| residual_impact.get()),
+                "Open",
+            )
+            .map(|r| {
+                let residual = r.residual_score.zip(r.residual_level).map_or_else(
+                    || "Belum dinilai".to_owned(),
+                    |(score, level)| format!("{score} — {level}"),
+                );
+                format!(
+                    "Inheren: {} — {} · Residual: {residual}",
+                    r.risk_score, r.risk_level
+                )
+            })
+            .unwrap_or_else(|_| {
+                "Lengkapi skor inheren dan kedua faktor residual bila dinilai.".into()
+            })
+        };
+        view! {
+            <section id="risk-advisory" class="portal workspace-form">
+                <h2>{if fmea { "Kalkulator prioritas FMEA" } else { "Kalkulator matriks risiko" }}</h2>
+                <p class="hint">"Alat bantu perhitungan, bukan register atau laporan resmi. Tidak disimpan dan tidak dikirim ke server. Jangan masukkan data pasien."</p>
+                <div class="portal-grid">
+                    <AdvisoryFactor label=if fmea {"Severity (1–5)"} else {"Kemungkinan (1–5)"} value=first/>
+                    <AdvisoryFactor label=if fmea {"Occurrence (1–5)"} else {"Dampak (1–5)"} value=second/>
+                    {fmea.then(|| view! { <AdvisoryFactor label="Detection (1–5)" value=third/> })}
+                    {(!fmea).then(|| view! {
+                        <AdvisoryFactor label="Kemungkinan residual (opsional)" value=residual_likelihood/>
+                        <AdvisoryFactor label="Dampak residual (opsional)" value=residual_impact/>
+                    })}
+                </div>
+                <p id="risk-advisory-result" role="status">{assessment}</p>
+                <p class="hint">"Gunakan kriteria penilaian yang disahkan rumah sakit. Skor rendah tidak membuktikan efektivitas pengendalian atau persetujuan penutupan risiko."</p>
+                <button type="button" class="secondary" on:click=move |_| {
+                    for value in [first, second, third, residual_likelihood, residual_impact] {
+                        value.set(0);
+                    }
+                }>"Reset penilaian"</button>
+            </section>
+        }
+    }
 
     #[component]
     pub fn RiskWorkspace() -> impl IntoView {
@@ -100,7 +174,7 @@ mod ui {
 }
 
 #[cfg(target_arch = "wasm32")]
-pub use ui::RiskWorkspace;
+pub use ui::{RiskAdvisory, RiskWorkspace};
 
 #[cfg(test)]
 mod tests {
