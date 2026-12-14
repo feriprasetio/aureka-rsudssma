@@ -60,7 +60,9 @@ try {
   assert.equal(await page.locator('#public-landing a[href="#native-session"]').count(),0);
   await page.locator('#public-landing .nara-avatar').waitFor();
   await page.locator('#public-landing .nara-avatar').evaluate(image=>image.decode());
-  assert.equal(served.some(s=>s.endsWith('/models/nara-mascot.glb')),false,'3D model must remain opt-in');
+  assert.equal(served.some(s=>s.endsWith('/models/nara-mascot.glb')),false,'production must not load the low-poly GLB');
+  assert.equal(await page.locator('#public-landing .nara-mascot-card :is(button,select,input,output)').count(),0);
+  assert.match(await page.locator('#public-landing .nara-avatar').getAttribute('src'),/nara-tengkawang-portrait\.webp$/);
   const beforeGuide=served.length;
   await page.locator('#living-question').fill('apa itu FMEA');
   await page.locator('.living-search button').click();
@@ -256,13 +258,14 @@ try {
   await page.locator('#workspace-data-unavailable').waitFor();
   await page.goto(base.href+'#/nara-ai');
   const mascot=page.locator('.nara-mascot-card');
-  await mascot.getByRole('button',{name:'Buka maskot 3D'}).click();
-  await mascot.locator('.nara-mascot-render').waitFor();
-  assert.equal(await mascot.getByLabel('Animasi asli').locator('option').count(),6);
+  await mascot.getByRole('img',{name:'Avatar NARA'}).waitFor();
+  await mascot.getByRole('img',{name:'Avatar NARA'}).evaluate(image=>image.decode());
+  assert.equal(await mascot.locator('button,select,input,output').count(),0);
   assert.ok(served.some(s=>s.endsWith('.wasm')));
   assert.ok(served.some(s=>s.endsWith('.css')));
   assert.ok(served.some(s=>s.endsWith('/logo-aureka-v2.svg')));
-  assert.ok(served.some(s=>s.endsWith('/models/nara-mascot.glb')));
+  assert.ok(served.some(s=>s.endsWith('/models/nara-tengkawang-portrait.webp')));
+  assert.equal(served.some(s=>s.endsWith('/models/nara-mascot.glb')),false);
   // All 12 workspace routes must be checked even when screenshot output is disabled.
   // Visual review artifacts contain synthetic UI only; no old hospital screenshots.
   {

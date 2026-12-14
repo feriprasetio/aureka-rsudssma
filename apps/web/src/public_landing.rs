@@ -160,7 +160,15 @@ pub fn PublicLanding(signed_in: bool) -> impl IntoView {
                             <input id="living-question" type="search" maxlength="160" autocomplete="off"
                                 placeholder="Contoh: FMEA, INM, akun"
                                 prop:value=move || question.get()
-                                on:input=move |event| question.set(event_target_value(&event))/>
+                                on:input=move |event| {
+                                    let value = event_target_value(&event);
+                                    activity.set(if value.trim().is_empty() {
+                                        crate::nara_mascot::NaraActivity::Ready
+                                    } else {
+                                        crate::nara_mascot::NaraActivity::Drafting
+                                    });
+                                    question.set(value);
+                                }/>
                             <button type="submit">"Cari"</button>
                         </div>
                     </form>
