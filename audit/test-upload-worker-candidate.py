@@ -35,8 +35,13 @@ class FakeAPI:
             "id": EXPECTED, "compatibility_date": "2026-12-10",
             "placement": {"region": "aws:ap-southeast-1"},
             "usage_model": "standard",
+            "compatibility_flags": [] if fault == "compatibility" else [u.REQUIRED_COMPATIBILITY_FLAG],
             "bindings": [{"name": n, "type": t, **({"id": n} if t == "hyperdrive" else {})}
-                         for n, t in u.REQUIRED.items()],
+                         for n, t in u.REQUIRED.items()] + [
+                             {"name": "AUREKA_STAFF_AUTH_PROVIDER", "type": "plain_text", "text": "supabase"},
+                             {"name": "AUREKA_MANAGED_USERNAME_ENABLED", "type": "plain_text", "text": "1"},
+                             {"name": "AUREKA_QUALITY_READ_ENABLED", "type": "plain_text", "text": "1"},
+                         ],
         }
         self.new = None
     def open(self, req, timeout):
@@ -80,6 +85,22 @@ class UploaderTests(unittest.TestCase):
         values = {b["name"]: b.get("text") for b in fake.new["bindings"]}
         self.assertTrue(all(values[k] == "0" for k in u.DISABLED))
         self.assertEqual(values["AUREKA_STAFF_AUTH_PROVIDER"], "supabase")
+
+    def test_both_reviewed_targets(self):
+        for target, origin, neon in u.APPROVED_TARGETS:
+            m = {"candidate_sha": SHA, "release_authorization": False,
+                 "synthetic_origin": False, "frontend_target": target,
+                 "api_origin": origin, "neon_auth_url": neon}
+            u.verify_provenance(m, SHA)
+            for bad in ({"api_origin": "https://evil.invalid"}, {"synthetic_origin": True},
+                        {"release_authorization": True}, {"candidate_sha": "f"*40},
+                        {"neon_auth_url": "https://other.neon.tech/auth"}, {"frontend_target": []}):
+                with self.assertRaises(SystemExit):
+                    u.verify_provenance({**m, **bad}, SHA)
+
+    def test_reject_missing_runtime_compatibility(self):
+        with self.assertRaisesRegex(SystemExit, "Runtime redirect compatibility flag missing"):
+            self.run_upload("compatibility")
 
     def test_exact_inactive_upload(self):
         self.run_upload()
