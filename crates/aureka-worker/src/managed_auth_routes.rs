@@ -25,14 +25,23 @@ struct Registration {
 
 fn valid_username(name: &str) -> bool {
     (3..=30).contains(&name.len())
-        && name.as_bytes().first().is_some_and(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
-        && name.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"._-".contains(&b))
+        && name
+            .as_bytes()
+            .first()
+            .is_some_and(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"._-".contains(&b))
 }
 
 pub(crate) fn handles(path: &str) -> bool {
     matches!(
         path,
-        MANAGED_SESSION_PATH | MANAGED_ACTIVE_PATH | MANAGED_LOGOUT_PATH | ROOMS_PATH | REGISTRATION_PATH
+        MANAGED_SESSION_PATH
+            | MANAGED_ACTIVE_PATH
+            | MANAGED_LOGOUT_PATH
+            | ROOMS_PATH
+            | REGISTRATION_PATH
     )
 }
 
