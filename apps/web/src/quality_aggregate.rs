@@ -263,23 +263,24 @@ async fn hosted_read(scope: Scope, token: &str) -> Result<Projection, &'static s
     )
     .map_err(|_| "Layanan tidak tersedia.")?;
     let result = async {
-        let response = gloo_net::http::Request::post(&format!("{origin}/api/v1/quality/read-bundle"))
-            .abort_signal(Some(&signal))
-            .credentials(web_sys::RequestCredentials::Omit)
-            .cache(web_sys::RequestCache::NoStore)
-            .mode(if origin.is_empty() {
-                web_sys::RequestMode::SameOrigin
-            } else {
-                web_sys::RequestMode::Cors
-            })
-            .redirect(web_sys::RequestRedirect::Error)
-            .header("Authorization", &format!("Bearer {token}"))
-            .header("Accept", "application/json")
-            .json(&json!({"room_id":scope.room_id,"year":scope.year,"limit":20,"after":null}))
-            .map_err(|_| "Permintaan tidak valid.")?
-            .send()
-            .await
-            .map_err(|_| "Layanan data mutu belum tersedia.")?;
+        let response =
+            gloo_net::http::Request::post(&format!("{origin}/api/v1/quality/read-bundle"))
+                .abort_signal(Some(&signal))
+                .credentials(web_sys::RequestCredentials::Omit)
+                .cache(web_sys::RequestCache::NoStore)
+                .mode(if origin.is_empty() {
+                    web_sys::RequestMode::SameOrigin
+                } else {
+                    web_sys::RequestMode::Cors
+                })
+                .redirect(web_sys::RequestRedirect::Error)
+                .header("Authorization", &format!("Bearer {token}"))
+                .header("Accept", "application/json")
+                .json(&json!({"room_id":scope.room_id,"year":scope.year,"limit":20,"after":null}))
+                .map_err(|_| "Permintaan tidak valid.")?
+                .send()
+                .await
+                .map_err(|_| "Layanan data mutu belum tersedia.")?;
         if !response.ok() {
             return Err(match response.status() {
                 401 | 403 => "Akses data belum tersedia atau tidak diizinkan untuk unit ini.",
