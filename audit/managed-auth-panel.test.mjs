@@ -8,17 +8,28 @@ const source = readFileSync(new URL("../apps/web/managed-auth/panel.js", import.
 const flush = () => new Promise(resolve => setImmediate(resolve));
 const profile = { access_token:"a".repeat(64), expires_in:240, session:{role_code:"PMKP",must_change_password:false,user_id:"00000000-0000-4000-8000-000000000001",primary_room_id:1} };
 
-function setup({href="https://aureka-rsudssma.pages.dev/#native-session", getSession=async()=>({data:null}), tokenResult={data:{token:"aaa.bbb.ccc"}}, getJWTToken, code=200, application=profile}={}) {
-  const requests=[], social=[], events=[], listeners={};
+function setup({href="https://aureka-rsudssma.pages.dev/#native-session", getSession=async()=>({data:null}), tokenResult={data:{token:"aaa.bbb.ccc"}}, getJWTToken, code=200, application=profile, emailResult={data:{user:{emailVerified:true},session:{access_token:"email.signed.jwt"}}}, otpResult=emailResult}={}) {
+  const requests=[], social=[], events=[], listeners={}, emails=[], otpCalls=[];
   let init=0, tokens=0, signouts=0, Panel;
   const login={}, logout={hidden:true,addEventListener(name,fn){this[name]=fn;}};
   const status={textContent:""};
   const form={querySelector:s=>s==='[type="submit"]'?login:logout,addEventListener(name,fn){this[name]=fn;}};
+  const el=()=>({value:"",checkValidity:()=>true,addEventListener(n,f){this[n]=f;}});
+  const inputs={email:el(),method:el(),password:el(),otp:el(),name:el()};
+  inputs.method.value="password";
+  const sendOtp=el(), emailSubmit=el(), labels={name:{},password:{},otp:{}};
+  const emailForm={hidden:false,querySelector(s){
+    const n=s.match(/^\[name="([^"]+)"\]$/);
+    if(n)return inputs[n[1]];
+    const f=s.match(/^\[data-field="([^"]+)"\]$/);
+    if(f)return labels[f[1]];
+    return s==='[type="submit"]'?emailSubmit:sendOtp;
+  },addEventListener(n,f){this[n]=f;}};
   class Element {
     isConnected=true;
     markup="";
     set innerHTML(v){this.markup=v;}
-    querySelector(s){return !this.markup?null:s==="form"?form:status;}
+    querySelector(s){return !this.markup?null:s==="form"||s==="[data-google-auth]"?form:s==="[data-email-auth]"?emailForm:status;}
     replaceChildren(){this.markup="";}
   }
   vm.runInNewContext(source,{
@@ -26,7 +37,10 @@ function setup({href="https://aureka-rsudssma.pages.dev/#native-session", getSes
     AUREKA_API_ORIGIN:new URL(href).origin === "https://feriprasetio.github.io" ? "https://aureka-github-auth.feri-prasetio.workers.dev" : "https://aureka-rsudssma.pages.dev",
     createAuthClient:()=>{init++;return {
       getSession,...(getJWTToken ? {getJWTToken} : {}),token:async()=>{tokens++;return tokenResult;},
-      signIn:{social:async v=>{social.push(v);return {data:{}};}},
+      signIn:{social:async v=>{social.push(v);return {data:{}};},email:async v=>{emails.push(v);return emailResult;},emailOtp:async v=>{otpCalls.push(v);return otpResult;}},
+      emailOtp:{sendVerificationOtp:async v=>{otpCalls.push(v);return {data:{}};},requestPasswordReset:async v=>{otpCalls.push(v);return {data:{}};},resetPassword:async v=>{otpCalls.push(v);return {data:{}};},verifyEmail:async v=>{otpCalls.push(v);return otpResult;}},
+      forgetPassword:{emailOtp:async v=>{otpCalls.push(v);return {data:{}};}},
+      signUp:{email:async v=>{emails.push(v);return {data:{}};}},
       signOut:async()=>{signouts++;return {data:{}};}
     };},HTMLElement:Element,customElements:{define:(_,ctor)=>{Panel=ctor;}},
     window:{addEventListener:(name,fn)=>{listeners[name]=fn;},dispatchEvent:event=>events.push(event)},
@@ -34,12 +48,14 @@ function setup({href="https://aureka-rsudssma.pages.dev/#native-session", getSes
     AbortSignal,fetch:async(url,options)=>{requests.push({url,options});return {status:code,ok:code===200,json:async()=>application};}
   });
   const panel=new Panel();panel.connectedCallback();
-  return {panel,form,login,logout,status,requests,social,events,listeners,calls:()=>({init,tokens,signouts})};
+  return {panel,form,login,logout,status,requests,social,events,listeners,emailForm,inputs,sendOtp,emails,otpCalls,calls:()=>({init,tokens,signouts})};
 }
-test("only Google login, fixed callback and no password or OTP fields",async()=>{
+test("direct email login and Google fallback with fixed callback",async()=>{
   const h=setup();await flush();
   assert.match(h.panel.markup,/Login with Google/);
-  assert.doesNotMatch(h.panel.markup,/<input|OTP|password/i);
+  assert.match(h.panel.markup,/type="email"/);
+  assert.match(h.panel.markup,/type="password"/);
+  assert.match(h.panel.markup,/Kode OTP/);
   h.form.submit({preventDefault(){}});await flush();
   assert.equal(h.social.length,1);
   assert.equal(h.social[0].provider,"google");
@@ -185,4 +201,57 @@ test("failed optional JWT helper falls back without forwarding opaque values",as
   await flush();
   assert.equal(h.calls().tokens,1);
   assert.equal(h.requests[0].options.headers.Authorization,"Bearer aaa.bbb.ccc");
+});
+
+test("email password sign-in exchanges documented access_token and opens verified handoff",async()=>{
+  const h=setup();await flush();
+  h.inputs.email.value="admin@example.invalid";h.inputs.password.value="test-password";
+  h.emailForm.submit({preventDefault(){}});await flush();
+  assert.equal(h.emails.length,1);
+  assert.equal(h.inputs.password.value,"");
+  assert.equal(h.requests.length,1);
+  assert.equal(h.requests[0].options.headers.Authorization,"Bearer email.signed.jwt");
+  assert.equal(h.events.length,1);
+  assert.equal(h.social.length,0);
+});
+test("email OTP uses same verified session exchange",async()=>{
+  const h=setup();await flush();
+  h.inputs.email.value="admin@example.invalid";h.inputs.method.value="otp";h.inputs.method.change();
+  h.sendOtp.click();await flush();
+  assert.equal(h.otpCalls[0].type,"sign-in");
+  h.inputs.otp.value="123456";h.emailForm.submit({preventDefault(){}});await flush();
+  assert.equal(h.otpCalls[1].otp,"123456");assert.equal(h.inputs.otp.value,"");
+  assert.equal(h.events.length,1);assert.equal(h.social.length,0);
+});
+test("email password and OTP cannot bypass app authorization",async()=>{
+  for(const mode of ["password","otp"]){
+    const h=setup({code:403});await flush();
+    h.inputs.email.value="user@example.invalid";h.inputs.method.value=mode;h.inputs.method.change();
+    h.inputs.password.value="test-password";h.inputs.otp.value="123456";
+    h.emailForm.submit({preventDefault(){}});await flush();
+    assert.equal(h.events.length,0);assert.equal(h.requests.length,1);
+  }
+});
+test("password reset is provider-side and does not mint AUREKA session",async()=>{
+  const h=setup();await flush();
+  h.inputs.email.value="admin@example.invalid";h.inputs.method.value="reset";h.inputs.method.change();
+  h.sendOtp.click();await flush();
+  h.inputs.password.value="new-test-password";h.inputs.otp.value="123456";
+  h.emailForm.submit({preventDefault(){}});await flush();
+  assert.equal(h.otpCalls.length,2);assert.equal(h.requests.length,0);
+  assert.equal(h.inputs.method.value,"password");assert.equal(h.events.length,0);
+});
+test("provider sign-in rejection never sends credentials to gateway",async()=>{
+  const h=setup({emailResult:{error:{code:"INVALID_EMAIL_OR_PASSWORD"}}});await flush();
+  h.inputs.email.value="admin@example.invalid";h.inputs.password.value="wrong-password";
+  h.emailForm.submit({preventDefault(){}});await flush();
+  assert.equal(h.requests.length,0);assert.equal(h.events.length,0);assert.equal(h.inputs.password.value,"");
+});
+
+test("verified direct sign-in supports top-level JWT returned by SDK",async()=>{
+  const h=setup({emailResult:{data:{user:{emailVerified:true},token:"root.signed.jwt"}}});await flush();
+  h.inputs.email.value="admin@example.invalid";h.inputs.password.value="test-password";
+  h.emailForm.submit({preventDefault(){}});await flush();
+  assert.equal(h.requests.length,1);assert.equal(h.events.length,1);
+  assert.equal(h.requests[0].options.headers.Authorization,"Bearer root.signed.jwt");
 });
