@@ -2741,5 +2741,22 @@
       "Per-device accessibility and production UAT",
       "Operational release gates unchanged"
     ]
+  },
+  "intelligence_quality_projection": {
+    "status": "implemented_unverified",
+    "issue": 227,
+    "parent_target_sha": "7beed6c19f3cdfcda7d53ae5bc13d5ccf6c211fc",
+    "scope": "Extract existing quality projection decoder into native-testable module. Enforce worker read-bundle bounds, scope, canonical strictly increasing profile UUIDs and cursor consistency; preserve null versus zero. No network route or provider changes.",
+    "changed_files": [
+      "apps/web/src/quality_projection.rs",
+      "apps/web/src/quality_aggregate.rs",
+      "apps/web/src/main.rs"
+    ],
+    "verification": "Four native unit tests added; CI pending. No production data tested.",
+    "remaining": [
+      "Production identity and authorized API transport",
+      "Real source materialization and role/unit acceptance",
+      "Operational UI wiring"
+    ]
   }
 }

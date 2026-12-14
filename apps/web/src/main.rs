@@ -87,6 +87,9 @@ mod extended_quality_workspace;
 #[cfg(target_arch = "wasm32")]
 mod quality_aggregate;
 
+#[cfg(any(test, target_arch = "wasm32"))]
+mod quality_projection;
+
 #[cfg(target_arch = "wasm32")]
 mod appearance_settings;
 

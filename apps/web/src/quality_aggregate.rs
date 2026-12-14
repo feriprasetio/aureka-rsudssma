@@ -2,149 +2,7 @@
 use leptos::prelude::*;
 use serde_json::{Value, json};
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct Scope {
-    room_id: u64,
-    year: u64,
-}
-
-#[derive(Clone, Debug)]
-struct Profile {
-    code: String,
-    title: String,
-    unit: Option<String>,
-    target: Option<String>,
-}
-
-#[derive(Clone, Debug)]
-struct Count {
-    month: u64,
-    grain: String,
-    total: u64,
-}
-
-#[derive(Clone, Debug)]
-struct Report {
-    month: u64,
-    total: u64,
-    period: Option<String>,
-}
-
-#[derive(Clone, Debug)]
-struct Projection {
-    profiles: Vec<Profile>,
-    has_more_profiles: bool,
-    counts: Vec<Count>,
-    reports: Vec<Report>,
-}
-
-fn page(value: &Value, scope: Scope) -> Option<&[Value]> {
-    let returned = Scope {
-        room_id: value["room_id"].as_u64()?,
-        year: value["year"].as_u64()?,
-    };
-    if returned != scope {
-        return None;
-    }
-    Some(value["items"].as_array()?.as_slice())
-}
-
-fn string(value: &Value) -> Option<String> {
-    let field = value.as_str()?.trim();
-    (!field.is_empty()).then(|| field.to_owned())
-}
-
-fn month(value: &Value) -> Option<u64> {
-    value["month"].as_u64().filter(|n| (1..=12).contains(n))
-}
-
-fn scoped(value: &Value, scope: Scope) -> Option<()> {
-    (value["room_id"].as_u64() == Some(scope.room_id)).then_some(())
-}
-
-impl Projection {
-    fn decode_envelope(scope: Scope, value: &Value) -> Option<Self> {
-        let returned = Scope {
-            room_id: value["room_id"].as_u64()?,
-            year: value["year"].as_u64()?,
-        };
-        if returned != scope {
-            return None;
-        }
-        Self::decode(
-            scope,
-            &value["profiles"],
-            &value["month_counts"],
-            &value["reporting_status"],
-        )
-    }
-
-    fn decode(scope: Scope, profiles: &Value, counts: &Value, reports: &Value) -> Option<Self> {
-        let mut seen_counts = std::collections::BTreeSet::new();
-        let mut seen_reports = std::collections::BTreeSet::new();
-        Some(Self {
-            profiles: page(profiles, scope)?
-                .iter()
-                .map(|row| {
-                    scoped(row, scope)?;
-                    if row["profile_year"].as_u64() != Some(scope.year)
-                        || row["status"] != "published"
-                        || row["is_active"] != true
-                    {
-                        return None;
-                    }
-                    let target = match (&row["target_value"], string(&row["target_operator"])) {
-                        (Value::Number(n), Some(op)) => Some(format!("{op} {n}")),
-                        (Value::String(n), Some(op)) if !n.trim().is_empty() => {
-                            Some(format!("{op} {n}"))
-                        }
-                        _ => None,
-                    };
-                    Some(Profile {
-                        code: string(&row["code"])?,
-                        title: string(&row["title"])?,
-                        unit: string(&row["unit_of_measure"]),
-                        target,
-                    })
-                })
-                .collect::<Option<_>>()?,
-            has_more_profiles: profiles["next_cursor"]
-                .as_str()
-                .is_some_and(|s| !s.is_empty()),
-            counts: page(counts, scope)?
-                .iter()
-                .map(|row| {
-                    scoped(row, scope)?;
-                    let month = month(row)?;
-                    let grain = string(&row["measurement_grain"])?;
-                    if !seen_counts.insert((month, grain.clone())) {
-                        return None;
-                    }
-                    Some(Count {
-                        month,
-                        grain,
-                        total: row["total"].as_u64()?,
-                    })
-                })
-                .collect::<Option<_>>()?,
-            reports: page(reports, scope)?
-                .iter()
-                .map(|row| {
-                    scoped(row, scope)?;
-                    let month = month(row)?;
-                    if !seen_reports.insert(month) {
-                        return None;
-                    }
-                    Some(Report {
-                        month,
-                        total: row["total"].as_u64()?,
-                        period: string(&row["latest_period"]),
-                    })
-                })
-                .collect::<Option<_>>()?,
-        })
-    }
-}
+use crate::quality_projection::{Projection, Scope};
 
 #[derive(Clone, Copy, PartialEq)]
 enum Fixture {
@@ -169,7 +27,8 @@ fn fixture(input: Fixture) -> Option<Projection> {
             scope,
             &json!({
                 "room_id": 30, "year": 2026,
-                "profiles": empty, "month_counts": empty, "reporting_status": empty
+                "profiles": {"room_id":30,"year":2026,"next_cursor":null,"items":[]},
+                "month_counts": empty, "reporting_status": empty
             }),
         );
     }
