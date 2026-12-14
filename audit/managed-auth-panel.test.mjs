@@ -8,7 +8,7 @@ const source = readFileSync(new URL("../apps/web/managed-auth/panel.js", import.
 const flush = () => new Promise(resolve => setImmediate(resolve));
 const profile = { access_token:"a".repeat(64), expires_in:240, session:{role_code:"PMKP",must_change_password:false,user_id:"00000000-0000-4000-8000-000000000001",primary_room_id:1} };
 
-function setup({href="https://aureka-rsudssma.pages.dev/#native-session", getSession=async()=>({data:null}), tokenResult={data:{token:"aaa.bbb.ccc"}}, code=200, application=profile}={}) {
+function setup({href="https://aureka-rsudssma.pages.dev/#native-session", getSession=async()=>({data:null}), tokenResult={data:{token:"aaa.bbb.ccc"}}, getJWTToken, code=200, application=profile}={}) {
   const requests=[], social=[], events=[], listeners={};
   let init=0, tokens=0, signouts=0, Panel;
   const login={}, logout={hidden:true,addEventListener(name,fn){this[name]=fn;}};
@@ -25,7 +25,7 @@ function setup({href="https://aureka-rsudssma.pages.dev/#native-session", getSes
     location:new URL(href),AUREKA_NEON_AUTH_URL:"https://fixture.invalid/auth",
     AUREKA_API_ORIGIN:new URL(href).origin === "https://feriprasetio.github.io" ? "https://aureka-github-auth.feri-prasetio.workers.dev" : "https://aureka-rsudssma.pages.dev",
     createAuthClient:()=>{init++;return {
-      getSession,token:async()=>{tokens++;return tokenResult;},
+      getSession,...(getJWTToken ? {getJWTToken} : {}),token:async()=>{tokens++;return tokenResult;},
       signIn:{social:async v=>{social.push(v);return {data:{}};}},
       signOut:async()=>{signouts++;return {data:{}};}
     };},HTMLElement:Element,customElements:{define:(_,ctor)=>{Panel=ctor;}},
@@ -150,4 +150,39 @@ test("neither opaque nor oversized token can create app access",async()=>{
     assert.equal(h.requests.length,0);
     assert.equal(h.events.length,0);
   }
+});
+
+test("documented response header yields JWT when session token is opaque and token endpoint fails",async()=>{
+  const h=setup({getSession:async options=>{
+    options.fetchOptions.onSuccess({response:{headers:{get:name=>name==="set-auth-jwt"?"signed.header.jwt":null}}});
+    return {data:{user:{emailVerified:true},session:{token:"opaque-session"}}};
+  },tokenResult:{error:{message:"endpoint failed"}}});
+  await flush();
+  assert.equal(h.calls().tokens,0);
+  assert.equal(h.requests[0].options.headers.Authorization,"Bearer signed.header.jwt");
+  assert.equal(h.events.length,1);
+});
+test("optional SDK JWT helper works when header and session token are absent",async()=>{
+  const h=setup({getSession:async()=>({data:{user:{emailVerified:true},session:{token:"opaque"}}}),getJWTToken:async()=>"sdk.signed.jwt",tokenResult:{error:{message:"endpoint failed"}}});
+  await flush();
+  assert.equal(h.calls().tokens,0);
+  assert.equal(h.requests[0].options.headers.Authorization,"Bearer sdk.signed.jwt");
+  assert.equal(h.events.length,1);
+});
+test("header JWT cannot authorize unverified or missing provider sessions",async()=>{
+  for (const data of [null,{user:{emailVerified:false}}]){
+    const h=setup({getSession:async options=>{
+      options.fetchOptions.onSuccess({response:{headers:{get:()=>"signed.header.jwt"}}});
+      return {data};
+    }});
+    await flush();
+    assert.equal(h.requests.length,0);
+    assert.equal(h.events.length,0);
+  }
+});
+test("failed optional JWT helper falls back without forwarding opaque values",async()=>{
+  const h=setup({getSession:async()=>({data:{user:{emailVerified:true}}}),getJWTToken:async()=>{throw Error("helper unavailable");}});
+  await flush();
+  assert.equal(h.calls().tokens,1);
+  assert.equal(h.requests[0].options.headers.Authorization,"Bearer aaa.bbb.ccc");
 });
