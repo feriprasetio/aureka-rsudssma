@@ -201,7 +201,7 @@ try {
   await page.locator('#native-session').waitFor();
   assert.equal(await page.locator('#native-session form').count(),0);
   assert.equal(await page.locator('#workspace-nav').count(),0);
-  await page.locator('a.brand').click();
+  await page.locator('#native-session .staff-login-back').click();
   await page.locator('#public-landing').waitFor();
   assert.equal(new URL(page.url()).hash,'#landing');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
