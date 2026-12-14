@@ -1,4 +1,17 @@
 {
+  "intelligence_production_route_coverage": {
+    "status": "implemented_unverified",
+    "target_parent_sha": "aaef5c1250a092f4c05b3165bbac1f3fa46aa61a",
+    "scope": "Production-shaped browser route coverage: 61 registry links plus FMEA overview, NARA and Insights, 2 viewports; dashboard authentication precondition remains tested. Mock session, no live data.",
+    "changed_files": [
+      "audit/browser-github-production.mjs",
+      "docs/INTELLIGENCE_PRODUCTION_ROUTE_COVERAGE.md"
+    ],
+    "verification": "Exact candidate CI pending. Render and fallback assertions do not establish operational parity.",
+    "remaining": [
+      "Live Google session, per-role and unit acceptance, real data adapters, visual comparison and device UAT"
+    ]
+  },
   "schema_version": 2,
   "source_repo": "feriprasetio/AUREKA-Hospital-Quality-Intelligence",
   "baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
