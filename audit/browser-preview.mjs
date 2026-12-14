@@ -716,6 +716,14 @@ try {
  await mascot.locator('.nara-mascot-render').waitFor({state:'detached'});
  console.log('AUREKA_NARA_ANIMATION=local GLB, six clips, timeline and close');
  assert.equal(mascotRequests,1);
+ // Mascot stays idle when closed; a reduced-motion browser must not autoplay.
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await mascot.getByRole('button',{name:'Buka maskot 3D'}).click();
+ await mascot.locator('.nara-mascot-render').waitFor({state:'visible'});
+ assert.equal(await mascot.getByRole('button',{name:'Putar animasi'}).getAttribute('aria-pressed'),'false');
+ await mascot.getByRole('button',{name:'Tutup maskot 3D'}).click();
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ assert.equal(mascotRequests,1);
  mascotUnavailable=true;
  await page.reload();
  await mascot.getByRole('button',{name:'Buka maskot 3D'}).click();

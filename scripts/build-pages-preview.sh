@@ -75,6 +75,9 @@ test -s dist/models/nara-mascot.glb
 cmp models/nara-mascot.glb dist/models/nara-mascot.glb
 test -s dist/models/nara-tengkawang-avatar.svg
 cmp models/nara-tengkawang-avatar.svg dist/models/nara-tengkawang-avatar.svg
+# Explicit transfer budgets for the optional local mascot assets.
+test "$(wc -c < dist/models/nara-mascot.glb)" -le 131072
+test "$(wc -c < dist/models/nara-tengkawang-avatar.svg)" -le 16384
 find dist -type f -name '*.wasm' -print -quit | grep -q .
 if find dist -type f -size +25M -print -quit | grep -q .; then
   echo "Pages asset exceeds 25 MiB" >&2

@@ -1,9 +1,9 @@
 //! NARA artifact presentation uses the existing Rust engine; no provider or clinical data access.
+use crate::nara_mascot::NaraActivity;
 use aureka_engine::{
     nara_artifacts::{self, Table},
     tabular,
 };
-use crate::nara_mascot::NaraActivity;
 use leptos::prelude::*;
 use serde_json::json;
 const EXAMPLE: &str = "Data contoh, bukan jawaban NARA.\n\n| Unit | Indikator |\n| --- | --- |\n| Unit A | 8 |\n| Unit B | 6 |\n\n[[NARA_VISUAL]]{\"title\":\"Contoh jumlah indikator\",\"chartType\":\"bar\",\"xKey\":\"unit\",\"series\":[{\"dataKey\":\"jumlah\",\"label\":\"Jumlah\"}],\"data\":[{\"unit\":\"Unit A\",\"jumlah\":8},{\"unit\":\"Unit B\",\"jumlah\":6}]}[[/NARA_VISUAL]]";

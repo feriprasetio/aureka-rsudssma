@@ -507,8 +507,11 @@ pub fn Mascot() -> impl IntoView {
             move || {
                 if opened.try_get_untracked() != Some(true)
                     || playing.try_get_untracked() != Some(true)
-                    || !motion_allowed()
                 {
+                    return;
+                }
+                if !motion_allowed() {
+                    playing.set(false);
                     return;
                 }
                 let duration = model.with_untracked(|m| {
@@ -517,10 +520,14 @@ pub fn Mascot() -> impl IntoView {
                         .map(|c| c.duration)
                 });
                 if let Some(d) = duration {
-                    progress.update(|p| *p = (*p + 0.125 / d).rem_euclid(1.));
+                    let next = (progress.get_untracked() + 0.2 / d).min(1.);
+                    progress.set(next);
+                    if next >= 1. {
+                        playing.set(false);
+                    }
                 }
             },
-            Duration::from_millis(125),
+            Duration::from_millis(200),
         ) {
             Ok(handle) => on_cleanup(move || handle.clear()),
             Err(_) => {
@@ -539,9 +546,9 @@ pub fn Mascot() -> impl IntoView {
             {move||if opened.get(){model.with(|m|m.as_ref().and_then(|m|pose(m,clip.get(),progress.get())).map(|tris|{let url=render(&tris,angle.get());view!{<img class="nara-mascot-render" src=url alt="NARA AI Tengkawang, berjas dokter dan ID card AUREKA, pose animasi"/>}}))}else{None}}
             <label>"Animasi asli"<select disabled=move||!model.with(|m|m.is_some()) prop:value=move||clip.get().to_string() on:change=move|ev|{if let Ok(i)=event_target_value(&ev).parse::<usize>()&&i<CLIPS.len(){follow_activity.set(false);playing.set(false);clip.set(i);progress.set(0.);}}>{CLIPS.into_iter().enumerate().map(|(i,(_,label))|view!{<option value=i.to_string()>{label}</option>}).collect_view()}</select></label>
             <label>"Posisi animasi"<input type="range" min="0" max="100" step="1" disabled=move||!model.with(|m|m.is_some()) prop:value=move||(progress.get()*100.).round().to_string() on:input=move|ev|{if let Ok(v)=event_target_value(&ev).parse::<f64>()&&v.is_finite(){follow_activity.set(false);playing.set(false);progress.set(v.clamp(0.,100.)/100.);}}/><output>{move||format!("{:.0}%",progress.get()*100.)}</output></label>
-            <div class="actions"><button type="button" disabled=move||!model.with(|m|m.is_some()) aria-pressed=move||playing.get().to_string() on:click=move|_|{follow_activity.set(false);if motion_allowed(){playing.update(|p|*p = !*p);}else{playing.set(false);status.set("Animasi dibatasi oleh preferensi gerak.".into());}}>{move||if playing.get(){"Jeda"}else{"Putar animasi"}}</button><button type="button" class="secondary" on:click=move|_|{follow_activity.set(false);playing.set(false);progress.set(0.);}>"Kembali ke awal"</button></div>
+            <div class="actions"><button type="button" disabled=move||!model.with(|m|m.is_some()) aria-pressed=move||playing.get().to_string() on:click=move|_|{follow_activity.set(false);if motion_allowed(){if !playing.get_untracked()&&progress.get_untracked()>=1.{progress.set(0.);}playing.update(|p|*p = !*p);}else{playing.set(false);status.set("Animasi dibatasi oleh preferensi gerak.".into());}}>{move||if playing.get(){"Jeda"}else{"Putar animasi"}}</button><button type="button" class="secondary" on:click=move|_|{follow_activity.set(false);playing.set(false);progress.set(0.);}>"Kembali ke awal"</button></div>
             <button type="button" class="secondary" aria-pressed=move||follow_activity.get().to_string() on:click=move|_|follow_activity.set(true)>"Ikuti aktivitas NARA"</button>
-            <p class="hint">"3D aktif hanya saat dibuka. Animasi mengikuti aktivitas antarmuka dan menghormati preferensi pengurangan gerak."</p>
+            <p class="hint">"3D aktif hanya saat dibuka. Animasi berjalan satu siklus per aktivitas lalu berhenti, sesuai preferensi gerak."</p>
             <div class="actions"><button type="button" disabled=move||!model.with(|m|m.is_some()) on:click=move|_|angle.update(|a|*a=(*a-30).rem_euclid(360))>"Putar kiri"</button><button type="button" disabled=move||!model.with(|m|m.is_some()) on:click=move|_|angle.update(|a|*a=(*a+30).rem_euclid(360))>"Putar kanan"</button><button type="button" class="secondary" on:click=move|_|angle.set(0)>"Reset"</button></div>
         </div>
         <div class="nara-avatar-frame" hidden=move||opened.get()&&model.with(|m|m.is_some())><img class="nara-avatar" src="./models/nara-tengkawang-avatar.svg" alt="Avatar NARA" width="160" height="160"/></div>
