@@ -7,3 +7,7 @@ preview_urls = false
 [[services]]
 binding = "AUREKA_API"
 service = "aureka-rsudssma"
+
+[vars]
+# Independent gate: requires approved backend read transport and acceptance.
+AUREKA_QUALITY_GATEWAY_ENABLED = "0"

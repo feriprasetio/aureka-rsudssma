@@ -1879,18 +1879,6 @@
     "scope": "Synthetic code and test integration preserving default fixture-only frontend, native ephemeral PostgreSQL harness, both browser regression sets and corrected dashboard formatting. No production runtime or release promotion.",
     "release_allowed": false
   },
-  "intelligence_risk_advisory": {
-    "status": "implemented_unverified",
-    "issue": 230,
-    "parent_target_sha": "88c35a3f0cee142ca2ccca30ca9d356cc6e41fb0",
-    "scope": "Separate stateless hosted advisory calculators for risk and FMEA using existing risk_workflow engine. Blank inputs, no record identifiers, no persistence, no approval, existing data-unavailable boundary retained.",
-    "verification": "Existing engine source parity tests; exact build and hosted interaction verification pending.",
-    "remaining": [
-      "Authorized risk register and FMEA adapters",
-      "Clinical owner review and live UAT",
-      "Backend audit trail and transition enforcement"
-    ]
-  },
   "authorized_quality_lock_reconciliation": {
     "status": "lock_checksum_reconciled_ci_pending",
     "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
@@ -2917,6 +2905,18 @@
       "Clinical workflow parity and production UAT"
     ]
   },
+  "intelligence_risk_advisory": {
+    "status": "implemented_unverified",
+    "issue": 230,
+    "parent_target_sha": "88c35a3f0cee142ca2ccca30ca9d356cc6e41fb0",
+    "scope": "Separate stateless hosted advisory calculators for risk and FMEA using existing risk_workflow engine. Blank inputs, no record identifiers, no persistence, no approval, existing data-unavailable boundary retained.",
+    "verification": "Existing engine source parity tests; exact build and hosted interaction verification pending.",
+    "remaining": [
+      "Authorized risk register and FMEA adapters",
+      "Clinical owner review and live UAT",
+      "Backend audit trail and transition enforcement"
+    ]
+  },
   "intelligence_quality_read_transport": {
     "status": "implemented_unverified",
     "issue": 227,
@@ -2928,5 +2928,18 @@
       "Gateway and hosted frontend transport",
       "Production data reconciliation and authorized UAT"
     ]
+  },
+  "intelligence_quality_gateway": {
+    "status": "implemented_unverified",
+    "issue": 227,
+    "parent_target_sha": "2980ff6e459bd94d04c4b6cda23ab7cb7e408b44",
+    "scope": "Default-disabled exact quality read gateway transport; preserves existing auth routes, opaque token checks, bounded original JSON and upstream authorization response. No frontend or live deployment.",
+    "verification": "Three additional gateway tests; exact CI pending.",
+    "remaining": [
+      "Merge and verify PR #237 backend",
+      "Approved runtime and live integration",
+      "Frontend read transport and authorized UAT"
+    ],
+    "integration_base_sha": "88c35a3f0cee142ca2ccca30ca9d356cc6e41fb0"
   }
 }
