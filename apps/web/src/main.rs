@@ -452,7 +452,8 @@ mod preview {
                         <nav id="workspace-nav" aria-label="Kategori utama AUREKA"
                             class:mobile-menu-open=move || mobile_menu_open.get()
                             on:keydown=move |event| {
-                                if event.key() == "Escape" {
+                                if event.key() == "Escape" && mobile_menu_open.get_untracked() {
+                                    event.prevent_default();
                                     mobile_menu_open.set(false);
                                     if let Some(trigger) = mobile_trigger.get_untracked() {
                                         let _ = trigger.focus();
@@ -476,14 +477,17 @@ mod preview {
                                 <details class="legacy-category" data-arctic-category=group.id node_ref=disclosure
                                     on:keydown=move |event| {
                                         if event.key() == "Escape" {
-                                            event.stop_propagation();
                                             if let Some(node) = disclosure.get_untracked() {
                                                 let _ = node.remove_attribute("open");
                                             }
-                                            if let Some(node) = trigger.get_untracked() {
-                                                let _ = node.focus();
+                                            // Let the mobile drawer handler close the drawer and restore
+                                            // focus to Lainnya, not to a summary inside the hidden drawer.
+                                            if !mobile_menu_open.get_untracked() {
+                                                event.stop_propagation();
+                                                if let Some(node) = trigger.get_untracked() {
+                                                    let _ = node.focus();
+                                                }
                                             }
-                                            mobile_menu_open.set(false);
                                         }
                                     }
                                     open=move || {
