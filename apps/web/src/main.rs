@@ -574,6 +574,7 @@ mod preview {
                                     data-workspace-section=destination.section.clone()
                                     data-workspace-module=destination.module.label()
                                     data-workspace-pattern=workspace_pattern
+                                    data-workspace-archetype=aureka_contracts::navigation::workspace_archetype(&destination)
                                     data-workspace-mode=move || layout_mode.get()
                                     on:keydown=move |event| {
                                         if event.key() == "Escape" && layout_mode.get_untracked() == "focus" {

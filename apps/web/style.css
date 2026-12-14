@@ -569,3 +569,38 @@ button{background:var(--accent);color:var(--on-accent);border-color:var(--accent
 #public-landing .entry-hero-copy .aureka-brand-full{display:flex;margin-bottom:20px;width:min(100%,348px)}
 #native-session .aureka-brand-full{display:flex;margin:0 0 20px;width:min(100%,278px)}
 @media(max-width:768px){.shell:not([data-entry=true]) .topbar .brand .aureka-brand-compact{display:none}.shell:not([data-entry=true]) .topbar .brand .aureka-brand-symbol{display:inline-flex}.aureka-brand-compact{width:104px}}
+
+/* Intelligence workspace: task-aware geometry; no new theme tokens or access policy.
+   Keep the existing pattern selectors as compatibility fallback. */
+#workspace-route[data-workspace-archetype] .workspace-heading{
+  gap:4px;margin-block-end:8px;padding-block:4px 8px
+}
+#workspace-route[data-workspace-archetype] .workspace-layout-controls{
+  padding-block:4px;margin-block-end:8px
+}
+#workspace-route[data-workspace-archetype="spreadsheet"] .table-scroll{
+  max-height:min(70dvh,800px);overflow:auto;overscroll-behavior:contain
+}
+#workspace-route[data-workspace-archetype="spreadsheet"] .portal-table thead th{
+  position:sticky;inset-block-start:0;background:var(--surface);z-index:1
+}
+#workspace-route[data-workspace-archetype="settings-form"] .workspace-form{
+  max-width:960px
+}
+#workspace-route[data-workspace-archetype="chat-artifact"] .nara-message-list{
+  max-height:min(60dvh,680px)
+}
+@container(min-width:850px){
+  #workspace-route[data-workspace-archetype="clinical-case"] .empty-workspace-body,
+  #workspace-route[data-workspace-archetype="master-detail"] .empty-workspace-body{
+    grid-template-columns:minmax(0,2fr) minmax(220px,1fr)
+  }
+}
+@media print{
+  #workspace-route[data-workspace-archetype="spreadsheet"] .table-scroll{
+    max-height:none;overflow:visible
+  }
+  #workspace-route[data-workspace-archetype="spreadsheet"] .portal-table thead th{
+    position:static
+  }
+}
