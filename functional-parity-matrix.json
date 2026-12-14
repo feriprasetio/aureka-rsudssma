@@ -2888,5 +2888,21 @@
       "Operational UI wiring"
     ],
     "integration_base_sha": "790c9a66a0315154aeff6cec31a39c08e79d9a4d"
+  },
+  "intelligence_clinical_route_contract": {
+    "status": "implemented_unverified",
+    "issue": 229,
+    "parent_target_sha": "ef851e58ee78c49a95d257ff27b56f0eb91b7ee0",
+    "source_reference": "d25b6a335add22456e0f4bfc931d59f083d61952:lib/aureka/workspace-route.ts",
+    "scope": "Separate reserved Clinical Pathway tabs from diagnosis deep-link identity in shared native-testable route contract. Preserve legacy section resolution and local fixture guard.",
+    "changed_files": [
+      "crates/contracts/src/navigation.rs",
+      "apps/web/src/clinical_workspace.rs"
+    ],
+    "verification": "Three native regression tests added; exact candidate CI pending.",
+    "remaining": [
+      "Authorized diagnosis catalog and clinical record transport",
+      "Clinical workflow parity and production UAT"
+    ]
   }
 }
