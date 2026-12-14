@@ -9,6 +9,8 @@ const api="https://aureka-github-auth.feri-prasetio.workers.dev";
 const fixtureSession={user_id:"00000000-0000-4000-8000-000000000001",role_code:"ADMIN",primary_room_id:null,must_change_password:false};
 const fixtureToken="a".repeat(64);
 let sessionReadbacks=0;
+let qualityMode="valid";
+let qualityReads=0;
 const mime={".html":"text/html; charset=utf-8",".js":"text/javascript",".css":"text/css",".wasm":"application/wasm",".svg":"image/svg+xml",".png":"image/png",".glb":"model/gltf-binary",".webmanifest":"application/manifest+json"};
 const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
 try {
@@ -22,6 +24,21 @@ try {
         return route.fulfill({status:401,headers:cors,contentType:"application/json",body:'{"error":"unauthorized"}'});
       sessionReadbacks++;
       return route.fulfill({status:200,headers:cors,contentType:"application/json",body:JSON.stringify(fixtureSession)});
+    }
+    if(url.origin===api && url.pathname==="/api/v1/quality/read-bundle"){
+      const cors={"access-control-allow-origin":base.origin,"access-control-allow-methods":"POST","access-control-allow-headers":"authorization,content-type","cache-control":"no-store"};
+      if(route.request().method()==="OPTIONS") return route.fulfill({status:204,headers:cors});
+      if(route.request().method()!=="POST"||route.request().headers().authorization!=="Bearer "+fixtureToken)
+        return route.fulfill({status:401,headers:cors,contentType:"application/json",body:'{"error":"unauthorized"}'});
+      assert.deepEqual(route.request().postDataJSON(),{room_id:30,year:2027,limit:20,after:null});
+      qualityReads++;
+      if(qualityMode==="denied") return route.fulfill({status:403,headers:cors,contentType:"application/json",body:'{"error":"forbidden"}'});
+      const room=qualityMode==="wrong-scope"?31:30;
+      const body={room_id:room,year:2027,
+        profiles:{room_id:room,year:2027,next_cursor:null,items:[{id:"00000000-0000-4000-8000-000000000001",room_id:room,profile_year:2027,status:"published",is_active:true,code:"QA-TEST",title:"Synthetic quality profile",unit_of_measure:"%",target_operator:">=",target_value:80}]},
+        month_counts:{room_id:room,year:2027,items:[{room_id:room,month:1,measurement_grain:"monthly",total:0}]},
+        reporting_status:{room_id:room,year:2027,items:[]}};
+      return route.fulfill({status:200,headers:cors,contentType:"application/json",body:JSON.stringify(body)});
     }
     if(url.origin!==base.origin||!url.pathname.startsWith(base.pathname)) return route.abort();
     const rel=decodeURIComponent(url.pathname.slice(base.pathname.length))||"index.html";
@@ -39,7 +56,7 @@ try {
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await page.goto(base.href);
   await page.locator("#public-landing").waitFor();
-  await page.locator("#header-account a.entry-primary").click();
+  await page.locator("#gateway-access").click();
   await page.getByRole("button",{name:"Login with Google",exact:true}).waitFor();
   // Inject only a synthetic exchange response; the real Rust listener must
   // independently read it back from the mock gateway before opening dashboard.
@@ -64,6 +81,29 @@ try {
   assert.equal(await page.locator("#native-session").count(),0);
   assert.equal(await page.locator("#workspace-nav").isVisible(),false);
   assert.match(await page.locator("#header-account").innerText(),/ADMIN/);
+  // Hosted Quality reader: explicit read only, no local fixture or stale success.
+  await page.evaluate(()=>{window.location.hash="#/indikator-mutu/monitoring";});
+  await page.locator("#hosted-quality-reader").waitFor();
+  assert.equal(qualityReads,0);
+  await page.locator("#hosted-quality-unit").fill("30");
+  await page.locator("#hosted-quality-year").fill("2027");
+  await page.locator("#hosted-quality-load").click();
+  await page.locator("#hosted-quality-ready").waitFor();
+  assert.match(await page.locator("#hosted-quality-ready").innerText(),/QA-TEST/);
+  assert.match(await page.locator("#hosted-quality-ready").innerText(),/Belum ada status laporan/);
+  assert.equal(await page.locator("#hosted-quality-ready").innerText().then(t=>t.includes(fixtureToken)),false);
+  assert.equal(await page.locator("#quality-aggregate").count(),0);
+  qualityMode="wrong-scope";
+  await page.locator("#hosted-quality-load").click();
+  await page.locator("#hosted-quality-error").waitFor();
+  assert.match(await page.locator("#hosted-quality-error").innerText(),/cakupan/);
+  assert.equal(await page.locator("#hosted-quality-ready").count(),0);
+  qualityMode="denied";
+  await page.locator("#hosted-quality-load").click();
+  await page.locator("#hosted-quality-error").waitFor();
+  assert.match(await page.locator("#hosted-quality-error").innerText(),/tidak diizinkan/);
+  assert.equal(await page.locator("#hosted-quality-ready").count(),0);
+  assert.equal(qualityReads,3);
   // Verify the production-shaped artifact, not the local-origin laboratory.
   // Explicit snapshot of the navigation leaf registry, plus FMEA overview,
   // NARA and Insights. A deliberately mocked session is not live UAT.
