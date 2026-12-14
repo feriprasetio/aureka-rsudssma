@@ -1,6 +1,14 @@
 # AUREKA RSUD Sultan Syarif Mohamad Alkadrie — Rust
 
-**Status: DEVELOPMENT FOUNDATION — NOT PRODUCTION READY.** This is the independently tested clean-Rust foundation published on the default branch so the actual code is visible in GitHub. It is not a complete replacement of AUREKA, does not process patient records, and is not authorized for production cutover.
+## Current architecture and repository maintenance
+
+GitHub Pages publishes the Rust/Leptos frontend from main; Cloudflare Worker and Neon PostgreSQL remain the backend and database target. Cloudflare Pages publishing is paused. Supabase Auth is the owner-directed identity-provider cutover target (PR #250); existing Neon/Firebase compatibility routes must remain until the new login and authorization pass end-to-end acceptance. Do not infer production readiness from merged code. See [deployment policy](docs/CLOUDFLARE_PAGES_SINGLE_DEPLOY.md) and [release evidence](docs/PRODUCTION_RELEASE_EVIDENCE.md).
+
+Repository hygiene is implemented in `scripts/repository-hygiene.py`: report on main integration, daily guarded cleanup, and manual dry-run by default. Only unchanged, old, merged, unprotected, unreferenced branch tips and allowlisted old PR preview artifacts (three-day threshold and ten newest retained) can be removed; active PRs, production artifacts, release evidence, and database resources are excluded. Never delete historical migration or clinical verification files until their replacement is validated.
+
+## Historical migration evidence
+
+**Status: active migration and integration — full production acceptance not yet verified.** This is the independently tested clean-Rust foundation published on the default branch so the actual code is visible in GitHub. It is not a complete replacement of AUREKA, does not process patient records, and is not authorized for production cutover.
 
 ## Source and scope
 
@@ -33,7 +41,7 @@ cargo build --locked --release --target wasm32-unknown-unknown -p aureka-web
 cd apps/web && trunk build --release --locked
 ```
 
-Use only a dedicated synthetic PostgreSQL database for integration tests. Do not configure production credentials. No deployment workflow is enabled by this snapshot.
+Use only a dedicated synthetic PostgreSQL database for integration tests. Do not configure production credentials. GitHub Pages is the active frontend publication path; Cloudflare Pages publishing remains paused. Historical statements below describe the original migration snapshots, not current runtime readiness.
 
 ## Verified evidence
 
