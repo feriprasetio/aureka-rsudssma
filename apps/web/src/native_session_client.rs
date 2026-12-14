@@ -322,7 +322,9 @@ fn refresh_session(
         };
         let result = call(path, None, Some(&current.access_token))
             .await
-            .and_then(|v| serde_json::from_value::<Session>(v).map_err(|_| "Respons sesi tidak valid."));
+            .and_then(|v| {
+                serde_json::from_value::<Session>(v).map_err(|_| "Respons sesi tidak valid.")
+            });
         if !login.with_untracked(|v| {
             v.as_ref()
                 .is_some_and(|item| item.access_token == current.access_token)
@@ -371,7 +373,6 @@ pub fn VerifiedAccountWorkspace(
                     <div><dt>"Status sesi"</dt><dd id="verified-session-status">{if session.must_change_password { "Wajib mengganti kata sandi" } else { "Terverifikasi" }}</dd></div>
                     <div><dt>"Peran akun"</dt><dd id="verified-account-role">{session.role_code}</dd></div>
                     <div><dt>"Unit utama"</dt><dd id="verified-account-unit">{session.primary_room_id.map_or_else(|| "Belum ditetapkan".into(), |id| format!("Unit {id}"))}</dd></div>
-                    <div><dt>"Metode masuk"</dt><dd>{if managed_google_configured() { "Google" } else { "Akun staf" }}</dd></div>
                 </dl>
                 <p class="hint">"Informasi berasal dari sesi aplikasi terakhir yang diperiksa server. Hak akses tindakan tetap diverifikasi server. Nama lengkap dan perubahan profil belum tersedia."</p>
                 <div class="actions">
