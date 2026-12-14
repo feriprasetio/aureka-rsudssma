@@ -45,6 +45,7 @@ pub(crate) struct Report {
 pub(crate) struct Projection {
     pub(crate) profiles: Vec<Profile>,
     pub(crate) has_more_profiles: bool,
+    pub(crate) next_cursor: Option<String>,
     pub(crate) counts: Vec<Count>,
     pub(crate) reports: Vec<Report>,
 }
@@ -93,6 +94,28 @@ impl Projection {
         )
     }
 
+    pub(crate) fn decode_requested_page(
+        scope: Scope,
+        value: &Value,
+        after: Option<&str>,
+        limit: usize,
+    ) -> Option<Self> {
+        if !(1..=100).contains(&limit) || after.is_some_and(|cursor| !valid_cursor(cursor)) {
+            return None;
+        }
+        let projection = Self::decode_envelope(scope, value)?;
+        let rows = value["profiles"]["items"].as_array()?;
+        if rows.len() > limit
+            || (projection.next_cursor.is_some() && rows.len() != limit)
+            || after.is_some_and(|cursor| {
+                rows.iter().any(|row| row["id"].as_str().is_none_or(|id| id <= cursor))
+            })
+        {
+            return None;
+        }
+        Some(projection)
+    }
+
     fn decode(scope: Scope, profiles: &Value, counts: &Value, reports: &Value) -> Option<Self> {
         let profile_rows = page(profiles, scope)?;
         let count_rows = page(counts, scope)?;
@@ -108,11 +131,12 @@ impl Projection {
             }
             previous = Some(id);
         }
-        let has_more_profiles = match profiles.get("next_cursor")? {
-            Value::Null => false,
-            Value::String(cursor) if previous == Some(cursor.as_str()) => true,
+        let next_cursor = match profiles.get("next_cursor")? {
+            Value::Null => None,
+            Value::String(cursor) if previous == Some(cursor.as_str()) => Some(cursor.clone()),
             _ => return None,
         };
+        let has_more_profiles = next_cursor.is_some();
         let mut seen_counts = std::collections::BTreeSet::new();
         let mut seen_reports = std::collections::BTreeSet::new();
         Some(Self {
@@ -142,6 +166,7 @@ impl Projection {
                 })
                 .collect::<Option<_>>()?,
             has_more_profiles,
+            next_cursor,
             counts: count_rows
                 .iter()
                 .map(|row| {
@@ -240,6 +265,27 @@ mod tests {
         v = envelope();
         v["reporting_status"]["year"] = json!(2026);
         assert!(Projection::decode_envelope(scope(), &v).is_none());
+    }
+
+    #[test]
+    fn requested_page_rejects_replayed_cursor_and_enforces_limit() {
+        let mut v = envelope();
+        assert!(Projection::decode_requested_page(scope(), &v, None, 1).is_some());
+        assert!(Projection::decode_requested_page(scope(), &v, Some(ID), 1).is_none());
+        assert!(Projection::decode_requested_page(scope(), &v, Some("bad"), 1).is_none());
+        assert!(Projection::decode_requested_page(scope(), &v, None, 2).is_none());
+        let next = "00000000-0000-4000-8000-000000000002";
+        v["profiles"]["items"][0]["id"] = json!(next);
+        v["profiles"]["next_cursor"] = Value::Null;
+        let page = Projection::decode_requested_page(scope(), &v, Some(ID), 1).unwrap();
+        assert_eq!(page.next_cursor, None);
+        let row = v["profiles"]["items"][0].clone();
+        v["profiles"]["items"] = json!([row, {
+            "id": "00000000-0000-4000-8000-000000000003",
+            "room_id": 30, "profile_year": 2027, "status": "published",
+            "is_active": true, "code": "NEXT", "title": "Synthetic"
+        }]);
+        assert!(Projection::decode_requested_page(scope(), &v, Some(ID), 1).is_none());
     }
 
     #[test]
