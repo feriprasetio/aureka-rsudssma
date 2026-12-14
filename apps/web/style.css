@@ -622,6 +622,46 @@ button{background:var(--accent);color:var(--on-accent);border-color:var(--accent
 @keyframes nara-companion-ack{0%,100%{transform:translateY(0)}45%{transform:translateY(-4px)}}
 @media(max-width:480px){.nara-mascot-card{padding:12px;gap:8px}.nara-companion-header{grid-column:1}.nara-avatar-frame{width:92px}.nara-companion-subtitle{font-size:.78rem}}
 
+/* Living Intelligence: scoped to the public landing; existing workspace untouched. */
+#public-landing[data-landing-design=v5]{gap:clamp(20px,3vw,36px)}
+#public-landing[data-landing-design=v5] .entry-hero{grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);align-items:center;gap:clamp(22px,4vw,60px);padding:clamp(22px,5vw,68px);border-radius:24px;background:linear-gradient(125deg,var(--public-card) 35%,var(--public-tint));min-height:400px}
+#public-landing[data-landing-design=v5] .entry-hero h1{font-size:clamp(2rem,4.6vw,4.15rem);line-height:1.08;letter-spacing:-.055em;margin-block:14px 20px;max-width:17ch;text-wrap:balance}
+#public-landing[data-landing-design=v5] .entry-hero-copy .aureka-brand-full{width:min(100%,250px);margin-bottom:18px}
+#public-landing[data-landing-design=v5] .entry-actions{justify-content:flex-start;margin-top:26px}
+#public-landing .living-trust{font-size:.78rem!important;margin-top:16px!important;line-height:1.6!important}
+#public-landing .living-stage{min-width:0;display:grid;gap:12px;align-content:center;text-align:center}
+#public-landing .living-kicker{font-size:.74rem;font-weight:750;letter-spacing:.105em;color:var(--public-accent);margin:0 0 10px;line-height:1.5}
+#public-landing .living-stage .nara-mascot-card{grid-template-columns:minmax(0,1fr);gap:12px;justify-items:center;background:transparent;border:0;padding:0;text-align:center;box-shadow:none}
+#public-landing .living-stage .nara-companion-header{grid-column:1;grid-row:2;min-width:0}
+#public-landing .living-stage .nara-companion-header h3{font-size:1.45rem;margin:0 0 6px;color:var(--public-ink)}
+#public-landing .living-stage .nara-avatar-frame{grid-column:1;grid-row:1;justify-self:center;width:min(100%,260px);aspect-ratio:1;background:var(--public-card);border:1px solid var(--public-line)}
+#public-landing .living-stage .nara-mascot-card>button{grid-column:1;grid-row:3;justify-self:center;min-height:44px}
+#public-landing .living-stage .nara-mascot-card>div:not(.nara-companion-header):not(.nara-avatar-frame){width:100%;max-width:360px}
+#public-landing .living-stage .nara-mascot-card select{max-width:100%}
+#public-landing .living-concierge{display:grid;grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr);align-items:start;gap:clamp(20px,4vw,56px);border:1px solid var(--public-line);border-radius:20px;background:var(--public-card);padding:clamp(20px,4vw,40px)}
+#public-landing .living-intro h2,#public-landing .living-public-heading h2{font-size:clamp(1.55rem,3vw,2.35rem);letter-spacing:-.035em;line-height:1.18;margin:0 0 12px;text-wrap:balance}
+#public-landing .living-intro p:not(.living-kicker),#public-landing .living-public-heading p:not(.living-kicker){color:var(--public-muted);line-height:1.65;margin:0}
+#public-landing .living-guide{display:grid;gap:12px;min-width:0}
+#public-landing .living-search{display:grid;gap:7px}
+#public-landing .living-search label{font-size:.85rem;font-weight:650}
+#public-landing .living-search-row{display:flex;gap:8px;min-width:0}
+#public-landing .living-search input{flex:1;min-width:0;width:100%;box-sizing:border-box;min-height:48px;padding:10px 12px;font-size:16px;border:1px solid var(--public-line);border-radius:10px;background:var(--public-bg);color:var(--public-ink)}
+#public-landing .living-search button{min-height:48px;border-radius:10px}
+#public-landing .living-topics{display:flex;flex-wrap:wrap;gap:6px}
+#public-landing .living-topics button{white-space:normal;min-height:44px;text-align:left;font-size:.85rem;border-radius:10px}
+#public-landing .living-topics button[aria-pressed=true]{border-color:var(--public-accent);color:var(--public-accent);background:var(--public-tint)}
+#public-landing .living-response{background:var(--public-tint);padding:14px 16px;border-radius:12px;line-height:1.65;overflow-wrap:anywhere}
+#public-landing .living-response p{margin:0;font-size:.92rem}
+#public-landing .living-open-topic{margin-top:10px;min-height:44px}
+#public-landing .living-public-heading{padding:8px 2px 0}
+#public-landing :is(button,input,a):focus-visible{outline:2px solid var(--public-accent);outline-offset:3px}
+@media(max-width:720px){
+  #public-landing[data-landing-design=v5] .entry-hero,#public-landing .living-concierge{grid-template-columns:minmax(0,1fr);min-height:0;border-radius:16px;padding:20px 16px}
+  #public-landing[data-landing-design=v5] .entry-hero h1{font-size:clamp(2rem,8vw,3.15rem)}
+  #public-landing .living-stage .nara-avatar-frame{width:min(100%,190px)}
+}
+@media(prefers-reduced-motion:reduce){#public-landing .nara-avatar{animation:none!important}}
+
 /* Compact authentication entry, aligned with the legacy single-column form. */
 #native-session.native-auth-card:has(#managed-session){grid-template-columns:minmax(0,1fr);max-width:460px;margin:20px auto;border-radius:16px}
 #native-session:has(#managed-session) .staff-login-identity{padding:20px 24px;background:var(--surface);border-inline-end:0;border-block-end:1px solid var(--border);align-items:center;text-align:center}
