@@ -108,7 +108,8 @@ impl Projection {
         if rows.len() > limit
             || (projection.next_cursor.is_some() && rows.len() != limit)
             || after.is_some_and(|cursor| {
-                rows.iter().any(|row| row["id"].as_str().is_none_or(|id| id <= cursor))
+                rows.iter()
+                    .any(|row| row["id"].as_str().is_none_or(|id| id <= cursor))
             })
         {
             return None;
