@@ -34,6 +34,8 @@ jobs:
           persist-credentials: false
       - name: Require committed Cargo.lock
         run: test -s Cargo.lock
+      - name: Verify repository hygiene safety policy
+        run: python3 scripts/repository-hygiene.py --self-test
       - run: cargo fmt --all --check
       - run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - run: cargo test --locked --workspace
@@ -94,7 +96,7 @@ jobs:
           name: aureka-rust-foundation-preview
           path: apps/web/dist/
           if-no-files-found: error
-          retention-days: 7
+          retention-days: ${{ github.event_name == 'pull_request' && 3 || 7 }}
   dependency-audit:
     name: AUREKA required dependency audit
     runs-on: ubuntu-latest
