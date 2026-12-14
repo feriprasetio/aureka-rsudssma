@@ -2916,5 +2916,18 @@
       "Gateway and hosted frontend transport",
       "Production data reconciliation and authorized UAT"
     ]
+  },
+  "intelligence_quality_gateway": {
+    "status": "implemented_unverified",
+    "issue": 227,
+    "parent_target_sha": "2980ff6e459bd94d04c4b6cda23ab7cb7e408b44",
+    "scope": "Default-disabled exact quality read gateway transport; preserves existing auth routes, opaque token checks, bounded original JSON and upstream authorization response. No frontend or live deployment.",
+    "verification": "Three additional gateway tests; exact CI pending.",
+    "remaining": [
+      "Merge and verify PR #237 backend",
+      "Approved runtime and live integration",
+      "Frontend read transport and authorized UAT"
+    ],
+    "integration_base_sha": "88c35a3f0cee142ca2ccca30ca9d356cc6e41fb0"
   }
 }
