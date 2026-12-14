@@ -2707,5 +2707,26 @@
       "Exact release authorization and authenticated UAT"
     ],
     "release_allowed": false
+  },
+  "intelligence_workspace_foundation": {
+    "status": "implemented_unverified",
+    "source_reference": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "parent_target_sha": "aaef5c1250a092f4c05b3165bbac1f3fa46aa61a",
+    "scope": "Presentation-only task archetype metadata and compact responsive geometry; existing route ownership and hosted fixture boundary preserved.",
+    "changed_files": [
+      "crates/contracts/src/navigation.rs",
+      "apps/web/src/main.rs",
+      "apps/web/src/actionable_dashboard.rs",
+      "apps/web/style.css",
+      "docs/INTELLIGENCE_WORKSPACE_EXECUTION.md"
+    ],
+    "verification": "Native contract tests added; exact candidate CI and authenticated browser acceptance pending.",
+    "remaining": [
+      "Operational authenticated adapters per page",
+      "Full legacy workflow and visual parity",
+      "Canvas editor is an embedded task, not a new route",
+      "Per-device accessibility and production UAT",
+      "Operational release gates unchanged"
+    ]
   }
 }

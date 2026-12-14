@@ -297,6 +297,7 @@ mod ui {
         view! {
             <section id="actionable-dashboard" class="panel" aria-labelledby="dashboard-title"
                 data-workspace-pattern="command-center"
+                data-workspace-archetype="command-center"
                 data-workspace-mode=move || layout_mode.get()
                 on:keydown=move |event| {
                     if event.key() == "Escape" && layout_mode.get_untracked() == "focus" {
