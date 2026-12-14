@@ -672,12 +672,11 @@ mod preview {
                                         {(!(destination.module == Module::Settings && (destination.section == "appearance" || (production && matches!(destination.section.as_str(), "profile" | "security"))))).then(|| view! {
                                             <crate::empty_workspace::EmptyWorkspace destination=destination.clone()/>
                                         })}
+                                        {(destination.module == Module::Nara).then(|| view! {
+                                            <crate::nara_workspace::HostedNara/>
+                                        })}
                                         {(production && destination.module == Module::Risk && matches!(destination.section.as_str(), "overview" | "register" | "fmea" | "fmea-overview") || production && destination.module == Module::Safety && destination.section == "fmea-reactive").then(|| view! {
                                             <crate::risk_workspace::RiskAdvisory fmea=matches!(destination.section.as_str(), "fmea" | "fmea-overview" | "fmea-reactive")/>
-                                        })}
-                                        {(destination.module == Module::Nara).then(|| view! {
-                                            <crate::nara_mascot::Mascot/>
-                                            <crate::nara_workspace::LocalGuidanceWorkspace/>
                                         })}
                                         {aureka_contracts::navigation::CENTRAL_IMPORT_TARGETS.iter().any(|target|
                                             aureka_contracts::navigation::resolve_workspace_hash(target.href) == destination

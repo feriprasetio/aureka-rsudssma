@@ -1,16 +1,4 @@
 {
-  "intelligence_risk_advisory": {
-    "status": "implemented_unverified",
-    "issue": 230,
-    "parent_target_sha": "88c35a3f0cee142ca2ccca30ca9d356cc6e41fb0",
-    "scope": "Separate stateless hosted advisory calculators for risk and FMEA using existing risk_workflow engine. Blank inputs, no record identifiers, no persistence, no approval, existing data-unavailable boundary retained.",
-    "verification": "Existing engine source parity tests; exact build and hosted interaction verification pending.",
-    "remaining": [
-      "Authorized risk register and FMEA adapters",
-      "Clinical owner review and live UAT",
-      "Backend audit trail and transition enforcement"
-    ]
-  },
   "intelligence_production_route_coverage": {
     "status": "implemented_unverified",
     "target_parent_sha": "aaef5c1250a092f4c05b3165bbac1f3fa46aa61a",
@@ -1890,6 +1878,18 @@
     ],
     "scope": "Synthetic code and test integration preserving default fixture-only frontend, native ephemeral PostgreSQL harness, both browser regression sets and corrected dashboard formatting. No production runtime or release promotion.",
     "release_allowed": false
+  },
+  "intelligence_risk_advisory": {
+    "status": "implemented_unverified",
+    "issue": 230,
+    "parent_target_sha": "88c35a3f0cee142ca2ccca30ca9d356cc6e41fb0",
+    "scope": "Separate stateless hosted advisory calculators for risk and FMEA using existing risk_workflow engine. Blank inputs, no record identifiers, no persistence, no approval, existing data-unavailable boundary retained.",
+    "verification": "Existing engine source parity tests; exact build and hosted interaction verification pending.",
+    "remaining": [
+      "Authorized risk register and FMEA adapters",
+      "Clinical owner review and live UAT",
+      "Backend audit trail and transition enforcement"
+    ]
   },
   "authorized_quality_lock_reconciliation": {
     "status": "lock_checksum_reconciled_ci_pending",
