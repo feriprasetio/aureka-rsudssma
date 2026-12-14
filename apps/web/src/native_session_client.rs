@@ -254,7 +254,10 @@ pub fn install_managed_session_listener(
                 }
                 _ => {
                     let _ = call(MANAGED_LOGOUT_PATH, None, Some(&value.access_token)).await;
-                    notice.set("Sesi aplikasi belum dapat diverifikasi. Silakan coba masuk kembali.".into());
+                    notice.set(
+                        "Sesi aplikasi belum dapat diverifikasi. Silakan coba masuk kembali."
+                            .into(),
+                    );
                 }
             }
         });
