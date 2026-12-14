@@ -69,7 +69,9 @@ fn public_intent(query: &str) -> Option<usize> {
     for (index, (_, _, aliases, _)) in TOPICS.iter().enumerate() {
         let score = normalized
             .split(|c: char| !c.is_alphanumeric())
-            .filter(|word| !word.is_empty() && aliases.split_whitespace().any(|alias| alias == *word))
+            .filter(|word| {
+                !word.is_empty() && aliases.split_whitespace().any(|alias| alias == *word)
+            })
             .count();
         if score > best_score {
             best = Some(index);
