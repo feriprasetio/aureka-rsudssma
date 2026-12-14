@@ -41,11 +41,11 @@ pub struct QualityBundle {
     pub reporting_status: ReadAggregate,
 }
 
-fn valid_scope(room: i64, year: i32) -> bool {
+pub(crate) fn valid_scope(room: i64, year: i32) -> bool {
     (1..=MAX_ROOM).contains(&room) && (2000..=2100).contains(&year)
 }
 
-fn valid_cursor(cursor: &str) -> bool {
+pub(crate) fn valid_cursor(cursor: &str) -> bool {
     cursor.len() == 36
         && cursor != "00000000-0000-0000-0000-000000000000"
         && cursor.bytes().enumerate().all(|(i, b)| {
