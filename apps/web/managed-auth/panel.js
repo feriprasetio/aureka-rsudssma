@@ -115,7 +115,7 @@ class ManagedAuthPanel extends HTMLElement {
       // authenticated provider session. Keep it local to this refresh only.
       let headerToken = initialHeader;
       const hasInitialJwt = initial?.user?.emailVerified === true &&
-        [initialHeader, initial.session?.token, initial.session?.access_token].some(isJwt);
+        [initialHeader, initial.token, initial.access_token, initial.session?.token, initial.session?.access_token].some(isJwt);
       const provider = hasInitialJwt ? initial : assertSuccess(await client.getSession({
         fetchOptions: {
           onSuccess: ctx => {
@@ -139,7 +139,7 @@ class ManagedAuthPanel extends HTMLElement {
       // Neon SDK documents a JWT in getSession().data.session.token.
       // Older SDK responses can expose an opaque session token instead.
       // Only forward JWT-shaped values; the Worker verifies all claims and signatures.
-      let token = [headerToken, provider.session?.access_token, provider.session?.token].find(isJwt);
+      let token = [headerToken, provider.access_token, provider.token, provider.session?.access_token, provider.session?.token].find(isJwt);
       if (!token && typeof client.getJWTToken === "function") {
         try {
           const value = await client.getJWTToken();
@@ -211,7 +211,7 @@ class ManagedAuthPanel extends HTMLElement {
             return;
           }
           if (action === "send-otp") {
-            if (mode === "reset") assertSuccess(await client.emailOtp.requestPasswordReset({email}));
+            if (mode === "reset") assertSuccess(await client.forgetPassword.emailOtp({email}));
             else if (mode === "otp" || mode === "verify") assertSuccess(await client.emailOtp.sendVerificationOtp({email,type:mode === "verify" ? "email-verification" : "sign-in"}));
             else return;
             status.textContent = "Jika email dapat menerima kode, periksa kotak masuk dan folder spam.";

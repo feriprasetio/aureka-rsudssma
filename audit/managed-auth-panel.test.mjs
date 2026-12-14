@@ -39,6 +39,7 @@ function setup({href="https://aureka-rsudssma.pages.dev/#native-session", getSes
       getSession,...(getJWTToken ? {getJWTToken} : {}),token:async()=>{tokens++;return tokenResult;},
       signIn:{social:async v=>{social.push(v);return {data:{}};},email:async v=>{emails.push(v);return emailResult;},emailOtp:async v=>{otpCalls.push(v);return otpResult;}},
       emailOtp:{sendVerificationOtp:async v=>{otpCalls.push(v);return {data:{}};},requestPasswordReset:async v=>{otpCalls.push(v);return {data:{}};},resetPassword:async v=>{otpCalls.push(v);return {data:{}};},verifyEmail:async v=>{otpCalls.push(v);return otpResult;}},
+      forgetPassword:{emailOtp:async v=>{otpCalls.push(v);return {data:{}};}},
       signUp:{email:async v=>{emails.push(v);return {data:{}};}},
       signOut:async()=>{signouts++;return {data:{}};}
     };},HTMLElement:Element,customElements:{define:(_,ctor)=>{Panel=ctor;}},
@@ -245,4 +246,12 @@ test("provider sign-in rejection never sends credentials to gateway",async()=>{
   h.inputs.email.value="admin@example.invalid";h.inputs.password.value="wrong-password";
   h.emailForm.submit({preventDefault(){}});await flush();
   assert.equal(h.requests.length,0);assert.equal(h.events.length,0);assert.equal(h.inputs.password.value,"");
+});
+
+test("verified direct sign-in supports top-level JWT returned by SDK",async()=>{
+  const h=setup({emailResult:{data:{user:{emailVerified:true},token:"root.signed.jwt"}}});await flush();
+  h.inputs.email.value="admin@example.invalid";h.inputs.password.value="test-password";
+  h.emailForm.submit({preventDefault(){}});await flush();
+  assert.equal(h.requests.length,1);assert.equal(h.events.length,1);
+  assert.equal(h.requests[0].options.headers.Authorization,"Bearer root.signed.jwt");
 });
