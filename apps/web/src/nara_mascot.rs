@@ -1,4 +1,4 @@
-//! Local GLB triangle projection; only loads the pinned original when requested.
+//! Local Tengkawang GLB projection with responsive, opt-in 3D and contextual motion.
 use gloo_net::http::Request;
 use leptos::leptos_dom::helpers::set_interval_with_handle;
 use leptos::{prelude::*, task::spawn_local};
@@ -343,7 +343,7 @@ fn pose(model: &Model, clip: usize, progress: f64) -> Option<Vec<Tri>> {
     (!out.is_empty()).then_some(out)
 }
 fn decode(b: &[u8]) -> Option<Model> {
-    if b.len() != 93_216 || b.get(..4)? != b"glTF" || u32at(b, 4)? != 2 || u32at(b, 8)? != b.len() {
+    if b.len() != 95_072 || b.get(..4)? != b"glTF" || u32at(b, 4)? != 2 || u32at(b, 8)? != b.len() {
         return None;
     }
     let end = 20usize.checked_add(u32at(b, 12)?)?;
@@ -419,8 +419,66 @@ fn render(tris: &[Tri], angle: i32) -> String {
     }
     url
 }
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum NaraActivity {
+    Ready,
+    Reading,
+    Drafting,
+    Saved,
+}
+impl NaraActivity {
+    fn id(self) -> &'static str {
+        match self {
+            Self::Ready => "ready",
+            Self::Reading => "reading",
+            Self::Drafting => "drafting",
+            Self::Saved => "saved",
+        }
+    }
+    fn label(self) -> &'static str {
+        match self {
+            Self::Ready => "Siap membantu",
+            Self::Reading => "Panduan mutu dipilih",
+            Self::Drafting => "Menunggu pertanyaan selesai",
+            Self::Saved => "Draf tersimpan di sesi lokal — belum dikirim",
+        }
+    }
+    fn clip(self) -> usize {
+        match self {
+            Self::Ready => 0,
+            Self::Reading => 3,
+            Self::Drafting => 2,
+            Self::Saved => 5,
+        }
+    }
+}
+fn motion_allowed() -> bool {
+    let Some(window) = web_sys::window() else {
+        return false;
+    };
+    let Some(document) = window.document() else {
+        return false;
+    };
+    if document.hidden()
+        || document
+            .query_selector(".shell[data-motion=off]")
+            .ok()
+            .flatten()
+            .is_some()
+    {
+        return false;
+    }
+    !window
+        .match_media("(prefers-reduced-motion: reduce)")
+        .ok()
+        .flatten()
+        .is_some_and(|media| media.matches())
+}
+
 #[component]
 pub fn Mascot() -> impl IntoView {
+    let activity = use_context::<RwSignal<NaraActivity>>()
+        .unwrap_or_else(|| RwSignal::new(NaraActivity::Ready));
     let opened = RwSignal::new(false);
     let busy = RwSignal::new(false);
     let model = RwSignal::new(None::<Model>);
@@ -429,10 +487,20 @@ pub fn Mascot() -> impl IntoView {
     let clip = RwSignal::new(0usize);
     let progress = RwSignal::new(0.0_f64);
     let playing = RwSignal::new(false);
-    // Register a timer only during opt-in playback. Effect cleanup cancels it
-    // on pause, close and unmount; the idle UI schedules no animation ticks.
+    let follow_activity = RwSignal::new(true);
     Effect::new(move |_| {
-        if !opened.get() || !playing.get() {
+        let state = activity.get();
+        if follow_activity.get() {
+            clip.set(state.clip());
+            progress.set(0.);
+            if opened.get() && model.with(|m| m.is_some()) {
+                playing.set(motion_allowed());
+            }
+        }
+    });
+    // Only animate expanded 3D while visible; cleanup cancels on pause, close and unmount.
+    Effect::new(move |_| {
+        if !opened.get() || !playing.get() || !model.with(|m| m.is_some()) {
             return;
         }
         match set_interval_with_handle(
@@ -442,13 +510,21 @@ pub fn Mascot() -> impl IntoView {
                 {
                     return;
                 }
+                if !motion_allowed() {
+                    playing.set(false);
+                    return;
+                }
                 let duration = model.with_untracked(|m| {
                     m.as_ref()
                         .and_then(|m| m.clips.get(clip.get_untracked()))
                         .map(|c| c.duration)
                 });
                 if let Some(d) = duration {
-                    progress.update(|p| *p = (*p + 0.2 / d).rem_euclid(1.));
+                    let next = (progress.get_untracked() + 0.2 / d).min(1.);
+                    progress.set(next);
+                    if next >= 1. {
+                        playing.set(false);
+                    }
                 }
             },
             Duration::from_millis(200),
@@ -460,19 +536,21 @@ pub fn Mascot() -> impl IntoView {
             }
         }
     });
-    view! {<article class="portal-card nara-mascot-card"><h3>"NARA · Maskot medis"</h3><p>"NARA siap menyambut Anda."</p>
+    view! {<article class="portal-card nara-mascot-card" data-nara-activity=move||activity.get().id()>
+        <div class="nara-companion-header"><div class="nara-companion-copy"><h3>"NARA AI"</h3><p class="nara-companion-subtitle">"Asisten mutu rumah sakit · Tengkawang"</p><p class="nara-activity" role="status">{move||activity.get().label()}</p></div></div>
         <button type="button" class="secondary" disabled=move||busy.get() aria-expanded=move||opened.get().to_string() on:click=move|_|{
-            if opened.get_untracked(){playing.set(false);opened.set(false);return;}opened.set(true);if model.with_untracked(|v|v.is_some()){return;}busy.set(true);status.set("Memuat NARA…".into());
+            if opened.get_untracked(){playing.set(false);opened.set(false);return;}opened.set(true);follow_activity.set(true);if model.with_untracked(|v|v.is_some()){playing.set(motion_allowed());return;}busy.set(true);status.set("Memuat NARA…".into());
             spawn_local(async move{let loaded=async{let response=Request::get("./models/nara-mascot.glb").send().await.ok()?;if !response.ok()||busy.try_get_untracked().is_none(){return None;}let bytes=response.binary().await.ok()?;busy.try_get_untracked()?;decode(&bytes)}.await;if busy.try_get_untracked().is_none(){return;}match loaded{Some(m)=>{let _=model.try_set(Some(m));let _=status.try_set("NARA siap ditampilkan.".into());},None=>{let _=status.try_set("Animasi tidak tersedia. Avatar NARA ditampilkan.".into());}}let _=busy.try_set(false);});
         }>{move||if opened.get(){"Tutup maskot 3D"}else{"Buka maskot 3D"}}</button>
         <div hidden=move||!opened.get()><p role="status">{move||status.get()}</p>
-            {move||if opened.get(){model.with(|m|m.as_ref().and_then(|m|pose(m,clip.get(),progress.get())).map(|tris|{let url=render(&tris,angle.get());view!{<img class="nara-mascot-render" src=url alt="NARA, maskot orangutan medis, pose animasi"/>}}))}else{None}}
-            <label>"Animasi asli"<select disabled=move||!model.with(|m|m.is_some()) prop:value=move||clip.get().to_string() on:change=move|ev|{if let Ok(i)=event_target_value(&ev).parse::<usize>()&&i<CLIPS.len(){playing.set(false);clip.set(i);progress.set(0.);}}>{CLIPS.into_iter().enumerate().map(|(i,(_,label))|view!{<option value=i.to_string()>{label}</option>}).collect_view()}</select></label>
-            <label>"Posisi animasi"<input type="range" min="0" max="100" step="1" disabled=move||!model.with(|m|m.is_some()) prop:value=move||(progress.get()*100.).round().to_string() on:input=move|ev|{if let Ok(v)=event_target_value(&ev).parse::<f64>()&&v.is_finite(){playing.set(false);progress.set(v.clamp(0.,100.)/100.);}}/><output>{move||format!("{:.0}%",progress.get()*100.)}</output></label>
-            <div class="actions"><button type="button" disabled=move||!model.with(|m|m.is_some()) aria-pressed=move||playing.get().to_string() on:click=move|_|playing.update(|p|*p = !*p)>{move||if playing.get(){"Jeda"}else{"Putar animasi"}}</button><button type="button" class="secondary" on:click=move|_|{playing.set(false);progress.set(0.);}>"Kembali ke awal"</button></div>
-            <p class="hint">"Animasi NARA tidak diputar otomatis."</p>
+            {move||if opened.get(){model.with(|m|m.as_ref().and_then(|m|pose(m,clip.get(),progress.get())).map(|tris|{let url=render(&tris,angle.get());view!{<img class="nara-mascot-render" src=url alt="NARA AI Tengkawang, berjas dokter dan ID card AUREKA, pose animasi"/>}}))}else{None}}
+            <label>"Animasi asli"<select disabled=move||!model.with(|m|m.is_some()) prop:value=move||clip.get().to_string() on:change=move|ev|{if let Ok(i)=event_target_value(&ev).parse::<usize>()&&i<CLIPS.len(){follow_activity.set(false);playing.set(false);clip.set(i);progress.set(0.);}}>{CLIPS.into_iter().enumerate().map(|(i,(_,label))|view!{<option value=i.to_string()>{label}</option>}).collect_view()}</select></label>
+            <label>"Posisi animasi"<input type="range" min="0" max="100" step="1" disabled=move||!model.with(|m|m.is_some()) prop:value=move||(progress.get()*100.).round().to_string() on:input=move|ev|{if let Ok(v)=event_target_value(&ev).parse::<f64>()&&v.is_finite(){follow_activity.set(false);playing.set(false);progress.set(v.clamp(0.,100.)/100.);}}/><output>{move||format!("{:.0}%",progress.get()*100.)}</output></label>
+            <div class="actions"><button type="button" disabled=move||!model.with(|m|m.is_some()) aria-pressed=move||playing.get().to_string() on:click=move|_|{follow_activity.set(false);if motion_allowed(){if !playing.get_untracked()&&progress.get_untracked()>=1.{progress.set(0.);}playing.update(|p|*p = !*p);}else{playing.set(false);status.set("Animasi dibatasi oleh preferensi gerak.".into());}}>{move||if playing.get(){"Jeda"}else{"Putar animasi"}}</button><button type="button" class="secondary" on:click=move|_|{follow_activity.set(false);playing.set(false);progress.set(0.);}>"Kembali ke awal"</button></div>
+            <button type="button" class="secondary" aria-pressed=move||follow_activity.get().to_string() on:click=move|_|follow_activity.set(true)>"Ikuti aktivitas NARA"</button>
+            <p class="hint">"3D aktif hanya saat dibuka. Animasi berjalan satu siklus per aktivitas lalu berhenti, sesuai preferensi gerak."</p>
             <div class="actions"><button type="button" disabled=move||!model.with(|m|m.is_some()) on:click=move|_|angle.update(|a|*a=(*a-30).rem_euclid(360))>"Putar kiri"</button><button type="button" disabled=move||!model.with(|m|m.is_some()) on:click=move|_|angle.update(|a|*a=(*a+30).rem_euclid(360))>"Putar kanan"</button><button type="button" class="secondary" on:click=move|_|angle.set(0)>"Reset"</button></div>
         </div>
-        <div hidden=move||opened.get()&&model.with(|m|m.is_some())><svg viewBox="0 0 100 100" width="100" height="100" role="img" aria-label="Avatar NARA"><circle cx="18" cy="47" r="12" fill="#a64d27"/><circle cx="82" cy="47" r="12" fill="#a64d27"/><ellipse cx="50" cy="43" rx="35" ry="36" fill="#ad522b"/><ellipse cx="50" cy="48" rx="26" ry="27" fill="#deb08a"/><circle cx="39" cy="42" r="4" fill="#30221d"/><circle cx="61" cy="42" r="4" fill="#30221d"/><path d="M40 59 Q50 67 60 59" fill="none" stroke="#523328"/><path d="M20 100 V85 Q50 65 80 85 V100" fill="#f8fafc" stroke="#94a3b8"/></svg></div>
+        <div class="nara-avatar-frame" hidden=move||opened.get()&&model.with(|m|m.is_some())><img class="nara-avatar" src="./models/nara-tengkawang-avatar.svg" alt="Avatar NARA" width="160" height="160"/></div>
     </article>}
 }
