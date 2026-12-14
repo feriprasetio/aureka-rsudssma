@@ -36,10 +36,10 @@ try {
   await page.goto(base.href);
   await page.locator('.shell').waitFor();
   await page.locator('#public-landing').waitFor();
-  assert.equal(await page.locator('#public-landing').getAttribute('data-landing-design'),'v4');
+  assert.equal(await page.locator('#public-landing').getAttribute('data-landing-design'),'v5');
   assert.equal(await page.locator('.entry-hero-index,.entry-tab-number,.entry-tab-copy').count(),0);
   assert.equal(await page.locator('.entry-tabs button').count(),4);
-  assert.equal(await page.locator('.entry-hero h1').innerText(),'Mutu pelayanan.\nKeselamatan pasien.');
+  assert.equal(await page.locator('.entry-hero h1').innerText(),'Data yang bermakna.\nPelayanan yang lebih baik.');
   assert.equal(await page.locator('#public-landing .entry-indicator').count(),13);
   await page.locator('#public-inm-search').fill('  kkt  ');
   await page.locator('#public-inm-count').filter({hasText:'1 dari 13 indikator'}).waitFor();
@@ -58,6 +58,20 @@ try {
   assert.equal(await page.locator('#public-landing .entry-indicator:visible').count(),13);
   assert.equal(await page.locator('#workspace-nav').count(),0);
   assert.equal(await page.locator('#public-landing a[href="#native-session"]').count(),0);
+  await page.locator('#public-landing .nara-avatar').waitFor();
+  await page.locator('#public-landing .nara-avatar').evaluate(image=>image.decode());
+  assert.equal(served.some(s=>s.endsWith('/models/nara-mascot.glb')),false,'3D model must remain opt-in');
+  const beforeGuide=served.length;
+  await page.locator('#living-question').fill('apa itu FMEA');
+  await page.locator('.living-search button').click();
+  await page.locator('.living-response').filter({hasText:'FMEA menilai potensi kegagalan'}).waitFor();
+  await page.locator('.living-open-topic').click();
+  await page.locator('#public-risk').waitFor();
+  await page.locator('#living-question').fill('zzzz');
+  await page.locator('.living-search button').click();
+  await page.locator('.living-response').filter({hasText:'Topik belum ditemukan'}).waitFor();
+  await page.getByRole('button',{name:'Indikator Nasional Mutu',exact:true}).click();
+  assert.equal(served.length,beforeGuide,'NARA local guide must not request data');
   const entryRequests=served.length;
   for(const width of [320,390,768,1363,1440]){
     await page.setViewportSize({width,height:936});
