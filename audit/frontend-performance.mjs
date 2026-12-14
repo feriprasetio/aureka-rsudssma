@@ -99,12 +99,16 @@ try {
       const mascot=page.locator('.nara-mascot-card');await mascot.waitFor();
       assert.equal(await page.evaluate(()=>window.__timers.size),0,'Idle mascot must not schedule animation');
       const portrait=mascot.getByRole('img',{name:'Avatar NARA'});
-      await portrait.waitFor({state:'visible'});
-      await portrait.evaluate(img=>img.decode());
+      await portrait.waitFor();
+      await portrait.evaluate(image=>image.decode());
       assert.match(await portrait.getAttribute('src'),/nara-tengkawang-portrait\.webp$/);
-      assert.equal(await mascot.locator('button,select,input,output').count(),0,'No legacy 3D player controls');
-      assert.equal(await page.evaluate(()=>performance.getEntriesByType('resource').filter(r=>r.name.endsWith('.glb')).length),0,'Portrait must not load GLB');
-      assert.equal(await page.evaluate(()=>window.__timers.size),0,'Portrait must not schedule JS animation');
+      assert.equal(await mascot.locator('button,select,input,output').count(),0,'Approved portrait has no legacy 3D controls');
+      assert.equal(await portrait.evaluate(img=>getComputedStyle(img).animationIterationCount),'1','Portrait motion is finite');
+      await page.emulateMedia({reducedMotion:'reduce'});
+      assert.equal(await portrait.evaluate(img=>getComputedStyle(img).animationName),'none','Reduced motion disables portrait animation');
+      await page.emulateMedia({reducedMotion:'no-preference'});
+      assert.equal(await page.evaluate(()=>performance.getEntriesByType('resource').some(r=>r.name.endsWith('.glb'))),false,'Do not download inactive 3D models');
+      assert.equal(await page.evaluate(()=>window.__timers.size),0,'Portrait must not start polling or animation timers');
     }
     const sum_samples=[];
     if(process.env.AUREKA_BENCH_CALCULATION==='1'){
