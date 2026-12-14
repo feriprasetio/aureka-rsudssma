@@ -73,6 +73,8 @@ assert {p.attrib["id"] for p in root.findall(".//s:path", ns)} == {"symbol-prima
 PY
 test -s dist/models/nara-mascot.glb
 cmp models/nara-mascot.glb dist/models/nara-mascot.glb
+test -s dist/models/nara-tengkawang-avatar.svg
+cmp models/nara-tengkawang-avatar.svg dist/models/nara-tengkawang-avatar.svg
 find dist -type f -name '*.wasm' -print -quit | grep -q .
 if find dist -type f -size +25M -print -quit | grep -q .; then
   echo "Pages asset exceeds 25 MiB" >&2

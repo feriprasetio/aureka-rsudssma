@@ -3,6 +3,7 @@ use aureka_engine::{
     nara_artifacts::{self, Table},
     tabular,
 };
+use crate::nara_mascot::NaraActivity;
 use leptos::prelude::*;
 use serde_json::json;
 const EXAMPLE: &str = "Data contoh, bukan jawaban NARA.\n\n| Unit | Indikator |\n| --- | --- |\n| Unit A | 8 |\n| Unit B | 6 |\n\n[[NARA_VISUAL]]{\"title\":\"Contoh jumlah indikator\",\"chartType\":\"bar\",\"xKey\":\"unit\",\"series\":[{\"dataKey\":\"jumlah\",\"label\":\"Jumlah\"}],\"data\":[{\"unit\":\"Unit A\",\"jumlah\":8},{\"unit\":\"Unit B\",\"jumlah\":6}]}[[/NARA_VISUAL]]";
@@ -47,11 +48,19 @@ fn csv_url(table: &Table) -> String {
 }
 #[component]
 pub fn NaraWorkspace() -> impl IntoView {
+    provide_context(RwSignal::new(NaraActivity::Ready));
     view! { <LocalGuidanceWorkspace/><ConversationWorkspace/><ArtifactWorkspace/> }
 }
 #[component]
+pub fn HostedNara() -> impl IntoView {
+    provide_context(RwSignal::new(NaraActivity::Ready));
+    view! { <crate::nara_mascot::Mascot/><LocalGuidanceWorkspace/> }
+}
+
+#[component]
 pub fn LocalGuidanceWorkspace() -> impl IntoView {
     let selected = RwSignal::new(0usize);
+    let activity = use_context::<RwSignal<NaraActivity>>();
     view! {
         <section class="panel portal workspace-form" id="nara-local-guidance">
             <h2>"NARA · Panduan mutu"</h2>
@@ -62,6 +71,9 @@ pub fn LocalGuidanceWorkspace() -> impl IntoView {
                         && index < aureka_engine::nara_guidance::TOPICS.len()
                     {
                         selected.set(index);
+                        if let Some(activity) = activity {
+                            activity.set(NaraActivity::Reading);
+                        }
                     }
                 }>
                     {aureka_engine::nara_guidance::TOPICS.into_iter().enumerate().map(|(index, topic)| view! {
@@ -134,6 +146,7 @@ struct Session {
 }
 #[component]
 fn ConversationWorkspace() -> impl IntoView {
+    let activity = expect_context::<RwSignal<NaraActivity>>();
     let sessions = RwSignal::new(vec![Session {
         id: 1,
         title: "Sesi contoh baru".into(),
@@ -154,14 +167,14 @@ fn ConversationWorkspace() -> impl IntoView {
         <div hidden=move||tab.get()!="chat" class="nara-session-layout"><aside class="portal-card">
             <button type="button" class="secondary" aria-expanded=move||history.get().to_string() on:click=move|_|history.update(|v|*v = !*v)>{move||if history.get(){"Ciutkan riwayat"}else{"Tampilkan riwayat"}}</button>
             <div hidden=move||!history.get()>
-            <button type="button" disabled=move||sessions.with(|all|all.len()>=50) on:click=move|_|{let id=next.get_untracked();next.set(id.saturating_add(1));sessions.update(|s|s.insert(0,Session{id,title:"Sesi contoh baru".into(),messages:vec![]}));current.set(id);prompt.set(String::new());status.set(String::new());}>"Sesi baru"</button>
+            <button type="button" disabled=move||sessions.with(|all|all.len()>=50) on:click=move|_|{let id=next.get_untracked();next.set(id.saturating_add(1));sessions.update(|s|s.insert(0,Session{id,title:"Sesi contoh baru".into(),messages:vec![]}));current.set(id);prompt.set(String::new());status.set(String::new());activity.set(NaraActivity::Ready);}>"Sesi baru"</button>
             <label>"Cari sesi"<input type="search" prop:value=move||query.get() on:input=move|ev|query.set(event_target_value(&ev))/></label>
             {move||{let q=query.get().to_lowercase();sessions.with(|all|all.iter().filter(|s|s.title.to_lowercase().contains(&q)).map(|s|(s.id,s.title.clone())).collect::<Vec<_>>()).into_iter().map(|(id,title)|{view!{<div class="actions"><button type="button" class="secondary" aria-pressed=move||(current.get()==id).to_string() on:click=move|_|{current.set(id);prompt.set(String::new());status.set(String::new());}>{title}</button><button type="button" class="secondary" aria-label="Hapus sesi contoh" on:click=move|_|{sessions.update(|all|all.retain(|x|x.id!=id));if current.get_untracked()==id{current.set(sessions.with_untracked(|all|all.first().map(|s|s.id).unwrap_or(0)));prompt.set(String::new());}status.set("Sesi dihapus.".into());}>"Hapus"</button></div>}}).collect_view()}}
             </div></aside><article class="portal-card">
             {move||{let id=current.get();sessions.with(|all|all.iter().find(|s|s.id==id).cloned()).map(|s|view!{<h3>{s.title}</h3><div class="nara-message-list">{s.messages.into_iter().map(|m|view!{<article class="portal-card"><strong>"Pertanyaan contoh"</strong><p>{m}</p><p class="hint">"Pertanyaan belum dikirim."</p></article>}).collect_view()}</div>})}}
-            <label>"Pertanyaan"<textarea maxlength="1000" prop:value=move||prompt.get() on:input=move|ev|prompt.set(event_target_value(&ev))/></label>
+            <label>"Pertanyaan"<textarea maxlength="1000" prop:value=move||prompt.get() on:input=move|ev|{let value=event_target_value(&ev);activity.set(if value.trim().is_empty(){NaraActivity::Ready}else{NaraActivity::Drafting});prompt.set(value);}/></label>
             <button type="button" disabled=move||current.get()==0||prompt.get().trim().is_empty() on:click=move|_|{let value=prompt.get_untracked();let id=current.get_untracked();if value.trim().is_empty()||value.len()>4000{return;}
-                    if sessions.with_untracked(|all|all.iter().any(|s|s.id==id&&s.messages.len()>=30)){status.set("Batas 30 pertanyaan per sesi contoh.".into());return;}sessions.update(|all|{if let Some(s)=all.iter_mut().find(|s|s.id==id){if s.messages.is_empty(){s.title=value.chars().take(60).collect();}s.messages.push(value);}});prompt.set(String::new());status.set("Pertanyaan ditambahkan ke draf, belum dikirim.".into());}>"Catat pertanyaan contoh"</button><p role="status">{move||status.get()}</p>
+                    if sessions.with_untracked(|all|all.iter().any(|s|s.id==id&&s.messages.len()>=30)){status.set("Batas 30 pertanyaan per sesi contoh.".into());return;}sessions.update(|all|{if let Some(s)=all.iter_mut().find(|s|s.id==id){if s.messages.is_empty(){s.title=value.chars().take(60).collect();}s.messages.push(value);}});prompt.set(String::new());status.set("Pertanyaan ditambahkan ke draf, belum dikirim.".into());activity.set(NaraActivity::Saved);}>"Catat pertanyaan contoh"</button><p role="status">{move||status.get()}</p>
         </article></div>
         <div hidden=move||tab.get()!="icd"><h3>"Telaah diagnosis ICD-10"</h3><p>"Daftar diagnosis, usulan kode dan persetujuan klinis belum tersedia."</p><a href="#/pasien/statistik/icd">"Lihat contoh agregat ICD-10"</a></div>
     </section>}

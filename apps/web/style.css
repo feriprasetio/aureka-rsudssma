@@ -604,3 +604,20 @@ button{background:var(--accent);color:var(--on-accent);border-color:var(--accent
     position:static
   }
 }
+
+/* NARA Tengkawang: calm clinical presentation and bounded, semantic motion. */
+.nara-mascot-card{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:12px;padding:18px;border:1px solid var(--border);border-radius:14px;background:var(--surface);box-shadow:none}
+.nara-companion-header{grid-column:1/-1;min-width:0}.nara-companion-copy h3{margin:0;font-size:1.1rem;letter-spacing:-.025em}.nara-companion-subtitle{margin:3px 0;color:var(--muted);font-size:.85rem}
+.nara-activity{display:inline-block;margin:8px 0 0;padding:4px 9px;border-radius:999px;font-size:.76rem;font-weight:600;color:var(--text);background:var(--field)}
+.nara-mascot-card>button{grid-column:1;justify-self:start}.nara-mascot-card>div:not(.nara-companion-header):not(.nara-avatar-frame){grid-column:1/-1;min-width:0}
+.nara-avatar-frame{grid-column:2;grid-row:1/3;align-self:center;justify-self:end;display:grid;place-items:center;width:clamp(92px,20vw,148px);aspect-ratio:1;border-radius:50%;background:var(--field);overflow:hidden}
+.nara-avatar-frame[hidden]{display:none!important}.nara-avatar{display:block;width:94%;height:auto;transform-origin:50% 75%;animation:nara-companion-breathe 5.4s ease-in-out infinite}
+.nara-mascot-card[data-nara-activity=reading] .nara-avatar{animation:nara-companion-read 3.6s ease-in-out 2}
+.nara-mascot-card[data-nara-activity=drafting] .nara-avatar{animation:nara-companion-listen 3.6s ease-in-out infinite}
+.nara-mascot-card[data-nara-activity=saved] .nara-avatar{animation:nara-companion-ack .65s ease-out 1}
+.nara-mascot-render{margin-inline:auto;max-width:320px;object-fit:contain}
+@keyframes nara-companion-breathe{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-2px) scale(1.012)}}
+@keyframes nara-companion-read{0%,100%{transform:rotate(0)}45%{transform:rotate(-2deg) translateY(-2px)}}
+@keyframes nara-companion-listen{0%,100%{transform:rotate(0)}50%{transform:rotate(2deg)}}
+@keyframes nara-companion-ack{0%,100%{transform:translateY(0)}45%{transform:translateY(-4px)}}
+@media(max-width:480px){.nara-mascot-card{padding:12px;gap:8px}.nara-companion-header{grid-column:1}.nara-avatar-frame{width:92px}.nara-companion-subtitle{font-size:.78rem}}

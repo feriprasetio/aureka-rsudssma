@@ -699,10 +699,15 @@ try {
  const mascot = page.locator('.nara-mascot-card');
  await mascot.waitFor();
  assert.equal(mascotRequests,0);
+ assert.match(await mascot.getByRole('img',{name:'Avatar NARA'}).getAttribute('src'),/nara-tengkawang-avatar\.svg$/);
+ await page.locator('#nara-guidance-topic').selectOption('1');
+ await page.waitForFunction(()=>document.querySelector('.nara-mascot-card')?.dataset.naraActivity==='reading');
  await mascot.getByRole('button',{name:'Buka maskot 3D'}).click();
  await mascot.locator('.nara-mascot-render').waitFor({state:'visible'});
  await mascot.locator('.nara-mascot-render').evaluate(image=>image.decode());
  assert.equal(await mascot.getByLabel('Animasi asli').locator('option').count(),6);
+ assert.equal(await mascot.getByRole('button',{name:'Ikuti aktivitas NARA'}).getAttribute('aria-pressed'),'true');
+ await mascot.getByRole('button',{name:'Ikuti aktivitas NARA'}).waitFor();
  await mascot.getByLabel('Animasi asli').selectOption('1');
  await mascot.getByLabel('Posisi animasi').fill('50');
  assert.match(await mascot.locator('output').innerText(),/50%/);
