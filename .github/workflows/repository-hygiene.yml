@@ -51,7 +51,7 @@ jobs:
       - name: Inventory and guarded cleanup
         env:
           GH_TOKEN: ${{ github.token }}
-          APPLY: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.apply) }}
+          APPLY: ${{ github.event_name == 'push' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.apply) }}
         run: |
           if [ "$APPLY" = true ]; then
             python3 scripts/repository-hygiene.py --apply
