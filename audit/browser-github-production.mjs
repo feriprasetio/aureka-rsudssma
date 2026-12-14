@@ -46,5 +46,9 @@ try {
   await page.evaluate(application=>window.dispatchEvent(new CustomEvent("aureka-managed-session",{detail:JSON.stringify(application)})),{access_token:fixtureToken,expires_in:240,session:fixtureSession});
   await page.waitForURL(url=>url.hash==="#/dashboard");
   assert.equal(sessionReadbacks,1);
-  await page.locator("#workspace-nav,#actionable-dashboard").first().waitFor();
+  // Mobile navigation is deliberately hidden at this viewport; assert the actual dashboard.
+  await page.locator("#actionable-dashboard").waitFor({state:"visible"});
+  assert.equal(await page.locator("#native-session").count(),0);
+  assert.equal(await page.locator("#workspace-nav").isVisible(),false);
+  assert.match(await page.locator("#header-account").innerText(),/ADMIN/);
 }finally{await browser.close();}
