@@ -9,6 +9,8 @@ const api="https://aureka-github-auth.feri-prasetio.workers.dev";
 const fixtureSession={user_id:"00000000-0000-4000-8000-000000000001",role_code:"ADMIN",primary_room_id:null,must_change_password:false};
 const fixtureToken="a".repeat(64);
 let sessionReadbacks=0;
+let supabaseLogins=0;
+const supabase=process.env.AUREKA_AUTH_PROVIDER==="supabase";
 let qualityMode="valid";
 let qualityReads=0;
 const mime={".html":"text/html; charset=utf-8",".js":"text/javascript",".css":"text/css",".wasm":"application/wasm",".svg":"image/svg+xml",".png":"image/png",".glb":"model/gltf-binary",".webmanifest":"application/manifest+json"};
@@ -17,6 +19,16 @@ try {
   const context=await browser.newContext({serviceWorkers:"block",viewport:{width:390,height:844}});
   await context.route("**/*",async route=>{
     const url=new URL(route.request().url());
+    if(url.origin===api && url.pathname==="/api/v1/managed/supabase-login") {
+      const cors={"access-control-allow-origin":base.origin,"access-control-allow-methods":"POST","access-control-allow-headers":"content-type","cache-control":"no-store"};
+      if(route.request().method()==="OPTIONS") return route.fulfill({status:204,headers:cors});
+      const request=route.request();
+      assert.equal(request.method(),"POST");
+      assert.equal(request.headers().authorization,undefined);
+      assert.deepEqual(request.postDataJSON(),{email:"synthetic@example.invalid",password:"fixture-only-password"});
+      supabaseLogins++;
+      return route.fulfill({status:200,headers:cors,contentType:"application/json",body:JSON.stringify({access_token:fixtureToken,expires_in:240,session:fixtureSession})});
+    }
     if(url.origin===api && url.pathname==="/api/v1/managed/active") {
       const cors={"access-control-allow-origin":base.origin,"access-control-allow-methods":"GET","access-control-allow-headers":"authorization","cache-control":"no-store"};
       if(route.request().method()==="OPTIONS") return route.fulfill({status:204,headers:cors});
@@ -50,19 +62,26 @@ try {
   const page=await context.newPage();
   await page.goto(base.href+"#/dashboard");
   await page.locator("#native-session").waitFor();
-  await page.getByRole("button",{name:"Login with Google",exact:true}).waitFor();
+  await page.getByRole("button",{name:supabase?"Masuk":"Login with Google",exact:true}).waitFor();
   assert.equal(await page.locator("#workspace-nav,#actionable-dashboard,#native-password,#login-visual-review,#staff-portal-unavailable").count(),0);
   assert.equal(await page.locator('a[href*="login-review.html"]').count(),0);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await page.goto(base.href);
   await page.locator("#public-landing").waitFor();
   await page.locator("#gateway-access").click();
-  await page.getByRole("button",{name:"Login with Google",exact:true}).waitFor();
+  await page.getByRole("button",{name:supabase?"Masuk":"Login with Google",exact:true}).waitFor();
   // Inject only a synthetic exchange response; the real Rust listener must
   // independently read it back from the mock gateway before opening dashboard.
-  await page.evaluate(application=>window.dispatchEvent(new CustomEvent("aureka-managed-session",{detail:JSON.stringify(application)})),{access_token:fixtureToken,expires_in:240,session:fixtureSession});
+  if(supabase){
+    await page.locator('aureka-managed-auth input[name="email"]').fill("synthetic@example.invalid");
+    await page.locator('aureka-managed-auth input[name="password"]').fill("fixture-only-password");
+    await page.locator('aureka-managed-auth').getByRole("button",{name:"Masuk",exact:true}).click();
+  }else{
+    await page.evaluate(application=>window.dispatchEvent(new CustomEvent("aureka-managed-session",{detail:JSON.stringify(application)})),{access_token:fixtureToken,expires_in:240,session:fixtureSession});
+  }
   await page.waitForURL(url=>url.hash==="#/dashboard");
   assert.equal(sessionReadbacks,1);
+  if(supabase)assert.equal(supabaseLogins,1);
   // Account Intelligence uses the verified server session, not reference grants.
   await page.evaluate(()=>{window.location.hash="#/pengaturan/profile";});
   await page.locator("#verified-account-workspace").waitFor();
