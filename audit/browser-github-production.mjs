@@ -42,12 +42,18 @@ try {
       if(route.request().method()==="OPTIONS") return route.fulfill({status:204,headers:cors});
       if(route.request().method()!=="POST"||route.request().headers().authorization!=="Bearer "+fixtureToken)
         return route.fulfill({status:401,headers:cors,contentType:"application/json",body:'{"error":"unauthorized"}'});
-      assert.deepEqual(route.request().postDataJSON(),{room_id:30,year:2027,limit:20,after:null});
+      const input=route.request().postDataJSON();
+      const cursor="00000000-0000-4000-8000-000000000020";
+      assert.deepEqual(input,{room_id:30,year:2027,limit:20,after:qualityMode==="next"||qualityMode==="replay"?cursor:null});
       qualityReads++;
       if(qualityMode==="denied") return route.fulfill({status:403,headers:cors,contentType:"application/json",body:'{"error":"forbidden"}'});
       const room=qualityMode==="wrong-scope"?31:30;
       const body={room_id:room,year:2027,
-        profiles:{room_id:room,year:2027,next_cursor:null,items:[{id:"00000000-0000-4000-8000-000000000001",room_id:room,profile_year:2027,status:"published",is_active:true,code:"QA-TEST",title:"Synthetic quality profile",unit_of_measure:"%",target_operator:">=",target_value:80}]},
+        profiles:{room_id:room,year:2027,next_cursor:qualityMode==="valid"||qualityMode==="replay"?cursor:null,
+          items:Array.from({length:qualityMode==="valid"||qualityMode==="replay"?20:1},(_,i)=>{
+            const index=qualityMode==="next"?21:i+1;
+            return {id:"00000000-0000-4000-8000-"+String(index).padStart(12,"0"),room_id:room,profile_year:2027,status:"published",is_active:true,code:qualityMode==="next"?"QA-NEXT":"QA-TEST-"+index,title:"Synthetic quality profile",unit_of_measure:"%",target_operator:">=",target_value:80};
+          })},
         month_counts:{room_id:room,year:2027,items:[{room_id:room,month:1,measurement_grain:"monthly",total:0}]},
         reporting_status:{room_id:room,year:2027,items:[]}};
       return route.fulfill({status:200,headers:cors,contentType:"application/json",body:JSON.stringify(body)});
@@ -112,6 +118,19 @@ try {
   assert.match(await page.locator("#hosted-quality-ready").innerText(),/Belum ada status laporan/);
   assert.equal(await page.locator("#hosted-quality-ready").innerText().then(t=>t.includes(fixtureToken)),false);
   assert.equal(await page.locator("#quality-aggregate").count(),0);
+  qualityMode="next";
+  await page.locator("#hosted-quality-next").click();
+  await page.locator("#hosted-quality-ready").waitFor();
+  assert.match(await page.locator("#hosted-quality-ready").innerText(),/QA-NEXT/);
+  assert.equal(await page.locator("#hosted-quality-next").count(),0);
+  qualityMode="valid";
+  await page.locator("#hosted-quality-load").click();
+  await page.locator("#hosted-quality-next").waitFor();
+  qualityMode="replay";
+  await page.locator("#hosted-quality-next").click();
+  await page.locator("#hosted-quality-error").waitFor();
+  assert.match(await page.locator("#hosted-quality-error").innerText(),/cakupan/);
+  assert.equal(await page.locator("#hosted-quality-ready").count(),0);
   qualityMode="wrong-scope";
   await page.locator("#hosted-quality-load").click();
   await page.locator("#hosted-quality-error").waitFor();
@@ -122,7 +141,7 @@ try {
   await page.locator("#hosted-quality-error").waitFor();
   assert.match(await page.locator("#hosted-quality-error").innerText(),/tidak diizinkan/);
   assert.equal(await page.locator("#hosted-quality-ready").count(),0);
-  assert.equal(qualityReads,3);
+  assert.equal(qualityReads,6);
   // Verify the production-shaped artifact, not the local-origin laboratory.
   // Explicit snapshot of the navigation leaf registry, plus FMEA overview,
   // NARA and Insights. A deliberately mocked session is not live UAT.
