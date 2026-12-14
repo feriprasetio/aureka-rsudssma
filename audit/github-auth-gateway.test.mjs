@@ -57,3 +57,13 @@ test("registration forwards only a bounded JSON request with a provider JWT",asy
  assert.equal((await gateway.fetch(make(body,"Bearer "+"a".repeat(64)),env)).status,401);
  assert.equal((await gateway.fetch(make("x".repeat(1025),"Bearer aaa.bbb.ccc"),env)).status,403);
 });
+
+test("username proof route is bounded and cannot expose caller cookies or bearer credentials",async()=>{
+ const path="/api/v1/managed/username-login";const body=JSON.stringify({username:"pic.unit",password:"test-password"});let calls=0;
+ const env={AUREKA_API:{fetch:async r=>{calls++;assert.equal(r.headers.get("Authorization"),null);assert.equal(r.headers.get("Cookie"),null);assert.equal(await r.text(),body);return new Response('{"error":"unauthorized"}',{status:401});}}};
+ const make=(b,headers={})=>new Request(host+path,{method:"POST",body:b,headers:{Origin:origin,"CF-Connecting-IP":"192.0.2.1","Content-Type":"application/json",...headers}});
+ assert.equal((await gateway.fetch(make(body),env)).status,401);assert.equal(calls,1);
+ assert.equal((await gateway.fetch(make(body,{Cookie:"s=1"}),env)).status,403);
+ assert.equal((await gateway.fetch(make(body,{Authorization:"Bearer aaa.bbb.ccc"}),env)).status,401);
+ assert.equal((await gateway.fetch(make("x".repeat(1025)),env)).status,403);assert.equal(calls,1);
+});

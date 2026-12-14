@@ -8,7 +8,7 @@ const source = readFileSync(new URL("../apps/web/managed-auth/panel.js", import.
 const flush = () => new Promise(resolve => setImmediate(resolve));
 const profile = { access_token:"a".repeat(64), expires_in:240, session:{role_code:"PMKP",must_change_password:false,user_id:"00000000-0000-4000-8000-000000000001",primary_room_id:1} };
 
-function setup({href="https://aureka-rsudssma.pages.dev/#native-session", getSession=async()=>({data:null}), tokenResult={data:{token:"aaa.bbb.ccc"}}, getJWTToken, code=200, application=profile, roomsResponse={rooms:[{id:"1",name:"Unit contoh"}]}, registrationCode=200, emailResult={data:{user:{emailVerified:true},session:{access_token:"email.signed.jwt"}}}, otpResult=emailResult}={}) {
+function setup({href="https://aureka-rsudssma.pages.dev/#native-session", getSession=async()=>({data:null}), tokenResult={data:{token:"aaa.bbb.ccc"}}, getJWTToken, code=200, application=profile, roomsResponse={rooms:[{id:"1",name:"Unit contoh"}]}, registrationCode=200, aliasCode=200, emailResult={data:{user:{emailVerified:true},session:{access_token:"email.signed.jwt"}}}, otpResult=emailResult}={}) {
   const requests=[], social=[], events=[], listeners={}, emails=[], otpCalls=[];
   let init=0, tokens=0, signouts=0, Panel;
   const login={}, logout={hidden:true,addEventListener(name,fn){this[name]=fn;}};
@@ -52,7 +52,7 @@ function setup({href="https://aureka-rsudssma.pages.dev/#native-session", getSes
     window:{addEventListener:(name,fn)=>{listeners[name]=fn;},dispatchEvent:event=>events.push(event)},
     CustomEvent:class {constructor(type,init){this.type=type;this.detail=init.detail;}},
     Option:class {constructor(name,id){this.text=name;this.value=id;}},
-    AbortSignal,fetch:async(url,options)=>{requests.push({url,options});if(url.endsWith("/rooms"))return {status:200,ok:true,json:async()=>roomsResponse};if(url.endsWith("/registration"))return {status:registrationCode,ok:registrationCode===200,json:async()=>({submitted:true})};return {status:code,ok:code===200,json:async()=>application};}
+    AbortSignal,fetch:async(url,options)=>{requests.push({url,options});if(url.endsWith("/rooms"))return {status:200,ok:true,json:async()=>roomsResponse};if(url.endsWith("/registration"))return {status:registrationCode,ok:registrationCode===200,json:async()=>({submitted:true})};if(url.endsWith("/username-login"))return {status:aliasCode,ok:aliasCode===200,json:async()=>({email:"approved@example.invalid"})};return {status:code,ok:code===200,json:async()=>application};}
   });
   const panel=new Panel();panel.connectedCallback();
   return {panel,form,login,logout,status,requests,social,events,listeners,emailForm,inputs,sendOtp,emails,otpCalls,actions,complete,calls:()=>({init,tokens,signouts})};
@@ -60,7 +60,7 @@ function setup({href="https://aureka-rsudssma.pages.dev/#native-session", getSes
 test("direct email login and Google fallback with fixed callback",async()=>{
   const h=setup();await flush();
   assert.match(h.panel.markup,/Login with Google/);
-  assert.match(h.panel.markup,/type="email"/);
+  assert.match(h.panel.markup,/Username atau email/);
   assert.match(h.panel.markup,/type="password"/);
   assert.doesNotMatch(h.panel.markup,/<option value="otp">/);
   assert.match(h.panel.markup,/tanpa kode OTP setiap kali masuk/);
@@ -310,3 +310,13 @@ test("legacy registration requests live rooms and validates username and room be
  h.inputs.otp.value="123456";h.emailForm.submit({preventDefault(){}});await flush();const request=h.requests.find(r=>r.url.endsWith("/registration"));assert.ok(request);assert.deepEqual(JSON.parse(request.options.body),{username:"pic.test",room_id:"1"});assert.equal(h.events.length,0);assert.match(h.status.textContent,/Menunggu aktivasi/);
 });
 test("no phantom room list permits account signup",async()=>{const h=setup({roomsResponse:{rooms:[]}});await flush();h.actions.signup.click();await flush();h.inputs.email.value="user@example.invalid";h.inputs.name.value="Test User";h.inputs.username.value="pic.test";h.inputs.room.value="1";h.inputs.password.value="test-password-long";h.emailForm.submit({preventDefault(){}});await flush();assert.equal(h.emails.length,0);assert.equal(h.inputs.room.disabled,true);});
+
+test("legacy username login preserves direct Neon browser session and Google fallback",async()=>{
+ const h=setup();await flush();h.inputs.email.value="PIC.ISOLASI";h.inputs.password.value="test-password-long";h.emailForm.submit({preventDefault(){}});await flush();
+ assert.equal(h.requests[0].url,"/api/v1/managed/username-login");assert.deepEqual(JSON.parse(h.requests[0].options.body),{username:"pic.isolasi",password:"test-password-long"});
+ assert.equal(h.emails[0].email,"approved@example.invalid");assert.equal(h.events.length,1);assert.equal(h.otpCalls.length,0);assert.equal(h.inputs.password.value,"");
+ assert.match(h.panel.markup,/Login with Google/);
+});
+test("username failure never attempts browser sign-in or session exchange",async()=>{
+ for (const aliasCode of [401,429,503]) {const h=setup({aliasCode});await flush();h.inputs.email.value="pic.unknown";h.inputs.password.value="incorrect-password";h.emailForm.submit({preventDefault(){}});await flush();assert.equal(h.requests.length,1);assert.equal(h.emails.length,0);assert.equal(h.events.length,0);}
+});
