@@ -1,0 +1,60 @@
+name: Repository hygiene
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/repository-hygiene.yml'
+      - 'scripts/repository-hygiene.py'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/repository-hygiene.yml'
+      - 'scripts/repository-hygiene.py'
+  schedule:
+    - cron: '17 18 * * *'
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: 'Delete only verified merged branches and disposable old PR previews'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: repository-hygiene
+  cancel-in-progress: false
+
+jobs:
+  policy-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: python3 scripts/repository-hygiene.py --self-test
+  cleanup:
+    needs: policy-test
+    if: github.repository == 'feriprasetio/aureka-rsudssma' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+      actions: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+      - name: Inventory and guarded cleanup
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPLY: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.apply) }}
+        run: |
+          if [ "$APPLY" = true ]; then
+            python3 scripts/repository-hygiene.py --apply
+          else
+            python3 scripts/repository-hygiene.py
+          fi
