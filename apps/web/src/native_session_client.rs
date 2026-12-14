@@ -254,7 +254,7 @@ pub fn install_managed_session_listener(
                 }
                 _ => {
                     let _ = call(MANAGED_LOGOUT_PATH, None, Some(&value.access_token)).await;
-                    notice.set("Sesi aplikasi belum dapat diverifikasi.".into());
+                    notice.set("Sesi aplikasi belum dapat diverifikasi. Silakan coba masuk kembali.".into());
                 }
             }
         });
@@ -449,7 +449,7 @@ pub fn NativeSessionPanel(
             <h1 id="staff-login-title">{move || if login.with(|v| v.is_some()) { "Akun dan keamanan" } else { "Masuk ke AUREKA" }}</h1>
             {move || (managed_google && login.with(|v| v.is_none())).then(|| view! {
                 <section id="managed-session" aria-labelledby="managed-session-title">
-                    <h2 id="managed-session-title">"Masuk dengan Google"</h2>
+                    <h2 id="managed-session-title">"Masuk ke AUREKA"</h2>
                     <aureka-managed-auth></aureka-managed-auth>
                 </section>
             })}

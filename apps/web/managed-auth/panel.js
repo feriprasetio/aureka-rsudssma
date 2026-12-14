@@ -46,14 +46,54 @@ class ManagedAuthPanel extends HTMLElement {
     if (!allowedRelease || window.top !== window.self || this.querySelector("form")) return;
     const client = auth();
     this.innerHTML = `
-      <form>
+      <form data-email-auth>
+        <label>Alamat email<input type="email" name="email" autocomplete="email" required maxlength="254"></label>
+        <label>Metode masuk
+          <select name="method">
+            <option value="password">Email dan kata sandi</option>
+            <option value="otp">Kode OTP email</option>
+            <option value="signup">Daftar akun baru</option>
+            <option value="verify">Verifikasi email</option>
+            <option value="reset">Atur ulang / buat kata sandi</option>
+          </select>
+        </label>
+        <label data-field="name" hidden>Nama lengkap<input name="name" autocomplete="name" maxlength="120"></label>
+        <label data-field="password">Kata sandi<input type="password" name="password" autocomplete="current-password" maxlength="128"></label>
+        <label data-field="otp" hidden>Kode OTP<input name="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="12"></label>
+        <button type="button" data-action="send-otp" hidden>Kirim kode OTP</button>
+        <button type="submit">Masuk</button>
+      </form>
+      <form data-google-auth>
         <button type="submit">Login with Google</button>
-        <button type="button" data-action="logout" hidden>Ganti akun Google</button>
+        <button type="button" data-action="logout" hidden>Ganti akun / keluar</button>
       </form>
       <p>Hak akses operasional ditentukan oleh Super Admin AUREKA.</p>
       <p role="status" aria-live="polite"></p>
       <p data-session hidden></p>`;
-    const form = this.querySelector("form");
+    const form = this.querySelector("[data-google-auth]");
+    const emailForm = this.querySelector("[data-email-auth]");
+    const emailInput = emailForm.querySelector('[name="email"]');
+    const method = emailForm.querySelector('[name="method"]');
+    const password = emailForm.querySelector('[name="password"]');
+    const otp = emailForm.querySelector('[name="otp"]');
+    const nameInput = emailForm.querySelector('[name="name"]');
+    const sendOtp = emailForm.querySelector('[data-action="send-otp"]');
+    const emailSubmit = emailForm.querySelector('[type="submit"]');
+    const renderMethod = () => {
+      const mode = method.value;
+      emailForm.querySelector('[data-field="name"]').hidden = mode !== "signup";
+      emailForm.querySelector('[data-field="password"]').hidden = !["password","signup","reset"].includes(mode);
+      emailForm.querySelector('[data-field="otp"]').hidden = !["otp","verify","reset"].includes(mode);
+      nameInput.required = mode === "signup";
+      password.required = ["password","signup","reset"].includes(mode);
+      password.autocomplete = mode === "password" ? "current-password" : "new-password";
+      password.minLength = mode === "password" ? 1 : 8;
+      otp.required = ["otp","verify","reset"].includes(mode);
+      sendOtp.hidden = !otp.required;
+      emailSubmit.textContent = ({password:"Masuk",otp:"Masuk dengan OTP",signup:"Daftar",verify:"Verifikasi email",reset:"Simpan kata sandi"})[mode];
+    };
+    method.addEventListener("change", () => { password.value = ""; otp.value = ""; renderMethod(); });
+    renderMethod();
     const login = form.querySelector('[type="submit"]');
     const logout = form.querySelector('[data-action="logout"]');
     const status = this.querySelector("[role=status]");
@@ -65,15 +105,18 @@ class ManagedAuthPanel extends HTMLElement {
       hasProvider = present;
       logout.hidden = !present;
       login.textContent = present ? "Lanjutkan ke AUREKA" : "Login with Google";
+      emailForm.hidden = present;
     };
-    const refresh = async () => {
+    const refresh = async (initial, initialHeader) => {
       if (!restoreAllowed || signingOut) return;
       phase = "provider";
-      status.textContent = "Memeriksa akun Google…";
+      status.textContent = "Memeriksa sesi Neon…";
       // Capture the documented JWT header on the same request that checks the
       // authenticated provider session. Keep it local to this refresh only.
-      let headerToken;
-      const provider = assertSuccess(await client.getSession({
+      let headerToken = initialHeader;
+      const hasInitialJwt = initial?.user?.emailVerified === true &&
+        [initialHeader, initial.session?.token, initial.session?.access_token].some(isJwt);
+      const provider = hasInitialJwt ? initial : assertSuccess(await client.getSession({
         fetchOptions: {
           onSuccess: ctx => {
             const value = ctx.response?.headers?.get("set-auth-jwt");
@@ -88,15 +131,15 @@ class ManagedAuthPanel extends HTMLElement {
         return;
       }
       if (provider.user.emailVerified !== true) {
-        status.textContent = "Identitas Google belum terverifikasi.";
+        status.textContent = "Alamat email belum terverifikasi.";
         return;
       }
       phase = "token";
-      status.textContent = "Memvalidasi identitas Google…";
+      status.textContent = "Memvalidasi identitas Neon…";
       // Neon SDK documents a JWT in getSession().data.session.token.
       // Older SDK responses can expose an opaque session token instead.
       // Only forward JWT-shaped values; the Worker verifies all claims and signatures.
-      let token = [headerToken, provider.session?.token].find(isJwt);
+      let token = [headerToken, provider.session?.access_token, provider.session?.token].find(isJwt);
       if (!token && typeof client.getJWTToken === "function") {
         try {
           const value = await client.getJWTToken();
@@ -131,7 +174,7 @@ class ManagedAuthPanel extends HTMLElement {
           status.textContent = "Terlalu banyak percobaan. Coba lagi setelah satu menit.";
           return;
         }
-        status.textContent = "Akun Google terhubung, tetapi server AUREKA belum menerbitkan sesi (HTTP " + response.status + "). Tekan Lanjutkan ke AUREKA untuk mencoba kembali.";
+        status.textContent = "Akun Neon terhubung, tetapi server AUREKA belum menerbitkan sesi (HTTP " + response.status + "). Tekan Lanjutkan ke AUREKA untuk mencoba kembali.";
         return;
       }
       phase = "response";
@@ -156,9 +199,59 @@ class ManagedAuthPanel extends HTMLElement {
     const run = async (action) => {
       if (!active || busy || signingOut) return;
       busy = true;
-      login.disabled = logout.disabled = true;
+      login.disabled = logout.disabled = emailSubmit.disabled = sendOtp.disabled = method.disabled = true;
       try {
-        if (action === "login") {
+        if (action === "email" || action === "send-otp") {
+          restoreAllowed = true;
+          phase = "email";
+          const email = emailInput.value.trim();
+          const mode = method.value;
+          if (!emailInput.checkValidity() || !email) {
+            status.textContent = "Masukkan alamat email yang valid.";
+            return;
+          }
+          if (action === "send-otp") {
+            if (mode === "reset") assertSuccess(await client.emailOtp.requestPasswordReset({email}));
+            else if (mode === "otp" || mode === "verify") assertSuccess(await client.emailOtp.sendVerificationOtp({email,type:mode === "verify" ? "email-verification" : "sign-in"}));
+            else return;
+            status.textContent = "Jika email dapat menerima kode, periksa kotak masuk dan folder spam.";
+            return;
+          }
+          const secret = password.value;
+          const code = otp.value.trim();
+          password.value = "";
+          otp.value = "";
+          let signInHeader;
+          const fetchOptions = {onSuccess: ctx => {
+            const value = ctx.response?.headers?.get("set-auth-jwt");
+            if (isJwt(value)) signInHeader = value;
+          }};
+          let result;
+          if (mode === "password") {
+            result = await client.signIn.email({email,password:secret,fetchOptions});
+            if (result.error?.code === "EMAIL_NOT_VERIFIED") {
+              method.value = "verify"; renderMethod();
+              status.textContent = "Email belum terverifikasi. Kirim kode OTP untuk verifikasi.";
+              return;
+            }
+          } else if (mode === "otp") {
+            result = await client.signIn.emailOtp({email,otp:code,fetchOptions});
+          } else if (mode === "signup") {
+            assertSuccess(await client.signUp.email({email,password:secret,name:nameInput.value.trim(),callbackURL}));
+            method.value = "verify"; renderMethod();
+            status.textContent = "Periksa email untuk kode verifikasi. Setelah verifikasi, akses operasional tetap memerlukan persetujuan Super Admin.";
+            return;
+          } else if (mode === "verify") {
+            result = await client.emailOtp.verifyEmail({email,otp:code,fetchOptions});
+          } else if (mode === "reset") {
+            assertSuccess(await client.emailOtp.resetPassword({email,otp:code,password:secret}));
+            method.value = "password"; renderMethod();
+            status.textContent = "Kata sandi diperbarui. Silakan masuk.";
+            return;
+          } else return;
+          const identity = assertSuccess(result);
+          await refresh(identity, signInHeader);
+        } else if (action === "login") {
           restoreAllowed = true;
           if (hasProvider) {
             await refresh();
@@ -172,16 +265,17 @@ class ManagedAuthPanel extends HTMLElement {
           await providerLogout();
           if (!active) return;
           showProvider(false);
-          status.textContent = "Pilih akun Google untuk masuk kembali.";
+          status.textContent = "Pilih metode masuk untuk melanjutkan.";
         } else {
           await refresh();
         }
       } catch {
         if (active) {
           const errors = {
-            provider: "Sesi Google tidak dapat diperiksa. Tekan Login with Google untuk mencoba kembali.",
+            email: "Autentikasi email belum berhasil. Periksa email, kata sandi atau kode OTP, lalu coba kembali.",
+            provider: "Sesi Neon tidak dapat diperiksa. Coba masuk kembali.",
             redirect: "Google tidak dapat dibuka. Coba kembali.",
-            token: "Akun Google terhubung, tetapi token Neon tidak dapat diperoleh. Coba lanjutkan atau ganti akun.",
+            token: "Akun Neon terhubung, tetapi token Neon tidak dapat diperoleh. Coba lanjutkan atau ganti akun.",
             exchange: "Koneksi ke server AUREKA gagal atau melewati batas waktu. Coba lanjutkan kembali.",
             response: "Respons sesi AUREKA tidak valid. Hubungi pengelola AUREKA.",
             logout: "Sesi Google belum berhasil diakhiri. Coba ganti akun kembali."
@@ -190,9 +284,14 @@ class ManagedAuthPanel extends HTMLElement {
         }
       } finally {
         busy = false;
-        login.disabled = logout.disabled = false;
+        login.disabled = logout.disabled = emailSubmit.disabled = sendOtp.disabled = method.disabled = false;
       }
     };
+    emailForm.addEventListener("submit", event => {
+      event.preventDefault();
+      void run("email");
+    });
+    sendOtp.addEventListener("click", () => void run("send-otp"));
     form.addEventListener("submit", event => {
       event.preventDefault();
       void run("login");
