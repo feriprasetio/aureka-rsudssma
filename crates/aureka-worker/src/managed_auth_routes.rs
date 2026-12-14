@@ -404,7 +404,11 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
         {
             return Err(AuthError::Unavailable);
         }
-        let binding = if env.hyperdrive("MANAGED_AUTH_HYPERDRIVE").is_ok() {
+        let supabase_managed = env
+            .var("AUREKA_SUPABASE_MANAGED_LOGIN_ENABLED")
+            .ok()
+            .is_some_and(|v| v.to_string() == "1");
+        let binding = if supabase_managed || env.hyperdrive("MANAGED_AUTH_HYPERDRIVE").is_ok() {
             "MANAGED_AUTH_HYPERDRIVE"
         } else {
             "FIREBASE_AUTH_HYPERDRIVE"

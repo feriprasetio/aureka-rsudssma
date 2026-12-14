@@ -56,22 +56,50 @@ pub(crate) async fn connect_binding(
     env: &Env,
     binding: &str,
 ) -> std::result::Result<Client, AuthError> {
+    let report = |stage: &str| {
+        // Only fixed stage labels, never driver messages, DSNs or credentials.
+        if binding == "MANAGED_AUTH_HYPERDRIVE" {
+            worker::console_error!("AUREKA managed Hyperdrive {}", stage);
+        }
+        AuthError::Unavailable
+    };
     let h = env
         .hyperdrive(binding)
-        .map_err(|_| AuthError::Unavailable)?;
+        .map_err(|_| report("binding_missing"))?;
     let socket = Socket::builder()
         .secure_transport(SecureTransport::StartTls)
         .connect(h.host(), h.port())
-        .map_err(|_| AuthError::Unavailable)?;
+        .map_err(|_| report("socket_connect"))?;
     let mut config = h
         .connection_string()
         .parse::<tokio_postgres::Config>()
-        .map_err(|_| AuthError::Unavailable)?;
+        .map_err(|_| report("configuration_invalid"))?;
+    // No weaker-mode retry or public database socket fallback.
     config.ssl_mode(SslMode::Require);
-    let (client, connection) = config
-        .connect_raw(socket, PassthroughTls)
-        .await
-        .map_err(|_| AuthError::Unavailable)?;
+    let connect = config.connect_raw(socket, PassthroughTls);
+    let timeout = Delay::from(std::time::Duration::from_secs(8));
+    futures_util::pin_mut!(connect, timeout);
+    let (client, connection) = match futures_util::future::select(connect, timeout).await {
+        futures_util::future::Either::Left((Ok(value), _)) => value,
+        futures_util::future::Either::Left((Err(error), _)) => {
+            let mut current: Option<&(dyn std::error::Error + 'static)> = Some(&error);
+            let mut ssl_unavailable = false;
+            while let Some(cause) = current {
+                let message = cause.to_string().to_ascii_lowercase();
+                ssl_unavailable |= message.contains("does not support tls")
+                    || message.contains("does not support ssl")
+                    || message.contains("ssl-unavailable")
+                    || message.contains("tls required but not supported");
+                current = cause.source();
+            }
+            return Err(report(if ssl_unavailable {
+                "tls_not_supported"
+            } else {
+                "protocol_or_authentication"
+            }));
+        }
+        futures_util::future::Either::Right(_) => return Err(report("connect_timeout")),
+    };
     wasm_bindgen_futures::spawn_local(async move {
         let _ = connection.await;
     });
