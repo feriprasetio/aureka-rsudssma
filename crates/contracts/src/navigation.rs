@@ -499,7 +499,10 @@ mod diagnosis_slug_tests {
     #[test]
     fn legacy_and_canonical_diagnoses_keep_their_own_identity() {
         for (hash, expected) in [
-            ("#/peningkatan-kinerja-klinis/clinical-pathway/stroke", "stroke"),
+            (
+                "#/peningkatan-kinerja-klinis/clinical-pathway/stroke",
+                "stroke",
+            ),
             ("#mutu-klinis/clinical-pathway/mastektomi/", "mastektomi"),
             ("#/MUTU-KLINIS/CLINICAL-PATHWAY/Stroke", "Stroke"),
         ] {
@@ -512,10 +515,14 @@ mod diagnosis_slug_tests {
 
     #[test]
     fn legacy_manual_alias_retains_source_section() {
-        let canonical = resolve_workspace_hash("#/peningkatan-kinerja-klinis/clinical-pathway/manual");
+        let canonical =
+            resolve_workspace_hash("#/peningkatan-kinerja-klinis/clinical-pathway/manual");
         let legacy = resolve_workspace_hash("#/mutu-klinis/clinical-pathway/manual");
         assert_eq!(canonical.section, "pathway-manual");
         assert_eq!(legacy.section, "audit-pathway");
-        assert_eq!(diagnosis_slug("#/mutu-klinis/clinical-pathway/manual"), None);
+        assert_eq!(
+            diagnosis_slug("#/mutu-klinis/clinical-pathway/manual"),
+            None
+        );
     }
 }
