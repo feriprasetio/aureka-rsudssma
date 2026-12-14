@@ -1,6 +1,8 @@
 //! Internal Quality aggregate view. No API endpoint, credential or request is used.
 use leptos::prelude::*;
-use serde_json::{Value, json};
+#[cfg(feature = "quality-ci")]
+use serde_json::Value;
+use serde_json::json;
 
 use crate::quality_projection::{Projection, Scope};
 

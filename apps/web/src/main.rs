@@ -665,7 +665,11 @@ mod preview {
                                         <ClinicalWorkspace slug=slug search=clinical_search/>
                                     })}
                                     }.into_any() } else { view! {
-                                        {(!(destination.module == Module::Settings && destination.section == "appearance")).then(|| view! {
+                                        {let verified_account = production && destination.module == Module::Settings && matches!(destination.section.as_str(), "profile" | "security");
+                                        verified_account.then(|| view! {
+                                            <crate::native_session_client::VerifiedAccountWorkspace login=login account_name=account_name notice=account_notice busy=account_busy security=destination.section == "security"/>
+                                        })}
+                                        {(!(destination.module == Module::Settings && (destination.section == "appearance" || (production && matches!(destination.section.as_str(), "profile" | "security"))))).then(|| view! {
                                             <crate::empty_workspace::EmptyWorkspace destination=destination.clone()/>
                                         })}
                                         {(destination.module == Module::Nara).then(|| view! {

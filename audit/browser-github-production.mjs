@@ -46,6 +46,19 @@ try {
   await page.evaluate(application=>window.dispatchEvent(new CustomEvent("aureka-managed-session",{detail:JSON.stringify(application)})),{access_token:fixtureToken,expires_in:240,session:fixtureSession});
   await page.waitForURL(url=>url.hash==="#/dashboard");
   assert.equal(sessionReadbacks,1);
+  // Account Intelligence uses the verified server session, not reference grants.
+  await page.evaluate(()=>{window.location.hash="#/pengaturan/profile";});
+  await page.locator("#verified-account-workspace").waitFor();
+  assert.equal(await page.locator("#verified-account-role").innerText(),"ADMIN");
+  assert.equal(await page.locator("#verified-account-unit").innerText(),"Belum ditetapkan");
+  assert.equal(await page.locator("#workspace-data-unavailable").count(),0);
+  assert.equal(await page.locator("#verified-account-workspace").innerText().then(t=>t.includes(fixtureToken)),false);
+  await page.evaluate(()=>{window.location.hash="#/pengaturan/security";});
+  await page.locator('#workspace-route[data-workspace-section="security"] #verified-account-workspace').waitFor();
+  await page.locator("#verified-account-refresh").click();
+  await page.waitForFunction(()=>document.querySelector("#verified-account-workspace [role=status]")?.textContent==="Sesi diperbarui.");
+  assert.equal(sessionReadbacks,2);
+  await page.evaluate(()=>{window.location.hash="#/dashboard";});
   // Mobile navigation is deliberately hidden at this viewport; assert the actual dashboard.
   await page.locator("#actionable-dashboard").waitFor({state:"visible"});
   assert.equal(await page.locator("#native-session").count(),0);
@@ -137,7 +150,7 @@ try {
       const unavailable=await fallback.count()>0;
       if(unavailable){
         assert.equal(await fallback.locator("input:not([disabled]),textarea:not([disabled]),button:not([disabled])").count(),0,hash+" enabled mutation in unavailable workspace");
-        assert.doesNotMatch(await fallback.innerText(),/\\bSIM-CP-0[12]\\b/i,hash+" fixture record");
+        assert.doesNotMatch(await fallback.innerText(),/\bSIM-CP-0[12]\b/i,hash+" fixture record");
       }
       coverage.push({hash,section,module,width:viewport.width,status:unavailable?"hosted-unavailable":"rendered",result:"pass"});
     }

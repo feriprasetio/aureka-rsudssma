@@ -301,6 +301,91 @@ fn sign_out(
     });
 }
 
+fn refresh_session(
+    login: RwSignal<Option<Login>>,
+    account_name: RwSignal<String>,
+    notice: RwSignal<String>,
+    busy: RwSignal<bool>,
+) {
+    if busy.get_untracked() {
+        return;
+    }
+    let Some(current) = login.get_untracked() else {
+        return;
+    };
+    busy.set(true);
+    spawn_local(async move {
+        let path = if managed_google_configured() {
+            MANAGED_ACTIVE_PATH
+        } else {
+            SESSION_PATH
+        };
+        let result = call(path, None, Some(&current.access_token))
+            .await
+            .and_then(|v| {
+                serde_json::from_value::<Session>(v).map_err(|_| "Respons sesi tidak valid.")
+            });
+        if !login.with_untracked(|v| {
+            v.as_ref()
+                .is_some_and(|item| item.access_token == current.access_token)
+        }) {
+            busy.set(false);
+            return;
+        }
+        match result {
+            Ok(session) if session.valid() && session.user_id == current.session.user_id => {
+                if managed_google_configured() {
+                    account_name.set(session.role_code.clone());
+                }
+                let rotate = session.must_change_password;
+                login.set(Some(Login { session, ..current }));
+                notice.set("Sesi diperbarui.".into());
+                if rotate {
+                    navigate("#native-session");
+                }
+            }
+            _ => {
+                login.set(None);
+                account_name.set(String::new());
+                notice.set("Sesi tidak dapat diverifikasi.".into());
+                navigate("#native-session");
+            }
+        }
+        busy.set(false);
+    });
+}
+
+/// Uses the existing verified application session only; never exposes bearer
+/// tokens or treats the role label as permission to access other records.
+#[component]
+pub fn VerifiedAccountWorkspace(
+    login: RwSignal<Option<Login>>,
+    account_name: RwSignal<String>,
+    notice: RwSignal<String>,
+    busy: RwSignal<bool>,
+    security: bool,
+) -> impl IntoView {
+    view! {
+        <section id="verified-account-workspace" class="portal workspace-form" aria-labelledby="verified-account-title">
+            <h2 id="verified-account-title">{if security { "Keamanan sesi" } else { "Profil akun aktif" }}</h2>
+            {move || login.with(|v| v.as_ref().map(|item| item.session.clone())).map(|session| view! {
+                <dl class="portal-grid">
+                    <div><dt>"Status sesi"</dt><dd id="verified-session-status">{if session.must_change_password { "Wajib mengganti kata sandi" } else { "Terverifikasi" }}</dd></div>
+                    <div><dt>"Peran akun"</dt><dd id="verified-account-role">{session.role_code}</dd></div>
+                    <div><dt>"Unit utama"</dt><dd id="verified-account-unit">{session.primary_room_id.map_or_else(|| "Belum ditetapkan".into(), |id| format!("Unit {id}"))}</dd></div>
+                </dl>
+                <p class="hint">"Informasi berasal dari sesi aplikasi terakhir yang diperiksa server. Hak akses tindakan tetap diverifikasi server. Nama lengkap dan perubahan profil belum tersedia."</p>
+                <div class="actions">
+                    <button id="verified-account-refresh" type="button" disabled=move || busy.get() on:click=move |_| refresh_session(login, account_name, notice, busy)>"Periksa ulang sesi"</button>
+                    <a href="#native-session">"Kelola keamanan akun"</a>
+                    <button type="button" class="secondary" disabled=move || busy.get() on:click=move |_| sign_out(login, account_name, notice, busy)>"Keluar dari AUREKA"</button>
+                </div>
+            })}
+            <p role="status">{move || notice.get()}</p>
+        </section>
+    }
+}
+
 #[component]
 pub fn HeaderAccount(
     login: RwSignal<Option<Login>>,
@@ -455,23 +540,7 @@ pub fn NativeSessionPanel(
                     <p>{session.primary_room_id.map_or_else(|| "Unit belum ditetapkan".into(), |id| format!("Unit: {id}"))}</p>
                     <p>{if session.must_change_password { "Wajib mengganti kata sandi." } else { "Sesi aktif; izin modul tetap diperiksa server." }}</p>
                     <button id="native-refresh" type="button" disabled=move || busy.get() on:click=move |_| {
-                        if busy.get_untracked() { return; }
-                        let Some(current) = login.get_untracked() else { return; };
-                        busy.set(true);
-                        spawn_local(async move {
-                            let path = if managed_google { MANAGED_ACTIVE_PATH } else { SESSION_PATH };
-                            let result = call(path, None, Some(&current.access_token)).await
-                                .and_then(|v| serde_json::from_value::<Session>(v).map_err(|_| "Respons sesi tidak valid."));
-                            if !login.with_untracked(|v| v.as_ref().is_some_and(|item| item.access_token == current.access_token)) { busy.set(false); return; }
-                            match result {
-                                Ok(session) if session.valid() && session.user_id == current.session.user_id => {
-                                    login.set(Some(Login { session, ..current }));
-                                    notice.set("Sesi diperbarui.".into());
-                                }
-                                _ => { login.set(None); account_name.set(String::new()); notice.set("Sesi tidak dapat diverifikasi.".into()); }
-                            }
-                            busy.set(false);
-                        });
+                        refresh_session(login, account_name, notice, busy);
                     }>"Periksa sesi"</button>
                     {(!managed_google).then(|| view! {
                     <label>"Kata sandi saat ini"<input id="native-current" type="password" autocomplete="current-password" prop:value=move || password.get() on:input=move |ev| password.set(event_target_value(&ev))/></label>
