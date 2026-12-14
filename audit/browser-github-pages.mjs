@@ -152,7 +152,18 @@ try {
   await page.goto(base.href+'#/dashboard');
   await page.locator('#actionable-dashboard').waitFor();
   assert.equal(await page.locator('#csv-preflight').count(),0);
-  await page.waitForFunction(()=>{const img=document.querySelector('.brandmark');return img?.complete&&img.naturalWidth>0});
+  await page.waitForFunction(()=>{const el=document.querySelector('.brand .aureka-brand-logo svg use');return el?.getBBox().width>0});
+  // Verify actual inherited brand paint for all three saved themes without a reload.
+  await page.setViewportSize({width:1280,height:844});
+  const brandTheme = await page.locator('#theme').inputValue();
+  const brandMode = await page.locator('#mode').inputValue();
+  await page.locator('#mode').selectOption('light');
+  for (const [theme, expected] of [['alkadrie','rgb(21, 132, 63)'],['minimalis','rgb(24, 24, 27)'],['modern','rgb(147, 187, 255)']]) {
+    await page.locator('#theme').selectOption(theme);
+    await page.waitForFunction(expected=>getComputedStyle(document.querySelector('.brand .brand-primary')).fill===expected,expected);
+  }
+  await page.locator('#theme').selectOption(brandTheme);
+  await page.locator('#mode').selectOption(brandMode);
   assert.deepEqual(await page.locator('.legacy-mobile-dock button').allInnerTexts(),['Ringkasan','Indikator','Insiden','Risiko','Lainnya']);
   assert.equal(await page.locator('#actionable-dashboard').evaluate(el=>getComputedStyle(el).boxShadow),'none');
   assert.equal(await page.locator('#dashboard-kpis .portal-card').first().evaluate(el=>getComputedStyle(el).backgroundColor),'rgba(0, 0, 0, 0)');

@@ -355,6 +355,7 @@ pub fn NativeSessionPanel(
     let managed_google = managed_google_configured();
     view! {
         <section id="native-session" class="portal workspace-form native-auth-card" aria-labelledby="staff-login-title">
+            <crate::branding::BrandLogo variant="full"/>
             <div class="staff-login-identity">
                 <p class="eyebrow">"RSUD Sultan Syarif Mohamad Alkadrie"</p>
                 <h2>"AUREKA"</h2>
