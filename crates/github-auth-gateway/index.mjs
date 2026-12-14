@@ -2,6 +2,8 @@
 const FRONTEND = "https://feriprasetio.github.io";
 const GATEWAY = "https://aureka-github-auth.feri-prasetio.workers.dev";
 const BACKEND_ORIGIN = "https://aureka-rsudssma.pages.dev";
+const QUALITY_READ = "/api/v1/quality/read-bundle";
+const MAX_QUALITY_BODY = 2048;
 const routes = new Map([
   ["/api/v1/managed/session", "POST"],
   ["/api/v1/managed/active", "GET"],
@@ -33,12 +35,38 @@ async function bodyIsEmpty(request) {
     reader.cancel().catch(() => {});
   }
 }
+// Preserve original JSON bytes for the backend's duplicate-field and scope
+// validation. No role inference or client identity authorization here.
+async function boundedQualityBody(request) {
+  if (request.headers.get("Content-Type")?.split(";")[0] !== "application/json") return null;
+  const encoding = request.headers.get("Content-Encoding");
+  if (encoding !== null && encoding !== "identity") return null;
+  const length = request.headers.get("Content-Length");
+  if (length !== null && (!/^[0-9]{1,4}$/.test(length) || Number(length) > MAX_QUALITY_BODY || Number(length) === 0)) return null;
+  if (!request.body) return null;
+  const reader = request.body.getReader();
+  const bytes = new Uint8Array(MAX_QUALITY_BODY);
+  let size = 0;
+  try {
+    for (;;) {
+      const {value, done} = await reader.read();
+      if (done) break;
+      if (size + value.byteLength > MAX_QUALITY_BODY) return null;
+      bytes.set(value, size);
+      size += value.byteLength;
+    }
+    return size > 0 && (length === null || Number(length) === size) ? bytes.slice(0, size) : null;
+  } finally {
+    reader.cancel().catch(() => {});
+  }
+}
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const allowed = request.headers.get("Origin") === FRONTEND;
     if (!allowed || url.origin !== GATEWAY) return fail(403,false);
-    const method = routes.get(url.pathname);
+    const quality = url.pathname === QUALITY_READ && env.AUREKA_QUALITY_GATEWAY_ENABLED === "1";
+    const method = quality ? "POST" : routes.get(url.pathname);
     if (!method || url.search || request.headers.has("Cookie")) return fail(403,true);
     if (request.method === "OPTIONS") {
       const asked = request.headers.get("Access-Control-Request-Method");
@@ -50,15 +78,19 @@ export default {
       h.set("Access-Control-Allow-Headers","authorization, content-type");
       return new Response(null,{status:204,headers:h});
     }
-    if (request.method !== method || !(await bodyIsEmpty(request))) return fail(403,true);
+    if (request.method !== method) return fail(403,true);
+    if (!quality && !(await bodyIsEmpty(request))) return fail(403,true);
     const auth = request.headers.get("Authorization") || "";
     const pattern = url.pathname.endsWith("/session") ? /^Bearer [A-Za-z0-9_-]+[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]+$/ : /^Bearer [0-9a-f]{64}$/;
     if (auth.length > 8200 || !pattern.test(auth)) return fail(401,true);
     const ip = request.headers.get("CF-Connecting-IP");
     if (!ip || !env.AUREKA_API || typeof env.AUREKA_API.fetch !== "function") return fail(503,true);
     try {
+      const body = quality ? await boundedQualityBody(request) : undefined;
+      if (quality && body === null) return new Response('{"error":"invalid_request"}',{status:400,headers:headers(true)});
       const forwarded = new Headers({Origin:BACKEND_ORIGIN,Authorization:auth,Accept:"application/json","CF-Connecting-IP":ip});
-      const upstream = await env.AUREKA_API.fetch(new Request(BACKEND_ORIGIN + url.pathname,{method,headers:forwarded,redirect:"manual"}));
+      if (quality) forwarded.set("Content-Type","application/json");
+      const upstream = await env.AUREKA_API.fetch(new Request(BACKEND_ORIGIN + url.pathname,{method,headers:forwarded,redirect:"manual",...(quality ? {body} : {})}));
       if (![200,400,401,403,429,503].includes(upstream.status)) return fail(503,true);
       return new Response(upstream.body,{status:upstream.status,headers:headers(true)});
     } catch {
