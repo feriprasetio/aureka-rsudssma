@@ -92,6 +92,21 @@ jobs:
           fi
           python3 audit/package-release-candidate.py --root . --sha "$CANDIDATE_SHA" \
             --origin "$AUREKA_API_ORIGIN" --neon-auth-url "$AUREKA_NEON_AUTH_URL" "${target_args[@]}" --out "$RUNNER_TEMP/review-payload"
+      - name: Verify packaged artifact against the inactive Worker uploader contract
+        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && (env.AUREKA_API_ORIGIN == 'https://aureka-rsudssma-staff.feri-prasetio.workers.dev' || env.AUREKA_API_ORIGIN == 'https://aureka-rsudssma.pages.dev'))
+        env:
+          CANDIDATE_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, os, pathlib, zipfile
+          tmp = pathlib.Path(os.environ["RUNNER_TEMP"])
+          with zipfile.ZipFile(tmp / "review-contract.zip", "w", compression=zipfile.ZIP_DEFLATED) as z:
+              for name in ("candidate.json", "worker.tar", "pages.tar"):
+                  z.write(tmp / "review-payload" / name, arcname=name)
+          PY
+          sha="$(sha256sum "$RUNNER_TEMP/review-contract.zip" | cut -d' ' -f1)"
+          python3 audit/upload-worker-candidate.py --artifact "$RUNNER_TEMP/review-contract.zip" --sha "$CANDIDATE_SHA" --zip-sha256 "$sha"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: aureka-review-payload-not-authorized

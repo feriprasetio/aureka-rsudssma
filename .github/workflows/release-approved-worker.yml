@@ -1,0 +1,77 @@
+name: Approved exact Worker release (manual)
+on:
+  workflow_dispatch:
+    inputs:
+      candidate_sha:
+        description: Approved candidate SHA (first parent of release commit)
+        required: true
+        type: string
+      package_run_id:
+        description: Successful main packaging run ID
+        required: true
+        type: string
+      artifact_id:
+        description: Exact artifact ID
+        required: true
+        type: string
+      zip_sha256:
+        description: GitHub published ZIP SHA-256 without prefix
+        required: true
+        type: string
+      expected_active:
+        description: Currently active Worker UUID (required for activation)
+        required: false
+        type: string
+      expected_latest:
+        description: Latest Worker version UUID (required for activation)
+        required: false
+        type: string
+      activate:
+        description: Activate only after independent approval (default validates only)
+        type: boolean
+        default: false
+permissions:
+  actions: read
+  contents: read
+concurrency:
+  group: aureka-worker-version-preparation
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    environment: worker-production-release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Fetch exact reviewed artifact and validate committed release gates
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ inputs.candidate_sha }}
+          RUN: ${{ inputs.package_run_id }}
+          ARTIFACT: ${{ inputs.artifact_id }}
+          ZIP_SHA: ${{ inputs.zip_sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ && "$RUN" =~ ^[0-9]+$ && "$ARTIFACT" =~ ^[0-9]+$ && "$ZIP_SHA" =~ ^[0-9a-f]{64}$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" | jq -e --arg sha "$SHA" '.head_sha==$sha and .head_branch=="main" and (.event=="push" or .event=="workflow_dispatch") and .conclusion=="success" and .path==".github/workflows/release-candidate-artifacts.yml"' >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/artifacts" | jq -e --arg id "$ARTIFACT" --arg digest "sha256:$ZIP_SHA" '.artifacts | any((.id|tostring)==$id and .name=="aureka-review-payload-not-authorized" and .expired==false and .digest==$digest)' >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT/zip" > "$RUNNER_TEMP/candidate.zip"
+          python3 -B audit/release-approved-worker.py --artifact "$RUNNER_TEMP/candidate.zip" --sha "$SHA" --zip-sha256 "$ZIP_SHA"
+      - name: Activate approved exact Worker bytes only
+        if: inputs.activate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          SHA: ${{ inputs.candidate_sha }}
+          ZIP_SHA: ${{ inputs.zip_sha256 }}
+          EXPECTED_ACTIVE: ${{ inputs.expected_active }}
+          EXPECTED_LATEST: ${{ inputs.expected_latest }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" = "$GITHUB_SHA"
+          python3 -B audit/release-approved-worker.py --artifact "$RUNNER_TEMP/candidate.zip" --sha "$SHA" --zip-sha256 "$ZIP_SHA" --expected-active "$EXPECTED_ACTIVE" --expected-latest "$EXPECTED_LATEST" --activate
