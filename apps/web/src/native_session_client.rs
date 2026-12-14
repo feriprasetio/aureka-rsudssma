@@ -195,9 +195,10 @@ pub fn install_managed_session_listener(
         return;
     }
     let listener = window_event_listener_untyped("aureka-managed-session", move |event| {
-        if busy.get_untracked() || login.with_untracked(|item| item.is_some()) {
+        if busy.get_untracked() {
             return;
         }
+        let previous = login.get_untracked();
         let Some(raw) = js_sys::Reflect::get(event.as_ref(), &"detail".into())
             .ok()
             .and_then(|value| value.as_string())
@@ -211,6 +212,12 @@ pub fn install_managed_session_listener(
         if !value.valid() || value.expires_in > 300 || value.session.must_change_password {
             return;
         }
+        if previous.as_ref().is_some_and(|current| {
+            current.session.user_id != value.session.user_id
+                || current.access_token == value.access_token
+        }) {
+            return;
+        }
         busy.set(true);
         spawn_local(async move {
             let result = call(MANAGED_ACTIVE_PATH, None, Some(&value.access_token))
@@ -220,6 +227,14 @@ pub fn install_managed_session_listener(
                         .map_err(|_| "Respons sesi tidak valid.")
                 });
             busy.set(false);
+            let unchanged = login.with_untracked(|current| {
+                current.as_ref().map(|item| &item.access_token)
+                    == previous.as_ref().map(|item| &item.access_token)
+            });
+            if !unchanged {
+                let _ = call(MANAGED_LOGOUT_PATH, None, Some(&value.access_token)).await;
+                return;
+            }
             match result {
                 Ok(session)
                     if session.valid()
@@ -235,6 +250,25 @@ pub fn install_managed_session_listener(
                     account_name.set(session.role_code.clone());
                     login.set(Some(Login { session, ..value }));
                     notice.set("Sesi AUREKA terverifikasi.".into());
+                    // Refresh only the matching, still-active token. Do not navigate away
+                    // from the user's current workspace on successful rotation.
+                    if lifetime > 45 {
+                        let renewal_token = token.clone();
+                        leptos::leptos_dom::helpers::set_timeout(
+                            move || {
+                                if login
+                                    .try_get_untracked()
+                                    .flatten()
+                                    .is_some_and(|item| item.access_token == renewal_token)
+                                    && let Some(window) = web_sys::window()
+                                    && let Ok(event) = web_sys::Event::new("aureka-managed-renew")
+                                {
+                                    let _ = window.dispatch_event(&event);
+                                }
+                            },
+                            Duration::from_secs(u64::from(lifetime - 45)),
+                        );
+                    }
                     leptos::leptos_dom::helpers::set_timeout(
                         move || {
                             if login
@@ -250,7 +284,11 @@ pub fn install_managed_session_listener(
                         },
                         Duration::from_secs(u64::from(lifetime)),
                     );
-                    navigate("#/dashboard");
+                    if let Some(old) = previous {
+                        let _ = call(MANAGED_LOGOUT_PATH, None, Some(&old.access_token)).await;
+                    } else {
+                        navigate("#/dashboard");
+                    }
                 }
                 _ => {
                     let _ = call(MANAGED_LOGOUT_PATH, None, Some(&value.access_token)).await;

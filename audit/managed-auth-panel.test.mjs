@@ -55,7 +55,8 @@ test("direct email login and Google fallback with fixed callback",async()=>{
   assert.match(h.panel.markup,/Login with Google/);
   assert.match(h.panel.markup,/type="email"/);
   assert.match(h.panel.markup,/type="password"/);
-  assert.match(h.panel.markup,/Kode OTP/);
+  assert.doesNotMatch(h.panel.markup,/<option value="otp">/);
+  assert.match(h.panel.markup,/tanpa kode OTP setiap kali masuk/);
   h.form.submit({preventDefault(){}});await flush();
   assert.equal(h.social.length,1);
   assert.equal(h.social[0].provider,"google");
@@ -214,23 +215,33 @@ test("email password sign-in exchanges documented access_token and opens verifie
   assert.equal(h.events.length,1);
   assert.equal(h.social.length,0);
 });
-test("email OTP uses same verified session exchange",async()=>{
+test("OTP is not a routine login option and forged mode cannot invoke sign-in",async()=>{
   const h=setup();await flush();
   h.inputs.email.value="admin@example.invalid";h.inputs.method.value="otp";h.inputs.method.change();
   h.sendOtp.click();await flush();
-  assert.equal(h.otpCalls[0].type,"sign-in");
   h.inputs.otp.value="123456";h.emailForm.submit({preventDefault(){}});await flush();
-  assert.equal(h.otpCalls[1].otp,"123456");assert.equal(h.inputs.otp.value,"");
-  assert.equal(h.events.length,1);assert.equal(h.social.length,0);
+  assert.equal(h.otpCalls.length,0);assert.equal(h.requests.length,0);assert.equal(h.events.length,0);
 });
-test("email password and OTP cannot bypass app authorization",async()=>{
-  for(const mode of ["password","otp"]){
-    const h=setup({code:403});await flush();
-    h.inputs.email.value="user@example.invalid";h.inputs.method.value=mode;h.inputs.method.change();
-    h.inputs.password.value="test-password";h.inputs.otp.value="123456";
-    h.emailForm.submit({preventDefault(){}});await flush();
-    assert.equal(h.events.length,0);assert.equal(h.requests.length,1);
-  }
+test("verified email activation is one time and requires app approval",async()=>{
+  const h=setup({code:403});await flush();
+  h.inputs.email.value="user@example.invalid";h.inputs.method.value="verify";h.inputs.method.change();
+  h.sendOtp.click();await flush();
+  assert.equal(h.otpCalls[0].type,"email-verification");
+  h.inputs.otp.value="123456";h.emailForm.submit({preventDefault(){}});await flush();
+  assert.equal(h.otpCalls[1].otp,"123456");assert.equal(h.events.length,0);assert.equal(h.requests.length,1);
+  assert.match(h.status.textContent,/persetujuan Super Admin/);
+});
+test("verified password alone cannot bypass app authorization",async()=>{
+  const h=setup({code:403});await flush();
+  h.inputs.email.value="user@example.invalid";h.inputs.password.value="test-password";
+  h.emailForm.submit({preventDefault(){}});await flush();
+  assert.equal(h.events.length,0);assert.equal(h.requests.length,1);assert.equal(h.otpCalls.length,0);
+});
+test("approved routine password login does not send an email or OTP",async()=>{
+  const h=setup();await flush();
+  h.inputs.email.value="admin@example.invalid";h.inputs.password.value="test-password";
+  h.emailForm.submit({preventDefault(){}});await flush();
+  assert.equal(h.emails.length,1);assert.equal(h.otpCalls.length,0);assert.equal(h.events.length,1);
 });
 test("password reset is provider-side and does not mint AUREKA session",async()=>{
   const h=setup();await flush();
@@ -254,4 +265,32 @@ test("verified direct sign-in supports top-level JWT returned by SDK",async()=>{
   h.emailForm.submit({preventDefault(){}});await flush();
   assert.equal(h.requests.length,1);assert.equal(h.events.length,1);
   assert.equal(h.requests[0].options.headers.Authorization,"Bearer root.signed.jwt");
+});
+
+
+test("automatic renewal remains available after login panel unmount",async()=>{
+  let verified=false;
+  const h=setup({getSession:async()=>({data:verified?{user:{emailVerified:true},session:{token:"renewed.signed.jwt"}}:null})});
+  await flush();h.panel.disconnectedCallback();verified=true;
+  h.listeners["aureka-managed-renew"]();await flush();
+  assert.equal(h.requests.length,1);
+  assert.equal(h.requests[0].options.headers.Authorization,"Bearer renewed.signed.jwt");
+  assert.equal(h.events.length,1);
+  assert.equal(h.otpCalls.length,0);
+});
+test("renewal fails closed for unverified provider and after explicit signout",async()=>{
+  let verified=false;
+  const h=setup({getSession:async()=>({data:{user:{emailVerified:verified}}})});
+  await flush();h.listeners["aureka-managed-renew"]();await flush();
+  assert.equal(h.requests.length,0);assert.equal(h.events.length,0);
+  h.listeners["aureka-managed-signout"]();await flush();verified=true;
+  h.listeners["aureka-managed-renew"]();await flush();
+  assert.equal(h.requests.length,0);assert.equal(h.events.length,0);
+});
+test("renewal denied by application never produces a new dashboard session",async()=>{
+  let verified=false;
+  const h=setup({code:403,getSession:async()=>({data:verified?{user:{emailVerified:true}}:null})});
+  await flush();verified=true;
+  h.listeners["aureka-managed-renew"]();await flush();
+  assert.equal(h.requests.length,1);assert.equal(h.events.length,0);
 });
