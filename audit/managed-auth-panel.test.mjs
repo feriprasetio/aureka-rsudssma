@@ -266,3 +266,31 @@ test("verified direct sign-in supports top-level JWT returned by SDK",async()=>{
   assert.equal(h.requests.length,1);assert.equal(h.events.length,1);
   assert.equal(h.requests[0].options.headers.Authorization,"Bearer root.signed.jwt");
 });
+
+
+test("automatic renewal remains available after login panel unmount",async()=>{
+  let verified=false;
+  const h=setup({getSession:async()=>({data:verified?{user:{emailVerified:true},session:{token:"renewed.signed.jwt"}}:null})});
+  await flush();h.panel.disconnectedCallback();verified=true;
+  h.listeners["aureka-managed-renew"]();await flush();
+  assert.equal(h.requests.length,1);
+  assert.equal(h.requests[0].options.headers.Authorization,"Bearer renewed.signed.jwt");
+  assert.equal(h.events.length,1);
+  assert.equal(h.otpCalls.length,0);
+});
+test("renewal fails closed for unverified provider and after explicit signout",async()=>{
+  let verified=false;
+  const h=setup({getSession:async()=>({data:{user:{emailVerified:verified}}})});
+  await flush();h.listeners["aureka-managed-renew"]();await flush();
+  assert.equal(h.requests.length,0);assert.equal(h.events.length,0);
+  h.listeners["aureka-managed-signout"]();await flush();verified=true;
+  h.listeners["aureka-managed-renew"]();await flush();
+  assert.equal(h.requests.length,0);assert.equal(h.events.length,0);
+});
+test("renewal denied by application never produces a new dashboard session",async()=>{
+  let verified=false;
+  const h=setup({code:403,getSession:async()=>({data:verified?{user:{emailVerified:true}}:null})});
+  await flush();verified=true;
+  h.listeners["aureka-managed-renew"]();await flush();
+  assert.equal(h.requests.length,1);assert.equal(h.events.length,0);
+});

@@ -14,6 +14,8 @@ const requestMode = githubRelease ? "cors" : "same-origin";
 let authClient;
 let restoreAllowed = true;
 let signingOut = false;
+let renewing = false;
+let generation = 0;
 
 function auth() {
   return authClient ??= createAuthClient(AUREKA_NEON_AUTH_URL);
@@ -28,6 +30,7 @@ function isJwt(value) {
 }
 async function providerLogout() {
   restoreAllowed = false;
+  generation++;
   signingOut = true;
   try {
     assertSuccess(await auth().signOut());
@@ -35,9 +38,60 @@ async function providerLogout() {
     signingOut = false;
   }
 }
+// Renewal is independent of the login panel, which unmounts on navigation.
+// All renewed sessions pass the same verified provider and Worker gates.
+async function renewApplicationSession() {
+  if (!restoreAllowed || signingOut || renewing) return;
+  renewing = true;
+  const version = generation;
+  const current = () => restoreAllowed && !signingOut && version === generation;
+  try {
+    const client = auth();
+    let headerToken;
+    const provider = assertSuccess(await client.getSession({
+      fetchOptions: {onSuccess: ctx => {
+        const value = ctx.response?.headers?.get("set-auth-jwt");
+        if (isJwt(value)) headerToken = value;
+      }},
+    }));
+    if (!current() || provider?.user?.emailVerified !== true) return;
+    let token = [headerToken, provider.access_token, provider.token, provider.session?.access_token, provider.session?.token].find(isJwt);
+    if (!token && typeof client.getJWTToken === "function") {
+      try { const value = await client.getJWTToken(); if (isJwt(value)) token = value; } catch {}
+    }
+    if (!current()) return;
+    if (!token) token = assertSuccess(await client.token())?.token;
+    if (!current() || !isJwt(token)) return;
+    const response = await fetch(apiBase + "/api/v1/managed/session", {
+      method:"POST", mode:requestMode, credentials:"omit", cache:"no-store", redirect:"error",
+      headers:{Authorization:`Bearer ${token}`}, signal:AbortSignal.timeout(20000),
+    });
+    if (!response.ok) return;
+    const application = await response.json();
+    if (!validApplication(application)) return;
+    if (!current()) {
+      await fetch(apiBase + "/api/v1/managed/logout", {
+        method:"POST", mode:requestMode, credentials:"omit", cache:"no-store", redirect:"error",
+        headers:{Authorization:`Bearer ${application.access_token}`}, signal:AbortSignal.timeout(10000),
+      });
+      return;
+    }
+    window.dispatchEvent(new CustomEvent("aureka-managed-session", {detail:JSON.stringify(application)}));
+  } catch {
+    // The existing opaque session still expires on its original schedule.
+  } finally { renewing = false; }
+}
+function validApplication(application) {
+  return typeof application?.access_token === "string" && /^[0-9a-f]{64}$/.test(application.access_token)
+    && Number.isInteger(application.expires_in) && application.expires_in >= 1 && application.expires_in <= 300
+    && application.session?.must_change_password === false;
+}
 if (allowedRelease) {
   window.addEventListener("aureka-managed-signout", () => {
     void providerLogout().catch(() => {});
+  });
+  window.addEventListener("aureka-managed-renew", () => {
+    void renewApplicationSession();
   });
 }
 
@@ -179,9 +233,7 @@ class ManagedAuthPanel extends HTMLElement {
       }
       phase = "response";
       const application = await response.json();
-      if (typeof application.access_token !== "string" || !/^[0-9a-f]{64}$/.test(application.access_token)
-          || !Number.isInteger(application.expires_in) || application.expires_in < 1 || application.expires_in > 300
-          || !application.session || application.session.must_change_password !== false) {
+      if (!validApplication(application)) {
         throw new Error("Invalid application session");
       }
       if (!active || !this.isConnected || !restoreAllowed) {
