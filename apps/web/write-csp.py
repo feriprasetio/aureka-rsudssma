@@ -96,5 +96,5 @@ if os.environ["TRUNK_PROFILE"] == "release":
             raise SystemExit("Missing fingerprinted WASM preload")
         for name in fingerprints:
             file.write(f"\n/{name}\n  Cache-Control: public, max-age=31536000, immutable\n")
-        for name in ("/", "/index.html", "/theme-init.js", "/managed-auth.js", "/models/nara-mascot.glb", "/typography-license.html", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png"):
+        for name in ("/", "/index.html", "/theme-init.js", "/managed-auth.js", "/models/nara-tengkawang-portrait.webp", "/typography-license.html", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png"):
             file.write(f"\n{name}\n  Cache-Control: no-cache, must-revalidate\n")
