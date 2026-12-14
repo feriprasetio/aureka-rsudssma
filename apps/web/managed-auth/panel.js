@@ -70,7 +70,17 @@ class ManagedAuthPanel extends HTMLElement {
       if (!restoreAllowed || signingOut) return;
       phase = "provider";
       status.textContent = "Memeriksa akun Google…";
-      const provider = assertSuccess(await client.getSession());
+      // Capture the documented JWT header on the same request that checks the
+      // authenticated provider session. Keep it local to this refresh only.
+      let headerToken;
+      const provider = assertSuccess(await client.getSession({
+        fetchOptions: {
+          onSuccess: ctx => {
+            const value = ctx.response?.headers?.get("set-auth-jwt");
+            if (isJwt(value)) headerToken = value;
+          },
+        },
+      }));
       if (!active || !restoreAllowed) return;
       showProvider(Boolean(provider?.user));
       if (!provider?.user) {
@@ -86,8 +96,18 @@ class ManagedAuthPanel extends HTMLElement {
       // Neon SDK documents a JWT in getSession().data.session.token.
       // Older SDK responses can expose an opaque session token instead.
       // Only forward JWT-shaped values; the Worker verifies all claims and signatures.
-      const sessionToken = provider.session?.token;
-      const token = isJwt(sessionToken) ? sessionToken : assertSuccess(await client.token())?.token;
+      let token = [headerToken, provider.session?.token].find(isJwt);
+      if (!token && typeof client.getJWTToken === "function") {
+        try {
+          const value = await client.getJWTToken();
+          if (isJwt(value)) token = value;
+        } catch { /* The version-specific helper is optional. */ }
+      }
+      if (!active || !restoreAllowed) return;
+      if (!token) {
+        const result = await client.token();
+        token = assertSuccess(result)?.token;
+      }
       if (!active || !restoreAllowed) return;
       if (!isJwt(token)) throw new Error("Missing access token");
       phase = "exchange";
