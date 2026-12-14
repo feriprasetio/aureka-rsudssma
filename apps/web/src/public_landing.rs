@@ -22,9 +22,76 @@ fn matches_indicator(code: &str, title: &str, query: &str, cluster: usize) -> bo
             || title.to_lowercase().contains(query))
 }
 
+// Public guidance is deterministic and does not submit visitor input to a server.
+const TOPICS: [(&str, &str, &str, &str); 6] = [
+    (
+        "inm",
+        "Jelajahi indikator",
+        "inm indikator mutu kkt kcp kepatuhan target capaian",
+        "Katalog 13 indikator nasional tersedia. Capaian, target dan tren hanya ditampilkan jika data resmi telah disetujui.",
+    ),
+    (
+        "kp",
+        "Pelajari keselamatan",
+        "ikp insiden keselamatan pasien rca akar penyebab",
+        "Keselamatan pasien mencakup pencegahan insiden. RCA menelaah akar penyebab insiden; jumlah laporan bukan ukuran tunggal keselamatan.",
+    ),
+    (
+        "risk",
+        "Pahami risiko",
+        "risiko risk fmea kegagalan mitigasi matriks",
+        "FMEA menilai potensi kegagalan secara proaktif. Peta risiko menggunakan kemungkinan dan dampak, bukan sekadar jumlah risiko.",
+    ),
+    (
+        "cert",
+        "Periksa sertifikat",
+        "sertifikat certificate verifikasi pelatihan",
+        "Verifikasi memerlukan register resmi penerbit. Jangan anggap sertifikat valid jika layanan belum terhubung.",
+    ),
+    (
+        "",
+        "Akses petugas",
+        "login masuk daftar registrasi akun petugas superadmin",
+        "Gunakan tombol akses akun di bagian atas. Hak akses ditetapkan oleh administrator sesuai kewenangan; panduan ini tidak memberikan akses.",
+    ),
+    (
+        "",
+        "Kenali AUREKA",
+        "aureka nara tentang platform aplikasi rumah sakit",
+        "AUREKA adalah platform intelijen mutu rumah sakit. NARA membantu menemukan informasi publik dengan katalog lokal, bukan AI generatif.",
+    ),
+];
+
+fn public_intent(query: &str) -> Option<usize> {
+    let normalized = query.to_lowercase();
+    let mut best = None;
+    let mut best_score = 0;
+    for (index, (_, _, aliases, _)) in TOPICS.iter().enumerate() {
+        let score = normalized
+            .split(|c: char| !c.is_alphanumeric())
+            .filter(|word| !word.is_empty() && aliases.split_whitespace().any(|alias| alias == *word))
+            .count();
+        if score > best_score {
+            best = Some(index);
+            best_score = score;
+        }
+    }
+    best
+}
+
 #[component]
 pub fn PublicLanding(signed_in: bool) -> impl IntoView {
     let tab = RwSignal::new("inm");
+    let activity = RwSignal::new(crate::nara_mascot::NaraActivity::Ready);
+    provide_context(activity);
+    let intent = RwSignal::new(None::<usize>);
+    let asked = RwSignal::new(false);
+    let question = RwSignal::new(String::new());
+    Effect::new(move |_| {
+        if tab.get() != "inm" {
+            activity.set(crate::nara_mascot::NaraActivity::Reading);
+        }
+    });
     let query = RwSignal::new(String::new());
     let cluster = RwSignal::new(0usize);
     let matches = Memo::new(move |_| {
@@ -49,24 +116,86 @@ pub fn PublicLanding(signed_in: bool) -> impl IntoView {
         .to_owned();
     let risk_as_of = snapshot["risk"]["as_of"].as_str().unwrap_or("").to_owned();
     view! {
-        <section id="public-landing" class="public-entry" data-landing-design="v4" aria-label="Beranda publik AUREKA">
+        <section id="public-landing" class="public-entry" data-landing-design="v5" aria-label="Beranda publik AUREKA">
             <div class="entry-hero">
                 <div class="entry-hero-copy">
                     <crate::branding::BrandLogo variant="full"/>
                     <p class="eyebrow">"RSUD Sultan Syarif Mohamad Alkadrie · Kota Pontianak"</p>
-                    <h1>"Mutu pelayanan. "<span>"Keselamatan pasien."</span></h1>
-                    <p>"Informasi resmi kinerja mutu rumah sakit."</p>
+                    <h1>"Data yang bermakna. "<span>"Pelayanan yang lebih baik."</span></h1>
+                    <p>"Jelajahi mutu pelayanan, keselamatan pasien, dan manajemen risiko melalui informasi resmi rumah sakit."</p>
+                    <div class="entry-actions">
+                        <button id="entry-explore" type="button" on:click=move |_| {
+                            if let Some(nav) = public_navigation.get_untracked() {
+                                nav.scroll_into_view();
+                                let _ = nav.focus();
+                            }
+                        }>"Jelajahi informasi mutu"<span aria-hidden="true">"↓"</span></button>
+                        {signed_in.then(|| view! { <a class="workspace-shortcut" href="#/dashboard">"Buka workspace"</a> })}
+                    </div>
+                    <p class="living-trust">"Informasi publik terverifikasi saat tersedia · Tanpa data pribadi pasien"</p>
                 </div>
-                <div class="entry-actions">
-                    <button id="entry-explore" type="button" on:click=move |_| {
-                        if let Some(nav) = public_navigation.get_untracked() {
-                            nav.scroll_into_view();
-                            let _ = nav.focus();
-                        }
-                    }>"Jelajahi informasi mutu"<span aria-hidden="true">"↓"</span></button>
-                    {signed_in.then(|| view! { <a class="workspace-shortcut" href="#/dashboard">"Buka workspace"</a> })}
+                <div class="living-stage">
+                    <p class="living-kicker">"LIVING INTELLIGENCE · NARA TENGKAWANG"</p>
+                    <crate::nara_mascot::Mascot/>
                 </div>
             </div>
+            <section class="living-concierge" aria-labelledby="living-concierge-title">
+                <div class="living-intro">
+                    <p class="living-kicker">"PANDUAN CERDAS LOKAL"</p>
+                    <h2 id="living-concierge-title">"Apa yang ingin Anda ketahui?"</h2>
+                    <p>"Temukan topik dengan NARA. Pencarian dan jawaban berbasis katalog lokal; tanpa mengirim pertanyaan ke layanan AI."</p>
+                </div>
+                <div class="living-guide">
+                    <form class="living-search" on:submit=move |event| {
+                        event.prevent_default();
+                        let result = question.with_untracked(|value| public_intent(value));
+                        intent.set(result);
+                        asked.set(true);
+                        activity.set(crate::nara_mascot::NaraActivity::Reading);
+                    }>
+                        <label for="living-question">"Cari topik atau istilah mutu"</label>
+                        <div class="living-search-row">
+                            <input id="living-question" type="search" maxlength="160" autocomplete="off"
+                                placeholder="Contoh: FMEA, INM, akun"
+                                prop:value=move || question.get()
+                                on:input=move |event| question.set(event_target_value(&event))/>
+                            <button type="submit">"Cari"</button>
+                        </div>
+                    </form>
+                    <div class="living-topics" role="group" aria-label="Topik panduan NARA">
+                        {TOPICS.into_iter().enumerate().map(|(index, (_, label, _, _))| view! {
+                            <button type="button" class="secondary"
+                                aria-pressed=move || (intent.get() == Some(index)).to_string()
+                                on:click=move |_| {
+                                    intent.set(Some(index));
+                                    asked.set(true);
+                                    activity.set(crate::nara_mascot::NaraActivity::Reading);
+                                }>{label}</button>
+                        }).collect_view()}
+                    </div>
+                    <div class="living-response" aria-live="polite">
+                        <p>{move || match intent.get() {
+                            Some(index) => TOPICS[index].3,
+                            None if asked.get() => "Topik belum ditemukan. Coba INM, IKP, FMEA, sertifikat, atau akun.",
+                            None => "Pilih topik atau ketik kata kunci untuk memulai.",
+                        }}</p>
+                        {move || intent.get().filter(|index| !TOPICS[*index].0.is_empty()).map(|index| view! {
+                            <button type="button" class="secondary living-open-topic" on:click=move |_| {
+                                tab.set(TOPICS[index].0);
+                                if let Some(nav) = public_navigation.get_untracked() {
+                                    nav.scroll_into_view();
+                                    let _ = nav.focus();
+                                }
+                            }>"Buka informasi terkait →"</button>
+                        })}
+                    </div>
+                </div>
+            </section>
+            <section class="living-public-heading" aria-label="Informasi resmi">
+                <p class="living-kicker">"TRANSPARANSI PELAYANAN"</p>
+                <h2>"Informasi mutu rumah sakit"</h2>
+                <p>"Pilih kategori untuk melihat katalog dan publikasi yang tersedia."</p>
+            </section>
             <nav node_ref=public_navigation class="portal-tabs entry-tabs" aria-label="Informasi publik" tabindex="-1">
                 {[
                     ("inm", "Indikator Nasional Mutu"),
@@ -74,7 +203,10 @@ pub fn PublicLanding(signed_in: bool) -> impl IntoView {
                     ("risk", "Manajemen Risiko"),
                     ("cert", "Verifikasi Sertifikat"),
                 ].into_iter().map(|(id, label)| view! {
-                    <button type="button" class="secondary" aria-pressed=move || (tab.get() == id).to_string() on:click=move |_| tab.set(id)>{label}</button>
+                    <button type="button" class="secondary" aria-pressed=move || (tab.get() == id).to_string() on:click=move |_| {
+                        tab.set(id);
+                        activity.set(crate::nara_mascot::NaraActivity::Reading);
+                    }>{label}</button>
                 }).collect_view()}
             </nav>
             {move || match tab.get() {
@@ -130,7 +262,10 @@ pub fn PublicLanding(signed_in: bool) -> impl IntoView {
                     </section>
                 }.into_any(),
             }}
-            <footer class="entry-footer"><strong>"AUREKA"</strong><p>"RSUD Sultan Syarif Mohamad Alkadrie Kota Pontianak"</p></footer>
+            <footer class="entry-footer">
+                <div><strong>"AUREKA"</strong><p>"Hospital Quality Intelligence"</p></div>
+                <div><p>"RSUD Sultan Syarif Mohamad Alkadrie · Kota Pontianak"</p><p>"Panduan lokal · Publikasi data resmi · Akses petugas terpisah"</p></div>
+            </footer>
         </section>
     }
 }
