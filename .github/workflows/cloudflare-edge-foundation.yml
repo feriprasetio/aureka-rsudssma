@@ -6,6 +6,10 @@ on:
     branches: ['main']
 permissions:
   contents: read
+# Cancel superseded commits on the same PR only; keep main validation independent.
+concurrency:
+  group: cloudflare-edge-foundation-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   edge:
     name: AUREKA required Cloudflare Worker
@@ -83,6 +87,7 @@ jobs:
           name: edge-verified-lock
           path: crates/aureka-worker/Cargo.lock
           if-no-files-found: error
+          retention-days: 7
   native:
     runs-on: ubuntu-latest
     timeout-minutes: 30

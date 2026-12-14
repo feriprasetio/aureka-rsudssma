@@ -11,7 +11,7 @@ on:
       - '.github/workflows/repository-hygiene.yml'
       - 'scripts/repository-hygiene.py'
   schedule:
-    - cron: '17 18 * * 0'
+    - cron: '17 18 * * *'
   workflow_dispatch:
     inputs:
       apply:

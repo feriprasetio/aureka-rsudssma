@@ -13,7 +13,7 @@ BASE = "https://api.github.com/repos/" + REPO
 PREVIEW_NAMES = {"aureka-rust-foundation-preview", "aureka-pages-validated-preview", "frontend-format-patch"}
 KEEP_LATEST = 10
 BRANCH_DAYS = 2
-ARTIFACT_DAYS = 7
+ARTIFACT_DAYS = 3
 MAX_BRANCHES = 100
 MAX_ARTIFACTS = 100
 
@@ -42,7 +42,7 @@ def age(value, now):
 
 def preserved_name(name):
     return name in {"main", "master", "develop", "production", "staging", "gh-pages"} or name.startswith(
-        ("release/", "hotfix/", "production/", "maintenance/"))
+        ("release/", "hotfix/", "production/"))
 
 def branch_candidate(branch, prs, active, now):
     name = branch["name"]

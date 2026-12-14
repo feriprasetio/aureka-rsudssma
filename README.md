@@ -4,7 +4,7 @@
 
 GitHub Pages publishes the Rust/Leptos frontend from main; Cloudflare Worker and Neon PostgreSQL remain the backend and database target. Cloudflare Pages publishing is paused. Supabase Auth is the owner-directed identity-provider cutover target (PR #250); existing Neon/Firebase compatibility routes must remain until the new login and authorization pass end-to-end acceptance. Do not infer production readiness from merged code. See [deployment policy](docs/CLOUDFLARE_PAGES_SINGLE_DEPLOY.md) and [release evidence](docs/PRODUCTION_RELEASE_EVIDENCE.md).
 
-Repository hygiene is implemented in `scripts/repository-hygiene.py`: report on main integration, weekly guarded cleanup, and manual dry-run by default. Only unchanged, old, merged, unprotected, unreferenced branch tips and allowlisted old PR preview artifacts can be removed; active PRs, production artifacts, release evidence, and database resources are excluded. Never delete historical migration or clinical verification files until their replacement is validated.
+Repository hygiene is implemented in `scripts/repository-hygiene.py`: report on main integration, daily guarded cleanup, and manual dry-run by default. Only unchanged, old, merged, unprotected, unreferenced branch tips and allowlisted old PR preview artifacts (three-day threshold and ten newest retained) can be removed; active PRs, production artifacts, release evidence, and database resources are excluded. Never delete historical migration or clinical verification files until their replacement is validated.
 
 ## Historical migration evidence
 

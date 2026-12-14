@@ -55,6 +55,7 @@ jobs:
           name: frontend-performance-evidence
           path: ${{ runner.temp }}/frontend-performance.json
           if-no-files-found: ignore
+          retention-days: 7
       - name: Require clean committed formatting
         run: git diff --exit-code
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -63,9 +64,10 @@ jobs:
           name: frontend-format-patch
           path: ${{ runner.temp }}/frontend-format.patch
           if-no-files-found: ignore
+          retention-days: 1
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: aureka-pages-validated-preview
           path: apps/web/dist/
           if-no-files-found: error
-          retention-days: 7
+          retention-days: ${{ github.event_name == 'pull_request' && 3 || 7 }}
