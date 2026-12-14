@@ -51,10 +51,9 @@ class ManagedAuthPanel extends HTMLElement {
         <label>Metode masuk
           <select name="method">
             <option value="password">Email dan kata sandi</option>
-            <option value="otp">Kode OTP email</option>
             <option value="signup">Daftar akun baru</option>
-            <option value="verify">Verifikasi email</option>
-            <option value="reset">Atur ulang / buat kata sandi</option>
+            <option value="verify">Aktivasi email (sekali)</option>
+            <option value="reset">Lupa / buat kata sandi</option>
           </select>
         </label>
         <label data-field="name" hidden>Nama lengkap<input name="name" autocomplete="name" maxlength="120"></label>
@@ -67,7 +66,8 @@ class ManagedAuthPanel extends HTMLElement {
         <button type="submit">Login with Google</button>
         <button type="button" data-action="logout" hidden>Ganti akun / keluar</button>
       </form>
-      <p>Hak akses operasional ditentukan oleh Super Admin AUREKA.</p>
+      <p>Masuk dengan email dan kata sandi tanpa kode OTP setiap kali masuk. Verifikasi email hanya saat aktivasi; kode pemulihan hanya jika lupa kata sandi.</p>
+      <p>Akun baru belum memiliki akses operasional sampai Super Admin AUREKA menyetujui akun, peran dan unit kerja.</p>
       <p role="status" aria-live="polite"></p>
       <p data-session hidden></p>`;
     const form = this.querySelector("[data-google-auth]");
@@ -83,14 +83,14 @@ class ManagedAuthPanel extends HTMLElement {
       const mode = method.value;
       emailForm.querySelector('[data-field="name"]').hidden = mode !== "signup";
       emailForm.querySelector('[data-field="password"]').hidden = !["password","signup","reset"].includes(mode);
-      emailForm.querySelector('[data-field="otp"]').hidden = !["otp","verify","reset"].includes(mode);
+      emailForm.querySelector('[data-field="otp"]').hidden = !["verify","reset"].includes(mode);
       nameInput.required = mode === "signup";
       password.required = ["password","signup","reset"].includes(mode);
       password.autocomplete = mode === "password" ? "current-password" : "new-password";
       password.minLength = mode === "password" ? 1 : 8;
-      otp.required = ["otp","verify","reset"].includes(mode);
+      otp.required = ["verify","reset"].includes(mode);
       sendOtp.hidden = !otp.required;
-      emailSubmit.textContent = ({password:"Masuk",otp:"Masuk dengan OTP",signup:"Daftar",verify:"Verifikasi email",reset:"Simpan kata sandi"})[mode];
+      emailSubmit.textContent = ({password:"Masuk",signup:"Daftar",verify:"Aktivasi email",reset:"Simpan kata sandi"})[mode];
     };
     method.addEventListener("change", () => { password.value = ""; otp.value = ""; renderMethod(); });
     renderMethod();
@@ -167,7 +167,7 @@ class ManagedAuthPanel extends HTMLElement {
       if (!response.ok) {
         if (!active) return;
         if (response.status === 401 || response.status === 403) {
-          status.textContent = "Akun belum memiliki akses AUREKA atau sesi tidak valid. Hubungi Super Admin.";
+          status.textContent = "Akun belum memiliki akses AUREKA atau sesi tidak valid. Jika akun baru, tunggu persetujuan Super Admin; jika sudah disetujui, coba lanjutkan kembali.";
           return;
         }
         if (response.status === 429) {
@@ -212,7 +212,7 @@ class ManagedAuthPanel extends HTMLElement {
           }
           if (action === "send-otp") {
             if (mode === "reset") assertSuccess(await client.forgetPassword.emailOtp({email}));
-            else if (mode === "otp" || mode === "verify") assertSuccess(await client.emailOtp.sendVerificationOtp({email,type:mode === "verify" ? "email-verification" : "sign-in"}));
+            else if (mode === "verify") assertSuccess(await client.emailOtp.sendVerificationOtp({email,type:"email-verification"}));
             else return;
             status.textContent = "Jika email dapat menerima kode, periksa kotak masuk dan folder spam.";
             return;
@@ -231,15 +231,13 @@ class ManagedAuthPanel extends HTMLElement {
             result = await client.signIn.email({email,password:secret,fetchOptions});
             if (result.error?.code === "EMAIL_NOT_VERIFIED") {
               method.value = "verify"; renderMethod();
-              status.textContent = "Email belum terverifikasi. Kirim kode OTP untuk verifikasi.";
+              status.textContent = "Email belum diaktivasi. Kirim kode verifikasi sekali; login selanjutnya cukup dengan kata sandi.";
               return;
             }
-          } else if (mode === "otp") {
-            result = await client.signIn.emailOtp({email,otp:code,fetchOptions});
           } else if (mode === "signup") {
             assertSuccess(await client.signUp.email({email,password:secret,name:nameInput.value.trim(),callbackURL}));
             method.value = "verify"; renderMethod();
-            status.textContent = "Periksa email untuk kode verifikasi. Setelah verifikasi, akses operasional tetap memerlukan persetujuan Super Admin.";
+            status.textContent = "Aktifkan email satu kali menggunakan kode verifikasi. Tunggu persetujuan Super Admin untuk akses operasional.";
             return;
           } else if (mode === "verify") {
             result = await client.emailOtp.verifyEmail({email,otp:code,fetchOptions});
@@ -272,13 +270,13 @@ class ManagedAuthPanel extends HTMLElement {
       } catch {
         if (active) {
           const errors = {
-            email: "Autentikasi email belum berhasil. Periksa email, kata sandi atau kode OTP, lalu coba kembali.",
+            email: "Autentikasi belum berhasil. Periksa email dan kata sandi, atau kode khusus aktivasi/pemulihan jika digunakan.",
             provider: "Sesi Neon tidak dapat diperiksa. Coba masuk kembali.",
             redirect: "Google tidak dapat dibuka. Coba kembali.",
             token: "Akun Neon terhubung, tetapi token Neon tidak dapat diperoleh. Coba lanjutkan atau ganti akun.",
             exchange: "Koneksi ke server AUREKA gagal atau melewati batas waktu. Coba lanjutkan kembali.",
             response: "Respons sesi AUREKA tidak valid. Hubungi pengelola AUREKA.",
-            logout: "Sesi Google belum berhasil diakhiri. Coba ganti akun kembali."
+            logout: "Sesi Neon belum berhasil diakhiri. Coba ganti akun kembali."
           };
           status.textContent = errors[phase] || "Autentikasi belum berhasil. Coba kembali.";
         }
