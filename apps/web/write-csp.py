@@ -44,17 +44,25 @@ if os.environ["TRUNK_PROFILE"] == "release":
     if api_origin and not re.fullmatch(r"https://[a-z0-9.-]+\.[a-z0-9.-]+", api_origin):
         raise SystemExit("AUREKA_API_ORIGIN must be one explicit HTTPS origin")
     neon_url = os.environ.get("AUREKA_NEON_AUTH_URL", "")
+    auth_provider = os.environ.get("AUREKA_AUTH_PROVIDER", "neon")
+    if auth_provider not in {"neon", "supabase"}:
+        raise SystemExit("AUREKA_AUTH_PROVIDER must be neon or supabase")
+    if auth_provider == "supabase" and not api_origin:
+        raise SystemExit("Supabase managed login requires the approved HTTPS Worker origin")
     connect_origins = [api_origin] if api_origin else []
-    if neon_url:
+    if neon_url or auth_provider == "supabase":
         neon = re.fullmatch(r"(https://[a-z0-9][a-z0-9.-]*[.]neon[.]tech)/(?:neondb|aureka_identity)/auth", neon_url)
-        if not neon or not api_origin:
-            raise SystemExit("Managed Auth requires a Neon Auth URL and HTTPS Worker origin")
-        connect_origins.append(neon[1])
+        if auth_provider == "neon":
+            if not neon or not api_origin:
+                raise SystemExit("Managed Auth requires a Neon Auth URL and HTTPS Worker origin")
+            connect_origins.append(neon[1])
         if os.environ.get("AUREKA_VERIFY_PAGES_CSP") != "1":
             npm_dir = Path(__file__).resolve().parent / "managed-auth"
             subprocess.run(["npm", "ci", "--ignore-scripts"], cwd=npm_dir, check=True)
+            entry = "supabase-panel.js" if auth_provider == "supabase" else "panel.js"
             subprocess.run(
-                ["npm", "run", "build", "--", f"--outfile={output.resolve() / 'managed-auth.js'}",
+                ["npm", "exec", "--", "esbuild", entry, "--bundle", "--format=esm",
+                 "--platform=browser", "--minify", f"--outfile={output.resolve() / 'managed-auth.js'}",
                  f"--define:AUREKA_NEON_AUTH_URL={json.dumps(neon_url)}",
                  f"--define:AUREKA_API_ORIGIN={json.dumps(api_origin)}"],
                 cwd=npm_dir, check=True,
