@@ -104,7 +104,9 @@ fn provider_base(env: &Env) -> std::result::Result<(String, String), AuthError> 
         || parsed.password().is_some()
         || parsed.query().is_some()
         || parsed.fragment().is_some()
-        || !parsed.host_str().is_some_and(|host| host.ends_with(".neon.tech"))
+        || !parsed
+            .host_str()
+            .is_some_and(|host| host.ends_with(".neon.tech"))
         || !matches!(parsed.path(), "/neondb/auth" | "/aureka_identity/auth")
         || parsed.as_str() != base
     {
@@ -124,7 +126,9 @@ fn provider_cookie(headers: &Headers) -> std::result::Result<String, AuthError> 
         (key == "__Secure-neon-auth.session_token"
             && !value.is_empty()
             && value.len() <= 4096
-            && value.bytes().all(|b| b.is_ascii_alphanumeric() || b"._~%+-/=".contains(&b)))
+            && value
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"._~%+-/=".contains(&b)))
         .then_some(pair)
     });
     let cookie = matches.next().ok_or(AuthError::Unavailable)?;
@@ -202,10 +206,17 @@ async fn username_login(
     env: &Env,
     binding: &str,
 ) -> std::result::Result<serde_json::Value, AuthError> {
-    if env.var("AUREKA_MANAGED_USERNAME_ENABLED").ok().map(|v| v.to_string()).as_deref() != Some("1") {
+    if env
+        .var("AUREKA_MANAGED_USERNAME_ENABLED")
+        .ok()
+        .map(|v| v.to_string())
+        .as_deref()
+        != Some("1")
+    {
         return Err(AuthError::Unavailable);
     }
-    let credentials: UsernameLogin = crate::native_auth_routes::bounded_staff_body(req, 1024).await?;
+    let credentials: UsernameLogin =
+        crate::native_auth_routes::bounded_staff_body(req, 1024).await?;
     let username = credentials.username.trim().to_ascii_lowercase();
     if !valid_username(&username)
         || credentials.password.is_empty()
@@ -228,7 +239,10 @@ async fn username_login(
     let (base, issuer) = provider_base(env)?;
     let client = connect_binding(env, binding).await?;
     let row = client
-        .query_opt("SELECT provider_subject,login_email FROM aureka_auth.managed_username_target($1,$2)", &[&issuer,&username])
+        .query_opt(
+            "SELECT provider_subject,login_email FROM aureka_auth.managed_username_target($1,$2)",
+            &[&issuer, &username],
+        )
         .await
         .map_err(|_| AuthError::Unavailable)?
         .ok_or(AuthError::Denied)?;
@@ -261,7 +275,9 @@ async fn username_login(
     if user["id"].as_str() != Some(subject.as_str())
         || user["emailVerified"].as_bool() != Some(true)
         || user["banned"].as_bool() == Some(true)
-        || !user["email"].as_str().is_some_and(|value| value.eq_ignore_ascii_case(&email))
+        || !user["email"]
+            .as_str()
+            .is_some_and(|value| value.eq_ignore_ascii_case(&email))
     {
         return Err(AuthError::Denied);
     }
