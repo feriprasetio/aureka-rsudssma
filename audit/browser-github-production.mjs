@@ -198,4 +198,36 @@ try {
   assert.equal(coverage.length,128);
   console.log("PRODUCTION_ROUTE_COVERAGE="+JSON.stringify(coverage));
 
+  // Hosted advisory tools must remain separate from the unavailable register.
+  await page.evaluate(()=>{window.location.hash="#/manajemen-risiko/register";});
+  const advisory=page.locator("#risk-advisory");
+  await advisory.waitFor();
+  await page.locator("#workspace-data-unavailable").waitFor();
+  const riskResult=advisory.locator("#risk-advisory-result");
+  assert.match(await riskResult.innerText(),/Lengkapi skor inheren/);
+  await advisory.locator("select").nth(0).selectOption("3");
+  await advisory.locator("select").nth(1).selectOption("3");
+  await page.waitForFunction(()=>document.querySelector("#risk-advisory-result")?.textContent.includes("Inheren: 13"));
+  assert.match(await riskResult.innerText(),/Residual: Belum dinilai/);
+  await advisory.locator("select").nth(2).selectOption("1");
+  assert.match(await riskResult.innerText(),/Lengkapi skor inheren/);
+  await advisory.locator("select").nth(3).selectOption("1");
+  await page.waitForFunction(()=>document.querySelector("#risk-advisory-result")?.textContent.includes("Residual: 1"));
+  await advisory.getByRole("button",{name:"Reset penilaian",exact:true}).click();
+  assert.match(await riskResult.innerText(),/Lengkapi skor inheren/);
+
+  for(const hash of ["#/manajemen-risiko/fmea","#/keselamatan-pasien/fmea-reactive"]){
+    await page.evaluate(hash=>{window.location.hash=hash;},hash);
+    await page.locator('#workspace-route[data-workspace-section="'+(hash.endsWith("fmea-reactive")?"fmea-reactive":"fmea")+'"] #risk-advisory').waitFor();
+    assert.match(await riskResult.innerText(),/Lengkapi ketiga faktor/);
+    await advisory.locator("select").nth(0).selectOption("4");
+    await advisory.locator("select").nth(1).selectOption("1");
+    await advisory.locator("select").nth(2).selectOption("1");
+    await page.waitForFunction(()=>document.querySelector("#risk-advisory-result")?.textContent.includes("RPN 4 · Prioritas Tinggi"));
+    assert.equal(await advisory.locator("input,textarea").count(),0);
+    await advisory.getByRole("button",{name:"Reset penilaian",exact:true}).click();
+    assert.match(await riskResult.innerText(),/Lengkapi ketiga faktor/);
+  }
+
+
 }finally{await browser.close();}
