@@ -28,10 +28,9 @@ mod tests {
     #[test]
     fn exact_path_and_valid_scope() {
         assert_eq!(PATH, "/api/v1/quality/read-bundle");
-        let input = serde_json::from_str::<Input>(
-            r#"{"room_id":30,"year":2027,"limit":20,"after":null}"#,
-        )
-        .unwrap();
+        let input =
+            serde_json::from_str::<Input>(r#"{"room_id":30,"year":2027,"limit":20,"after":null}"#)
+                .unwrap();
         assert!(input.valid());
     }
 
