@@ -1,8 +1,6 @@
-//! Internal Quality aggregate view. No API endpoint, credential or request is used.
+//! Isolated fixture aggregate and authenticated hosted reader.
 use leptos::prelude::*;
-#[cfg(feature = "quality-ci")]
-use serde_json::Value;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::quality_projection::{Projection, Scope};
 
@@ -249,6 +247,145 @@ pub fn QualityAggregate() -> impl IntoView {
                         </ul>
                     </div>
                 }.into_any()
+            }}
+        </section>
+    }
+}
+
+async fn hosted_read(scope: Scope, token: &str) -> Result<Projection, &'static str> {
+    let origin = crate::native_session_client::managed_google_api()
+        .ok_or("Layanan data mutu belum tersedia.")?;
+    let controller = web_sys::AbortController::new().map_err(|_| "Layanan tidak tersedia.")?;
+    let signal = controller.signal();
+    let timer = leptos::leptos_dom::helpers::set_timeout_with_handle(
+        move || controller.abort(),
+        std::time::Duration::from_secs(30),
+    )
+    .map_err(|_| "Layanan tidak tersedia.")?;
+    let result = async {
+        let response =
+            gloo_net::http::Request::post(&format!("{origin}/api/v1/quality/read-bundle"))
+                .abort_signal(Some(&signal))
+                .credentials(web_sys::RequestCredentials::Omit)
+                .cache(web_sys::RequestCache::NoStore)
+                .mode(if origin.is_empty() {
+                    web_sys::RequestMode::SameOrigin
+                } else {
+                    web_sys::RequestMode::Cors
+                })
+                .redirect(web_sys::RequestRedirect::Error)
+                .header("Authorization", &format!("Bearer {token}"))
+                .header("Accept", "application/json")
+                .json(&json!({"room_id":scope.room_id,"year":scope.year,"limit":20,"after":null}))
+                .map_err(|_| "Permintaan tidak valid.")?
+                .send()
+                .await
+                .map_err(|_| "Layanan data mutu belum tersedia.")?;
+        if !response.ok() {
+            return Err(match response.status() {
+                401 | 403 => "Akses data belum tersedia atau tidak diizinkan untuk unit ini.",
+                429 => "Batas permintaan tercapai.",
+                _ => "Layanan data mutu belum tersedia.",
+            });
+        }
+        let raw = response.text().await.map_err(|_| "Respons tidak valid.")?;
+        if raw.len() > 524_288 {
+            return Err("Respons melebihi batas.");
+        }
+        let value = serde_json::from_str::<Value>(&raw).map_err(|_| "Respons tidak valid.")?;
+        Projection::decode_envelope(scope, &value).ok_or("Respons tidak sesuai cakupan.")
+    }
+    .await;
+    timer.clear();
+    if signal.aborted() {
+        return Err("Waktu permintaan habis.");
+    }
+    result
+}
+
+#[component]
+pub fn HostedQualityReader(
+    login: RwSignal<Option<aureka_engine::native_session::Login>>,
+) -> impl IntoView {
+    let unit = RwSignal::new(
+        login
+            .get_untracked()
+            .and_then(|v| v.session.primary_room_id)
+            .map(|id| id.to_string())
+            .unwrap_or_default(),
+    );
+    let year = RwSignal::new(String::new());
+    let busy = RwSignal::new(false);
+    let result = RwSignal::new(None::<Result<Projection, &'static str>>);
+    Effect::new(move |_| {
+        login.with(|_| ());
+        result.set(None);
+    });
+    view! {
+        <section id="hosted-quality-reader" class="portal workspace-form">
+            <h2>"Profil indikator dan monitoring pelaporan"</h2>
+            <p class="hint">"Data berdasarkan unit dan tahun. Akses ditentukan server. Tidak ada data contoh atau penyimpanan lokal."</p>
+            <form on:submit=move |event| {
+                event.prevent_default();
+                if busy.get_untracked() { return; }
+                result.set(None);
+                let (Ok(room_id), Ok(y)) = (unit.get_untracked().parse::<u64>(), year.get_untracked().parse::<u64>()) else {
+                    result.set(Some(Err("Isi ID unit dan tahun yang valid.")));
+                    return;
+                };
+                if !(1..=9_007_199_254_740_991).contains(&room_id) || !(2000..=2100).contains(&y) {
+                    result.set(Some(Err("ID unit atau tahun di luar batas.")));
+                    return;
+                }
+                let Some(current) = login.get_untracked().filter(|v| v.valid() && !v.session.must_change_password) else {
+                    result.set(Some(Err("Sesi tidak tersedia.")));
+                    return;
+                };
+                busy.set(true);
+                leptos::task::spawn_local(async move {
+                    let data = hosted_read(Scope { room_id, year: y }, &current.access_token).await;
+                    let same = login.try_get_untracked().flatten().is_some_and(|v|
+                        v.access_token == current.access_token && v.session.user_id == current.session.user_id
+                        && v.session.role_code == current.session.role_code
+                        && v.session.primary_room_id == current.session.primary_room_id
+                        && !v.session.must_change_password
+                    );
+                    if same {
+                        let _ = result.try_set(Some(data));
+                    }
+                    let _ = busy.try_set(false);
+                });
+            }>
+                <div class="portal-grid">
+                    <label>"ID unit"<input id="hosted-quality-unit" type="number" min="1" required=true disabled=move || busy.get() prop:value=move || unit.get() on:input=move |ev| {unit.set(event_target_value(&ev));result.set(None);}/></label>
+                    <label>"Tahun"<input id="hosted-quality-year" type="number" min="2000" max="2100" required=true disabled=move || busy.get() prop:value=move || year.get() on:input=move |ev| {year.set(event_target_value(&ev));result.set(None);}/></label>
+                </div>
+                <button id="hosted-quality-load" type="submit" disabled=move || busy.get()>"Tampilkan data"</button>
+            </form>
+            {move || if busy.get() {
+                view! { <p role="status">"Memuat data…"</p> }.into_any()
+            } else {
+                match result.get() {
+                    None => view! { <p role="status">"Pilih unit dan tahun untuk membaca data."</p> }.into_any(),
+                    Some(Err(message)) => view! { <p id="hosted-quality-error" role="status">{message}</p> }.into_any(),
+                    Some(Ok(data)) => view! {
+                        <div id="hosted-quality-ready">
+                            <h3>"Profil indikator aktif"</h3>
+                            {data.profiles.is_empty().then(|| view! {<p>"Tidak ada profil aktif."</p>})}
+                            {data.has_more_profiles.then(|| view! {<p>"Menampilkan halaman pertama; profil lainnya belum dimuat."</p>})}
+                            <div class="table-scroll"><table class="portal-table">
+                                <thead><tr><th>"Kode"</th><th>"Indikator"</th><th>"Target"</th><th>"Satuan"</th></tr></thead>
+                                <tbody>{data.profiles.into_iter().map(|p|view!{<tr><td>{p.code}</td><td>{p.title}</td><td>{p.target.unwrap_or_else(|| "—".into())}</td><td>{p.unit.unwrap_or_else(|| "—".into())}</td></tr>}).collect_view()}</tbody>
+                            </table></div>
+                            <h3>"Jumlah rekaman per bulan"</h3>
+                            {data.counts.is_empty().then(||view!{<p>"Belum ada rekaman."</p>})}
+                            <div class="table-scroll"><table class="portal-table"><thead><tr><th>"Bulan"</th><th>"Jenis pengukuran"</th><th>"Jumlah"</th></tr></thead><tbody>{data.counts.into_iter().map(|r|view!{<tr><td>{r.month}</td><td>{r.grain}</td><td>{r.total}</td></tr>}).collect_view()}</tbody></table></div>
+                            <h3>"Status pelaporan per bulan"</h3>
+                            {data.reports.is_empty().then(||view!{<p>"Belum ada status laporan."</p>})}
+                            <div class="table-scroll"><table class="portal-table"><thead><tr><th>"Bulan"</th><th>"Periode terakhir"</th><th>"Jumlah"</th></tr></thead><tbody>{data.reports.into_iter().map(|r|view!{<tr><td>{r.month}</td><td>{r.period.unwrap_or_else(|| "—".into())}</td><td>{r.total}</td></tr>}).collect_view()}</tbody></table></div>
+                        </div>
+                    }.into_any(),
+                }
             }}
         </section>
     }

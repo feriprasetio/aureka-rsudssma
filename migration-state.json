@@ -2792,6 +2792,17 @@
       "Clinical workflow parity and production UAT"
     ]
   },
+  "intelligence_quality_hosted_reader": {
+    "status": "implemented_unverified",
+    "issue": 227,
+    "parent_target_sha": "88c35a3f0cee142ca2ccca30ca9d356cc6e41fb0",
+    "scope": "Hosted read-only unit/year projection; first page only; no fixtures or token persistence.",
+    "remaining": [
+      "Gateway #239 and runtime activation",
+      "CI, mock and live authorized UAT",
+      "Approved room catalog, pagination and write workflows"
+    ]
+  },
   "intelligence_quality_read_transport": {
     "status": "implemented_unverified",
     "issue": 227,

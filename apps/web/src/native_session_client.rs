@@ -152,7 +152,7 @@ fn google_release_configured() -> bool {
         && option_env!("AUREKA_NEON_AUTH_URL").is_some_and(|url| !url.is_empty())
 }
 
-fn managed_google_api() -> Option<&'static str> {
+pub(crate) fn managed_google_api() -> Option<&'static str> {
     if !google_release_configured() {
         return None;
     }
