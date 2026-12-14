@@ -1,16 +1,4 @@
 {
-  "intelligence_quality_gateway": {
-    "status": "implemented_unverified",
-    "issue": 227,
-    "parent_target_sha": "2980ff6e459bd94d04c4b6cda23ab7cb7e408b44",
-    "scope": "Default-disabled exact quality read gateway transport; preserves existing auth routes, opaque token checks, bounded original JSON and upstream authorization response. No frontend or live deployment.",
-    "verification": "Three additional gateway tests; exact CI pending.",
-    "remaining": [
-      "Merge and verify PR #237 backend",
-      "Approved runtime and live integration",
-      "Frontend read transport and authorized UAT"
-    ]
-  },
   "intelligence_production_route_coverage": {
     "status": "implemented_unverified",
     "target_parent_sha": "aaef5c1250a092f4c05b3165bbac1f3fa46aa61a",
@@ -2803,5 +2791,30 @@
       "Authorized diagnosis catalog and clinical record transport",
       "Clinical workflow parity and production UAT"
     ]
+  },
+  "intelligence_quality_read_transport": {
+    "status": "implemented_unverified",
+    "issue": 227,
+    "parent_target_sha": "2980ff6e459bd94d04c4b6cda23ab7cb7e408b44",
+    "scope": "Default-disabled opaque-session Quality read HTTP candidate using existing authorized read_bundle_opaque. Strict JSON scope, dedicated runtime and no-store. No gateway or live deployment.",
+    "verification": "Three native request contract tests; exact candidate CI and actual Workerd transport acceptance pending.",
+    "remaining": [
+      "Managed Google identity verification and restricted Hyperdrive provisioning",
+      "Gateway and hosted frontend transport",
+      "Production data reconciliation and authorized UAT"
+    ]
+  },
+  "intelligence_quality_gateway": {
+    "status": "implemented_unverified",
+    "issue": 227,
+    "parent_target_sha": "2980ff6e459bd94d04c4b6cda23ab7cb7e408b44",
+    "scope": "Default-disabled exact quality read gateway transport; preserves existing auth routes, opaque token checks, bounded original JSON and upstream authorization response. No frontend or live deployment.",
+    "verification": "Three additional gateway tests; exact CI pending.",
+    "remaining": [
+      "Merge and verify PR #237 backend",
+      "Approved runtime and live integration",
+      "Frontend read transport and authorized UAT"
+    ],
+    "integration_base_sha": "88c35a3f0cee142ca2ccca30ca9d356cc6e41fb0"
   }
 }
