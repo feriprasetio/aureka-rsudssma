@@ -61,13 +61,15 @@ dispatchEvent(new CustomEvent("TrunkApplicationStarted"));
         for name in ("aureka-web-0123456789abcdef.js", "aureka-web-fedcba9876543210_bg.wasm",
                      "style-0123456789abcdef.css"):
             self.assertIn(f"/{name}\n  Cache-Control: public, max-age=31536000, immutable", rules)
-        for name in ("/", "/index.html", "/theme-init.js", "/managed-auth.js", "/models/nara-mascot.glb"):
+        for name in ("/", "/index.html", "/theme-init.js", "/managed-auth.js", "/models/nara-tengkawang-portrait.webp"):
             self.assertIn(f"\n{name}\n  Cache-Control: no-cache, must-revalidate", rules)
         for name in ("/manifest.webmanifest", "/icon-192.png", "/icon-512.png"):
             self.assertIn(f"\n{name}\n  Cache-Control: no-cache, must-revalidate", rules)
         self.assertIn("manifest-src 'self';", rules)
         self.assertEqual(rules.count("Content-Security-Policy:"), 1)
         self.assertNotIn("/api/", rules)
+        self.assertNotIn("/models/nara-mascot.glb", rules)
+        self.assertNotIn("/models/nara-tengkawang-avatar.svg", rules)
 
 
 if __name__ == "__main__":
