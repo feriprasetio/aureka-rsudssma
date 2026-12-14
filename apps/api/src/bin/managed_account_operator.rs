@@ -46,6 +46,17 @@ async fn connect(key: &str, host: &str, database: &str) -> Result<PgConnection, 
     .map_err(|_| "Protected database connection failed")
 }
 
+fn valid_username(name: &str) -> bool {
+    (3..=30).contains(&name.len())
+        && name
+            .as_bytes()
+            .first()
+            .is_some_and(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"._-".contains(&b))
+}
+
 fn allowed_role(role: &str) -> bool {
     matches!(
         role,
@@ -123,11 +134,15 @@ async fn run() -> Result<(), &'static str> {
     }
     let mut email = String::new();
     let mut name = String::new();
+    let mut username = String::new();
     let mut role = String::new();
     let mut room: Option<i64> = None;
     if action != "disable" {
         email = setting("AUREKA_MANAGED_TARGET_EMAIL")?;
         name = setting("AUREKA_MANAGED_TARGET_NAME")?;
+        username = setting("AUREKA_MANAGED_TARGET_USERNAME")?
+            .trim()
+            .to_ascii_lowercase();
         role = setting("AUREKA_MANAGED_TARGET_ROLE")?;
         room = match env::var("AUREKA_MANAGED_TARGET_ROOM") {
             Ok(raw) if !raw.is_empty() => Some(raw.parse().map_err(|_| "Invalid room ID")?),
@@ -140,6 +155,7 @@ async fn run() -> Result<(), &'static str> {
             || name.trim().is_empty()
             || name.len() > 150
             || name.chars().any(char::is_control)
+            || !valid_username(&username)
             || !allowed_role(&role)
             || room.is_some_and(|id| !(1..=9_007_199_254_740_991).contains(&id))
             || (matches!(role.as_str(), "PIC" | "VALIDATOR") && room.is_none())
@@ -170,17 +186,20 @@ async fn run() -> Result<(), &'static str> {
              AND ($2::bigint IS NULL OR EXISTS(SELECT 1 FROM public.master_rooms
              WHERE id=$2 AND is_active))
              AND NOT EXISTS(SELECT 1 FROM aureka_auth.auth_users
-             WHERE lower(email)=lower($3) AND id::text IS DISTINCT FROM $4::text)",
+             WHERE lower(email)=lower($3) AND id::text IS DISTINCT FROM $4::text)
+             AND NOT EXISTS(SELECT 1 FROM aureka_system.user_profiles
+             WHERE lower(username)=$5 AND user_id::text IS DISTINCT FROM $4::text)",
         )
         .bind(&role)
         .bind(room)
         .bind(&email)
         .bind(existing.as_deref())
+        .bind(&username)
         .fetch_one(&mut *tx)
         .await
         .map_err(|_| "Role, room or email conflict verification failed")?;
         if !allowed {
-            return Err("Role or room unavailable, or email belongs to a different identity");
+            return Err("Role, room, email or username conflicts with another identity");
         }
     }
     if !execute {
@@ -230,14 +249,15 @@ async fn run() -> Result<(), &'static str> {
         if action == "approve" {
             sqlx::query(
                 "INSERT INTO aureka_system.user_profiles
-                 (user_id,full_name,email,role_id,primary_room_id,is_active,must_change_password)
-                 VALUES($1::text::uuid,$2,$3,$4::text::uuid,$5,true,false)",
+                 (user_id,full_name,email,role_id,primary_room_id,is_active,must_change_password,username)
+                 VALUES($1::text::uuid,$2,$3,$4::text::uuid,$5,true,false,$6)",
             )
             .bind(&target)
             .bind(&name)
             .bind(&email)
             .bind(&role_id)
             .bind(room)
+            .bind(&username)
             .execute(&mut *tx)
             .await
             .map_err(|_| "Cannot create approved profile")?;
@@ -254,7 +274,7 @@ async fn run() -> Result<(), &'static str> {
         } else {
             let updated = sqlx::query(
                 "UPDATE aureka_system.user_profiles p SET full_name=$2,email=$3,
-                 role_id=$4::text::uuid,primary_room_id=$5,is_active=true,deactivated_at=NULL,
+                 role_id=$4::text::uuid,primary_room_id=$5,is_active=true,deactivated_at=NULL,username=$6,
                  updated_at=statement_timestamp() FROM aureka_auth.auth_users u
                  WHERE p.user_id=$1::text::uuid AND u.id=p.user_id
                  AND u.disabled_at IS NULL AND lower(u.email)=lower($3)
@@ -265,6 +285,7 @@ async fn run() -> Result<(), &'static str> {
             .bind(&email)
             .bind(&role_id)
             .bind(room)
+            .bind(&username)
             .execute(&mut *tx)
             .await
             .map_err(|_| "Cannot update approved profile")?;
@@ -358,6 +379,10 @@ mod tests {
         assert!(!valid_subject("email@example.invalid"));
         assert!(valid_issuer("https://example.neon.tech"));
         assert!(!valid_issuer("https://example.neon.tech.evil.invalid"));
+        assert!(valid_username("pic.isolasi"));
+        assert!(!valid_username("PIC.ISOLASI"));
+        assert!(!valid_username("ab"));
+        assert!(!valid_username("user@example.invalid"));
         assert!(allowed_role("PIC"));
         assert!(allowed_role("ADMIN"));
         assert!(!allowed_role("SUPERUSER"));

@@ -673,8 +673,7 @@ mod preview {
                                             <crate::empty_workspace::EmptyWorkspace destination=destination.clone()/>
                                         })}
                                         {(destination.module == Module::Nara).then(|| view! {
-                                            <crate::nara_mascot::Mascot/>
-                                            <crate::nara_workspace::LocalGuidanceWorkspace/>
+                                            <crate::nara_workspace::HostedNara/>
                                         })}
                                         {aureka_contracts::navigation::CENTRAL_IMPORT_TARGETS.iter().any(|target|
                                             aureka_contracts::navigation::resolve_workspace_hash(target.href) == destination
