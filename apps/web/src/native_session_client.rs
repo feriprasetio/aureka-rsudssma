@@ -256,9 +256,11 @@ pub fn install_managed_session_listener(
                         let renewal_token = token.clone();
                         leptos::leptos_dom::helpers::set_timeout(
                             move || {
-                                if login.try_get_untracked().flatten().is_some_and(|item| {
-                                    item.access_token == renewal_token
-                                }) && let Some(window) = web_sys::window()
+                                if login
+                                    .try_get_untracked()
+                                    .flatten()
+                                    .is_some_and(|item| item.access_token == renewal_token)
+                                    && let Some(window) = web_sys::window()
                                     && let Ok(event) = web_sys::Event::new("aureka-managed-renew")
                                 {
                                     let _ = window.dispatch_event(&event);
