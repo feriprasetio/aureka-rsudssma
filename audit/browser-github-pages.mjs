@@ -152,12 +152,32 @@ try {
   await page.goto(base.href+'#/dashboard');
   await page.locator('#actionable-dashboard').waitFor();
   assert.equal(await page.locator('#csv-preflight').count(),0);
-  await page.waitForFunction(()=>{const img=document.querySelector('.brandmark');return img?.complete&&img.naturalWidth>0});
+  // Verify actual inherited brand paint for all three saved themes without a reload.
+  await page.setViewportSize({width:1280,height:844});
+  await page.waitForFunction(()=>{const el=document.querySelector('.brand .aureka-brand-compact svg use');return el?.getBBox().width>0});
+  const brandTheme = await page.locator('#theme').inputValue();
+  const brandMode = await page.locator('#mode').inputValue();
+  await page.locator('#mode').selectOption('light');
+  for (const [theme, expected] of [['alkadrie','rgb(21, 132, 63)'],['minimalis','rgb(24, 24, 27)'],['modern','rgb(147, 187, 255)']]) {
+    await page.locator('#theme').selectOption(theme);
+    await page.waitForFunction(expected=>getComputedStyle(document.querySelector('.brand .brand-primary')).fill===expected,expected);
+    await page.waitForFunction(theme=>document.querySelector('#aureka-favicon')?.getAttribute('href')===`./favicon-${theme}-light.svg`,theme);
+  }
+  await page.locator('#mode').selectOption('dark');
+  for (const [theme, expected] of [['alkadrie','rgb(74, 222, 128)'],['minimalis','rgb(244, 244, 245)'],['modern','rgb(147, 187, 255)']]) {
+    await page.locator('#theme').selectOption(theme);
+    await page.waitForFunction(expected=>getComputedStyle(document.querySelector('.brand .brand-primary')).fill===expected,expected);
+    await page.waitForFunction(theme=>document.querySelector('#aureka-favicon')?.getAttribute('href')===`./favicon-${theme}-dark.svg`,theme);
+  }
+  await page.locator('#theme').selectOption(brandTheme);
+  await page.locator('#mode').selectOption(brandMode);
   assert.deepEqual(await page.locator('.legacy-mobile-dock button').allInnerTexts(),['Ringkasan','Indikator','Insiden','Risiko','Lainnya']);
   assert.equal(await page.locator('#actionable-dashboard').evaluate(el=>getComputedStyle(el).boxShadow),'none');
   assert.equal(await page.locator('#dashboard-kpis .portal-card').first().evaluate(el=>getComputedStyle(el).backgroundColor),'rgba(0, 0, 0, 0)');
   for (const width of [390, 768, 769, 1280]) {
     await page.setViewportSize({width,height:844});
+    assert.equal(await page.locator('.brand .aureka-brand-symbol').isVisible(),width<=768);
+    assert.equal(await page.locator('.brand .aureka-brand-compact').isVisible(),width>768);
     assert.equal(await page.locator('.legacy-mobile-dock').isVisible(),width<=768);
     assert.equal(await page.locator('#workspace-nav').isVisible(),width>768);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);

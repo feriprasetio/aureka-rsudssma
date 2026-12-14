@@ -58,6 +58,9 @@ mod native_session_client;
 mod public_landing;
 
 #[cfg(target_arch = "wasm32")]
+mod branding;
+
+#[cfg(target_arch = "wasm32")]
 mod workspace_navigation;
 
 #[cfg(target_arch = "wasm32")]
@@ -360,7 +363,7 @@ mod preview {
                     }
                 }>"Lewati ke konten utama"</a>
                 <header class="topbar">
-                    <a class="brand" href=move || if entry_route() { "#landing" } else { "#/dashboard" } aria-label="AUREKA"><img class="brandmark" src="./logo-aureka-v2.svg" alt="" width="160" height="136"/><div><strong>"AUREKA"</strong><small>"Hospital Quality Intelligence"</small></div></a>
+                    <a class="brand" href=move || if entry_route() { "#landing" } else { "#/dashboard" } aria-label="AUREKA"><crate::branding::BrandLogo variant="compact"/><crate::branding::BrandLogo variant="symbol"/></a>
                     <div class="preferences">
                         <crate::native_session_client::HeaderAccount login=login account_name=account_name notice=account_notice busy=account_busy/>
                         <div class="workspace-header-preferences" hidden=entry_route>

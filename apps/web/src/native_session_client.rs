@@ -356,9 +356,8 @@ pub fn NativeSessionPanel(
     view! {
         <section id="native-session" class="portal workspace-form native-auth-card" aria-labelledby="staff-login-title">
             <div class="staff-login-identity">
+                <crate::branding::BrandLogo variant="full"/>
                 <p class="eyebrow">"RSUD Sultan Syarif Mohamad Alkadrie"</p>
-                <h2>"AUREKA"</h2>
-                <p>"Hospital Quality Intelligence"</p>
                 <p>"Ruang kerja staf untuk mutu pelayanan dan keselamatan pasien."</p>
             </div>
             <div class="staff-login-content">

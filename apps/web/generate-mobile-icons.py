@@ -1,17 +1,13 @@
-"""Generate public launcher artwork from the reviewed embedded logo; stdlib only."""
+"""Generate public launcher artwork from the reviewed vector logo; stdlib only."""
 import argparse
-import base64
-import hashlib
 import json
 import os
-import re
 import struct
 import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 PNG = b"\x89PNG\r\n\x1a\n"
-SOURCE_SHA = "b6e33dd7195aa714ad0d6ab9948b6fe5ef5f96fa"
 
 
 def chunk(kind, data):
@@ -19,56 +15,34 @@ def chunk(kind, data):
 
 
 def source_rows():
-    match = re.search(r'data:image/png;base64,([A-Za-z0-9+/=]+)"', (ROOT / "logo-aureka-v2.svg").read_text())
-    if not match:
-        raise ValueError("Missing reviewed logo")
-    data = base64.b64decode(match.group(1), validate=True)
-    if hashlib.sha1(("blob " + str(len(data)) + "\0").encode() + data).hexdigest() != SOURCE_SHA:
-        raise ValueError("Unreviewed logo artwork")
-    if not data.startswith(PNG):
-        raise ValueError("Invalid PNG")
-    width, height, depth, color, compression, filtering, interlace = struct.unpack(">IIBBBBB", data[16:29])
-    if (width, height, depth, color, compression, filtering, interlace) != (160, 136, 8, 6, 0, 0, 0):
-        raise ValueError("Unexpected reviewed logo format")
-    offset = 8
-    compressed = bytearray()
-    while offset < len(data):
-        length = struct.unpack(">I", data[offset:offset + 4])[0]
-        kind = data[offset + 4:offset + 8]
-        if kind == b"IDAT":
-            compressed.extend(data[offset + 8:offset + 8 + length])
-        offset += 12 + length
-    raw = zlib.decompress(compressed)
-    stride = width * 4
-    if len(raw) != (stride + 1) * height:
-        raise ValueError("Unexpected PNG scanlines")
-    rows = []
-    previous = bytearray(stride)
-    for y in range(height):
-        start = y * (stride + 1)
-        mode = raw[start]
-        row = bytearray(raw[start + 1:start + 1 + stride])
-        if mode > 4:
-            raise ValueError("Invalid PNG filter")
-        for x in range(stride):
-            a = row[x - 4] if x >= 4 else 0
-            b = previous[x]
-            c = previous[x - 4] if x >= 4 else 0
-            if mode == 1:
-                predictor = a
-            elif mode == 2:
-                predictor = b
-            elif mode == 3:
-                predictor = (a + b) // 2
-            elif mode == 4:
-                p = a + b - c
-                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
-                predictor = a if pa <= pb and pa <= pc else b if pb <= pc else c
-            else:
-                predictor = 0
-            row[x] = (row[x] + predictor) & 255
-        rows.append(row)
-        previous = row
+    """Rasterize the reviewed vector symbol using even-odd scanline fills."""
+    import xml.etree.ElementTree as ET
+
+    root = ET.parse(ROOT / "logo-aureka-v2.svg").getroot()
+    width, height = 552, 544
+    rows = [bytearray(width * 4) for _ in range(height)]
+    ns = {"s": "http://www.w3.org/2000/svg"}
+    for name, rgb in (("symbol-primary", (21, 132, 63)), ("symbol-accent", (255, 196, 0))):
+        node = root.find(f".//s:path[@id='{name}']", ns)
+        if node is None:
+            raise ValueError("Missing vector symbol")
+        polygons = []
+        for part in node.attrib["d"].split("M")[1:]:
+            points = [tuple(map(float, p.split(","))) for p in part.rstrip("Z").split("L")]
+            polygons.append(points)
+        pixel = bytes((*rgb, 255))
+        for y, row in enumerate(rows):
+            sy = (y + 0.5) / 2
+            intersections = []
+            for polygon in polygons:
+                for (x1, y1), (x2, y2) in zip(polygon, polygon[1:] + polygon[:1]):
+                    if (y1 <= sy < y2) or (y2 <= sy < y1):
+                        intersections.append(x1 + (sy - y1) * (x2 - x1) / (y2 - y1))
+            intersections.sort()
+            for start, end in zip(intersections[::2], intersections[1::2]):
+                left = max(0, int(start * 2 + 0.5))
+                right = min(width, int(end * 2 + 0.5))
+                row[left * 4:right * 4] = pixel * (right - left)
     return width, height, rows
 
 
@@ -93,6 +67,32 @@ def make_icon(size, source):
     return PNG + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(pixels, 9)) + chunk(b"IEND", b"")
 
 
+def favicon_assets():
+    """Theme variants use the same source path geometry and reviewed palette."""
+    import xml.etree.ElementTree as ET
+
+    ns = {"s": "http://www.w3.org/2000/svg"}
+    root = ET.parse(ROOT / "logo-aureka-v2.svg").getroot()
+    primary = root.find(".//s:path[@id='symbol-primary']", ns).attrib["d"]
+    accent = root.find(".//s:path[@id='symbol-accent']", ns).attrib["d"]
+    palettes = {
+        "alkadrie-light": ("#15843f", "#ffc400"),
+        "alkadrie-dark": ("#4ade80", "#ffc400"),
+        "minimalis-light": ("#18181b", "#71717a"),
+        "minimalis-dark": ("#f4f4f5", "#a1a1aa"),
+        "modern-light": ("#163c6b", "#3979c9"),
+        "modern-dark": ("#93bbff", "#60a5fa"),
+    }
+    for key, (fg, secondary) in palettes.items():
+        data = (
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 276 272">'
+            f'<path fill="{fg}" fill-rule="evenodd" d="{primary}"/>'
+            f'<path fill="{secondary}" fill-rule="evenodd" d="{accent}"/>'
+            '</svg>\n'
+        ).encode()
+        yield f"favicon-{key}.svg", data
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--verify", type=Path)
@@ -103,6 +103,13 @@ def main():
     expected = [(192, "./icon-192.png"), (512, "./icon-512.png")]
     if [(i["sizes"], i["src"]) for i in manifest["icons"]] != [(f"{s}x{s}", p) for s, p in expected]:
         raise ValueError("Unexpected manifest icon contract")
+    for name, payload in favicon_assets():
+        output = target / name
+        if args.verify:
+            if output.read_bytes() != payload:
+                raise ValueError("Favicon differs from deterministic output")
+        else:
+            output.write_bytes(payload)
     for size, path in expected:
         output = target / path
         payload = make_icon(size, source)

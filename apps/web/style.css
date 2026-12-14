@@ -549,3 +549,23 @@ button{background:var(--accent);color:var(--on-accent);border-color:var(--accent
   #public-landing .entry-indicators{grid-template-columns:minmax(0,1fr)}
   #public-landing .entry-indicator{padding:16px;min-height:0;gap:9px}
 }
+
+/* Approved AUREKA adaptive brand; colors inherit from the existing theme, not from public portal overrides. */
+.shell{--brand-primary:var(--accent);--brand-accent:var(--gold);--brand-ink:var(--text)}
+.shell[data-theme=alkadrie]{--brand-primary:#15843f;--brand-accent:#ffc400}
+.shell[data-theme=alkadrie][data-mode=dark]{--brand-primary:#4ade80}
+@media(prefers-color-scheme:dark){.shell[data-theme=alkadrie][data-mode=system]{--brand-primary:#4ade80}}
+/* Modern's workspace topbar is dark even in light mode. */
+.shell[data-theme=modern]:not(:has(#public-landing)) .topbar{--brand-primary:#93bbff;--brand-accent:#60a5fa;--brand-ink:var(--header-text)}
+.aureka-brand-logo{display:inline-flex;flex:none;max-width:100%;line-height:0;vertical-align:middle}
+.aureka-brand-logo svg{display:block;width:100%;height:auto;overflow:visible}
+.aureka-brand-logo .brand-primary{fill:var(--brand-primary)}
+.aureka-brand-logo .brand-accent{fill:var(--brand-accent)}
+.aureka-brand-logo .brand-tagline{fill:var(--brand-ink);font-family:system-ui,sans-serif}
+.aureka-brand-full{width:min(100%,348px)}
+.aureka-brand-compact{width:116px}
+.aureka-brand-symbol{width:36px}
+.topbar .brand .aureka-brand-symbol{display:none}
+#public-landing .entry-hero-copy .aureka-brand-full{display:flex;margin-bottom:20px;width:min(100%,348px)}
+#native-session .aureka-brand-full{display:flex;margin:0 0 20px;width:min(100%,278px)}
+@media(max-width:768px){.shell:not([data-entry=true]) .topbar .brand .aureka-brand-compact{display:none}.shell:not([data-entry=true]) .topbar .brand .aureka-brand-symbol{display:inline-flex}.aureka-brand-compact{width:104px}}

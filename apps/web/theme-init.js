@@ -22,3 +22,17 @@ try {
 } catch {
   // The HTML defaults remain available when storage is blocked.
 }
+
+// Keep browser chrome consistent with the persisted theme, including system mode.
+const aurekaColorScheme = window.matchMedia('(prefers-color-scheme: dark)');
+function syncAurekaFavicon() {
+  const root = document.documentElement;
+  const theme = ['alkadrie', 'minimalis', 'modern'].includes(root.dataset.theme) ? root.dataset.theme : 'alkadrie';
+  const mode = root.dataset.mode === 'dark' || (root.dataset.mode === 'system' && aurekaColorScheme.matches) ? 'dark' : 'light';
+  const icon = document.getElementById('aureka-favicon');
+  const href = './favicon-' + theme + '-' + mode + '.svg';
+  if (icon && icon.getAttribute('href') !== href) icon.setAttribute('href', href);
+}
+syncAurekaFavicon();
+new MutationObserver(syncAurekaFavicon).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-mode'] });
+aurekaColorScheme.addEventListener('change', syncAurekaFavicon);

@@ -63,18 +63,13 @@ cmp manifest.webmanifest dist/manifest.webmanifest
 python3 generate-mobile-icons.py --verify dist
 test -s dist/logo-aureka-v2.svg
 cmp logo-aureka-v2.svg dist/logo-aureka-v2.svg
-# Ensure embedded original artwork is byte-identical to the reviewed source PNG blob.
+# Verify the approved new logo is true vector artwork with independently colorable parts.
 python3 - <<'PY'
-import base64, hashlib, re
-from pathlib import Path
-svg = Path("dist/logo-aureka-v2.svg").read_text()
-match = re.search(r'data:image/png;base64,([A-Za-z0-9+/=]+)"', svg)
-if match is None:
-    raise SystemExit("Original logo artwork missing")
-data = base64.b64decode(match.group(1), validate=True)
-digest = hashlib.sha1(("blob " + str(len(data)) + "\0").encode() + data).hexdigest()
-if digest != "b6e33dd7195aa714ad0d6ab9948b6fe5ef5f96fa":
-    raise SystemExit("Original AUREKA logo differs from reviewed source")
+import xml.etree.ElementTree as ET
+root = ET.parse("dist/logo-aureka-v2.svg").getroot()
+ns = {"s": "http://www.w3.org/2000/svg"}
+assert not root.findall(".//s:image", ns), "Raster logo is not adaptive"
+assert {p.attrib["id"] for p in root.findall(".//s:path", ns)} == {"symbol-primary", "symbol-accent", "word-primary", "word-accent", "word-tagline"}
 PY
 test -s dist/models/nara-mascot.glb
 cmp models/nara-mascot.glb dist/models/nara-mascot.glb

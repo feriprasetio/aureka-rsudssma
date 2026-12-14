@@ -52,6 +52,7 @@ pub fn PublicLanding(signed_in: bool) -> impl IntoView {
         <section id="public-landing" class="public-entry" data-landing-design="v4" aria-label="Beranda publik AUREKA">
             <div class="entry-hero">
                 <div class="entry-hero-copy">
+                    <crate::branding::BrandLogo variant="full"/>
                     <p class="eyebrow">"RSUD Sultan Syarif Mohamad Alkadrie · Kota Pontianak"</p>
                     <h1>"Mutu pelayanan. "<span>"Keselamatan pasien."</span></h1>
                     <p>"Informasi resmi kinerja mutu rumah sakit."</p>
