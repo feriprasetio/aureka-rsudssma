@@ -8,14 +8,31 @@ use aureka_engine::native_session::{
     MANAGED_ACTIVE_PATH, MANAGED_LOGOUT_PATH, MANAGED_SESSION_PATH,
 };
 use futures_util::StreamExt;
+use serde::Deserialize;
 use serde_json::json;
 use std::net::IpAddr;
 use worker::*;
 
+const ROOMS_PATH: &str = "/api/v1/managed/rooms";
+const REGISTRATION_PATH: &str = "/api/v1/managed/registration";
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Registration {
+    username: String,
+    room_id: String,
+}
+
+fn valid_username(name: &str) -> bool {
+    (3..=30).contains(&name.len())
+        && name.as_bytes().first().is_some_and(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
+        && name.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"._-".contains(&b))
+}
+
 pub(crate) fn handles(path: &str) -> bool {
     matches!(
         path,
-        MANAGED_SESSION_PATH | MANAGED_ACTIVE_PATH | MANAGED_LOGOUT_PATH
+        MANAGED_SESSION_PATH | MANAGED_ACTIVE_PATH | MANAGED_LOGOUT_PATH | ROOMS_PATH | REGISTRATION_PATH
     )
 }
 
@@ -57,7 +74,7 @@ async fn jwks(base: &str) -> std::result::Result<Vec<u8>, AuthError> {
     }
 }
 
-pub(crate) async fn dispatch(req: Request, env: &Env) -> Result<Response> {
+pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
     let origin = req.headers().get("Origin")?;
     let cors = origin.as_deref() == Some(ORIGIN);
     if origin.is_some() && !cors {
@@ -73,6 +90,8 @@ pub(crate) async fn dispatch(req: Request, env: &Env) -> Result<Response> {
         (MANAGED_SESSION_PATH, Method::Get | Method::Post)
             | (MANAGED_ACTIVE_PATH, Method::Get)
             | (MANAGED_LOGOUT_PATH, Method::Post)
+            | (ROOMS_PATH, Method::Get)
+            | (REGISTRATION_PATH, Method::Post)
     ) {
         return respond(json!({"error":"method_not_allowed"}), 405, cors);
     }
@@ -119,6 +138,24 @@ pub(crate) async fn dispatch(req: Request, env: &Env) -> Result<Response> {
             .success
         {
             return Err(AuthError::Limited);
+        }
+        if path == ROOMS_PATH {
+            phase = "signup_rooms";
+            let client = connect_binding(env, binding).await?;
+            let rows = client
+                .query("SELECT id::text,name FROM public.master_rooms WHERE is_active IS TRUE ORDER BY sort_order,id LIMIT 1001", &[])
+                .await
+                .map_err(|_| AuthError::Unavailable)?;
+            if rows.len() > 1000 {
+                return Err(AuthError::Unavailable);
+            }
+            let mut rooms = Vec::with_capacity(rows.len());
+            for row in rows {
+                let id: String = row.try_get(0).map_err(|_| AuthError::Unavailable)?;
+                let name: String = row.try_get(1).map_err(|_| AuthError::Unavailable)?;
+                rooms.push(json!({"id":id,"name":name}));
+            }
+            return Ok(json!({"rooms":rooms}));
         }
         if path == MANAGED_ACTIVE_PATH || path == MANAGED_LOGOUT_PATH {
             phase = "session_token";
@@ -174,6 +211,28 @@ pub(crate) async fn dispatch(req: Request, env: &Env) -> Result<Response> {
             .ok_or(AuthError::Denied)?;
         phase = "database_connect";
         let mut client = connect_binding(env, binding).await?;
+        if path == REGISTRATION_PATH {
+            phase = "registration";
+            let form: Registration = crate::native_auth_routes::bounded_staff_body(&mut req, 1024).await?;
+            let room = form.room_id.parse::<i64>().map_err(|_| AuthError::Invalid)?;
+            if !valid_username(&form.username) || !(1..=9_007_199_254_740_991).contains(&room)
+                || room.to_string() != form.room_id {
+                return Err(AuthError::Invalid);
+            }
+            let tx = client.transaction().await.map_err(|_| AuthError::Unavailable)?;
+            tx.query_one("SELECT set_config('app.managed_issuer',$1,true),set_config('app.managed_subject',$2,true)", &[&issuer,&subject])
+                .await.map_err(|_| AuthError::Unavailable)?;
+            let valid: bool = tx.query_one("SELECT EXISTS(SELECT 1 FROM public.master_rooms WHERE id=$1 AND is_active IS TRUE)", &[&room])
+                .await.map_err(|_| AuthError::Unavailable)?.try_get(0).map_err(|_| AuthError::Unavailable)?;
+            if !valid {
+                return Err(AuthError::Invalid);
+            }
+            tx.execute("INSERT INTO aureka_auth.managed_registration_requests(issuer,subject,requested_username,requested_room_id)
+                VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING", &[&issuer,&subject,&form.username,&room])
+                .await.map_err(|_| AuthError::Unavailable)?;
+            tx.commit().await.map_err(|_| AuthError::Unavailable)?;
+            return Ok(json!({"submitted":true}));
+        }
         if method == Method::Post {
             let seconds = expiry
                 .saturating_sub(Date::now().as_millis() / 1000)

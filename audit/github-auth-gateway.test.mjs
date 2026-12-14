@@ -43,3 +43,17 @@ test("accept an empty POST body stream as Cloudflare Workers deliver it, reject 
   assert.equal((await gateway.fetch(lying,env)).status,403);
   assert.equal(calls,1);
 });
+
+test("active room directory is public but cannot forward credentials",async()=>{
+ const env={AUREKA_API:{fetch:async r=>{assert.equal(r.headers.get("Authorization"),null);return new Response('{"rooms":[]}',{status:200});}}};
+ assert.equal((await gateway.fetch(req("/api/v1/managed/rooms","GET"),env)).status,200);
+ assert.equal((await gateway.fetch(req("/api/v1/managed/rooms","GET",{Authorization:"Bearer aaa.bbb.ccc"}),env)).status,401);
+});
+test("registration forwards only a bounded JSON request with a provider JWT",async()=>{
+ const path="/api/v1/managed/registration";const body=JSON.stringify({username:"pic.unit",room_id:"1"});
+ const env={AUREKA_API:{fetch:async r=>{assert.equal(await r.text(),body);assert.equal(r.headers.get("Authorization"),"Bearer aaa.bbb.ccc");return new Response('{"submitted":true}',{status:200});}}};
+ const make=(b,auth)=>new Request(host+path,{method:"POST",body:b,headers:{Origin:origin,"CF-Connecting-IP":"192.0.2.1","Content-Type":"application/json",Authorization:auth}});
+ assert.equal((await gateway.fetch(make(body,"Bearer aaa.bbb.ccc"),env)).status,200);
+ assert.equal((await gateway.fetch(make(body,"Bearer "+"a".repeat(64)),env)).status,401);
+ assert.equal((await gateway.fetch(make("x".repeat(1025),"Bearer aaa.bbb.ccc"),env)).status,403);
+});
