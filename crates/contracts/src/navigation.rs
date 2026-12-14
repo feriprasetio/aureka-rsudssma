@@ -94,6 +94,44 @@ impl Destination {
     }
 }
 
+/// Task-oriented presentation metadata, independent of permissions and transport.
+pub fn workspace_archetype(destination: &Destination) -> &'static str {
+    use Module::*;
+    match (destination.module, destination.section.as_str()) {
+        (Home, _) | (Quality, "quality-overview") | (Safety, "overview") => "command-center",
+        (Patients, "directory") | (Risk, "connections") | (Staff, "" | "directory") => {
+            "master-detail"
+        }
+        (Quality, "audit-indicators" | "spm")
+        | (Clinical, "realcost")
+        | (Risk, "register")
+        | (Patients, "visite")
+        | (Settings, "units" | "audit") => "spreadsheet",
+        (Clinical, "audit-pathway" | "pathway-manual" | "audit-clinical" | "audit-death")
+        | (Safety, "investigation")
+        | (Staff, "oppe-fppe" | "fppe") => "clinical-case",
+        (Risk, "overview" | "profile" | "fmea-overview") => "risk-intelligence",
+        (Risk, "mitigation") | (Analytics, "programs" | "timeline") | (Staff, "training") => {
+            "timeline"
+        }
+        (Nara, _) => "chat-artifact",
+        (Staff, "certificate-editor") => "canvas-editor",
+        (Quality, "sop") | (Secretariat, "register") | (Settings, "legal" | "mydata") => {
+            "document-evidence"
+        }
+        (Quality, "profile-indicators") | (Safety, "survey") | (Settings, _) => "settings-form",
+        (Safety, "incidents") => "master-detail",
+        (Patients, "pemulangan")
+        | (Quality, "quality-reporting" | "quality-reconciliation")
+        | (Safety, "fmea-reactive")
+        | (Risk, "fmea")
+        | (Staff, "team" | "student-orientation")
+        | (Analytics, "proposals" | "recommendations")
+        | (Secretariat, "invitations") => "workflow",
+        _ => "analytical",
+    }
+}
+
 pub fn resolve_workspace_hash(hash: &str) -> Destination {
     use Module::*;
     let input = hash
@@ -393,5 +431,26 @@ mod central_import_tests {
             ),
             vec![CENTRAL_IMPORT_TARGETS[1]],
         );
+    }
+}
+
+#[cfg(test)]
+mod workspace_archetype_tests {
+    use super::*;
+
+    #[test]
+    fn task_layout_keeps_navigation_ownership_independent() {
+        let spm = resolve_workspace_hash("#/indikator-mutu/spm");
+        assert_eq!(workspace_archetype(&spm), "spreadsheet");
+        assert_eq!(spm.navigation_owner(), NavigationOwner::ManagementQuality);
+        let cp = resolve_workspace_hash("#/peningkatan-kinerja-klinis");
+        assert_eq!(workspace_archetype(&cp), "clinical-case");
+        assert_eq!(cp.navigation_owner(), NavigationOwner::ClinicalPathway);
+        let risk = resolve_workspace_hash("#/manajemen-risiko/mitigation");
+        assert_eq!(workspace_archetype(&risk), "timeline");
+        let nara = resolve_workspace_hash("#/nara-ai");
+        assert_eq!(workspace_archetype(&nara), "chat-artifact");
+        let settings = resolve_workspace_hash("#/pengaturan/appearance");
+        assert_eq!(workspace_archetype(&settings), "settings-form");
     }
 }
