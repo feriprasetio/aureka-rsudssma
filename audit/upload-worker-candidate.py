@@ -17,6 +17,13 @@ import zipfile
 
 NAME = "aureka-rsudssma"
 ORIGIN = "https://aureka-rsudssma-staff.feri-prasetio.workers.dev"
+PAGES_ORIGIN = "https://aureka-rsudssma.pages.dev"
+NEON_ORIGIN = "https://ep-bold-mode-bip987bx.neonauth.c-5.ap-southeast-1.aws.neon.tech/aureka_identity/auth"
+APPROVED_TARGETS = {
+    ("github-pages", ORIGIN, None),
+    ("cloudflare-pages", PAGES_ORIGIN, NEON_ORIGIN),
+}
+REQUIRED_COMPATIBILITY_FLAG = "fetch_redirect_error"
 REQUIRED = {
     "AUREKA_SUPABASE_PUBLISHABLE_KEY": "secret_text",
     "FIREBASE_AUTH_HYPERDRIVE": "hyperdrive",
@@ -30,6 +37,7 @@ DISABLED = (
     "AUREKA_FIREBASE_REGISTRATION_ENABLED", "AUREKA_FIREBASE_ADMIN_ONLY",
     "AUREKA_SUPABASE_RECOVERY_ENABLED", "AUREKA_SUPABASE_USERNAME_ENABLED",
     "AUREKA_NATIVE_AUTH_ENABLED", "AUREKA_MANAGED_AUTH_ENABLED",
+    "AUREKA_MANAGED_USERNAME_ENABLED", "AUREKA_QUALITY_READ_ENABLED",
     "AUREKA_PMKP_REPORT_ENABLED", "AUREKA_CALCULATORS_ENABLED",
     "AUREKA_DOCUMENT_INGEST_ENABLED", "AUREKA_NARA_ENABLED", "NARA_SUMMARY_ENABLED",
     "NARA_ALLOW_EXTERNAL_AI", "NARA_ALLOW_LEGACY_PROVIDER_BILLING",
@@ -49,6 +57,16 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def verify_provenance(manifest, sha):
+    require(isinstance(manifest, dict), "Invalid candidate manifest")
+    target = (manifest.get("frontend_target"), manifest.get("api_origin"), manifest.get("neon_auth_url"))
+    require(all(isinstance(x, str) or x is None for x in target), "Invalid target metadata")
+    require(manifest.get("candidate_sha") == sha
+            and manifest.get("release_authorization") is False
+            and manifest.get("synthetic_origin") is False
+            and target in APPROVED_TARGETS, "Unexpected candidate provenance")
+
+
 def candidate(path, sha, zip_sha):
     require(re.fullmatch(r"[0-9a-f]{40}", sha), "Invalid candidate SHA")
     require(re.fullmatch(r"[0-9a-f]{64}", zip_sha), "Invalid artifact digest")
@@ -60,10 +78,7 @@ def candidate(path, sha, zip_sha):
         require(len(names) == 3 and set(names) == {"candidate.json", "worker.tar", "pages.tar"}, "Unexpected archive members")
         require(all(i.file_size <= 128 * 1024 * 1024 for i in z.infolist()), "Oversized archive member")
         manifest = json.loads(z.read("candidate.json"))
-        require(manifest.get("candidate_sha") == sha and manifest.get("release_authorization") is False
-                and manifest.get("frontend_target") == "github-pages" and manifest.get("api_origin") == ORIGIN
-                and manifest.get("synthetic_origin") is False and manifest.get("neon_auth_url") is None,
-                "Unexpected candidate provenance")
+        verify_provenance(manifest, sha)
         worker = z.read("worker.tar")
         require(digest(worker) == manifest.get("worker_sha256") and digest(z.read("pages.tar")) == manifest.get("pages_sha256"), "Payload digest mismatch")
     with tarfile.open(fileobj=io.BytesIO(worker), mode="r:") as t:
@@ -112,7 +127,9 @@ def upload(manifest, payload, expected, account, token):
     settings = api(script + "/subdomain")
     require(settings.get("previews_enabled") is False, "Preview URLs must remain disabled")
     overrides = {k: "0" for k in DISABLED}
-    overrides["AUREKA_STAFF_AUTH_PROVIDER"] = "supabase"
+    # Preserve the configured provider: an inactive candidate must not silently switch providers.
+    require(old.get("AUREKA_STAFF_AUTH_PROVIDER", {}).get("type") == "plain_text",
+            "Missing reviewed authentication provider")
     bindings = [{"name": k, "type": "inherit", "version_id": expected}
                 for k in sorted(old) if k not in overrides]
     bindings += [{"name": k, "type": "plain_text", "text": v} for k, v in sorted(overrides.items())]
@@ -131,6 +148,8 @@ def upload(manifest, payload, expected, account, token):
         ],
     }
     require(metadata["compatibility_date"] == "2026-12-10", "Unexpected runtime compatibility date")
+    require(REQUIRED_COMPATIBILITY_FLAG in (before.get("compatibility_flags") or []),
+            "Runtime redirect compatibility flag missing; repair active configuration first")
     for key in ("compatibility_flags", "placement", "limits", "usage_model", "cache_options"):
         if before.get(key) is not None:
             metadata[key] = before[key]
