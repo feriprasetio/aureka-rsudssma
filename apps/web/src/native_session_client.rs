@@ -148,8 +148,14 @@ fn google_release_configured() -> bool {
     } else {
         return false;
     };
-    option_env!("AUREKA_API_ORIGIN") == Some(expected)
-        && option_env!("AUREKA_NEON_AUTH_URL").is_some_and(|url| !url.is_empty())
+    let provider_configured = match option_env!("AUREKA_AUTH_PROVIDER") {
+        Some("supabase") => true,
+        None | Some("neon") => {
+            option_env!("AUREKA_NEON_AUTH_URL").is_some_and(|url| !url.is_empty())
+        }
+        _ => false,
+    };
+    option_env!("AUREKA_API_ORIGIN") == Some(expected) && provider_configured
 }
 
 pub(crate) fn managed_google_api() -> Option<&'static str> {
@@ -252,7 +258,7 @@ pub fn install_managed_session_listener(
                     notice.set("Sesi AUREKA terverifikasi.".into());
                     // Refresh only the matching, still-active token. Do not navigate away
                     // from the user's current workspace on successful rotation.
-                    if lifetime > 45 {
+                    if lifetime > 45 && option_env!("AUREKA_AUTH_PROVIDER") != Some("supabase") {
                         let renewal_token = token.clone();
                         leptos::leptos_dom::helpers::set_timeout(
                             move || {

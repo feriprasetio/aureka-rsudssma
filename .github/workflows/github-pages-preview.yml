@@ -85,6 +85,19 @@ jobs:
           node "$RUNNER_TEMP/aureka-browser/browser-github-production.mjs" apps/web/dist
           git diff --exit-code
           printf '%s\n' "$GITHUB_SHA" > apps/web/dist/aureka-build.txt
+      - name: Validate Supabase login on isolated production-shaped build (PR only)
+        if: github.event_name == 'pull_request'
+        env:
+          AUREKA_API_ORIGIN: https://aureka-github-auth.feri-prasetio.workers.dev
+          AUREKA_AUTH_PROVIDER: supabase
+        run: |
+          set -euo pipefail
+          unset AUREKA_NEON_AUTH_URL AUREKA_STAFF_ORIGIN AUREKA_PUBLIC_STAFF_PORTAL_AVAILABLE
+          AUREKA_PREVIEW_PUBLIC_URL=/aureka-rsudssma/ bash scripts/build-pages-preview.sh
+          python3 audit/prepare-github-pages-release.py
+          node --test audit/supabase-managed-panel.test.mjs audit/github-auth-gateway.test.mjs
+          node "$RUNNER_TEMP/aureka-browser/browser-github-production.mjs" apps/web/dist
+          git diff --exit-code
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b
         if: github.event_name != 'pull_request'
         with:

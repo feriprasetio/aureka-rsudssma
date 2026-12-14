@@ -16,6 +16,7 @@ use worker::*;
 const ROOMS_PATH: &str = "/api/v1/managed/rooms";
 const REGISTRATION_PATH: &str = "/api/v1/managed/registration";
 const USERNAME_LOGIN_PATH: &str = "/api/v1/managed/username-login";
+const SUPABASE_LOGIN_PATH: &str = "/api/v1/managed/supabase-login";
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -51,6 +52,7 @@ pub(crate) fn handles(path: &str) -> bool {
             | ROOMS_PATH
             | REGISTRATION_PATH
             | USERNAME_LOGIN_PATH
+            | SUPABASE_LOGIN_PATH
     )
 }
 
@@ -284,6 +286,87 @@ async fn username_login(
     Ok(json!({"email":email}))
 }
 
+// Opt-in password bridge for the existing opaque-session workspace. Never
+// accepts a caller-supplied identity or exposes the provider's token.
+async fn supabase_login(
+    req: &mut Request,
+    env: &Env,
+    phase: &mut &'static str,
+) -> std::result::Result<serde_json::Value, AuthError> {
+    use crate::supabase_identity;
+
+    if env
+        .var("AUREKA_SUPABASE_MANAGED_LOGIN_ENABLED")
+        .ok()
+        .is_none_or(|v| v.to_string() != "1")
+        || env
+            .var("AUREKA_STAFF_AUTH_PROVIDER")
+            .ok()
+            .is_none_or(|v| v.to_string() != "supabase")
+        || req.headers().get("Authorization").ok().flatten().is_some()
+        || req.headers().get("Cookie").ok().flatten().is_some()
+    {
+        return Err(AuthError::Denied);
+    }
+    let mut credentials: supabase_identity::Credentials =
+        crate::native_auth_routes::bounded_staff_body(req, 1024).await?;
+    if credentials.password.is_empty() || credentials.password.len() > 128 {
+        return Err(AuthError::Invalid);
+    }
+    let identifier = credentials.email.trim().to_owned();
+    let key = env
+        .secret("AUREKA_SUPABASE_PUBLISHABLE_KEY")
+        .map_err(|_| AuthError::Unavailable)?
+        .to_string();
+
+    // The dedicated managed runtime is mandatory. Do not fall back to a
+    // different database/role when this binding is missing or fails.
+    let expected_subject = if !identifier.contains('@') {
+        if env
+            .var("AUREKA_SUPABASE_USERNAME_ENABLED")
+            .ok()
+            .is_none_or(|v| v.to_string() != "1")
+        {
+            return Err(AuthError::Denied);
+        }
+        *phase = "supabase_alias_connect";
+        let mut client = connect_binding(env, "MANAGED_AUTH_HYPERDRIVE").await?;
+        *phase = "supabase_alias_lookup";
+        let (email, subject) =
+            supabase_identity::resolve_username(&mut client, &identifier).await?;
+        credentials.email = email;
+        Some(subject)
+    } else {
+        credentials.email = identifier;
+        None
+    };
+    *phase = "supabase_provider_exchange";
+    let identity = supabase_identity::exchange(credentials, &key).await?;
+    if identity.issuer != supabase_identity::ISSUER
+        || expected_subject
+            .as_ref()
+            .is_some_and(|subject| subject != &identity.subject)
+    {
+        return Err(AuthError::Denied);
+    }
+    let seconds = identity
+        .expires_at
+        .saturating_sub(Date::now().as_millis() / 1000)
+        .saturating_sub(5)
+        .min(300);
+    *phase = "supabase_session_database_connect";
+    let mut client = connect_binding(env, "MANAGED_AUTH_HYPERDRIVE").await?;
+    *phase = "supabase_session_issue";
+    let login = native_auth::managed_login(
+        &mut client,
+        &identity.issuer,
+        &identity.subject,
+        seconds as u32,
+    )
+    .await?;
+    Ok(json!(login))
+}
+
 pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
     let origin = req.headers().get("Origin")?;
     let cors = origin.as_deref() == Some(ORIGIN);
@@ -303,6 +386,7 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
             | (ROOMS_PATH, Method::Get)
             | (REGISTRATION_PATH, Method::Post)
             | (USERNAME_LOGIN_PATH, Method::Post)
+            | (SUPABASE_LOGIN_PATH, Method::Post)
     ) {
         return respond(json!({"error":"method_not_allowed"}), 405, cors);
     }
@@ -320,7 +404,11 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
         {
             return Err(AuthError::Unavailable);
         }
-        let binding = if env.hyperdrive("MANAGED_AUTH_HYPERDRIVE").is_ok() {
+        let supabase_managed = env
+            .var("AUREKA_SUPABASE_MANAGED_LOGIN_ENABLED")
+            .ok()
+            .is_some_and(|v| v.to_string() == "1");
+        let binding = if supabase_managed || env.hyperdrive("MANAGED_AUTH_HYPERDRIVE").is_ok() {
             "MANAGED_AUTH_HYPERDRIVE"
         } else {
             "FIREBASE_AUTH_HYPERDRIVE"
@@ -349,6 +437,10 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
             .success
         {
             return Err(AuthError::Limited);
+        }
+        if path == SUPABASE_LOGIN_PATH {
+            phase = "supabase_login";
+            return supabase_login(&mut req, env, &mut phase).await;
         }
         if path == USERNAME_LOGIN_PATH {
             phase = "username_login";

@@ -252,7 +252,11 @@ pub fn QualityAggregate() -> impl IntoView {
     }
 }
 
-async fn hosted_read(scope: Scope, token: &str) -> Result<Projection, &'static str> {
+async fn hosted_read(
+    scope: Scope,
+    token: &str,
+    after: Option<&str>,
+) -> Result<Projection, &'static str> {
     let origin = crate::native_session_client::managed_google_api()
         .ok_or("Layanan data mutu belum tersedia.")?;
     let controller = web_sys::AbortController::new().map_err(|_| "Layanan tidak tersedia.")?;
@@ -276,7 +280,7 @@ async fn hosted_read(scope: Scope, token: &str) -> Result<Projection, &'static s
                 .redirect(web_sys::RequestRedirect::Error)
                 .header("Authorization", &format!("Bearer {token}"))
                 .header("Accept", "application/json")
-                .json(&json!({"room_id":scope.room_id,"year":scope.year,"limit":20,"after":null}))
+                .json(&json!({"room_id":scope.room_id,"year":scope.year,"limit":20,"after":after}))
                 .map_err(|_| "Permintaan tidak valid.")?
                 .send()
                 .await
@@ -293,7 +297,8 @@ async fn hosted_read(scope: Scope, token: &str) -> Result<Projection, &'static s
             return Err("Respons melebihi batas.");
         }
         let value = serde_json::from_str::<Value>(&raw).map_err(|_| "Respons tidak valid.")?;
-        Projection::decode_envelope(scope, &value).ok_or("Respons tidak sesuai cakupan.")
+        Projection::decode_requested_page(scope, &value, after, 20)
+            .ok_or("Respons tidak sesuai cakupan.")
     }
     .await;
     timer.clear();
@@ -317,44 +322,69 @@ pub fn HostedQualityReader(
     let year = RwSignal::new(String::new());
     let busy = RwSignal::new(false);
     let result = RwSignal::new(None::<Result<Projection, &'static str>>);
+    let generation = RwSignal::new(0u64);
     Effect::new(move |_| {
         login.with(|_| ());
+        generation.update(|v| *v = v.wrapping_add(1));
         result.set(None);
+        busy.set(false);
     });
+    let load = move |after: Option<String>| {
+        if busy.get_untracked() {
+            return;
+        }
+        result.set(None);
+        let (Ok(room_id), Ok(y)) = (
+            unit.get_untracked().parse::<u64>(),
+            year.get_untracked().parse::<u64>(),
+        ) else {
+            result.set(Some(Err("Isi ID unit dan tahun yang valid.")));
+            return;
+        };
+        if !(1..=9_007_199_254_740_991).contains(&room_id) || !(2000..=2100).contains(&y) {
+            result.set(Some(Err("ID unit atau tahun di luar batas.")));
+            return;
+        }
+        let Some(current) = login
+            .get_untracked()
+            .filter(|v| v.valid() && !v.session.must_change_password)
+        else {
+            result.set(Some(Err("Sesi tidak tersedia.")));
+            return;
+        };
+        let request_generation = generation.get_untracked();
+        busy.set(true);
+        leptos::task::spawn_local(async move {
+            let data = hosted_read(
+                Scope { room_id, year: y },
+                &current.access_token,
+                after.as_deref(),
+            )
+            .await;
+            if generation.try_get_untracked() != Some(request_generation) {
+                return;
+            }
+            let same = login.try_get_untracked().flatten().is_some_and(|v| {
+                v.valid()
+                    && v.access_token == current.access_token
+                    && v.session.user_id == current.session.user_id
+                    && v.session.role_code == current.session.role_code
+                    && v.session.primary_room_id == current.session.primary_room_id
+                    && !v.session.must_change_password
+            });
+            if same {
+                let _ = result.try_set(Some(data));
+            }
+            let _ = busy.try_set(false);
+        });
+    };
     view! {
         <section id="hosted-quality-reader" class="portal workspace-form">
             <h2>"Profil indikator dan monitoring pelaporan"</h2>
             <p class="hint">"Data berdasarkan unit dan tahun. Akses ditentukan server. Tidak ada data contoh atau penyimpanan lokal."</p>
             <form on:submit=move |event| {
                 event.prevent_default();
-                if busy.get_untracked() { return; }
-                result.set(None);
-                let (Ok(room_id), Ok(y)) = (unit.get_untracked().parse::<u64>(), year.get_untracked().parse::<u64>()) else {
-                    result.set(Some(Err("Isi ID unit dan tahun yang valid.")));
-                    return;
-                };
-                if !(1..=9_007_199_254_740_991).contains(&room_id) || !(2000..=2100).contains(&y) {
-                    result.set(Some(Err("ID unit atau tahun di luar batas.")));
-                    return;
-                }
-                let Some(current) = login.get_untracked().filter(|v| v.valid() && !v.session.must_change_password) else {
-                    result.set(Some(Err("Sesi tidak tersedia.")));
-                    return;
-                };
-                busy.set(true);
-                leptos::task::spawn_local(async move {
-                    let data = hosted_read(Scope { room_id, year: y }, &current.access_token).await;
-                    let same = login.try_get_untracked().flatten().is_some_and(|v|
-                        v.access_token == current.access_token && v.session.user_id == current.session.user_id
-                        && v.session.role_code == current.session.role_code
-                        && v.session.primary_room_id == current.session.primary_room_id
-                        && !v.session.must_change_password
-                    );
-                    if same {
-                        let _ = result.try_set(Some(data));
-                    }
-                    let _ = busy.try_set(false);
-                });
+                load(None);
             }>
                 <div class="portal-grid">
                     <label>"ID unit"<input id="hosted-quality-unit" type="number" min="1" required=true disabled=move || busy.get() prop:value=move || unit.get() on:input=move |ev| {unit.set(event_target_value(&ev));result.set(None);}/></label>
@@ -372,7 +402,11 @@ pub fn HostedQualityReader(
                         <div id="hosted-quality-ready">
                             <h3>"Profil indikator aktif"</h3>
                             {data.profiles.is_empty().then(|| view! {<p>"Tidak ada profil aktif."</p>})}
-                            {data.has_more_profiles.then(|| view! {<p>"Menampilkan halaman pertama; profil lainnya belum dimuat."</p>})}
+                            {data.next_cursor.map(|cursor| view! {
+                                <p>"Profil lainnya tersedia."</p>
+                                <button id="hosted-quality-next" type="button" on:click=move |_| load(Some(cursor.clone()))>"Halaman berikutnya"</button>
+                            })}
+                            <p class="hint">"Tampilkan data untuk kembali ke halaman pertama. Ringkasan bulanan mengikuti respons terbaru."</p>
                             <div class="table-scroll"><table class="portal-table">
                                 <thead><tr><th>"Kode"</th><th>"Indikator"</th><th>"Target"</th><th>"Satuan"</th></tr></thead>
                                 <tbody>{data.profiles.into_iter().map(|p|view!{<tr><td>{p.code}</td><td>{p.title}</td><td>{p.target.unwrap_or_else(|| "—".into())}</td><td>{p.unit.unwrap_or_else(|| "—".into())}</td></tr>}).collect_view()}</tbody>

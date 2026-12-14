@@ -2815,6 +2815,23 @@
       "Backend audit trail and transition enforcement"
     ]
   },
+  "intelligence_quality_pagination": {
+    "status": "implemented_unverified",
+    "issue": 227,
+    "parent_target_sha": "9e6bc29b37036ea97bdb37609d7c131c423ed8b3",
+    "scope": "Explicit server-cursor paging of hosted read-only quality profiles; page size and forward cursor checks, session generation isolation, no local persistence or automatic fetch. Aggregates remain the latest server response.",
+    "changed_files": [
+      "apps/web/src/quality_projection.rs",
+      "apps/web/src/quality_aggregate.rs",
+      "audit/browser-github-production.mjs"
+    ],
+    "verification": "Native requested-page rejection tests and synthetic browser paging, reset and replay rejection added; exact candidate CI pending.",
+    "remaining": [
+      "Approved room catalog and restricted production runtime",
+      "Real authorized data reconciliation and UAT",
+      "Logbook, reconciliation and write workflows"
+    ]
+  },
   "intelligence_quality_read_transport": {
     "status": "implemented_unverified",
     "issue": 227,
