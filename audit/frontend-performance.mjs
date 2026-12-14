@@ -98,13 +98,13 @@ try {
       await page.evaluate(()=>location.hash='#/nara-ai');
       const mascot=page.locator('.nara-mascot-card');await mascot.waitFor();
       assert.equal(await page.evaluate(()=>window.__timers.size),0,'Idle mascot must not schedule animation');
-      await mascot.getByRole('button',{name:'Buka maskot 3D'}).click();
-      await mascot.locator('.nara-mascot-render').waitFor();
-      await mascot.getByRole('button',{name:'Putar animasi'}).click();
-      await page.waitForFunction(()=>window.__timers.size===1);
-      await mascot.getByRole('button',{name:'Jeda'}).click();
-      await page.waitForFunction(()=>window.__timers.size===0);
-      await mascot.getByRole('button',{name:'Tutup maskot 3D'}).click();
+      const portrait=mascot.getByRole('img',{name:'Avatar NARA'});
+      await portrait.waitFor({state:'visible'});
+      await portrait.evaluate(img=>img.decode());
+      assert.match(await portrait.getAttribute('src'),/nara-tengkawang-portrait\.webp$/);
+      assert.equal(await mascot.locator('button,select,input,output').count(),0,'No legacy 3D player controls');
+      assert.equal(await page.evaluate(()=>performance.getEntriesByType('resource').filter(r=>r.name.endsWith('.glb')).length),0,'Portrait must not load GLB');
+      assert.equal(await page.evaluate(()=>window.__timers.size),0,'Portrait must not schedule JS animation');
     }
     const sum_samples=[];
     if(process.env.AUREKA_BENCH_CALCULATION==='1'){

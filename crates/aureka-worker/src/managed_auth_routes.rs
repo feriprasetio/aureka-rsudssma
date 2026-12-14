@@ -291,6 +291,7 @@ async fn username_login(
 async fn supabase_login(
     req: &mut Request,
     env: &Env,
+    phase: &mut &'static str,
 ) -> std::result::Result<serde_json::Value, AuthError> {
     use crate::supabase_identity;
 
@@ -320,7 +321,6 @@ async fn supabase_login(
 
     // The dedicated managed runtime is mandatory. Do not fall back to a
     // different database/role when this binding is missing or fails.
-    let mut client = connect_binding(env, "MANAGED_AUTH_HYPERDRIVE").await?;
     let expected_subject = if !identifier.contains('@') {
         if env
             .var("AUREKA_SUPABASE_USERNAME_ENABLED")
@@ -329,6 +329,9 @@ async fn supabase_login(
         {
             return Err(AuthError::Denied);
         }
+        *phase = "supabase_alias_connect";
+        let mut client = connect_binding(env, "MANAGED_AUTH_HYPERDRIVE").await?;
+        *phase = "supabase_alias_lookup";
         let (email, subject) =
             supabase_identity::resolve_username(&mut client, &identifier).await?;
         credentials.email = email;
@@ -337,6 +340,7 @@ async fn supabase_login(
         credentials.email = identifier;
         None
     };
+    *phase = "supabase_provider_exchange";
     let identity = supabase_identity::exchange(credentials, &key).await?;
     if identity.issuer != supabase_identity::ISSUER
         || expected_subject
@@ -350,6 +354,9 @@ async fn supabase_login(
         .saturating_sub(Date::now().as_millis() / 1000)
         .saturating_sub(5)
         .min(300);
+    *phase = "supabase_session_database_connect";
+    let mut client = connect_binding(env, "MANAGED_AUTH_HYPERDRIVE").await?;
+    *phase = "supabase_session_issue";
     let login = native_auth::managed_login(
         &mut client,
         &identity.issuer,
@@ -429,7 +436,7 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
         }
         if path == SUPABASE_LOGIN_PATH {
             phase = "supabase_login";
-            return supabase_login(&mut req, env).await;
+            return supabase_login(&mut req, env, &mut phase).await;
         }
         if path == USERNAME_LOGIN_PATH {
             phase = "username_login";
