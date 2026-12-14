@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" role="img" aria-label="NARA AI Tengkawang">
+<defs><radialGradient id="shell" cx=".35" cy=".25" r=".85"><stop stop-color="#b77a43"/><stop offset="1" stop-color="#57341d"/></radialGradient><radialGradient id="face" cx=".4" cy=".25" r=".85"><stop stop-color="#ffecd0"/><stop offset="1" stop-color="#d49e62"/></radialGradient><linearGradient id="wing" x2=".4" y2="1"><stop stop-color="#fbe4aa"/><stop offset=".65" stop-color="#d9a75a"/><stop offset="1" stop-color="#a26b30"/></linearGradient><linearGradient id="coat" x2=".8" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#d8e1e5"/></linearGradient></defs>
+<ellipse cx="160" cy="301" rx="73" ry="9" fill="#667c6e" opacity=".12"/>
+<path d="M143 113C87 104 30 78 17 36C68 35 115 58 153 104Z" fill="url(#wing)" stroke="#b7803e" stroke-width="1.5"/><path d="M177 113C233 104 290 78 303 36C252 35 205 58 167 104Z" fill="url(#wing)" stroke="#b7803e" stroke-width="1.5"/>
+<g fill="none" stroke="#a87538" stroke-width="1.3" opacity=".65"><path d="M148 107Q92 58 25 40M121 85L74 79M100 68L59 50M172 107Q228 58 295 40M199 85L246 79M220 68L261 50"/></g>
+<path d="M157 86Q111 42 160 10Q199 40 165 87" fill="#507a38"/><path d="M150 91Q99 94 87 55Q132 48 150 91M170 91Q221 94 233 55Q188 48 170 91" fill="#75934c"/>
+<path d="M98 302L93 218Q97 182 139 174H181Q223 182 227 218L222 302Z" fill="url(#coat)" stroke="#b5c6cb" stroke-width="1.5"/>
+<path d="M135 184L160 248L185 184Z" fill="#087a3c"/><path d="M157 189L163 189L169 230L160 241L151 230Z" fill="#d5a329"/><path d="M130 183L119 201L132 214L121 225L160 249L137 183M190 183L201 201L188 214L199 225L160 249L183 183" fill="#fff" stroke="#c3d0d3"/>
+<path d="M160 251V302M109 268H138V281H109Z" fill="none" stroke="#b5c6cb" stroke-width="1.5"/>
+<ellipse cx="160" cy="126" rx="68" ry="70" fill="url(#shell)"/>
+<path d="M103 117Q103 88 136 90Q160 69 185 90Q216 88 217 117V145Q210 181 160 183Q110 181 103 145Z" fill="url(#face)"/>
+<g fill="#fffdf5"><ellipse cx="136" cy="121" rx="20" ry="24"/><ellipse cx="184" cy="121" rx="20" ry="24"/></g><g fill="#486632"><ellipse cx="137" cy="122" rx="13" ry="17"/><ellipse cx="183" cy="122" rx="13" ry="17"/></g><g fill="#152b22"><ellipse cx="137" cy="122" rx="8" ry="12"/><ellipse cx="183" cy="122" rx="8" ry="12"/></g><g fill="#fff"><circle cx="133" cy="116" r="4"/><circle cx="179" cy="116" r="4"/></g>
+<g fill="none" stroke="#293630" stroke-width="4"><rect x="109" y="100" width="49" height="44" rx="16"/><rect x="162" y="100" width="49" height="44" rx="16"/><path d="M158 116Q160 112 162 116M109 110L99 106M211 110L221 106"/></g>
+<path d="M122 94Q136 87 147 94M173 94Q184 87 198 94" fill="none" stroke="#684326" stroke-width="4" stroke-linecap="round"/>
+<ellipse cx="160" cy="141" rx="6" ry="5" fill="#d59a5c"/><path d="M143 153Q160 166 177 153Q173 174 160 174Q147 174 143 153Z" fill="#683421"/><path d="M146 155Q160 160 174 155L171 161H149Z" fill="#fff5dc"/>
+<path d="M183 183L188 216" stroke="#087a3c" stroke-width="3"/><rect x="175" y="216" width="32" height="45" rx="3" fill="#087a3c"/><rect x="177" y="218" width="28" height="41" rx="2" fill="#fff"/>
+<g transform="translate(183 222) scale(.055)"><path d="M138 4L93 32L93 65L49 222L65 222L85 210L104 156L128 197L137 167L155 143L205 146L182 32L165 32Z" fill="#087a3c"/><path d="M33 92H125L147 68L165 135L137 103L125 114L95 126H62L50 136L68 146L59 181H33V166L6 137L33 110ZM242 93H191L201 127H213L226 137L213 146H179L142 167L128 198L104 158L93 199L94 240H110L138 270L166 241H182L179 181H242L270 137Z" fill="#ffc400"/></g>
+<text x="191" y="245" font-family="Arial,sans-serif" font-size="5.4" font-weight="700" fill="#14382a" text-anchor="middle">NARA AI</text><text x="191" y="252" font-family="Arial,sans-serif" font-size="4" fill="#476154" text-anchor="middle">ASISTEN MUTU</text>
+</svg>

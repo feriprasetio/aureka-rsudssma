@@ -699,10 +699,15 @@ try {
  const mascot = page.locator('.nara-mascot-card');
  await mascot.waitFor();
  assert.equal(mascotRequests,0);
+ assert.match(await mascot.getByRole('img',{name:'Avatar NARA'}).getAttribute('src'),/nara-tengkawang-avatar\.svg$/);
+ await page.locator('#nara-guidance-topic').selectOption('1');
+ await page.waitForFunction(()=>document.querySelector('.nara-mascot-card')?.dataset.naraActivity==='reading');
  await mascot.getByRole('button',{name:'Buka maskot 3D'}).click();
  await mascot.locator('.nara-mascot-render').waitFor({state:'visible'});
  await mascot.locator('.nara-mascot-render').evaluate(image=>image.decode());
  assert.equal(await mascot.getByLabel('Animasi asli').locator('option').count(),6);
+ assert.equal(await mascot.getByRole('button',{name:'Ikuti aktivitas NARA'}).getAttribute('aria-pressed'),'true');
+ await mascot.getByRole('button',{name:'Ikuti aktivitas NARA'}).waitFor();
  await mascot.getByLabel('Animasi asli').selectOption('1');
  await mascot.getByLabel('Posisi animasi').fill('50');
  assert.match(await mascot.locator('output').innerText(),/50%/);
@@ -710,6 +715,14 @@ try {
  await mascot.getByRole('button',{name:'Tutup maskot 3D'}).click();
  await mascot.locator('.nara-mascot-render').waitFor({state:'detached'});
  console.log('AUREKA_NARA_ANIMATION=local GLB, six clips, timeline and close');
+ assert.equal(mascotRequests,1);
+ // Mascot stays idle when closed; a reduced-motion browser must not autoplay.
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await mascot.getByRole('button',{name:'Buka maskot 3D'}).click();
+ await mascot.locator('.nara-mascot-render').waitFor({state:'visible'});
+ assert.equal(await mascot.getByRole('button',{name:'Putar animasi'}).getAttribute('aria-pressed'),'false');
+ await mascot.getByRole('button',{name:'Tutup maskot 3D'}).click();
+ await page.emulateMedia({reducedMotion:'no-preference'});
  assert.equal(mascotRequests,1);
  mascotUnavailable=true;
  await page.reload();
