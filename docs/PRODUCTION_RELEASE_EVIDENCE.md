@@ -34,3 +34,7 @@ artifacts. Do not bypass the check, do not create a placeholder approval
 marker, and do not authorize a Cloudflare build that rebuilds bytes after the
 check. Credential setup, reviewed upload orchestration, and readback/smoke
 remain separate steps. No preview or permanent staging deployment is needed.
+
+## Exact Worker-only activation path
+
+The manual **Approved exact Worker release (manual)** workflow downloads the exact approved candidate artifact from GitHub, verifies the package ZIP and both payload digests, and runs the existing committed release guard. Configure a protected worker-production-release environment with an independently reviewed Workers Scripts Write token and required reviewer protection before any activation. Default activate=false validates only. With explicit activation and current active/latest UUID leases, it uploads the exact Rust JS/WASM bytes using deploy=false, inherits and compares every binding and runtime setting from the existing active Worker, verifies module readback, checks unchanged deployment and subdomain, then activates 100% of Worker traffic and reports the rollback UUID. No Pages publication, route modification, feature flag enablement or automatic rollback is performed. Complete live acceptance after activation. The legacy Cloudflare Git trigger must not rebuild after approval; use this exact-artifact route instead. Do not retry historical failed builds.
