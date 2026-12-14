@@ -16,6 +16,23 @@ function fail(status, cors) {
   const error = status === 401 ? "unauthorized" : status === 403 ? "origin_or_request_not_allowed" : "unavailable";
   return new Response(JSON.stringify({error}), {status,headers:headers(cors)});
 }
+// Cloudflare Workers expose an empty ReadableStream (not null) for a body-less POST,
+// so "no body" must be checked by content, not by `request.body === null`.
+async function bodyIsEmpty(request) {
+  const length = request.headers.get("Content-Length");
+  if (length !== null && length !== "0") return false;
+  if (request.body === null) return true;
+  const reader = request.body.getReader();
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) return true;
+      if (value && value.byteLength > 0) return false;
+    }
+  } finally {
+    reader.cancel().catch(() => {});
+  }
+}
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -33,7 +50,7 @@ export default {
       h.set("Access-Control-Allow-Headers","authorization, content-type");
       return new Response(null,{status:204,headers:h});
     }
-    if (request.method !== method || request.body !== null) return fail(403,true);
+    if (request.method !== method || !(await bodyIsEmpty(request))) return fail(403,true);
     const auth = request.headers.get("Authorization") || "";
     const pattern = url.pathname.endsWith("/session") ? /^Bearer [A-Za-z0-9_-]+[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]+$/ : /^Bearer [0-9a-f]{64}$/;
     if (auth.length > 8200 || !pattern.test(auth)) return fail(401,true);

@@ -28,3 +28,18 @@ test("active and logout require a bounded opaque application token",async()=>{
     assert.equal((await gateway.fetch(req(path,method,{Authorization:"Bearer aaa.bbb.ccc"}),env)).status,401);
   }
 });
+test("accept an empty POST body stream as Cloudflare Workers deliver it, reject real bodies",async()=>{
+  let calls=0;
+  const env={AUREKA_API:{fetch:async()=>{calls++;return new Response('{"error":"unauthorized"}',{status:401});}}};
+  const empty=new Request(host+route,{method:"POST",body:"",headers:{Origin:origin,"CF-Connecting-IP":"192.0.2.1",Authorization:"Bearer aaa.bbb.ccc","Content-Length":"0"}});
+  assert.notEqual(empty.body,null);
+  const r=await gateway.fetch(empty,env);
+  assert.equal(r.status,401);assert.equal(calls,1);
+  for(const body of ["{}","x"]){
+    const withBody=new Request(host+route,{method:"POST",body,headers:{Origin:origin,"CF-Connecting-IP":"192.0.2.1",Authorization:"Bearer aaa.bbb.ccc"}});
+    assert.equal((await gateway.fetch(withBody,env)).status,403);
+  }
+  const lying=new Request(host+route,{method:"POST",body:"abc",headers:{Origin:origin,"CF-Connecting-IP":"192.0.2.1",Authorization:"Bearer aaa.bbb.ccc","Content-Length":"0"}});
+  assert.equal((await gateway.fetch(lying,env)).status,403);
+  assert.equal(calls,1);
+});

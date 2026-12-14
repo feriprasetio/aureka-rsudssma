@@ -50,3 +50,7 @@ jobs:
           assert len({x['path'] for x in p['files']})==len(p['files'])
           assert all(len(x['blob_sha'])==40 for x in p['files'])
           PY
+      - name: Verify R2 free-tier guard against disposable PostgreSQL
+        run: |
+          psql -h 127.0.0.1 -U aureka_ci -d aureka_synthetic -v ON_ERROR_STOP=1 -f db/neon/r2_free_tier_guard_candidate.sql -f db/neon/ci_r2_free_tier_guard.sql
+          python3 db/neon/ci_r2_free_tier_guard_race.py

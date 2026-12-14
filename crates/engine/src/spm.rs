@@ -78,7 +78,7 @@ fn finite(v: &Value) -> Option<f64> {
 }
 
 pub fn compare_target(value: Option<f64>, operator: &Value, target: &Value) -> Option<bool> {
-    let (value, target) = (value?, finite(target)?);
+    let (value, target) = (value.filter(|n| n.is_finite())?, finite(target)?);
     Some(match operator.as_str().unwrap_or("=") {
         "≥" | ">=" => value >= target,
         ">" => value > target,
@@ -95,6 +95,16 @@ fn totals(
     value: Option<f64>,
     invalid: bool,
 ) -> Totals {
+    // Finite inputs can still overflow during multiplication or pooling.
+    // Reject the result before comparing it to a target or emitting JSON.
+    let invalid = invalid
+        || [numerator, denominator, value]
+            .into_iter()
+            .flatten()
+            .any(|n| !n.is_finite());
+    let numerator = numerator.filter(|n| n.is_finite());
+    let denominator = denominator.filter(|n| n.is_finite());
+    let value = if invalid { None } else { value };
     let target_met = if invalid {
         None
     } else {
@@ -345,5 +355,61 @@ mod tests {
             aggregate_months(&indicator, &[missing, invalid]).status,
             Status::Invalid
         );
+    }
+
+    #[test]
+    fn arithmetic_overflow_never_assesses_a_target() {
+        let ratio = json!({
+            "target_operator": ">=",
+            "target_value": 1,
+            "calculation_config": {"method": "ratio", "multiplier": 100, "result_unit": "minutes"}
+        });
+        let month = calculate_month(
+            &ratio,
+            &json!({"numerator": 1e308, "denominator": 1}),
+            &Value::Null,
+            1,
+        );
+        assert_eq!(month.totals.status, Status::Invalid);
+        assert_eq!(month.totals.value, None);
+        assert_eq!(month.totals.target_met, None);
+        assert_eq!(month.totals.numerator, Some(1e308));
+        assert_eq!(
+            compare_target(Some(f64::INFINITY), &json!(">="), &json!(1)),
+            None
+        );
+
+        let score = json!({"calculation_config": {"method":"score_to_percent"}});
+        let month = calculate_month(
+            &score,
+            &json!({"score_mean": 4, "respondents": 1e308}),
+            &Value::Null,
+            1,
+        );
+        assert_eq!(month.totals.status, Status::Invalid);
+        assert_eq!(month.totals.numerator, None);
+        assert_eq!(month.totals.denominator, None);
+        assert_eq!(month.totals.value, None);
+    }
+
+    #[test]
+    fn pooled_and_manual_average_overflow_are_invalid() {
+        for (indicator, input) in [
+            (
+                json!({"calculation_config":{"method":"ratio","result_unit":"%"}}),
+                json!({"numerator":1e308,"denominator":1e308}),
+            ),
+            (
+                json!({"calculation_config":{"method":"manual_value"}}),
+                json!({"value":1e308}),
+            ),
+        ] {
+            let months = [1, 2].map(|m| calculate_month(&indicator, &input, &Value::Null, m));
+            assert!(months.iter().all(|m| m.totals.status == Status::Unassessed));
+            let annual = aggregate_months(&indicator, &months);
+            assert_eq!(annual.status, Status::Invalid);
+            assert_eq!(annual.value, None);
+            assert_eq!(annual.target_met, None);
+        }
     }
 }
