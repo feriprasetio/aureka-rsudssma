@@ -47,9 +47,10 @@ try {
  });
  await entry.goto(localUrl+'#landing');
  await entry.locator('#public-landing').waitFor();
- assert.equal(await entry.locator('.entry-indicator').count(),13);
+ assert.equal(await entry.locator('.entry-indicator').count(),0);
+ assert.equal(await entry.locator('#gateway-access').getAttribute('href'),'#native-session');
  assert.equal(await entry.locator('#workspace-nav').count(),0);
- await entry.locator('#header-account a[href="#native-session"]').click();
+ await entry.locator('#gateway-access').click();
  await entry.locator('#native-user').fill('synthetic.admin');
  await entry.locator('#native-password').fill('synthetic-password');
  await entry.locator('#native-password').press('Enter');

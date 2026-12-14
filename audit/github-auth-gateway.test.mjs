@@ -68,6 +68,47 @@ test("username proof route is bounded and cannot expose caller cookies or bearer
  assert.equal((await gateway.fetch(make("x".repeat(1025)),env)).status,403);assert.equal(calls,1);
 });
 
+const qualityRoute="/api/v1/quality/read-bundle";
+const qualityBody='{"room_id":30,"year":2027,"limit":20,"after":null}';
+const qualityRequest=(body=qualityBody,extra={})=>new Request(host+qualityRoute,{
+  method:"POST",body,headers:{Origin:origin,"CF-Connecting-IP":"192.0.2.1",Authorization:"Bearer "+"a".repeat(64),"Content-Type":"application/json",...extra}
+});
+test("quality transport is disabled by default and auth remains independent",async()=>{
+  let calls=0;
+  const env={AUREKA_API:{fetch:async()=>{calls++;return new Response("{}");}}};
+  assert.equal((await gateway.fetch(qualityRequest(),env)).status,403);
+  assert.equal(calls,0);
+  assert.equal((await gateway.fetch(req(route,"POST",{Authorization:"Bearer aaa.bbb.ccc"}),env)).status,200);
+});
+test("enabled quality transport preserves bounded JSON and backend denial",async()=>{
+  let calls=0;
+  const env={AUREKA_QUALITY_GATEWAY_ENABLED:"1",AUREKA_API:{fetch:async r=>{
+    calls++;
+    assert.equal(r.url,"https://aureka-rsudssma.pages.dev"+qualityRoute);
+    assert.equal(r.headers.get("Content-Type"),"application/json");
+    assert.equal(r.headers.get("Authorization"),"Bearer "+"a".repeat(64));
+    assert.equal(await r.text(),qualityBody);
+    return new Response('{"error":"forbidden"}',{status:403,headers:{"Set-Cookie":"never=forward"}});
+  }}};
+  const response=await gateway.fetch(qualityRequest(),env);
+  assert.equal(response.status,403);
+  assert.equal(response.headers.get("Set-Cookie"),null);
+  assert.match(response.headers.get("Cache-Control"),/no-store/);
+  assert.equal(calls,1);
+  const preflight=await gateway.fetch(req(qualityRoute,"OPTIONS",{"Access-Control-Request-Method":"POST","Access-Control-Request-Headers":"authorization,content-type"}),env);
+  assert.equal(preflight.status,204);
+});
+test("quality transport denies oversized, encoded or malformed transport and JWT",async()=>{
+  let calls=0;
+  const env={AUREKA_QUALITY_GATEWAY_ENABLED:"1",AUREKA_API:{fetch:async()=>{calls++;return new Response("{}");}}};
+  for(const request of [qualityRequest("x".repeat(2049)),qualityRequest("",{}),qualityRequest(qualityBody,{"Content-Type":"text/plain"}),qualityRequest(qualityBody,{"Content-Encoding":"gzip"}),qualityRequest(qualityBody,{"Content-Length":"1"})]){
+    assert.equal((await gateway.fetch(request,env)).status,400);
+  }
+  assert.equal((await gateway.fetch(qualityRequest(qualityBody,{Authorization:"Bearer aaa.bbb.ccc"}),env)).status,401);
+  assert.equal((await gateway.fetch(qualityRequest(qualityBody,{Cookie:"s=1"}),env)).status,403);
+  assert.equal(calls,0);
+});
+
 
 test("Supabase password bridge forwards bounded JSON without caller credentials", async () => {
   const path = "/api/v1/managed/supabase-login";

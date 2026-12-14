@@ -369,12 +369,12 @@ mod preview {
                     <a class="brand" href=move || if entry_route() { "#landing" } else { "#/dashboard" } aria-label="AUREKA"><crate::branding::BrandLogo variant="compact"/><crate::branding::BrandLogo variant="symbol"/></a>
                     <div class="preferences">
                         <crate::native_session_client::HeaderAccount login=login account_name=account_name notice=account_notice busy=account_busy/>
-                        <div class="workspace-header-preferences" hidden=entry_route>
-                        <button type="button" class="secondary nav-mode-control" title="Ubah mode navigasi" aria-label="Ubah mode navigasi" on:click=move |_|{
+                        <div class="workspace-header-preferences">
+                        <button type="button" class="secondary nav-mode-control" hidden=entry_route title="Ubah mode navigasi" aria-label="Ubah mode navigasi" on:click=move |_|{
                             mobile_menu_open.set(false);
                             crate::spatial_settings::cycle(spatial);
                         }>{move || match spatial.get().mode { "compact" => "Ringkas", "hidden" => "Tampilkan navigasi", _ => "Navigasi lengkap" }}</button>
-                        <a class="appearance-link" href="#/pengaturan/appearance">"Tampilan"</a>
+                        <a class="appearance-link" hidden=entry_route href="#/pengaturan/appearance">"Tampilan"</a>
                         <label>"Tema"
                             <select id="theme" prop:value=move || theme.get() on:change=move |ev| {
                                 let value = event_target_value(&ev);
@@ -569,6 +569,7 @@ mod preview {
                                     destination.section.as_str(),
                                     "quality-overview" | "quality-reporting" | "result-unit"
                                 );
+                            let hosted_quality = production && show_quality && crate::native_session_client::managed_google_configured();
                             let clinical = (destination.module == Module::Clinical
                                 && destination.section == "audit-pathway")
                                 .then(|| diagnosis_slug(&route_hash.get()).map(str::to_owned));
@@ -669,7 +670,8 @@ mod preview {
                                         verified_account.then(|| view! {
                                             <crate::native_session_client::VerifiedAccountWorkspace login=login account_name=account_name notice=account_notice busy=account_busy security=destination.section == "security"/>
                                         })}
-                                        {(!(destination.module == Module::Settings && (destination.section == "appearance" || (production && matches!(destination.section.as_str(), "profile" | "security"))))).then(|| view! {
+                                        {hosted_quality.then(|| view! { <crate::quality_aggregate::HostedQualityReader login=login/> })}
+                                        {(!hosted_quality && !(destination.module == Module::Settings && (destination.section == "appearance" || (production && matches!(destination.section.as_str(), "profile" | "security"))))).then(|| view! {
                                             <crate::empty_workspace::EmptyWorkspace destination=destination.clone()/>
                                         })}
                                         {(destination.module == Module::Nara).then(|| view! {

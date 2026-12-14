@@ -158,7 +158,7 @@ fn google_release_configured() -> bool {
     option_env!("AUREKA_API_ORIGIN") == Some(expected) && provider_configured
 }
 
-fn managed_google_api() -> Option<&'static str> {
+pub(crate) fn managed_google_api() -> Option<&'static str> {
     if !google_release_configured() {
         return None;
     }

@@ -2,6 +2,8 @@
 const FRONTEND = "https://feriprasetio.github.io";
 const GATEWAY = "https://aureka-github-auth.feri-prasetio.workers.dev";
 const BACKEND_ORIGIN = "https://aureka-rsudssma.pages.dev";
+const QUALITY_READ = "/api/v1/quality/read-bundle";
+const MAX_QUALITY_BODY = 2048;
 const routes = new Map([
   ["/api/v1/managed/session", "POST"],
   ["/api/v1/managed/active", "GET"],
@@ -37,12 +39,38 @@ async function bodyIsEmpty(request) {
     reader.cancel().catch(() => {});
   }
 }
+// Preserve original JSON bytes for the backend's duplicate-field and scope
+// validation. No role inference or client identity authorization here.
+async function boundedQualityBody(request) {
+  if (request.headers.get("Content-Type")?.split(";")[0] !== "application/json") return null;
+  const encoding = request.headers.get("Content-Encoding");
+  if (encoding !== null && encoding !== "identity") return null;
+  const length = request.headers.get("Content-Length");
+  if (length !== null && (!/^[0-9]{1,4}$/.test(length) || Number(length) > MAX_QUALITY_BODY || Number(length) === 0)) return null;
+  if (!request.body) return null;
+  const reader = request.body.getReader();
+  const bytes = new Uint8Array(MAX_QUALITY_BODY);
+  let size = 0;
+  try {
+    for (;;) {
+      const {value, done} = await reader.read();
+      if (done) break;
+      if (size + value.byteLength > MAX_QUALITY_BODY) return null;
+      bytes.set(value, size);
+      size += value.byteLength;
+    }
+    return size > 0 && (length === null || Number(length) === size) ? bytes.slice(0, size) : null;
+  } finally {
+    reader.cancel().catch(() => {});
+  }
+}
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const allowed = request.headers.get("Origin") === FRONTEND;
     if (!allowed || url.origin !== GATEWAY) return fail(403,false);
-    const method = routes.get(url.pathname);
+    const quality = url.pathname === QUALITY_READ && env.AUREKA_QUALITY_GATEWAY_ENABLED === "1";
+    const method = quality ? "POST" : routes.get(url.pathname);
     if (!method || url.search || request.headers.has("Cookie")) return fail(403,true);
     if (request.method === "OPTIONS") {
       const asked = request.headers.get("Access-Control-Request-Method");
@@ -59,12 +87,15 @@ export default {
     const registration = url.pathname.endsWith("/registration");
     const usernameLogin = url.pathname.endsWith("/username-login");
     const supabaseLogin = url.pathname === "/api/v1/managed/supabase-login";
-    const jsonRequest = registration || usernameLogin || supabaseLogin;
+    const jsonRequest = registration || usernameLogin || supabaseLogin || quality;
     const auth = request.headers.get("Authorization") || "";
     const pattern = registration || url.pathname.endsWith("/session") ? /^Bearer [A-Za-z0-9_-]+[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]+$/ : /^Bearer [0-9a-f]{64}$/;
     if ((publicRooms || usernameLogin || supabaseLogin) ? Boolean(auth) : auth.length > 8200 || !pattern.test(auth)) return fail(401,true);
     let body;
-    if (jsonRequest) {
+    if (quality) {
+      try { body = await boundedQualityBody(request); } catch { return fail(503,true); }
+      if (body === null) return new Response('{"error":"invalid_request"}',{status:400,headers:headers(true)});
+    } else if (jsonRequest) {
       if (request.headers.get("Content-Type")?.split(";")[0] !== "application/json" || request.headers.has("Content-Encoding")) return fail(403,true);
       if (!request.body) return fail(403,true);
       const reader=request.body.getReader(); const chunks=[]; let total=0;
