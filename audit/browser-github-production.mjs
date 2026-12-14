@@ -64,4 +64,98 @@ try {
   assert.equal(await page.locator("#native-session").count(),0);
   assert.equal(await page.locator("#workspace-nav").isVisible(),false);
   assert.match(await page.locator("#header-account").innerText(),/ADMIN/);
+  // Verify the production-shaped artifact, not the local-origin laboratory.
+  // Explicit snapshot of the navigation leaf registry, plus FMEA overview,
+  // NARA and Insights. A deliberately mocked session is not live UAT.
+  const routes=[
+    ["#/pasien/statistik/icd","icd","Register Pasien"],
+    ["#/pasien/statistik/los","los","Register Pasien"],
+    ["#/register-pasien","directory","Register Pasien"],
+    ["#/pasien/statistik/ringkasan","patterns","Register Pasien"],
+    ["#/pasien/statistik/readmisi","readmisi","Register Pasien"],
+    ["#/pasien/statistik/visite","visite","Register Pasien"],
+    ["#/pasien/statistik/pemulangan","pemulangan","Register Pasien"],
+    ["#/pasien/statistik/case-mix","case-mix","Register Pasien"],
+    ["#/indikator-mutu","quality-overview","Indikator Mutu"],
+    ["#/indikator-mutu/monitoring","quality-reporting","Indikator Mutu"],
+    ["#/indikator-mutu/hasil-capaian","result-unit","Indikator Mutu"],
+    ["#/indikator-mutu/spm","spm","Indikator Mutu"],
+    ["#/indikator-mutu/monitoring/kinerja-pic","pic-performance","Indikator Mutu"],
+    ["#/indikator-mutu/hasil-capaian/kategori-indikator","result-category","Indikator Mutu"],
+    ["#/indikator-mutu/spo","sop","Indikator Mutu"],
+    ["#/indikator-mutu/profil-indikator","profile-indicators","Indikator Mutu"],
+    ["#/indikator-mutu/rekonsiliasi","quality-reconciliation","Indikator Mutu"],
+    ["#/indikator-mutu/form-logbook","audit-indicators","Indikator Mutu"],
+    ["#/peningkatan-kinerja-klinis/clinical-pathway","audit-pathway","Peningkatan Kinerja Klinis"],
+    ["#/peningkatan-kinerja-klinis/clinical-pathway/hasil-capaian","pathway-analysis","Peningkatan Kinerja Klinis"],
+    ["#/peningkatan-kinerja-klinis/clinical-pathway/manual","pathway-manual","Peningkatan Kinerja Klinis"],
+    ["#/peningkatan-kinerja-klinis/audit-klinis","audit-clinical","Peningkatan Kinerja Klinis"],
+    ["#/peningkatan-kinerja-klinis/audit-kematian","audit-death","Peningkatan Kinerja Klinis"],
+    ["#/peningkatan-kinerja-klinis/audit-klinis-dan-kematian/hasil-capaian","result-clinical-death","Peningkatan Kinerja Klinis"],
+    ["#/peningkatan-kinerja-klinis/realcost","realcost","Peningkatan Kinerja Klinis"],
+    ["#/keselamatan-pasien","overview","Keselamatan Pasien"],
+    ["#/keselamatan-pasien/incidents","incidents","Keselamatan Pasien"],
+    ["#/keselamatan-pasien/investigation","investigation","Keselamatan Pasien"],
+    ["#/keselamatan-pasien/fmea-reactive","fmea-reactive","Keselamatan Pasien"],
+    ["#/keselamatan-pasien/survey","survey","Keselamatan Pasien"],
+    ["#/keselamatan-pasien/responses","responses","Keselamatan Pasien"],
+    ["#/manajemen-risiko","overview","Manajemen Risiko"],
+    ["#/manajemen-risiko/register","register","Manajemen Risiko"],
+    ["#/manajemen-risiko/fmea","fmea","Manajemen Risiko"],
+    ["#/manajemen-risiko/mitigation","mitigation","Manajemen Risiko"],
+    ["#/manajemen-risiko/connections","connections","Manajemen Risiko"],
+    ["#/manajemen-risiko/profile","profile","Manajemen Risiko"],
+    ["#/manajemen-risiko/evaluation","evaluation","Manajemen Risiko"],
+    ["#/sumber-daya-manusia/directory","directory","Sumber Daya Manusia"],
+    ["#/sumber-daya-manusia/team","team","Sumber Daya Manusia"],
+    ["#/sumber-daya-manusia/oppe-fppe","oppe-fppe","Sumber Daya Manusia"],
+    ["#/sumber-daya-manusia/fppe","fppe","Sumber Daya Manusia"],
+    ["#/sumber-daya-manusia/training","training","Sumber Daya Manusia"],
+    ["#/sumber-daya-manusia/student-orientation","student-orientation","Sumber Daya Manusia"],
+    ["#/program","programs","Program & RTL"],
+    ["#/sekretariat/program-kerja/area-prioritas","priorities","Program & RTL"],
+    ["#/sekretariat/program-kerja/timeline","timeline","Program & RTL"],
+    ["#/indikator-mutu/usulan-indikator","proposals","Program & RTL"],
+    ["#/program/recommendations","recommendations","Program & RTL"],
+    ["#/sekretariat","register","Sekretariat"],
+    ["#/sekretariat/undangan","invitations","Sekretariat"],
+    ["#/pengaturan/appearance","appearance","Pengaturan"],
+    ["#/pengaturan/profile","profile","Pengaturan"],
+    ["#/pengaturan/security","security","Pengaturan"],
+    ["#/pengaturan/users","users","Pengaturan"],
+    ["#/pengaturan/units","units","Pengaturan"],
+    ["#/pengaturan/system","system","Pengaturan"],
+    ["#/pengaturan/permissions","permissions","Pengaturan"],
+    ["#/pengaturan/mydata","mydata","Pengaturan"],
+    ["#/pengaturan/audit-log","audit","Pengaturan"],
+    ["#/pengaturan/legal","legal","Pengaturan"],
+    ["#/manajemen-risiko/fmea-overview","fmea-overview","Manajemen Risiko"],
+    ["#/nara-ai","","NARA AI"],
+    ["#/analitik-rumah-sakit","","Analitik Rumah Sakit"]
+  ];
+  assert.equal(routes.length,64);
+  assert.equal(new Set(routes.map(([hash])=>hash)).size,64);
+  const coverage=[];
+  for(const viewport of [{width:390,height:844},{width:1366,height:768}]){
+    await page.setViewportSize(viewport);
+    for(const [hash,section,module] of routes){
+      await page.evaluate(hash=>{window.location.hash=hash;},hash);
+      const workspace=page.locator('#workspace-route[data-workspace-section="'+section+'"][data-workspace-module="'+module+'"]');
+      await workspace.waitFor({state:"visible"});
+      assert.ok(await workspace.locator(".workspace-heading h1").innerText(),hash+" missing page heading");
+      assert.ok(await workspace.getAttribute("data-workspace-pattern"),hash+" missing presentation classification");
+      assert.equal(await page.locator("#preview").count(),0,hash+" mounted local laboratory");
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,hash+" horizontal page overflow at "+viewport.width);
+      const fallback=workspace.locator("#workspace-data-unavailable");
+      const unavailable=await fallback.count()>0;
+      if(unavailable){
+        assert.equal(await fallback.locator("input:not([disabled]),textarea:not([disabled]),button:not([disabled])").count(),0,hash+" enabled mutation in unavailable workspace");
+        assert.doesNotMatch(await fallback.innerText(),/\bSIM-CP-0[12]\b/i,hash+" fixture record");
+      }
+      coverage.push({hash,section,module,width:viewport.width,status:unavailable?"hosted-unavailable":"rendered",result:"pass"});
+    }
+  }
+  assert.equal(coverage.length,128);
+  console.log("PRODUCTION_ROUTE_COVERAGE="+JSON.stringify(coverage));
+
 }finally{await browser.close();}
