@@ -2791,5 +2791,17 @@
       "Authorized diagnosis catalog and clinical record transport",
       "Clinical workflow parity and production UAT"
     ]
+  },
+  "intelligence_quality_read_transport": {
+    "status": "implemented_unverified",
+    "issue": 227,
+    "parent_target_sha": "2980ff6e459bd94d04c4b6cda23ab7cb7e408b44",
+    "scope": "Default-disabled opaque-session Quality read HTTP candidate using existing authorized read_bundle_opaque. Strict JSON scope, dedicated runtime and no-store. No gateway or live deployment.",
+    "verification": "Three native request contract tests; exact candidate CI and actual Workerd transport acceptance pending.",
+    "remaining": [
+      "Managed Google identity verification and restricted Hyperdrive provisioning",
+      "Gateway and hosted frontend transport",
+      "Production data reconciliation and authorized UAT"
+    ]
   }
 }

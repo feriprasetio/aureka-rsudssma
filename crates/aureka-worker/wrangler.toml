@@ -50,6 +50,9 @@ NARA_SUMMARY_ENABLED = "0"
 # NARA_REPORT_HYPERDRIVE: dedicated aureka_nara_report_runtime, query caching disabled.
 # Required for Rust-only summary; no HTTP fallback to the legacy Neon function.
 AUREKA_CALCULATORS_ENABLED = "0"
+# Quality reads require a dedicated aureka_native_quality_runtime binding.
+# Keep disabled until production identity, RLS, data and transport acceptance.
+AUREKA_QUALITY_READ_ENABLED = "0"
 # Provision dedicated CALCULATOR_HYPERDRIVE and PUBLIC_FEED_HYPERDRIVE (query caching disabled).
 NARA_ALLOW_EXTERNAL_AI = "0"
 NARA_ALLOW_LEGACY_PROVIDER_BILLING = "0"
