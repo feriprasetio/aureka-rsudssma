@@ -67,6 +67,32 @@ def make_icon(size, source):
     return PNG + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(pixels, 9)) + chunk(b"IEND", b"")
 
 
+def favicon_assets():
+    """Theme variants use the same source path geometry and reviewed palette."""
+    import xml.etree.ElementTree as ET
+
+    ns = {"s": "http://www.w3.org/2000/svg"}
+    root = ET.parse(ROOT / "logo-aureka-v2.svg").getroot()
+    primary = root.find(".//s:path[@id='symbol-primary']", ns).attrib["d"]
+    accent = root.find(".//s:path[@id='symbol-accent']", ns).attrib["d"]
+    palettes = {
+        "alkadrie-light": ("#15843f", "#ffc400"),
+        "alkadrie-dark": ("#4ade80", "#ffc400"),
+        "minimalis-light": ("#18181b", "#71717a"),
+        "minimalis-dark": ("#f4f4f5", "#a1a1aa"),
+        "modern-light": ("#163c6b", "#3979c9"),
+        "modern-dark": ("#93bbff", "#60a5fa"),
+    }
+    for key, (fg, secondary) in palettes.items():
+        data = (
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 276 272">'
+            f'<path fill="{fg}" fill-rule="evenodd" d="{primary}"/>'
+            f'<path fill="{secondary}" fill-rule="evenodd" d="{accent}"/>'
+            '</svg>\n'
+        ).encode()
+        yield f"favicon-{key}.svg", data
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--verify", type=Path)
@@ -77,6 +103,13 @@ def main():
     expected = [(192, "./icon-192.png"), (512, "./icon-512.png")]
     if [(i["sizes"], i["src"]) for i in manifest["icons"]] != [(f"{s}x{s}", p) for s, p in expected]:
         raise ValueError("Unexpected manifest icon contract")
+    for name, payload in favicon_assets():
+        output = target / name
+        if args.verify:
+            if output.read_bytes() != payload:
+                raise ValueError("Favicon differs from deterministic output")
+        else:
+            output.write_bytes(payload)
     for size, path in expected:
         output = target / path
         payload = make_icon(size, source)

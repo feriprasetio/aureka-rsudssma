@@ -69,7 +69,7 @@ import xml.etree.ElementTree as ET
 root = ET.parse("dist/logo-aureka-v2.svg").getroot()
 ns = {"s": "http://www.w3.org/2000/svg"}
 assert not root.findall(".//s:image", ns), "Raster logo is not adaptive"
-assert {p.attrib["id"] for p in root.findall(".//s:path", ns)} == {"symbol-primary", "symbol-accent", "word-primary", "word-accent"}
+assert {p.attrib["id"] for p in root.findall(".//s:path", ns)} == {"symbol-primary", "symbol-accent", "word-primary", "word-accent", "word-tagline"}
 PY
 test -s dist/models/nara-mascot.glb
 cmp models/nara-mascot.glb dist/models/nara-mascot.glb

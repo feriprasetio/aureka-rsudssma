@@ -556,7 +556,7 @@ button{background:var(--accent);color:var(--on-accent);border-color:var(--accent
 .shell[data-theme=alkadrie][data-mode=dark]{--brand-primary:#4ade80}
 @media(prefers-color-scheme:dark){.shell[data-theme=alkadrie][data-mode=system]{--brand-primary:#4ade80}}
 /* Modern's workspace topbar is dark even in light mode. */
-.shell[data-theme=modern]:not([data-entry=true]) .topbar{--brand-primary:#93bbff;--brand-accent:#60a5fa;--brand-ink:var(--header-text)}
+.shell[data-theme=modern]:not(:has(#public-landing)) .topbar{--brand-primary:#93bbff;--brand-accent:#60a5fa;--brand-ink:var(--header-text)}
 .aureka-brand-logo{display:inline-flex;flex:none;max-width:100%;line-height:0;vertical-align:middle}
 .aureka-brand-logo svg{display:block;width:100%;height:auto;overflow:visible}
 .aureka-brand-logo .brand-primary{fill:var(--brand-primary)}
@@ -567,5 +567,5 @@ button{background:var(--accent);color:var(--on-accent);border-color:var(--accent
 .aureka-brand-symbol{width:36px}
 .topbar .brand .aureka-brand-symbol{display:none}
 #public-landing .entry-hero-copy .aureka-brand-full{display:flex;margin-bottom:20px;width:min(100%,348px)}
-#native-session .aureka-brand-full{display:flex;margin:0 auto 20px;width:min(100%,278px)}
+#native-session .aureka-brand-full{display:flex;margin:0 0 20px;width:min(100%,278px)}
 @media(max-width:768px){.shell:not([data-entry=true]) .topbar .brand .aureka-brand-compact{display:none}.shell:not([data-entry=true]) .topbar .brand .aureka-brand-symbol{display:inline-flex}.aureka-brand-compact{width:104px}}
