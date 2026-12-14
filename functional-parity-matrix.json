@@ -2854,5 +2854,21 @@
       "Per-device accessibility and production UAT",
       "Operational release gates unchanged"
     ]
+  },
+  "intelligence_verified_account": {
+    "status": "implemented_unverified",
+    "parent_target_sha": "f21313ab8b9f1b6577b7b63895d74cd0201d88d5",
+    "scope": "Hosted profile and security views based on verified application session; shared server session recheck and logout. No invented user profile, permission grants, clinical API or database changes.",
+    "changed_files": [
+      "apps/web/src/native_session_client.rs",
+      "apps/web/src/main.rs",
+      "audit/browser-github-production.mjs"
+    ],
+    "verification": "Mocked-session exact-artifact browser assertions added; CI and live authentication pending.",
+    "remaining": [
+      "Live account provisioning, named profile, effective permissions and role/unit UAT",
+      "Authorized clinical data adapters",
+      "Exact release acceptance"
+    ]
   }
 }
