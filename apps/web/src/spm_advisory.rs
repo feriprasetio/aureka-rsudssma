@@ -49,12 +49,16 @@ fn month_text(month: &Result<Monthly, ()>) -> String {
 
 fn annual_text(rows: &[Result<Monthly, ()>]) -> String {
     if rows.iter().any(|row| {
-        row.as_ref()
-            .map_or(true, |m| m.totals.status == Status::Invalid)
+        !row.as_ref()
+            .is_ok_and(|m| m.totals.status != Status::Invalid)
     }) {
         return "Perbaiki masukan tidak valid sebelum menghitung ringkasan.".into();
     }
-    let monthly: Vec<_> = rows.iter().filter_map(|row| row.as_ref().ok()).cloned().collect();
+    let monthly: Vec<_> = rows
+        .iter()
+        .filter_map(|row| row.as_ref().ok())
+        .cloned()
+        .collect();
     let measured = monthly.iter().filter(|m| m.totals.value.is_some()).count();
     let totals = spm::aggregate_months(&indicator(), &monthly);
     if totals.status == Status::Invalid {
@@ -74,8 +78,11 @@ mod ui {
     #[component]
     pub fn SpmAdvisory() -> impl IntoView {
         let numerators: [RwSignal<String>; 12] = std::array::from_fn(|_| RwSignal::new(String::new()));
-        let denominators: [RwSignal<String>; 12] = std::array::from_fn(|_| RwSignal::new(String::new()));
-        let months = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+        let denominators: [RwSignal<String>; 12] =
+            std::array::from_fn(|_| RwSignal::new(String::new()));
+        let months = [
+            "Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des",
+        ];
         view! {
             <section id="spm-advisory" class="portal workspace-form">
                 <h2>"Simulasi SPM — proporsi manual"</h2>
@@ -123,7 +130,11 @@ mod tests {
 
     #[test]
     fn manual_proportion_uses_pooled_denominators_and_keeps_missing_distinct() {
-        let rows = [monthly(1, "1", "1"), monthly(2, "0", "9"), monthly(3, "", "")];
+        let rows = [
+            monthly(1, "1", "1"),
+            monthly(2, "0", "9"),
+            monthly(3, "", ""),
+        ];
         assert_eq!(month_text(&rows[1]), "0.00%");
         assert_eq!(month_text(&rows[2]), "Belum dapat dihitung");
         assert_eq!(annual_text(&rows), "10.00% · 2/12 bulan terukur");
@@ -132,7 +143,12 @@ mod tests {
 
     #[test]
     fn invalid_counts_block_summary_instead_of_silently_discarding() {
-        for (n, d) in [("-1", "10"), ("11", "10"), ("1.5", "10"), ("9007199254740992", "10")] {
+        for (n, d) in [
+            ("-1", "10"),
+            ("11", "10"),
+            ("1.5", "10"),
+            ("9007199254740992", "10"),
+        ] {
             let rows = [monthly(1, "1", "1"), monthly(2, n, d)];
             assert_eq!(month_text(&rows[1]), "Masukan tidak valid");
             assert!(annual_text(&rows).starts_with("Perbaiki"));
