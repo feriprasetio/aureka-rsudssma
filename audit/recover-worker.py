@@ -72,8 +72,15 @@ def apply(cf, a, payload):
     check(service.get("service") == rel.NAME and service.get("environment") == "production",
           "Pages service binding differs")
     subdomain = cf.call(rel.SCRIPT + "/subdomain")
-    check(subdomain.get("previews_enabled") is False and subdomain.get("enabled") is False,
-          "Worker direct exposure differs")
+    check(subdomain.get("previews_enabled") is False and subdomain.get("enabled") is True,
+          "Existing protected Worker subdomain differs")
+    access_path = "/access/apps/bc84ad5a-da36-4666-a0a6-b89836d0c8fd"
+    access = cf.call(access_path)
+    check(any(d.get("type") == "worker" and d.get("worker_id") == "d01f7c5b69b74d339369d19533516cd2"
+              for d in access.get("destinations", [])), "Recovery Access destination missing")
+    policies = cf.call(access_path + "/policies")
+    check(len(policies) == 1 and policies[0].get("id") == "135191f7-35e2-499e-bdfa-ed7b3d6c236d"
+          and policies[0].get("decision") == "allow", "Recovery Access policy changed")
     rel.verify_origin(cf)
     old = cf.call(rel.WORKER + "/versions/" + a["expected_active"])
     upload = metadata(old, payload, a["expected_active"], a["candidate_sha"])
@@ -84,13 +91,15 @@ def apply(cf, a, payload):
     verify_uploaded(old, new, payload, a["candidate_sha"])
     check(rel.active(cf) == live and cf.call(rel.WORKER + "/versions/latest")["id"] == new_id
           and rel.current_pages(cf)["canonical_deployment"]["id"] == a["expected_pages"]
-          and cf.call(rel.SCRIPT + "/subdomain") == subdomain, "Concurrent infrastructure change")
+          and cf.call(rel.SCRIPT + "/subdomain") == subdomain
+          and cf.call(access_path + "/policies") == policies, "Concurrent infrastructure change")
     try:
         rel.deploy_version(cf, new_id, "Owner-approved Worker transport recovery")
         rel.smoke()
         check(rel.active_version(rel.active(cf)) == new_id
               and rel.current_pages(cf)["canonical_deployment"]["id"] == a["expected_pages"]
-              and cf.call(rel.SCRIPT + "/subdomain") == subdomain, "Infrastructure changed during recovery")
+              and cf.call(rel.SCRIPT + "/subdomain") == subdomain
+              and cf.call(access_path + "/policies") == policies, "Infrastructure changed during recovery")
         print(json.dumps({"scope": SCOPE, "candidate_sha": a["candidate_sha"], "worker_version": new_id,
                           "health_ready": "pass", "pages_unchanged": True, "auth_flags_unchanged": True,
                           "full_cutover": False, "real_login_uat": "not performed"}))
