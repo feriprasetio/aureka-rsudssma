@@ -23,15 +23,13 @@ fn calculate(measure: Measure, counts: [usize; 4]) -> cp::Rate {
                     cp::ServiceStatus::Pending,
                     cp::ServiceStatus::Excluded,
                 ][i];
-                input.ppa_service_observations.extend(
-                    std::iter::repeat_n(
-                        cp::ServiceObservation {
-                            status,
-                            exclusion_validated: i == 3,
-                        },
-                        count,
-                    ),
-                );
+                input.ppa_service_observations.extend(std::iter::repeat_n(
+                    cp::ServiceObservation {
+                        status,
+                        exclusion_validated: i == 3,
+                    },
+                    count,
+                ));
             }
             Measure::Component => {
                 let status = [
@@ -40,18 +38,16 @@ fn calculate(measure: Measure, counts: [usize; 4]) -> cp::Rate {
                     cp::ComponentStatus::Pending,
                     cp::ComponentStatus::NotApplicable,
                 ][i];
-                input.required_components.extend(
-                    std::iter::repeat_n(
-                        cp::ComponentObservation {
-                            required: true,
-                            status,
-                            validated: i < 2,
-                            clinically_excluded: i == 3,
-                            exclusion_validated: i == 3,
-                        },
-                        count,
-                    ),
-                );
+                input.required_components.extend(std::iter::repeat_n(
+                    cp::ComponentObservation {
+                        required: true,
+                        status,
+                        validated: i < 2,
+                        clinically_excluded: i == 3,
+                        exclusion_validated: i == 3,
+                    },
+                    count,
+                ));
             }
             Measure::Episode => {
                 let (eligibility, compliance) = [
@@ -60,15 +56,13 @@ fn calculate(measure: Measure, counts: [usize; 4]) -> cp::Rate {
                     (cp::Eligibility::Pending, cp::Compliance::Pending),
                     (cp::Eligibility::Excluded, cp::Compliance::Pending),
                 ][i];
-                input.patient_episodes.extend(
-                    std::iter::repeat_n(
-                        cp::EpisodeObservation {
-                            eligibility,
-                            compliance,
-                        },
-                        count,
-                    ),
-                );
+                input.patient_episodes.extend(std::iter::repeat_n(
+                    cp::EpisodeObservation {
+                        eligibility,
+                        compliance,
+                    },
+                    count,
+                ));
             }
         }
     }
@@ -110,8 +104,7 @@ mod ui {
         key: &'static str,
         fields: [&'static str; 4],
     ) -> impl IntoView {
-        let counts: [RwSignal<String>; 4] =
-            std::array::from_fn(|_| RwSignal::new(String::new()));
+        let counts: [RwSignal<String>; 4] = std::array::from_fn(|_| RwSignal::new(String::new()));
         view! {
             <section class="workspace-form" data-cp-measure=key>
                 <h3>{label}</h3>
