@@ -66,9 +66,7 @@ pub(crate) async fn connect_binding(
     let h = env
         .hyperdrive(binding)
         .map_err(|_| report("binding_missing"))?;
-    let socket = h
-        .connect()
-        .map_err(|_| report("socket_connect"))?;
+    let socket = h.connect().map_err(|_| report("socket_connect"))?;
     let mut config = h
         .connection_string()
         .parse::<tokio_postgres::Config>()
