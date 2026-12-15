@@ -49,6 +49,11 @@ if os.environ["TRUNK_PROFILE"] == "release":
         raise SystemExit("AUREKA_AUTH_PROVIDER must be neon or supabase")
     if auth_provider == "supabase" and not api_origin:
         raise SystemExit("Supabase managed login requires the approved HTTPS Worker origin")
+    supabase_username = os.environ.get("AUREKA_SUPABASE_USERNAME_ENABLED", "0")
+    if supabase_username not in {"0", "1"}:
+        raise SystemExit("AUREKA_SUPABASE_USERNAME_ENABLED must be 0 or 1")
+    if supabase_username == "1" and auth_provider != "supabase":
+        raise SystemExit("Supabase alias option requires Supabase auth")
     connect_origins = [api_origin] if api_origin else []
     if neon_url or auth_provider == "supabase":
         neon = re.fullmatch(r"(https://[a-z0-9][a-z0-9.-]*[.]neon[.]tech)/(?:neondb|aureka_identity)/auth", neon_url)
@@ -64,7 +69,8 @@ if os.environ["TRUNK_PROFILE"] == "release":
                 ["npm", "exec", "--", "esbuild", entry, "--bundle", "--format=esm",
                  "--platform=browser", "--minify", f"--outfile={output.resolve() / 'managed-auth.js'}",
                  f"--define:AUREKA_NEON_AUTH_URL={json.dumps(neon_url)}",
-                 f"--define:AUREKA_API_ORIGIN={json.dumps(api_origin)}"],
+                 f"--define:AUREKA_API_ORIGIN={json.dumps(api_origin)}",
+                 f"--define:AUREKA_SUPABASE_USERNAME_ENABLED={json.dumps(supabase_username)}"],
                 cwd=npm_dir, check=True,
             )
             index = output / "index.html"
