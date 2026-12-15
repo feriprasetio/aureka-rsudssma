@@ -75,6 +75,9 @@ mod empty_workspace;
 #[cfg(target_arch = "wasm32")]
 mod clinical_workspace;
 
+#[cfg(any(test, target_arch = "wasm32"))]
+mod clinical_pathway_advisory;
+
 #[cfg(target_arch = "wasm32")]
 mod clinical_audit_workspace;
 
@@ -679,6 +682,9 @@ mod preview {
                                         })}
                                         {(production && destination.module == Module::Risk && matches!(destination.section.as_str(), "overview" | "register" | "fmea" | "fmea-overview") || production && destination.module == Module::Safety && destination.section == "fmea-reactive").then(|| view! {
                                             <crate::risk_workspace::RiskAdvisory fmea=matches!(destination.section.as_str(), "fmea" | "fmea-overview" | "fmea-reactive")/>
+                                        })}
+                                        {(production && destination.module == Module::Clinical && destination.section == "pathway-analysis").then(|| view! {
+                                            <crate::clinical_pathway_advisory::PathwayAdvisory/>
                                         })}
                                         {aureka_contracts::navigation::CENTRAL_IMPORT_TARGETS.iter().any(|target|
                                             aureka_contracts::navigation::resolve_workspace_hash(target.href) == destination

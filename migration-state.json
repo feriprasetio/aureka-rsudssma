@@ -2850,6 +2850,24 @@
       "Profile management and reporting parity"
     ]
   },
+  "intelligence_cp_advisory": {
+    "status": "implemented_unverified",
+    "issue": 229,
+    "parent_target_sha": "b291cf3516b1883e8f40cc3736c546f020bf1051",
+    "source_reference": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311:lib/aureka/clinical-pathway-metrics.ts",
+    "scope": "Independent bounded synthetic CP aggregate simulator on pathway-analysis. Separate PPA service, required component and episode grains, using existing Rust engine; no patient data, clinical decision, official target assessment, persistence or transport. Unavailable official workspace retained.",
+    "changed_files": [
+      "apps/web/src/main.rs",
+      "apps/web/src/clinical_pathway_advisory.rs",
+      "audit/browser-github-production.mjs"
+    ],
+    "verification": "Native tests for denominator differences and missing/invalid vs zero; synthetic browser tests for isolated groups and reset. Exact-head fmt/clippy/native/WASM/browser CI pending.",
+    "remaining": [
+      "Authorized diagnosis and clinical records with template version, cohort, eligibility and exclusions",
+      "Clinical owner review and audit trail",
+      "Live UAT and source workflow parity"
+    ]
+  },
   "intelligence_quality_read_transport": {
     "status": "implemented_unverified",
     "issue": 227,

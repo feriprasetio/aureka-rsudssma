@@ -256,6 +256,25 @@ try {
   assert.equal(coverage.length,128);
   console.log("PRODUCTION_ROUTE_COVERAGE="+JSON.stringify(coverage));
 
+  // CP simulation keeps the three source-defined measurement grains separate.
+  await page.evaluate(()=>{window.location.hash="#/peningkatan-kinerja-klinis/clinical-pathway/hasil-capaian";});
+  const cp=page.locator("#cp-advisory");
+  await cp.waitFor();
+  await page.locator("#workspace-data-unavailable").waitFor();
+  for(const [key,expected] of [["ppa","80.00%"],["component","72.73%"],["episode","80.00%"]]){
+    const group=cp.locator('[data-cp-measure="'+key+'"]');
+    const result=group.locator(".cp-advisory-result");
+    assert.match(await result.innerText(),/Lengkapi/);
+    for(const [i,value] of ["8","2","1","1"].entries()){
+      await group.locator("input").nth(i).fill(value);
+    }
+    await result.getByText(expected,{exact:false}).waitFor();
+    await group.locator("input").nth(0).fill("1001");
+    assert.match(await result.innerText(),/Masukan tidak valid/);
+    await group.getByRole("button",{name:"Reset simulasi",exact:true}).click();
+    assert.match(await result.innerText(),/Lengkapi/);
+  }
+
   // Hosted advisory tools must remain separate from the unavailable register.
   await page.evaluate(()=>{window.location.hash="#/manajemen-risiko/register";});
   const advisory=page.locator("#risk-advisory");
