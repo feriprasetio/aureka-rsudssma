@@ -66,13 +66,21 @@ const COHORTS: [Cohort; 3] = [
         los: None,
     },
 ];
+const CASE_MIX_YEAR: &str = "2026";
+const CASE_MIX_UNIT: &str = "30";
+const MIN_COHORT: u64 = 5;
+
 fn cohort_valid(c: Cohort) -> bool {
-    c.validated.checked_add(c.proposed) == Some(c.n)
+    let code = c.code.as_bytes();
+    code.len() == 3
+        && code[0].is_ascii_uppercase()
+        && code[1..].iter().all(u8::is_ascii_digit)
+        && c.validated.checked_add(c.proposed) == Some(c.n)
         && c.closed <= c.n
         && match c.los {
-            None => c.closed < 5,
+            None => c.closed < MIN_COHORT,
             Some([mean, median, p25, p75]) => {
-                c.closed >= 5
+                c.closed >= MIN_COHORT
                     && [mean, median, p25, p75]
                         .iter()
                         .all(|x| x.is_finite() && *x >= 0.0)
@@ -81,21 +89,65 @@ fn cohort_valid(c: Cohort) -> bool {
             }
         }
 }
+// This fixture belongs to exactly one year and unit; never relabel it.
+fn case_mix_rows(year: &str, unit: &str, scenario: &str, query: &str) -> Option<Vec<Cohort>> {
+    if year != CASE_MIX_YEAR || unit != CASE_MIX_UNIT || scenario == "wrong" {
+        return None;
+    }
+    if scenario == "empty" {
+        return Some(Vec::new());
+    }
+    if scenario != "standard" {
+        return None;
+    }
+    let query = query.to_lowercase();
+    Some(
+        COHORTS
+            .into_iter()
+            .filter(|c| cohort_valid(*c) && c.n >= MIN_COHORT)
+            .filter(|c| {
+                let label = format!("{} {}", c.code, c.title).to_lowercase();
+                query.split_whitespace().all(|term| label.contains(term))
+            })
+            .collect(),
+    )
+}
+
+// Withhold both sides when either positive cell is below the threshold;
+// exposing the other side and the total would disclose the small cell.
+fn split_visible(total: u64, part: u64) -> bool {
+    total.checked_sub(part).is_some_and(|other| {
+        (part == 0 || part >= MIN_COHORT) && (other == 0 || other >= MIN_COHORT)
+    })
+}
+
+fn split_label(total: u64, part: u64) -> String {
+    if split_visible(total, part) {
+        part.to_string()
+    } else {
+        "Disembunyikan".into()
+    }
+}
+
 #[component]
-fn CaseMix(scenario: RwSignal<String>) -> impl IntoView {
+fn CaseMix(
+    scenario: RwSignal<String>,
+    year: RwSignal<String>,
+    unit: RwSignal<String>,
+) -> impl IntoView {
     let query = RwSignal::new(String::new());
     view! {
         <section class="portal-card" id="case-mix-synthetic"><h3>"Case Mix Klinis · ICD-10 dan LOS"</h3>
-        <p>"Kelompok multi-label deskriptif, termasuk usulan kode yang belum tervalidasi. Jumlah antar kode dapat tumpang tindih. Kelompok n < 5 disembunyikan; statistik LOS juga memerlukan minimal lima episode dengan data LOS."</p>
+        <p>"Kelompok multi-label deskriptif, termasuk usulan kode yang belum tervalidasi. Jumlah antar kode dapat tumpang tindih. Kelompok n < 5 disembunyikan; hitungan kategori kecil dan komplemennya disembunyikan. Statistik LOS memerlukan minimal lima episode dengan data LOS. Data contoh hanya tersedia untuk Unit A, tahun 2026."</p>
         <label>"Cari kode atau diagnosis"<input type="search" prop:value=move||query.get() on:input=move|ev|query.set(event_target_value(&ev))/></label>
         {move||{
             let state=scenario.get();
-            if state=="wrong"{return view!{<p role="status">"Cakupan contoh tidak cocok."</p>}.into_any();}
-            let q=query.get().to_lowercase();
-            let rows=COHORTS.into_iter().filter(|c|state!="empty"&&cohort_valid(*c)&&c.n>=5&&q.split_whitespace().all(|term|format!("{} {}",c.code,c.title).to_lowercase().contains(term))).collect::<Vec<_>>();
-            if rows.is_empty(){return view!{<p>"Tidak ada kelompok contoh yang dapat ditampilkan."</p>}.into_any();}
+            let Some(rows)=case_mix_rows(&year.get(),&unit.get(),&state,&query.get()) else {
+                return view!{<p role="status">"Data Case Mix tidak tersedia untuk cakupan ini."</p>}.into_any();
+            };
+            if rows.is_empty(){return view!{<p role="status">"Tidak ada kelompok contoh yang dapat ditampilkan."</p>}.into_any();}
             view!{<div class="table-scroll"><table class="portal-table"><thead><tr><th>"Kode"</th><th>"Judul kode"</th><th>"Catatan"</th><th>"Tervalidasi"</th><th>"Usulan"</th><th>"Jumlah LOS"</th><th>"Rerata LOS"</th><th>"Median (P25–P75)"</th></tr></thead><tbody>
-            {rows.into_iter().map(|c|view!{<tr><th scope="row">{c.code}</th><td>{c.title}</td><td>{c.n}</td><td>{c.validated}</td><td>{c.proposed}</td><td>{c.closed}</td><td>{c.los.map(|x|format!("{:.1}",x[0])).unwrap_or_else(||"—".into())}</td><td>{c.los.map(|x|format!("{:.1} ({:.1}–{:.1})",x[1],x[2],x[3])).unwrap_or_else(||"—".into())}</td></tr>}).collect_view()}
+            {rows.into_iter().map(|c|view!{<tr><th scope="row">{c.code}</th><td>{c.title}</td><td>{c.n}</td><td>{split_label(c.n,c.validated)}</td><td>{split_label(c.n,c.proposed)}</td><td>{split_label(c.n,c.closed)}</td><td>{c.los.map(|x|format!("{:.1}",x[0])).unwrap_or_else(||"—".into())}</td><td>{c.los.map(|x|format!("{:.1} ({:.1}–{:.1})",x[1],x[2],x[3])).unwrap_or_else(||"—".into())}</td></tr>}).collect_view()}
             </tbody></table></div>}.into_any()
         }}
         </section>
@@ -139,8 +191,61 @@ pub fn PatientPatterns(section: String) -> impl IntoView {
                         view!{<div class="table-scroll"><table class="portal-table"><thead><tr><th>"Kejadian"</th><th>"Observasi"</th><th>"Rerata (menit)"</th><th>"Median (menit)"</th></tr></thead><tbody>{rows.into_iter().map(|r|{let label=match r["kind"].as_str().unwrap_or(""){"visite"=>"Visite","discharge"=>"Pemulangan","laboratory"=>"Laboratorium","radiology"=>"Radiologi","pharmacy"=>"Farmasi",_=>"—"};view!{<tr><td>{label}</td><td>{n(&r,"n")}</td><td>{metric(&r,"mean_minutes")}</td><td>{metric(&r,"median_minutes")}</td></tr>}}).collect_view()}</tbody></table></div>}.into_any()
                     }}</article>
                 })}
-                {(overview||case_mix).then(||view!{<CaseMix scenario=scenario/>})}
+                {(overview||case_mix).then(||view!{<CaseMix scenario=scenario year=year unit=unit/>})}
             })}
         </section>
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fixtures_are_not_relabelled_across_scopes() {
+        assert!(case_mix_rows("2027", "30", "standard", "").is_none());
+        assert!(case_mix_rows("2026", "31", "standard", "").is_none());
+        assert!(case_mix_rows("2026", "30", "wrong", "").is_none());
+        assert!(
+            case_mix_rows("2026", "30", "empty", "")
+                .unwrap()
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn filtering_cannot_reveal_small_cohorts() {
+        let rows = case_mix_rows("2026", "30", "standard", "").unwrap();
+        assert_eq!(rows.len(), 2);
+        assert!(
+            case_mix_rows("2026", "30", "standard", "J18")
+                .unwrap()
+                .is_empty()
+        );
+        let matched = case_mix_rows("2026", "30", "standard", "i10 hipertensi").unwrap();
+        assert_eq!(matched.len(), 1);
+        assert_eq!(matched[0].code, "I10");
+    }
+
+    #[test]
+    fn complementary_suppression_prevents_small_cell_disclosure() {
+        assert!(!split_visible(8, 5));
+        assert!(!split_visible(8, 3));
+        assert!(!split_visible(3, 4));
+        assert!(split_visible(10, 5));
+        assert!(split_visible(10, 0));
+    }
+
+    #[test]
+    fn malformed_category_or_los_is_rejected() {
+        let mut c = COHORTS[0];
+        c.code = "10I";
+        assert!(!cohort_valid(c));
+        c = COHORTS[0];
+        c.los = Some([4.5, 4.0, 5.0, 6.0]);
+        assert!(!cohort_valid(c));
+        c = COHORTS[0];
+        c.closed = 4;
+        assert!(!cohort_valid(c));
     }
 }
