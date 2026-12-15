@@ -21,6 +21,9 @@ mod public_preview;
 #[cfg(target_arch = "wasm32")]
 mod quality_preview;
 
+#[cfg(any(test, target_arch = "wasm32"))]
+mod spm_advisory;
+
 #[cfg(target_arch = "wasm32")]
 mod workspace_forms;
 
@@ -679,6 +682,9 @@ mod preview {
                                         })}
                                         {(production && destination.module == Module::Risk && matches!(destination.section.as_str(), "overview" | "register" | "fmea" | "fmea-overview") || production && destination.module == Module::Safety && destination.section == "fmea-reactive").then(|| view! {
                                             <crate::risk_workspace::RiskAdvisory fmea=matches!(destination.section.as_str(), "fmea" | "fmea-overview" | "fmea-reactive")/>
+                                        })}
+                                        {(production && destination.module == Module::Quality && destination.section == "spm").then(|| view! {
+                                            <crate::spm_advisory::SpmAdvisory/>
                                         })}
                                         {aureka_contracts::navigation::CENTRAL_IMPORT_TARGETS.iter().any(|target|
                                             aureka_contracts::navigation::resolve_workspace_hash(target.href) == destination
