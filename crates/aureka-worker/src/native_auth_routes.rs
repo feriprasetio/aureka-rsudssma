@@ -66,9 +66,8 @@ pub(crate) async fn connect_binding(
     let h = env
         .hyperdrive(binding)
         .map_err(|_| report("binding_missing"))?;
-    let socket = Socket::builder()
-        .secure_transport(SecureTransport::Off)
-        .connect(h.host(), h.port())
+    let socket = h
+        .connect()
         .map_err(|_| report("socket_connect"))?;
     let mut config = h
         .connection_string()
