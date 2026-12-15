@@ -27,3 +27,7 @@ in this opt-in candidate. No production change or release approval implied.
 ## Exact build candidates
 
 The GitHub Pages workflow packages isolated, SHA-marked `aureka-supabase-github-pages-candidate` and `aureka-supabase-cloudflare-pages-candidate` artifacts on PR and main. Neither is automatically published. The normal Neon recovery release is rebuilt from a clean distribution afterwards; reject Cloudflare-only `_worker.js` and `_routes.json` in the GitHub release. The root candidate includes the service proxy, but live service bindings and real-account acceptance remain separate deployment gates.
+
+## Hyperdrive transport correction
+
+Cloudflare's internal Worker-to-Hyperdrive binding socket does not support inbound PostgreSQL TLS negotiation (Cloudflare engineering: https://github.com/cloudflare/developer-platform/issues/59). Use `binding.connect()` and `tokio_postgres::NoTls` with SSL mode disabled **only for the binding-local hop**. Hyperdrive-to-Neon must retain TLS `require` or stronger, cache disabled, and its restricted runtime role. No direct-origin socket or weaker origin TLS retry is allowed. Verify the exact Worker version, `/readyz`, managed session readback, real-account login, and revocation before activation; a build or mocked test is not production acceptance.
