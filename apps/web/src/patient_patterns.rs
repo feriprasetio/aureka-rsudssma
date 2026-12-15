@@ -206,11 +206,7 @@ mod tests {
         assert!(case_mix_rows("2027", "30", "standard", "").is_none());
         assert!(case_mix_rows("2026", "31", "standard", "").is_none());
         assert!(case_mix_rows("2026", "30", "wrong", "").is_none());
-        assert!(
-            case_mix_rows("2026", "30", "empty", "")
-                .unwrap()
-                .is_empty()
-        );
+        assert!(case_mix_rows("2026", "30", "empty", "").unwrap().is_empty());
     }
 
     #[test]
