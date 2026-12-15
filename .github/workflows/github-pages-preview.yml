@@ -72,6 +72,46 @@ jobs:
           AUREKA_VISUAL_REVIEW_DIR="$RUNNER_TEMP/aureka-ui-review" node "$RUNNER_TEMP/aureka-browser/browser-github-pages.mjs" apps/web/dist
           git diff --exit-code
 
+      - name: Build and validate isolated Supabase candidate (never automatically published)
+        env:
+          AUREKA_API_ORIGIN: https://aureka-github-auth.feri-prasetio.workers.dev
+          AUREKA_AUTH_PROVIDER: supabase
+          AUREKA_SUPABASE_USERNAME_ENABLED: '0'
+        run: |
+          set -euo pipefail
+          unset AUREKA_NEON_AUTH_URL AUREKA_STAFF_ORIGIN AUREKA_PUBLIC_STAFF_PORTAL_AVAILABLE
+          AUREKA_PREVIEW_PUBLIC_URL=/aureka-rsudssma/ bash scripts/build-pages-preview.sh
+          python3 audit/prepare-github-pages-release.py
+          node --test audit/supabase-managed-panel.test.mjs audit/github-auth-gateway.test.mjs
+          node "$RUNNER_TEMP/aureka-browser/browser-github-production.mjs" apps/web/dist
+          git diff --exit-code
+          printf '%s\n' "$GITHUB_SHA" > apps/web/dist/aureka-build.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: aureka-supabase-github-pages-candidate
+          path: apps/web/dist/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Build isolated Supabase Cloudflare Pages root candidate (no deploy)
+        env:
+          AUREKA_API_ORIGIN: https://aureka-rsudssma.pages.dev
+          AUREKA_AUTH_PROVIDER: supabase
+          AUREKA_SUPABASE_USERNAME_ENABLED: '0'
+        run: |
+          set -euo pipefail
+          unset AUREKA_NEON_AUTH_URL AUREKA_STAFF_ORIGIN AUREKA_PUBLIC_STAFF_PORTAL_AVAILABLE AUREKA_PREVIEW_PUBLIC_URL
+          bash scripts/build-pages-preview.sh
+          test -s apps/web/dist/_worker.js
+          test -s apps/web/dist/_routes.json
+          test -s apps/web/dist/managed-auth.js
+          printf '%s\n' "$GITHUB_SHA" > apps/web/dist/aureka-build.txt
+          git diff --exit-code
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: aureka-supabase-cloudflare-pages-candidate
+          path: apps/web/dist/
+          if-no-files-found: error
+          retention-days: 7
       - name: Build exact production frontend for GitHub Pages
         env:
           AUREKA_API_ORIGIN: https://aureka-github-auth.feri-prasetio.workers.dev
@@ -85,19 +125,6 @@ jobs:
           node "$RUNNER_TEMP/aureka-browser/browser-github-production.mjs" apps/web/dist
           git diff --exit-code
           printf '%s\n' "$GITHUB_SHA" > apps/web/dist/aureka-build.txt
-      - name: Validate Supabase login on isolated production-shaped build (PR only)
-        if: github.event_name == 'pull_request'
-        env:
-          AUREKA_API_ORIGIN: https://aureka-github-auth.feri-prasetio.workers.dev
-          AUREKA_AUTH_PROVIDER: supabase
-        run: |
-          set -euo pipefail
-          unset AUREKA_NEON_AUTH_URL AUREKA_STAFF_ORIGIN AUREKA_PUBLIC_STAFF_PORTAL_AVAILABLE
-          AUREKA_PREVIEW_PUBLIC_URL=/aureka-rsudssma/ bash scripts/build-pages-preview.sh
-          python3 audit/prepare-github-pages-release.py
-          node --test audit/supabase-managed-panel.test.mjs audit/github-auth-gateway.test.mjs
-          node "$RUNNER_TEMP/aureka-browser/browser-github-production.mjs" apps/web/dist
-          git diff --exit-code
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b
         if: github.event_name != 'pull_request'
         with:
