@@ -64,8 +64,6 @@ mod workerd_r2_ci;
 #[cfg(target_arch = "wasm32")]
 mod edge {
     use tokio_postgres::config::SslMode;
-    #[cfg(not(feature = "ci-local-pg"))]
-    use worker::postgres_tls::PassthroughTls;
     use worker::*;
 
     const CLEAR_CONTEXT: &str = include_str!("clear_probe_context.sql");
@@ -83,12 +81,12 @@ mod edge {
             .map_err(|_| Error::RustError("database configuration unavailable".into()))?;
         #[cfg(not(feature = "ci-local-pg"))]
         let (mut client, connection) = {
-            let socket = Socket::builder()
-                .secure_transport(SecureTransport::StartTls)
-                .connect(binding.host(), binding.port())?;
-            config.ssl_mode(SslMode::Require);
+            // Use the private binding socket, not a direct origin connection.
+            // Hyperdrive enforces TLS on its separate connection to Neon.
+            let socket = binding.connect()?;
+            config.ssl_mode(SslMode::Disable);
             config
-                .connect_raw(socket, PassthroughTls)
+                .connect_raw(socket, tokio_postgres::NoTls)
                 .await
                 .map_err(|_| Error::RustError("database unavailable".into()))?
         };
