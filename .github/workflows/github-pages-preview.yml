@@ -34,7 +34,7 @@ jobs:
   build:
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 50
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -118,9 +118,13 @@ jobs:
           AUREKA_NEON_AUTH_URL: https://ep-bold-mode-bip987bx.neonauth.c-5.ap-southeast-1.aws.neon.tech/aureka_identity/auth
         run: |
           set -euo pipefail
-          unset AUREKA_STAFF_ORIGIN AUREKA_PUBLIC_STAFF_PORTAL_AVAILABLE
+          unset AUREKA_STAFF_ORIGIN AUREKA_PUBLIC_STAFF_PORTAL_AVAILABLE AUREKA_AUTH_PROVIDER AUREKA_SUPABASE_USERNAME_ENABLED
+          # Do not reuse a Cloudflare candidate artifact for the recovery release.
+          rm -rf apps/web/dist
           AUREKA_PREVIEW_PUBLIC_URL=/aureka-rsudssma/ bash scripts/build-pages-preview.sh
           python3 audit/prepare-github-pages-release.py
+          test ! -e apps/web/dist/_worker.js
+          test ! -e apps/web/dist/_routes.json
           node --test audit/github-auth-gateway.test.mjs audit/managed-auth-panel.test.mjs
           node "$RUNNER_TEMP/aureka-browser/browser-github-production.mjs" apps/web/dist
           git diff --exit-code
