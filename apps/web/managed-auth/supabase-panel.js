@@ -9,6 +9,10 @@ const allowed = (location.origin === pages && AUREKA_API_ORIGIN === pages) ||
   (githubRelease && AUREKA_API_ORIGIN === gateway);
 const api = githubRelease ? gateway : "";
 const mode = githubRelease ? "cors" : "same-origin";
+// Match the reviewed backend alias flag; email-only unless explicitly built otherwise.
+const usernameEnabled = typeof AUREKA_SUPABASE_USERNAME_ENABLED !== "undefined" && AUREKA_SUPABASE_USERNAME_ENABLED === "1";
+const identifierLabel = usernameEnabled ? "Username atau email" : "Email";
+const identifierHint = usernameEnabled ? "username atau email" : "email";
 function validSession(s) {
   return typeof s?.access_token === "string" && /^[0-9a-f]{64}$/.test(s.access_token)
     && Number.isInteger(s.expires_in) && s.expires_in >= 1 && s.expires_in <= 300
@@ -20,8 +24,8 @@ class SupabasePanel extends HTMLElement {
     this.innerHTML = `
       <form data-email-auth aria-busy="false">
         <h2>Masuk ke AUREKA</h2>
-        <p>Gunakan username atau email terdaftar.</p>
-        <label>Username atau email<input name="email" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="254" required placeholder="Masukkan username atau email"></label>
+        <p>Gunakan ${identifierHint} terdaftar.</p>
+        <label>${identifierLabel}<input name="email" type="${usernameEnabled ? "text" : "email"}" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="254" required placeholder="Masukkan ${identifierHint}"></label>
         <div class="managed-password-field"><div class="managed-field-heading"><label for="managed-password">Kata sandi</label></div><div class="managed-password-row"><input id="managed-password" name="password" type="password" autocomplete="current-password" maxlength="128" required placeholder="Masukkan kata sandi"><button type="button" data-action="toggle-password" aria-pressed="false" aria-label="Tampilkan kata sandi">Lihat</button></div></div>
         <button type="submit">Masuk</button>
         <p class="managed-auth-hint">Pendaftaran akun unit, pemulihan kata sandi, dan penggantian kata sandi awal belum tersedia pada kandidat ini. Hubungi Super Admin untuk bantuan akun.</p>
@@ -50,8 +54,8 @@ class SupabasePanel extends HTMLElement {
       event.preventDefault();
       if(busy||!active)return;
       const identifier=email.value.trim();
-      if(!(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier)||/^[a-z0-9][a-z0-9._-]{2,29}$/i.test(identifier))||!password.value||password.value.length>128){
-        status.textContent="Lengkapi username/email dan kata sandi untuk melanjutkan.";return;
+      if(!(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier)||(usernameEnabled&&/^[a-z0-9][a-z0-9._-]{2,29}$/i.test(identifier)))||!password.value||password.value.length>128){
+        status.textContent=`Lengkapi ${identifierHint} dan kata sandi untuk melanjutkan.`;return;
       }
       const body=JSON.stringify({email:identifier,password:password.value});
       password.value="";hidePassword();
@@ -59,9 +63,9 @@ class SupabasePanel extends HTMLElement {
       for(const el of [email,password,toggle,submit])el.disabled=true;
       submit.textContent="Memeriksa akun…";status.textContent="";
       try{
-        const response=await fetch(api+"/api/v1/managed/supabase-login",{method:"POST",mode,credentials:"omit",cache:"no-store",redirect:"error",headers:{"Content-Type":"application/json"},body,signal:AbortSignal.timeout(20000)});
+        const response=await fetch(api+"/api/v1/managed/supabase-login",{method:"POST",mode,credentials:"omit",cache:"no-store",redirect:"error",headers:{"Content-Type":"application/json"},body,signal:AbortSignal.timeout(45000)});
         if(!response.ok){
-          if(active)status.textContent=response.status===429?"Terlalu banyak percobaan. Coba lagi beberapa menit lagi.":[400,401,403].includes(response.status)?"Username/email atau kata sandi salah, atau akses akun belum aktif.":"Layanan masuk belum tersedia. Coba lagi.";
+          if(active)status.textContent=response.status===429?"Terlalu banyak percobaan. Coba lagi beberapa menit lagi.":[400,401,403].includes(response.status)?`${identifierLabel} atau kata sandi salah, atau akses akun belum aktif.`:"Layanan masuk belum tersedia. Coba lagi.";
           return;
         }
         const session=await response.json();

@@ -9,7 +9,7 @@ are retained. The existing five-minute lifetime is unchanged; Supabase
 automatic refresh is not implemented in this slice.
 
 Build opt-in: AUREKA_AUTH_PROVIDER=supabase with the canonical approved
-AUREKA_API_ORIGIN. Default builds and deployed flags remain unchanged.
+AUREKA_API_ORIGIN. Default builds and deployed flags remain unchanged. The Supabase candidate defaults to email-only. Build with `AUREKA_SUPABASE_USERNAME_ENABLED=1` only after the matching Worker flag and reviewed alias mapping are active. The browser allows 45 seconds for the bounded provider requests and database connection; this is a client deadline, not a relaxation of backend limits.
 Before enabling AUREKA_SUPABASE_MANAGED_LOGIN_ENABLED=1, verify the fixed
 Supabase project's identity, operator-reviewed issuer/subject mapping, exact
 managed Hyperdrive TLS and restricted runtime role, session schema, alias
