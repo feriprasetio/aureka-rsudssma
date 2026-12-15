@@ -1,0 +1,89 @@
+name: AUREKA paired production candidate (no deploy)
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/aureka-paired-candidate.yml'
+      - 'audit/*release-candidate.py'
+      - 'audit/*upload-worker-candidate.py'
+      - 'audit/release-cloudflare.py'
+      - 'crates/aureka-worker/**'
+      - 'apps/web/**'
+      - 'Cargo.lock'
+      - 'rust-toolchain.toml'
+      - 'scripts/build-pages-preview.sh'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/aureka-paired-candidate.yml'
+      - 'audit/*release-candidate.py'
+      - 'audit/*upload-worker-candidate.py'
+      - 'audit/release-cloudflare.py'
+      - 'crates/aureka-worker/**'
+      - 'apps/web/**'
+      - 'Cargo.lock'
+      - 'rust-toolchain.toml'
+      - 'scripts/build-pages-preview.sh'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: paired-candidate-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  package:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    env:
+      CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Offline package and uploader contracts
+        run: |
+          python3 -B audit/test-package-release-candidate.py
+          python3 -B audit/test-upload-worker-candidate.py
+          python3 -B audit/test-release-cloudflare.py
+          node --test audit/supabase-managed-panel.test.mjs audit/pages-service-proxy.test.mjs
+      - name: Build exact Supabase same-origin frontend
+        env:
+          AUREKA_API_ORIGIN: https://aureka-rsudssma.pages.dev
+          AUREKA_AUTH_PROVIDER: supabase
+          AUREKA_SUPABASE_USERNAME_ENABLED: '0'
+        run: |
+          set -euo pipefail
+          unset AUREKA_NEON_AUTH_URL AUREKA_STAFF_ORIGIN AUREKA_PREVIEW_PUBLIC_URL AUREKA_PUBLIC_STAFF_PORTAL_AVAILABLE
+          bash scripts/build-pages-preview.sh
+          printf '%s\n' "$CANDIDATE_SHA" > apps/web/dist/aureka-build.txt
+      - name: Build locked Rust Worker
+        run: |
+          set -euo pipefail
+          rustup target add wasm32-unknown-unknown
+          cargo fmt --all --check
+          cargo check --locked -p aureka-worker --target wasm32-unknown-unknown
+          cargo install worker-build --version 0.8.4 --locked
+          cd crates/aureka-worker
+          worker-build --release
+      - name: Pair exact bytes without release authorization
+        run: |
+          set -euo pipefail
+          python3 -B audit/package-release-candidate.py --root . --sha "$CANDIDATE_SHA" --origin https://aureka-rsudssma.pages.dev --supabase-managed --out "$RUNNER_TEMP/paired"
+          python3 - "$RUNNER_TEMP" <<'PY'
+          import sys, zipfile
+          from pathlib import Path
+          p = Path(sys.argv[1])
+          with zipfile.ZipFile(p / "verify.zip", "w", compression=zipfile.ZIP_DEFLATED) as z:
+              for n in ("candidate.json", "worker.tar", "pages.tar"):
+                  z.write(p / "paired" / n, n)
+          PY
+          python3 -B audit/upload-worker-candidate.py --artifact "$RUNNER_TEMP/verify.zip" --sha "$CANDIDATE_SHA" --zip-sha256 "$(sha256sum "$RUNNER_TEMP/verify.zip" | cut -d' ' -f1)"
+          cat "$RUNNER_TEMP/paired/candidate.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: aureka-supabase-paired-candidate
+          path: ${{ runner.temp }}/paired/
+          if-no-files-found: error
+          retention-days: 14
