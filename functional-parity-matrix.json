@@ -2945,6 +2945,24 @@
       "Logbook, reconciliation and write workflows"
     ]
   },
+  "intelligence_quality_profile_monitor": {
+    "status": "implemented_unverified",
+    "issue": 227,
+    "parent_target_sha": "60483fdd6d5e03f512505f07fe2541ab1ee40bee",
+    "source_reference": "d25b6a335add22456e0f4bfc931d59f083d61952:lib/aureka/workspace-route.ts; components/QualityReportingMonitor.tsx",
+    "scope": "Published read-only profile catalog routed to profile-indicators, separate from unimplemented profile authoring; local month filtering of already authorized aggregates without network requests. Missing rows remain distinct from zero.",
+    "changed_files": [
+      "apps/web/src/main.rs",
+      "apps/web/src/quality_aggregate.rs",
+      "audit/browser-github-production.mjs"
+    ],
+    "verification": "Synthetic browser asserts explicit fetch only, route read-only boundary, local month filter and zero vs missing; exact-head CI pending. No production data or role change.",
+    "remaining": [
+      "Approved room catalog and production runtime activation",
+      "Real login and live authorized data reconciliation",
+      "Profile management and reporting parity"
+    ]
+  },
   "intelligence_quality_read_transport": {
     "status": "implemented_unverified",
     "issue": 227,

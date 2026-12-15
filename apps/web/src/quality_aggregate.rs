@@ -311,6 +311,7 @@ async fn hosted_read(
 #[component]
 pub fn HostedQualityReader(
     login: RwSignal<Option<aureka_engine::native_session::Login>>,
+    profile_only: bool,
 ) -> impl IntoView {
     let unit = RwSignal::new(
         login
@@ -320,6 +321,7 @@ pub fn HostedQualityReader(
             .unwrap_or_default(),
     );
     let year = RwSignal::new(String::new());
+    let month_filter = RwSignal::new(0u64);
     let busy = RwSignal::new(false);
     let result = RwSignal::new(None::<Result<Projection, &'static str>>);
     let generation = RwSignal::new(0u64);
@@ -327,6 +329,7 @@ pub fn HostedQualityReader(
         login.with(|_| ());
         generation.update(|v| *v = v.wrapping_add(1));
         result.set(None);
+        month_filter.set(0);
         busy.set(false);
     });
     let load = move |after: Option<String>| {
@@ -380,7 +383,8 @@ pub fn HostedQualityReader(
     };
     view! {
         <section id="hosted-quality-reader" class="portal workspace-form">
-            <h2>"Profil indikator dan monitoring pelaporan"</h2>
+            <h2>{if profile_only { "Profil indikator terbit" } else { "Profil indikator dan monitoring pelaporan" }}</h2>
+            {profile_only.then(|| view! { <p class="hint" id="hosted-profile-read-only">"Baca saja. Pembuatan, revisi, dan penerbitan profil belum tersedia."</p> })}
             <p class="hint">"Data berdasarkan unit dan tahun. Akses ditentukan server. Tidak ada data contoh atau penyimpanan lokal."</p>
             <form on:submit=move |event| {
                 event.prevent_default();
@@ -392,6 +396,15 @@ pub fn HostedQualityReader(
                 </div>
                 <button id="hosted-quality-load" type="submit" disabled=move || busy.get()>"Tampilkan data"</button>
             </form>
+            {(!profile_only).then(|| view! {
+                <label>"Filter bulan ringkasan"
+                    <select id="hosted-quality-month" prop:value=move || month_filter.get().to_string() disabled=move || busy.get()
+                        on:change=move |event| month_filter.set(event_target_value(&event).parse::<u64>().ok().filter(|n| *n <= 12).unwrap_or(0))>
+                        <option value="0">"Semua bulan"</option>
+                        {(1..=12).map(|month| view! { <option value=month.to_string()>{month}</option> }).collect_view()}
+                    </select>
+                </label>
+            })}
             {move || if busy.get() {
                 view! { <p role="status">"Memuat data…"</p> }.into_any()
             } else {
@@ -411,12 +424,21 @@ pub fn HostedQualityReader(
                                 <thead><tr><th>"Kode"</th><th>"Indikator"</th><th>"Target"</th><th>"Satuan"</th></tr></thead>
                                 <tbody>{data.profiles.into_iter().map(|p|view!{<tr><td>{p.code}</td><td>{p.title}</td><td>{p.target.unwrap_or_else(|| "—".into())}</td><td>{p.unit.unwrap_or_else(|| "—".into())}</td></tr>}).collect_view()}</tbody>
                             </table></div>
-                            <h3>"Jumlah rekaman per bulan"</h3>
-                            {data.counts.is_empty().then(||view!{<p>"Belum ada rekaman."</p>})}
-                            <div class="table-scroll"><table class="portal-table"><thead><tr><th>"Bulan"</th><th>"Jenis pengukuran"</th><th>"Jumlah"</th></tr></thead><tbody>{data.counts.into_iter().map(|r|view!{<tr><td>{r.month}</td><td>{r.grain}</td><td>{r.total}</td></tr>}).collect_view()}</tbody></table></div>
-                            <h3>"Status pelaporan per bulan"</h3>
-                            {data.reports.is_empty().then(||view!{<p>"Belum ada status laporan."</p>})}
-                            <div class="table-scroll"><table class="portal-table"><thead><tr><th>"Bulan"</th><th>"Periode terakhir"</th><th>"Jumlah"</th></tr></thead><tbody>{data.reports.into_iter().map(|r|view!{<tr><td>{r.month}</td><td>{r.period.unwrap_or_else(|| "—".into())}</td><td>{r.total}</td></tr>}).collect_view()}</tbody></table></div>
+                            {(!profile_only).then(|| {
+                                let selected = month_filter.get();
+                                let counts = data.counts.into_iter().filter(|row| selected == 0 || row.month == selected).collect::<Vec<_>>();
+                                let reports = data.reports.into_iter().filter(|row| selected == 0 || row.month == selected).collect::<Vec<_>>();
+                                view! {
+                                    <h3>"Jumlah rekaman per bulan"</h3>
+                                    <p class="hint">"Angka 0 berbeda dari data yang belum tersedia."</p>
+                                    {counts.is_empty().then(||view!{<p>"Belum ada rekaman pada pilihan bulan."</p>})}
+                                    <div class="table-scroll"><table id="hosted-quality-counts" class="portal-table"><thead><tr><th>"Bulan"</th><th>"Jenis pengukuran"</th><th>"Jumlah"</th></tr></thead><tbody>{counts.into_iter().map(|r|view!{<tr><td>{r.month}</td><td>{r.grain}</td><td>{r.total}</td></tr>}).collect_view()}</tbody></table></div>
+                                    <h3>"Status pelaporan per bulan"</h3>
+                                    {reports.is_empty().then(||view!{<p>"Belum ada status laporan pada pilihan bulan."</p>})}
+                                    <div class="table-scroll"><table id="hosted-quality-reports" class="portal-table"><thead><tr><th>"Bulan"</th><th>"Periode terakhir"</th><th>"Jumlah"</th></tr></thead><tbody>{reports.into_iter().map(|r|view!{<tr><td>{r.month}</td><td>{r.period.unwrap_or_else(|| "—".into())}</td><td>{r.total}</td></tr>}).collect_view()}</tbody></table></div>
+                                }
+                            })}
+
                         </div>
                     }.into_any(),
                 }

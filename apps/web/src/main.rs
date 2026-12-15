@@ -569,7 +569,7 @@ mod preview {
                                     destination.section.as_str(),
                                     "quality-overview" | "quality-reporting" | "result-unit"
                                 );
-                            let hosted_quality = production && show_quality && crate::native_session_client::managed_google_configured();
+                            let hosted_quality = production && (show_quality || (destination.module == Module::Quality && destination.section == "profile-indicators")) && crate::native_session_client::managed_google_configured();
                             let clinical = (destination.module == Module::Clinical
                                 && destination.section == "audit-pathway")
                                 .then(|| diagnosis_slug(&route_hash.get()).map(str::to_owned));
@@ -670,7 +670,7 @@ mod preview {
                                         verified_account.then(|| view! {
                                             <crate::native_session_client::VerifiedAccountWorkspace login=login account_name=account_name notice=account_notice busy=account_busy security=destination.section == "security"/>
                                         })}
-                                        {hosted_quality.then(|| view! { <crate::quality_aggregate::HostedQualityReader login=login/> })}
+                                        {hosted_quality.then(|| view! { <crate::quality_aggregate::HostedQualityReader login=login profile_only=destination.section == "profile-indicators"/> })}
                                         {(!hosted_quality && !(destination.module == Module::Settings && (destination.section == "appearance" || (production && matches!(destination.section.as_str(), "profile" | "security"))))).then(|| view! {
                                             <crate::empty_workspace::EmptyWorkspace destination=destination.clone()/>
                                         })}
