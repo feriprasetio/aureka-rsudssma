@@ -339,7 +339,9 @@ mod tests {
 
     #[test]
     fn episode_page_has_unique_tie_breaker_and_no_extra_response_field() {
-        assert!(EPISODES.contains("order by h.record_date desc nulls last, h.created_at desc, h.id"));
+        assert!(
+            EPISODES.contains("order by h.record_date desc nulls last, h.created_at desc, h.id")
+        );
         assert!(EPISODES.contains("r.record_date DESC NULLS LAST,r.sort_created_at DESC,r.id"));
         assert!(EPISODES.contains("to_jsonb(r) - 'sort_created_at'"));
         assert!(INVALID.contains("order by q.record_date desc nulls last, q.id"));
