@@ -146,19 +146,111 @@ fn Orientation() -> impl IntoView {
         let ok=workforce_contracts::orientation_snapshot(&snapshot,event,participant)&&!activity.get_untracked().trim().is_empty()&&!period.get_untracked().trim().is_empty()&&!signed.get_untracked().is_empty()&&!materials.is_empty();notice.set(if ok{"Struktur orientasi contoh siap; tidak ada sertifikat resmi."}else{"Lengkapi kegiatan, periode, tanggal dan materi."}.into());}>"Periksa struktur contoh"</button><p role="status">{move||notice.get()}</p>
     </section>}
 }
+// Local synthetic drafts are keyed by both staff code and unit, never name.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct FppeDraft {
+    status: String,
+    note: String,
+}
+
+impl Default for FppeDraft {
+    fn default() -> Self {
+        Self {
+            status: "draft".into(),
+            note: String::new(),
+        }
+    }
+}
+
+type FppeDrafts = std::collections::HashMap<(String, String), FppeDraft>;
+
+fn fppe_key(unit: &str, code: &str) -> Option<(String, String)> {
+    STAFF
+        .iter()
+        .any(|s| {
+            s.code == code
+                && s.unit == unit
+                && s.status == "available"
+                && matches!(s.profession, "Medis" | "Keperawatan")
+        })
+        .then(|| (unit.to_owned(), code.to_owned()))
+}
+
+fn fppe_status_valid(status: &str) -> bool {
+    matches!(
+        status,
+        "draft" | "submitted" | "validated" | "reopened" | "archived"
+    )
+}
+
 #[component]
 fn Fppe() -> impl IntoView {
     let unit = RwSignal::new("Unit A".to_owned());
     let selected = RwSignal::new(String::new());
-    let status = RwSignal::new("draft".to_owned());
-    let note = RwSignal::new(String::new());
-    view! {<section class="panel portal workspace-form"><h2>"FPPE · Register evaluasi"</h2><p class="hint">"Data contoh. Penilaian dan keputusan kewenangan belum tersedia."</p>
-    <label>"Unit contoh"<select prop:value=move||unit.get() on:change=move|ev|{unit.set(event_target_value(&ev));selected.set(String::new());}><option value="Unit A">"Unit A"</option><option value="Unit B">"Unit B"</option></select></label>
-    <label>"Tenaga klinis contoh"<select prop:value=move||selected.get() on:change=move|ev|selected.set(event_target_value(&ev))><option value="">"Pilih"</option>{move||STAFF.into_iter().filter(|s|s.unit==unit.get()&&s.status=="available"&&matches!(s.profession,"Medis"|"Keperawatan")).map(|s|view!{<option value=s.code>{s.name}</option>}).collect_view()}</select></label>
-    <label>"Status contoh"<select prop:value=move||status.get() on:change=move|ev|status.set(event_target_value(&ev))>{[("draft","Draf"),("submitted","Menunggu validasi"),("validated","Tervalidasi (contoh)"),("reopened","Perlu revisi"),("archived","Diarsipkan")].into_iter().map(|(v,l)|view!{<option value=v>{l}</option>}).collect_view()}</select></label>
-    <label>"Catatan"<textarea maxlength="500" prop:value=move||note.get() on:input=move|ev|note.set(event_target_value(&ev))/></label><p role="status">{move||if selected.get().is_empty(){"Belum ada staf contoh dipilih".into()}else{format!("{} · {}",selected.get(),status.get())}}</p></section>}
+    let drafts = RwSignal::new(FppeDrafts::new());
+    let key = move || fppe_key(&unit.get(), &selected.get());
+    let current = move || {
+        key().and_then(|k| drafts.with(|d| d.get(&k).cloned()))
+            .unwrap_or_default()
+    };
+    view! {
+        <section class="panel portal workspace-form">
+            <h2>"FPPE · Register evaluasi"</h2>
+            <p class="hint">"Data contoh. Draf dipisahkan per staf dan unit, hanya dalam memori halaman. Tidak ada penilaian atau keputusan resmi. Draf hilang saat keluar dari halaman."</p>
+            <label>"Unit contoh"<select prop:value=move||unit.get() on:change=move|ev|{unit.set(event_target_value(&ev));selected.set(String::new());}><option value="Unit A">"Unit A"</option><option value="Unit B">"Unit B"</option></select></label>
+            <label>"Tenaga klinis contoh"<select prop:value=move||selected.get() on:change=move|ev|selected.set(event_target_value(&ev))><option value="">"Pilih"</option>{move||STAFF.into_iter().filter(|s|fppe_key(&unit.get(),s.code).is_some()).map(|s|view!{<option value=s.code>{s.name}</option>}).collect_view()}</select></label>
+            <label>"Status contoh"<select disabled=move||key().is_none() prop:value=move||current().status on:change=move|ev|{
+                let value=event_target_value(&ev);
+                if let Some(k)=fppe_key(&unit.get_untracked(),&selected.get_untracked()).filter(|_|fppe_status_valid(&value)){
+                    drafts.update(|d|d.entry(k).or_default().status=value);
+                }
+            }>{[("draft","Draf"),("submitted","Menunggu validasi (contoh)"),("validated","Tervalidasi (contoh)"),("reopened","Perlu revisi (contoh)"),("archived","Diarsipkan (contoh)")].into_iter().map(|(v,l)|view!{<option value=v>{l}</option>}).collect_view()}</select></label>
+            <label>"Catatan contoh"<textarea maxlength="500" disabled=move||key().is_none() prop:value=move||current().note on:input=move|ev|{
+                let value=event_target_value(&ev);
+                if let Some(k)=fppe_key(&unit.get_untracked(),&selected.get_untracked()){
+                    drafts.update(|d|d.entry(k).or_default().note=value);
+                }
+            }/></label>
+            <p role="status">{move||if let Some((u,id))=key(){format!("{id} · {u} · {} (contoh)",current().status)}else{"Belum ada staf contoh dipilih".into()}}</p>
+        </section>
+    }
 }
+
 #[component]
 pub fn WorkforceWorkspace(section: String) -> impl IntoView {
     match section.as_str(){"directory"=>view!{<Directory team=false/>}.into_any(),"team"=>view!{<Directory team=true/>}.into_any(),"training"=>view!{<Training/>}.into_any(),"student-orientation"=>view!{<Orientation/>}.into_any(),"fppe"=>view!{<Fppe/>}.into_any(),_=>view!{<section class="panel portal"><h2>"Sumber Daya Manusia"</h2><p>"Pilih direktori, tim, evaluasi atau pendidikan."</p></section>}.into_any()}
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fppe_scope_requires_eligible_staff_in_selected_unit() {
+        assert!(fppe_key("Unit A", "SYN-01").is_some());
+        assert!(fppe_key("Unit B", "SYN-01").is_none());
+        assert!(fppe_key("Unit A", "SYN-03").is_none());
+        assert!(fppe_key("Unit B", "SYN-04").is_none());
+        assert!(fppe_key("Unit A", "").is_none());
+    }
+
+    #[test]
+    fn fppe_drafts_are_separate_by_staff_and_unit() {
+        let mut drafts = FppeDrafts::new();
+        let a = fppe_key("Unit A", "SYN-01").unwrap();
+        let b = fppe_key("Unit B", "SYN-02").unwrap();
+        drafts.entry(a.clone()).or_default().note = "Contoh A".into();
+        drafts.entry(a.clone()).or_default().status = "submitted".into();
+        assert_eq!(drafts.entry(b).or_default(), &FppeDraft::default());
+        assert_eq!(drafts[&a].note, "Contoh A");
+        assert_eq!(drafts[&a].status, "submitted");
+    }
+
+    #[test]
+    fn fppe_status_rejects_unknown_values() {
+        assert!(fppe_status_valid("draft"));
+        assert!(fppe_status_valid("validated"));
+        assert!(!fppe_status_valid("approved"));
+        assert!(!fppe_status_valid(""));
+    }
 }
