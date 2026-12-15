@@ -118,6 +118,14 @@ try {
   assert.match(await page.locator("#hosted-quality-ready").innerText(),/Belum ada status laporan/);
   assert.equal(await page.locator("#hosted-quality-ready").innerText().then(t=>t.includes(fixtureToken)),false);
   assert.equal(await page.locator("#quality-aggregate").count(),0);
+  assert.equal(await page.locator("#hosted-quality-counts tbody tr").count(),1);
+  assert.equal(await page.locator("#hosted-quality-counts tbody tr td").last().innerText(),"0");
+  await page.locator("#hosted-quality-month").selectOption("2");
+  assert.equal(await page.locator("#hosted-quality-counts tbody tr").count(),0);
+  assert.match(await page.locator("#hosted-quality-ready").innerText(),/Belum ada rekaman pada pilihan bulan/);
+  await page.locator("#hosted-quality-month").selectOption("0");
+  assert.equal(await page.locator("#hosted-quality-counts tbody tr").count(),1);
+  assert.equal(qualityReads,1,"filter must not fetch again");
   qualityMode="next";
   await page.locator("#hosted-quality-next").click();
   await page.locator("#hosted-quality-ready").waitFor();
@@ -142,6 +150,18 @@ try {
   assert.match(await page.locator("#hosted-quality-error").innerText(),/tidak diizinkan/);
   assert.equal(await page.locator("#hosted-quality-ready").count(),0);
   assert.equal(qualityReads,6);
+  await page.evaluate(()=>{window.location.hash="#/indikator-mutu/profil-indikator";});
+  await page.locator("#hosted-profile-read-only").waitFor();
+  assert.equal(qualityReads,6);
+  assert.equal(await page.locator("#hosted-quality-month").count(),0);
+  qualityMode="valid";
+  await page.locator("#hosted-quality-unit").fill("30");
+  await page.locator("#hosted-quality-year").fill("2027");
+  await page.locator("#hosted-quality-load").click();
+  await page.locator("#hosted-quality-ready").waitFor();
+  assert.match(await page.locator("#hosted-quality-ready").innerText(),/QA-TEST/);
+  assert.equal(await page.locator("#hosted-quality-counts,#hosted-quality-reports").count(),0);
+  assert.equal(qualityReads,7);
   // Verify the production-shaped artifact, not the local-origin laboratory.
   // Explicit snapshot of the navigation leaf registry, plus FMEA overview,
   // NARA and Insights. A deliberately mocked session is not live UAT.
