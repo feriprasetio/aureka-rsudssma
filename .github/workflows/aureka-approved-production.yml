@@ -1,0 +1,79 @@
+name: AUREKA approved production deployment
+on:
+  workflow_dispatch:
+    inputs:
+      artifact_id:
+        description: "Paired candidate artifact ID from successful main run"
+        required: true
+        type: string
+      expected_active:
+        description: "Reviewed currently deployed Worker version UUID"
+        required: true
+        type: string
+      expected_latest:
+        description: "Reviewed latest uploaded Worker version UUID"
+        required: true
+        type: string
+      expected_pages:
+        description: "Reviewed current production Pages deployment UUID"
+        required: true
+        type: string
+      apply:
+        description: "Deploy only after all recorded gates and environment approval"
+        default: false
+        type: boolean
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: aureka-production-cloudflare-release
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.repository == 'feriprasetio/aureka-rsudssma' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: aureka-production
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify artifact from successful main candidate and exact approval parent
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ inputs.artifact_id }}
+        run: |
+          set -euo pipefail
+          [[ "$ARTIFACT_ID" =~ ^[0-9]+$ ]]
+          git fetch --no-tags origin main
+          test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
+          sha="$(python3 -c 'import json; print(json.load(open("release/production-approved.json"))["candidate_sha"])')"
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git rev-parse HEAD^1)" = "$sha"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID" > "$RUNNER_TEMP/artifact.json"
+          run="$(jq -er '.workflow_run.id' "$RUNNER_TEMP/artifact.json")"
+          jq -e --arg sha "$sha" '.expired == false and .name == "aureka-supabase-paired-candidate" and .workflow_run.head_sha == $sha and .workflow_run.head_branch == "main" and .workflow_run.repository_id == 1490630268 and .workflow_run.head_repository_id == 1490630268' "$RUNNER_TEMP/artifact.json" >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" > "$RUNNER_TEMP/run.json"
+          jq -e --arg sha "$sha" '.conclusion == "success" and .head_sha == $sha and .head_branch == "main" and (.event == "push" or .event == "workflow_dispatch") and .path == ".github/workflows/aureka-paired-candidate.yml"' "$RUNNER_TEMP/run.json" >/dev/null
+          digest="$(jq -er '.digest | sub("^sha256:"; "")' "$RUNNER_TEMP/artifact.json")"
+          [[ "$digest" =~ ^[0-9a-f]{64}$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID/zip" > "$RUNNER_TEMP/release.zip"
+          echo "$digest  $RUNNER_TEMP/release.zip" | sha256sum --check
+          echo "CANDIDATE_SHA=$sha" >> "$GITHUB_ENV"
+          echo "ZIP_SHA256=$digest" >> "$GITHUB_ENV"
+      - name: Validate seven gates and approved artifact digests (no writes)
+        run: python3 -B audit/release-cloudflare.py --artifact "$RUNNER_TEMP/release.zip" --sha "$CANDIDATE_SHA" --zip-sha256 "$ZIP_SHA256"
+      - name: Deploy exact approved bytes and verify smoke tests
+        if: inputs.apply
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          EXPECTED_ACTIVE: ${{ inputs.expected_active }}
+          EXPECTED_LATEST: ${{ inputs.expected_latest }}
+          EXPECTED_PAGES: ${{ inputs.expected_pages }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin main
+          test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
+          python3 -B audit/release-cloudflare.py --artifact "$RUNNER_TEMP/release.zip" --sha "$CANDIDATE_SHA" --zip-sha256 "$ZIP_SHA256" --expected-active "$EXPECTED_ACTIVE" --expected-latest "$EXPECTED_LATEST" --expected-pages "$EXPECTED_PAGES" --apply
