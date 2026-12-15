@@ -2850,6 +2850,24 @@
       "Profile management and reporting parity"
     ]
   },
+  "intelligence_spm_advisory": {
+    "status": "implemented_unverified",
+    "issue": 228,
+    "parent_target_sha": "b291cf3516b1883e8f40cc3736c546f020bf1051",
+    "source_reference": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311:lib/aureka/spm-engine.ts",
+    "scope": "Standalone synthetic manual proportion advisory for the hosted SPM route. Existing Rust SPM calculation and pooled aggregation; blank inputs, explicit zero vs missing, invalid count blocks advisory summary, no official indicator target, no storage or transport. Existing unavailable boundary retained.",
+    "changed_files": [
+      "apps/web/src/main.rs",
+      "apps/web/src/spm_advisory.rs",
+      "audit/browser-github-production.mjs"
+    ],
+    "verification": "Two native regression tests and production-shaped browser tests added. Exact candidate fmt/clippy/native/WASM/browser CI pending; prior SPM engine differential 2976 cases recorded separately.",
+    "remaining": [
+      "Official governed SPM indicator configurations and linked source summaries",
+      "Authorized read/write, locking, audit trail and reconciliation",
+      "Live acceptance and full workflow parity"
+    ]
+  },
   "intelligence_quality_read_transport": {
     "status": "implemented_unverified",
     "issue": 227,

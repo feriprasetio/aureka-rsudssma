@@ -256,6 +256,26 @@ try {
   assert.equal(coverage.length,128);
   console.log("PRODUCTION_ROUTE_COVERAGE="+JSON.stringify(coverage));
 
+  // Manual SPM proportion is isolated from official data and uses pooled denominators.
+  await page.evaluate(()=>{window.location.hash="#/indikator-mutu/spm";});
+  const spm=page.locator("#spm-advisory");
+  await spm.waitFor();
+  await page.locator("#workspace-data-unavailable").waitFor();
+  assert.match(await spm.locator("#spm-advisory-result").innerText(),/Belum dapat dihitung/);
+  assert.equal(await spm.locator("input").count(),24);
+  await spm.locator("#spm-n-1").fill("1");
+  await spm.locator("#spm-d-1").fill("1");
+  await spm.locator("#spm-n-2").fill("0");
+  await spm.locator("#spm-d-2").fill("9");
+  await page.waitForFunction(()=>document.querySelector("#spm-advisory-result")?.textContent.includes("10.00%"));
+  assert.equal(await spm.locator("#spm-month-2").innerText(),"0.00%");
+  assert.equal(await spm.locator("#spm-month-3").innerText(),"Belum dapat dihitung");
+  await spm.locator("#spm-n-2").fill("10");
+  await page.waitForFunction(()=>document.querySelector("#spm-advisory-result")?.textContent.includes("Perbaiki"));
+  await spm.getByRole("button",{name:"Reset simulasi",exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector("#spm-advisory-result")?.textContent.includes("Belum dapat dihitung"));
+  assert.equal(await spm.locator("#spm-n-1").inputValue(),"");
+
   // Hosted advisory tools must remain separate from the unavailable register.
   await page.evaluate(()=>{window.location.hash="#/manajemen-risiko/register";});
   const advisory=page.locator("#risk-advisory");
