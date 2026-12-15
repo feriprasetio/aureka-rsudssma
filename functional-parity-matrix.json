@@ -3005,5 +3005,112 @@
       "Frontend read transport and authorized UAT"
     ],
     "integration_base_sha": "88c35a3f0cee142ca2ccca30ca9d356cc6e41fb0"
+  },
+  "intelligence_cp_advisory": {
+    "status": "implemented_unverified",
+    "issue": 229,
+    "parent_target_sha": "0fecbe12fa1b7e30299f01ded3daa44c6774e2ec",
+    "source_reference": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311:lib/aureka/clinical-pathway-metrics.ts",
+    "scope": "Independent bounded synthetic CP aggregate simulator on pathway-analysis. Separate PPA service, required component and episode grains using existing Rust engine. Official workspace unavailable boundary retained; no patient data, clinical decision, official target assessment, persistence or transport.",
+    "changed_files": [
+      "apps/web/src/main.rs",
+      "apps/web/src/clinical_pathway_advisory.rs",
+      "audit/browser-github-production.mjs"
+    ],
+    "verification": "Native and synthetic browser regressions added; exact integrated candidate CI pending.",
+    "remaining": [
+      "Authorized diagnosis and clinical records with template version, cohort, eligibility and exclusions",
+      "Clinical owner review and audit trail",
+      "Live UAT and source workflow parity"
+    ]
+  },
+  "intelligence_consolidation_2026_12_16": {
+    "status": "implemented_unverified",
+    "parent_target_sha": "0fecbe12fa1b7e30299f01ded3daa44c6774e2ec",
+    "source_reference": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311 (existing pinned source baseline; no rebaseline)",
+    "scope": "Reconcile six independent non-login candidates on the current main parent. Preserve SPM, existing auth/session behavior, production configuration and unavailable-workspace boundary. No production data or deployment.",
+    "pull_requests": [
+      {
+        "number": 264,
+        "original_head": "c556e467849abc9b24fcf13026eb4929b7e7baea",
+        "summary": "Clinical Pathway Intelligence: independent measurement grain simulation",
+        "prior_workflows": {
+          "success": 0,
+          "failure": 0,
+          "total": 0
+        },
+        "prior_failure": "Original branch conflict with SPM; route and browser test reapplied onto main"
+      },
+      {
+        "number": 265,
+        "original_head": "57c6eb81e8cd0998fe44a957f22ec778373c4a13",
+        "summary": "Clinical audit: explicit phase completeness and stale-review guard",
+        "prior_workflows": {
+          "success": 30,
+          "failure": 0,
+          "total": 30
+        }
+      },
+      {
+        "number": 266,
+        "original_head": "792422029084198f1e3be99f1d229ae1dd892756",
+        "summary": "Realcost Intelligence: exact input cents and explicit billing coverage",
+        "prior_workflows": {
+          "success": 30,
+          "failure": 0,
+          "total": 30
+        }
+      },
+      {
+        "number": 267,
+        "original_head": "2770712224fd1fc7dfa07350938c29a84131f508",
+        "summary": "Patient Directory: deterministic pagination and literal search",
+        "prior_workflows": {
+          "success": 23,
+          "failure": 0,
+          "total": 23
+        }
+      },
+      {
+        "number": 268,
+        "original_head": "e6e605bdbcf506713fd0629f355128482b2e1f20",
+        "summary": "Case Mix Intelligence: explicit fixture scope and complementary suppression",
+        "prior_workflows": {
+          "success": 30,
+          "failure": 0,
+          "total": 30
+        }
+      },
+      {
+        "number": 269,
+        "original_head": "4c980a6937416b2198ed0f0c15fb6e336320454d",
+        "summary": "Workforce Intelligence: isolate local FPPE drafts by staff and unit",
+        "prior_workflows": {
+          "success": 7,
+          "failure": 23,
+          "total": 30
+        },
+        "prior_failure": "Rust formatting (run 49563925309, job 152610832711); exact formatter correction applied"
+      }
+    ],
+    "changed_files": [
+      "apps/web/src/clinical_audit_workspace.rs",
+      "apps/web/src/realcost_workspace.rs",
+      "apps/api/src/quality_repository/patient_directory.rs",
+      "apps/web/src/patient_patterns.rs",
+      "apps/web/src/workforce_workspace.rs",
+      "apps/web/src/clinical_pathway_advisory.rs",
+      "apps/web/src/main.rs",
+      "audit/browser-github-production.mjs",
+      "functional-parity-matrix.json",
+      "migration-state.json"
+    ],
+    "verification": "Prior individual workflow results are not combined-candidate evidence. Exact candidate cargo fmt, clippy, locked native tests, synthetic PostgreSQL, WASM/Trunk, browser, dependency/security and release policy CI pending. Source reference unchanged; no clinical or production acceptance claimed.",
+    "remaining": [
+      "Combined candidate CI and independent required review; original PRs retained until integration accepted",
+      "Authorized role and unit scope, governed clinical data and business workflows, production UAT",
+      "FPPE and other synthetic-only workspace tests require browser/WASM exercise; no official evaluation or clinical decisions",
+      "Production release remains blocked; next gate is exact candidate integration verification"
+    ]
   }
 }

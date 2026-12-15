@@ -35,16 +35,16 @@ const OVERVIEW: &str = r#"SELECT (with allowed as (
                  from (select bridging_status, count(*) as n from p group by bridging_status) b),
     'terakhir_diperbarui', (select max(updated_at) from p)
   ))::text"#;
-const INVALID: &str = r#"SELECT coalesce(jsonb_agg(to_jsonb(r)),'[]'::jsonb)::text FROM (select q.id record_id, r.name room_name, q.record_date,
+const INVALID: &str = r#"SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY r.record_date DESC NULLS LAST,r.record_id),'[]'::jsonb)::text FROM (select q.id record_id, r.name room_name, q.record_date,
          coalesce(q.core_data->>'medical_record_no', coalesce(q.core_data->'form_fields', q.core_data->'form_data')->>'No. Rekam Medis') no_rm_asli
   from aureka_quality.quality_records q
   join public.master_rooms r on r.id = q.room_id
   where q.room_id=ANY($1::bigint[])
     and q.measurement_grain = 'patient_episode' and q.archived_at is null and q.status <> 'archived'
     and aureka_quality.normalize_no_rm(coalesce(q.core_data->>'medical_record_no', coalesce(q.core_data->'form_fields', q.core_data->'form_data')->>'No. Rekam Medis', coalesce(q.core_data->'form_fields', q.core_data->'form_data')->>'No. RM')) is null
-  order by q.record_date desc nulls last
+  order by q.record_date desc nulls last, q.id
   limit $2) r(record_id,room_name,record_date,no_rm_asli)"#;
-const SEARCH: &str = r#"SELECT coalesce(jsonb_agg(to_jsonb(r)),'[]'::jsonb)::text FROM (with allowed as (
+const SEARCH: &str = r#"SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY r.last_seen DESC NULLS LAST,r.no_rm),'[]'::jsonb)::text FROM (with allowed as (
     select $1::bigint[] as ids
   ), q as (
     select nullif(trim(coalesce($2,'')), '') as t
@@ -54,7 +54,7 @@ const SEARCH: &str = r#"SELECT coalesce(jsonb_agg(to_jsonb(r)),'[]'::jsonb)::tex
       and (q.t is null
            or p.no_rm = aureka_quality.normalize_no_rm(q.t)
            or replace(p.no_rm, '-', '') like '%' || regexp_replace(q.t, '[^0-9]', '', 'g') || '%' and regexp_replace(q.t, '[^0-9]', '', 'g') <> ''
-           or p.nama_pasien ilike '%' || q.t || '%'
+           or strpos(lower(p.nama_pasien), lower(q.t)) > 0
            or p.nik = q.t)
   )
   select h.no_rm, h.nama_pasien, h.nik, h.no_ihs, h.simrs_patient_id, h.tanggal_lahir, h.jenis_kelamin,
@@ -63,7 +63,7 @@ const SEARCH: &str = r#"SELECT coalesce(jsonb_agg(to_jsonb(r)),'[]'::jsonb)::tex
   from hit h
   order by h.last_seen desc nulls last, h.no_rm
   limit $3 offset $4) r"#;
-const SEARCH_V2: &str = r#"SELECT coalesce(jsonb_agg(to_jsonb(r)),'[]'::jsonb)::text FROM (with allowed as (
+const SEARCH_V2: &str = r#"SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY r.last_seen DESC NULLS LAST,r.no_rm),'[]'::jsonb)::text FROM (with allowed as (
     select $1::bigint[] as ids
   ), q as (
     select nullif(trim(coalesce($2,'')), '') as t, regexp_replace(coalesce($2,''), '[^0-9]', '', 'g') as digits
@@ -78,7 +78,7 @@ const SEARCH_V2: &str = r#"SELECT coalesce(jsonb_agg(to_jsonb(r)),'[]'::jsonb)::
       and (q.t is null
            or p.no_rm = aureka_quality.normalize_no_rm(q.t)
            or (q.digits <> '' and replace(p.no_rm, '-', '') like '%' || q.digits || '%')
-           or p.nama_pasien ilike '%' || q.t || '%'
+           or strpos(lower(p.nama_pasien), lower(q.t)) > 0
            or p.nik = q.t)
       and (coalesce($3, 'semua') = 'semua'
            or ($3 = 'berulang' and p.total_episode > 1)
@@ -92,7 +92,7 @@ const SEARCH_V2: &str = r#"SELECT coalesce(jsonb_agg(to_jsonb(r)),'[]'::jsonb)::
   from hit h
   order by h.last_seen desc nulls last, h.no_rm
   limit $6 offset $7) r"#;
-const EPISODES: &str = r#"SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY r.record_date DESC NULLS LAST,r.id),'[]'::jsonb)::text FROM (with allowed as (
+const EPISODES: &str = r#"SELECT coalesce(jsonb_agg(to_jsonb(r) - 'sort_created_at' ORDER BY r.record_date DESC NULLS LAST,r.sort_created_at DESC,r.id),'[]'::jsonb)::text FROM (with allowed as (
     select $1::bigint[] as ids
   ), qn as (
     select nullif(trim(coalesce($3, '')), '') as t
@@ -111,11 +111,11 @@ const EPISODES: &str = r#"SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY r.recor
     select y.* from y, qn
     where qn.t is null
        or aureka_quality.normalize_no_rm(y.rm_raw) = aureka_quality.normalize_no_rm(qn.t)
-       or y.rm_raw ilike '%' || qn.t || '%'
-       or y.nama ilike '%' || qn.t || '%'
+       or strpos(lower(y.rm_raw), lower(qn.t)) > 0
+       or strpos(lower(y.nama), lower(qn.t)) > 0
   ), page as (
     select h.*, count(*) over () as total_count from hit h
-    order by h.record_date desc nulls last, h.created_at desc
+    order by h.record_date desc nulls last, h.created_at desc, h.id
     limit $4 offset $5
   )
   select p.id, p.room_id::bigint, r.name, p.record_date, p.status, p.nama, p.rm_raw, aureka_quality.normalize_no_rm(p.rm_raw),
@@ -129,9 +129,9 @@ const EPISODES: &str = r#"SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY r.recor
     coalesce(p.c->>'los_days', p.c->'calculated_fields'->>'Length of Stay', p.c->'calculated_fields'->>'Lenght of Stay',
              p.f->>'Length of Stay', p.f->>'Lenght of Stay'),
     (p.c ? 'discharge_at' or p.f ? 'Tanggal Keluar'),
-    p.total_count
+    p.total_count, p.created_at
   from page p left join public.master_rooms r on r.id = p.room_id
-  order by p.record_date desc nulls last, p.created_at desc) r(id,room_id,unit,record_date,status,nama_pasien,no_rm,no_rm_norm,masuk,keluar,diagnosis,dpjp,los,rawat_inap,total_count)"#;
+  order by p.record_date desc nulls last, p.created_at desc, p.id) r(id,room_id,unit,record_date,status,nama_pasien,no_rm,no_rm_norm,masuk,keluar,diagnosis,dpjp,los,rawat_inap,total_count,sort_created_at)"#;
 
 fn parse(raw: String) -> Result<Value> {
     serde_json::from_str(&raw).map_err(|_| RpcError::Database)
@@ -320,5 +320,41 @@ impl QualityRepository {
         )?;
         tx.commit().await?;
         Ok(result)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn patient_index_search_preserves_order_and_literal_name_matching() {
+        for sql in [SEARCH, SEARCH_V2] {
+            assert!(sql.contains("ORDER BY r.last_seen DESC NULLS LAST,r.no_rm"));
+            assert!(sql.contains("order by h.last_seen desc nulls last, h.no_rm"));
+            assert!(sql.contains("strpos(lower(p.nama_pasien), lower(q.t)) > 0"));
+            assert!(!sql.contains("p.nama_pasien ilike"));
+        }
+    }
+
+    #[test]
+    fn episode_page_has_unique_tie_breaker_and_no_extra_response_field() {
+        assert!(
+            EPISODES.contains("order by h.record_date desc nulls last, h.created_at desc, h.id")
+        );
+        assert!(EPISODES.contains("r.record_date DESC NULLS LAST,r.sort_created_at DESC,r.id"));
+        assert!(EPISODES.contains("to_jsonb(r) - 'sort_created_at'"));
+        assert!(INVALID.contains("order by q.record_date desc nulls last, q.id"));
+    }
+
+    #[test]
+    fn page_limits_reject_unbounded_requests() {
+        assert!(page(None, 1, 0).is_ok());
+        assert!(page(None, 200, 100000).is_ok());
+        assert!(page(None, 0, 0).is_err());
+        assert!(page(None, 201, 0).is_err());
+        assert!(page(None, 50, -1).is_err());
+        assert!(page(None, 50, 100001).is_err());
+        assert!(page(Some(&"x".repeat(201)), 50, 0).is_err());
     }
 }
