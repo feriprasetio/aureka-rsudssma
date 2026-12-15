@@ -23,3 +23,7 @@ email, password and approved profile), verification resend and confirmation,
 username/email recovery, first-login password change, MFA/step-up, session
 renewal and browser comparison. These are not presented as working actions
 in this opt-in candidate. No production change or release approval implied.
+
+## Exact build candidates
+
+The GitHub Pages workflow packages isolated, SHA-marked `aureka-supabase-github-pages-candidate` and `aureka-supabase-cloudflare-pages-candidate` artifacts on PR and main. Neither is automatically published. The normal Neon recovery release is rebuilt from a clean distribution afterwards; reject Cloudflare-only `_worker.js` and `_routes.json` in the GitHub release. The root candidate includes the service proxy, but live service bindings and real-account acceptance remain separate deployment gates.
