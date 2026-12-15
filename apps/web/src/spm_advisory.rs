@@ -77,7 +77,8 @@ mod ui {
 
     #[component]
     pub fn SpmAdvisory() -> impl IntoView {
-        let numerators: [RwSignal<String>; 12] = std::array::from_fn(|_| RwSignal::new(String::new()));
+        let numerators: [RwSignal<String>; 12] =
+            std::array::from_fn(|_| RwSignal::new(String::new()));
         let denominators: [RwSignal<String>; 12] =
             std::array::from_fn(|_| RwSignal::new(String::new()));
         let months = [
