@@ -179,12 +179,25 @@ mod preview {
         serde_json::to_string_pretty(&example(kind)).unwrap_or_default()
     }
 
+    // Temporary UI-only release: never establish a session or mount data adapters.
+    fn github_dashboard_only() -> bool {
+        option_env!("AUREKA_GITHUB_DASHBOARD_ONLY") == Some("1")
+            && crate::native_session_client::github_release_location()
+    }
+
     fn browser_hash() -> String {
         let Some(window) = web_sys::window() else {
             return String::new();
         };
         let location = window.location();
         let hash = location.hash().unwrap_or_default();
+        if github_dashboard_only()
+            && (matches!(hash.as_str(), "#landing" | "#native-session")
+                || hash.starts_with("#v/")
+                || current_workspace(&hash).is_none())
+        {
+            return "#/dashboard".to_owned();
+        }
         // Public root on hosted origins. Retain isolated loopback laboratory.
         if hash.is_empty() && !crate::staging_session::local_origin() {
             return "#landing".to_owned();
@@ -214,12 +227,15 @@ mod preview {
         let account_name = RwSignal::new(String::new());
         let account_notice = RwSignal::new(String::new());
         let account_busy = RwSignal::new(false);
-        crate::native_session_client::install_managed_session_listener(
-            login,
-            account_name,
-            account_notice,
-            account_busy,
-        );
+        let dashboard_only = github_dashboard_only();
+        if !dashboard_only {
+            crate::native_session_client::install_managed_session_listener(
+                login,
+                account_name,
+                account_notice,
+                account_busy,
+            );
+        }
         let production = crate::native_session_client::production_origin();
         let signed_in = move || {
             login.with(|value| {
@@ -230,7 +246,7 @@ mod preview {
         };
         let resolved_route = Memo::new(move |_| current_workspace(&route_hash.get()));
         let route = move || {
-            if production && !signed_in() {
+            if production && !dashboard_only && !signed_in() {
                 None
             } else {
                 resolved_route.get()
@@ -239,8 +255,9 @@ mod preview {
         let verification_route = move || route_hash.get().starts_with("#v/");
         let landing_route = move || route_hash.get() == "#landing";
         let native_route = move || {
-            route_hash.get() == "#native-session"
-                || (production && resolved_route.get().is_some() && !signed_in())
+            !dashboard_only
+                && (route_hash.get() == "#native-session"
+                    || (production && resolved_route.get().is_some() && !signed_in()))
         };
         let entry_route = move || landing_route() || native_route() || verification_route();
         let active_workspace = move || route().filter(|value| value.module != Module::Home);
@@ -374,7 +391,11 @@ mod preview {
                 <header class="topbar">
                     <a class="brand" href=move || if entry_route() { "#landing" } else { "#/dashboard" } aria-label="AUREKA"><crate::branding::BrandLogo variant="compact"/><crate::branding::BrandLogo variant="symbol"/></a>
                     <div class="preferences">
-                        <crate::native_session_client::HeaderAccount login=login account_name=account_name notice=account_notice busy=account_busy/>
+                        {if dashboard_only { view! {
+                            <div id="dashboard-only-status" class="hint" role="status">"Pratinjau tanpa akses data produksi"</div>
+                        }.into_any() } else { view! {
+                            <crate::native_session_client::HeaderAccount login=login account_name=account_name notice=account_notice busy=account_busy/>
+                        }.into_any() }}
                         <div class="workspace-header-preferences">
                         <button type="button" class="secondary nav-mode-control" hidden=entry_route title="Ubah mode navigasi" aria-label="Ubah mode navigasi" on:click=move |_|{
                             mobile_menu_open.set(false);
@@ -622,7 +643,11 @@ mod preview {
                                     // Only mount synthetic workspaces on trusted local test origins.
                                     // Hosted routes retain their navigation and show a truthful unavailable
                                     // state until a verified operational adapter is wired in.
-                                    {if crate::staging_session::local_origin() { view! {
+                                    {if dashboard_only { view! {
+                                        {(!(destination.module == Module::Settings && destination.section == "appearance")).then(|| view! {
+                                            <crate::empty_workspace::EmptyWorkspace destination=destination.clone()/>
+                                        })}
+                                    }.into_any() } else if crate::staging_session::local_origin() { view! {
                                     {(destination.module == Module::Secretariat)
                                         .then(|| view! { <crate::secretariat_workspace::SecretariatWorkspace invitations=destination.section == "invitations"/> })}
                                     {(destination.module == Module::Insights).then(|| view! { <crate::insights_workspace::InsightsWorkspace/> })}
