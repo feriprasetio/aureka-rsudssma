@@ -7,6 +7,7 @@ on:
       - 'audit/prepare-github-pages-preview.py'
       - 'audit/prepare-github-pages-release.py'
       - 'audit/browser-github-production.mjs'
+      - 'audit/browser-github-dashboard-only.mjs'
       - 'audit/github-auth-gateway.test.mjs'
       - 'crates/github-auth-gateway/**'
       - 'crates/aureka-worker/src/staff_portal/index.html'
@@ -52,7 +53,7 @@ jobs:
           unset AUREKA_API_ORIGIN AUREKA_NEON_AUTH_URL AUREKA_PREVIEW_PUBLIC_URL
           bash scripts/build-pages-preview.sh
           mkdir -p "$RUNNER_TEMP/aureka-browser"
-          cp audit/browser-preview.mjs audit/browser-github-pages.mjs audit/browser-github-production.mjs "$RUNNER_TEMP/aureka-browser/"
+          cp audit/browser-preview.mjs audit/browser-github-pages.mjs audit/browser-github-production.mjs audit/browser-github-dashboard-only.mjs "$RUNNER_TEMP/aureka-browser/"
           npm install --prefix "$RUNNER_TEMP/aureka-browser" --ignore-scripts --no-audit --no-fund --save-exact playwright@1.58.2
           bash audit/install-ci-chromium.sh "$RUNNER_TEMP/aureka-browser/node_modules/.bin/playwright"
           python3 -m http.server 8765 --bind 127.0.0.1 --directory apps/web/dist > "$RUNNER_TEMP/aureka-http.log" 2>&1 &
@@ -112,7 +113,7 @@ jobs:
           path: apps/web/dist/
           if-no-files-found: error
           retention-days: 7
-      - name: Build exact production frontend for GitHub Pages
+      - name: Build and validate isolated Neon authentication candidate (no deploy)
         env:
           AUREKA_API_ORIGIN: https://aureka-github-auth.feri-prasetio.workers.dev
           AUREKA_NEON_AUTH_URL: https://ep-bold-mode-bip987bx.neonauth.c-5.ap-southeast-1.aws.neon.tech/aureka_identity/auth
@@ -127,6 +128,18 @@ jobs:
           test ! -e apps/web/dist/_routes.json
           node --test audit/github-auth-gateway.test.mjs audit/managed-auth-panel.test.mjs
           node "$RUNNER_TEMP/aureka-browser/browser-github-production.mjs" apps/web/dist
+          git diff --exit-code
+          printf '%s\n' "$GITHUB_SHA" > apps/web/dist/aureka-build.txt
+      - name: Build exact read-only dashboard for GitHub Pages
+        env:
+          AUREKA_GITHUB_DASHBOARD_ONLY: '1'
+        run: |
+          set -euo pipefail
+          unset AUREKA_API_ORIGIN AUREKA_NEON_AUTH_URL AUREKA_STAFF_ORIGIN AUREKA_AUTH_PROVIDER AUREKA_PUBLIC_STAFF_PORTAL_AVAILABLE AUREKA_SUPABASE_USERNAME_ENABLED
+          rm -rf apps/web/dist
+          AUREKA_PREVIEW_PUBLIC_URL=/aureka-rsudssma/ bash scripts/build-pages-preview.sh
+          python3 audit/prepare-github-pages-preview.py
+          node "$RUNNER_TEMP/aureka-browser/browser-github-dashboard-only.mjs" apps/web/dist
           git diff --exit-code
           printf '%s\n' "$GITHUB_SHA" > apps/web/dist/aureka-build.txt
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b

@@ -10,6 +10,12 @@ if [[ -n ${AUREKA_STAFF_ORIGIN:-} ]]; then
   echo "Staff origin is forbidden in the public preview build" >&2
   exit 1
 fi
+if [[ ${AUREKA_GITHUB_DASHBOARD_ONLY:-} == 1 ]]; then
+  if [[ ${AUREKA_PREVIEW_PUBLIC_URL:-/} != /aureka-rsudssma/ || -n ${AUREKA_API_ORIGIN:-} || -n ${AUREKA_NEON_AUTH_URL:-} || -n ${AUREKA_AUTH_PROVIDER:-} || ${AUREKA_PUBLIC_STAFF_PORTAL_AVAILABLE:-0} != 0 ]]; then
+    echo "Dashboard-only build requires GitHub project base and no authentication configuration" >&2
+    exit 1
+  fi
+fi
 export PATH="$HOME/.cargo/bin:$PATH"
 # Same pinned release and archive checksum as rust-foundation.yml.
 tmp="$(mktemp -d)"

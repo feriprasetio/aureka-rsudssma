@@ -1,4 +1,24 @@
 {
+  "github_dashboard_only": {
+    "status": "implemented_unverified",
+    "target_parent_sha": "aba52fd78552d6945da65453ba16f88043dda8e1",
+    "source_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "scope": "Owner-directed temporary GitHub Pages UI-only dashboard, no production data or auth integration. Other builds and backend security unchanged.",
+    "changed_files": [
+      "apps/web/src/main.rs",
+      "apps/web/src/native_session_client.rs",
+      ".github/workflows/github-pages-preview.yml",
+      "scripts/build-pages-preview.sh",
+      "audit/browser-github-dashboard-only.mjs",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "verification": "Candidate CI pending; existing authentication regressions retained on isolated candidates; new dashboard-only test denies all non-static requests. No live release evidence yet.",
+    "remaining": [
+      "Required checks, main merge, exact GitHub Pages artifact deployment and live readback",
+      "Restore authenticated production UI only after identity and release gates are satisfied"
+    ]
+  },
   "intelligence_production_route_coverage": {
     "status": "implemented_unverified",
     "target_parent_sha": "aaef5c1250a092f4c05b3165bbac1f3fa46aa61a",
