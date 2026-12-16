@@ -48,6 +48,12 @@ jobs:
           fi
       - run: cargo install worker-build --version 0.8.4 --locked
       - run: worker-build --release
+      - name: Wrangler deploy packaging check (dry run; no production changes)
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          set -euo pipefail
+          npx --yes wrangler@4.173.1 deploy --dry-run --no-bundle --outdir "$RUNNER_TEMP/wrangler-dry-run"
       - name: Require Wasm below 3 MB uncompressed
         run: |
           python3 - <<'PY'

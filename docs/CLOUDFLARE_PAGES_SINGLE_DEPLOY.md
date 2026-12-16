@@ -21,3 +21,15 @@ GitHub Pages uses https://aureka-github-auth.feri-prasetio.workers.dev for only 
 6. Verify deployment IDs, both production URLs and matching main SHA, HTML/WASM MIME, CSP, health, login and authorization. Keep production online. Subsequent releases require a new explicit approval and updated expected_latest; no permanent first-deployment lock.
 
 Do not change database, backend Worker or auth provider configuration as part of Pages publishing. Never commit credentials. Environment protection configuration is a release prerequisite, not implied by the workflow file.
+
+## Wrangler Worker packaging check (no production deployment)
+
+Run from the Worker crate, not the monorepo root. After installing the pinned Rust toolchain, WASM target and worker-build 0.8.4 as in Cloudflare edge foundation CI:
+
+```sh
+cd crates/aureka-worker
+worker-build --release
+npx --yes wrangler@4.173.1 deploy --dry-run --no-bundle
+````
+
+The CI check uses a temporary output directory. It does not publish code, change bindings or prove connectivity. Do not run bare `npx wrangler deploy` against production: the checked-in Wrangler file is a non-deployable candidate with missing approved Hyperdrive bindings and different auth flags from live production. Production remains on the existing protected exact-artifact release and owner-approved recovery workflows; do not replace them with an ungated CLI invocation. Reconcile configuration with live bindings and all release evidence before authorizing a future Wrangler production path.
