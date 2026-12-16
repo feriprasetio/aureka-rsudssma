@@ -1,0 +1,48 @@
+// Public dashboard-only artifact: exact hosted origin, no live traffic.
+import {chromium} from "playwright";
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+import path from "node:path";
+const root=path.resolve(process.argv[2]||"apps/web/dist");
+const base=new URL("https://feriprasetio.github.io/aureka-rsudssma/");
+const mime={".html":"text/html; charset=utf-8",".js":"text/javascript",".css":"text/css",".wasm":"application/wasm",".svg":"image/svg+xml",".png":"image/png",".webp":"image/webp",".ico":"image/x-icon",".woff":"font/woff",".woff2":"font/woff2",".webmanifest":"application/manifest+json"};
+const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+try {
+  const context=await browser.newContext({serviceWorkers:"block"});
+  const denied=[],errors=[];
+  await context.route("**/*",async route=>{
+    const req=route.request(),url=new URL(req.url());
+    const reject=()=>{denied.push(url.href);return route.abort();};
+    if(req.method()!=="GET"||url.origin!==base.origin||!url.pathname.startsWith(base.pathname))return reject();
+    const rel=decodeURIComponent(url.pathname.slice(base.pathname.length))||"index.html";
+    const file=path.resolve(root,rel);
+    if(!file.startsWith(root+path.sep)||!mime[path.extname(file)])return reject();
+    try{return await route.fulfill({status:200,contentType:mime[path.extname(file)],body:await readFile(file)});}
+    catch{return reject();}
+  });
+  const page=await context.newPage();
+  page.on("pageerror",error=>errors.push(error.message));
+  for(const width of [390,1366]){
+    await page.setViewportSize({width,height:844});
+    for(const fragment of ["","#/dashboard","#landing","#native-session","#v/invalid"]){
+      await page.goto(base.href+fragment);
+      await page.locator("#actionable-dashboard").waitFor({state:"visible"});
+      assert.equal(await page.locator("#public-landing,#native-session,#header-account,#preview,aureka-managed-auth").count(),0);
+      await page.locator("#dashboard-only-status").waitFor();
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+    }
+    for(const fragment of ["#/register-pasien","#/indikator-mutu/monitoring","#/pengaturan/profile","#/manajemen-risiko/register","#/nara-ai"]){
+      await page.goto(base.href+fragment);
+      await page.locator("#workspace-data-unavailable").waitFor();
+      assert.equal(await page.locator("#hosted-quality-reader,#verified-account-workspace,#risk-advisory,#native-session,#preview,aureka-managed-auth").count(),0);
+      assert.equal(await page.locator("#workspace-data-unavailable input:not([disabled]),#workspace-data-unavailable textarea:not([disabled]),#workspace-data-unavailable button:not([disabled])").count(),0);
+    }
+    await page.goto(base.href+"#/pengaturan/appearance");
+    await page.locator("#workspace-route").waitFor();
+    await page.locator("#theme").selectOption("modern");
+    await page.waitForFunction(()=>document.querySelector(".shell")?.dataset.theme==="modern");
+  }
+  assert.deepEqual(denied,[],"no requests outside approved static assets");
+  assert.deepEqual(errors,[]);
+  console.log("Anonymous dashboard and read-only workspace checks passed; no API requests.");
+}finally{await browser.close();}
