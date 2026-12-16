@@ -121,7 +121,7 @@ const PAGES_ORIGIN: &str = "https://aureka-rsudssma.pages.dev";
 const GITHUB_ORIGIN: &str = "https://feriprasetio.github.io";
 const GITHUB_API_ORIGIN: &str = "https://aureka-github-auth.feri-prasetio.workers.dev";
 
-fn github_release_location() -> bool {
+pub(crate) fn github_release_location() -> bool {
     web_sys::window().is_some_and(|window| {
         let location = window.location();
         location.origin().ok().as_deref() == Some(GITHUB_ORIGIN)
