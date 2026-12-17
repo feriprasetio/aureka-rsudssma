@@ -1,4 +1,29 @@
 {
+  "legacy_public_header_controls": {
+    "status": "implemented_pending_ci",
+    "target_sha": "9b15645ffc149b06521c1d29e2b1d75857cf317b",
+    "target_parent_sha": "7d258af3d8d9449e2953c7d5e1615569706df365",
+    "source_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "public_header_reference_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "scope": "Restore public header button behavior and a searchable canonical indicator catalog without publication measurements.",
+    "changed_files": [
+      "DESIGN.md",
+      "apps/web/src/main.rs",
+      "apps/web/src/public_landing.rs",
+      "apps/web/style.css",
+      "audit/browser-github-dashboard-only.mjs",
+      "audit/browser-github-pages.mjs",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "verification": [
+      "git diff --check",
+      "cargo fmt --all",
+      "node --check on updated browser scripts"
+    ],
+    "ci_evidence": "Pending required repository checks and live Pages readback.",
+    "next_gate": "Verify public navigation, mode persistence, indicator search and the GitHub Pages build marker."
+  },
   "workspace_header_navigation_search": {
     "status": "implemented_pending_ci",
     "target_sha": "744fe23addd50c296aeb7bd513c58c8c603767c0",
