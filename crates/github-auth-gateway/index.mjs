@@ -69,6 +69,8 @@ export default {
     const url = new URL(request.url);
     const allowed = request.headers.get("Origin") === FRONTEND;
     if (!allowed || url.origin !== GATEWAY) return fail(403,false);
+    if (["/api/v1/managed/rooms","/api/v1/managed/registration"].includes(url.pathname)
+        && env.AUREKA_MANAGED_REGISTRATION_ENABLED !== "1") return fail(403,true);
     const quality = url.pathname === QUALITY_READ && env.AUREKA_QUALITY_GATEWAY_ENABLED === "1";
     const method = quality ? "POST" : routes.get(url.pathname);
     if (!method || url.search || request.headers.has("Cookie")) return fail(403,true);

@@ -44,14 +44,23 @@ test("accept an empty POST body stream as Cloudflare Workers deliver it, reject 
   assert.equal(calls,1);
 });
 
+test("registration and rooms are closed by default",async()=>{
+ let calls=0;
+ const env={AUREKA_API:{fetch:async()=>{calls++;return Response.json({});}}};
+ for(const request of [req("/api/v1/managed/rooms","GET"),req("/api/v1/managed/registration","POST",{Authorization:"Bearer aaa.bbb.ccc"})]){
+   assert.equal((await gateway.fetch(request,env)).status,403);
+ }
+ assert.equal(calls,0);
+});
+
 test("active room directory is public but cannot forward credentials",async()=>{
- const env={AUREKA_API:{fetch:async r=>{assert.equal(r.headers.get("Authorization"),null);return Response.json({rooms:[]});}}};
+ const env={AUREKA_MANAGED_REGISTRATION_ENABLED:"1",AUREKA_API:{fetch:async r=>{assert.equal(r.headers.get("Authorization"),null);return Response.json({rooms:[]});}}};
  assert.equal((await gateway.fetch(req("/api/v1/managed/rooms","GET"),env)).status,200);
  assert.equal((await gateway.fetch(req("/api/v1/managed/rooms","GET",{Authorization:"Bearer aaa.bbb.ccc"}),env)).status,401);
 });
 test("registration forwards only a bounded JSON request with a provider JWT",async()=>{
  const path="/api/v1/managed/registration";const body=JSON.stringify({username:"pic.unit",room_id:"1"});
- const env={AUREKA_API:{fetch:async r=>{assert.equal(await r.text(),body);assert.equal(r.headers.get("Authorization"),"Bearer aaa.bbb.ccc");return Response.json({submitted:true});}}};
+ const env={AUREKA_MANAGED_REGISTRATION_ENABLED:"1",AUREKA_API:{fetch:async r=>{assert.equal(await r.text(),body);assert.equal(r.headers.get("Authorization"),"Bearer aaa.bbb.ccc");return Response.json({submitted:true});}}};
  const make=(b,auth)=>new Request(host+path,{method:"POST",body:b,headers:{Origin:origin,"CF-Connecting-IP":"192.0.2.1","Content-Type":"application/json",Authorization:auth}});
  assert.equal((await gateway.fetch(make(body,"Bearer aaa.bbb.ccc"),env)).status,200);
  assert.equal((await gateway.fetch(make(body,"Bearer "+"a".repeat(64)),env)).status,401);

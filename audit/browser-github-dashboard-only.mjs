@@ -22,9 +22,14 @@ try {
   });
   const page=await context.newPage();
   page.on("pageerror",error=>errors.push(error.message));
-  for(const width of [320,390,768,769,1000,1001,1366]){
+  for(const width of [320,360,390,768,769,1000,1001,1366,1440]){
     await page.setViewportSize({width,height:844});
-    for(const fragment of ["","#/dashboard","#native-session","#v/invalid"]){
+    for(const fragment of ["","#native-session","#v/invalid","#landing"]){
+      await page.goto(base.href+fragment);
+      await page.locator(fragment.startsWith("#v/")?"#landing-verifikasi":"#public-landing").waitFor();
+      assert.equal(await page.locator("#actionable-dashboard,#native-session,aureka-managed-auth").count(),0);
+    }
+    for(const fragment of ["#/dashboard"]){
       await page.goto(base.href+fragment);
       await page.locator("#actionable-dashboard").waitFor({state:"visible"});
       assert.equal(await page.locator("#public-landing,#native-session,#header-account,#preview,aureka-managed-auth").count(),0);
@@ -63,7 +68,7 @@ try {
     await page.locator("#landing-verifikasi h2").waitFor();
     await publicHeader.locator('a[href="#landing-verifikasi"][aria-current="location"]').waitFor();
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
-    await publicHeader.getByRole("link",{name:"Masuk ke AUREKA",exact:true}).click();
+    await publicHeader.getByRole("link",{name:"Lihat pratinjau",exact:true}).click();
     await page.locator("#actionable-dashboard").waitFor();
     for(const fragment of ["#/register-pasien","#/indikator-mutu/monitoring","#/pengaturan/profile","#/manajemen-risiko/register","#/nara-ai"]){
       await page.goto(base.href+fragment);

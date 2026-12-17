@@ -22,7 +22,7 @@ The Rust workspace header follows the legacy single-row arrangement on desktop a
 
 ## Public landing
 
-The explicit `#landing` route uses the public AUREKA layout with a wordmark, public section navigation, a one-click moon/sun mode toggle, and the Masuk ke AUREKA action. The public build opens its read-only dashboard from that action. The public navigation moves to the bottom dock on phones. The public indicator catalog uses the canonical indicator names and codes. Public sections link to existing destinations. The dashboard-only release keeps session entry and live data unavailable.
+The explicit `#landing` route uses the public AUREKA layout with a wordmark, public section navigation, a one-click moon/sun mode toggle, and the Masuk ke AUREKA action. The read-only GitHub build opens the landing page by default and labels its dashboard action Lihat pratinjau. The public navigation moves to the bottom dock on phones. The public indicator catalog uses the canonical indicator names and codes. Public sections link to existing destinations. The dashboard-only release keeps session entry and live data unavailable.
 
 ## Acceptance
 Verify actual source versus target route/role/workspace behavior, responsive layouts, theme/mode preferences, contrast, typography, keyboard and accessible focus, screenshots and browser interactions. Synthetic preview does not establish full operational parity.
