@@ -581,7 +581,7 @@ aureka-managed-auth{display:block;min-width:0}aureka-managed-auth form{display:g
 .shell[data-entry=true]:has(#native-session) .preferences label {margin:0;color:var(--header-text);font-size:.82rem}
 .shell[data-entry=true]:has(#native-session) .preferences select {min-height:44px;background:var(--field);color:var(--text);border-color:var(--border);font-size:16px}
 /* Public landing. The links stay in the same public page at phone widths. */
-.legacy-arctic-shell .topbar.public-topbar{position:sticky;align-items:center;justify-content:space-between;padding-inline:clamp(12px,3vw,32px)}
+.legacy-arctic-shell .topbar.public-topbar{position:sticky;flex-wrap:nowrap;align-items:center;justify-content:space-between;padding-inline:clamp(12px,3vw,32px)}
 .public-topbar .brand{flex:none}
 .public-topbar #header-account{display:none}
 .legacy-arctic-shell .topbar.public-topbar .preferences{width:auto;flex-wrap:nowrap;justify-content:flex-end}
@@ -599,11 +599,12 @@ aureka-managed-auth{display:block;min-width:0}aureka-managed-auth form{display:g
 .public-landing-section p{color:var(--muted)}
 .public-landing-section a{display:inline-flex;align-items:center;min-height:44px;color:var(--accent);font-weight:650}
 .gateway-footer{text-align:center;color:var(--muted);font-size:.8rem}
-@media(max-width:960px){
+@media(max-width:1000px){
   .legacy-arctic-shell .topbar.public-topbar{flex-wrap:nowrap;gap:6px}
   .public-header-nav{position:fixed;inset:auto 0 0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;padding:4px 6px calc(4px + env(safe-area-inset-bottom));background:var(--surface);border-block-start:1px solid var(--border)}
   .public-header-nav a,.public-header-nav .public-nav-home{display:flex;justify-content:center;min-height:48px;padding-inline:2px;color:var(--text);font-size:.72rem}
   .public-header-nav .public-nav-full,.public-topbar .header-appearance>summary>span{display:none}
+  .public-topbar #gateway-access{padding-inline:10px;font-size:.8rem}
   .public-header-nav .public-nav-short{display:inline}
   #public-landing .gateway-footer{padding-block-end:calc(72px + env(safe-area-inset-bottom))}
 }
@@ -712,4 +713,4 @@ aureka-managed-auth{display:block;min-width:0}aureka-managed-auth form{display:g
   #workspace-search-panel{width:min(360px,calc(100vw - 24px))}
 }
 
-@media(max-width:960px){.public-topbar .preferences{position:relative}.public-topbar .header-appearance{position:static}.public-topbar .header-appearance>summary{min-width:44px;justify-content:center}}
+@media(max-width:1000px){.public-topbar .preferences{position:relative}.public-topbar .header-appearance{position:static}.public-topbar .header-appearance>summary{min-width:44px;justify-content:center}}

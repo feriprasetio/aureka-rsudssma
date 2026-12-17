@@ -22,7 +22,7 @@ try {
   });
   const page=await context.newPage();
   page.on("pageerror",error=>errors.push(error.message));
-  for(const width of [320,390,768,769,1366]){
+  for(const width of [320,390,768,769,1000,1001,1366]){
     await page.setViewportSize({width,height:844});
     for(const fragment of ["","#/dashboard","#native-session","#v/invalid"]){
       await page.goto(base.href+fragment);
@@ -38,7 +38,7 @@ try {
     for (const name of ["Indikator Mutu","Keselamatan Pasien","Manajemen Risiko","Verifikasi"]) {
       assert.equal(await publicHeader.getByRole("link",{name,exact:true}).isVisible(),true);
     }
-    assert.equal(await publicHeader.getByRole("link",{name:"Beranda",exact:true}).isVisible(),width<=960);
+    assert.equal(await publicHeader.getByRole("link",{name:"Beranda",exact:true}).isVisible(),width<=1000);
     assert.equal(await page.locator("#actionable-dashboard,#native-session").count(),0);
     await publicHeader.getByRole("link",{name:"Verifikasi",exact:true}).click();
     await page.waitForURL("**/#landing-verifikasi");
