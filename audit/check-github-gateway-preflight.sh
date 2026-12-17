@@ -26,3 +26,30 @@ check_route /api/v1/managed/supabase-login POST content-type
 check_route /api/v1/managed/active GET authorization
 check_route /api/v1/managed/logout POST authorization
 check_route /api/v1/quality/read-bundle POST authorization,content-type
+
+# A randomly generated token is not issued by the application. Exercise the
+# backend denial path without signing in or mutating data.
+token="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
+check_read_denial() {
+  local path="$1" expected_status="$2" expected_error="$3" response status body
+  shift 3
+  if ! response="$(curl --silent --show-error --max-time 20 \
+    --write-out '\n%{http_code}' --header "Origin: $frontend" \
+    --header "Authorization: Bearer $token" "$@" "$gateway$path")"; then
+    echo "GitHub Pages gateway read probe failed for $path" >&2
+    return 1
+  fi
+  status="${response##*$'\n'}"
+  body="${response%$'\n'*}"
+  if [[ "$status" != "$expected_status" ]] ||
+    ! python3 -c 'import json, sys; sys.exit(json.load(sys.stdin).get("error") != sys.argv[1])' \
+      "$expected_error" <<< "$body" 2>/dev/null; then
+    echo "GitHub Pages gateway returned an unexpected read denial for $path (HTTP $status)" >&2
+    return 1
+  fi
+}
+
+check_read_denial /api/v1/managed/active 401 unauthorized
+check_read_denial /api/v1/quality/read-bundle 403 forbidden \
+  --header 'Content-Type: application/json' \
+  --data '{"room_id":1,"year":2027,"limit":1,"after":null}'
