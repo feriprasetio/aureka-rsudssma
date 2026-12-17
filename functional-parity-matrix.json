@@ -5,7 +5,7 @@
     "target_parent_sha": "a6c2525315899cc9d3f79afe0f8e6b11b438f9ef",
     "source_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
     "header_reference_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
-    "scope": "Place the existing navigation search in the header with responsive search control and keyboard focus management.",
+    "scope": "Place the existing navigation search in the header with responsive search control and keyboard focus management. Restore the explicit public landing route, visible public navigation, and build-specific call to action.",
     "changed_files": [
       "DESIGN.md",
       "apps/web/src/main.rs",
@@ -13,14 +13,17 @@
       "apps/web/style.css",
       "audit/browser-github-dashboard-only.mjs",
       "migration-state.json",
-      "functional-parity-matrix.json"
+      "functional-parity-matrix.json",
+      "apps/web/src/public_landing.rs",
+      "audit/browser-github-pages.mjs"
     ],
     "verification": [
       "git diff --check",
       "node --check audit/browser-github-dashboard-only.mjs"
     ],
     "ci_evidence": "Pending required repository checks and live Pages readback.",
-    "next_gate": "Verify the published dashboard header and its navigation search after required CI."
+    "next_gate": "Verify the published dashboard header and its navigation search after required CI.",
+    "landing_implementation_sha": "3cd48a55f758236b1ae52707ba7f3d00910fc245"
   },
   "workspace_header_restoration": {
     "status": "implemented_pending_ci",
