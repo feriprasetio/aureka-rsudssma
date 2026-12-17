@@ -61,6 +61,7 @@ jobs:
           trap 'kill $! 2>/dev/null || true' EXIT
           for i in $(seq 1 30); do if curl -fs http://127.0.0.1:8765/ >/dev/null; then break; fi; sleep 1; done
           node "$RUNNER_TEMP/aureka-browser/browser-preview.mjs"
+          mv apps/web/dist apps/web/dist-local
       - name: Run isolated project-subpath fixture regression (never published)
         env:
           # Explicit owner activation after the separate Worker is verified.
@@ -73,7 +74,7 @@ jobs:
           python3 audit/prepare-github-pages-preview.py
           AUREKA_VISUAL_REVIEW_DIR="$RUNNER_TEMP/aureka-ui-review" node "$RUNNER_TEMP/aureka-browser/browser-github-pages.mjs" apps/web/dist
           git diff --exit-code
-
+          mv apps/web/dist apps/web/dist-fixture
       - name: Build and validate isolated Supabase candidate (never automatically published)
         env:
           AUREKA_API_ORIGIN: https://aureka-github-auth.feri-prasetio.workers.dev
@@ -88,10 +89,11 @@ jobs:
           node "$RUNNER_TEMP/aureka-browser/browser-github-production.mjs" apps/web/dist
           git diff --exit-code
           printf '%s\n' "$GITHUB_SHA" > apps/web/dist/aureka-build.txt
+          mv apps/web/dist apps/web/dist-supabase-github
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: aureka-supabase-github-pages-candidate
-          path: apps/web/dist/
+          path: apps/web/dist-supabase-github/
           if-no-files-found: error
           retention-days: 7
       - name: Build isolated Supabase Cloudflare Pages root candidate (no deploy)
@@ -110,10 +112,11 @@ jobs:
           AUREKA_BROWSER_CLOUDFLARE=1 node "$RUNNER_TEMP/aureka-browser/browser-github-production.mjs" apps/web/dist
           printf '%s\n' "$GITHUB_SHA" > apps/web/dist/aureka-build.txt
           git diff --exit-code
+          mv apps/web/dist apps/web/dist-supabase-cloudflare
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: aureka-supabase-cloudflare-pages-candidate
-          path: apps/web/dist/
+          path: apps/web/dist-supabase-cloudflare/
           if-no-files-found: error
           retention-days: 7
       - name: Build and validate isolated Neon authentication candidate (no deploy)
@@ -124,7 +127,7 @@ jobs:
           set -euo pipefail
           unset AUREKA_STAFF_ORIGIN AUREKA_PUBLIC_STAFF_PORTAL_AVAILABLE AUREKA_AUTH_PROVIDER AUREKA_SUPABASE_USERNAME_ENABLED
           # Do not reuse a Cloudflare candidate artifact for the recovery release.
-          rm -rf apps/web/dist
+          test ! -e apps/web/dist
           AUREKA_PREVIEW_PUBLIC_URL=/aureka-rsudssma/ bash scripts/build-pages-preview.sh
           python3 audit/prepare-github-pages-release.py
           test ! -e apps/web/dist/_worker.js
@@ -133,13 +136,14 @@ jobs:
           node "$RUNNER_TEMP/aureka-browser/browser-github-production.mjs" apps/web/dist
           git diff --exit-code
           printf '%s\n' "$GITHUB_SHA" > apps/web/dist/aureka-build.txt
+          mv apps/web/dist apps/web/dist-neon
       - name: Build exact read-only dashboard for GitHub Pages
         env:
           AUREKA_GITHUB_DASHBOARD_ONLY: '1'
         run: |
           set -euo pipefail
           unset AUREKA_API_ORIGIN AUREKA_NEON_AUTH_URL AUREKA_STAFF_ORIGIN AUREKA_AUTH_PROVIDER AUREKA_PUBLIC_STAFF_PORTAL_AVAILABLE AUREKA_SUPABASE_USERNAME_ENABLED
-          rm -rf apps/web/dist
+          test ! -e apps/web/dist
           AUREKA_PREVIEW_PUBLIC_URL=/aureka-rsudssma/ bash scripts/build-pages-preview.sh
           python3 audit/prepare-github-pages-preview.py
           node "$RUNNER_TEMP/aureka-browser/browser-github-dashboard-only.mjs" apps/web/dist

@@ -194,12 +194,13 @@ mod preview {
         if hash == "#landing" || crate::public_landing::is_landing_section(&hash) {
             return hash;
         }
-        if github_dashboard_only()
-            && (hash == "#native-session"
-                || hash.starts_with("#v/")
-                || current_workspace(&hash).is_none())
-        {
-            return "#/dashboard".to_owned();
+        if github_dashboard_only() {
+            if hash.starts_with("#v/") {
+                return "#landing-verifikasi".to_owned();
+            }
+            if hash == "#native-session" || current_workspace(&hash).is_none() {
+                return "#landing".to_owned();
+            }
         }
         // Public root on hosted origins. Retain isolated loopback laboratory.
         if hash.is_empty() && !crate::staging_session::local_origin() {
@@ -486,7 +487,7 @@ mod preview {
                         <Show when=landing_route>
                             <a id="gateway-access" class="entry-primary"
                                 href=move || if dashboard_only || signed_in() { "#/dashboard" } else { "#native-session" }>
-                                {move || if signed_in() { "Buka workspace" } else { "Masuk ke AUREKA" }}
+                                {move || if dashboard_only { "Lihat pratinjau" } else if signed_in() { "Buka workspace" } else { "Masuk ke AUREKA" }}
                             </a>
                         </Show>
                         <Show when=move || !dashboard_only>
