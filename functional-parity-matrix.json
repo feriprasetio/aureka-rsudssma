@@ -1,4 +1,23 @@
 {
+  "public_entry_preview": {
+    "status": "implemented_pending_ci",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "target_sha": "6e6b49fdffca3f349528be26416630608beeaf86",
+    "target_parent_sha": "3382a4daf4147d89f158b03189e2eec709a5e32d",
+    "changed_files": [
+      ".github/workflows/github-pages-preview.yml",
+      "DESIGN.md",
+      "apps/web/src/main.rs",
+      "audit/browser-github-dashboard-only.mjs",
+      "migration-state.json"
+    ],
+    "checks": [
+      "node --check audit/browser-github-dashboard-only.mjs",
+      "git diff --check"
+    ],
+    "next_gate": "GitHub Pages production release Playwright checks on this PR. Auth gateway and issuer validation remain pending.",
+    "release_allowed": false
+  },
   "legacy_public_header_controls": {
     "status": "implemented_pending_ci",
     "target_sha": "9b15645ffc149b06521c1d29e2b1d75857cf317b",
