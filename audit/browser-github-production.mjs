@@ -4,8 +4,35 @@ import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import path from "node:path";
 const root=path.resolve(process.argv[2]||"apps/web/dist");
-const base=new URL("https://feriprasetio.github.io/aureka-rsudssma/");
-const api="https://aureka-github-auth.feri-prasetio.workers.dev";
+const cloudflare = process.env.AUREKA_BROWSER_CLOUDFLARE === "1";
+const base = new URL(cloudflare ? "https://aureka-rsudssma.pages.dev/" : "https://feriprasetio.github.io/aureka-rsudssma/");
+const api = cloudflare ? base.origin : "https://aureka-github-auth.feri-prasetio.workers.dev";
+const pagesProxy = cloudflare
+  ? (await import("data:text/javascript;base64," + (await readFile(path.join(root, "_worker.js"))).toString("base64"))).default
+  : null;
+
+async function fulfillApi(route, fixture) {
+  if (!pagesProxy) return route.fulfill(fixture);
+  const browserRequest = route.request();
+  const body = browserRequest.postDataBuffer();
+  const request = new Request(browserRequest.url(), {
+    method: browserRequest.method(),
+    headers: await browserRequest.allHeaders(),
+    ...(body ? {body} : {})
+  });
+  const response = await pagesProxy.fetch(request, {
+    AUREKA_API: {fetch: async forwarded => {
+      assert.equal(forwarded.url, request.url);
+      assert.equal(forwarded.headers.get("Cookie"), null);
+      assert.equal(forwarded.headers.get("Authorization"), request.headers.get("Authorization"));
+      assert.equal(await forwarded.text(), body?.toString() ?? "");
+      assert.equal(forwarded.headers.get("Origin"), request.method === "POST" ? base.origin : null);
+      return new Response(fixture.body, {status:fixture.status, headers:{"Content-Type":fixture.contentType}});
+    }}
+  });
+  assert.equal(response.headers.get("Cache-Control"), "no-store");
+  return route.fulfill({status:response.status, headers:Object.fromEntries(response.headers), body:await response.text()});
+}
 const fixtureSession={user_id:"00000000-0000-4000-8000-000000000001",role_code:"ADMIN",primary_room_id:null,must_change_password:false};
 const fixtureToken="a".repeat(64);
 let sessionReadbacks=0;
@@ -21,32 +48,32 @@ try {
     const url=new URL(route.request().url());
     if(url.origin===api && url.pathname==="/api/v1/managed/supabase-login") {
       const cors={"access-control-allow-origin":base.origin,"access-control-allow-methods":"POST","access-control-allow-headers":"content-type","cache-control":"no-store"};
-      if(route.request().method()==="OPTIONS") return route.fulfill({status:204,headers:cors});
+      if(route.request().method()==="OPTIONS") return fulfillApi(route,{status:204,headers:cors});
       const request=route.request();
       assert.equal(request.method(),"POST");
       assert.equal(request.headers().authorization,undefined);
       assert.deepEqual(request.postDataJSON(),{email:"synthetic@example.invalid",password:"fixture-only-password"});
       supabaseLogins++;
-      return route.fulfill({status:200,headers:cors,contentType:"application/json",body:JSON.stringify({access_token:fixtureToken,expires_in:240,session:fixtureSession})});
+      return fulfillApi(route,{status:200,headers:cors,contentType:"application/json",body:JSON.stringify({access_token:fixtureToken,expires_in:240,session:fixtureSession})});
     }
     if(url.origin===api && url.pathname==="/api/v1/managed/active") {
       const cors={"access-control-allow-origin":base.origin,"access-control-allow-methods":"GET","access-control-allow-headers":"authorization","cache-control":"no-store"};
-      if(route.request().method()==="OPTIONS") return route.fulfill({status:204,headers:cors});
+      if(route.request().method()==="OPTIONS") return fulfillApi(route,{status:204,headers:cors});
       if(route.request().method()!=="GET" || route.request().headers().authorization!=="Bearer "+fixtureToken)
-        return route.fulfill({status:401,headers:cors,contentType:"application/json",body:'{"error":"unauthorized"}'});
+        return fulfillApi(route,{status:401,headers:cors,contentType:"application/json",body:'{"error":"unauthorized"}'});
       sessionReadbacks++;
-      return route.fulfill({status:200,headers:cors,contentType:"application/json",body:JSON.stringify(fixtureSession)});
+      return fulfillApi(route,{status:200,headers:cors,contentType:"application/json",body:JSON.stringify(fixtureSession)});
     }
     if(url.origin===api && url.pathname==="/api/v1/quality/read-bundle"){
       const cors={"access-control-allow-origin":base.origin,"access-control-allow-methods":"POST","access-control-allow-headers":"authorization,content-type","cache-control":"no-store"};
-      if(route.request().method()==="OPTIONS") return route.fulfill({status:204,headers:cors});
+      if(route.request().method()==="OPTIONS") return fulfillApi(route,{status:204,headers:cors});
       if(route.request().method()!=="POST"||route.request().headers().authorization!=="Bearer "+fixtureToken)
-        return route.fulfill({status:401,headers:cors,contentType:"application/json",body:'{"error":"unauthorized"}'});
+        return fulfillApi(route,{status:401,headers:cors,contentType:"application/json",body:'{"error":"unauthorized"}'});
       const input=route.request().postDataJSON();
       const cursor="00000000-0000-4000-8000-000000000020";
       assert.deepEqual(input,{room_id:30,year:2027,limit:20,after:qualityMode==="next"||qualityMode==="replay"?cursor:null});
       qualityReads++;
-      if(qualityMode==="denied") return route.fulfill({status:403,headers:cors,contentType:"application/json",body:'{"error":"forbidden"}'});
+      if(qualityMode==="denied") return fulfillApi(route,{status:403,headers:cors,contentType:"application/json",body:'{"error":"forbidden"}'});
       const room=qualityMode==="wrong-scope"?31:30;
       const body={room_id:room,year:2027,
         profiles:{room_id:room,year:2027,next_cursor:qualityMode==="valid"||qualityMode==="replay"?cursor:null,
@@ -56,7 +83,7 @@ try {
           })},
         month_counts:{room_id:room,year:2027,items:[{room_id:room,month:1,measurement_grain:"monthly",total:0}]},
         reporting_status:{room_id:room,year:2027,items:[]}};
-      return route.fulfill({status:200,headers:cors,contentType:"application/json",body:JSON.stringify(body)});
+      return fulfillApi(route,{status:200,headers:cors,contentType:"application/json",body:JSON.stringify(body)});
     }
     if(url.origin!==base.origin||!url.pathname.startsWith(base.pathname)) return route.abort();
     const rel=decodeURIComponent(url.pathname.slice(base.pathname.length))||"index.html";
