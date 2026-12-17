@@ -404,6 +404,14 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
         {
             return Err(AuthError::Unavailable);
         }
+        if matches!(path.as_str(), ROOMS_PATH | REGISTRATION_PATH)
+            && env
+                .var("AUREKA_MANAGED_REGISTRATION_ENABLED")
+                .ok()
+                .is_none_or(|v| v.to_string() != "1")
+        {
+            return Err(AuthError::Unavailable);
+        }
         let supabase_managed = env
             .var("AUREKA_SUPABASE_MANAGED_LOGIN_ENABLED")
             .ok()
@@ -515,11 +523,11 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
             if !valid {
                 return Err(AuthError::Invalid);
             }
-            tx.execute("INSERT INTO aureka_auth.managed_registration_requests(issuer,subject,requested_username,requested_room_id)
+            let inserted = tx.execute("INSERT INTO aureka_auth.managed_registration_requests(issuer,subject,requested_username,requested_room_id)
                 VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING", &[&issuer,&subject,&form.username,&room])
                 .await.map_err(|_| AuthError::Unavailable)?;
             tx.commit().await.map_err(|_| AuthError::Unavailable)?;
-            return Ok(json!({"submitted":true}));
+            return Ok(json!({"submitted":inserted == 1}));
         }
         if method == Method::Post {
             let seconds = expiry
