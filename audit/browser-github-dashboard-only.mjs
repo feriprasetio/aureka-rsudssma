@@ -61,7 +61,7 @@ try {
     await verifyLink.click();
     await page.waitForURL("**/#landing-verifikasi");
     await page.locator("#landing-verifikasi h2").waitFor();
-    assert.equal(await verifyLink.getAttribute("aria-current"),"location");
+    await publicHeader.locator('a[href="#landing-verifikasi"][aria-current="location"]').waitFor();
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
     await publicHeader.getByRole("link",{name:"Masuk ke AUREKA",exact:true}).click();
     await page.locator("#actionable-dashboard").waitFor();
