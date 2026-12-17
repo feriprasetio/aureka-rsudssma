@@ -1,7 +1,7 @@
 {
   "github_pages_connected_publication": {
     "status": "candidate",
-    "target_parent_sha": "a6c2525315899cc9d3f79afe0f8e6b11b438f9ef",
+    "target_parent_sha": "7d258af3d8d9449e2953c7d5e1615569706df365",
     "source_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
     "changed_files": [
       ".github/workflows/github-pages-preview.yml",
@@ -11,14 +11,14 @@
       "functional-parity-matrix.json"
     ],
     "verification": "bash -n audit/check-github-gateway-preflight.sh; synthetic allowed and denied preflight checks; live preflight stopped at HTTP 404; git diff --check.",
-    "ci_evidence": "Pending authenticated candidate workflow.",
+    "ci_evidence": "Initial GitHub Pages browser CI failed on an overly strict Cache-Control assertion. Assertion corrected and CI rerun pending.",
     "remaining_blockers": "The production Cloudflare gateway returns HTTP 404 and release_allowed remains false. Protected authenticated and clinical write acceptance is pending.",
     "next_gate": "Complete release evidence and enable the connected mode after gateway and Neon acceptance.",
     "release_allowed": false
   },
   "github_gateway_transport_candidate": {
     "status": "candidate_unit_verified",
-    "target_parent_sha": "a6c2525315899cc9d3f79afe0f8e6b11b438f9ef",
+    "target_parent_sha": "7d258af3d8d9449e2953c7d5e1615569706df365",
     "source_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
     "changed_files": [
       ".github/workflows/github-pages-preview.yml",
@@ -30,10 +30,36 @@
     ],
     "scope": "Run the GitHub Pages candidate from #landing through the actual gateway and a synthetic Worker service binding. Exercise managed login, session readback, scoped quality reads and session revocation. Reject non-JSON success at the gateway.",
     "verification": "26 JavaScript tests passed; node --check audit/browser-github-production.mjs; git diff --check.",
-    "ci_evidence": "Browser/WASM candidate CI pending.",
+    "ci_evidence": "Initial GitHub Pages browser CI failed on an overly strict Cache-Control assertion. Assertion corrected and CI rerun pending.",
     "remaining_blockers": "Live Worker and gateway activation, Hyperdrive quality binding and protected acceptance. The session revocation fixture is not a Neon write test, and clinical mutation ports remain incomplete.",
     "next_gate": "Candidate browser CI and protected release evidence.",
     "release_allowed": false
+  },
+  "workspace_header_navigation_search": {
+    "status": "implemented_pending_ci",
+    "target_sha": "744fe23addd50c296aeb7bd513c58c8c603767c0",
+    "target_parent_sha": "a6c2525315899cc9d3f79afe0f8e6b11b438f9ef",
+    "source_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "header_reference_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "scope": "Place the existing navigation search in the header with responsive search control and keyboard focus management. Restore the explicit public landing route, visible public navigation, and build-specific call to action.",
+    "changed_files": [
+      "DESIGN.md",
+      "apps/web/src/main.rs",
+      "apps/web/src/workspace_tools.rs",
+      "apps/web/style.css",
+      "audit/browser-github-dashboard-only.mjs",
+      "migration-state.json",
+      "functional-parity-matrix.json",
+      "apps/web/src/public_landing.rs",
+      "audit/browser-github-pages.mjs"
+    ],
+    "verification": [
+      "git diff --check",
+      "node --check audit/browser-github-dashboard-only.mjs"
+    ],
+    "ci_evidence": "Pending required repository checks and live Pages readback.",
+    "next_gate": "Verify the published dashboard header and its navigation search after required CI.",
+    "landing_implementation_sha": "3cd48a55f758236b1ae52707ba7f3d00910fc245"
   },
   "workspace_header_restoration": {
     "status": "implemented_pending_ci",

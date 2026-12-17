@@ -1,26 +1,83 @@
-//! Minimal public entry; no publication data, external calls or duplicate branding.
+//! Static public entry. Navigation never fetches clinical data or establishes a session.
 use leptos::prelude::*;
 
+const SECTIONS: [(&str, &str, &str, &str); 4] = [
+    (
+        "landing-mutu",
+        "Indikator Mutu",
+        "Lihat indikator dan bagian pemantauan mutu rumah sakit.",
+        "#/indikator-mutu",
+    ),
+    (
+        "landing-keselamatan",
+        "Keselamatan Pasien",
+        "Buka bagian keselamatan pasien dan pelaporan insiden.",
+        "#/keselamatan-pasien/incidents",
+    ),
+    (
+        "landing-risiko",
+        "Manajemen Risiko",
+        "Buka bagian manajemen risiko rumah sakit.",
+        "#/manajemen-risiko/register",
+    ),
+    (
+        "landing-verifikasi",
+        "Verifikasi",
+        "Periksa status sertifikat di portal publik AUREKA.",
+        "https://feriprasetio.github.io/AUREKA-Hospital-Quality-Intelligence/#trust",
+    ),
+];
+
+pub fn is_landing_section(hash: &str) -> bool {
+    hash.strip_prefix('#')
+        .is_some_and(|id| SECTIONS.iter().any(|(section, ..)| *section == id))
+}
+
 #[component]
-pub fn PublicLanding(signed_in: bool) -> impl IntoView {
+pub fn PublicNavigation() -> impl IntoView {
     view! {
-        <section id="public-landing" class="public-entry minimal-gateway"
-            data-landing-design="v6-minimal" aria-label="Beranda AUREKA">
-            <div class="gateway-composition">
-                <figure class="gateway-mascot">
-                    <div class="gateway-mascot-frame">
-                        <img class="nara-avatar" src="./models/nara-tengkawang-portrait.webp"
-                            alt="NARA Tengkawang" width="152" height="177" decoding="async"/>
-                    </div>
-                    <figcaption>"NARA Tengkawang"</figcaption>
-                </figure>
-                <div class="gateway-brand">
-                    <h1><crate::branding::BrandLogo variant="full"/></h1>
-                    <a id="gateway-access" class="entry-primary"
-                        href=if signed_in { "#/dashboard" } else { "#native-session" }>
-                        {if signed_in { "Buka workspace" } else { "Masuk ke AUREKA" }}
-                    </a>
+        <nav class="public-header-nav" aria-label="Navigasi publik">
+            <a class="public-nav-home" href="#landing">"Beranda"</a>
+            {SECTIONS.into_iter().map(|(id, label, _, _)| view! {
+                <a href=format!("#{id}") aria-label=label>
+                    <span class="public-nav-full">{label}</span>
+                    <span class="public-nav-short" aria-hidden="true">{match id {
+                        "landing-mutu" => "Mutu",
+                        "landing-keselamatan" => "Keselamatan",
+                        "landing-risiko" => "Risiko",
+                        _ => "Verifikasi",
+                    }}</span>
+                </a>
+            }).collect_view()}
+        </nav>
+    }
+}
+
+#[component]
+pub fn PublicLanding() -> impl IntoView {
+    view! {
+        <section id="public-landing" class="public-entry"
+            data-landing-design="public-overview" aria-label="Beranda AUREKA">
+            <div class="public-landing-hero">
+                <p class="eyebrow">"AUREKA · RSUD Sultan Syarif Mohamad Alkadrie"</p>
+                <h1>"Mutu dan keselamatan pasien di RSUD Kota Pontianak"</h1>
+                <div class="entry-actions">
+                    <a class="entry-primary" href="#landing-mutu">"Lihat indikator mutu"</a>
+                    <a class="public-landing-secondary" href="#landing-verifikasi">"Verifikasi sertifikat"</a>
                 </div>
+            </div>
+            <div class="public-landing-sections">
+                {SECTIONS.into_iter().map(|(id, label, description, href)| view! {
+                    <section id=id class="public-landing-section" aria-labelledby=format!("{id}-title")>
+                        <h2 id=format!("{id}-title")>{label}</h2>
+                        <p>{description}</p>
+                        {if href.starts_with("https://") {
+                            view! { <a href=href rel="noreferrer">"Buka verifikasi sertifikat"</a> }.into_any()
+                        } else {
+                            view! { <a href=href>{format!("Buka {label}")}</a> }.into_any()
+                        }}
+                    </section>
+                }).collect_view()}
             </div>
             <footer class="gateway-footer">
                 "RSUD Sultan Syarif Mohamad Alkadrie · Kota Pontianak"

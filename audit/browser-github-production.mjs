@@ -37,7 +37,7 @@ async function fulfillApi(route, fixture) {
       return new Response(fixture.body, {status:fixture.status, headers:{"Content-Type":fixture.contentType}});
     }}
   });
-  assert.equal(response.headers.get("Cache-Control"), "no-store");
+  assert.ok(response.headers.get("Cache-Control")?.split(",").some(directive => directive.trim() === "no-store"));
   return route.fulfill({status:response.status, headers:Object.fromEntries(response.headers), body:await response.text()});
 }
 const fixtureSession={user_id:"00000000-0000-4000-8000-000000000001",role_code:"ADMIN",primary_room_id:null,must_change_password:false};

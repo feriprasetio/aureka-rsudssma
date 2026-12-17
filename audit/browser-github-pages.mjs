@@ -36,14 +36,15 @@ try {
   await page.goto(base.href);
   await page.locator('.shell').waitFor();
   await page.locator('#public-landing').waitFor();
-  assert.equal(await page.locator('#public-landing').getAttribute('data-landing-design'),'v6-minimal');
+  assert.equal(await page.locator('#public-landing').getAttribute('data-landing-design'),'public-overview');
   assert.equal(await page.locator('#public-landing :is(.entry-tabs,.entry-indicator,.living-concierge,#public-risk,#public-safety)').count(),0);
   assert.equal(await page.locator('#workspace-nav').count(),0);
   assert.equal(await page.locator('#gateway-access').getAttribute('href'),'#native-session');
-  await page.locator('#public-landing .nara-avatar').evaluate(image=>image.decode());
-  assert.match(await page.locator('#public-landing .nara-avatar').getAttribute('src'),/nara-tengkawang-portrait\.webp$/);
+  await page.locator('.public-topbar .aureka-brand-compact').waitFor();
+  assert.equal(await page.locator('.public-header-nav a').count(),5);
   assert.equal(served.some(s=>s.endsWith('/models/nara-mascot.glb')),false);
   const entryRequests=served.length;
+  await page.locator('#header-appearance-trigger').click();
   for(const width of [320,390,768,1363,1440]){
     await page.setViewportSize({width,height:936});
     for(const theme of ['alkadrie','minimalis','modern']){
@@ -53,15 +54,15 @@ try {
         await page.waitForFunction(([theme,mode])=>document.querySelector('.shell')?.dataset.theme===theme&&document.querySelector('.shell')?.dataset.mode===mode,[theme,mode]);
         const state=await page.evaluate(()=>{
           const shell=document.querySelector('.shell'), entry=document.querySelector('#public-landing');
-          const logo=entry.querySelector('.aureka-brand-full').getBoundingClientRect();
-          const mascot=entry.querySelector('.gateway-mascot-frame').getBoundingClientRect();
-          return {overflow:document.documentElement.scrollWidth>innerWidth, overlap:logo.left<mascot.right&&logo.right>mascot.left&&logo.top<mascot.bottom&&logo.bottom>mascot.top, token:getComputedStyle(entry).color===getComputedStyle(shell).color, cta:entry.querySelector('#gateway-access').getBoundingClientRect().height, headerLogo:getComputedStyle(document.querySelector('.topbar>.brand')).display};
+          const logo=document.querySelector('.topbar>.brand').getBoundingClientRect();
+          const cta=document.querySelector('#gateway-access').getBoundingClientRect();
+          return {overflow:document.documentElement.scrollWidth>innerWidth, overlap:logo.left<cta.right&&logo.right>cta.left&&logo.top<cta.bottom&&logo.bottom>cta.top, token:getComputedStyle(entry).color===getComputedStyle(shell).color, cta:cta.height, headerLogo:logo.width};
         });
         assert.equal(state.overflow,false,'entry '+width+' '+theme+' '+mode);
-        assert.equal(state.overlap,false,'logo/mascot '+width);
+        assert.equal(state.overlap,false,'logo/CTA '+width);
         assert.equal(state.token,true);
         assert.ok(state.cta>=48);
-        assert.equal(state.headerLogo,'none');
+        assert.ok(state.headerLogo>0);
       }
     }
     if (visualOut && [390,1440].includes(width)) {
@@ -71,6 +72,7 @@ try {
   }
   await page.locator('#theme').selectOption('alkadrie');
   await page.locator('#mode').selectOption('system');
+  await page.locator('#header-appearance-trigger').click();
   assert.equal(served.length,entryRequests,'local entry interactions must not request data');
   await page.setViewportSize({width:390,height:844});
   const directEntry = page.locator('#header-account a.entry-primary');

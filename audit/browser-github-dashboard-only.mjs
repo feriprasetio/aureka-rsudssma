@@ -22,15 +22,30 @@ try {
   });
   const page=await context.newPage();
   page.on("pageerror",error=>errors.push(error.message));
-  for(const width of [320,390,768,769,1366]){
+  for(const width of [320,390,768,769,1000,1001,1366]){
     await page.setViewportSize({width,height:844});
-    for(const fragment of ["","#/dashboard","#landing","#native-session","#v/invalid"]){
+    for(const fragment of ["","#/dashboard","#native-session","#v/invalid"]){
       await page.goto(base.href+fragment);
       await page.locator("#actionable-dashboard").waitFor({state:"visible"});
       assert.equal(await page.locator("#public-landing,#native-session,#header-account,#preview,aureka-managed-auth").count(),0);
       await page.locator("#dashboard-only-status").waitFor();
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
     }
+    await page.goto(base.href+"#landing");
+    await page.locator("#public-landing").waitFor();
+    const publicHeader=page.locator(".public-topbar");
+    assert.equal(await publicHeader.locator(".brand").isVisible(),true);
+    for (const name of ["Indikator Mutu","Keselamatan Pasien","Manajemen Risiko","Verifikasi"]) {
+      assert.equal(await publicHeader.getByRole("link",{name,exact:true}).isVisible(),true);
+    }
+    assert.equal(await publicHeader.getByRole("link",{name:"Beranda",exact:true}).isVisible(),width<=1000);
+    assert.equal(await page.locator("#actionable-dashboard,#native-session").count(),0);
+    await publicHeader.getByRole("link",{name:"Verifikasi",exact:true}).click();
+    await page.waitForURL("**/#landing-verifikasi");
+    await page.locator("#landing-verifikasi h2").waitFor();
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+    await publicHeader.getByRole("link",{name:"Buka dashboard",exact:true}).click();
+    await page.locator("#actionable-dashboard").waitFor();
     for(const fragment of ["#/register-pasien","#/indikator-mutu/monitoring","#/pengaturan/profile","#/manajemen-risiko/register","#/nara-ai"]){
       await page.goto(base.href+fragment);
       await page.locator("#workspace-data-unavailable").waitFor();
@@ -58,6 +73,19 @@ try {
       &&document.querySelector(".shell")?.dataset.mode==="dark");
     await trigger.press("Space");
     assert.equal(await theme.isVisible(),false);
+    const search=page.getByRole("button",{name:"Cari modul / halaman",exact:true});
+    const query=page.locator("#workspace-global-query");
+    const searchButton=await search.boundingBox();
+    assert.ok(searchButton&&searchButton.x>=brand.x+brand.width&&searchButton.x+searchButton.width<=control.x);
+    await search.press("Enter");
+    await page.waitForFunction(()=>document.activeElement?.id==="workspace-global-query");
+    const searchPanel=await page.locator("#workspace-search-panel").boundingBox();
+    assert.ok(searchPanel&&searchPanel.x>=0&&searchPanel.x+searchPanel.width<=width);
+    await query.fill("Clinical Pathway");
+    await page.locator(".workspace-search-results a").first().waitFor();
+    await query.press("Escape");
+    assert.equal(await query.isVisible(),false);
+    assert.equal(await search.getAttribute("aria-expanded"),"false");
   }
   assert.deepEqual(denied,[],"no requests outside approved static assets");
   assert.deepEqual(errors,[]);
