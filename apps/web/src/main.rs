@@ -405,14 +405,36 @@ mod preview {
                 <header class="topbar" class:public-topbar=landing_route class:workspace-topbar=move || !entry_route()>
                     <a class="brand" href=move || if entry_route() { "#landing" } else { "#/dashboard" } aria-label="AUREKA"><crate::branding::BrandLogo variant="compact"/></a>
                     <Show when=landing_route>
-                        <crate::public_landing::PublicNavigation/>
+                        <crate::public_landing::PublicNavigation route=route_hash/>
                     </Show>
                     <div class="preferences">
                         <Show when=move || !entry_route()>
                             <crate::workspace_tools::WorkspaceSearch/>
                         </Show>
-                        <details class="header-appearance" open=move || entry_route() && !landing_route()>
-                            <summary id="header-appearance-trigger" aria-label="Tampilan" hidden=move || entry_route() && !landing_route()>
+                        <Show when=landing_route>
+                            <button type="button" class="public-theme-toggle" on:click=move |_| {
+                                let dark = match mode.get_untracked().as_str() {
+                                    "dark" => true,
+                                    "system" => window().match_media("(prefers-color-scheme: dark)")
+                                        .ok().flatten().is_some_and(|query| query.matches()),
+                                    _ => false,
+                                };
+                                let (next, preference) = if dark { ("light", "terang") } else { ("dark", "gelap") };
+                                save_preference(MODE_KEY, preference);
+                                mode.set(next.to_owned());
+                            }>
+                                <span class="public-theme-light">
+                                    <span class="public-theme-label">"Ganti tema gelap"</span>
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
+                                </span>
+                                <span class="public-theme-dark">
+                                    <span class="public-theme-label">"Ganti tema terang"</span>
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+                                </span>
+                            </button>
+                        </Show>
+                        <details class="header-appearance" hidden=landing_route open=entry_route>
+                            <summary id="header-appearance-trigger" aria-label="Tampilan" hidden=entry_route>
                                 <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11M15 14h3"/></svg>
                                 <span>"Tampilan"</span>
                             </summary>
@@ -464,7 +486,7 @@ mod preview {
                         <Show when=landing_route>
                             <a id="gateway-access" class="entry-primary"
                                 href=move || if dashboard_only || signed_in() { "#/dashboard" } else { "#native-session" }>
-                                {move || if dashboard_only { "Buka dashboard" } else if signed_in() { "Buka workspace" } else { "Masuk ke AUREKA" }}
+                                {move || if signed_in() { "Buka workspace" } else { "Masuk ke AUREKA" }}
                             </a>
                         </Show>
                         <Show when=move || !dashboard_only>
