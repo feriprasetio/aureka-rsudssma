@@ -1,4 +1,4 @@
-// Dedicated GitHub Pages authentication gateway. No database or secret bindings.
+// Dedicated GitHub Pages authentication gateway. No database bindings.
 const FRONTEND = "https://feriprasetio.github.io";
 const GATEWAY = "https://aureka-github-auth.feri-prasetio.workers.dev";
 const BACKEND_ORIGIN = "https://aureka-rsudssma.pages.dev";
@@ -64,6 +64,17 @@ async function boundedQualityBody(request) {
     reader.cancel().catch(() => {});
   }
 }
+async function gatewayIdentity(key, method, path, ip) {
+  const encoder = new TextEncoder();
+  const bytes = encoder.encode(key);
+  if (bytes.length < 32) throw new Error("Invalid gateway identity key");
+  const signingKey = await crypto.subtle.importKey("raw", bytes, {name:"HMAC", hash:"SHA-256"}, false, ["sign"]);
+  const payload = Math.floor(Date.now() / 1000) + ";" + ip;
+  const message = encoder.encode(`aureka-github-auth-v1\n${method}\n${path}\n${payload}`);
+  const signature = new Uint8Array(await crypto.subtle.sign("HMAC", signingKey, message));
+  const encoded = btoa(String.fromCharCode(...signature)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+  return payload + ";" + encoded;
+}
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -109,6 +120,10 @@ export default {
     if (!ip || !env.AUREKA_API || typeof env.AUREKA_API.fetch !== "function") return fail(503,true);
     try {
       const forwarded = new Headers({Origin:BACKEND_ORIGIN,Accept:"application/json","CF-Connecting-IP":ip});
+      if (!quality && env.AUREKA_GATEWAY_IDENTITY_KEY) {
+        forwarded.set("X-Aureka-Gateway-Identity", await gatewayIdentity(env.AUREKA_GATEWAY_IDENTITY_KEY, method, url.pathname, ip));
+        forwarded.delete("CF-Connecting-IP");
+      }
       if (!publicRooms && !usernameLogin && !supabaseLogin) forwarded.set("Authorization",auth);
       if (jsonRequest) forwarded.set("Content-Type","application/json");
       const upstream = await env.AUREKA_API.fetch(new Request(BACKEND_ORIGIN + url.pathname,{method,headers:forwarded,redirect:"manual",...(jsonRequest?{body}: {})}));
