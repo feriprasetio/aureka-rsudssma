@@ -35,8 +35,10 @@ try {
     await page.locator("#public-landing").waitFor();
     const publicHeader=page.locator(".public-topbar");
     assert.equal(await publicHeader.locator(".brand").isVisible(),true);
-    assert.deepEqual(await publicHeader.locator("nav a").allTextContents(),
-      ["Indikator Mutu","Keselamatan Pasien","Manajemen Risiko","Verifikasi"]);
+    for (const name of ["Indikator Mutu","Keselamatan Pasien","Manajemen Risiko","Verifikasi"]) {
+      assert.equal(await publicHeader.getByRole("link",{name,exact:true}).isVisible(),true);
+    }
+    assert.equal(await publicHeader.getByRole("link",{name:"Beranda",exact:true}).isVisible(),width<=960);
     assert.equal(await page.locator("#actionable-dashboard,#native-session").count(),0);
     await publicHeader.getByRole("link",{name:"Verifikasi",exact:true}).click();
     await page.waitForURL("**/#landing-verifikasi");

@@ -41,7 +41,7 @@ try {
   assert.equal(await page.locator('#workspace-nav').count(),0);
   assert.equal(await page.locator('#gateway-access').getAttribute('href'),'#native-session');
   await page.locator('.public-topbar .aureka-brand-compact').waitFor();
-  assert.equal(await page.locator('.public-header-nav a').count(),4);
+  assert.equal(await page.locator('.public-header-nav a').count(),5);
   assert.equal(served.some(s=>s.endsWith('/models/nara-mascot.glb')),false);
   const entryRequests=served.length;
   await page.locator('#header-appearance-trigger').click();

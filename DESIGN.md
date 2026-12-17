@@ -22,7 +22,7 @@ The Rust workspace header follows the legacy single-row arrangement on desktop a
 
 ## Public landing
 
-The explicit `#landing` route uses the public AUREKA layout with a wordmark, public section navigation, an appearance control, and a clear dashboard or sign-in action for the build. Public sections are static and link to existing destinations. The dashboard-only release keeps session entry and live data unavailable.
+The explicit `#landing` route uses the public AUREKA layout with a wordmark, public section navigation, an appearance control, and a clear dashboard or sign-in action for the build. The public navigation moves to the bottom dock on phones. Public sections are static and link to existing destinations. The dashboard-only release keeps session entry and live data unavailable.
 
 ## Acceptance
 Verify actual source versus target route/role/workspace behavior, responsive layouts, theme/mode preferences, contrast, typography, keyboard and accessible focus, screenshots and browser interactions. Synthetic preview does not establish full operational parity.

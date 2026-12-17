@@ -37,8 +37,17 @@ pub fn is_landing_section(hash: &str) -> bool {
 pub fn PublicNavigation() -> impl IntoView {
     view! {
         <nav class="public-header-nav" aria-label="Navigasi publik">
+            <a class="public-nav-home" href="#landing">"Beranda"</a>
             {SECTIONS.into_iter().map(|(id, label, _, _)| view! {
-                <a href=format!("#{id}")>{label}</a>
+                <a href=format!("#{id}") aria-label=label>
+                    <span class="public-nav-full">{label}</span>
+                    <span class="public-nav-short" aria-hidden="true">{match id {
+                        "landing-mutu" => "Mutu",
+                        "landing-keselamatan" => "Keselamatan",
+                        "landing-risiko" => "Risiko",
+                        _ => "Verifikasi",
+                    }}</span>
+                </a>
             }).collect_view()}
         </nav>
     }
