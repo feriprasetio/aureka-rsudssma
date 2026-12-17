@@ -1,4 +1,23 @@
 {
+  "integration_read_only_preflight": {
+    "status": "candidate",
+    "target_parent_sha": "6965ae31efe22e6c58f048dd0cbf1c18444d275f",
+    "audit_baseline_sha": "9f3bb0428647a9c176c7488734ea10c7cd9a8494",
+    "scope": "Read-only Worker settings, auth service availability and exact Pages build marker checks.",
+    "changed_files": [
+      ".github/workflows/integration-preflight.yml",
+      "scripts/integration-preflight.py",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "verification": "Local mocked preflight checks. Live integration and CI evidence pending.",
+    "remaining": [
+      "Validate approved Worker recovery and capture phase logs",
+      "Run Neon catalog and scoped authorization rehearsal using existing repository verification",
+      "Verify staff login and logout with approved accounts"
+    ],
+    "release_allowed": false
+  },
   "github_dashboard_only": {
     "status": "implemented_unverified",
     "target_parent_sha": "aba52fd78552d6945da65453ba16f88043dda8e1",
