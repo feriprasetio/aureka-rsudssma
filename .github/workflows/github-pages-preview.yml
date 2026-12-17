@@ -85,7 +85,7 @@ jobs:
           AUREKA_PREVIEW_PUBLIC_URL=/aureka-rsudssma/ bash scripts/build-pages-preview.sh
           python3 audit/prepare-github-pages-release.py
           node --test audit/supabase-managed-panel.test.mjs audit/github-auth-gateway.test.mjs
-          AUREKA_BROWSER_GATEWAY_MODULE="$GITHUB_WORKSPACE/crates/github-auth-gateway/index.mjs" node "$RUNNER_TEMP/aureka-browser/browser-github-production.mjs" apps/web/dist
+          node "$RUNNER_TEMP/aureka-browser/browser-github-production.mjs" apps/web/dist
           git diff --exit-code
           printf '%s\n' "$GITHUB_SHA" > apps/web/dist/aureka-build.txt
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -130,7 +130,7 @@ jobs:
           test ! -e apps/web/dist/_worker.js
           test ! -e apps/web/dist/_routes.json
           node --test audit/github-auth-gateway.test.mjs audit/managed-auth-panel.test.mjs
-          AUREKA_BROWSER_GATEWAY_MODULE="$GITHUB_WORKSPACE/crates/github-auth-gateway/index.mjs" node "$RUNNER_TEMP/aureka-browser/browser-github-production.mjs" apps/web/dist
+          node "$RUNNER_TEMP/aureka-browser/browser-github-production.mjs" apps/web/dist
           git diff --exit-code
           printf '%s\n' "$GITHUB_SHA" > apps/web/dist/aureka-build.txt
       - name: Build exact read-only dashboard for GitHub Pages

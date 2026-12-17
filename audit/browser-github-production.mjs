@@ -10,7 +10,7 @@ const api = cloudflare ? base.origin : "https://aureka-github-auth.feri-prasetio
 const pagesProxy = cloudflare
   ? (await import("data:text/javascript;base64," + (await readFile(path.join(root, "_worker.js"))).toString("base64"))).default
   : null;
-const gateway = cloudflare ? null : (await import(process.env.AUREKA_BROWSER_GATEWAY_MODULE)).default;
+const gateway = cloudflare ? null : (await import(path.resolve("crates/github-auth-gateway/index.mjs"))).default;
 const backendOrigin = "https://aureka-rsudssma.pages.dev";
 
 async function fulfillApi(route, fixture) {
