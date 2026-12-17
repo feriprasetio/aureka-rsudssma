@@ -145,6 +145,7 @@ try {
  await peer.close();
  console.log('AUREKA_THEME_PREFERENCES=reload, cross-tab synchronization, legacy theme and mode');
  await page.selectOption('#mode','system');
+ await page.locator('#header-appearance-trigger').click();
  console.log('AUREKA_APPROVED_PALETTES=6 palettes, 18 tokens each, system mode light and dark');
  const appearance = await context.newPage();
  await appearance.goto(new URL('#/pengaturan/appearance', page.url()).href);
@@ -152,6 +153,7 @@ try {
  await settings.waitFor();
  await appearance.locator('#header-appearance-trigger').click();
  await appearance.locator('#theme').selectOption('modern');
+ await appearance.locator('#header-appearance-trigger').click();
  const preferences = [
    ['Ukuran teks', 'l', 'data-aureka-text-size', 'm'],
    ['Kepadatan ruang kerja', 'compact', 'data-aureka-density', 'comfortable'],
