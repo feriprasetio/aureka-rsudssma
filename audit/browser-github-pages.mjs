@@ -132,6 +132,8 @@ try {
   // Verify actual inherited brand paint for all three saved themes without a reload.
   await page.setViewportSize({width:1280,height:844});
   await page.waitForFunction(()=>{const el=document.querySelector('.brand .aureka-brand-compact svg use');return el?.getBBox().width>0});
+  const appearanceTrigger=page.locator('#header-appearance-trigger');
+  await appearanceTrigger.click();
   const brandTheme = await page.locator('#theme').inputValue();
   const brandMode = await page.locator('#mode').inputValue();
   await page.locator('#mode').selectOption('light');
@@ -148,14 +150,14 @@ try {
   }
   await page.locator('#theme').selectOption(brandTheme);
   await page.locator('#mode').selectOption(brandMode);
+  await appearanceTrigger.click();
   assert.deepEqual(await page.locator('.legacy-mobile-dock button').allInnerTexts(),['Ringkasan','Indikator','Insiden','Risiko','Lainnya']);
   assert.equal(await page.locator('#actionable-dashboard').evaluate(el=>getComputedStyle(el).boxShadow),'none');
   // Workspace design v2 (owner-approved, DESIGN.md): KPI cards are flat bordered surfaces, never shadowed.
   assert.deepEqual(await page.locator('#dashboard-kpis .portal-card').first().evaluate(el=>{const c=getComputedStyle(el);return [c.boxShadow,c.borderTopStyle,c.borderTopLeftRadius]}),['none','solid','12px']);
   for (const width of [390, 768, 769, 1280]) {
     await page.setViewportSize({width,height:844});
-    assert.equal(await page.locator('.brand .aureka-brand-symbol').isVisible(),width<=768);
-    assert.equal(await page.locator('.brand .aureka-brand-compact').isVisible(),width>768);
+    assert.equal(await page.locator('.brand .aureka-brand-compact').isVisible(),true);
     assert.equal(await page.locator('.legacy-mobile-dock').isVisible(),width<=768);
     assert.equal(await page.locator('#workspace-nav').isVisible(),width>768);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);

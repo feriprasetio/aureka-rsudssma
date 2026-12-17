@@ -1,4 +1,29 @@
 {
+  "workspace_header_restoration": {
+    "status": "implemented_pending_ci",
+    "target_sha": "fbdcb97216f7f5d548b118b31c46c72b7ec3fc4c",
+    "target_parent_sha": "3ec4d3a7f90b70f042380d81447da5a49855d8a4",
+    "source_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "header_reference_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "scope": "Restore the legacy single-row workspace header arrangement for the Rust shell.",
+    "changed_files": [
+      "DESIGN.md",
+      "apps/web/src/main.rs",
+      "apps/web/style.css",
+      "audit/browser-github-dashboard-only.mjs",
+      "audit/browser-github-pages.mjs",
+      "audit/browser-preview.mjs",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "verification": [
+      "git diff --check",
+      "cargo fmt --all --check",
+      "node --check on the three updated browser scripts"
+    ],
+    "ci_evidence": "Pending GitHub Pages and required repository checks.",
+    "next_gate": "Merge after required CI and verify the GitHub Pages build marker for the merged SHA."
+  },
   "cloudflare_frontend_transport_candidate": {
     "status": "candidate_local_proxy_verified",
     "target_parent_sha": "3ec4d3a7f90b70f042380d81447da5a49855d8a4",

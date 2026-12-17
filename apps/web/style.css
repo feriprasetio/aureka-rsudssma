@@ -503,10 +503,9 @@ button{background:var(--accent);color:var(--on-accent);border-color:var(--accent
 .aureka-brand-full{width:min(100%,348px)}
 .aureka-brand-compact{width:116px}
 .aureka-brand-symbol{width:36px}
-.topbar .brand .aureka-brand-symbol{display:none}
 #public-landing .entry-hero-copy .aureka-brand-full{display:flex;margin-bottom:20px;width:min(100%,348px)}
 #native-session .aureka-brand-full{display:flex;margin:0 0 20px;width:min(100%,278px)}
-@media(max-width:768px){.shell:not([data-entry=true]) .topbar .brand .aureka-brand-compact{display:none}.shell:not([data-entry=true]) .topbar .brand .aureka-brand-symbol{display:inline-flex}.aureka-brand-compact{width:104px}}
+@media(max-width:768px){.aureka-brand-compact{width:104px}}
 
 /* Intelligence workspace: task-aware geometry; no new theme tokens or access policy.
    Keep the existing pattern selectors as compatibility fallback. */
@@ -624,7 +623,16 @@ aureka-managed-auth{display:block;min-width:0}aureka-managed-auth form{display:g
 .legacy-arctic-shell .topbar .appearance-link{color:var(--header-text);text-decoration:none;border-radius:var(--radius-ctl);font-weight:600}
 .legacy-arctic-shell .topbar .appearance-link:hover{background:var(--soft)}
 .legacy-arctic-shell .topbar .preferences label{color:var(--header-muted);font-weight:600}
-.legacy-arctic-shell #dashboard-only-status{font-size:.75rem;padding:4px 10px;border-radius:999px;background:var(--soft);color:var(--header-text)}
+/* A single appearance control keeps the workspace brand and account on one line. */
+.header-appearance{position:relative;flex:none}
+.header-appearance>summary:not([hidden]){display:flex;align-items:center;gap:6px;min-height:44px;padding:0 8px;cursor:pointer;list-style:none;border-radius:var(--radius-ctl);font-size:.85rem;font-weight:600}
+.header-appearance>summary::-webkit-details-marker{display:none}
+.header-appearance>summary:hover{background:var(--soft)}
+.header-appearance>summary svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6}
+.legacy-arctic-shell:not([data-entry=true]) .header-appearance[open] .workspace-header-preferences{position:absolute;z-index:1;inset-inline:auto 0;inset-block-start:100%;display:grid;width:min(240px,calc(100vw - 32px));box-sizing:border-box;padding:12px;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:12px}
+.legacy-arctic-shell:not([data-entry=true]) .header-appearance[open] .workspace-header-preferences label{color:var(--text);justify-content:space-between;flex-wrap:nowrap}
+.legacy-arctic-shell:not([data-entry=true]) .header-appearance[open] .workspace-header-preferences :is(select,button,.appearance-link){background:var(--field);border-color:var(--border);color:var(--text)}
+.legacy-arctic-shell #dashboard-only-status{margin:0 0 12px;font-size:.75rem;color:var(--muted)}
 /* Sidebar: light surface, section labels, soft active state */
 .legacy-arctic-shell .sidebar{background:var(--surface);border-inline-end:1px solid var(--line);padding:12px 10px}
 .legacy-arctic-shell .sidebar .eyebrow{font-size:.68rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--nav-muted);margin:6px 8px 8px}
@@ -668,15 +676,13 @@ aureka-managed-auth{display:block;min-width:0}aureka-managed-auth form{display:g
 }
 @media(max-width:360px){.legacy-arctic-shell #actionable-dashboard #dashboard-kpis{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.legacy-arctic-shell *{transition:none!important;animation:none!important}}
-/* Header on phones: brand + status on one line, controls in one scrollable row */
 @media(max-width:768px){
-  .legacy-arctic-shell:not([data-entry=true]) .topbar{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:6px 10px;padding-block:8px}
-  .legacy-arctic-shell:not([data-entry=true]) .topbar .preferences{display:contents}
-  .legacy-arctic-shell:not([data-entry=true]) .topbar #dashboard-only-status{justify-self:end;font-size:.7rem;text-align:end}
-  .legacy-arctic-shell:not([data-entry=true]) .topbar .workspace-header-preferences{grid-column:1 / -1;display:flex;flex-wrap:nowrap;gap:6px;overflow-x:auto;scrollbar-width:none;margin-inline:-2px;padding:2px}
-  .legacy-arctic-shell:not([data-entry=true]) .topbar .workspace-header-preferences::-webkit-scrollbar{display:none}
-  .legacy-arctic-shell:not([data-entry=true]) .topbar .workspace-header-preferences>*{flex:none}
-  .legacy-arctic-shell:not([data-entry=true]) .topbar .workspace-header-preferences label{font-size:0;gap:0}
-  .legacy-arctic-shell:not([data-entry=true]) .topbar .workspace-header-preferences :is(select,button,.appearance-link){font-size:.8rem;min-height:40px}
+  .legacy-arctic-shell:not([data-entry=true]) .topbar{flex-wrap:nowrap;gap:6px;padding-inline:max(12px,env(safe-area-inset-left)) max(12px,env(safe-area-inset-right))}
+  .legacy-arctic-shell:not([data-entry=true]) .topbar .brand{flex:none}
+  .legacy-arctic-shell:not([data-entry=true]) .topbar .preferences{width:auto;flex-wrap:nowrap;justify-content:flex-end;position:relative}
+  .legacy-arctic-shell:not([data-entry=true]) .topbar :is(.brand,.header-appearance>summary,.account-menu>summary){min-height:48px}
+  .legacy-arctic-shell:not([data-entry=true]) .topbar .account-avatar{display:none}
+  .legacy-arctic-shell:not([data-entry=true]) .topbar .account-menu>summary{min-width:48px}
+  .legacy-arctic-shell:not([data-entry=true]) .header-appearance{position:static}
 }
 .legacy-arctic-shell .legacy-lab{background:transparent;border:0}

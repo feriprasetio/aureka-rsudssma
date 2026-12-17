@@ -100,6 +100,7 @@ try {
  await page.click('#reset');
  await page.click('#calculate');
  assert.equal(JSON.parse(await page.locator('#result').innerText()).sum,6);
+ await page.locator('#header-appearance-trigger').click();
  for(const theme of ['alkadrie','minimalis','modern'])for(const mode of ['light','dark','system']){
    await page.selectOption('#theme',theme);
    await page.selectOption('#mode',mode);
@@ -120,7 +121,7 @@ try {
  }
  const peer = await context.newPage();
  await peer.goto(page.url());
- await peer.locator('#theme').waitFor();
+ await peer.locator('#theme').waitFor({state:'attached'});
  await page.selectOption('#theme', 'minimalis');
  await page.selectOption('#mode', 'dark');
  await peer.waitForFunction(() => document.querySelector('.shell')?.dataset.theme === 'minimalis'
@@ -136,6 +137,7 @@ try {
  await peer.reload();
  await peer.waitForFunction(() => document.querySelector('.shell')?.dataset.theme === 'minimalis'
    && document.querySelector('.shell')?.dataset.mode === 'light');
+ await peer.locator('#header-appearance-trigger').click();
  await peer.selectOption('#theme', 'modern');
  await peer.reload();
  await peer.waitForFunction(() => document.querySelector('.shell')?.dataset.theme === 'modern'
@@ -143,12 +145,15 @@ try {
  await peer.close();
  console.log('AUREKA_THEME_PREFERENCES=reload, cross-tab synchronization, legacy theme and mode');
  await page.selectOption('#mode','system');
+ await page.locator('#header-appearance-trigger').click();
  console.log('AUREKA_APPROVED_PALETTES=6 palettes, 18 tokens each, system mode light and dark');
  const appearance = await context.newPage();
  await appearance.goto(new URL('#/pengaturan/appearance', page.url()).href);
  const settings = appearance.locator('#appearance-settings');
  await settings.waitFor();
+ await appearance.locator('#header-appearance-trigger').click();
  await appearance.locator('#theme').selectOption('modern');
+ await appearance.locator('#header-appearance-trigger').click();
  const preferences = [
    ['Ukuran teks', 'l', 'data-aureka-text-size', 'm'],
    ['Kepadatan ruang kerja', 'compact', 'data-aureka-density', 'comfortable'],
