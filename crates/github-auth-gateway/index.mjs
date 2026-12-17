@@ -113,6 +113,10 @@ export default {
       if (jsonRequest) forwarded.set("Content-Type","application/json");
       const upstream = await env.AUREKA_API.fetch(new Request(BACKEND_ORIGIN + url.pathname,{method,headers:forwarded,redirect:"manual",...(jsonRequest?{body}: {})}));
       if (![200,400,401,403,429,503].includes(upstream.status)) return fail(503,true);
+      if (upstream.status === 200 &&
+          upstream.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
+        return fail(503,true);
+      }
       return new Response(upstream.body,{status:upstream.status,headers:headers(true)});
     } catch {
       return fail(503,true);

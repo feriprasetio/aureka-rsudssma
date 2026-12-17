@@ -10,23 +10,30 @@ const api = cloudflare ? base.origin : "https://aureka-github-auth.feri-prasetio
 const pagesProxy = cloudflare
   ? (await import("data:text/javascript;base64," + (await readFile(path.join(root, "_worker.js"))).toString("base64"))).default
   : null;
+const gateway = cloudflare ? null : (await import(process.env.AUREKA_BROWSER_GATEWAY_MODULE)).default;
+const backendOrigin = "https://aureka-rsudssma.pages.dev";
 
 async function fulfillApi(route, fixture) {
-  if (!pagesProxy) return route.fulfill(fixture);
+  const edge = pagesProxy ?? gateway;
   const browserRequest = route.request();
   const body = browserRequest.postDataBuffer();
+  const headers = new Headers(await browserRequest.allHeaders());
+  if (gateway) headers.set("CF-Connecting-IP", "192.0.2.1");
   const request = new Request(browserRequest.url(), {
     method: browserRequest.method(),
-    headers: await browserRequest.allHeaders(),
+    headers,
     ...(body ? {body} : {})
   });
-  const response = await pagesProxy.fetch(request, {
+  const response = await edge.fetch(request, {
+    AUREKA_QUALITY_GATEWAY_ENABLED: "1",
     AUREKA_API: {fetch: async forwarded => {
-      assert.equal(forwarded.url, request.url);
+      assert.notEqual(request.method, "OPTIONS");
+      assert.equal(forwarded.url, backendOrigin + new URL(request.url).pathname);
       assert.equal(forwarded.headers.get("Cookie"), null);
       assert.equal(forwarded.headers.get("Authorization"), request.headers.get("Authorization"));
       assert.equal(await forwarded.text(), body?.toString() ?? "");
-      assert.equal(forwarded.headers.get("Origin"), request.method === "POST" ? base.origin : null);
+      const forwardedOrigin = gateway || request.method === "POST" ? backendOrigin : null;
+      assert.equal(forwarded.headers.get("Origin"), forwardedOrigin);
       return new Response(fixture.body, {status:fixture.status, headers:{"Content-Type":fixture.contentType}});
     }}
   });
@@ -36,6 +43,7 @@ async function fulfillApi(route, fixture) {
 const fixtureSession={user_id:"00000000-0000-4000-8000-000000000001",role_code:"ADMIN",primary_room_id:null,must_change_password:false};
 const fixtureToken="a".repeat(64);
 let sessionReadbacks=0;
+let sessionRevocations=0;
 let supabaseLogins=0;
 const supabase=process.env.AUREKA_AUTH_PROVIDER==="supabase";
 let qualityMode="valid";
@@ -63,6 +71,14 @@ try {
         return fulfillApi(route,{status:401,headers:cors,contentType:"application/json",body:'{"error":"unauthorized"}'});
       sessionReadbacks++;
       return fulfillApi(route,{status:200,headers:cors,contentType:"application/json",body:JSON.stringify(fixtureSession)});
+    }
+    if(url.origin===api && url.pathname==="/api/v1/managed/logout"){
+      if(route.request().method()==="OPTIONS") return fulfillApi(route,{status:204});
+      assert.equal(route.request().method(),"POST");
+      assert.equal(route.request().headers().authorization,"Bearer "+fixtureToken);
+      await fulfillApi(route,{status:200,contentType:"application/json",body:'{"signed_out":true}'});
+      sessionRevocations++;
+      return;
     }
     if(url.origin===api && url.pathname==="/api/v1/quality/read-bundle"){
       const cors={"access-control-allow-origin":base.origin,"access-control-allow-methods":"POST","access-control-allow-headers":"authorization,content-type","cache-control":"no-store"};
@@ -99,7 +115,7 @@ try {
   assert.equal(await page.locator("#workspace-nav,#actionable-dashboard,#native-password,#login-visual-review,#staff-portal-unavailable").count(),0);
   assert.equal(await page.locator('a[href*="login-review.html"]').count(),0);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
-  await page.goto(base.href);
+  await page.goto(base.href+"#landing");
   await page.locator("#public-landing").waitFor();
   await page.locator("#gateway-access").click();
   await page.getByRole("button",{name:supabase?"Masuk":"Login with Google",exact:true}).waitFor();
@@ -353,5 +369,11 @@ try {
     assert.match(await riskResult.innerText(),/Lengkapi ketiga faktor/);
   }
 
-
+  await page.evaluate(()=>{window.location.hash="#/pengaturan/security";});
+  await page.locator("#verified-account-workspace").getByRole("button",{name:"Keluar dari AUREKA"}).click();
+  await page.locator("#native-session").getByText("Sesi server diakhiri.").waitFor();
+  assert.equal(sessionRevocations,1);
+  await page.evaluate(()=>{window.location.hash="#/dashboard";});
+  await page.locator("#native-session").waitFor();
+  assert.equal(await page.locator("#actionable-dashboard").count(),0);
 }finally{await browser.close();}

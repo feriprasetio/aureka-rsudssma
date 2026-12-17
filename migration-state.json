@@ -1,4 +1,23 @@
 {
+  "github_gateway_transport_candidate": {
+    "status": "candidate_unit_verified",
+    "target_parent_sha": "a6c2525315899cc9d3f79afe0f8e6b11b438f9ef",
+    "source_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "changed_files": [
+      ".github/workflows/github-pages-preview.yml",
+      "audit/browser-github-production.mjs",
+      "audit/github-auth-gateway.test.mjs",
+      "crates/github-auth-gateway/index.mjs",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "scope": "Run the GitHub Pages candidate from #landing through the actual gateway and a synthetic Worker service binding. Exercise managed login, session readback, scoped quality reads and session revocation. Reject non-JSON success at the gateway.",
+    "verification": "26 JavaScript tests passed; node --check audit/browser-github-production.mjs; git diff --check.",
+    "ci_evidence": "Browser/WASM candidate CI pending.",
+    "remaining_blockers": "Live Worker and gateway activation, Hyperdrive quality binding and protected acceptance. The session revocation fixture is not a Neon write test, and clinical mutation ports remain incomplete.",
+    "next_gate": "Candidate browser CI and protected release evidence.",
+    "release_allowed": false
+  },
   "workspace_header_restoration": {
     "status": "implemented_pending_ci",
     "target_sha": "fbdcb97216f7f5d548b118b31c46c72b7ec3fc4c",
