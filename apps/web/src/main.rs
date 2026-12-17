@@ -191,8 +191,11 @@ mod preview {
         };
         let location = window.location();
         let hash = location.hash().unwrap_or_default();
+        if hash == "#landing" || crate::public_landing::is_landing_section(&hash) {
+            return hash;
+        }
         if github_dashboard_only()
-            && (matches!(hash.as_str(), "#landing" | "#native-session")
+            && (hash == "#native-session"
                 || hash.starts_with("#v/")
                 || current_workspace(&hash).is_none())
         {
@@ -202,7 +205,7 @@ mod preview {
         if hash.is_empty() && !crate::staging_session::local_origin() {
             return "#landing".to_owned();
         }
-        if matches!(hash.as_str(), "#landing" | "#native-session") {
+        if hash == "#native-session" {
             return hash;
         }
         // Internal anchors cannot expose the laboratory on a hosted origin.
@@ -253,7 +256,10 @@ mod preview {
             }
         };
         let verification_route = move || route_hash.get().starts_with("#v/");
-        let landing_route = move || route_hash.get() == "#landing";
+        let landing_route = move || {
+            let hash = route_hash.get();
+            hash == "#landing" || crate::public_landing::is_landing_section(&hash)
+        };
         let native_route = move || {
             !dashboard_only
                 && (route_hash.get() == "#native-session"
@@ -268,6 +274,7 @@ mod preview {
             current_workspace(hash).is_none()
                 && !hash.starts_with("#v/")
                 && !matches!(hash, "#native-session" | "#landing")
+                && !crate::public_landing::is_landing_section(hash)
         };
         let lab_visited = RwSignal::new(
             crate::staging_session::local_origin() && is_laboratory(&route_hash.get_untracked()),
@@ -297,6 +304,12 @@ mod preview {
         // hash. Restore only known laboratory anchors after the view renders.
         Effect::new(move |_| {
             let hash = route_hash.get();
+            if hash == "#landing" {
+                if let Some(window) = web_sys::window() {
+                    window.scroll_to_with_x_and_y(0.0, 0.0);
+                }
+                return;
+            }
             if matches!(
                 hash.as_str(),
                 "#preview"
@@ -310,7 +323,8 @@ mod preview {
                     | "#oppe-preview"
                     | "#staging-session"
                     | "#public-preview"
-            ) {
+            ) || crate::public_landing::is_landing_section(&hash)
+            {
                 leptos::leptos_dom::helpers::request_animation_frame(move || {
                     if browser_hash() == hash
                         && let Some(element) = document().get_element_by_id(&hash[1..])
@@ -388,16 +402,19 @@ mod preview {
                         let _ = main.focus();
                     }
                 }>"Lewati ke konten utama"</a>
-                <header class="topbar">
+                <header class="topbar" class:public-topbar=landing_route class:workspace-topbar=move || !entry_route()>
                     <a class="brand" href=move || if entry_route() { "#landing" } else { "#/dashboard" } aria-label="AUREKA"><crate::branding::BrandLogo variant="compact"/></a>
+                    <Show when=landing_route>
+                        <crate::public_landing::PublicNavigation/>
+                    </Show>
                     <div class="preferences">
                         <Show when=move || !entry_route()>
                             <crate::workspace_tools::WorkspaceSearch/>
                         </Show>
-                        <details class="header-appearance" open=entry_route>
-                            <summary id="header-appearance-trigger" hidden=entry_route>
+                        <details class="header-appearance" open=move || entry_route() && !landing_route()>
+                            <summary id="header-appearance-trigger" aria-label="Tampilan" hidden=move || entry_route() && !landing_route()>
                                 <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11M15 14h3"/></svg>
-                                "Tampilan"
+                                <span>"Tampilan"</span>
                             </summary>
                             <div class="workspace-header-preferences">
                                 <button type="button" class="secondary nav-mode-control" hidden=entry_route title="Ubah mode navigasi" aria-label="Ubah mode navigasi" on:click=move |_|{
@@ -444,9 +461,15 @@ mod preview {
                                 </label>
                             </div>
                         </details>
-                        {(!dashboard_only).then(|| view! {
+                        <Show when=landing_route>
+                            <a id="gateway-access" class="entry-primary"
+                                href=move || if dashboard_only || signed_in() { "#/dashboard" } else { "#native-session" }>
+                                {move || if dashboard_only { "Buka dashboard" } else if signed_in() { "Buka workspace" } else { "Masuk ke AUREKA" }}
+                            </a>
+                        </Show>
+                        <Show when=move || !dashboard_only>
                             <crate::native_session_client::HeaderAccount login=login account_name=account_name notice=account_notice busy=account_busy/>
-                        })}
+                        </Show>
                     </div>
                 </header>
                 <div class="layout">
@@ -586,10 +609,10 @@ mod preview {
                     </aside>
                     </Show>
                     <main id="main-content" class="main" tabindex="-1" node_ref=main_content>
-                        {dashboard_only.then(|| view! {
+                        {move || (dashboard_only && !landing_route()).then(|| view! {
                             <p id="dashboard-only-status" class="hint" role="status">"Pratinjau tanpa akses data produksi"</p>
                         })}
-                        {move || landing_route().then(|| view! { <crate::public_landing::PublicLanding signed_in=signed_in()/> })}
+                        {move || landing_route().then(|| view! { <crate::public_landing::PublicLanding/> })}
                         {move || native_route().then(|| view! {
                             <crate::native_session_client::NativeSessionPanel login=login account_name=account_name notice=account_notice busy=account_busy/>
                         })}
