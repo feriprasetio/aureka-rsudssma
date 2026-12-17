@@ -58,6 +58,19 @@ try {
       &&document.querySelector(".shell")?.dataset.mode==="dark");
     await trigger.press("Space");
     assert.equal(await theme.isVisible(),false);
+    const search=page.getByRole("button",{name:"Cari modul / halaman",exact:true});
+    const query=page.locator("#workspace-global-query");
+    const searchButton=await search.boundingBox();
+    assert.ok(searchButton&&searchButton.x>=brand.x+brand.width&&searchButton.x+searchButton.width<=control.x);
+    await search.press("Enter");
+    await page.waitForFunction(()=>document.activeElement?.id==="workspace-global-query");
+    const searchPanel=await page.locator("#workspace-search-panel").boundingBox();
+    assert.ok(searchPanel&&searchPanel.x>=0&&searchPanel.x+searchPanel.width<=width);
+    await query.fill("Clinical Pathway");
+    assert.ok(await page.locator(".workspace-search-results a").count()>0);
+    await query.press("Escape");
+    assert.equal(await query.isVisible(),false);
+    assert.equal(await search.getAttribute("aria-expanded"),"false");
   }
   assert.deepEqual(denied,[],"no requests outside approved static assets");
   assert.deepEqual(errors,[]);

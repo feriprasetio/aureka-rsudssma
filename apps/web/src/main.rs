@@ -391,6 +391,9 @@ mod preview {
                 <header class="topbar">
                     <a class="brand" href=move || if entry_route() { "#landing" } else { "#/dashboard" } aria-label="AUREKA"><crate::branding::BrandLogo variant="compact"/></a>
                     <div class="preferences">
+                        <Show when=move || !entry_route()>
+                            <crate::workspace_tools::WorkspaceSearch/>
+                        </Show>
                         <details class="header-appearance" open=entry_route>
                             <summary id="header-appearance-trigger" hidden=entry_route>
                                 <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11M15 14h3"/></svg>

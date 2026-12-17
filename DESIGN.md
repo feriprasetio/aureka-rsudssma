@@ -18,7 +18,7 @@ Adapted from source DESIGN.md at candidate commit `d25b6a335add22456e0f4bfc931d5
 
 ## Workspace header
 
-The Rust workspace header follows the legacy single-row arrangement on desktop and phones. Keep the AUREKA wordmark visible and group the existing display controls under one Tampilan disclosure. Show the dashboard-only preview notice with the page content.
+The Rust workspace header follows the legacy single-row arrangement on desktop and phones. Keep the AUREKA wordmark visible, place workspace navigation search in the header, and group the existing display controls under one Tampilan disclosure. Show the dashboard-only preview notice with the page content.
 
 ## Acceptance
 Verify actual source versus target route/role/workspace behavior, responsive layouts, theme/mode preferences, contrast, typography, keyboard and accessible focus, screenshots and browser interactions. Synthetic preview does not establish full operational parity.
