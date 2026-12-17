@@ -13,5 +13,8 @@ Adapted from source DESIGN.md at candidate commit `d25b6a335add22456e0f4bfc931d5
 - Forms support source interaction patterns (Enter advances, Ctrl+S saves, repeat entry where supported), explicit loading/empty/error states and contextual next action. Preserve CP detail back-navigation, no cross-diagnosis state bleed.
 - Preserve NARA’s active UI and approved asset contract; a model file and generator test alone do not prove a live 3D loader. Do not revive inactive viewers or change NARA independently.
 
+## Workspace design v2 (owner-approved, 2026-12-17)
+- The owner approved adopting the `/design-preview/` structure for the main workspace: light sidebar with uppercase section labels and a soft accent active state, solid sticky header with quiet controls, flat bordered KPI and list cards (no shadows), two-column KPI grid on phones, and a compact phone header. Implemented as one section at the end of `apps/web/style.css` using the existing palette tokens; palette, routes, preferences and target sizes are unchanged.
+
 ## Acceptance
 Verify actual source versus target route/role/workspace behavior, responsive layouts, theme/mode preferences, contrast, typography, keyboard and accessible focus, screenshots and browser interactions. Synthetic preview does not establish full operational parity.
