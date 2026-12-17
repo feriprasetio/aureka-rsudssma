@@ -44,13 +44,18 @@ try {
   assert.equal(await page.locator('.public-header-nav a').count(),5);
   assert.equal(served.some(s=>s.endsWith('/models/nara-mascot.glb')),false);
   const entryRequests=served.length;
-  await page.locator('#header-appearance-trigger').click();
+  const setLandingAppearance = async (theme, mode) => {
+    await page.evaluate(([theme, mode]) => {
+      localStorage.setItem('aureka-theme', theme);
+      localStorage.setItem('aureka-mode-preference', {light:'terang',dark:'gelap',system:'system'}[mode]);
+      window.dispatchEvent(new StorageEvent('storage',{key:'aureka-mode-preference',storageArea:localStorage}));
+    }, [theme, mode]);
+  };
   for(const width of [320,390,768,1363,1440]){
     await page.setViewportSize({width,height:936});
     for(const theme of ['alkadrie','minimalis','modern']){
-      await page.locator('#theme').selectOption(theme);
       for(const mode of ['light','dark','system']){
-        await page.locator('#mode').selectOption(mode);
+        await setLandingAppearance(theme, mode);
         await page.waitForFunction(([theme,mode])=>document.querySelector('.shell')?.dataset.theme===theme&&document.querySelector('.shell')?.dataset.mode===mode,[theme,mode]);
         const state=await page.evaluate(()=>{
           const shell=document.querySelector('.shell'), entry=document.querySelector('#public-landing');
@@ -70,9 +75,14 @@ try {
       await page.screenshot({path:path.join(visualOut,'public-landing-'+width+'.png'),fullPage:true,animations:'disabled'});
     }
   }
-  await page.locator('#theme').selectOption('alkadrie');
-  await page.locator('#mode').selectOption('system');
-  await page.locator('#header-appearance-trigger').click();
+  await setLandingAppearance('alkadrie','system');
+  await page.emulateMedia({colorScheme:'dark'});
+  await page.getByRole('button',{name:'Ganti tema terang',exact:true}).press('Enter');
+  await page.waitForFunction(()=>document.querySelector('.shell')?.dataset.mode==='light');
+  await page.getByRole('button',{name:'Ganti tema gelap',exact:true}).press('Space');
+  await page.waitForFunction(()=>document.querySelector('.shell')?.dataset.mode==='dark');
+  await setLandingAppearance('alkadrie','system');
+  await page.emulateMedia({colorScheme:null});
   assert.equal(served.length,entryRequests,'local entry interactions must not request data');
   await page.setViewportSize({width:390,height:844});
   const directEntry = page.locator('#header-account a.entry-primary');

@@ -40,11 +40,30 @@ try {
     }
     assert.equal(await publicHeader.getByRole("link",{name:"Beranda",exact:true}).isVisible(),width<=1000);
     assert.equal(await page.locator("#actionable-dashboard,#native-session").count(),0);
-    await publicHeader.getByRole("link",{name:"Verifikasi",exact:true}).click();
+    const indicators=page.locator(".public-indicator-catalog li");
+    assert.equal(await indicators.count(),13);
+    const indicatorQuery=page.getByRole("searchbox",{name:"Cari indikator",exact:true});
+    await indicatorQuery.fill("tidak-ada-indikator");
+    await page.locator(".public-indicator-catalog").getByText("0 dari 13 indikator").waitFor();
+    await indicatorQuery.fill("");
+    await page.locator(".public-indicator-catalog").getByText("13 dari 13 indikator").waitFor();
+    const currentMode = await page.locator(".shell").getAttribute("data-mode");
+    const themeControl = publicHeader.locator(".public-theme-toggle");
+    for (const key of ["Enter", "Space"]) {
+      const previous = await page.locator(".shell").getAttribute("data-mode");
+      await themeControl.press(key);
+      await page.waitForFunction(previous=>document.querySelector(".shell")?.dataset.mode!==previous,previous);
+    }
+    if (currentMode !== "system") {
+      assert.equal(await page.locator(".shell").getAttribute("data-mode"),currentMode);
+    }
+    const verifyLink = publicHeader.getByRole("link",{name:"Verifikasi",exact:true});
+    await verifyLink.click();
     await page.waitForURL("**/#landing-verifikasi");
     await page.locator("#landing-verifikasi h2").waitFor();
+    assert.equal(await verifyLink.getAttribute("aria-current"),"location");
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
-    await publicHeader.getByRole("link",{name:"Buka dashboard",exact:true}).click();
+    await publicHeader.getByRole("link",{name:"Masuk ke AUREKA",exact:true}).click();
     await page.locator("#actionable-dashboard").waitFor();
     for(const fragment of ["#/register-pasien","#/indikator-mutu/monitoring","#/pengaturan/profile","#/manajemen-risiko/register","#/nara-ai"]){
       await page.goto(base.href+fragment);
