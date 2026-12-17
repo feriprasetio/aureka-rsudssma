@@ -1,4 +1,21 @@
 {
+  "github_pages_connected_publication": {
+    "status": "candidate",
+    "target_parent_sha": "a6c2525315899cc9d3f79afe0f8e6b11b438f9ef",
+    "source_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "changed_files": [
+      ".github/workflows/github-pages-preview.yml",
+      "audit/check-github-gateway-preflight.sh",
+      "README.md",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "verification": "bash -n audit/check-github-gateway-preflight.sh; synthetic allowed and denied preflight checks; live preflight stopped at HTTP 404; git diff --check.",
+    "ci_evidence": "Pending authenticated candidate workflow.",
+    "remaining_blockers": "The production Cloudflare gateway returns HTTP 404 and release_allowed remains false. Protected authenticated and clinical write acceptance is pending.",
+    "next_gate": "Complete release evidence and enable the connected mode after gateway and Neon acceptance.",
+    "release_allowed": false
+  },
   "github_gateway_transport_candidate": {
     "status": "candidate_unit_verified",
     "target_parent_sha": "a6c2525315899cc9d3f79afe0f8e6b11b438f9ef",

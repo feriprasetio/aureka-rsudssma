@@ -7,6 +7,7 @@ on:
       - 'audit/prepare-github-pages-preview.py'
       - 'audit/prepare-github-pages-release.py'
       - 'audit/browser-github-production.mjs'
+      - 'audit/check-github-gateway-preflight.sh'
       - 'audit/browser-github-dashboard-only.mjs'
       - 'audit/github-auth-gateway.test.mjs'
       - 'audit/pages-service-proxy.test.mjs'
@@ -37,6 +38,10 @@ jobs:
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 75
+    outputs:
+      pages_mode: ${{ steps.select-pages.outputs.mode }}
+    env:
+      PAGES_MODE: ${{ github.event_name != 'pull_request' && vars.AUREKA_GITHUB_PAGES_MODE || 'dashboard' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -74,7 +79,7 @@ jobs:
           AUREKA_VISUAL_REVIEW_DIR="$RUNNER_TEMP/aureka-ui-review" node "$RUNNER_TEMP/aureka-browser/browser-github-pages.mjs" apps/web/dist
           git diff --exit-code
 
-      - name: Build and validate isolated Supabase candidate (never automatically published)
+      - name: Build and validate the authenticated GitHub Pages artifact
         env:
           AUREKA_API_ORIGIN: https://aureka-github-auth.feri-prasetio.workers.dev
           AUREKA_AUTH_PROVIDER: supabase
@@ -94,6 +99,9 @@ jobs:
           path: apps/web/dist/
           if-no-files-found: error
           retention-days: 7
+      - name: Preserve validated GitHub Pages artifact for connected publication
+        if: env.PAGES_MODE == 'connected'
+        run: cp -a apps/web/dist "$RUNNER_TEMP/aureka-connected-pages"
       - name: Build isolated Supabase Cloudflare Pages root candidate (no deploy)
         env:
           AUREKA_API_ORIGIN: https://aureka-rsudssma.pages.dev
@@ -134,6 +142,7 @@ jobs:
           git diff --exit-code
           printf '%s\n' "$GITHUB_SHA" > apps/web/dist/aureka-build.txt
       - name: Build exact read-only dashboard for GitHub Pages
+        if: env.PAGES_MODE == 'dashboard'
         env:
           AUREKA_GITHUB_DASHBOARD_ONLY: '1'
         run: |
@@ -145,6 +154,24 @@ jobs:
           node "$RUNNER_TEMP/aureka-browser/browser-github-dashboard-only.mjs" apps/web/dist
           git diff --exit-code
           printf '%s\n' "$GITHUB_SHA" > apps/web/dist/aureka-build.txt
+      - name: Select production GitHub Pages artifact
+        id: select-pages
+        run: |
+          set -euo pipefail
+          case "$PAGES_MODE" in
+            dashboard) ;;
+            connected)
+              node -e 'if (require("./migration-state.json").release_allowed !== true) { console.error("Connected production publication requires approved release evidence."); process.exit(1); }'
+              bash audit/check-github-gateway-preflight.sh
+              rm -rf apps/web/dist
+              mv "$RUNNER_TEMP/aureka-connected-pages" apps/web/dist
+              test -s apps/web/dist/managed-auth.js
+              ;;
+            *) echo "::error::AUREKA_GITHUB_PAGES_MODE must be dashboard or connected"; exit 1 ;;
+          esac
+          test "$(cat apps/web/dist/aureka-build.txt)" = "$GITHUB_SHA"
+          printf '%s\n' "$PAGES_MODE" > apps/web/dist/aureka-mode.txt
+          printf 'mode=%s\n' "$PAGES_MODE" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b
         if: github.event_name != 'pull_request'
         with:
@@ -175,12 +202,14 @@ jobs:
       - name: Verify live site serves this Rust build (not README)
         env:
           EXPECTED_SHA: ${{ github.sha }}
+          EXPECTED_MODE: ${{ needs.build.outputs.pages_mode }}
         run: |
           set -euo pipefail
           site="https://feriprasetio.github.io/aureka-rsudssma/"
           for attempt in $(seq 1 18); do
             marker="$(curl --fail --silent --show-error --max-time 10 -H 'Cache-Control: no-cache' "${site}aureka-build.txt?sha=${EXPECTED_SHA}" || true)"
-            if [[ "$marker" == "$EXPECTED_SHA" ]] && curl --fail --silent --show-error --max-time 10 -H 'Cache-Control: no-cache' "${site}?sha=${EXPECTED_SHA}" -o "$RUNNER_TEMP/aureka-live.html"; then
+            mode="$(curl --fail --silent --show-error --max-time 10 -H 'Cache-Control: no-cache' "${site}aureka-mode.txt?sha=${EXPECTED_SHA}" || true)"
+            if [[ "$marker" == "$EXPECTED_SHA" && "$mode" == "$EXPECTED_MODE" ]] && curl --fail --silent --show-error --max-time 10 -H 'Cache-Control: no-cache' "${site}?sha=${EXPECTED_SHA}" -o "$RUNNER_TEMP/aureka-live.html"; then
               if grep -q 'TrunkApplicationStarted' "$RUNNER_TEMP/aureka-live.html" && grep -Eq 'aureka-web-[0-9a-f]+_bg\.wasm' "$RUNNER_TEMP/aureka-live.html"; then
                 echo "Verified live Rust/WASM production release at $site ($EXPECTED_SHA)"
                 exit 0
