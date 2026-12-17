@@ -1,4 +1,30 @@
 {
+  "workspace_layout_review": {
+    "status": "implemented_pending_ci",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "target_sha": "3d4ca3a5af22b3fa2011d8fd6d5673b29a80d46b",
+    "target_parent_sha": "3b38da67bb74494fc895697be68e0bf082fbc854",
+    "changed_files": [
+      "apps/web/src/actionable_dashboard.rs",
+      "apps/web/src/adaptive_layout.rs",
+      "apps/web/src/empty_workspace.rs",
+      "apps/web/src/main.rs",
+      "apps/web/src/public_landing.rs",
+      "apps/web/src/spatial_settings.rs",
+      "apps/web/src/workspace_tools.rs",
+      "apps/web/style.css",
+      "apps/web/workspace-shell.js",
+      "audit/browser-github-dashboard-only.mjs"
+    ],
+    "checks": [
+      "node --check apps/web/workspace-shell.js",
+      "node --check audit/browser-github-dashboard-only.mjs",
+      "git diff --check"
+    ],
+    "ci_evidence": "PR 285 initial frontend WASM and native checks passed in run 50187446595. Recheck current candidate.",
+    "next_gate": "Run full hosted browser matrix. Review private states separately.",
+    "release_allowed": false
+  },
   "workspace_navigation_accessibility": {
     "status": "implemented_pending_ci",
     "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
