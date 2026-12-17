@@ -1,11 +1,24 @@
 // Public dashboard-only artifact: exact hosted origin, no live traffic.
 import {chromium} from "playwright";
+import {createHash} from "node:crypto";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import path from "node:path";
 const root=path.resolve(process.argv[2]||"apps/web/dist");
 const base=new URL("https://feriprasetio.github.io/aureka-rsudssma/");
 const mime={".html":"text/html; charset=utf-8",".js":"text/javascript",".css":"text/css",".wasm":"application/wasm",".svg":"image/svg+xml",".png":"image/png",".webp":"image/webp",".ico":"image/x-icon",".woff":"font/woff",".woff2":"font/woff2",".webmanifest":"application/manifest+json"};
+// Pin original symbol, wordmark, viewBox and approved colour variants.
+for (const [name,digest] of Object.entries({
+  "favicon-alkadrie-light.svg":"1791bf2de5c5892334edb4f055b88831a64047835777e44f6d445046fffb9e68",
+  "favicon-alkadrie-dark.svg":"08b183c2fb8f7ace3407cb34c9d8e2578842de45c126455ba658b02f9af84ee7",
+  "favicon-minimalis-light.svg":"638862c63fa6c996fd614915817fe6ca01e0b4123ab3c762d01834c11af79ead",
+  "favicon-minimalis-dark.svg":"ceb8dabe85e2be6a03dd9942d8498dfd40ada442da8332d5e55f29c6d7ca052e",
+  "favicon-modern-light.svg":"8b53890c71f871215670cf813675fae3009cedb62c78c69bd16034507df260c9",
+  "favicon-modern-dark.svg":"e41623e9691ed7e53252a46a2722b98be53189ff9b49d0883411682e378572da",
+  "logo-aureka-v2.svg":"8bfed26bd841f941252dd514bb27d9d912453f1e8fa090fa50bb0f3bdff9f2f1",
+})) {
+  assert.equal(createHash("sha256").update(await readFile(path.join(root,name))).digest("hex"),digest,name);
+}
 const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
 try {
   const context=await browser.newContext({serviceWorkers:"block"});
@@ -101,7 +114,13 @@ try {
     const query=page.locator("#workspace-global-query");
     const searchButton=await search.boundingBox();
     assert.ok(searchButton&&searchButton.x>=brand.x+brand.width&&searchButton.x+searchButton.width<=control.x);
+    await trigger.press("Enter");
+    await trigger.press("Escape");
+    assert.equal(await theme.isVisible(),false);
+    assert.ok(await trigger.evaluate(el=>el===document.activeElement));
+    await trigger.press("Enter");
     await search.press("Enter");
+    assert.equal(await theme.isVisible(),false);
     await page.waitForFunction(()=>document.activeElement?.id==="workspace-global-query");
     const searchPanel=await page.locator("#workspace-search-panel").boundingBox();
     assert.ok(searchPanel&&searchPanel.x>=0&&searchPanel.x+searchPanel.width<=width);
@@ -111,6 +130,28 @@ try {
     assert.equal(await query.isVisible(),false);
     assert.equal(await search.getAttribute("aria-expanded"),"false");
   }
+  await page.setViewportSize({width:844,height:390});
+  await page.goto(base.href+"#/indikator-mutu");
+  await page.locator("#workspace-route").waitFor();
+  await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));
+  await page.waitForFunction(()=>document.querySelector(".sidebar").getBoundingClientRect().top >=
+    document.querySelector(".topbar").getBoundingClientRect().bottom - 1);
+  await page.locator(".header-search-trigger").click();
+  const panel=await page.locator("#workspace-search-panel").boundingBox();
+  assert.ok(panel.y+panel.height<=390);
+  const field=page.locator("#workspace-global-query");
+  await field.fill("FMEA");
+  const overview="#/manajemen-risiko/fmea-overview";
+  await field.press("ArrowDown");
+  assert.ok(await page.locator(".workspace-search-results a").first().evaluate(el=>el===document.activeElement));
+  await page.locator('.workspace-search-results a[href="'+overview+'"]').click();
+  await page.waitForFunction(()=>document.activeElement.matches("#workspace-route h1"));
+  assert.match(await page.title(),/FMEA/i);
+  await page.locator('[aria-controls="workspace-share-panel"]').click();
+  assert.equal(await page.locator("#workspace-share-panel input").inputValue(),overview);
+  await page.locator("#copy-workspace-link").click();
+  assert.equal(await page.locator("#workspace-share-panel input").inputValue(),base.href+overview);
+  await page.locator("#workspace-share-panel [role=status]").filter({hasText:/disalin|manual/}).waitFor();
   assert.deepEqual(denied,[],"no requests outside approved static assets");
   assert.deepEqual(errors,[]);
   console.log("Anonymous dashboard and read-only workspace checks passed; no API requests.");

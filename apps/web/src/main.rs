@@ -404,7 +404,7 @@ mod preview {
                     }
                 }>"Lewati ke konten utama"</a>
                 <header class="topbar" class:public-topbar=landing_route class:workspace-topbar=move || !entry_route()>
-                    <a class="brand" href=move || if entry_route() { "#landing" } else { "#/dashboard" } aria-label="AUREKA"><crate::branding::BrandLogo variant="compact"/></a>
+                    <a class="brand" href=move || if entry_route() { "#landing" } else { "#/dashboard" } aria-label=move || if entry_route() { "AUREKA – Beranda" } else { "AUREKA – Dashboard" }><crate::branding::BrandLogo variant="compact"/></a>
                     <Show when=landing_route>
                         <crate::public_landing::PublicNavigation route=route_hash/>
                     </Show>
@@ -639,7 +639,7 @@ mod preview {
                         {move || native_route().then(|| view! {
                             <crate::native_session_client::NativeSessionPanel login=login account_name=account_name notice=account_notice busy=account_busy/>
                         })}
-                        {move || (!entry_route()).then(|| view! { <crate::workspace_tools::WorkspaceTools/> })}
+                        {move || (!entry_route()).then(|| view! { <crate::workspace_tools::WorkspaceTools route=route_hash/> })}
                         {move || verification_route().then(|| view! { <crate::legal_workspace::DocumentVerification/> })}
                         {move || show_dashboard().then(|| view! { <ActionableDashboard/> })}
                         {move || active_workspace().map(|destination| {

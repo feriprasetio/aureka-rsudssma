@@ -53,6 +53,20 @@ fn build_entries() -> Vec<Entry> {
             }
         }
     }
+    // Include group landing pages that are not individual section links.
+    for entry in list.clone() {
+        if let Some(destination) = current_workspace(entry.href) {
+            for group in crate::workspace_navigation::contextual_groups(&destination) {
+                if !list.iter().any(|item| item.href == group.href) {
+                    list.push(Entry {
+                        module: navigation_owner_label(&destination),
+                        label: group.label,
+                        href: group.href,
+                    });
+                }
+            }
+        }
+    }
     list
 }
 fn normalize(s: &str) -> String {
@@ -155,19 +169,38 @@ pub fn WorkspaceSearch() -> impl IntoView {
 }
 
 #[component]
-pub fn WorkspaceTools() -> impl IntoView {
-    let route_only = RwSignal::new(String::new());
+pub fn WorkspaceTools(route: RwSignal<String>) -> impl IntoView {
     let share_open = RwSignal::new(false);
-    view! {<section class="workspace-utility" aria-label="Alat navigasi lokal">
-        <div class="workspace-utility-actions">
-            <button type="button" class="secondary" aria-controls="workspace-share-panel" aria-expanded=move||share_open.get().to_string() on:click=move|_|{
-                share_open.update(|v| *v = !*v);
-                // Never share a verification code, diagnosis detail, query string, session or arbitrary hash.
-                let hash=web_sys::window().and_then(|w|w.location().hash().ok()).unwrap_or_default();
-                let safe=search_index().iter().find(|(e,_)|e.href==hash).map(|(e,_)|e.href).unwrap_or("#/dashboard");
-                route_only.set(safe.to_owned());
-            }>"Tautan navigasi"</button>
-        </div>
-        <div id="workspace-share-panel" hidden=move||!share_open.get() class="portal-card"><label>"Tautan relatif yang aman"<input readonly=true prop:value=move||route_only.get()/></label><p class="hint">"Salin tautan halaman."</p><a href=move||route_only.get()>"Buka rute"</a></div>
-    </section>}
+    Effect::new(move |_| {
+        route.track();
+        share_open.set(false);
+    });
+    let safe = Memo::new(move |_| {
+        let hash = route.get();
+        search_index()
+            .iter()
+            .find(|(entry, _)| entry.href == hash)
+            .map(|(entry, _)| entry.href)
+    });
+    view! {
+        <section class="workspace-utility" aria-label="Alat navigasi lokal">
+            <div class="workspace-utility-actions">
+                <button type="button" class="secondary" aria-controls="workspace-share-panel"
+                    aria-expanded=move || share_open.get().to_string()
+                    on:click=move |_| share_open.update(|open| *open = !*open)>
+                    "Tautan navigasi"
+                </button>
+            </div>
+            <div id="workspace-share-panel" hidden=move || !share_open.get() class="portal-card">
+                {move || match safe.get() {
+                    Some(href) => view! {
+                        <label>"Tautan halaman"<input readonly=true prop:value=href/></label>
+                        <button type="button" id="copy-workspace-link">"Salin tautan"</button>
+                        <p class="hint" role="status"></p>
+                    }.into_any(),
+                    None => view! { <p role="status">"Tautan halaman ini tidak dapat dibagikan."</p> }.into_any(),
+                }}
+            </div>
+        </section>
+    }
 }

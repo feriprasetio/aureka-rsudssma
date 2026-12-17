@@ -416,7 +416,7 @@ mod ui {
                                     {action.count.map(|count| count.to_string()).unwrap_or_else(|| "—".to_owned())}
                                 </strong></p>
                                 <p class="dashboard-action-state">{label(state)}</p>
-                                <a class="workspace-shortcut" href=action.href>"Buka ruang kerja"</a>
+                                <a class="workspace-shortcut" href=action.href aria-label=format!("Buka ruang kerja {}", action.label)>"Buka ruang kerja"</a>
                             </article>
                         }
                     }).collect_view().into_any() }}

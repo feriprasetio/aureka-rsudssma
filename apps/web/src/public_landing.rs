@@ -102,7 +102,7 @@ pub fn PublicLanding() -> impl IntoView {
                         <p>{description}</p>
                         {(id == "landing-mutu").then(|| view! { <PublicIndicatorCatalog/> })}
                         {if href.starts_with("https://") {
-                            view! { <a href=href rel="noreferrer">"Buka verifikasi sertifikat"</a> }.into_any()
+                            view! { <a href=href rel="noreferrer">"Buka verifikasi di portal lama AUREKA"</a> }.into_any()
                         } else {
                             view! { <a href=href>{format!("Buka {label}")}</a> }.into_any()
                         }}

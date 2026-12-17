@@ -283,7 +283,7 @@ try {
           } else {
             assert.equal(await page.locator('.empty-register-table th').count(),4);
             assert.equal(await page.locator('.empty-register-table tbody tr').count(),1);
-            assert.match(await page.locator('.empty-register-table tbody').innerText(),/Belum ada data/);
+            assert.match(await page.locator('.empty-register-table tbody').innerText(),/Daftar belum dapat dimuat.*Jumlah data belum diketahui/s);
           }
         }
         assert.equal(await page.locator('#preview,.legacy-lab,#staging-session').count(),0);
