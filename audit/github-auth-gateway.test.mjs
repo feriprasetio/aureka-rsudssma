@@ -129,3 +129,31 @@ test("Supabase password bridge forwards bounded JSON without caller credentials"
   assert.equal((await gateway.fetch(make(body,{Origin:"https://evil.invalid"}),env)).status,403);
   assert.equal(calls,1);
 });
+
+test("signs edge identity for the managed route and replaces caller input", async () => {
+  const { createHmac } = await import("node:crypto");
+  const key = "synthetic-key-for-gateway-tests-only";
+  let forwarded = false;
+  const env = {
+    AUREKA_GATEWAY_IDENTITY_KEY: key,
+    AUREKA_API: { fetch: async (request) => {
+      forwarded = true;
+      assert.equal(request.headers.get("CF-Connecting-IP"), null);
+      const value = request.headers.get("X-Aureka-Gateway-Identity");
+      const [time, ip, signature] = value.split(";");
+      assert.equal(ip, "192.0.2.1");
+      assert.ok(Math.abs(Math.floor(Date.now() / 1000) - Number(time)) <= 1);
+      const expected = createHmac("sha256", key)
+        .update(`aureka-github-auth-v1\nPOST\n${route}\n${time};${ip}`)
+        .digest("base64url");
+      assert.equal(signature, expected);
+      return new Response("{}", { status: 401 });
+    } },
+  };
+  const response = await gateway.fetch(req(route, "POST", {
+    Authorization: "Bearer aaa.bbb.ccc",
+    "X-Aureka-Gateway-Identity": "caller-input",
+  }), env);
+  assert.equal(forwarded, true);
+  assert.equal(response.status, 401);
+});

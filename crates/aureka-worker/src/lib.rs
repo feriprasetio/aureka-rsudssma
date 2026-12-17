@@ -16,6 +16,8 @@ mod firebase_identity;
 mod firebase_password;
 #[cfg(target_arch = "wasm32")]
 mod firebase_workspace_session;
+#[cfg(any(target_arch = "wasm32", test))]
+mod gateway_identity;
 #[cfg(target_arch = "wasm32")]
 mod managed_auth_routes;
 #[cfg(target_arch = "wasm32")]
