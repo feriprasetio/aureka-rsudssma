@@ -150,7 +150,8 @@ try {
   await page.locator('#mode').selectOption(brandMode);
   assert.deepEqual(await page.locator('.legacy-mobile-dock button').allInnerTexts(),['Ringkasan','Indikator','Insiden','Risiko','Lainnya']);
   assert.equal(await page.locator('#actionable-dashboard').evaluate(el=>getComputedStyle(el).boxShadow),'none');
-  assert.equal(await page.locator('#dashboard-kpis .portal-card').first().evaluate(el=>getComputedStyle(el).backgroundColor),'rgba(0, 0, 0, 0)');
+  // Workspace design v2 (owner-approved, DESIGN.md): KPI cards are flat bordered surfaces, never shadowed.
+  assert.deepEqual(await page.locator('#dashboard-kpis .portal-card').first().evaluate(el=>{const c=getComputedStyle(el);return [c.boxShadow,c.borderTopStyle,c.borderTopLeftRadius]}),['none','solid','12px']);
   for (const width of [390, 768, 769, 1280]) {
     await page.setViewportSize({width,height:844});
     assert.equal(await page.locator('.brand .aureka-brand-symbol').isVisible(),width<=768);

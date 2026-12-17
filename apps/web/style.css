@@ -481,7 +481,7 @@ button{background:var(--accent);color:var(--on-accent);border-color:var(--accent
 .dashboard-workspace-quick a:hover{border-color:var(--accent)}
 .legacy-arctic-shell:not([data-entry="true"]) .topbar{border-block-end:2px solid var(--border)}
 .legacy-arctic-shell .workspace-heading{padding-block:6px 14px;border-block-end:1px solid var(--border)}
-.legacy-arctic-shell .legacy-category:has(a[aria-current=page])>summary{box-shadow:inset 3px 0 var(--accent)}
+.legacy-arctic-shell .legacy-category:has(a[aria-current=page])>summary{box-shadow:none}
 @container(min-width:760px){
   .empty-workspace[data-empty-pattern="split"] .empty-workspace-body,.empty-workspace[data-empty-pattern="document-evidence"] .empty-workspace-body{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
   .empty-conversation{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
@@ -610,3 +610,73 @@ aureka-managed-auth{display:block;min-width:0}aureka-managed-auth form{display:g
 }
 @media(prefers-reduced-motion:reduce){.gateway-mascot-frame .nara-avatar{animation:none!important}}
 .shell[data-motion=off] .gateway-mascot-frame .nara-avatar {animation:none!important}
+
+/* Workspace design v2 (owner-approved direction, Dec 2026): adopts the
+   /design-preview/ structure on the existing shell. Source palette tokens,
+   route registry, preferences and target sizes are unchanged; this block only
+   restyles surfaces, rhythm and hierarchy. */
+.legacy-arctic-shell{--soft:color-mix(in srgb,var(--accent) 11%,transparent);--soft-strong:color-mix(in srgb,var(--accent) 18%,transparent);--line:var(--border);--radius-card:12px;--radius-ctl:10px}
+.legacy-arctic-shell{background:var(--canvas)}
+/* Header: solid bar, quiet controls */
+.legacy-arctic-shell .topbar{min-height:60px;padding-block:8px;padding-inline:max(16px,env(safe-area-inset-left)) max(16px,env(safe-area-inset-right));background:var(--header-bg);border-bottom:1px solid var(--header-border);position:sticky;top:0;z-index:30}
+.legacy-arctic-shell .topbar :is(button,select){border-radius:var(--radius-ctl);border-color:var(--header-border);background:transparent;color:var(--header-text);font-weight:600}
+.legacy-arctic-shell .topbar :is(button,select):hover{background:var(--soft)}
+.legacy-arctic-shell .topbar .appearance-link{color:var(--header-text);text-decoration:none;border-radius:var(--radius-ctl);font-weight:600}
+.legacy-arctic-shell .topbar .appearance-link:hover{background:var(--soft)}
+.legacy-arctic-shell .topbar .preferences label{color:var(--header-muted);font-weight:600}
+.legacy-arctic-shell #dashboard-only-status{font-size:.75rem;padding:4px 10px;border-radius:999px;background:var(--soft);color:var(--header-text)}
+/* Sidebar: light surface, section labels, soft active state */
+.legacy-arctic-shell .sidebar{background:var(--surface);border-inline-end:1px solid var(--line);padding:12px 10px}
+.legacy-arctic-shell .sidebar .eyebrow{font-size:.68rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--nav-muted);margin:6px 8px 8px}
+.legacy-arctic-shell .legacy-category{background:transparent;border:0;border-radius:var(--radius-ctl)}
+.legacy-arctic-shell .legacy-category[open]{border:0}
+.legacy-arctic-shell .legacy-category summary{border-radius:var(--radius-ctl);font-size:.8rem;font-weight:700;color:var(--nav-text)}
+.legacy-arctic-shell .legacy-category summary:hover{background:var(--field)}
+.legacy-arctic-shell .legacy-category:has(a[aria-current=page])>summary{background:transparent;color:var(--accent)}
+.legacy-arctic-shell .legacy-group-items{padding:2px 0 6px 18px;gap:1px}
+.legacy-arctic-shell .legacy-group-items .workspace-link,.legacy-arctic-shell .legacy-quick-links .workspace-link{border:0;border-radius:var(--radius-ctl);color:var(--nav-text);font-size:.84rem;min-height:40px;display:flex;align-items:center;gap:8px}
+.legacy-arctic-shell .workspace-link:hover{background:var(--field);border-color:transparent}
+.legacy-arctic-shell .workspace-link[aria-current=page]{background:var(--soft);color:var(--accent);font-weight:700;box-shadow:none}
+.legacy-arctic-shell .legacy-group-items .workspace-link[aria-current=page]::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
+/* Content rhythm */
+.legacy-arctic-shell .main{padding-block:20px 32px}
+.legacy-arctic-shell .main .panel{border-radius:var(--radius-card);border-color:var(--line);box-shadow:none}
+.legacy-arctic-shell .workspace-breadcrumb{font-size:.78rem}
+.legacy-arctic-shell .main h1{font-size:clamp(1.3rem,1.9vw,1.6rem);font-weight:750;letter-spacing:-.01em}
+.legacy-arctic-shell button,.legacy-arctic-shell .workspace-section-link{border-radius:var(--radius-ctl)}
+.legacy-arctic-shell button.secondary,.legacy-arctic-shell .workspace-section-link{background:var(--surface);border-color:var(--line);color:var(--text);font-weight:600}
+.legacy-arctic-shell button.secondary:hover,.legacy-arctic-shell .workspace-section-link:hover{background:var(--field);text-decoration:none}
+.legacy-arctic-shell .workspace-section-link[aria-current=page]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.legacy-arctic-shell .workspace-utility-actions :is(button,a){background:var(--surface);color:var(--text);border:1px solid var(--line);font-weight:600}
+/* Dashboard: header band, KPI cards, list card (flat, bordered, no shadow) */
+.legacy-arctic-shell #actionable-dashboard .dashboard-head{border-bottom:0;padding-block:0 4px}
+.legacy-arctic-shell #actionable-dashboard .dashboard-head .eyebrow{font-size:.72rem;letter-spacing:.04em;text-transform:uppercase}
+.legacy-arctic-shell #actionable-dashboard h2{border-bottom:0;padding-block-end:0;font-size:1rem;font-weight:700}
+.legacy-arctic-shell #actionable-dashboard .dashboard-workspace-quick .portal-card,
+.legacy-arctic-shell #actionable-dashboard #dashboard-kpis .portal-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-card);padding:14px 16px}
+.legacy-arctic-shell #actionable-dashboard #dashboard-kpis .portal-card h4{font-size:.8rem;font-weight:600;color:var(--muted);margin:0 0 6px}
+.legacy-arctic-shell #actionable-dashboard #dashboard-kpis .portal-value{font-size:clamp(1.5rem,2vw,1.9rem);font-weight:750;letter-spacing:-.01em}
+.legacy-arctic-shell #actionable-dashboard #dashboard-action-list{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-card);overflow:hidden}
+.legacy-arctic-shell #actionable-dashboard #dashboard-action-list .dashboard-action{border-block-end:1px solid var(--line);padding:12px 16px}
+.legacy-arctic-shell #actionable-dashboard #dashboard-action-list .dashboard-action:last-child{border-block-end:0}
+.legacy-arctic-shell #actionable-dashboard .dashboard-action-count{font-variant-numeric:tabular-nums;font-weight:700}
+.legacy-arctic-shell #actionable-dashboard .notice{border-radius:var(--radius-ctl)}
+@media(max-width:768px){
+  .legacy-arctic-shell .main{padding-block:14px 24px}
+  .legacy-arctic-shell #actionable-dashboard #dashboard-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .legacy-arctic-shell #actionable-dashboard #dashboard-kpis .portal-card{padding:12px}
+}
+@media(max-width:360px){.legacy-arctic-shell #actionable-dashboard #dashboard-kpis{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.legacy-arctic-shell *{transition:none!important;animation:none!important}}
+/* Header on phones: brand + status on one line, controls in one scrollable row */
+@media(max-width:768px){
+  .legacy-arctic-shell:not([data-entry=true]) .topbar{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:6px 10px;padding-block:8px}
+  .legacy-arctic-shell:not([data-entry=true]) .topbar .preferences{display:contents}
+  .legacy-arctic-shell:not([data-entry=true]) .topbar #dashboard-only-status{justify-self:end;font-size:.7rem;text-align:end}
+  .legacy-arctic-shell:not([data-entry=true]) .topbar .workspace-header-preferences{grid-column:1 / -1;display:flex;flex-wrap:nowrap;gap:6px;overflow-x:auto;scrollbar-width:none;margin-inline:-2px;padding:2px}
+  .legacy-arctic-shell:not([data-entry=true]) .topbar .workspace-header-preferences::-webkit-scrollbar{display:none}
+  .legacy-arctic-shell:not([data-entry=true]) .topbar .workspace-header-preferences>*{flex:none}
+  .legacy-arctic-shell:not([data-entry=true]) .topbar .workspace-header-preferences label{font-size:0;gap:0}
+  .legacy-arctic-shell:not([data-entry=true]) .topbar .workspace-header-preferences :is(select,button,.appearance-link){font-size:.8rem;min-height:40px}
+}
+.legacy-arctic-shell .legacy-lab{background:transparent;border:0}
