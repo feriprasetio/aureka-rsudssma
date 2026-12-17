@@ -40,8 +40,8 @@ try {
     await page.goto(base.href+"#/pengaturan/appearance");
     await page.locator("#workspace-route").waitFor();
     const trigger=page.locator("#header-appearance-trigger");
-    const theme=page.getByLabel("Tema",{exact:true});
-    const mode=page.getByLabel("Mode",{exact:true});
+    const theme=page.locator("#theme");
+    const mode=page.locator("#mode");
     const brand=await page.locator(".topbar .aureka-brand-compact").boundingBox();
     const control=await trigger.boundingBox();
     assert.ok(brand&&control&&brand.x+brand.width<=control.x);
