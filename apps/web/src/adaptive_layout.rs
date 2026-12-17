@@ -17,16 +17,18 @@ pub fn WorkspaceHeading(destination: Destination) -> impl IntoView {
     let section = crate::workspace_navigation::preview_sections(destination.module)
         .iter()
         .find(|item| item.section == destination.section)
-        .map(|item| item.label);
+        .map(|item| item.label)
+        .filter(|name| !name.eq_ignore_ascii_case(label))
+        .filter(|name| !label.to_lowercase().ends_with(&format!(" {}", name.to_lowercase())));
     view! {
         <header class="workspace-heading">
             <nav class="workspace-breadcrumb" aria-label="Jejak halaman">
                 <a href="#/dashboard">"Dashboard"</a>
-                {category.filter(|group| group.id != "command_center").map(|group| view! {
+                {category.filter(|group| group.id != "command_center" && group.label != label).map(|group| view! {
                     <span aria-hidden="true">"›"</span><span>{group.label}</span>
                 })}
-                <span aria-hidden="true">"›"</span><span>{label}</span>
-                {section.filter(|name| *name != label).map(|name| view! {
+                <span aria-hidden="true">"›"</span><span aria-current=section.is_none().then_some("page")>{label}</span>
+                {section.map(|name| view! {
                     <span aria-hidden="true">"›"</span><span aria-current="page">{name}</span>
                 })}
             </nav>

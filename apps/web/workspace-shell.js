@@ -38,17 +38,10 @@
   const search = () => find('.header-search-trigger[aria-expanded="true"]');
   function dismiss(target) {
     if (!target.closest('.header-appearance')) appearance()?.removeAttribute('open');
-    if (!target.closest('.header-search')) search()?.click();
+    if (!target.closest('.header-search') && search()) window.dispatchEvent(new Event('aureka-dismiss-search'));
   }
   document.addEventListener('pointerdown', e => dismiss(e.target));
-  document.addEventListener('focusin', e => {
-    if (!e.target.closest('.header-search') && search()) {
-      const target = e.target;
-      search().click();
-      target.focus({preventScroll:true});
-    }
-    if (!e.target.closest('.header-appearance')) appearance()?.removeAttribute('open');
-  });
+  document.addEventListener('focusin', e => dismiss(e.target));
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && appearance() && e.target.closest('.header-appearance')) {
       e.preventDefault();
@@ -74,12 +67,11 @@
     const status = panel.querySelector('[role=status]');
     const url = new URL(location.href);
     url.search = '';
-    url.hash = field.defaultValue || field.value;
+    url.hash = field.dataset.route;
     if (!url.hash.startsWith('#/') || !['/','/index.html','/aureka-rsudssma/','/aureka-rsudssma/index.html'].includes(url.pathname)) {
       status.textContent = 'Alamat halaman tidak didukung.';
       return;
     }
-    field.defaultValue = url.hash;
     field.value = url.href;
     try {
       await navigator.clipboard.writeText(url.href);

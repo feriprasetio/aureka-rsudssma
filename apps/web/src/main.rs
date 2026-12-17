@@ -610,7 +610,9 @@ mod preview {
                                 {LEGACY_QUICK_LINKS.iter().map(|item| view! {
                                     <a class="workspace-link" href=item.href title=item.label aria-label=item.label
                                         aria-current=move || route().is_some_and(|destination| active_legacy_href(&destination) == item.href).then_some("page")>
-                                        <span class="module-symbol" aria-hidden="true">{crate::spatial_settings::symbol(current_workspace(item.href).map(|destination| destination.module).unwrap_or(Module::Home))}</span>
+                                        <svg class="legacy-category-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                            <path d=if item.href == "#/nara-ai" { "M4 4h16v12H9l-5 4zM8 9h8M8 12h5" } else { "M4 4v16h16M8 16v-4M13 16V6M18 16V9" }/>
+                                        </svg>
                                         <span class="legacy-quick-label">{item.label}</span>
                                     </a>
                                 }).collect_view()}
@@ -635,7 +637,7 @@ mod preview {
                         {move || (dashboard_only && !landing_route()).then(|| view! {
                             <p id="dashboard-only-status" class="hint" role="status">"Pratinjau tanpa akses data produksi"</p>
                         })}
-                        {move || landing_route().then(|| view! { <crate::public_landing::PublicLanding/> })}
+                        {move || landing_route().then(|| view! { <crate::public_landing::PublicLanding mode=mode/> })}
                         {move || native_route().then(|| view! {
                             <crate::native_session_client::NativeSessionPanel login=login account_name=account_name notice=account_notice busy=account_busy/>
                         })}
@@ -685,7 +687,7 @@ mod preview {
                                             </details>
                                         })
                                     }
-                                    {(!match destination.module {
+                                    {(!dashboard_only && !match destination.module {
                                         Module::Home | Module::Nara | Module::Insights | Module::Analytics | Module::Secretariat | Module::Settings => true,
                                         Module::Clinical => matches!(destination.section.as_str(), "audit-pathway" | "realcost" | "audit-clinical" | "audit-death" | "result-clinical-death" | "pathway-analysis" | "pathway-manual"),
                                         Module::Quality => matches!(destination.section.as_str(), "quality-overview" | "quality-reporting" | "result-unit" | "profile-indicators" | "quality-reconciliation" | "audit-indicators" | "pic-performance" | "sop" | "result-category" | "spm"),

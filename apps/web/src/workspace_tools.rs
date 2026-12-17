@@ -125,6 +125,11 @@ pub fn WorkspaceSearch() -> impl IntoView {
             let _ = field.focus();
         }
     });
+    let dismiss = window_event_listener_untyped("aureka-dismiss-search", move |_| {
+        open.set(false);
+        query.set(String::new());
+    });
+    on_cleanup(move || dismiss.remove());
     view! {
         <div class="header-search" on:keydown=move |event| {
             if event.key() == "Escape" && open.get_untracked() {
@@ -194,7 +199,7 @@ pub fn WorkspaceTools(route: RwSignal<String>) -> impl IntoView {
             <div id="workspace-share-panel" hidden=move || !share_open.get() class="portal-card">
                 {move || match safe.get() {
                     Some(href) => view! {
-                        <label>"Tautan halaman"<input readonly=true prop:value=href/></label>
+                        <label>"Tautan halaman"<input readonly=true data-route=href prop:value=href/></label>
                         <button type="button" id="copy-workspace-link">"Salin tautan"</button>
                         <p class="hint" role="status"></p>
                     }.into_any(),

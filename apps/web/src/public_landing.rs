@@ -83,7 +83,7 @@ fn PublicIndicatorCatalog() -> impl IntoView {
 }
 
 #[component]
-pub fn PublicLanding() -> impl IntoView {
+pub fn PublicLanding(mode: RwSignal<String>) -> impl IntoView {
     view! {
         <section id="public-landing" class="public-entry"
             data-landing-design="public-overview" aria-label="Beranda AUREKA">
@@ -110,7 +110,16 @@ pub fn PublicLanding() -> impl IntoView {
                 }).collect_view()}
             </div>
             <footer class="gateway-footer">
-                "RSUD Sultan Syarif Mohamad Alkadrie · Kota Pontianak"
+                <span>"RSUD Sultan Syarif Mohamad Alkadrie · Kota Pontianak"</span>
+                <button type="button" class="secondary" disabled=move || mode.get() == "system"
+                    on:click=move |_| {
+                        if let Ok(Some(storage)) = window().local_storage() {
+                            let _ = storage.set_item("aureka-mode-preference", "system");
+                        }
+                        mode.set("system".to_owned());
+                    }>
+                    {move || if mode.get() == "system" { "Mode mengikuti sistem" } else { "Ikuti mode sistem" }}
+                </button>
             </footer>
         </section>
     }

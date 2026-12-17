@@ -140,6 +140,9 @@ try {
   const panel=await page.locator("#workspace-search-panel").boundingBox();
   assert.ok(panel.y+panel.height<=390);
   const field=page.locator("#workspace-global-query");
+  const registered = await page.locator(".workspace-search-results a").evaluateAll(links =>
+    [...new Set(links.map(link=>link.hash))]);
+  assert.ok(registered.length>=68);
   await field.fill("FMEA");
   const overview="#/manajemen-risiko/fmea-overview";
   await field.press("ArrowDown");
@@ -152,6 +155,36 @@ try {
   await page.locator("#copy-workspace-link").click();
   assert.equal(await page.locator("#workspace-share-panel input").inputValue(),base.href+overview);
   await page.locator("#workspace-share-panel [role=status]").filter({hasText:/disalin|manual/}).waitFor();
+  // Exercise the actual public registry and preferences without API traffic.
+  for (const width of [360,768,1363]) {
+    await page.setViewportSize({width,height:844});
+    for (const theme of ["alkadrie","minimalis","modern"]) for (const mode of ["light","dark"]) {
+      await page.goto(base.href+"#/dashboard");
+      await page.locator("#actionable-dashboard").waitFor();
+      await page.locator("#header-appearance-trigger").click();
+      await page.selectOption("#theme",theme);
+      await page.selectOption("#mode",mode);
+      await page.locator("#header-appearance-trigger").click();
+      const failures=await page.evaluate(async ({registered,theme,mode})=>{
+        const failures=[];
+        await document.fonts.ready;
+        for (const hash of [...registered,"#landing"]) {
+          if(location.hash!==hash) await new Promise(resolve=>{
+            window.addEventListener("hashchange",resolve,{once:true});
+            location.hash=hash;
+          });
+          await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+          const selector=hash==="#landing"?"#public-landing":hash==="#/dashboard"?"#actionable-dashboard":"#workspace-route";
+          const shell=document.querySelector(".shell");
+          if(!document.querySelector(selector)||document.documentElement.scrollWidth>innerWidth||
+             shell.dataset.theme!==theme||shell.dataset.mode!==mode) failures.push(hash);
+        }
+        return failures;
+      },{registered,theme,mode});
+      assert.deepEqual(failures,[],[width,theme,mode].join(" "));
+    }
+  }
+  console.log("Validated route/theme layouts:",18*(registered.length+1));
   assert.deepEqual(denied,[],"no requests outside approved static assets");
   assert.deepEqual(errors,[]);
   console.log("Anonymous dashboard and read-only workspace checks passed; no API requests.");
