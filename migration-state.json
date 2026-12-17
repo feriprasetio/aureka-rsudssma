@@ -1,4 +1,23 @@
 {
+  "managed_session_guards": {
+    "status": "implemented_pending_ci",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "target_sha": "124132afb1a454d0d20ce5ba971fbb4654845568",
+    "target_parent_sha": "7b2ea72bb31589599d619bceccfe37d46b32b142",
+    "changed_files": [
+      "apps/web/managed-auth/panel.js",
+      "audit/github-auth-gateway.test.mjs",
+      "audit/managed-auth-panel.test.mjs",
+      "crates/aureka-worker/src/managed_auth_routes.rs",
+      "crates/aureka-worker/src/supabase_identity.rs",
+      "crates/github-auth-gateway/index.mjs"
+    ],
+    "checks": [
+      "node --test audit/*panel.test.mjs audit/github-auth-gateway.test.mjs audit/pages-service-proxy.test.mjs"
+    ],
+    "next_gate": "Worker CI and separate provider validation. No activation.",
+    "release_allowed": false
+  },
   "public_entry_preview": {
     "status": "implemented_pending_ci",
     "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
