@@ -389,57 +389,61 @@ mod preview {
                     }
                 }>"Lewati ke konten utama"</a>
                 <header class="topbar">
-                    <a class="brand" href=move || if entry_route() { "#landing" } else { "#/dashboard" } aria-label="AUREKA"><crate::branding::BrandLogo variant="compact"/><crate::branding::BrandLogo variant="symbol"/></a>
+                    <a class="brand" href=move || if entry_route() { "#landing" } else { "#/dashboard" } aria-label="AUREKA"><crate::branding::BrandLogo variant="compact"/></a>
                     <div class="preferences">
-                        {if dashboard_only { view! {
-                            <div id="dashboard-only-status" class="hint" role="status">"Pratinjau tanpa akses data produksi"</div>
-                        }.into_any() } else { view! {
+                        <details class="header-appearance" open=entry_route>
+                            <summary id="header-appearance-trigger" hidden=entry_route>
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11M15 14h3"/></svg>
+                                "Tampilan"
+                            </summary>
+                            <div class="workspace-header-preferences">
+                                <button type="button" class="secondary nav-mode-control" hidden=entry_route title="Ubah mode navigasi" aria-label="Ubah mode navigasi" on:click=move |_|{
+                                    mobile_menu_open.set(false);
+                                    crate::spatial_settings::cycle(spatial);
+                                }>{move || match spatial.get().mode { "compact" => "Ringkas", "hidden" => "Tampilkan navigasi", _ => "Navigasi lengkap" }}</button>
+                                <a class="appearance-link" hidden=entry_route href="#/pengaturan/appearance">"Tampilan"</a>
+                                <label>"Tema"
+                                    <select id="theme" prop:value=move || theme.get() on:change=move |ev| {
+                                        let value = event_target_value(&ev);
+                                        if matches!(value.as_str(), "alkadrie" | "minimalis" | "modern") {
+                                            // Preserve the inferred appearance before replacing a legacy theme.
+                                            let appearance = match mode.get_untracked().as_str() {
+                                                "light" => "terang",
+                                                "dark" => "gelap",
+                                                _ => "system",
+                                            };
+                                            save_preference(MODE_KEY, appearance);
+                                            save_preference(THEME_KEY, &value);
+                                            theme.set(value);
+                                        }
+                                    }>
+                                        <option value="alkadrie">"Alkadrie"</option>
+                                        <option value="minimalis">"Minimalis"</option>
+                                        <option value="modern">"Modern"</option>
+                                    </select>
+                                </label>
+                                <label>"Mode"
+                                    <select id="mode" prop:value=move || mode.get() on:change=move |ev| {
+                                        let value = event_target_value(&ev);
+                                        let preference = match value.as_str() {
+                                            "light" => "terang",
+                                            "dark" => "gelap",
+                                            "system" => "system",
+                                            _ => return,
+                                        };
+                                        save_preference(MODE_KEY, preference);
+                                        mode.set(value);
+                                    }>
+                                        <option value="system">"Sistem"</option>
+                                        <option value="light">"Terang"</option>
+                                        <option value="dark">"Gelap"</option>
+                                    </select>
+                                </label>
+                            </div>
+                        </details>
+                        {(!dashboard_only).then(|| view! {
                             <crate::native_session_client::HeaderAccount login=login account_name=account_name notice=account_notice busy=account_busy/>
-                        }.into_any() }}
-                        <div class="workspace-header-preferences">
-                        <button type="button" class="secondary nav-mode-control" hidden=entry_route title="Ubah mode navigasi" aria-label="Ubah mode navigasi" on:click=move |_|{
-                            mobile_menu_open.set(false);
-                            crate::spatial_settings::cycle(spatial);
-                        }>{move || match spatial.get().mode { "compact" => "Ringkas", "hidden" => "Tampilkan navigasi", _ => "Navigasi lengkap" }}</button>
-                        <a class="appearance-link" hidden=entry_route href="#/pengaturan/appearance">"Tampilan"</a>
-                        <label>"Tema"
-                            <select id="theme" prop:value=move || theme.get() on:change=move |ev| {
-                                let value = event_target_value(&ev);
-                                if matches!(value.as_str(), "alkadrie" | "minimalis" | "modern") {
-                                    // Preserve the inferred appearance before replacing a legacy theme.
-                                    let appearance = match mode.get_untracked().as_str() {
-                                        "light" => "terang",
-                                        "dark" => "gelap",
-                                        _ => "system",
-                                    };
-                                    save_preference(MODE_KEY, appearance);
-                                    save_preference(THEME_KEY, &value);
-                                    theme.set(value);
-                                }
-                            }>
-                                <option value="alkadrie">"Alkadrie"</option>
-                                <option value="minimalis">"Minimalis"</option>
-                                <option value="modern">"Modern"</option>
-                            </select>
-                        </label>
-                        <label>"Mode"
-                            <select id="mode" prop:value=move || mode.get() on:change=move |ev| {
-                                let value = event_target_value(&ev);
-                                let preference = match value.as_str() {
-                                    "light" => "terang",
-                                    "dark" => "gelap",
-                                    "system" => "system",
-                                    _ => return,
-                                };
-                                save_preference(MODE_KEY, preference);
-                                mode.set(value);
-                            }>
-                                <option value="system">"Sistem"</option>
-                                <option value="light">"Terang"</option>
-                                <option value="dark">"Gelap"</option>
-                            </select>
-                        </label>
-                        </div>
+                        })}
                     </div>
                 </header>
                 <div class="layout">
@@ -579,6 +583,9 @@ mod preview {
                     </aside>
                     </Show>
                     <main id="main-content" class="main" tabindex="-1" node_ref=main_content>
+                        {dashboard_only.then(|| view! {
+                            <p id="dashboard-only-status" class="hint" role="status">"Pratinjau tanpa akses data produksi"</p>
+                        })}
                         {move || landing_route().then(|| view! { <crate::public_landing::PublicLanding signed_in=signed_in()/> })}
                         {move || native_route().then(|| view! {
                             <crate::native_session_client::NativeSessionPanel login=login account_name=account_name notice=account_notice busy=account_busy/>

@@ -16,5 +16,9 @@ Adapted from source DESIGN.md at candidate commit `d25b6a335add22456e0f4bfc931d5
 ## Workspace design v2 (owner-approved, 2026-12-17)
 - The owner approved adopting the `/design-preview/` structure for the main workspace: light sidebar with uppercase section labels and a soft accent active state, solid sticky header with quiet controls, flat bordered KPI and list cards (no shadows; this supersedes the transparent-KPI rule of Cardless Content for the dashboard), two-column KPI grid on phones, and a compact phone header. Implemented as one section at the end of `apps/web/style.css` using the existing palette tokens; palette, routes, preferences and target sizes are unchanged.
 
+## Workspace header
+
+The Rust workspace header follows the legacy single-row arrangement on desktop and phones. Keep the AUREKA wordmark visible and group the existing display controls under one Tampilan disclosure. Show the dashboard-only preview notice with the page content.
+
 ## Acceptance
 Verify actual source versus target route/role/workspace behavior, responsive layouts, theme/mode preferences, contrast, typography, keyboard and accessible focus, screenshots and browser interactions. Synthetic preview does not establish full operational parity.

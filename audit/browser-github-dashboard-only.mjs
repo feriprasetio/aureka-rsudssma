@@ -22,7 +22,7 @@ try {
   });
   const page=await context.newPage();
   page.on("pageerror",error=>errors.push(error.message));
-  for(const width of [390,1366]){
+  for(const width of [320,390,768,769,1366]){
     await page.setViewportSize({width,height:844});
     for(const fragment of ["","#/dashboard","#landing","#native-session","#v/invalid"]){
       await page.goto(base.href+fragment);
@@ -39,8 +39,25 @@ try {
     }
     await page.goto(base.href+"#/pengaturan/appearance");
     await page.locator("#workspace-route").waitFor();
-    await page.locator("#theme").selectOption("modern");
-    await page.waitForFunction(()=>document.querySelector(".shell")?.dataset.theme==="modern");
+    const trigger=page.locator("#header-appearance-trigger");
+    const theme=page.getByLabel("Tema",{exact:true});
+    const mode=page.getByLabel("Mode",{exact:true});
+    const brand=await page.locator(".topbar .aureka-brand-compact").boundingBox();
+    const control=await trigger.boundingBox();
+    assert.ok(brand&&control&&brand.x+brand.width<=control.x);
+    assert.ok(brand.y>=control.y&&brand.y+brand.height<=control.y+control.height);
+    assert.ok(control.height>=(width<=768?48:44));
+    assert.equal(await theme.isVisible(),false);
+    await trigger.focus();
+    await trigger.press("Enter");
+    const panel=await page.locator(".workspace-header-preferences").boundingBox();
+    assert.ok(panel&&panel.x>=0&&panel.x+panel.width<=width);
+    await theme.selectOption("modern");
+    await mode.selectOption("dark");
+    await page.waitForFunction(()=>document.querySelector(".shell")?.dataset.theme==="modern"
+      &&document.querySelector(".shell")?.dataset.mode==="dark");
+    await trigger.press("Space");
+    assert.equal(await theme.isVisible(),false);
   }
   assert.deepEqual(denied,[],"no requests outside approved static assets");
   assert.deepEqual(errors,[]);
