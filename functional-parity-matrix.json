@@ -38,6 +38,42 @@
     "next_gate": "GitHub Pages production release Playwright checks on this PR. Auth gateway and issuer validation remain pending.",
     "release_allowed": false
   },
+  "github_pages_connected_publication": {
+    "status": "candidate",
+    "target_parent_sha": "7d258af3d8d9449e2953c7d5e1615569706df365",
+    "source_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "changed_files": [
+      ".github/workflows/github-pages-preview.yml",
+      "audit/check-github-gateway-preflight.sh",
+      "README.md",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "verification": "bash -n audit/check-github-gateway-preflight.sh; synthetic CORS and backend read-denial success plus 503 rejection; live preflight stopped at HTTP 404; git diff --check.",
+    "ci_evidence": "Initial GitHub Pages browser CI failed on an overly strict Cache-Control assertion. Assertion corrected and CI rerun pending.",
+    "remaining_blockers": "The production Cloudflare gateway returns HTTP 404 and release_allowed remains false. Protected authenticated and clinical write acceptance is pending.",
+    "next_gate": "Complete release evidence and enable the connected mode after gateway and Neon acceptance.",
+    "release_allowed": false
+  },
+  "github_gateway_transport_candidate": {
+    "status": "candidate_unit_verified",
+    "target_parent_sha": "7d258af3d8d9449e2953c7d5e1615569706df365",
+    "source_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "changed_files": [
+      ".github/workflows/github-pages-preview.yml",
+      "audit/browser-github-production.mjs",
+      "audit/github-auth-gateway.test.mjs",
+      "crates/github-auth-gateway/index.mjs",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "scope": "Run the GitHub Pages candidate from #landing through the actual gateway and a synthetic Worker service binding. Exercise managed login, session readback, scoped quality reads and session revocation. Reject non-JSON success at the gateway.",
+    "verification": "59 JavaScript tests passed; node --check audit/browser-github-production.mjs; git diff --check.",
+    "ci_evidence": "Initial GitHub Pages browser CI failed on an overly strict Cache-Control assertion. Assertion corrected and CI rerun pending.",
+    "remaining_blockers": "Live Worker and gateway activation, Hyperdrive quality binding and protected acceptance. The session revocation fixture is not a Neon write test, and clinical mutation ports remain incomplete.",
+    "next_gate": "Candidate browser CI and protected release evidence.",
+    "release_allowed": false
+  },
   "legacy_public_header_controls": {
     "status": "implemented_pending_ci",
     "target_sha": "9b15645ffc149b06521c1d29e2b1d75857cf317b",
