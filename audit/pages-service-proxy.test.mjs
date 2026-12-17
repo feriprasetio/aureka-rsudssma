@@ -16,9 +16,9 @@ test("preserves method, path, query, body and authorization through service bind
   assert.equal(result.headers.get("Cache-Control"),"no-store");
 });
 test("health routes forward; static assets stay on assets binding",async()=>{
-  const env={AUREKA_API:{fetch:async r=>new Response(new URL(r.url).pathname)},ASSETS:{fetch:async()=>new Response("asset")}};
+  const env={AUREKA_API:{fetch:async r=>Response.json(new URL(r.url).pathname)},ASSETS:{fetch:async()=>new Response("asset")}};
   for(const path of ["/api","/api/","/healthz","/readyz"]){
-    assert.equal(await (await proxy.fetch(new Request(origin+path),env)).text(),path);
+    assert.equal(await (await proxy.fetch(new Request(origin+path),env)).json(),path);
   }
   assert.equal(await (await proxy.fetch(new Request(origin+"/style-abc.css"),env)).text(),"asset");
 });
@@ -169,4 +169,16 @@ test("GitHub production origin can call only bearer-only managed session routes"
   assert.equal((await proxy.fetch(new Request(origin+"/api/v1/managed/session",{method:"POST",headers:{Origin:github,Cookie:"a=b",Authorization:"Bearer synthetic"}}),env)).status,403);
   assert.equal((await proxy.fetch(new Request(origin+"/api/v1/managed/session",{method:"POST",headers:{Origin:github}}),env)).status,401);
   assert.equal(calls.length,3);
+});
+
+
+test("managed login, quality and readiness reject a successful HTML fallback", async () => {
+  const env = {AUREKA_API:{fetch:async () => new Response("<h1>Sign in</h1>", {
+    headers:{"Content-Type":"text/html"}
+  })}};
+  for (const path of ["/api/v1/managed/supabase-login", "/api/v1/quality/read-bundle", "/readyz"]) {
+    const response = await proxy.fetch(new Request(origin+path), env);
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), {error:"unavailable"});
+  }
 });

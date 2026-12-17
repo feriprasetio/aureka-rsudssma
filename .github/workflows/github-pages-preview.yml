@@ -9,6 +9,7 @@ on:
       - 'audit/browser-github-production.mjs'
       - 'audit/browser-github-dashboard-only.mjs'
       - 'audit/github-auth-gateway.test.mjs'
+      - 'audit/pages-service-proxy.test.mjs'
       - 'crates/github-auth-gateway/**'
       - 'crates/aureka-worker/src/staff_portal/index.html'
       - 'crates/aureka-worker/src/staff_portal/index.css'
@@ -105,6 +106,8 @@ jobs:
           test -s apps/web/dist/_worker.js
           test -s apps/web/dist/_routes.json
           test -s apps/web/dist/managed-auth.js
+          node --test audit/pages-service-proxy.test.mjs
+          AUREKA_BROWSER_CLOUDFLARE=1 node "$RUNNER_TEMP/aureka-browser/browser-github-production.mjs" apps/web/dist
           printf '%s\n' "$GITHUB_SHA" > apps/web/dist/aureka-build.txt
           git diff --exit-code
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

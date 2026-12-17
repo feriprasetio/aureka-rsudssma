@@ -1,4 +1,27 @@
 {
+  "cloudflare_frontend_transport_candidate": {
+    "status": "candidate_local_proxy_verified",
+    "target_parent_sha": "3ec4d3a7f90b70f042380d81447da5a49855d8a4",
+    "source_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "scope": "Cloudflare Pages candidate transport for managed login and session, quality reads and readiness. Reject unexpected successful non-JSON responses at the Pages service proxy.",
+    "changed_files": [
+      ".github/workflows/github-pages-preview.yml",
+      "apps/web/pages-service-proxy.mjs",
+      "audit/browser-github-production.mjs",
+      "audit/pages-service-proxy.test.mjs",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "verification": [
+      "node --check audit/browser-github-production.mjs",
+      "node --test audit/pages-service-proxy.test.mjs audit/github-auth-gateway.test.mjs audit/supabase-managed-panel.test.mjs (25 tests passed)",
+      "git diff --check"
+    ],
+    "ci_evidence": "Pending. The Cloudflare candidate browser regression uses the packaged proxy and synthetic Worker responses.",
+    "remaining_blockers": "Live Worker authentication and the Neon Hyperdrive bindings remain unverified. The Cloudflare Pages readiness probe returned an Access redirect. The published GitHub artifact is dashboard-only.",
+    "next_gate": "Candidate WASM and browser CI, followed by approved authenticated acceptance against the intended Worker and Neon deployment.",
+    "release_allowed": false
+  },
   "github_dashboard_only": {
     "status": "implemented_unverified",
     "target_parent_sha": "aba52fd78552d6945da65453ba16f88043dda8e1",
