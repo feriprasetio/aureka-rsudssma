@@ -714,3 +714,8 @@ aureka-managed-auth{display:block;min-width:0}aureka-managed-auth form{display:g
 }
 
 @media(max-width:1000px){.public-topbar .preferences{position:relative}.public-topbar .header-appearance{position:static}.public-topbar .header-appearance>summary{min-width:44px;justify-content:center}}
+@media(max-width:480px){
+  .legacy-arctic-shell .workspace-topbar .header-appearance>summary{min-width:48px;justify-content:center;padding:0}
+  .workspace-topbar .header-appearance>summary>span{display:none}
+  .workspace-topbar .header-account .entry-primary{max-width:100%;overflow-wrap:anywhere}
+}
