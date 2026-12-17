@@ -1,4 +1,31 @@
 {
+  "workspace_navigation_accessibility": {
+    "status": "implemented_pending_ci",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "target_sha": "9479439f7d0076414f9a136b20ac93a431607bb4",
+    "target_parent_sha": "0634b4b19ed673f07e75c8bdab18bd36aaff15b5",
+    "changed_files": [
+      "apps/web/index.html",
+      "apps/web/src/actionable_dashboard.rs",
+      "apps/web/src/empty_workspace.rs",
+      "apps/web/src/main.rs",
+      "apps/web/src/public_landing.rs",
+      "apps/web/src/workspace_tools.rs",
+      "apps/web/style.css",
+      "apps/web/theme-init.js",
+      "apps/web/workspace-shell.js",
+      "apps/web/write-csp.py",
+      "audit/browser-github-dashboard-only.mjs",
+      "audit/browser-github-pages.mjs"
+    ],
+    "checks": [
+      "python audit/test-frontend-cache.py",
+      "node --check audit/browser-github-dashboard-only.mjs",
+      "git diff --check"
+    ],
+    "next_gate": "Check WASM and Pages browser results on the PR. Private account states and cross-engine tests pending.",
+    "release_allowed": false
+  },
   "managed_session_guards": {
     "status": "implemented_pending_ci",
     "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
