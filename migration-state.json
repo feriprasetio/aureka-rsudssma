@@ -2,7 +2,7 @@
   "staff_local_worksheets": {
     "status": "implemented_pending_ci",
     "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
-    "target_sha": "a6fb972c7c80d43580bcae86470926c39e3ae158",
+    "target_sha": "bd33e9d69a764ed4478a48273be778638fe0d6bd",
     "target_parent_sha": "5ddcb10e47087962864d600e64990064b85d4ee4",
     "changed_files": [
       "apps/web/src/actionable_dashboard.rs",
@@ -25,7 +25,7 @@
       "cargo clippy --locked -p aureka-web --target wasm32-unknown-unknown --all-targets -- -D warnings",
       "node --test audit/github-auth-gateway.test.mjs audit/supabase-managed-panel.test.mjs audit/pages-service-proxy.test.mjs"
     ],
-    "ci_evidence": "Local native, WASM and gateway checks passed. Protected CI pending.",
+    "ci_evidence": "Local Rust, WASM, gateway and authenticated Chromium checks passed at 390 and 1366 pixels. Protected CI pending.",
     "remaining_blockers": [
       "No clinical activation. File calculations and guidance are local. Staff mode blocks live quality endpoints and remote NARA chat."
     ],
