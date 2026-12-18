@@ -49,6 +49,7 @@ const supabase=process.env.AUREKA_AUTH_PROVIDER==="supabase";
 let qualityMode="valid";
 let qualityReads=0;
 const sheets=new Map();
+const loadedSections=new Set();
 const mime={".html":"text/html; charset=utf-8",".js":"text/javascript",".css":"text/css",".wasm":"application/wasm",".svg":"image/svg+xml",".png":"image/png",".glb":"model/gltf-binary",".webmanifest":"application/manifest+json"};
 const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
 try {
@@ -69,7 +70,7 @@ try {
         if(old.revision!==revision)return route.fulfill({status:409,headers:cors,json:{error:"revision_conflict"}});
         assert.ok(rows.every(row=>row.every(Number.isSafeInteger)));
         sheets.set(key,{revision:revision+1,rows});
-      }else assert.equal(action,"load");
+      }else {assert.equal(action,"load");loadedSections.add(section);}
       return route.fulfill({status:200,headers:cors,json:{section,month,...(sheets.get(key)??old)}});
     }
     if(url.origin===api && url.pathname==="/api/v1/managed/supabase-login") {
@@ -375,6 +376,10 @@ try {
       assert.ok(await workspace.getAttribute("data-workspace-pattern"),hash+" missing presentation classification");
       assert.equal(await page.locator("#preview").count(),0,hash+" mounted local laboratory");
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,hash+" horizontal page overflow at "+viewport.width);
+      if(!cloudflare && await workspace.locator(".local-sheet").count()){
+        await workspace.locator("#sheet-sync").filter({hasText:/Dimuat dari Neon|Belum ada data/}).waitFor();
+        assert.equal(await workspace.locator(".empty-register").count(),0);
+      }
       const fallback=workspace.locator("#workspace-data-unavailable");
       const unavailable=await fallback.count()>0;
       if(unavailable){
@@ -384,6 +389,11 @@ try {
       coverage.push({hash,section,module,width:viewport.width,status:unavailable?"hosted-unavailable":"rendered",result:"pass"});
     }
   }
+  if(!cloudflare)assert.deepEqual([...loadedSections].sort(),[
+    "patterns","visite","pemulangan","readmisi","quality-overview","result-unit","quality-reporting","audit-indicators",
+    "register","risk-overview","fmea","fmea-overview","fmea-reactive","incidents","investigation","spm","audit-pathway",
+    "pathway-analysis","pathway-manual","oppe-fppe","realcost"
+  ].sort());
   assert.equal(coverage.length,128);
   console.log("PRODUCTION_ROUTE_COVERAGE="+JSON.stringify(coverage));
 

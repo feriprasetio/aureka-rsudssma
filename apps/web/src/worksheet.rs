@@ -446,7 +446,10 @@ mod ui {
         let busy = RwSignal::new(false);
         let unsaved = RwSignal::new(false);
         let editing = RwSignal::new(None::<usize>);
-        let pending = move || draft.with_value(|fields| fields.iter().any(|f| !f.get().is_empty()));
+        let pending = move || {
+            editing.get().is_some()
+                || draft.with_value(|fields| fields.iter().any(|f| !f.get().is_empty()))
+        };
         let sync = move |save: bool| {
             if busy.get_untracked() || !connected {
                 return;
