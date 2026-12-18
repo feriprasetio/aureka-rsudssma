@@ -279,11 +279,15 @@ mod ui {
         let saved_ok = RwSignal::new(true);
         Effect::new(move |_| {
             let panels = [show_actions, show_trend, show_progress, show_activity].map(|v| v.get());
-            let ok = window().local_storage().ok().flatten().is_some_and(|store| {
-                store
-                    .set_item(PANELS, &serde_json::json!(panels).to_string())
-                    .is_ok()
-            });
+            let ok = window()
+                .local_storage()
+                .ok()
+                .flatten()
+                .is_some_and(|store| {
+                    store
+                        .set_item(PANELS, &serde_json::json!(panels).to_string())
+                        .is_ok()
+                });
             saved_ok.set(ok);
         });
         let targets = summarize_targets(if fixture_mode { &TARGETS } else { &[] });
