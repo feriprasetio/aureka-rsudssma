@@ -1,4 +1,24 @@
 {
+  "hyperdrive_runtime_checks": {
+    "status": "implemented_pending_ci",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "target_sha": "c1894271a9db7aaeaade471f67dc214f7533d512",
+    "changed_files": [
+      "crates/aureka-worker/src/lib.rs",
+      "crates/aureka-worker/src/native_auth.rs",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "commands": [
+      "git diff --check",
+      "Read-only role and readiness SQL against Neon"
+    ],
+    "ci_evidence": "Pending PR checks",
+    "remaining_blockers": [
+      "Live readiness and session checks returned 503 before patch"
+    ],
+    "next_gate": "Worker WASM build and local Workerd probe, then verify deployed version"
+  },
   "workspace_preferences_and_preview": {
     "status": "implemented_pending_ci",
     "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
