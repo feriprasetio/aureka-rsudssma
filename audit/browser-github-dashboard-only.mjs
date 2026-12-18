@@ -151,6 +151,9 @@ try {
   await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));
   await page.waitForFunction(()=>document.querySelector(".sidebar").getBoundingClientRect().top >=
     document.querySelector(".topbar").getBoundingClientRect().bottom - 1);
+  await page.keyboard.press("Control+k");
+  await page.waitForFunction(()=>document.activeElement?.id==="workspace-global-query");
+  await page.keyboard.press("Escape");
   await page.locator(".header-search-trigger").click();
   const panel=await page.locator("#workspace-search-panel").boundingBox();
   assert.ok(panel.y+panel.height<=390);

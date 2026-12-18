@@ -276,6 +276,15 @@ mod ui {
             .and_then(|raw| serde_json::from_str::<[bool; 4]>(&raw).ok())
             .unwrap_or([true; 4]);
         let [show_actions, show_trend, show_progress, show_activity] = saved.map(RwSignal::new);
+        let summary = NodeRef::<leptos::html::H2>::new();
+        let priorities = NodeRef::<leptos::html::H2>::new();
+        let trend = NodeRef::<leptos::html::H2>::new();
+        let jump = move |target: NodeRef<leptos::html::H2>| {
+            if let Some(heading) = target.get_untracked() {
+                let _ = heading.focus();
+                heading.scroll_into_view();
+            }
+        };
         let saved_ok = RwSignal::new(true);
         Effect::new(move |_| {
             let panels = [show_actions, show_trend, show_progress, show_activity].map(|v| v.get());
@@ -342,6 +351,11 @@ mod ui {
                         </select>
                     </div>
                 </header>
+                <nav class="dashboard-jump" aria-label="Bagian dashboard">
+                    <button type="button" on:click=move |_| jump(summary)>"Ringkasan"</button>
+                    <button type="button" hidden=move || !show_actions.get() on:click=move |_| jump(priorities)>"Prioritas"</button>
+                    <button type="button" hidden=move || !show_trend.get() on:click=move |_| jump(trend)>"Tren"</button>
+                </nav>
                 <div class="dashboard-toolbar">
                     <crate::adaptive_layout::WorkspaceLayoutControls mode=layout_mode/>
                     <crate::workspace_tools::WorkspaceTools route=route/>
@@ -383,30 +397,30 @@ mod ui {
                         <a href=href><strong>{title}</strong><span>{description}</span><span aria-hidden="true">"→"</span></a>
                     }).collect_view()}
                 </div>
-                <h2>"Ringkasan kinerja"</h2>
+                <h2 tabindex="-1" node_ref=summary>"Ringkasan kinerja"</h2>
                 <div id="dashboard-kpis" class="portal-grid">
                     <article id="dashboard-pic-kpi" class="portal-card"
                         hidden=move || !pic_reporting_active(&period.get())>
-                        <h4>"PIC sudah melapor"</h4>
+                        <h4>"PIC sudah melapor"<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v17H6zM9 4V2h6v2M9 12l2 2 4-5"/></svg></h4>
                         <p><strong class="portal-value">{pic_value}</strong></p>
                         <p>{if fixture_mode { pic_detail } else { "Sumber data belum terhubung".to_owned() }}</p>
                         <a class="workspace-shortcut" href="#/indikator-mutu/monitoring/kinerja-pic">"Monitoring PIC"</a>
                     </article>
                     <article id="dashboard-quality-kpi" class="portal-card">
-                        <h4>"Indikator memenuhi standar"</h4>
+                        <h4>"Indikator memenuhi standar"<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M6 16v-5m6 5V4m6 12V8"/></svg></h4>
                         <p><strong class="portal-value">{attainment}</strong></p>
                         <p>{target_total}</p>
                         {fixture_mode.then(|| view! { <p>{target_detail}</p> })}
                         <a class="workspace-shortcut" href="#/indikator-mutu/hasil-capaian">"Lihat capaian"</a>
                     </article>
                     <article class="portal-card">
-                        <h4>"IKP terbaru"</h4>
+                        <h4>"IKP terbaru"<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 4v6q0 5-9 9-9-4-9-9V7zM12 8v5m0 3h.01"/></svg></h4>
                         <p><strong class="portal-value">"—"</strong></p>
                         <p>"Belum tersedia"</p>
                         <a class="workspace-shortcut" href="#/keselamatan-pasien/incidents">"Buka register"</a>
                     </article>
                     <article class="portal-card">
-                        <h4>"Kandidat FMEA Reaktif"</h4>
+                        <h4>"Kandidat FMEA Reaktif"<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3L2 21h20zM12 10v4m0 3h.01"/></svg></h4>
                         <p><strong class="portal-value">"—"</strong></p>
                         <p>"Belum tersedia"</p>
                         <a class="workspace-shortcut" href="#/keselamatan-pasien/fmea-reactive">"Buka antrean FMEA"</a>
@@ -418,7 +432,7 @@ mod ui {
                 </p>
                 <div class="dashboard-detail">
                 <section id="dashboard-management" hidden=move || !show_actions.get()>
-                <h2>"Perhatian manajemen"</h2>
+                <h2 tabindex="-1" node_ref=priorities>"Perhatian manajemen"</h2>
                 <div class="portal-tabs" role="group" aria-label="Filter antrean pekerjaan">
                     {[Filter::All, Filter::Attention, Filter::Unknown, Filter::Clear]
                         .into_iter().map(|item| view! {
@@ -448,7 +462,7 @@ mod ui {
                 </section>
                 <div class="dashboard-insights">
                 <section id="dashboard-trend" hidden=move || !show_trend.get()>
-                    <h2>"Tren pemenuhan standar mutu"</h2>
+                    <h2 tabindex="-1" node_ref=trend>"Tren pemenuhan standar mutu"</h2>
                     <p class="hint">"Belum ada rangkaian hasil bulanan yang dapat ditampilkan. Bulan tanpa nilai bukan nol."</p>
                     <a class="workspace-shortcut" href="#/indikator-mutu/hasil-capaian">"Hasil capaian"</a>
                 </section>

@@ -1,4 +1,34 @@
 {
+  "adaptive_workspace_reference": {
+    "status": "implemented_pending_ci",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "target_sha": "9865cecda916c1ee7819703731063c9783bc0d5f",
+    "target_parent_sha": "5f4e329c20cdc7df9458c71cd382325bd3630185",
+    "changed_files": [
+      "apps/web/design-preview/index.html",
+      "apps/web/design-preview/preview.js",
+      "apps/web/src/actionable_dashboard.rs",
+      "apps/web/src/main.rs",
+      "apps/web/src/workspace_tools.rs",
+      "apps/web/style.css",
+      "audit/browser-design-import.mjs",
+      "audit/browser-github-dashboard-only.mjs",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "commands": [
+      "cargo test --locked --workspace",
+      "cargo fmt --all --check",
+      "cargo clippy --locked -p aureka-web --target wasm32-unknown-unknown --all-targets -- -D warnings",
+      "node --test audit/github-auth-gateway.test.mjs audit/supabase-managed-panel.test.mjs audit/pages-service-proxy.test.mjs",
+      "Chromium via audit/browser-design-import.mjs with local executable"
+    ],
+    "ci_evidence": "Pending protected branch checks",
+    "remaining_blockers": [
+      "Clinical release and full module parity remain unverified. Design preview is synthetic."
+    ],
+    "next_gate": "Verify Pages deployment and authenticated workflows separately."
+  },
   "staff_entry": {
     "status": "implemented_pending_ci",
     "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",

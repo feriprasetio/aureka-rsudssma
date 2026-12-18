@@ -125,6 +125,26 @@ pub fn WorkspaceSearch() -> impl IntoView {
             let _ = field.focus();
         }
     });
+    let shortcut = window_event_listener(leptos::ev::keydown, move |event| {
+        if (event.ctrl_key() || event.meta_key())
+            && !event.alt_key()
+            && !event.shift_key()
+            && !event.default_prevented()
+            && event.key().eq_ignore_ascii_case("k")
+            && let Some(button) = trigger.get_untracked()
+            && button.is_connected()
+        {
+            event.prevent_default();
+            if open.get_untracked() {
+                if let Some(field) = input.get_untracked() {
+                    field.select();
+                }
+            } else {
+                open.set(true);
+            }
+        }
+    });
+    on_cleanup(move || shortcut.remove());
     let dismiss = window_event_listener_untyped("aureka-dismiss-search", move |_| {
         open.set(false);
         query.set(String::new());
@@ -138,7 +158,7 @@ pub fn WorkspaceSearch() -> impl IntoView {
             }
         }>
             <button type="button" class="header-search-trigger" node_ref=trigger
-                aria-label="Cari modul / halaman" aria-controls="workspace-search-panel"
+                aria-keyshortcuts="Control+K Meta+K" aria-label="Cari modul / halaman" aria-controls="workspace-search-panel"
                 aria-expanded=move || open.get().to_string()
                 on:click=move |_| {
                     if open.get_untracked() { close(); } else { open.set(true); }
@@ -146,7 +166,7 @@ pub fn WorkspaceSearch() -> impl IntoView {
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                     <circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/>
                 </svg>
-                <span>"Cari modul atau halaman"</span>
+                <span>"Cari modul atau halaman"</span><kbd aria-hidden="true">"⌘ / Ctrl K"</kbd>
             </button>
             <div id="workspace-search-panel" hidden=move || !open.get()>
                 <label for="workspace-global-query">"Cari nama modul atau bagian"</label>

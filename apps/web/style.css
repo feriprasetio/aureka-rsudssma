@@ -99,7 +99,7 @@ button{background:var(--accent);color:var(--on-accent);border-color:var(--accent
 /* Arctic adaptive geometry: one owner for shell, four positions, three modes.
    Keep source palette tokens, route registry and existing preference keys. */
 .legacy-arctic-shell{
-  --rail-width:248px;--content-pad:clamp(16px,2vw,32px);--reading-width:2000px;
+  --rail-width:272px;--content-pad:clamp(16px,2vw,32px);--reading-width:2000px;
   --workspace-font:14px;--workspace-gap:16px;--panel-pad:20px;
   --table-pad-block:9px;--table-pad-inline:12px;--nav-target:44px;
 }
@@ -598,8 +598,9 @@ aureka-managed-auth{display:block;min-width:0}aureka-managed-auth form{display:g
 .public-header-nav a:hover,.public-header-nav a[aria-current=location]{background:var(--field);color:var(--text)}
 .public-header-nav .public-nav-home,.public-nav-short{display:none}
 #gateway-access{min-height:48px;font-size:.82rem}
-.legacy-arctic-shell .public-topbar .public-theme-toggle{display:grid;place-items:center;flex:none;width:48px;min-height:48px;padding:0;background:var(--surface);color:var(--text);border-color:var(--border)}
+.legacy-arctic-shell .topbar .public-theme-toggle{display:grid;place-items:center;flex:none;width:48px;min-height:48px;padding:0;background:var(--surface);color:var(--text);border-color:var(--border)}
 .legacy-arctic-shell .public-topbar .public-theme-toggle:hover{background:var(--field)}
+@media(max-width:768px){.legacy-arctic-shell .workspace-topbar .public-theme-toggle{display:none}}
 .public-theme-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .public-theme-toggle>span,.shell[data-mode=dark] .public-theme-dark{display:flex}
 .public-theme-toggle .public-theme-dark,.shell[data-mode=dark] .public-theme-light{display:none}
@@ -653,6 +654,18 @@ aureka-managed-auth{display:block;min-width:0}aureka-managed-auth form{display:g
    restyles surfaces, rhythm and hierarchy. */
 .legacy-arctic-shell{--soft:color-mix(in srgb,var(--accent) 11%,transparent);--soft-strong:color-mix(in srgb,var(--accent) 18%,transparent);--line:var(--border);--radius-card:12px;--radius-ctl:10px}
 .legacy-arctic-shell{background:var(--canvas)}
+/* Keep the independent theme and mode tokens, including system mode. */
+@media(min-width:1100px){
+  .legacy-arctic-shell[data-spatial-mode="expanded"][data-spatial-position="left"] .workspace-topbar .brand{
+    width:calc(var(--rail-width) - 16px);flex:none;border-inline-end:1px solid var(--header-border)
+  }
+  .workspace-topbar>.preferences{flex:1}
+  .workspace-topbar .header-search{margin-inline-end:auto;position:relative}
+  .workspace-topbar #workspace-search-panel{inset-inline:0 auto;inset-block-start:calc(100% + 8px);width:min(460px,45vw)}
+  .legacy-arctic-shell .workspace-topbar .header-search-trigger{width:clamp(300px,31vw,480px);justify-content:flex-start;background:var(--field);color:var(--text);font-size:13px;font-weight:500}
+  .header-search-trigger kbd{margin-inline-start:auto;border:1px solid var(--border);border-radius:5px;padding:2px 6px;font:500 11px system-ui;background:var(--surface);color:var(--muted)}
+}
+@media(max-width:1099px){.header-search-trigger kbd{display:none}}
 /* Header: solid bar, quiet controls */
 .legacy-arctic-shell .topbar{min-height:60px;padding-block:8px;padding-inline:max(16px,env(safe-area-inset-left)) max(16px,env(safe-area-inset-right));background:var(--header-bg);border-bottom:1px solid var(--header-border);position:sticky;top:0;z-index:30}
 .legacy-arctic-shell .topbar :is(button,select){border-radius:var(--radius-ctl);border-color:var(--header-border);background:transparent;color:var(--header-text);font-weight:600}
@@ -700,6 +713,11 @@ aureka-managed-auth{display:block;min-width:0}aureka-managed-auth form{display:g
 #actionable-dashboard .dashboard-head h1{margin:0;line-height:1.25}
 #actionable-dashboard .dashboard-period{display:flex;align-items:center;gap:10px}
 .dashboard-toolbar,.dashboard-links{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.dashboard-jump{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--border)}
+.legacy-arctic-shell .dashboard-jump button{background:transparent;color:var(--muted);border:0;border-bottom:2px solid transparent;border-radius:0;min-height:44px;padding:8px 12px;font-size:13px}
+.legacy-arctic-shell .dashboard-jump button:is(:hover,:focus-visible){color:var(--accent);border-color:currentColor;background:var(--soft)}
+#dashboard-kpis h4{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;overflow-wrap:anywhere}
+#dashboard-kpis h4 svg{flex:none;width:28px;height:28px;padding:6px;fill:none;stroke:var(--accent);stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round;background:var(--soft);border-radius:8px}
 .dashboard-toolbar{padding-block-end:12px;border-bottom:1px solid var(--border)}
 .dashboard-toolbar .workspace-layout-controls{margin:0 auto 0 0;padding:0;border:0}
 .dashboard-toolbar .workspace-utility{margin:0;gap:0}
@@ -739,8 +757,8 @@ aureka-managed-auth{display:block;min-width:0}aureka-managed-auth form{display:g
 .legacy-arctic-shell #actionable-dashboard h2{border-bottom:0;padding-block-end:0;font-size:1rem;font-weight:700}
 .legacy-arctic-shell #actionable-dashboard #dashboard-kpis .portal-card{min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-card);padding:14px 16px}
 .legacy-arctic-shell #actionable-dashboard #dashboard-kpis .portal-card:not([hidden]){display:flex;flex-direction:column;align-items:flex-start}
-.legacy-arctic-shell #actionable-dashboard #dashboard-kpis .portal-card h4{font-size:.9375rem;font-weight:600;color:var(--muted);margin:0 0 6px}
-.legacy-arctic-shell #actionable-dashboard #dashboard-kpis .portal-value{font-size:clamp(1.25rem,1.6vw,1.6rem);font-weight:750;letter-spacing:-.01em}
+.legacy-arctic-shell #actionable-dashboard #dashboard-kpis .portal-card h4{font-size:.8125rem;font-weight:600;color:var(--muted);margin:0 0 6px}
+.legacy-arctic-shell #actionable-dashboard #dashboard-kpis .portal-value{font-size:clamp(1.25rem,2vw,1.625rem);font-weight:750;letter-spacing:-.01em}
 .legacy-arctic-shell #actionable-dashboard #dashboard-action-list{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-card);overflow:hidden}
 .legacy-arctic-shell #actionable-dashboard #dashboard-action-list .dashboard-action{border-block-end:1px solid var(--line);padding:12px 16px}
 .legacy-arctic-shell #actionable-dashboard #dashboard-action-list .dashboard-action:last-child{border-block-end:0}
