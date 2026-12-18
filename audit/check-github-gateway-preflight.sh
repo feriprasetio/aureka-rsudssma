@@ -25,6 +25,7 @@ check_route() {
 check_route /api/v1/managed/supabase-login POST content-type
 check_route /api/v1/managed/active GET authorization
 check_route /api/v1/managed/logout POST authorization
+check_route /api/v1/quality/catalog POST authorization
 if [[ ${1:-connected} == staff ]]; then
   check_route /api/v1/managed/supabase-signup POST content-type
   for action in supabase-login supabase-signup; do
@@ -58,6 +59,7 @@ check_read_denial() {
 }
 
 check_read_denial /api/v1/managed/active 401 unauthorized
+check_read_denial /api/v1/quality/catalog 401 unauthorized --request POST
 if [[ ${1:-connected} == staff ]]; then
   check_read_denial /api/v1/quality/read-bundle 403 origin_or_request_not_allowed --header 'Content-Type: application/json' --data '{}'
   exit 0

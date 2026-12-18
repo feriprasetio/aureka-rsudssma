@@ -196,3 +196,23 @@ test("worksheet transport only sends numeric cells and a session digest to the s
     assert.equal((await post(load)).status,status);
   }
 });
+test("quality catalog only sends a session digest and accepts no client scope",async t=>{
+  const path="/api/v1/quality/catalog";
+  const token="a".repeat(64);
+  const headers={Origin:origin,Authorization:"Bearer "+token};
+  const env={WORKSHEET_DATABASE_URL:"postgresql://aureka_worksheet_runtime:fixture@ep-fixture.c-5.ap-southeast-1.aws.neon.tech/neondb"};
+  const mock=t.mock.method(globalThis,"fetch",async(_url,options)=>{
+    const {query,params}=JSON.parse(options.body);
+    assert.equal(query,"SELECT aureka_worksheets.quality_catalog($1::text)");
+    assert.equal(params.length,1);
+    assert.match(params[0],/^[0-9a-f]{64}$/);
+    assert.notEqual(params[0],token);
+    return Response.json({rows:[[JSON.stringify({status:200,rooms:[],profiles:[],mappings:[],spm:[],private:"omit"})]]});
+  });
+  assert.equal((await gateway.fetch(req(path),env)).status,401);
+  assert.equal((await gateway.fetch(new Request(host+path,{headers,method:"POST",body:'{"room":1}'}),env)).status,400);
+  assert.equal((await gateway.fetch(req(path+"?role=ADMIN","POST",headers),env)).status,403);
+  const response=await gateway.fetch(req(path,"POST",headers),env);
+  assert.deepEqual(await response.json(),{rooms:[],profiles:[],mappings:[],spm:[],reports_enabled:false});
+  assert.equal(mock.mock.callCount(),1);
+});

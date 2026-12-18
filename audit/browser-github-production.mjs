@@ -48,6 +48,8 @@ let supabaseLogins=0;
 const supabase=process.env.AUREKA_AUTH_PROVIDER==="supabase";
 let qualityMode="valid";
 let qualityReads=0;
+let catalogReads=0;
+let reportsEnabled=true;
 const sheets=new Map();
 const loadedSections=new Set();
 const mime={".html":"text/html; charset=utf-8",".js":"text/javascript",".css":"text/css",".wasm":"application/wasm",".svg":"image/svg+xml",".png":"image/png",".webp":"image/webp",".glb":"model/gltf-binary",".webmanifest":"application/manifest+json"};
@@ -56,6 +58,21 @@ try {
   const context=await browser.newContext({serviceWorkers:"block",viewport:{width:390,height:844}});
   await context.route("**/*",async route=>{
     const url=new URL(route.request().url());
+    if(!cloudflare && url.origin===api && url.pathname==="/api/v1/quality/catalog"){
+      const request=route.request();
+      if(request.method()==="OPTIONS")return fulfillApi(route,{status:204});
+      assert.equal(request.method(),"POST");
+      assert.equal(request.headers().authorization,"Bearer "+fixtureToken);
+      assert.equal(request.postData(),null);
+      catalogReads++;
+      const rooms=[{name:"Unit A"},{name:"Unit B"}];
+      const profiles=Array.from({length:12},(_,i)=>({code:"QC-"+i,title:"Indikator "+i,room:rooms[i%2].name,
+        version:1,profile_year:2026,indicator_type:i%2?"IMP":"INM",target_operator:">=",target_value:85,target_text:"≥ 85%"}));
+      const spm=[{code:"S-1",title:"Ketepatan",profile_year:2026,group_name:"Layanan",source_mode:"standalone",
+        calculation_config:{method:"ratio",result_unit:"proporsi",multiplier:1},target_value:0.8,target_operator:"≥",target_text:"0.8"}];
+      return route.fulfill({status:200,headers:{"access-control-allow-origin":base.origin,"cache-control":"no-store"},
+        json:{rooms,profiles,spm,mappings:[{profile_year:2026,room:"Unit A",source_header:"Waktu",target_label:"Jam",occurrence:1}],reports_enabled:reportsEnabled}});
+    }
     if(!cloudflare && url.origin===api && url.pathname==="/api/v1/worksheets"){
       const request=route.request();
       if(request.method()==="OPTIONS")return fulfillApi(route,{status:204});
@@ -355,6 +372,33 @@ try {
   assert.match(await page.locator("#hosted-quality-ready").innerText(),/QA-TEST/);
   assert.equal(await page.locator("#hosted-quality-counts,#hosted-quality-reports").count(),0);
   assert.equal(qualityReads,7);
+  if(!cloudflare){
+    const catalog=page.locator("#quality-catalog");
+    const reads=catalogReads;
+    assert.equal(await catalog.locator(".qc-indicator").count(),10);
+    await catalog.getByRole("button",{name:"Berikutnya",exact:true}).click();
+    assert.equal(await catalog.locator(".qc-indicator").count(),2);
+    await catalog.getByLabel("Unit",{exact:true}).selectOption("Unit B");
+    assert.equal(await catalog.locator(".qc-indicator").count(),6);
+    await catalog.locator("input[type=search]").fill("qc-11");
+    await catalog.locator(".qc-indicator summary").click();
+    await catalog.getByLabel("Capaian",{exact:true}).fill("84");
+    assert.match(await catalog.locator(".qc-indicator output").innerText(),/belum tercapai/);
+    assert.equal(catalogReads,reads);
+    reportsEnabled=false;
+    await page.evaluate(()=>{window.location.hash="#/indikator-mutu";});
+    await catalog.locator(".qc-indicator").first().waitFor();
+    assert.equal(await page.locator("#hosted-quality-reader").count(),0);
+    await page.evaluate(()=>{window.location.hash="#/indikator-mutu/form-logbook";});
+    await catalog.locator(".qc-mapping").waitFor();
+    assert.match(await catalog.innerText(),/Waktu/);
+    await page.evaluate(()=>{window.location.hash="#/indikator-mutu/spm";});
+    await catalog.getByText("Ketepatan",{exact:true}).click();
+    await catalog.getByLabel("Pembilang",{exact:true}).fill("4");
+    await catalog.getByLabel("Penyebut",{exact:true}).fill("5");
+    assert.match(await catalog.locator("output").innerText(),/0,8 .*Target tercapai/);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  }
   // Verify the production-shaped artifact, not the local-origin laboratory.
   // Explicit snapshot of the navigation leaf registry, plus FMEA overview,
   // NARA and Insights. A deliberately mocked session is not live UAT.

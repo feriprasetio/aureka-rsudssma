@@ -1,4 +1,4 @@
-// GitHub Pages gateway. Only the scoped worksheet RPC uses WORKSHEET_DATABASE_URL.
+// GitHub Pages gateway. Only scoped staff RPCs use WORKSHEET_DATABASE_URL.
 const FRONTEND = "https://feriprasetio.github.io";
 const GATEWAY = "https://aureka-github-auth.feri-prasetio.workers.dev";
 const BACKEND_ORIGIN = "https://aureka-rsudssma.pages.dev";
@@ -88,6 +88,12 @@ async function worksheet(request, env, auth) {
       Object.keys(value).some(key=>!(save?["section","month","action","revision","rows"]:["section","month","action"]).includes(key)) ||
       (save && (!Number.isSafeInteger(value.revision) || value.revision<0 || value.revision>2147483646 ||
         !worksheetRows(value.rows) || !value.rows.length))) return fail(400,true);
+  return staffRpc(env,auth,value);
+}
+
+async function staffRpc(env,auth,value) {
+  const catalog=value===null;
+  const save=value?.action==="save";
   const uri=env.WORKSHEET_DATABASE_URL;
   if(!uri) return fail(503,true);
   const url=new URL(uri);
@@ -103,13 +109,23 @@ async function worksheet(request, env, auth) {
       method:"POST",redirect:"manual",signal:controller.signal,
       headers:{"Content-Type":"application/json","Neon-Connection-String":uri,
         "Neon-Array-Mode":"true","Neon-Raw-Text-Output":"true"},
-      body:JSON.stringify({
+      body:JSON.stringify(catalog ? {
+        query:"SELECT aureka_worksheets.quality_catalog($1::text)",params:[hash]
+      } : {
         query:"SELECT aureka_worksheets.exchange($1::text,$2::text,$3::text,$4::integer,$5::jsonb)",
         params:[hash,value.section,value.month,save?String(value.revision):null,save?JSON.stringify(value.rows):null]
       })
     });
     if(!reply.ok) return fail(503,true);
     const payload=JSON.parse((await reply.json()).rows[0][0]);
+    if(catalog){
+      if(payload.status===401) return fail(401,true);
+      const {rooms,profiles,spm,mappings}=payload;
+      if(payload.status!==200 || ![rooms,profiles,spm,mappings].every(Array.isArray)) return fail(503,true);
+      const json=JSON.stringify({rooms,profiles,spm,mappings,reports_enabled:env.AUREKA_QUALITY_GATEWAY_ENABLED==="1"});
+      if(new TextEncoder().encode(json).length>2097152) return fail(503,true);
+      return new Response(json,{status:200,headers:headers(true)});
+    }
     if(payload.status===409) return new Response('{"error":"revision_conflict"}',{status:409,headers:headers(true)});
     if(payload.status===400 || payload.status===401) return fail(payload.status,true);
     if(payload.status!==200 || !Number.isSafeInteger(payload.revision) ||
@@ -131,7 +147,8 @@ export default {
         && env.AUREKA_MANAGED_REGISTRATION_ENABLED !== "1") return fail(403,true);
     const quality = url.pathname === QUALITY_READ && env.AUREKA_QUALITY_GATEWAY_ENABLED === "1";
     const sheet = url.pathname === "/api/v1/worksheets";
-    const method = quality || sheet ? "POST" : routes.get(url.pathname);
+    const catalog = url.pathname === "/api/v1/quality/catalog";
+    const method = quality || sheet || catalog ? "POST" : routes.get(url.pathname);
     if (!method || url.search || request.headers.has("Cookie")) return fail(403,true);
     if (request.method === "OPTIONS") {
       const asked = request.headers.get("Access-Control-Request-Method");
@@ -152,6 +169,12 @@ export default {
     const auth = request.headers.get("Authorization") || "";
     const pattern = registration || url.pathname.endsWith("/session") ? /^Bearer [A-Za-z0-9_-]+[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]+$/ : /^Bearer [0-9a-f]{64}$/;
     if ((publicRooms || usernameLogin || supabaseLogin) ? Boolean(auth) : auth.length > 8200 || !pattern.test(auth)) return fail(401,true);
+    if(catalog){
+      try{
+        if(!(await bodyIsEmpty(request))) return fail(400,true);
+        return await staffRpc(env,auth,null);
+      }catch{return fail(503,true);}
+    }
     if(sheet){
       try{return await worksheet(request,env,auth);}
       catch{return fail(503,true);}
