@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="id" data-theme="alkadrie" data-mode="system">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <title>AUREKA — Hospital Quality Intelligence</title>
+  
+  
+  <script defer src="./workspace-shell.js"></script>
+  
+  
+  <link id="aureka-favicon" rel="icon" type="image/svg+xml" href="./logo-aureka-v2.svg">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <meta name="theme-color" content="#14532d">
+  <script src="./theme-init.js"></script>
+  
+<script type="module">
+import init, * as bindings from '/aureka-web-b3359fe1fcceb1fa.js';
+
+const wasm = await init({ module_or_path: '/aureka-web-8f31f6e923c70627_bg.wasm' });
+
+
+window.wasmBindings = bindings;
+
+
+dispatchEvent(new CustomEvent("TrunkApplicationStarted", {detail: {wasm}}));
+
+</script>
+  <link rel="stylesheet" href="/style-7a3e9de968f34103.css" integrity="sha384-qnKmOI5VrK2Ge1ghw7vCOhaHOnqroZtYYRcR5KlNmNp6u89V3FTiHmgUxhF2h/qs"/>
+  <link rel="stylesheet" href="/palette-045c911e339fc21d.css" integrity="sha384-OgrQUQcmVrLSxWZUAldKDncLWjFWZQFWEtL5wSamjunM94nq4koLz+RbMGBkqD+L"/>
+  <link rel="stylesheet" href="/typography-1ff49faf5604e00f.css" integrity="sha384-3wWyuvniGp2pRAcgekNiXQ1j5sPTQ/9Kxz7HDsFpF7+mpeu6FzFGw7RD6k3BKPd6"/>
+  
+  
+  
+  
+<link rel="modulepreload" href="/aureka-web-b3359fe1fcceb1fa.js" crossorigin="anonymous" integrity="sha384-bd9wvFjb+VXN4hTS9qkEyyYj0qapr/jDhFkafAMz8ALPdMBudHMBVzJwXgnUT3gk"><link rel="preload" href="/aureka-web-8f31f6e923c70627_bg.wasm" crossorigin="anonymous" integrity="sha384-tgaRKu1Wpt3uUOXMJxf4StpqJk3IiIlYguViB6F42Oa8lI17Lm3mbg1uFD61saDh" as="fetch" type="application/wasm"></head>
+<body>
+  <noscript>AUREKA membutuhkan dukungan WebAssembly dan JavaScript loader.</noscript>
+</body>
+</html>

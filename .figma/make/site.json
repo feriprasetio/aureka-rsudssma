@@ -1,0 +1,10 @@
+{
+  "description": "Serves an existing app at its root URL so users can access its interface and assets, with deployment checks confirming the live page is available.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
