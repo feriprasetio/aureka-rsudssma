@@ -283,7 +283,7 @@ try {
           } else {
             assert.equal(await page.locator('.empty-register-table th').count(),4);
             assert.equal(await page.locator('.empty-register-table tbody tr').count(),1);
-            assert.match(await page.locator('.empty-register-table tbody').innerText(),/Belum ada data/);
+            assert.match(await page.locator('.empty-register-table tbody').innerText(),/Daftar belum dapat dimuat.*Jumlah data belum diketahui/s);
           }
         }
         assert.equal(await page.locator('#preview,.legacy-lab,#staging-session').count(),0);
@@ -324,7 +324,10 @@ try {
       for (const [hash,title] of sectionRoutes) {
         await page.goto(base.href+hash);
         await page.locator('#empty-workspace-title').waitFor();
-        assert.equal(await page.locator('#empty-workspace-title').innerText(),title);
+        const task = await page.locator('.workspace-heading h1').innerText();
+        const subheading = await page.locator('#empty-workspace-title').innerText();
+        assert.equal(subheading,task.toLowerCase()===title.toLowerCase()?'Ketersediaan layanan':title);
+        assert.notEqual(task.toLowerCase(),subheading.toLowerCase());
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,hash+' '+width);
       }
     }

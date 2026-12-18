@@ -1,4 +1,82 @@
 {
+  "workspace_preferences_and_preview": {
+    "status": "implemented_pending_ci",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "target_sha": "721893cac83e94c4f220515a3b223c7d48a06b01",
+    "target_parent_sha": "8d0282795b1f98a95ddb90b4ce6c5d2ae80f5c62",
+    "changed_files": [
+      "apps/web/design-preview/index.html",
+      "apps/web/src/appearance_settings.rs",
+      "apps/web/src/empty_workspace.rs",
+      "apps/web/src/main.rs",
+      "apps/web/style.css",
+      "audit/browser-design-import.mjs",
+      "audit/browser-github-pages.mjs",
+      "migration-state.json"
+    ],
+    "checks": [
+      "node audit/browser-design-import.mjs (local Chromium executable override, 4 close paths passed)",
+      "git diff --check"
+    ],
+    "ci_evidence": "PR 285, final candidate pending CI.",
+    "next_gate": "Hosted browser matrix, synthetic session checks and visual review.",
+    "release_allowed": false
+  },
+  "workspace_layout_review": {
+    "status": "implemented_pending_ci",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "target_sha": "3d4ca3a5af22b3fa2011d8fd6d5673b29a80d46b",
+    "target_parent_sha": "3b38da67bb74494fc895697be68e0bf082fbc854",
+    "changed_files": [
+      "apps/web/src/actionable_dashboard.rs",
+      "apps/web/src/adaptive_layout.rs",
+      "apps/web/src/empty_workspace.rs",
+      "apps/web/src/main.rs",
+      "apps/web/src/public_landing.rs",
+      "apps/web/src/spatial_settings.rs",
+      "apps/web/src/workspace_tools.rs",
+      "apps/web/style.css",
+      "apps/web/workspace-shell.js",
+      "audit/browser-github-dashboard-only.mjs",
+      "migration-state.json"
+    ],
+    "checks": [
+      "node --check apps/web/workspace-shell.js",
+      "node --check audit/browser-github-dashboard-only.mjs",
+      "git diff --check"
+    ],
+    "ci_evidence": "PR 285 initial frontend WASM and native checks passed in run 50187446595. Recheck current candidate.",
+    "next_gate": "Run full hosted browser matrix. Review private states separately.",
+    "release_allowed": false
+  },
+  "workspace_navigation_accessibility": {
+    "status": "implemented_pending_ci",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "target_sha": "9479439f7d0076414f9a136b20ac93a431607bb4",
+    "target_parent_sha": "0634b4b19ed673f07e75c8bdab18bd36aaff15b5",
+    "changed_files": [
+      "apps/web/index.html",
+      "apps/web/src/actionable_dashboard.rs",
+      "apps/web/src/empty_workspace.rs",
+      "apps/web/src/main.rs",
+      "apps/web/src/public_landing.rs",
+      "apps/web/src/workspace_tools.rs",
+      "apps/web/style.css",
+      "apps/web/theme-init.js",
+      "apps/web/workspace-shell.js",
+      "apps/web/write-csp.py",
+      "audit/browser-github-dashboard-only.mjs",
+      "audit/browser-github-pages.mjs",
+      "migration-state.json"
+    ],
+    "checks": [
+      "python audit/test-frontend-cache.py",
+      "node --check audit/browser-github-dashboard-only.mjs",
+      "git diff --check"
+    ],
+    "next_gate": "Check WASM and Pages browser results on the PR. Private account states and cross-engine tests pending.",
+    "release_allowed": false
+  },
   "managed_session_guards": {
     "status": "implemented_pending_ci",
     "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",

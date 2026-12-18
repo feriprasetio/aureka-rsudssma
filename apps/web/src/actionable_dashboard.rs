@@ -292,10 +292,10 @@ mod ui {
         let target_total = if fixture_mode {
             format!("{} profil aktif (contoh)", targets.total)
         } else {
-            "Belum ada data".to_owned()
+            "Sumber data belum terhubung".to_owned()
         };
         view! {
-            <section id="actionable-dashboard" class="panel" aria-labelledby="dashboard-title"
+            <section id="actionable-dashboard" data-preview=(!fixture_mode).to_string() class="panel" aria-labelledby="dashboard-title"
                 data-workspace-pattern="command-center"
                 data-workspace-archetype="command-center"
                 data-workspace-mode=move || layout_mode.get()
@@ -308,7 +308,7 @@ mod ui {
                     <div>
                         <p class="eyebrow">"Ringkasan"</p>
                         <h1 id="dashboard-title">"Dashboard mutu & keselamatan pasien"</h1>
-                        <p class="intro">{if fixture_mode { "Data contoh" } else { "Ringkasan kinerja" }}</p>
+                        {fixture_mode.then(|| view! { <p class="intro">"Data contoh"</p> })}
                     </div>
                     <div class="dashboard-period">
                         <label for="dashboard-period">"Periode"</label>
@@ -366,7 +366,7 @@ mod ui {
                         hidden=move || !pic_reporting_active(&period.get())>
                         <h4>"PIC sudah melapor"</h4>
                         <p><strong class="portal-value">{pic_value}</strong></p>
-                        <p>{if fixture_mode { pic_detail } else { "Belum ada data".to_owned() }}</p>
+                        <p>{if fixture_mode { pic_detail } else { "Sumber data belum terhubung".to_owned() }}</p>
                         <a class="workspace-shortcut" href="#/indikator-mutu/monitoring/kinerja-pic">"Monitoring PIC"</a>
                     </article>
                     <article id="dashboard-quality-kpi" class="portal-card">
@@ -416,7 +416,7 @@ mod ui {
                                     {action.count.map(|count| count.to_string()).unwrap_or_else(|| "—".to_owned())}
                                 </strong></p>
                                 <p class="dashboard-action-state">{label(state)}</p>
-                                <a class="workspace-shortcut" href=action.href>"Buka ruang kerja"</a>
+                                <a class="workspace-shortcut" href=action.href aria-label=format!("Buka ruang kerja {}", action.label)>"Buka ruang kerja"</a>
                             </article>
                         }
                     }).collect_view().into_any() }}

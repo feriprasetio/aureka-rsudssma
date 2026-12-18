@@ -86,20 +86,3 @@ pub fn SpatialSettings(spatial: RwSignal<Spatial>) -> impl IntoView {
         <button type="button" class="secondary" on:click=move|_|save(spatial,Spatial::default())>"Reset navigasi"</button></section>
     }
 }
-pub fn symbol(module: aureka_contracts::Module) -> &'static str {
-    use aureka_contracts::Module::*;
-    match module {
-        Home => "⌂",
-        Nara => "✧",
-        Patients => "▤",
-        Quality => "◎",
-        Clinical => "✚",
-        Safety => "◇",
-        Risk => "△",
-        Insights => "▥",
-        Analytics => "▦",
-        Secretariat => "▣",
-        Staff => "♙",
-        Settings => "⚙",
-    }
-}

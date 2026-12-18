@@ -404,7 +404,7 @@ mod preview {
                     }
                 }>"Lewati ke konten utama"</a>
                 <header class="topbar" class:public-topbar=landing_route class:workspace-topbar=move || !entry_route()>
-                    <a class="brand" href=move || if entry_route() { "#landing" } else { "#/dashboard" } aria-label="AUREKA"><crate::branding::BrandLogo variant="compact"/></a>
+                    <a class="brand" href=move || if entry_route() { "#landing" } else { "#/dashboard" } aria-label=move || if entry_route() { "AUREKA – Beranda" } else { "AUREKA – Dashboard" }><crate::branding::BrandLogo variant="compact"/></a>
                     <Show when=landing_route>
                         <crate::public_landing::PublicNavigation route=route_hash/>
                     </Show>
@@ -557,6 +557,19 @@ mod preview {
                             </div>
                             <p class="eyebrow">"Navigasi AUREKA"</p>
                             {LEGACY_GROUPS.iter().map(|group| {
+                                if group.id == "command_center" && group.items.len() == 1 {
+                                    let home = &group.items[0];
+                                    return view! {
+                                        <a class="workspace-link dashboard-direct" data-arctic-category=group.id
+                                            aria-label=home.label title=home.label href=home.href
+                                            aria-current=move || route().is_some_and(|destination| active_legacy_href(&destination) == home.href).then_some("page")
+                                            on:click=move |_| mobile_menu_open.set(false)>
+                                            <svg class="legacy-category-icon" viewBox="0 0 24 24" aria-hidden="true"><path d=group.icon/></svg>
+                                            <span class="legacy-category-label">{home.label}</span>
+                                            <span class="legacy-short-label" aria-hidden="true">{group.short_label}</span>
+                                        </a>
+                                    }.into_any();
+                                }
                                 let disclosure = NodeRef::<leptos::html::Details>::new();
                                 let trigger = NodeRef::<leptos::html::Summary>::new();
                                 view! {
@@ -604,13 +617,15 @@ mod preview {
                                         }).collect_view()}
                                     </div>
                                 </details>
-                            }}).collect_view()}
+                            }.into_any()}).collect_view()}
                             <div class="legacy-quick-links" aria-label="Akses cepat">
                                 <p class="eyebrow">"Akses cepat"</p>
                                 {LEGACY_QUICK_LINKS.iter().map(|item| view! {
                                     <a class="workspace-link" href=item.href title=item.label aria-label=item.label
                                         aria-current=move || route().is_some_and(|destination| active_legacy_href(&destination) == item.href).then_some("page")>
-                                        <span class="module-symbol" aria-hidden="true">{crate::spatial_settings::symbol(current_workspace(item.href).map(|destination| destination.module).unwrap_or(Module::Home))}</span>
+                                        <svg class="legacy-category-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                            <path d=if item.href == "#/nara-ai" { "M4 4h16v12H9l-5 4zM8 9h8M8 12h5" } else { "M4 4v16h16M8 16v-4M13 16V6M18 16V9" }/>
+                                        </svg>
                                         <span class="legacy-quick-label">{item.label}</span>
                                     </a>
                                 }).collect_view()}
@@ -635,11 +650,11 @@ mod preview {
                         {move || (dashboard_only && !landing_route()).then(|| view! {
                             <p id="dashboard-only-status" class="hint" role="status">"Pratinjau tanpa akses data produksi"</p>
                         })}
-                        {move || landing_route().then(|| view! { <crate::public_landing::PublicLanding/> })}
+                        {move || landing_route().then(|| view! { <crate::public_landing::PublicLanding mode=mode/> })}
                         {move || native_route().then(|| view! {
                             <crate::native_session_client::NativeSessionPanel login=login account_name=account_name notice=account_notice busy=account_busy/>
                         })}
-                        {move || (!entry_route()).then(|| view! { <crate::workspace_tools::WorkspaceTools/> })}
+                        {move || (!entry_route()).then(|| view! { <crate::workspace_tools::WorkspaceTools route=route_hash/> })}
                         {move || verification_route().then(|| view! { <crate::legal_workspace::DocumentVerification/> })}
                         {move || show_dashboard().then(|| view! { <ActionableDashboard/> })}
                         {move || active_workspace().map(|destination| {
@@ -685,7 +700,7 @@ mod preview {
                                             </details>
                                         })
                                     }
-                                    {(!match destination.module {
+                                    {(!dashboard_only && !match destination.module {
                                         Module::Home | Module::Nara | Module::Insights | Module::Analytics | Module::Secretariat | Module::Settings => true,
                                         Module::Clinical => matches!(destination.section.as_str(), "audit-pathway" | "realcost" | "audit-clinical" | "audit-death" | "result-clinical-death" | "pathway-analysis" | "pathway-manual"),
                                         Module::Quality => matches!(destination.section.as_str(), "quality-overview" | "quality-reporting" | "result-unit" | "profile-indicators" | "quality-reconciliation" | "audit-indicators" | "pic-performance" | "sop" | "result-category" | "spm"),
