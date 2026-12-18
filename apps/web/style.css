@@ -856,8 +856,8 @@ html{scroll-padding-block-start:calc(var(--topbar-height,66px) + 8px)}
   .import-center{position:static}
   .import-center nav{inset-inline-end:0}
   .sheet-layout :is(textarea,input),.guidance-search input{font-size:16px}
-  .workspace-topbar:has(.import-center) .account-identity{display:none}
-  .legacy-arctic-shell .workspace-topbar:has(.import-center) .account-menu .account-avatar{display:grid}
+  .workspace-topbar:has(.import-center) .account-identity{max-width:clamp(52px,calc(100vw - 290px),110px);font-size:12px}
+  .workspace-topbar:has(.import-center) .account-identity :is(strong,small){display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
   .legacy-arctic-shell .workspace-topbar:has(.import-center) .account-menu>summary{padding:0;justify-content:center}
   .legacy-arctic-shell .workspace-topbar:has(.import-center) .preferences{gap:2px;position:static}
   .workspace-topbar:has(.import-center) .import-center nav{inset-inline-end:12px}

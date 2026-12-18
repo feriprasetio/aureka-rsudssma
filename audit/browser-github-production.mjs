@@ -137,6 +137,7 @@ try {
   await page.waitForURL(url=>url.hash==="#/dashboard");
   assert.equal(sessionReadbacks,1);
   if(supabase)assert.equal(supabaseLogins,1);
+  assert.equal(await page.locator(".tool-directory nav a").count(),8);
   // Exercise the same authenticated build at the project subpath, with only
   // synthetic inputs. Neither the calculator nor the guides need a network call.
   await page.locator('.import-center summary').click();
@@ -149,6 +150,10 @@ try {
   await page.locator('#workbook-inspector input[accept*="xlsx"]').waitFor();
   await page.goto(base.href+"#/manajemen-risiko/fmea");
   const localSheet=page.locator(".local-sheet");
+  for(const [i,n] of ["4","1","1"].entries())await localSheet.locator("input[type=number]").nth(i).fill(n);
+  await localSheet.getByRole("button",{name:"Tambah dan hitung"}).click();
+  await localSheet.getByText("RPN 4 · Prioritas Tinggi",{exact:true}).waitFor();
+  await localSheet.getByRole("button",{name:"Kosongkan"}).click();
   const csvFile=localSheet.locator('input[type=file]');
   await csvFile.setInputFiles({name:"fmea.csv",mimeType:"text/csv",buffer:Buffer.from("keparahan;kejadian;deteksi\n4;1;1")});
   await localSheet.getByText("RPN 4 · Prioritas Tinggi",{exact:true}).waitFor();
