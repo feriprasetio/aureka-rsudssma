@@ -412,7 +412,7 @@ mod preview {
                         <Show when=move || !entry_route()>
                             <crate::workspace_tools::WorkspaceSearch/>
                         </Show>
-                        <Show when=landing_route>
+                        <Show when=move || landing_route() || !entry_route()>
                             <button type="button" class="public-theme-toggle" on:click=move |_| {
                                 let dark = match mode.get_untracked().as_str() {
                                     "dark" => true,
