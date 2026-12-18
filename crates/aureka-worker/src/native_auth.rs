@@ -154,9 +154,7 @@ pub async fn session(client: &Client, token: &str) -> Result<Session> {
     decode(&row)
 }
 async fn verify_managed_role(client: &Client) -> Result<()> {
-    let safe = client
-        .query_one(
-            "SELECT current_user='aureka_managed_auth_runtime'
+    const CHECK: &str = "SELECT current_user='aureka_managed_auth_runtime'
          AND NOT r.rolsuper AND NOT r.rolbypassrls AND NOT r.rolcreaterole
          AND NOT r.rolcreatedb AND NOT r.rolreplication
          AND (SELECT count(*)=5 AND bool_and(c.relrowsecurity AND c.relforcerowsecurity
@@ -165,12 +163,9 @@ async fn verify_managed_role(client: &Client) -> Result<()> {
               WHERE (n.nspname,c.relname) IN
               (('aureka_auth','external_identity_links'),('aureka_auth','auth_users'),('aureka_auth','access_sessions'),
                ('aureka_system','user_profiles'),('aureka_system','app_roles')))
-         FROM pg_roles r WHERE r.rolname=current_user",
-            &[],
-        )
-        .await
-        .map_err(|_| AuthError::Unavailable)?;
-    if safe.try_get::<_, bool>(0).ok() != Some(true) {
+         FROM pg_roles r WHERE r.rolname=current_user";
+    if !crate::static_check(client, CHECK).await {
+        worker::console_error!("AUREKA managed auth unavailable at role_check");
         return Err(AuthError::Unavailable);
     }
     Ok(())
