@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+rustup target add wasm32-unknown-unknown
+if ! command -v trunk >/dev/null 2>&1; then
+  cargo install --locked trunk
+fi

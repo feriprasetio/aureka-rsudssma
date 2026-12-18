@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd apps/web
+exec trunk serve --port "$PORT" --address 0.0.0.0
