@@ -1,4 +1,40 @@
 {
+  "neon_staff_worksheets": {
+    "status": "implemented_pending_ci",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "target_sha": "9ce1f5e43a2555554897cc32fb1645b4ededc2ca",
+    "target_parent_sha": "dc3ed0f6bda10404758e17ca9d77a4052df9b4f0",
+    "batch_base": "cd384b3ff9c552d0d767a484ec356b155136d18d",
+    "changed_files": [
+      "apps/web/src/main.rs",
+      "apps/web/src/worksheet.rs",
+      "apps/web/style.css",
+      "audit/browser-github-production.mjs",
+      "audit/github-auth-gateway.test.mjs",
+      "audit/worksheet-db-test.sh",
+      "audit/worksheet-roundtrip.mjs",
+      "crates/github-auth-gateway/index.mjs",
+      "crates/github-auth-gateway/wrangler.toml",
+      "db/neon/staff_worksheets.sql",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "commands": [
+      "cargo test --locked -p aureka-web",
+      "cargo fmt --all --check",
+      "cargo clippy --locked -p aureka-web --target wasm32-unknown-unknown --all-targets -- -D warnings",
+      "bash audit/worksheet-db-test.sh",
+      "node --test audit/github-auth-gateway.test.mjs",
+      "bash scripts/build-pages-preview.sh",
+      "python3 audit/prepare-github-pages-release.py",
+      "node audit/browser-github-production.mjs apps/web/dist"
+    ],
+    "ci_evidence": "PostgreSQL 18 isolation and 21 gateway round trips passed. Rust worksheet tests passed. Chromium on mobile and desktop exercised save and reload through disposable PostgreSQL. Fixed a duplicate register notice detected by the expanded browser suite. Final CI pending.",
+    "remaining_blockers": [
+      "Authenticated production writes not exercised. Clinical registers remain separate."
+    ],
+    "next_gate": "Verify protected CI, staff Pages deployment and worksheet isolation."
+  },
   "staff_local_worksheets": {
     "status": "implemented_pending_ci",
     "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",

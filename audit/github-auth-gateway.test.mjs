@@ -153,3 +153,38 @@ test("managed authentication and quality reads reject upstream HTML success", as
     assert.deepEqual(await response.json(),{error:"unavailable"});
   }
 });
+
+test("worksheet transport only sends numeric cells and a session digest to the scoped function",async t=>{
+  const url=host+"/api/v1/worksheets";
+  const token="a".repeat(64);
+  const headers={Origin:origin,Authorization:"Bearer "+token,"Content-Type":"application/json"};
+  const env={WORKSHEET_DATABASE_URL:"postgresql://aureka_worksheet_runtime:test@ep-fixture.c-5.ap-southeast-1.aws.neon.tech/neondb"};
+  const post=(body,h=headers)=>gateway.fetch(new Request(url,{method:"POST",headers:h,body:JSON.stringify(body)}),env);
+  let result={status:200,revision:1,rows:[[1,2,3]]},calls=0;
+  t.mock.method(globalThis,"fetch",async (dest,opts)=>{
+    calls++;
+    assert.equal(dest,"https://api.c-5.ap-southeast-1.aws.neon.tech/sql");
+    assert.equal(opts.redirect,"manual");
+    assert.ok(!opts.body.includes(token));
+    const {query,params}=JSON.parse(opts.body);
+    assert.match(query,/^SELECT aureka_worksheets\.exchange/);
+    assert.match(params[0],/^[a-f0-9]{64}$/);
+    assert.deepEqual(params.slice(1,3),["fmea","2026-12"]);
+    return Response.json({rows:[[JSON.stringify(result)]]});
+  });
+  const load={action:"load",month:"2026-12",section:"fmea"};
+  const save={...load,action:"save",revision:0,rows:[[1,2,3]]};
+  assert.equal((await post(load,{Origin:origin})).status,401);
+  assert.equal((await post(save,{...headers,Origin:"https://invalid.example"})).status,403);
+  for(const bad of [{...save,room:30},{...save,rows:[["patient"]]},{...load,month:"2026-13"},{...save,revision:-1}])
+    assert.equal((await post(bad)).status,400);
+  assert.equal(calls,0);
+  const ok=await post(save);
+  assert.equal(ok.status,200);
+  assert.deepEqual((await ok.json()).rows,save.rows);
+  assert.match(ok.headers.get("Cache-Control"),/no-store/);
+  for(const status of [401,409,400]){
+    result={status};
+    assert.equal((await post(load)).status,status);
+  }
+});
