@@ -647,16 +647,16 @@ mod preview {
                     </aside>
                     </Show>
                     <main id="main-content" class="main" tabindex="-1" node_ref=main_content>
-                        {move || (dashboard_only && !landing_route()).then(|| view! {
+                        {move || (dashboard_only && !landing_route() && !show_dashboard()).then(|| view! {
                             <p id="dashboard-only-status" class="hint" role="status">"Pratinjau tanpa akses data produksi"</p>
                         })}
                         {move || landing_route().then(|| view! { <crate::public_landing::PublicLanding mode=mode/> })}
                         {move || native_route().then(|| view! {
                             <crate::native_session_client::NativeSessionPanel login=login account_name=account_name notice=account_notice busy=account_busy/>
                         })}
-                        {move || (!entry_route()).then(|| view! { <crate::workspace_tools::WorkspaceTools route=route_hash/> })}
+                        {move || (!entry_route() && !show_dashboard()).then(|| view! { <crate::workspace_tools::WorkspaceTools route=route_hash/> })}
                         {move || verification_route().then(|| view! { <crate::legal_workspace::DocumentVerification/> })}
-                        {move || show_dashboard().then(|| view! { <ActionableDashboard/> })}
+                        {move || show_dashboard().then(|| view! { <ActionableDashboard route=route_hash preview=dashboard_only/> })}
                         {move || active_workspace().map(|destination| {
                             let related = related_preview(&destination);
                             let sections = contextual_sections(&destination);

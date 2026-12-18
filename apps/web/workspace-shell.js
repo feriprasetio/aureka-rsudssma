@@ -103,7 +103,8 @@
   if (find('.topbar')) { mount.disconnect(); routeChanged(false); }
   window.addEventListener('hashchange', () => {
     dismiss(document.body);
-    requestAnimationFrame(() => routeChanged(true));
+    const previous = document.activeElement;
+    requestAnimationFrame(() => routeChanged(document.activeElement === previous || document.activeElement === document.body));
   });
   document.fonts.ready.then(updateArrows);
 })();

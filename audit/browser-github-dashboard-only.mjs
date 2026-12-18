@@ -130,6 +130,21 @@ try {
     assert.equal(await query.isVisible(),false);
     assert.equal(await search.getAttribute("aria-expanded"),"false");
   }
+  await page.setViewportSize({width:1864,height:980});
+  await page.goto(base.href+"#/dashboard");
+  await page.locator("#dashboard-settings-toggle").click();
+  await page.getByLabel("Tren mutu",{exact:true}).uncheck();
+  await page.waitForFunction(()=>localStorage.getItem("aureka:dashboard-panels:v1")==="[true,false,true,true]");
+  await page.reload();
+  await page.locator("#dashboard-title").waitFor();
+  assert.equal(await page.locator("#dashboard-trend").isVisible(),false);
+  await page.locator("#dashboard-settings-toggle").click();
+  await page.getByRole("button",{name:"Pulihkan default",exact:true}).click();
+  await page.locator("#dashboard-trend").waitFor();
+  await page.locator("#dashboard-settings-toggle").click();
+  const management=await page.locator("#dashboard-management").boundingBox();
+  const insights=await page.locator(".dashboard-insights").boundingBox();
+  assert.ok(management.x+management.width<=insights.x && Math.abs(management.y-insights.y)<2);
   await page.setViewportSize({width:844,height:390});
   await page.goto(base.href+"#/indikator-mutu");
   await page.locator("#workspace-route").waitFor();
