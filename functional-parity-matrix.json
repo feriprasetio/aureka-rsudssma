@@ -1,4 +1,25 @@
 {
+  "dashboard_layout_preferences": {
+    "status": "implemented_pending_ci",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "target_sha": "102d823ffc9428d584566f6fb48fb77e1dcbe69c",
+    "target_parent_sha": "abe37f18f2c966b45dff9635a02f0089542f4154",
+    "changed_files": [
+      "apps/web/src/actionable_dashboard.rs",
+      "apps/web/src/main.rs",
+      "apps/web/style.css",
+      "apps/web/workspace-shell.js",
+      "audit/browser-github-dashboard-only.mjs",
+      "migration-state.json"
+    ],
+    "checks": [
+      "node --check audit/browser-github-dashboard-only.mjs",
+      "git diff --check"
+    ],
+    "ci_evidence": "Pages CI pending",
+    "next_gate": "Authenticated writes require verified session, scoped storage policies and domain integration tests.",
+    "release_allowed": false
+  },
   "workspace_preferences_and_preview": {
     "status": "implemented_pending_ci",
     "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
