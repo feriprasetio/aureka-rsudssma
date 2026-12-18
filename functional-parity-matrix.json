@@ -1,4 +1,30 @@
 {
+  "staff_entry": {
+    "status": "implemented_pending_ci",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "target_sha": "5c617c8d6cb6d1a2dd03f0ba61d5d4657b960b84",
+    "changed_files": [
+      ".github/workflows/github-pages-preview.yml",
+      "apps/web/managed-auth/supabase-panel.js",
+      "audit/browser-github-production.mjs",
+      "audit/check-github-gateway-preflight.sh",
+      "audit/github-auth-gateway.test.mjs",
+      "audit/supabase-managed-panel.test.mjs",
+      "crates/aureka-worker/src/managed_auth_routes.rs",
+      "crates/github-auth-gateway/index.mjs",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "commands": [
+      "node --test audit/github-auth-gateway.test.mjs audit/supabase-managed-panel.test.mjs",
+      "bash -n audit/check-github-gateway-preflight.sh"
+    ],
+    "ci_evidence": "Pending PR checks",
+    "remaining_blockers": [
+      "Live staff portal verification. Clinical release remains gated."
+    ],
+    "next_gate": "Validate Worker, gateway and Pages sign-in and signup. Require separate role approval."
+  },
   "dashboard_layout_preferences": {
     "status": "implemented_pending_ci",
     "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
