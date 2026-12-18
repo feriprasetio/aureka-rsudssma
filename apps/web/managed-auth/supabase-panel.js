@@ -28,7 +28,8 @@ class SupabasePanel extends HTMLElement {
         <label>${identifierLabel}<input name="email" type="${usernameEnabled ? "text" : "email"}" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="254" required placeholder="Masukkan ${identifierHint}"></label>
         <div class="managed-password-field"><div class="managed-field-heading"><label for="managed-password">Kata sandi</label></div><div class="managed-password-row"><input id="managed-password" name="password" type="password" autocomplete="current-password" maxlength="128" required placeholder="Masukkan kata sandi"><button type="button" data-action="toggle-password" aria-pressed="false" aria-label="Tampilkan kata sandi">Lihat</button></div></div>
         <button type="submit">Masuk</button>
-        <p class="managed-auth-hint">Pendaftaran akun unit, pemulihan kata sandi, dan penggantian kata sandi awal belum tersedia pada kandidat ini. Hubungi Super Admin untuk bantuan akun.</p>
+        <button type="button" data-action="switch-account">Buat akun</button>
+        <p class="managed-auth-hint">Akses ruang kerja mengikuti peran yang ditetapkan administrator.</p>
       </form>
       <p role="status" aria-live="polite" data-auth-status></p>`;
     const form=this.querySelector("form");
@@ -37,7 +38,24 @@ class SupabasePanel extends HTMLElement {
     const toggle=form.querySelector('[data-action="toggle-password"]');
     const submit=form.querySelector('[type="submit"]');
     const status=this.querySelector("[data-auth-status]");
-    let active=true, busy=false;
+    let active=true, busy=false, signup=false;
+    const change=form.querySelector('[data-action="switch-account"]');
+    change.hidden=!githubRelease;
+    function selectMode(create){
+      signup=create;
+      password.value="";
+      hidePassword();
+      password.autocomplete=create?"new-password":"current-password";
+      password.minLength=create?12:1;
+      email.type=create||!usernameEnabled?"email":"text";
+      form.querySelector("h2").textContent=create?"Buat akun AUREKA":"Masuk ke AUREKA";
+      form.querySelector("p").textContent=create?"Gunakan email aktif dan kata sandi minimal 12 karakter.":"Gunakan "+identifierHint+" terdaftar.";
+      submit.textContent=create?"Buat akun":"Masuk";
+      change.textContent=create?"Kembali ke halaman masuk":"Buat akun";
+      status.textContent="";
+      email.focus();
+    }
+    change.addEventListener("click",()=>{if(githubRelease&&!busy)selectMode(!signup);});
     this.stop=()=>{active=false;password.value="";};
     function hidePassword() {
       password.type="password";
@@ -57,13 +75,24 @@ class SupabasePanel extends HTMLElement {
       if(!(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier)||(usernameEnabled&&/^[a-z0-9][a-z0-9._-]{2,29}$/i.test(identifier)))||!password.value||password.value.length>128){
         status.textContent=`Lengkapi ${identifierHint} dan kata sandi untuk melanjutkan.`;return;
       }
+      if(signup && (Array.from(password.value).length<12 || !identifier.includes("@"))){
+        status.textContent="Gunakan email aktif dan kata sandi minimal 12 karakter.";return;
+      }
       const body=JSON.stringify({email:identifier,password:password.value});
       password.value="";hidePassword();
       busy=true;form.setAttribute("aria-busy","true");
-      for(const el of [email,password,toggle,submit])el.disabled=true;
-      submit.textContent="Memeriksa akun…";status.textContent="";
+      for(const el of [email,password,toggle,submit,change])el.disabled=true;
+      submit.textContent=signup?"Mendaftarkan akun…":"Memeriksa akun…";status.textContent="";
       try{
-        const response=await fetch(api+"/api/v1/managed/supabase-login",{method:"POST",mode,credentials:"omit",cache:"no-store",redirect:"error",headers:{"Content-Type":"application/json"},body,signal:AbortSignal.timeout(45000)});
+        const response=await fetch(api+(signup?"/api/v1/managed/supabase-signup":"/api/v1/managed/supabase-login"),{method:"POST",mode,credentials:"omit",cache:"no-store",redirect:"error",headers:{"Content-Type":"application/json"},body,signal:AbortSignal.timeout(45000)});
+        if(signup){
+          if(!active)return;
+          if(response.ok && (await response.json()).accepted===true){
+            selectMode(false);
+            status.textContent="Periksa email untuk verifikasi akun. Administrator perlu mengaktifkan akses ruang kerja Anda.";
+          }else status.textContent=response.status===429?"Terlalu banyak percobaan. Coba lagi nanti.":"Pendaftaran belum berhasil. Periksa email dan kata sandi atau coba lagi nanti.";
+          return;
+        }
         if(!response.ok){
           if(active)status.textContent=response.status===429?"Terlalu banyak percobaan. Coba lagi beberapa menit lagi.":[400,401,403].includes(response.status)?`${identifierLabel} atau kata sandi salah, atau akses akun belum aktif.`:"Layanan masuk belum tersedia. Coba lagi.";
           return;
@@ -77,7 +106,7 @@ class SupabasePanel extends HTMLElement {
         status.textContent="Memeriksa sesi AUREKA…";
         window.dispatchEvent(new CustomEvent("aureka-managed-session",{detail:JSON.stringify(session)}));
       }catch{if(active)status.textContent="Autentikasi belum dapat diselesaikan. Periksa jaringan dan coba kembali.";}
-      finally{busy=false;for(const el of [email,password,toggle,submit])el.disabled=false;submit.textContent="Masuk";form.setAttribute("aria-busy","false");}
+      finally{busy=false;for(const el of [email,password,toggle,submit,change])el.disabled=false;submit.textContent=signup?"Buat akun":"Masuk";form.setAttribute("aria-busy","false");}
     });
   }
   disconnectedCallback(){this.stop?.();this.replaceChildren();}

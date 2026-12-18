@@ -41,7 +41,7 @@ jobs:
     outputs:
       pages_mode: ${{ steps.select-pages.outputs.mode }}
     env:
-      PAGES_MODE: ${{ github.event_name != 'pull_request' && vars.AUREKA_GITHUB_PAGES_MODE || 'dashboard' }}
+      PAGES_MODE: ${{ github.event_name == 'pull_request' && 'dashboard' || 'staff' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -102,7 +102,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       - name: Preserve validated GitHub Pages artifact for connected publication
-        if: env.PAGES_MODE == 'connected'
+        if: env.PAGES_MODE == 'connected' || env.PAGES_MODE == 'staff'
         run: cp -a apps/web/dist-supabase-github "$RUNNER_TEMP/aureka-connected-pages"
       - name: Build isolated Supabase Cloudflare Pages root candidate (no deploy)
         env:
@@ -163,7 +163,14 @@ jobs:
         run: |
           set -euo pipefail
           case "$PAGES_MODE" in
-            dashboard) ;;
+            dashboard) test "$GITHUB_EVENT_NAME" = pull_request ;;
+            staff)
+              # Public authentication only. The clinical endpoint must stay closed.
+              bash audit/check-github-gateway-preflight.sh staff
+              test ! -e apps/web/dist
+              mv "$RUNNER_TEMP/aureka-connected-pages" apps/web/dist
+              grep -Fq '/api/v1/managed/supabase-signup' apps/web/dist/managed-auth.js
+              ;;
             connected)
               node -e 'if (require("./migration-state.json").release_allowed !== true) { console.error("Connected production publication requires approved release evidence."); process.exit(1); }'
               bash audit/check-github-gateway-preflight.sh
@@ -171,7 +178,7 @@ jobs:
               mv "$RUNNER_TEMP/aureka-connected-pages" apps/web/dist
               test -s apps/web/dist/managed-auth.js
               ;;
-            *) echo "::error::AUREKA_GITHUB_PAGES_MODE must be dashboard or connected"; exit 1 ;;
+            *) echo "::error::Unexpected Pages mode"; exit 1 ;;
           esac
           test "$(cat apps/web/dist/aureka-build.txt)" = "$GITHUB_SHA"
           printf '%s\n' "$PAGES_MODE" > apps/web/dist/aureka-mode.txt

@@ -16,6 +16,7 @@ use worker::*;
 const ROOMS_PATH: &str = "/api/v1/managed/rooms";
 const REGISTRATION_PATH: &str = "/api/v1/managed/registration";
 const USERNAME_LOGIN_PATH: &str = "/api/v1/managed/username-login";
+const SIGNUP_PATH: &str = "/api/v1/managed/supabase-signup";
 const SUPABASE_LOGIN_PATH: &str = "/api/v1/managed/supabase-login";
 
 #[derive(Deserialize)]
@@ -53,6 +54,7 @@ pub(crate) fn handles(path: &str) -> bool {
             | REGISTRATION_PATH
             | USERNAME_LOGIN_PATH
             | SUPABASE_LOGIN_PATH
+            | SIGNUP_PATH
     )
 }
 
@@ -319,6 +321,19 @@ async fn supabase_login(
         .map_err(|_| AuthError::Unavailable)?
         .to_string();
 
+    if req.path() == SIGNUP_PATH {
+        if env
+            .var("AUREKA_SUPABASE_SIGNUP_ENABLED")
+            .ok()
+            .is_none_or(|v| v.to_string() != "1")
+        {
+            return Err(AuthError::Denied);
+        }
+        *phase = "supabase_signup";
+        supabase_identity::register(credentials, &key).await?;
+        return Ok(json!({"accepted":true}));
+    }
+
     // The dedicated managed runtime is mandatory. Do not fall back to a
     // different database/role when this binding is missing or fails.
     let expected_subject = if !identifier.contains('@') {
@@ -386,7 +401,7 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
             | (ROOMS_PATH, Method::Get)
             | (REGISTRATION_PATH, Method::Post)
             | (USERNAME_LOGIN_PATH, Method::Post)
-            | (SUPABASE_LOGIN_PATH, Method::Post)
+            | (SUPABASE_LOGIN_PATH | SIGNUP_PATH, Method::Post)
     ) {
         return respond(json!({"error":"method_not_allowed"}), 405, cors);
     }
@@ -446,7 +461,7 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
         {
             return Err(AuthError::Limited);
         }
-        if path == SUPABASE_LOGIN_PATH {
+        if path == SUPABASE_LOGIN_PATH || path == SIGNUP_PATH {
             phase = "supabase_login";
             return supabase_login(&mut req, env, &mut phase).await;
         }
