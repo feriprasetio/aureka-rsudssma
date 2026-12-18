@@ -125,7 +125,7 @@ button{background:var(--accent);color:var(--on-accent);border-color:var(--accent
 .legacy-arctic-shell .main .portal-table :is(th,td){padding:var(--table-pad-block) var(--table-pad-inline);vertical-align:top}
 .legacy-arctic-shell .main .table-scroll{max-width:100%;overflow:auto;overscroll-behavior-inline:contain;scrollbar-width:thin}
 .legacy-arctic-shell .main .table-scroll .portal-table{min-width:min(100%,560px)}
-.legacy-arctic-shell .main .table-scroll .portal-table th{position:sticky;top:0;background:var(--surface);z-index:1;text-align:left}
+.legacy-arctic-shell .main .table-scroll .portal-table thead th{position:sticky;top:0;background:var(--surface);z-index:1;text-align:left}
 .legacy-arctic-shell .main .portal-table td:last-child{text-align:start}
 .legacy-arctic-shell .main .portal-table td:has(input){min-width:80px}
 .legacy-arctic-shell .main .portal-value{font-variant-numeric:tabular-nums;font-size:1.65em;line-height:1.2}
@@ -791,9 +791,17 @@ aureka-managed-auth{display:block;min-width:0}aureka-managed-auth form{display:g
 
 .header-search{position:static;flex:none}
 .workspace-topbar .header-appearance{position:static}
-.workspace-topbar :is(#workspace-search-panel,.workspace-header-preferences){
+.workspace-topbar :is(#workspace-search-panel,.workspace-header-preferences,.account-menu-panel,.import-center nav){
   max-height:min(480px,calc(100dvh - var(--topbar-height,66px) - 16px - env(safe-area-inset-bottom)));
   overflow:auto;overscroll-behavior:contain
+}
+@media(max-width:768px){
+  html{scroll-padding-block-end:calc(80px + env(safe-area-inset-bottom))}
+  .legacy-arctic-shell .workspace-topbar :is(#workspace-search-panel,.workspace-header-preferences,.account-menu-panel,.import-center nav){
+    max-height:calc(100dvh - var(--topbar-height,66px) - 88px - env(safe-area-inset-bottom));
+    overscroll-behavior:contain
+  }
+  .workspace-topbar .account-menu-panel a,.legacy-arctic-shell .import-center nav a{display:flex;align-items:center;min-height:48px}
 }
 html{scroll-padding-block-start:calc(var(--topbar-height,66px) + 8px)}
 .workspace-tab-arrow:disabled{opacity:.38;cursor:default}
@@ -889,7 +897,12 @@ html{scroll-padding-block-start:calc(var(--topbar-height,66px) + 8px)}
 .sheet-table caption{text-align:start;font-weight:700;padding-block:12px}
 .sheet-table thead th{position:sticky;top:0;background:var(--field);text-transform:capitalize}
 .sheet-table .portal-table td:nth-last-child(2){min-width:135px;max-width:340px;white-space:normal;overflow-wrap:anywhere}
-.sheet-table td:last-child{position:sticky;right:0;background:var(--surface)}
+.sheet-table .portal-table :is(th,td){white-space:nowrap}
+.sheet-table .portal-table thead th:last-child,.sheet-table td:last-child{position:sticky;right:0;background:var(--surface);border-inline-start:1px solid var(--border)}
+.sheet-table .portal-table thead th:last-child{z-index:2}
+.sheet-table .portal-table tbody th{position:static}
+.sheet-table{scroll-padding-block-start:52px}
+.sheet-body[hidden],.shell .topbar[hidden],.account-identity small[hidden]{display:none!important}
 .sheet-entry button{margin:4px 6px 4px 0}
 @container(max-width:540px){.neon-toolbar>*{flex:1 1 142px}.neon-toolbar input{font-size:16px}}
 
@@ -953,8 +966,8 @@ html{scroll-padding-block-start:calc(var(--topbar-height,66px) + 8px)}
 .staff-layout .workspace-breadcrumb [aria-current]{color:var(--ink);font-weight:700}
 .staff-layout .main :is(.workspace-heading,.dashboard-head) h1{margin:0;font-size:1.55em;line-height:1.3;letter-spacing:-.02em}
 .staff-layout .main .page-deck{margin:0;flex-basis:100%;color:var(--muted);font-size:.94em}
-.staff-layout .pattern-chip,.staff-layout .context-tag{display:inline-flex;align-items:center;gap:5px;background:var(--soft);color:var(--accent);border-radius:99px;padding:6px 10px;font-size:11px;font-weight:700;justify-self:start}
-.staff-layout :is(.pattern-chip,.detail-toggle,#context-panel button,.priority-search) svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round;flex:none}
+.staff-layout .context-tag{display:inline-flex;align-items:center;gap:5px;background:var(--soft);color:var(--accent);border-radius:99px;padding:6px 10px;font-size:11px;font-weight:700;justify-self:start}
+.staff-layout :is(.detail-toggle,#context-panel button,.priority-search) svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round;flex:none}
 .staff-layout .main button.detail-toggle{margin-left:auto;display:flex;align-items:center;justify-content:center;gap:6px;padding-inline:12px;color:var(--accent);font-weight:700}
 .staff-layout .main button.detail-toggle[aria-expanded=true]{background:var(--soft);border-color:transparent}
 .staff-layout.shell #workspace-route .workspace-tab-band{order:0;margin:0;padding:0;min-width:0;border-bottom:1px solid var(--border);display:flex;gap:2px}
@@ -996,7 +1009,7 @@ html{scroll-padding-block-start:calc(var(--topbar-height,66px) + 8px)}
 .staff-layout .context-steps li::marker{font-weight:700;color:var(--accent)}
 @media(min-width:1180px){
   .staff-layout .frame-body:has(>#context-panel:not([hidden])){grid-template-columns:minmax(0,1fr) clamp(286px,26vw,372px)}
-  .staff-layout #context-panel{position:sticky;top:80px;max-height:calc(100dvh - 98px);overflow:auto;scrollbar-width:thin}
+  .staff-layout #context-panel{position:sticky;top:calc(var(--topbar-height,66px) + 12px);max-height:calc(100dvh - var(--topbar-height,66px) - 28px);overflow:auto;scrollbar-width:thin}
 }
 @media(max-width:1179px){.staff-layout #context-panel{order:-1}}
 /* Dashboard filters and live selection. */
@@ -1019,6 +1032,9 @@ html{scroll-padding-block-start:calc(var(--topbar-height,66px) + 8px)}
 .staff-layout #actionable-dashboard :is(.dashboard-workspace-quick,.dashboard-links){order:3}
 .staff-layout #actionable-dashboard .frame-canvas>h2:first-child{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .staff-layout.shell #actionable-dashboard #dashboard-kpis{grid-template-columns:repeat(auto-fit,minmax(min(100%,156px),1fr));gap:12px;margin:0}
+@container canvas (min-width:360px) and (max-width:659px){
+  .staff-layout.shell #actionable-dashboard #dashboard-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 .staff-layout.shell #actionable-dashboard #dashboard-kpis .portal-card{padding:13px;box-shadow:var(--card-edge);gap:4px}
 .staff-layout.shell #actionable-dashboard #dashboard-kpis .portal-card h4{color:var(--muted);font-weight:680;line-height:1.35}
 .staff-layout.shell #actionable-dashboard #dashboard-kpis .portal-card p{margin:0;font-size:12px;color:var(--muted)}
@@ -1062,7 +1078,7 @@ html{scroll-padding-block-start:calc(var(--topbar-height,66px) + 8px)}
 .staff-layout #workspace-route .row-detail{padding:4px 10px;background:var(--soft);border:none;color:var(--accent)}
 .staff-layout.shell #workspace-route .local-sheet{gap:12px}
 .staff-layout #workspace-route .neon-toolbar{background:var(--field);padding:10px;border-radius:10px;gap:8px}
-.staff-layout #workspace-route .neon-toolbar label{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.staff-layout #workspace-route .neon-toolbar label{display:grid;gap:6px;flex:1 0 min(100%,215px)}
 .staff-layout #workspace-route .neon-toolbar input{background:var(--surface);max-width:100%}
 .staff-layout #workspace-route .sheet-layout{grid-template-columns:minmax(0,1fr)}
 .staff-layout #workspace-route .sheet-layout aside{padding:12px;border-radius:9px}
@@ -1098,8 +1114,18 @@ html{scroll-padding-block-start:calc(var(--topbar-height,66px) + 8px)}
   .staff-layout #actionable-dashboard .tool-directory{justify-self:stretch}
   .staff-layout.shell #workspace-route .legacy-workspace-tabs a,.staff-layout.shell .main :is(button,.workspace-section-link){min-height:48px}
   .staff-layout #context-panel>header button{min-width:48px}
-  .staff-layout.shell .main button.detail-toggle{margin-left:0}
-  .staff-layout.shell #actionable-dashboard #dashboard-kpis{grid-template-columns:minmax(0,1fr)}
+  .staff-layout.shell .main button.detail-toggle{margin-left:auto}
+  .staff-layout.shell .main :is(.workspace-heading,.dashboard-head) h1{flex:1;min-width:min(140px,100%);overflow-wrap:anywhere}
+  .staff-layout.shell .main .workspace-breadcrumb{display:none}
+  .staff-layout.shell #workspace-route .workspace-subtabs a{overflow-wrap:anywhere;white-space:normal;max-width:100%}
+  .staff-layout.shell .main :is(input,select,textarea),.legacy-arctic-shell #workspace-global-query,.legacy-arctic-shell #public-indicator-query{font-size:16px;min-height:48px}
+  .staff-layout.shell #workspace-route .workspace-tab-arrow{width:48px;min-width:48px}
+  .staff-layout #workspace-route .sheet-entry summary,.staff-layout #sheet-csv summary{min-height:48px;padding-block:12px}
+  .staff-layout #workspace-route .row-detail{min-width:48px}
+  .staff-layout.shell #actionable-dashboard #dashboard-kpis{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:10px}
+  .staff-layout.shell #actionable-dashboard #dashboard-kpis .portal-card .portal-value{font-size:19px}
+  .staff-layout.shell #actionable-dashboard :is(.workspace-shortcut,.dashboard-action .priority-item,.portal-tabs button){min-height:48px}
+  .staff-layout.shell #actionable-dashboard .priority-search{width:100%}
   .staff-layout #workspace-route .neon-toolbar>*{flex:1 1 auto}
   .staff-layout #workspace-route .neon-toolbar label{flex-basis:100%}
 }

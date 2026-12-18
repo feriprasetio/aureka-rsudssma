@@ -183,6 +183,14 @@ test("worksheet transport only sends numeric cells and a session digest to the s
   assert.equal(ok.status,200);
   assert.deepEqual((await ok.json()).rows,save.rows);
   assert.match(ok.headers.get("Cache-Control"),/no-store/);
+  for (const rows of [[], [[2,"3",1]], [[3,1,2],[2,4]], [[1,2,-1]]]) {
+    result={status:200,revision:1,rows};
+    assert.equal((await post(load)).status,503);
+  }
+  result={status:200,revision:2,rows:save.rows};
+  assert.equal((await post(save)).status,503);
+  result={status:200,revision:1,rows:[[1,1,1]]};
+  assert.equal((await post(save)).status,503);
   for(const status of [401,409,400]){
     result={status};
     assert.equal((await post(load)).status,status);

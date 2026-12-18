@@ -286,6 +286,10 @@ mod preview {
         );
         let clinical_search = RwSignal::new(String::new());
         let mobile_menu_open = RwSignal::new(false);
+        let dismiss_menu = window_event_listener_untyped("aureka-dismiss-menu", move |_| {
+            mobile_menu_open.set(false)
+        });
+        on_cleanup(move || dismiss_menu.remove());
         let mobile_trigger = NodeRef::<leptos::html::Button>::new();
         let mobile_close = NodeRef::<leptos::html::Button>::new();
         let listener = window_event_listener_untyped("hashchange", move |_| {
@@ -407,7 +411,7 @@ mod preview {
                         let _ = main.focus();
                     }
                 }>"Lewati ke konten utama"</a>
-                <header class="topbar" class:public-topbar=landing_route class:workspace-topbar=move || !entry_route()>
+                <header class="topbar" hidden=move || staff_layout && native_route() class:public-topbar=landing_route class:workspace-topbar=move || !entry_route()>
                     <a class="brand" href=move || if entry_route() { "#landing" } else { "#/dashboard" } aria-label=move || if entry_route() { "AUREKA – Beranda" } else { "AUREKA – Dashboard" }><crate::branding::BrandLogo variant="compact"/></a>
                     <Show when=landing_route>
                         <crate::public_landing::PublicNavigation route=route_hash/>
@@ -423,7 +427,7 @@ mod preview {
                                     </summary>
                                     <nav aria-label="Pilih tujuan impor">
                                         <strong>"Periksa berkas"</strong>
-                                        <p>"Pilih tujuan untuk membuka pemeriksaan lokal tanpa mengunggah data."</p>
+                                        <p>"Pilih tujuan. Berkas diperiksa di perangkat Anda."</p>
                                         {aureka_contracts::navigation::CENTRAL_IMPORT_TARGETS.iter().map(|target|view!{
                                             <a href=target.href>{target.label}</a>
                                         }).collect_view()}
@@ -453,7 +457,7 @@ mod preview {
                                 </span>
                             </button>
                         </Show>
-                        <details class="header-appearance" hidden=landing_route open=entry_route>
+                        <details class="header-appearance" hidden=move || landing_route() || (staff_layout && entry_route()) open=move || !staff_layout && entry_route()>
                             <summary id="header-appearance-trigger" aria-label="Tampilan" hidden=entry_route>
                                 <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11M15 14h3"/></svg>
                                 <span>"Tampilan"</span>
@@ -506,7 +510,7 @@ mod preview {
                         <Show when=landing_route>
                             <a id="gateway-access" class="entry-primary"
                                 href=move || if dashboard_only || signed_in() { "#/dashboard" } else { "#native-session" }>
-                                {move || if dashboard_only { "Lihat pratinjau" } else if signed_in() { "Buka workspace" } else { "Masuk ke AUREKA" }}
+                                {move || if dashboard_only { "Lihat pratinjau" } else if signed_in() { "Buka ruang kerja" } else { "Masuk ke AUREKA" }}
                             </a>
                         </Show>
                         <Show when=move || !dashboard_only>
@@ -824,11 +828,20 @@ mod preview {
                                             <crate::worksheet::Worksheet tool=tool panel=detail login=login section=if destination.section=="overview" {"risk-overview".to_owned()}else{destination.section.clone()}/>
                                         }))}
                                         {(!hosted_quality && !(destination.module == Module::Settings && (destination.section == "appearance" || (production && matches!(destination.section.as_str(), "profile" | "security"))))).then(|| {
-                                            if production && crate::native_session_client::github_release_location() && crate::worksheet::for_route(&destination).is_some() {
+                                            if production && destination.module == Module::Nara {
+                                                ().into_any()
+                                            } else if production && crate::worksheet::for_route(&destination).is_some() {
                                                 view! {
                                                     <aside id="workspace-data-unavailable" class="hint" aria-label="Status register resmi">
-                                                        "Register resmi belum terhubung. Perubahan pada lembar kerja ini hanya disimpan untuk akun dan unit Anda."
+                                                        "Perhitungan ini terpisah dari register resmi."
                                                     </aside>
+                                                }.into_any()
+                                            } else if production {
+                                                view! {
+                                                    <section id="workspace-data-unavailable" class="empty-workspace panel" role="status">
+                                                        <h2>{crate::empty_workspace::page_info(&destination).0}</h2>
+                                                        <p>"Data belum tersedia. Untuk bantuan, hubungi Komite PMKP."</p>
+                                                    </section>
                                                 }.into_any()
                                             } else {
                                                 view! { <crate::empty_workspace::EmptyWorkspace destination=destination.clone()/> }.into_any()

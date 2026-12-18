@@ -48,13 +48,14 @@ async fn call(
         api_origin()
     }
     .ok_or("Layanan masuk tidak tersedia pada alamat ini.")?;
-    let controller = AbortController::new().map_err(|_| "API tidak tersedia.")?;
+    let controller = AbortController::new()
+        .map_err(|_| "Layanan masuk tidak dapat dijangkau. Periksa koneksi Anda.")?;
     let signal = controller.signal();
     let timer = leptos::leptos_dom::helpers::set_timeout_with_handle(
         move || controller.abort(),
         AUTH_REQUEST_TIMEOUT,
     )
-    .map_err(|_| "API tidak tersedia.")?;
+    .map_err(|_| "Layanan masuk tidak dapat dijangkau. Periksa koneksi Anda.")?;
     let result = send(origin, path, body, token, &signal).await;
     timer.clear();
     if signal.aborted() {
@@ -99,22 +100,21 @@ async fn send(
         }
         None => request.send().await,
     }
-    .map_err(|_| "API tidak tersedia.")?;
+    .map_err(|_| "Layanan masuk tidak dapat dijangkau. Periksa koneksi Anda.")?;
     if !response.ok() {
         return Err(match response.status() {
             401 | 403 => "Kredensial atau sesi tidak valid.",
             429 => "Batas percobaan tercapai.",
             400 => "Permintaan tidak valid.",
             503 => "Layanan autentikasi belum tersedia. Hubungi Super Admin.",
-            _ => "API tidak tersedia.",
+            _ => "Layanan masuk tidak dapat dijangkau. Periksa koneksi Anda.",
         });
     }
     let raw = response.text().await.map_err(|_| "Respons tidak valid.")?;
     if raw.len() > 16_384 {
         return Err("Respons tidak valid.");
     }
-    serde_json::from_str(&raw)
-        .map_err(|_| "Respons API tidak valid. Layanan autentikasi mungkin belum terhubung.")
+    serde_json::from_str(&raw).map_err(|_| "Sesi belum dapat diverifikasi. Silakan coba lagi.")
 }
 
 const PAGES_ORIGIN: &str = "https://aureka-rsudssma.pages.dev";
@@ -340,7 +340,7 @@ fn sign_out(
         };
         let result = call(path, None, Some(&current.access_token)).await;
         notice.set(if result.is_ok_and(|v| v["signed_out"] == true) {
-            "Sesi server diakhiri.".into()
+            "Anda telah keluar.".into()
         } else {
             "Sesi lokal dihapus; pencabutan server belum terkonfirmasi.".into()
         });
@@ -421,7 +421,7 @@ pub fn VerifiedAccountWorkspace(
                     <div><dt>"Peran akun"</dt><dd id="verified-account-role">{session.role_code}</dd></div>
                     <div><dt>"Unit utama"</dt><dd id="verified-account-unit">{session.primary_room_id.map_or_else(|| "Belum ditetapkan".into(), |id| format!("Unit {id}"))}</dd></div>
                 </dl>
-                <p class="hint">"Informasi berasal dari sesi aplikasi terakhir yang diperiksa server. Hak akses tindakan tetap diverifikasi server. Nama lengkap dan perubahan profil belum tersedia."</p>
+                <p class="hint">"Hubungi administrator untuk memperbarui profil atau unit Anda."</p>
                 <div class="actions">
                     <button id="verified-account-refresh" type="button" disabled=move || busy.get() on:click=move |_| refresh_session(login, account_name, notice, busy)>"Periksa ulang sesi"</button>
                     <a href="#native-session">"Kelola keamanan akun"</a>
@@ -452,11 +452,13 @@ pub fn HeaderAccount(
                 None => view! {
                     <a class="entry-primary" href=entry_href rel="noreferrer">"Masuk ke AUREKA"</a>
                 }.into_any(),
-                Some(session) => view! {
+                Some(session) => {
+                    let role=session.role_code.clone();
+                    view! {
                     <details class="account-menu">
                         <summary aria-label="Buka menu akun">
                             <span class="account-avatar" aria-hidden="true">"A"</span>
-                            <span class="account-identity"><strong>{move || account_name.get()}</strong><small>{session.role_code}</small></span>
+                            <span class="account-identity"><strong>{move || account_name.get()}</strong><small hidden=move || account_name.get() == role>{session.role_code}</small></span>
                         </summary>
                         <div class="account-menu-panel">
                             <strong>"Akun AUREKA"</strong>
@@ -466,7 +468,7 @@ pub fn HeaderAccount(
                             <button type="button" class="secondary" disabled=move || busy.get() on:click=move |_| sign_out(login, account_name, notice, busy)>"Keluar dari AUREKA"</button>
                         </div>
                     </details>
-                }.into_any(),
+                }.into_any() },
             }}
         </div>
     }
@@ -585,7 +587,7 @@ pub fn NativeSessionPanel(
                 <div id="native-active">
                     <p>{format!("Peran: {}", session.role_code)}</p>
                     <p>{session.primary_room_id.map_or_else(|| "Unit belum ditetapkan".into(), |id| format!("Unit: {id}"))}</p>
-                    <p>{if session.must_change_password { "Wajib mengganti kata sandi." } else { "Sesi aktif; izin modul tetap diperiksa server." }}</p>
+                    <p>{if session.must_change_password { "Wajib mengganti kata sandi." } else { "Sesi aktif." }}</p>
                     <button id="native-refresh" type="button" disabled=move || busy.get() on:click=move |_| {
                         refresh_session(login, account_name, notice, busy);
                     }>"Periksa sesi"</button>
@@ -622,7 +624,7 @@ pub fn NativeSessionPanel(
             <details class="staff-login-help">
                 <summary>"Bantuan akses"</summary>
                 {(!managed_google).then(|| view! { <p class="hint" id="email-login-status">"Layanan login Google belum tersedia pada alamat ini."</p> })}
-                <p class="hint" id="staff-enrollment-status">"Registrasi akun unit belum terhubung ke layanan aktivasi. Hubungi Komite PMKP."</p>
+                <p class="hint" id="staff-enrollment-status">"Untuk bantuan aktivasi akun, hubungi Komite PMKP."</p>
             </details>
             <a class="staff-login-back" href="#landing">"Kembali ke beranda publik"</a>
             </div>

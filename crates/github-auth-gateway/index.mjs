@@ -65,6 +65,14 @@ async function boundedBody(request,limit) {
     reader.cancel().catch(() => {});
   }
 }
+// Apply the same numeric envelope in both directions. The database validates
+// section-specific ranges. A successful save must acknowledge the submitted rows.
+function worksheetRows(rows) {
+  return Array.isArray(rows) && rows.length <= 250 && rows.every(row =>
+    Array.isArray(row) && row.length >= 2 && row.length <= 41 &&
+    row.length === rows[0].length &&
+    row.every(n => Number.isSafeInteger(n) && n >= 0 && n <= 1e12));
+}
 // One fixed, parameterized Neon call. The database resolves the active session,
 // actor and room. Never put credentials, data, or the bearer token in a URL.
 async function worksheet(request, env, auth) {
@@ -79,9 +87,7 @@ async function worksheet(request, env, auth) {
       typeof value.month!=="string" || !/^20\d\d-(0[1-9]|1[0-2])$/.test(value.month) ||
       Object.keys(value).some(key=>!(save?["section","month","action","revision","rows"]:["section","month","action"]).includes(key)) ||
       (save && (!Number.isSafeInteger(value.revision) || value.revision<0 || value.revision>2147483646 ||
-        !Array.isArray(value.rows) || value.rows.length<1 || value.rows.length>250 ||
-        !value.rows.every(row=>Array.isArray(row) && row.length>=2 && row.length<=41 &&
-          row.every(n=>Number.isSafeInteger(n) && n>=0 && n<=1e12))))) return fail(400,true);
+        !worksheetRows(value.rows) || !value.rows.length))) return fail(400,true);
   const uri=env.WORKSHEET_DATABASE_URL;
   if(!uri) return fail(503,true);
   const url=new URL(uri);
@@ -106,7 +112,11 @@ async function worksheet(request, env, auth) {
     const payload=JSON.parse((await reply.json()).rows[0][0]);
     if(payload.status===409) return new Response('{"error":"revision_conflict"}',{status:409,headers:headers(true)});
     if(payload.status===400 || payload.status===401) return fail(payload.status,true);
-    if(payload.status!==200 || !Number.isSafeInteger(payload.revision) || !Array.isArray(payload.rows)) return fail(503,true);
+    if(payload.status!==200 || !Number.isSafeInteger(payload.revision) ||
+       payload.revision<0 || payload.revision>2147483647 ||
+       !worksheetRows(payload.rows) || (payload.revision===0)!==(payload.rows.length===0) ||
+       (save && (payload.revision!==value.revision+1 || JSON.stringify(payload.rows)!==JSON.stringify(value.rows))))
+      return fail(503,true);
     return new Response(JSON.stringify({section:value.section,month:value.month,revision:payload.revision,
       rows:payload.rows,saved_at:payload.saved_at??null}),{status:200,headers:headers(true)});
   } finally { clearTimeout(timer); }

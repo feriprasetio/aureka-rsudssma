@@ -385,7 +385,7 @@ pub fn HostedQualityReader(
         <section id="hosted-quality-reader" class="portal workspace-form">
             <h2>{if profile_only { "Profil indikator terbit" } else { "Profil indikator dan monitoring pelaporan" }}</h2>
             {profile_only.then(|| view! { <p class="hint" id="hosted-profile-read-only">"Baca saja. Pembuatan, revisi, dan penerbitan profil belum tersedia."</p> })}
-            <p class="hint">"Data berdasarkan unit dan tahun. Akses ditentukan server. Tidak ada data contoh atau penyimpanan lokal."</p>
+            <p class="hint">"Pilih unit dan tahun sesuai hak akses Anda."</p>
             <form on:submit=move |event| {
                 event.prevent_default();
                 load(None);

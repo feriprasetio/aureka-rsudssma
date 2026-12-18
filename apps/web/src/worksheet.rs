@@ -200,19 +200,13 @@ fn run(tool: Tool, input: &str) -> Result<Sheet, String> {
                 if !(1..=4).contains(&nums[0]) || nums[1..].iter().any(|n| *n > 1000) {
                     return Err(err("Periksa triwulan dan jumlah butir."));
                 }
-                let mut items = Vec::new();
-                for (status, count) in ["good", "needs_review", "insufficient_data", "pending"]
-                    .into_iter()
-                    .zip(&nums[1..])
-                {
-                    for _ in 0..*count {
-                        items.push(oppe_score::ManualItem {
-                            id: items.len().to_string(),
-                            status: status.into(),
-                        })
-                    }
-                }
-                let r = oppe_score::manual(&items, nums[0] as i32);
+                let r = oppe_score::manual_counts(
+                    nums[1] as u32,
+                    nums[2] as u32,
+                    nums[3] as u32,
+                    nums[4] as u32,
+                )
+                .ok_or_else(|| err("Jumlah butir terlalu besar."))?;
                 format!(
                     "TW {} · {} · {}",
                     nums[0],
@@ -258,8 +252,8 @@ fn run(tool: Tool, input: &str) -> Result<Sheet, String> {
         return Err("Tambahkan setidaknya satu baris data.".into());
     }
     let mut headers = header.split(';').map(|s| json!(s)).collect::<Vec<_>>();
-    let cells = json!(data);
-    let data = tabular::csv_table(&headers, &data);
+    let csv = tabular::csv_table(&headers, &data);
+    let cells = serde_json::Value::Array(data.into_iter().map(serde_json::Value::Array).collect());
     headers.push(json!("hasil_lokal"));
     let results = tabular::csv_table(&headers, &results);
     let summary = if tool == Tool::Spm {
@@ -269,7 +263,7 @@ fn run(tool: Tool, input: &str) -> Result<Sheet, String> {
     };
     Ok(Sheet {
         cells,
-        data,
+        data: csv,
         results,
         lines,
         summary,
@@ -330,14 +324,38 @@ mod ui {
     }
 
     type Login = aureka_engine::native_session::Login;
-    const INVALID: &str = "Respons lembar kerja tidak valid. Muat ulang dari Neon.";
-    const UNAVAILABLE: &str = "Neon belum dapat dijangkau. Periksa koneksi dan muat ulang untuk memastikan versi terakhir.";
+    const INVALID: &str = "Respons lembar kerja tidak valid. Muat ulang lembar kerja.";
+    const UNAVAILABLE: &str = "Koneksi terputus. Periksa jaringan, lalu muat ulang lembar kerja.";
 
     async fn exchange(
         token: &str,
         section: &str,
         month: &str,
         save: Option<(u64, serde_json::Value)>,
+    ) -> Result<(u64, Vec<Vec<u64>>), &'static str> {
+        let controller = web_sys::AbortController::new().map_err(|_| UNAVAILABLE)?;
+        let signal = controller.signal();
+        let timer = leptos::leptos_dom::helpers::set_timeout_with_handle(
+            move || controller.abort(),
+            std::time::Duration::from_secs(20),
+        )
+        .map_err(|_| UNAVAILABLE)?;
+        let result = send(token, section, month, save, &signal).await;
+        timer.clear();
+        if signal.aborted() {
+            return Err(
+                "Waktu permintaan habis. Periksa versi terakhir sebelum menyimpan kembali.",
+            );
+        }
+        result
+    }
+
+    async fn send(
+        token: &str,
+        section: &str,
+        month: &str,
+        save: Option<(u64, serde_json::Value)>,
+        signal: &web_sys::AbortSignal,
     ) -> Result<(u64, Vec<Vec<u64>>), &'static str> {
         let origin = crate::native_session_client::managed_google_api().ok_or(UNAVAILABLE)?;
         let mut request = json!({"section":section,"month":month,"action":"load"});
@@ -347,6 +365,7 @@ mod ui {
             request["rows"] = rows.clone();
         }
         let response = gloo_net::http::Request::post(&format!("{origin}/api/v1/worksheets"))
+            .abort_signal(Some(signal))
             .credentials(web_sys::RequestCredentials::Omit)
             .cache(web_sys::RequestCache::NoStore)
             .mode(web_sys::RequestMode::Cors)
@@ -363,7 +382,7 @@ mod ui {
             401 | 403 => return Err("Sesi tidak aktif atau akses ditolak. Masuk kembali."),
             409 => {
                 return Err(
-                    "Versi berubah di perangkat lain. Ekspor perubahan Anda sebelum memuat ulang dari Neon.",
+                    "Versi berubah di perangkat lain. Ekspor perubahan Anda sebelum memuat ulang.",
                 );
             }
             _ => return Err(UNAVAILABLE),
@@ -448,6 +467,9 @@ mod ui {
         let key = StoredValue::new(section);
         let month = RwSignal::new(period_now());
         let scope = RwSignal::new(None::<(String, u64)>);
+        let period_changed =
+            move || scope.with(|s| s.as_ref().is_some_and(|(p, _)| *p != month.get()));
+        let blocked = RwSignal::new(false);
         let cloud = RwSignal::new(String::new());
         let busy = RwSignal::new(false);
         let unsaved = RwSignal::new(false);
@@ -457,7 +479,7 @@ mod ui {
                 || draft.with_value(|fields| fields.iter().any(|f| !f.get().is_empty()))
         };
         let sync = move |save: bool| {
-            if busy.get_untracked() || !connected {
+            if busy.get_untracked() || !connected || (save && blocked.get_untracked()) {
                 return;
             }
             let period = month.get_untracked();
@@ -485,7 +507,7 @@ mod ui {
                 if (unsaved.get_untracked() || pending())
                     && !window()
                         .confirm_with_message(
-                            "Ganti perubahan yang belum disimpan dengan isi Neon?",
+                            "Ganti perubahan yang belum disimpan dengan data tersimpan?",
                         )
                         .unwrap_or(false)
                 {
@@ -496,14 +518,7 @@ mod ui {
             busy.set(true);
             generation.update(|v| *v += 1);
             let ticket = generation.get_untracked();
-            cloud.set(
-                if save {
-                    "Menyimpan ke Neon…"
-                } else {
-                    "Memuat dari Neon…"
-                }
-                .into(),
-            );
+            cloud.set(if save { "Menyimpan…" } else { "Memuat…" }.into());
             let section = key.get_value();
             leptos::task::spawn_local(async move {
                 let result = exchange(&session.access_token, &section, &period, payload).await;
@@ -521,7 +536,13 @@ mod ui {
                     return;
                 }
                 match result {
-                    Err(e) => cloud.set(e.into()),
+                    Err(e) => {
+                        // An uncertain write or a conflict must be reconciled before retry.
+                        if save {
+                            blocked.set(true);
+                        }
+                        cloud.set(e.into());
+                    }
                     Ok((rev, rows)) => {
                         let mut text = blank();
                         for row in &rows {
@@ -551,17 +572,14 @@ mod ui {
                         input.set(text);
                         output.set(sheet);
                         scope.set(Some((period.clone(), rev)));
+                        blocked.set(false);
                         unsaved.set(false);
                         cloud.set(if rev == 0 {
                             format!("Belum ada data untuk {period}.")
                         } else {
                             format!(
                                 "{} · {period} · versi {rev}",
-                                if save {
-                                    "Tersimpan di Neon"
-                                } else {
-                                    "Dimuat dari Neon"
-                                }
+                                if save { "Tersimpan" } else { "Data dimuat" }
                             )
                         });
                     }
@@ -610,7 +628,7 @@ mod ui {
         };
         let picker = NodeRef::<leptos::html::Input>::new();
         view! {
-            <section class="local-sheet" aria-labelledby="sheet-title">
+            <section class="local-sheet" aria-labelledby="sheet-title" data-unsaved=move || (unsaved.get()||pending()).to_string()>
                 <header><h2 id="sheet-title">{title}</h2>
                 <a download="aureka-templat.csv" href=data_url(&blank())>"Unduh templat"</a></header>
                 <p>{help}</p>
@@ -620,13 +638,13 @@ mod ui {
                             <input type="month" min="2000-01" max="2099-12" disabled=move||busy.get()
                                 prop:value=move||month.get() on:change=move|ev|month.set(event_target_value(&ev))/>
                         </label>
-                        <button type="button" class="secondary" disabled=move||busy.get() on:click=move|_|sync(false)>"Muat dari Neon"</button>
-                        <button type="button" id="sheet-save" disabled=move||busy.get()||pending()||!unsaved.get()||output.with(|o|o.is_none())||!scope.with(|s|s.as_ref().is_some_and(|(p,_)|*p==month.get())) on:click=move|_|sync(true)>"Simpan ke Neon"</button>
+                        <button type="button" class="secondary" disabled=move||busy.get() on:click=move|_|sync(false)>"Muat ulang"</button>
+                        <button type="button" id="sheet-save" disabled=move||busy.get()||blocked.get()||pending()||!unsaved.get()||output.with(|o|o.is_none())||!scope.with(|s|s.as_ref().is_some_and(|(p,_)|*p==month.get())) on:click=move|_|sync(true)>"Simpan"</button>
                     </div>
-                    <p id="sheet-sync" aria-live="polite">{move||cloud.get()}</p>
-                    <p class="hint">{move||if pending(){"Selesaikan isian baris sebelum menyimpan."}else if scope.with(|s|s.as_ref().is_some_and(|(p,_)|*p!=month.get())){"Muat periode yang dipilih sebelum mengedit."}else if unsaved.get(){"Ada perubahan yang belum disimpan."}else{"Lembar kerja pribadi sesuai akun dan unit. Gunakan angka tanpa identitas. Penyimpanan tidak mengubah register resmi."}}</p>
-                }.into_any()}else{view!{<p class="hint">"Koneksi Neon untuk lembar kerja tersedia di situs GitHub Pages AUREKA."</p>}.into_any()}}
-                <fieldset class="sheet-body" disabled=move||busy.get()||scope.with(|s|s.as_ref().is_some_and(|(p,_)|*p!=month.get()))>
+                    <p id="sheet-sync" aria-live="polite">{move||if period_changed()&&!busy.get(){format!("Periode aktif masih {}. {}",scope.get().unwrap().0,cloud.get())}else{cloud.get()}}</p>
+                    <p class="hint">{move||if period_changed(){"Muat periode yang dipilih sebelum mengedit."}else if pending(){"Selesaikan isian baris sebelum menyimpan."}else if unsaved.get(){"Ada perubahan yang belum disimpan."}else{"Gunakan angka tanpa identitas. Lembar kerja bersifat pribadi untuk akun dan unit Anda."}}</p>
+                }.into_any()}else{view!{<p class="hint">"Perhitungan hanya di perangkat ini. Ekspor hasil sebelum menutup halaman."</p>}.into_any()}}
+                <fieldset class="sheet-body" hidden=period_changed disabled=move||busy.get()||period_changed()>
                 <div class="sheet-layout">
                 <div>
                     <details class="sheet-entry" open=tool!=Tool::Cost>
@@ -653,7 +671,7 @@ mod ui {
                             let Some(el)=picker.get_untracked() else{return};
                             let Some(file)=el.files().and_then(|list|list.get(0)) else{return};
                             el.set_value("");
-                            reset();
+                            generation.update(|v| *v+=1);
                             if !file.name().to_ascii_lowercase().ends_with(".csv")||file.size()<1.||file.size()>65536. {
                                 message.set("Pilih CSV berukuran 1 byte–64 KiB.".into());return
                             }
@@ -664,7 +682,7 @@ mod ui {
                                 if generation.try_get_untracked()!=Some(ticket){return}
                                 if let Some(text)=text{
                                     match run(tool,&text){
-                                        Ok(sheet)=>{unsaved.set(true);editing.set(None);clear_row();input.set(text);message.set(sheet.summary.clone());output.set(Some(sheet));}
+                                        Ok(sheet)=>{panel.row.set(None);unsaved.set(true);editing.set(None);clear_row();input.set(text);message.set(sheet.summary.clone());output.set(Some(sheet));}
                                         Err(e)=>message.set(format!("{e} Berkas ditolak. Isi editor tetap.")),
                                     }
                                 }else{message.set("Berkas tidak dapat dibaca.".into());}
@@ -694,25 +712,28 @@ mod ui {
                 </aside>
                 </div>
                 {move||output.with(|o|o.as_ref().map(|sheet|view!{
-                    <div class="table-scroll sheet-table">
+                    <div class="table-scroll sheet-table" tabindex="0" role="region" aria-label="Isi lembar kerja">
                     <table class="portal-table"><caption>"Isi lembar kerja"</caption>
                     <thead><tr><th>"Baris"</th>
                     {header.split(';').map(|h|view!{<th scope="col">{h.replace('_'," ")}</th>}).collect_view()}
                     <th>"Hasil"</th><th>"Tindakan"</th></tr></thead>
                     <tbody>{sheet.lines.iter().enumerate().map(|(i,result)|{
-                        let row=sheet.cells[i].as_array().cloned().unwrap_or_default();
-                        let edit=row.clone();
+                        let row=sheet.cells[i].as_array().expect("validated numeric row");
                         let summary=result.clone();
                         view!{<tr>
                             <th scope="row"><button type="button" class="row-detail" aria-label=format!("Detail baris {}",i+1) on:click=move|_|{panel.row.set(Some((i,summary.clone())));panel.reveal();}>{i+1}</button></th>
-                            {row.into_iter().map(|n|view!{<td>{n.to_string()}</td>}).collect_view()}
+                            {row.iter().map(|n|view!{<td>{n.to_string()}</td>}).collect_view()}
                             <td>{result.clone()}</td>
                             <td><button type="button" class="secondary" disabled=pending on:click=move|_|{
                                 editing.set(Some(i));
-                                draft.with_value(|fields|for(field,n) in fields.iter().zip(&edit){field.set(n.to_string());});
+                                output.with_untracked(|sheet|{if let Some(row)=sheet.as_ref().and_then(|sheet|sheet.cells[i].as_array()){draft.with_value(|fields|for(field,n) in fields.iter().zip(row){field.set(n.to_string());});}});
                                 if let Some(form)=document().query_selector(".sheet-entry").ok().flatten(){
                                     let _=form.set_attribute("open","");
                                     form.scroll_into_view();
+                                    if let Ok(Some(first))=document().query_selector(".sheet-entry input") {
+                                        use web_sys::wasm_bindgen::JsCast;
+                                        if let Ok(field)=first.dyn_into::<web_sys::HtmlInputElement>() {let _=field.focus();}
+                                    }
                                 }
                             }>"Edit"</button></td>
                         </tr>}

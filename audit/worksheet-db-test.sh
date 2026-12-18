@@ -42,6 +42,9 @@ ASSERT aureka_worksheets.exchange(a,'spm','2026-12',0,'[[1,1,2],[1,1,2]]')->>'st
 ASSERT aureka_worksheets.exchange(a,'spm','2026-12',0,'[[1,"1",2]]')->>'status'='400';
 ASSERT aureka_worksheets.exchange(a,'spm','2026-12',0,'[[1,0,1],[3,1,2]]')->>'status'='200';
 ASSERT aureka_worksheets.exchange(a,'realcost','2026-12',0,'[[1]]')->>'status'='400';
+ASSERT aureka_worksheets.exchange(a,'realcost','2026-12',0,
+  (SELECT jsonb_agg(to_jsonb(array_fill(123456::bigint,ARRAY[41]))) FROM generate_series(1,240)))->>'status'='400';
+ASSERT aureka_worksheets.exchange(a,'fmea','2026-12',2147483647,'[[1,1,1]]')->>'status'='400';
 ASSERT aureka_worksheets.exchange(a,'fake','2026-12',null,null)->>'status'='400';
 END $$;
 RESET ROLE;

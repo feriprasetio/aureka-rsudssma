@@ -118,21 +118,21 @@ fn ArtifactWorkspace(#[prop(optional)] hosted: bool) -> impl IntoView {
     let parsed = RwSignal::new(artifact_tables(initial));
     let mode = RwSignal::new("table".to_owned());
     let index = RwSignal::new(0usize);
-    let open = RwSignal::new(true);
+    let open = RwSignal::new(!hosted);
     let notice = RwSignal::new(String::new());
     view! {
         <section class="panel portal workspace-form" id="nara-artifact-workspace">
             <h2>"NARA AI · Artefak jawaban"</h2>
             <p class="hint">{if hosted {"Tempel tabel Markdown atau visual NARA. Pembacaan dan ekspor CSV hanya di perangkat. Jangan masukkan data pribadi atau klinis."}else{"Data contoh. Jangan masukkan informasi pribadi atau klinis."}}</p>
-            <label>{if hosted{"Isi respons NARA"}else{"Isi respons contoh"}}<textarea maxlength="65536" spellcheck="false" prop:value=move||input.get() on:input=move|ev|{input.set(event_target_value(&ev));parsed.set(artifact_tables(""));notice.set(String::new());}/></label>
+            <label>{if hosted{"Isi respons NARA"}else{"Isi respons contoh"}}<textarea maxlength="65536" spellcheck="false" prop:value=move||input.get() on:input=move|ev|{input.set(event_target_value(&ev));parsed.set(artifact_tables(""));if hosted {open.set(false);}notice.set(String::new());}/></label>
             <div class="actions"><button type="button" on:click=move|_|{
                 let value=input.get_untracked();
                 if value.len()>65536{notice.set("Respons melebihi batas 64 KiB.".into());return;}
                 parsed.set(artifact_tables(&value));index.set(0);open.set(true);notice.set(String::new());
             }>"Baca artefak"</button>
-            <button type="button" class="secondary" on:click=move|_|{input.set(initial.into());parsed.set(artifact_tables(initial));index.set(0);open.set(true);notice.set(String::new());}>{if hosted{"Bersihkan"}else{"Reset contoh"}}</button></div>
+            <button type="button" class="secondary" on:click=move|_|{input.set(initial.into());parsed.set(artifact_tables(initial));index.set(0);open.set(!hosted);notice.set(String::new());}>{if hosted{"Bersihkan"}else{"Reset contoh"}}</button></div>
             <p role="status">{move||notice.get()}</p>
-            <button type="button" class="secondary" aria-expanded=move||open.get().to_string() on:click=move|_|open.update(|v|*v = !*v)>{move||if open.get(){"Tutup artefak"}else{"Buka artefak"}}</button>
+            <button type="button" class="secondary" hidden=move||hosted&&parsed.with(|(_,tables,_)|tables.is_empty()) aria-expanded=move||open.get().to_string() on:click=move|_|open.update(|v|*v = !*v)>{move||if open.get(){"Tutup artefak"}else{"Buka artefak"}}</button>
             <article class="portal-card" hidden=move||!open.get()>
                 <h3>"Artefak jawaban"</h3>
                 <div class="portal-tabs">
@@ -147,7 +147,7 @@ fn ArtifactWorkspace(#[prop(optional)] hosted: bool) -> impl IntoView {
                     let url=csv_url(&table);
                     view!{
                         {visual.map(|title|view!{<p class="hint">{title}" — representasi tabel tervalidasi"</p>})}
-                        <label>"Pilih tabel"<select prop:value=move||index.get().to_string() on:change=move|ev|{if let Some(i)=event_target_value(&ev).parse::<usize>().ok().filter(|i|*i<count){index.set(i);}}>
+                        <label hidden=hosted&&count==1>"Pilih tabel"<select prop:value=move||index.get().to_string() on:change=move|ev|{if let Some(i)=event_target_value(&ev).parse::<usize>().ok().filter(|i|*i<count){index.set(i);}}>
                             {(0..count).map(|i|view!{<option value=i.to_string()>{format!("Tabel {}",i+1)}</option>}).collect_view()}
                         </select></label>
                         <div class="table-scroll"><table class="portal-table"><thead><tr>{table.columns.into_iter().map(|c|view!{<th scope="col">{c}</th>}).collect_view()}</tr></thead><tbody>
