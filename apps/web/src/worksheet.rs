@@ -1,4 +1,4 @@
-//! Bounded, numeric-only worksheets. Input is never sent to an API or browser storage.
+//! Bounded, numeric-only worksheets. Only validated numeric rows are saved, never formulas or raw files.
 use crate::clinical_pathway_advisory::{Measure, calculate};
 use crate::spm_advisory::{annual_text, month_text, monthly};
 use aureka_engine::{
@@ -67,6 +67,7 @@ impl Tool {
 
 #[derive(Debug)]
 struct Sheet {
+    cells: serde_json::Value,
     data: String,
     results: String,
     lines: Vec<String>,
@@ -257,6 +258,7 @@ fn run(tool: Tool, input: &str) -> Result<Sheet, String> {
         return Err("Tambahkan setidaknya satu baris data.".into());
     }
     let mut headers = header.split(';').map(|s| json!(s)).collect::<Vec<_>>();
+    let cells = json!(data);
     let data = tabular::csv_table(&headers, &data);
     headers.push(json!("hasil_lokal"));
     let results = tabular::csv_table(&headers, &results);
@@ -266,6 +268,7 @@ fn run(tool: Tool, input: &str) -> Result<Sheet, String> {
         format!("{} baris dihitung", lines.len())
     };
     Ok(Sheet {
+        cells,
         data,
         results,
         lines,
@@ -316,7 +319,7 @@ mod ui {
         view! {
             <details class="tool-directory">
                 <summary>"Alat hitung dan lembar kerja"</summary>
-                <nav aria-label="Alat hitung lokal">
+                <nav aria-label="Alat hitung">
                     {TOOL_ROUTES.into_iter().filter_map(|href|{
                         let tool=for_route(&aureka_contracts::navigation::resolve_workspace_hash(href))?;
                         Some(view!{<a href=href>{tool.spec().0}</a>})
@@ -326,8 +329,81 @@ mod ui {
         }
     }
 
+    type Login = aureka_engine::native_session::Login;
+    const INVALID: &str = "Respons lembar kerja tidak valid. Muat ulang dari Neon.";
+    const UNAVAILABLE: &str = "Neon belum dapat dijangkau. Periksa koneksi dan muat ulang untuk memastikan versi terakhir.";
+
+    async fn exchange(
+        token: &str,
+        section: &str,
+        month: &str,
+        save: Option<(u64, serde_json::Value)>,
+    ) -> Result<(u64, Vec<Vec<u64>>), &'static str> {
+        let origin = crate::native_session_client::managed_google_api().ok_or(UNAVAILABLE)?;
+        let mut request = json!({"section":section,"month":month,"action":"load"});
+        if let Some((version, rows)) = &save {
+            request["action"] = json!("save");
+            request["revision"] = json!(version);
+            request["rows"] = rows.clone();
+        }
+        let response = gloo_net::http::Request::post(&format!("{origin}/api/v1/worksheets"))
+            .credentials(web_sys::RequestCredentials::Omit)
+            .cache(web_sys::RequestCache::NoStore)
+            .mode(web_sys::RequestMode::Cors)
+            .redirect(web_sys::RequestRedirect::Error)
+            .header("Authorization", &format!("Bearer {token}"))
+            .json(&request)
+            .map_err(|_| INVALID)?
+            .send()
+            .await
+            .map_err(|_| UNAVAILABLE)?;
+        match response.status() {
+            200 => {}
+            400 => return Err("Periksa periode, jumlah, dan nilai kolom."),
+            401 | 403 => return Err("Sesi tidak aktif atau akses ditolak. Masuk kembali."),
+            409 => {
+                return Err(
+                    "Versi berubah di perangkat lain. Ekspor perubahan Anda sebelum memuat ulang dari Neon.",
+                );
+            }
+            _ => return Err(UNAVAILABLE),
+        }
+        let body = response.text().await.map_err(|_| INVALID)?;
+        if body.len() > 131072 {
+            return Err(INVALID);
+        }
+        let mut value: serde_json::Value = serde_json::from_str(&body).map_err(|_| INVALID)?;
+        let rev = value["revision"]
+            .as_u64()
+            .filter(|n| *n <= i32::MAX as u64)
+            .ok_or(INVALID)?;
+        if value["section"] != section
+            || value["month"] != month
+            || save
+                .as_ref()
+                .is_some_and(|(v, r)| rev != v + 1 || *r != value["rows"])
+        {
+            return Err(INVALID);
+        }
+        let rows: Vec<Vec<u64>> =
+            serde_json::from_value(value["rows"].take()).map_err(|_| INVALID)?;
+        if (rev == 0) != rows.is_empty() || rows.len() > 250 {
+            return Err(INVALID);
+        }
+        Ok((rev, rows))
+    }
+
+    fn period_now() -> String {
+        let pontianak = js_sys::Date::new(&(js_sys::Date::now() + 25_200_000.0).into());
+        format!(
+            "{:04}-{:02}",
+            pontianak.get_utc_full_year(),
+            pontianak.get_utc_month() + 1
+        )
+    }
+
     #[component]
-    pub fn Worksheet(tool: Tool) -> impl IntoView {
+    pub fn Worksheet(tool: Tool, section: String, login: RwSignal<Option<Login>>) -> impl IntoView {
         let (title, header, help) = tool.spec();
         let blank = move || format!("{header}\n");
         let input = RwSignal::new(blank());
@@ -362,6 +438,129 @@ mod ui {
                 }
             })
         };
+        let connected = crate::native_session_client::github_release_location();
+        let key = StoredValue::new(section);
+        let month = RwSignal::new(period_now());
+        let scope = RwSignal::new(None::<(String, u64)>);
+        let cloud = RwSignal::new(String::new());
+        let busy = RwSignal::new(false);
+        let unsaved = RwSignal::new(false);
+        let editing = RwSignal::new(None::<usize>);
+        let pending = move || draft.with_value(|fields| fields.iter().any(|f| !f.get().is_empty()));
+        let sync = move |save: bool| {
+            if busy.get_untracked() || !connected {
+                return;
+            }
+            let period = month.get_untracked();
+            if period.len() != 7 {
+                cloud.set("Pilih bulan dan tahun.".into());
+                return;
+            }
+            let Some(session) = login
+                .get_untracked()
+                .filter(|s| s.valid() && !s.session.must_change_password)
+            else {
+                cloud.set("Sesi tidak tersedia.".into());
+                return;
+            };
+            let payload = if save {
+                let Some((_, rev)) = scope.get_untracked().filter(|(p, _)| p == &period) else {
+                    return;
+                };
+                let Some(rows) = output.with_untracked(|o| o.as_ref().map(|s| s.cells.clone()))
+                else {
+                    return;
+                };
+                Some((rev, rows))
+            } else {
+                if (unsaved.get_untracked() || pending())
+                    && !window()
+                        .confirm_with_message(
+                            "Ganti perubahan yang belum disimpan dengan isi Neon?",
+                        )
+                        .unwrap_or(false)
+                {
+                    return;
+                }
+                None
+            };
+            busy.set(true);
+            generation.update(|v| *v += 1);
+            let ticket = generation.get_untracked();
+            cloud.set(
+                if save {
+                    "Menyimpan ke Neon…"
+                } else {
+                    "Memuat dari Neon…"
+                }
+                .into(),
+            );
+            let section = key.get_value();
+            leptos::task::spawn_local(async move {
+                let result = exchange(&session.access_token, &section, &period, payload).await;
+                if generation.try_get_untracked() != Some(ticket) {
+                    return;
+                }
+                busy.set(false);
+                if !login.try_get_untracked().flatten().is_some_and(|v| {
+                    v.access_token == session.access_token
+                        && v.session.user_id == session.session.user_id
+                        && v.session.primary_room_id == session.session.primary_room_id
+                }) {
+                    scope.set(None);
+                    cloud.set("Sesi berubah. Muat kembali lembar kerja.".into());
+                    return;
+                }
+                match result {
+                    Err(e) => cloud.set(e.into()),
+                    Ok((rev, rows)) => {
+                        let mut text = blank();
+                        for row in &rows {
+                            text.push_str(
+                                &row.iter().map(u64::to_string).collect::<Vec<_>>().join(";"),
+                            );
+                            text.push('\n');
+                        }
+                        let sheet = if rows.is_empty() {
+                            None
+                        } else {
+                            let Ok(sheet) = run(tool, &text) else {
+                                cloud.set(INVALID.into());
+                                return;
+                            };
+                            Some(sheet)
+                        };
+                        clear_row();
+                        editing.set(None);
+                        message.set(
+                            sheet
+                                .as_ref()
+                                .map(|s| s.summary.clone())
+                                .unwrap_or_default(),
+                        );
+                        input.set(text);
+                        output.set(sheet);
+                        scope.set(Some((period.clone(), rev)));
+                        unsaved.set(false);
+                        cloud.set(if rev == 0 {
+                            format!("Belum ada data untuk {period}.")
+                        } else {
+                            format!(
+                                "{} · {period} · versi {rev}",
+                                if save {
+                                    "Tersimpan di Neon"
+                                } else {
+                                    "Dimuat dari Neon"
+                                }
+                            )
+                        });
+                    }
+                }
+            });
+        };
+        if connected {
+            sync(false)
+        }
         let append = move || {
             let line = draft.with_value(|fields| {
                 fields
@@ -370,10 +569,25 @@ mod ui {
                     .collect::<Vec<_>>()
                     .join(";")
             });
-            let next = input.with_untracked(|csv| format!("{}\n{line}", csv.trim_end()));
-            reset();
+            let next = input.with_untracked(|csv| {
+                let mut rows = csv
+                    .lines()
+                    .filter(|s| !s.trim().is_empty())
+                    .collect::<Vec<_>>();
+                if let Some(i) = editing.get_untracked() {
+                    if let Some(row) = rows.get_mut(i + 1) {
+                        *row = &line;
+                    }
+                } else {
+                    rows.push(&line)
+                }
+                rows.join("\n")
+            });
             match run(tool, &next) {
                 Ok(sheet) => {
+                    generation.update(|v| *v += 1);
+                    editing.set(None);
+                    unsaved.set(true);
                     clear_row();
                     input.set(next);
                     message.set(sheet.summary.clone());
@@ -388,7 +602,19 @@ mod ui {
                 <header><h2 id="sheet-title">{title}</h2>
                 <a download="aureka-templat.csv" href=data_url(&blank())>"Unduh templat"</a></header>
                 <p>{help}</p>
-                <p class="hint">"Lembar kerja lokal untuk latihan dengan angka tanpa identitas. Tidak dikirim ke server dan tidak mengubah register resmi. Unduh sebelum berpindah halaman."</p>
+                {if connected {view!{
+                    <div class="neon-toolbar">
+                        <label>"Periode lembar kerja"
+                            <input type="month" min="2000-01" max="2099-12" disabled=move||busy.get()
+                                prop:value=move||month.get() on:change=move|ev|month.set(event_target_value(&ev))/>
+                        </label>
+                        <button type="button" class="secondary" disabled=move||busy.get() on:click=move|_|sync(false)>"Muat dari Neon"</button>
+                        <button type="button" id="sheet-save" disabled=move||busy.get()||pending()||!unsaved.get()||output.with(|o|o.is_none())||!scope.with(|s|s.as_ref().is_some_and(|(p,_)|*p==month.get())) on:click=move|_|sync(true)>"Simpan ke Neon"</button>
+                    </div>
+                    <p id="sheet-sync" aria-live="polite">{move||cloud.get()}</p>
+                    <p class="hint">{move||if pending(){"Selesaikan isian baris sebelum menyimpan."}else if scope.with(|s|s.as_ref().is_some_and(|(p,_)|*p!=month.get())){"Muat periode yang dipilih sebelum mengedit."}else if unsaved.get(){"Ada perubahan yang belum disimpan."}else{"Lembar kerja pribadi sesuai akun dan unit. Gunakan angka tanpa identitas. Penyimpanan tidak mengubah register resmi."}}</p>
+                }.into_any()}else{view!{<p class="hint">"Koneksi Neon untuk lembar kerja tersedia di situs GitHub Pages AUREKA."</p>}.into_any()}}
+                <fieldset class="sheet-body" disabled=move||busy.get()||scope.with(|s|s.as_ref().is_some_and(|(p,_)|*p!=month.get()))>
                 <div class="sheet-layout">
                 <div>
                     <details class="sheet-entry" open=tool!=Tool::Cost>
@@ -401,13 +627,15 @@ mod ui {
                                     view!{<label>{label}
                                         <input type="number" inputmode="numeric" min="0" max="1000000000000" required=true step="1"
                                             autocomplete="off" prop:value=move||field.get()
-                                            on:input=move|ev|{field.set(event_target_value(&ev));reset();}/>
+                                            on:input=move|ev|{field.set(event_target_value(&ev));generation.update(|v|*v+=1);}/>
                                     </label>}
                                 }).collect_view()}
                             </div>
-                            <button type="submit">"Tambah dan hitung"</button>
+                            <button type="submit">{move||if editing.get().is_some(){"Perbarui baris"}else{"Tambah dan hitung"}}</button>
+                            <button type="button" class="secondary" hidden=move||!pending() on:click=move|_|{editing.set(None);clear_row();}>"Batal"</button>
                         </form>
                     </details>
+                    <details id="sheet-csv"><summary>"Impor atau sunting CSV"</summary>
                     <label>"Buka CSV UTF-8 · 64 KiB, 250 baris"
                         <input type="file" accept=".csv,text/csv" node_ref=picker on:change=move |_|{
                             let Some(el)=picker.get_untracked() else{return};
@@ -424,7 +652,7 @@ mod ui {
                                 if generation.try_get_untracked()!=Some(ticket){return}
                                 if let Some(text)=text{
                                     match run(tool,&text){
-                                        Ok(sheet)=>{clear_row();input.set(text);message.set(sheet.summary.clone());output.set(Some(sheet));}
+                                        Ok(sheet)=>{unsaved.set(true);editing.set(None);clear_row();input.set(text);message.set(sheet.summary.clone());output.set(Some(sheet));}
                                         Err(e)=>message.set(format!("{e} Berkas ditolak. Isi editor tetap.")),
                                     }
                                 }else{message.set("Berkas tidak dapat dibaca.".into());}
@@ -433,25 +661,53 @@ mod ui {
                     </label>
                     <label>"Data dipisahkan titik koma"
                         <textarea id="sheet-input" spellcheck="false" rows="6" maxlength="65536"
-                        prop:value=move||input.get() on:input=move|ev|{reset();input.set(event_target_value(&ev));}/>
+                        prop:value=move||input.get() on:input=move|ev|{reset();editing.set(None);clear_row();unsaved.set(true);input.set(event_target_value(&ev));}/>
                     </label>
                     <div class="actions">
                         <button type="button" on:click=move|_|compute()>"Hitung lembar kerja"</button>
-                        <button class="secondary" type="button" on:click=move|_|{reset();clear_row();input.set(blank());}>"Kosongkan"</button>
+                        <button class="secondary" type="button" on:click=move|_|{reset();editing.set(None);clear_row();unsaved.set(true);input.set(blank());}>"Kosongkan"</button>
                     </div>
+                    </details>
                 </div>
                 <aside>
                     <h3>"Hasil perhitungan"</h3>
                     <p role="status">{move||message.get()}</p>
                     {move||output.with(|o|o.as_ref().map(|sheet|view!{
                         <div class="actions">
-                            <a href=data_url(&sheet.data) download="aureka-masukan.csv">"Simpan masukan"</a>
+                            <a href=data_url(&sheet.data) download="aureka-masukan.csv">"Ekspor masukan CSV"</a>
                             <a href=data_url(&sheet.results) download="aureka-hasil.csv">"Unduh hasil CSV"</a>
                         </div>
-                        <ol>{sheet.lines.iter().map(|s|view!{<li>{s.clone()}</li>}).collect_view()}</ol>
+
                     }))}
                 </aside>
                 </div>
+                {move||output.with(|o|o.as_ref().map(|sheet|view!{
+                    <div class="table-scroll sheet-table">
+                    <table class="portal-table"><caption>"Isi lembar kerja"</caption>
+                    <thead><tr><th>"Baris"</th>
+                    {header.split(';').map(|h|view!{<th scope="col">{h.replace('_'," ")}</th>}).collect_view()}
+                    <th>"Hasil"</th><th>"Tindakan"</th></tr></thead>
+                    <tbody>{sheet.lines.iter().enumerate().map(|(i,result)|{
+                        let row=sheet.cells[i].as_array().cloned().unwrap_or_default();
+                        let edit=row.clone();
+                        view!{<tr>
+                            <th scope="row">{i+1}</th>
+                            {row.into_iter().map(|n|view!{<td>{n.to_string()}</td>}).collect_view()}
+                            <td>{result.clone()}</td>
+                            <td><button type="button" class="secondary" disabled=pending on:click=move|_|{
+                                editing.set(Some(i));
+                                draft.with_value(|fields|for(field,n) in fields.iter().zip(&edit){field.set(n.to_string());});
+                                if let Some(form)=document().query_selector(".sheet-entry").ok().flatten(){
+                                    let _=form.set_attribute("open","");
+                                    form.scroll_into_view();
+                                }
+                            }>"Edit"</button></td>
+                        </tr>}
+                    }).collect_view()}</tbody>
+                    </table>
+                    </div>
+                }))}
+                </fieldset>
             </section>
         }
     }
@@ -476,6 +732,7 @@ mod tests {
         ] {
             let sheet = run(tool, &format!("{}\n{row}", tool.spec().1)).unwrap();
             assert!(sheet.lines[0].contains(expected), "{tool:?}");
+            assert!(sheet.cells.is_array());
             assert_eq!(run(tool, &sheet.data).unwrap().results, sheet.results);
             if tool == Tool::Spm {
                 assert!(sheet.summary.contains("10.00%"))

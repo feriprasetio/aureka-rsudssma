@@ -48,12 +48,30 @@ let supabaseLogins=0;
 const supabase=process.env.AUREKA_AUTH_PROVIDER==="supabase";
 let qualityMode="valid";
 let qualityReads=0;
+const sheets=new Map();
 const mime={".html":"text/html; charset=utf-8",".js":"text/javascript",".css":"text/css",".wasm":"application/wasm",".svg":"image/svg+xml",".png":"image/png",".glb":"model/gltf-binary",".webmanifest":"application/manifest+json"};
 const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
 try {
   const context=await browser.newContext({serviceWorkers:"block",viewport:{width:390,height:844}});
   await context.route("**/*",async route=>{
     const url=new URL(route.request().url());
+    if(!cloudflare && url.origin===api && url.pathname==="/api/v1/worksheets"){
+      const request=route.request();
+      if(request.method()==="OPTIONS")return fulfillApi(route,{status:204});
+      assert.equal(request.method(),"POST");
+      assert.equal(request.headers().authorization,"Bearer "+fixtureToken);
+      const cors={"access-control-allow-origin":base.origin,"cache-control":"no-store"};
+      const {action,month,section,revision,rows}=request.postDataJSON();
+      assert.match(month,/^20\d\d-\d\d$/);
+      const key=section+"/"+month;
+      const old=sheets.get(key)??{revision:0,rows:[]};
+      if(action==="save"){
+        if(old.revision!==revision)return route.fulfill({status:409,headers:cors,json:{error:"revision_conflict"}});
+        assert.ok(rows.every(row=>row.every(Number.isSafeInteger)));
+        sheets.set(key,{revision:revision+1,rows});
+      }else assert.equal(action,"load");
+      return route.fulfill({status:200,headers:cors,json:{section,month,...(sheets.get(key)??old)}});
+    }
     if(url.origin===api && url.pathname==="/api/v1/managed/supabase-login") {
       const cors={"access-control-allow-origin":base.origin,"access-control-allow-methods":"POST","access-control-allow-headers":"content-type","cache-control":"no-store"};
       if(route.request().method()==="OPTIONS") return fulfillApi(route,{status:204,headers:cors});
@@ -153,6 +171,34 @@ try {
   for(const [i,n] of ["4","1","1"].entries())await localSheet.locator("input[type=number]").nth(i).fill(n);
   await localSheet.getByRole("button",{name:"Tambah dan hitung"}).click();
   await localSheet.getByText("RPN 4 · Prioritas Tinggi",{exact:true}).waitFor();
+  if(!cloudflare){
+    const save=localSheet.locator("#sheet-save");
+    const sync=localSheet.locator("#sheet-sync");
+    const month=await localSheet.locator('input[type=month]').inputValue();
+    await save.click();
+    await sync.filter({hasText:"versi 1"}).waitFor();
+    assert.deepEqual(sheets.get("fmea/"+month),{revision:1,rows:[[4,1,1]]});
+    await page.goto(base.href+"#/dashboard");
+    await page.locator("#actionable-dashboard").waitFor();
+    await page.goto(base.href+"#/manajemen-risiko/fmea");
+    await sync.filter({hasText:"Dimuat dari Neon"}).waitFor();
+    await localSheet.getByRole("button",{name:"Edit",exact:true}).click();
+    const first=localSheet.locator('input[type=number]').first();
+    assert.equal(await first.inputValue(),"4");
+    await first.fill("3");
+    await localSheet.getByRole("button",{name:"Perbarui baris"}).click();
+    await save.click();
+    await sync.filter({hasText:"versi 2"}).waitFor();
+    assert.deepEqual(sheets.get("fmea/"+month),{revision:2,rows:[[3,1,1]]});
+    sheets.get("fmea/"+month).revision=3;
+    await localSheet.getByRole("button",{name:"Edit",exact:true}).click();
+    await first.fill("2");
+    await localSheet.getByRole("button",{name:"Perbarui baris"}).click();
+    await save.click();
+    await sync.filter({hasText:"Versi berubah"}).waitFor();
+    assert.deepEqual(sheets.get("fmea/"+month).rows,[[3,1,1]]);
+  }
+  await localSheet.locator("#sheet-csv summary").click();
   await localSheet.getByRole("button",{name:"Kosongkan"}).click();
   const csvFile=localSheet.locator('input[type=file]');
   await csvFile.setInputFiles({name:"fmea.csv",mimeType:"text/csv",buffer:Buffer.from("keparahan;kejadian;deteksi\n4;1;1")});
@@ -160,7 +206,7 @@ try {
   const saved=await localSheet.locator('[download="aureka-masukan.csv"]').getAttribute('href');
   assert.ok(decodeURIComponent(saved).endsWith("keparahan;kejadian;deteksi\r\n4;1;1"));
   await localSheet.locator('textarea').fill("keparahan;kejadian;deteksi\n1;2;9");
-  assert.equal(await localSheet.locator("ol").count(),0);
+  assert.equal(await localSheet.locator(".sheet-table").count(),0);
   await localSheet.getByRole('button',{name:'Hitung lembar kerja'}).click();
   assert.match(await localSheet.getByRole('status').innerText(),/Baris 2/);
   await page.goto(base.href+"#/nara-ai");

@@ -795,7 +795,7 @@ mod preview {
                                             <crate::nara_workspace::HostedNara/>
                                         })}
                                         {production.then(||crate::worksheet::for_route(&destination).map(|tool|view!{
-                                            <crate::worksheet::Worksheet tool=tool/>
+                                            <crate::worksheet::Worksheet tool=tool login=login section=if destination.section=="overview" {"risk-overview".to_owned()}else{destination.section.clone()}/>
                                         }))}
                                         {(!hosted_quality && !(destination.module == Module::Settings && (destination.section == "appearance" || (production && matches!(destination.section.as_str(), "profile" | "security"))))).then(|| view! {
                                             <crate::empty_workspace::EmptyWorkspace destination=destination.clone()/>
