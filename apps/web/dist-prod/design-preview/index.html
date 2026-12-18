@@ -1,0 +1,2238 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="alkadrie" data-mode="light" data-density="comfortable">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Pratinjau desain antarmuka AUREKA dengan data sintetis. Bukan data RSUD.">
+<title>AUREKA — Ultra-Efficient Adaptive Intelligent Workspace (Pratinjau Desain)</title>
+<style>
+/* ================= 1. RESET & BASE ================= */
+*,*::before,*::after{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;
+  font-family:"Inter",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  background:var(--bg);
+  color:var(--text);
+  font-size:13.5px;
+  line-height:1.5;
+  -webkit-font-smoothing:antialiased;
+  transition:background .2s ease,color .2s ease;
+}
+h1,h2,h3,h4,p{margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+input,select,textarea{font:inherit;color:inherit}
+ul{margin:0;padding:0;list-style:none}
+a{color:inherit;text-decoration:none}
+code{font-family:var(--font-mono);font-size:11px;background:var(--surface-2);padding:1px 5px;border-radius:5px}
+.icon{width:18px;height:18px;flex:none}
+.icon-sm{width:15px;height:15px}
+.btn .icon{width:15px;height:15px}
+.chip .icon{width:12px;height:12px}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+
+/* ================= 2. TOKENS ================= */
+:root{
+  --radius:12px;
+  --radius-sm:8px;
+  --radius-lg:16px;
+  --sidebar-w:272px;
+  --topbar-h:60px;
+  --font-mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --shadow-1:0 1px 2px rgba(15,23,42,.06),0 1px 3px rgba(15,23,42,.04);
+  --shadow-2:0 8px 24px rgba(15,23,42,.14);
+  --transition:.18s ease;
+}
+html[data-theme="alkadrie"]{--brand:#0f766e;--brand-700:#115e59;--brand-2:#14b8a6;--accent:#b45309}
+html[data-theme="minimalis"]{--brand:#2563eb;--brand-700:#1d4ed8;--brand-2:#60a5fa;--accent:#475569}
+html[data-theme="modern"]{--brand:#4f46e5;--brand-700:#4338ca;--brand-2:#818cf8;--accent:#db2777}
+
+html[data-mode="light"]{
+  --bg:#f4f6f8;
+  --surface:#ffffff;
+  --surface-2:#f1f4f7;
+  --surface-3:#e9eef3;
+  --border:#e1e7ee;
+  --border-strong:#cfd8e3;
+  --text:#0f1b2d;
+  --text-2:#334155;
+  --muted:#6b7a90;
+  --success:#15803d;--success-soft:#dcfce7;
+  --warning:#b45309;--warning-soft:#fef3c7;
+  --danger:#b91c1c;--danger-soft:#fee2e2;
+  --info:#0369a1;--info-soft:#e0f2fe;
+  --brand-soft:color-mix(in srgb,var(--brand) 12%,#ffffff);
+  --brand-ring:color-mix(in srgb,var(--brand) 30%,transparent);
+}
+html[data-mode="dark"]{
+  --bg:#0a1120;
+  --surface:#0f1829;
+  --surface-2:#152036;
+  --surface-3:#1c2a44;
+  --border:#22314c;
+  --border-strong:#2f4263;
+  --text:#e8eef8;
+  --text-2:#c2cfe2;
+  --muted:#8fa1ba;
+  --success:#4ade80;--success-soft:rgba(34,197,94,.16);
+  --warning:#fbbf24;--warning-soft:rgba(245,158,11,.16);
+  --danger:#f87171;--danger-soft:rgba(239,68,68,.16);
+  --info:#38bdf8;--info-soft:rgba(14,165,233,.16);
+  --brand-soft:color-mix(in srgb,var(--brand) 26%,transparent);
+  --brand-ring:color-mix(in srgb,var(--brand) 45%,transparent);
+}
+
+/* ================= 3. LAYOUT ================= */
+.app{display:grid;grid-template-columns:var(--sidebar-w) minmax(0,1fr);min-height:100vh}
+
+/* Sidebar */
+.sidebar{
+  position:sticky;top:0;height:100vh;display:flex;flex-direction:column;
+  background:var(--surface);border-right:1px solid var(--border);z-index:40;
+}
+.brand{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--border);min-height:var(--topbar-h)}
+.brand-mark{
+  width:34px;height:34px;border-radius:10px;color:#fff;display:grid;place-items:center;
+  font-weight:800;font-size:16px;letter-spacing:.5px;flex:none;
+  background:linear-gradient(135deg,var(--brand),var(--brand-700));
+  box-shadow:0 4px 12px var(--brand-ring);
+}
+.brand-text{display:flex;flex-direction:column;line-height:1.15;min-width:0}
+.brand-text strong{font-size:14px;letter-spacing:.6px}
+.brand-text span{font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sidebar-close{margin-left:auto;display:none}
+
+.nav{flex:1;overflow-y:auto;padding:10px 10px 16px;scrollbar-width:thin}
+.nav-group{margin-bottom:2px}
+.nav-group-btn{
+  width:100%;display:flex;align-items:center;gap:9px;padding:8px 10px;border:0;background:none;
+  border-radius:8px;color:var(--text-2);font-size:11px;font-weight:700;
+  text-transform:uppercase;letter-spacing:.55px;text-align:left;
+}
+.nav-group-btn:hover{background:var(--surface-2)}
+.nav-group-btn .icon{width:15px;height:15px;color:var(--muted)}
+.nav-group-btn .chev{margin-left:auto;transition:transform .18s ease;color:var(--muted)}
+.nav-group.collapsed .chev{transform:rotate(-90deg)}
+.nav-items{display:flex;flex-direction:column;gap:1px;padding:2px 0 6px}
+.nav-group.collapsed .nav-items{display:none}
+.nav-item{
+  display:flex;align-items:center;gap:8px;width:100%;padding:7px 10px 7px 32px;border:0;background:none;
+  border-radius:8px;font-size:12.8px;color:var(--text-2);text-align:left;position:relative;
+}
+.nav-item:hover{background:var(--surface-2);color:var(--text)}
+.nav-item.active{background:var(--brand-soft);color:var(--brand-700);font-weight:600}
+html[data-mode="dark"] .nav-item.active{color:#fff}
+.nav-item.active::before{
+  content:"";position:absolute;left:13px;top:50%;transform:translateY(-50%);
+  width:6px;height:6px;border-radius:50%;background:var(--brand);
+}
+.nav-quick{padding-top:8px;border-top:1px solid var(--border);margin-top:6px}
+.nav-quick .nav-group-btn{pointer-events:none}
+.nav-quick .nav-item{padding-left:10px}
+.nav-quick .nav-item .icon{width:15px;height:15px;color:var(--muted)}
+.nav-quick .nav-item.active .icon{color:var(--brand)}
+
+.sidebar-foot{padding:12px;border-top:1px solid var(--border)}
+.quota{background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:10px 11px}
+.quota-row{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-bottom:4px}
+.quota-row span:last-child{color:var(--text-2);font-weight:650}
+.quota-bar{height:5px;border-radius:99px;background:var(--surface-3);overflow:hidden;margin-bottom:8px}
+.quota-bar i{display:block;height:100%;border-radius:99px;background:var(--brand)}
+.quota-note{font-size:9.5px;color:var(--muted);line-height:1.4;margin-top:2px}
+
+/* Main */
+.main{display:flex;flex-direction:column;min-width:0;min-height:100vh}
+
+.topbar{
+  position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:10px;
+  height:var(--topbar-h);padding:0 16px;background:var(--surface);border-bottom:1px solid var(--border);
+}
+.search{position:relative;flex:1;max-width:520px;display:flex;align-items:center}
+.search .icon{position:absolute;left:11px;color:var(--muted);width:16px;height:16px;pointer-events:none}
+.search input{
+  width:100%;height:36px;border:1px solid var(--border);background:var(--surface-2);
+  border-radius:10px;padding:0 64px 0 34px;font-size:13px;outline:none;transition:var(--transition);
+}
+.search input:focus{border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-ring);background:var(--surface)}
+.search kbd{
+  position:absolute;right:9px;font-family:var(--font-mono);font-size:10.5px;color:var(--muted);
+  background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:2px 6px;
+}
+.topbar-actions{display:flex;align-items:center;gap:6px;margin-left:auto}
+.icon-btn{
+  width:34px;height:34px;display:grid;place-items:center;border:1px solid transparent;background:none;
+  border-radius:9px;color:var(--text-2);position:relative;flex:none;
+}
+.icon-btn:hover{background:var(--surface-2);color:var(--text)}
+.notif-dot{position:absolute;top:8px;right:9px;width:6px;height:6px;border-radius:50%;background:var(--danger);border:1.5px solid var(--surface)}
+
+.btn{
+  display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:9px;
+  border:1px solid var(--border);background:var(--surface);font-size:12.5px;font-weight:600;
+  white-space:nowrap;transition:var(--transition);
+}
+.btn:hover{background:var(--surface-2)}
+.btn-primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn-primary:hover{background:var(--brand-700)}
+.btn-ghost{background:none;border-color:transparent}
+.btn-ghost:hover{background:var(--surface-2)}
+.btn-sm{height:28px;padding:0 9px;font-size:11.5px;border-radius:7px}
+.btn.active{background:var(--brand-soft);border-color:transparent;color:var(--brand-700)}
+html[data-mode="dark"] .btn.active{color:#fff}
+
+.user{display:flex;align-items:center;gap:8px;padding:4px 8px 4px 4px;border-radius:99px;border:1px solid var(--border);background:var(--surface);margin-left:4px}
+.avatar{
+  width:28px;height:28px;border-radius:50%;background:var(--brand-soft);color:var(--brand-700);
+  display:grid;place-items:center;font-size:11px;font-weight:700;flex:none;
+}
+html[data-mode="dark"] .avatar{color:#fff}
+.user-meta{display:flex;flex-direction:column;line-height:1.1}
+.user-meta strong{font-size:11.5px}
+.user-meta span{font-size:10px;color:var(--muted)}
+
+/* Shell */
+.shell{
+  padding:16px 20px 0;display:flex;flex-direction:column;gap:12px;flex:1;
+  min-width:0;max-width:1640px;width:100%;margin:0 auto;
+}
+.crumb{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted);flex-wrap:wrap}
+.crumb strong{color:var(--text-2);font-weight:600}
+.crumb .sep{color:var(--border-strong)}
+.crumb:empty,.tabs:empty,.context-bar:empty,.action-bar:empty,.ws-head-actions:empty{display:none}
+
+.ws-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.ws-title-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+h1{font-size:21px;font-weight:750;letter-spacing:-.3px}
+.ws-head p{color:var(--muted);font-size:12.5px;margin-top:3px}
+.ws-head-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+
+.chip{
+  display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:99px;
+  font-size:10.5px;font-weight:650;border:1px solid var(--border);background:var(--surface-2);
+  color:var(--text-2);white-space:nowrap;
+}
+.chip.brand{background:var(--brand-soft);border-color:transparent;color:var(--brand-700)}
+html[data-mode="dark"] .chip.brand{color:#fff}
+.chip.success{background:var(--success-soft);color:var(--success);border-color:transparent}
+.chip.warning{background:var(--warning-soft);color:var(--warning);border-color:transparent}
+.chip.danger{background:var(--danger-soft);color:var(--danger);border-color:transparent}
+.chip.info{background:var(--info-soft);color:var(--info);border-color:transparent}
+
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--border);overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{
+  appearance:none;border:0;background:none;padding:8px 12px;font-size:12.5px;font-weight:600;
+  color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap;
+}
+.tab:hover{color:var(--text)}
+.tab.active{color:var(--brand);border-bottom-color:var(--brand)}
+
+.context-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.field{
+  display:flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:1px solid var(--border);
+  background:var(--surface);border-radius:9px;font-size:12px;
+}
+.field label{color:var(--muted);font-size:11px}
+.field select,.field input{border:0;background:none;outline:none;font-size:12px;font-weight:600;color:var(--text);max-width:160px}
+.field.search-field{flex:1;min-width:190px;max-width:340px}
+.field.search-field input{width:100%;font-weight:500}
+.field.search-field .icon{color:var(--muted);width:15px;height:15px}
+
+.action-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+
+/* Workspace body */
+.ws-body{
+  display:grid;grid-template-columns:minmax(0,1fr);gap:16px;flex:1;align-items:start;padding-bottom:4px;
+}
+.ws-body.has-panel{grid-template-columns:minmax(0,1fr) 372px}
+.canvas{display:flex;flex-direction:column;gap:14px;min-width:0}
+
+.ctx-panel{
+  background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+  box-shadow:var(--shadow-1);position:sticky;top:calc(var(--topbar-h) + 12px);
+  max-height:calc(100vh - var(--topbar-h) - 40px);display:none;flex-direction:column;overflow:hidden;min-width:0;
+}
+.panel-head{display:flex;align-items:center;gap:8px;padding:11px 14px;border-bottom:1px solid var(--border)}
+.panel-head h3{font-size:13px;font-weight:700;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.panel-head .icon-btn{width:28px;height:28px}
+.panel-body{padding:14px;overflow-y:auto;display:flex;flex-direction:column;gap:12px}
+
+.status-area{
+  display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:10px 2px 14px;
+  font-size:11px;color:var(--muted);border-top:1px solid var(--border);margin-top:4px;
+}
+.status-item{display:flex;align-items:center;gap:5px}
+.status-item.push{margin-left:auto}
+.status-dot{width:7px;height:7px;border-radius:50%;background:var(--success);flex:none}
+.status-dot.warn{background:var(--warning)}
+
+/* ================= 4. COMPONENTS ================= */
+.card{
+  background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+  box-shadow:var(--shadow-1);padding:14px;min-width:0;
+}
+.card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.card-head h2{font-size:13px;font-weight:700}
+.card-head .sub{font-size:11px;color:var(--muted);font-weight:400;margin-top:1px}
+.link{border:0;background:none;color:var(--brand);font-size:11.5px;font-weight:600;padding:0}
+.link:hover{text-decoration:underline}
+
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.kpi{
+  background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+  padding:13px 14px;box-shadow:var(--shadow-1);display:flex;flex-direction:column;gap:6px;min-width:0;
+}
+.kpi-top{display:flex;align-items:center;justify-content:space-between;color:var(--muted)}
+.kpi-label{font-size:11.5px;font-weight:600}
+.kpi-icon{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:var(--brand-soft);color:var(--brand)}
+.kpi-icon .icon{width:15px;height:15px}
+.kpi-value{font-size:26px;font-weight:750;letter-spacing:-.5px;line-height:1}
+.kpi-value small{font-size:12px;font-weight:600;color:var(--muted);margin-left:3px}
+.kpi-foot{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted);flex-wrap:wrap}
+.delta{font-weight:700}
+.delta.good{color:var(--success)}
+.delta.bad{color:var(--danger)}
+.delta.neutral{color:var(--muted)}
+.spark{margin-left:auto;color:var(--brand);opacity:.85}
+
+.dash-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:14px;align-items:start}
+.dash-grid .col{display:flex;flex-direction:column;gap:14px;min-width:0}
+
+.prio-list{display:flex;flex-direction:column;gap:2px}
+.prio{display:flex;gap:10px;padding:9px 8px;border-radius:9px;align-items:flex-start;cursor:pointer;transition:background .12s}
+.prio:hover{background:var(--surface-2)}
+.prio.selected{background:var(--surface-2);box-shadow:inset 0 0 0 1px var(--brand)}
+.prio-dot{width:8px;height:8px;border-radius:50%;margin-top:5px;flex:none;background:var(--muted)}
+.prio-dot.danger{background:var(--danger)}
+.prio-dot.warning{background:var(--warning)}
+.prio-dot.info{background:var(--info)}
+.prio-body{flex:1;min-width:0}
+.prio-title{font-size:12.5px;font-weight:600;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.prio-meta{font-size:11px;color:var(--muted);margin-top:2px}
+.prio > .icon{color:var(--muted);margin-top:4px;flex:none}
+
+.queue{display:flex;flex-direction:column;gap:8px}
+.queue-item{display:flex;align-items:center;gap:9px;padding:8px;border:1px solid var(--border);border-radius:9px}
+.queue-item .avatar{width:26px;height:26px;font-size:10px}
+.q-body{flex:1;min-width:0}
+.q-title{font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.q-meta{font-size:10.5px;color:var(--muted);margin-top:1px}
+
+.ready-row{margin-bottom:10px}
+.ready-head{display:flex;justify-content:space-between;font-size:11.5px;font-weight:600;margin-bottom:4px}
+.ready-head span:last-child{color:var(--muted);font-weight:650}
+
+.progress{height:6px;border-radius:99px;background:var(--surface-3);overflow:hidden;min-width:60px}
+.progress i{display:block;height:100%;border-radius:99px;background:var(--brand)}
+.progress.warn i{background:var(--warning)}
+.progress.danger i{background:var(--danger)}
+.progress.success i{background:var(--success)}
+
+.banner{
+  display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:10px;
+  border:1px solid var(--border);background:var(--surface);font-size:12px;line-height:1.5;
+}
+.banner.info{background:var(--info-soft);border-color:transparent;color:var(--text-2)}
+.banner.warning{background:var(--warning-soft);border-color:transparent}
+.banner > .icon{color:var(--info);margin-top:1px}
+.banner.warning > .icon{color:var(--warning)}
+.banner strong{font-weight:700}
+
+.chart{display:block;width:100%;height:auto}
+.chart-note{font-size:10.5px;color:var(--muted);line-height:1.5;margin-top:8px;border-top:1px dashed var(--border);padding-top:8px}
+
+/* Tables */
+.table-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:10px;background:var(--surface)}
+.table-wrap table{width:100%;border-collapse:collapse;font-size:12px;min-width:760px}
+.table-wrap thead th{
+  position:sticky;top:0;background:var(--surface-2);text-align:left;font-size:10.5px;
+  text-transform:uppercase;letter-spacing:.5px;color:var(--muted);font-weight:700;
+  padding:8px 10px;border-bottom:1px solid var(--border);white-space:nowrap;z-index:1;
+}
+.table-wrap tbody td{padding:8px 10px;border-bottom:1px solid var(--border);vertical-align:middle}
+.table-wrap tbody tr:last-child td{border-bottom:0}
+.table-wrap tbody tr{transition:background .12s}
+.table-wrap tbody tr:hover{background:var(--surface-2)}
+.table-wrap tbody tr[data-ind],.table-wrap tbody tr[data-spm],.table-wrap tbody tr[data-patient],.table-wrap tbody tr[data-program]{cursor:pointer}
+.table-wrap tbody tr.selected{background:var(--brand-soft)}
+.table-foot{display:flex;justify-content:space-between;gap:10px;font-size:11px;color:var(--muted);padding:8px 4px 0;flex-wrap:wrap}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.mono{font-family:var(--font-mono);font-size:11px}
+
+.mini-table{width:100%;border-collapse:collapse;font-size:11.5px}
+.mini-table th{
+  text-align:left;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;
+  padding:6px 8px;border-bottom:1px solid var(--border);background:var(--surface-2);white-space:nowrap;
+}
+.mini-table td{padding:6px 8px;border-bottom:1px solid var(--border)}
+.mini-table tr:last-child td{border-bottom:0}
+.mini-table .num{text-align:right}
+
+/* Panel internals */
+.panel-code{font-size:10.5px;font-weight:700;color:var(--muted);letter-spacing:.4px;text-transform:uppercase;margin-bottom:4px}
+.panel-title{font-size:15px;font-weight:750;line-height:1.3}
+.panel-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.metric-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.metric{background:var(--surface-2);border:1px solid var(--border);border-radius:9px;padding:8px;min-width:0}
+.m-label{display:block;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin-bottom:2px}
+.m-value{font-size:15px;font-weight:750;display:block;line-height:1.2}
+.panel-block{font-size:12px;color:var(--text-2);line-height:1.55}
+.pb-label{font-size:10.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin-bottom:4px}
+.formula{
+  font-family:var(--font-mono);font-size:11.5px;background:var(--surface-2);
+  border:1px solid var(--border);border-radius:8px;padding:8px 9px;line-height:1.55;
+}
+.panel-actions{display:flex;gap:8px;flex-wrap:wrap}
+.panel-note{
+  font-size:11px;color:var(--muted);display:flex;gap:6px;align-items:flex-start;
+  line-height:1.5;border-top:1px solid var(--border);padding-top:10px;
+}
+.panel-note .icon{width:14px;height:14px;margin-top:1px;flex:none}
+.kv-list{display:flex;flex-direction:column;gap:6px}
+.kv{display:flex;justify-content:space-between;gap:12px;font-size:12px}
+.kv span{color:var(--muted)}
+.kv strong{font-weight:650;text-align:right}
+
+.bullet-list{display:flex;flex-direction:column;gap:7px;font-size:12px;color:var(--text-2)}
+.bullet-list li{display:flex;gap:8px;align-items:flex-start;line-height:1.5}
+.bullet-list li::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--brand);margin-top:7px;flex:none}
+.step-list{display:flex;flex-direction:column;gap:7px;font-size:12px;color:var(--text-2);counter-reset:s}
+.step-list li{counter-increment:s;display:flex;gap:8px;line-height:1.5}
+.step-list li::before{
+  content:counter(s);width:18px;height:18px;border-radius:50%;background:var(--brand-soft);
+  color:var(--brand);font-size:10px;font-weight:700;display:grid;place-items:center;flex:none;margin-top:1px;
+}
+
+.grid-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+
+/* Forms */
+.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.form-row{display:flex;flex-direction:column;gap:5px;min-width:0}
+.form-row label{font-size:11px;font-weight:600;color:var(--text-2)}
+.input,.select{
+  height:34px;border:1px solid var(--border);background:var(--surface);border-radius:9px;
+  padding:0 10px;font-size:12.5px;outline:none;width:100%;
+}
+.input:focus,.select:focus{border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-ring)}
+.input[readonly]{background:var(--surface-2);color:var(--text-2)}
+.switch-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--border)}
+.switch-row:last-child{border-bottom:0;padding-bottom:0}
+.switch-row strong{font-size:12px;font-weight:650}
+.switch-row .hint{font-size:11px;color:var(--muted)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+
+/* Clinical Pathway list */
+.cp-list{display:flex;flex-direction:column;gap:8px}
+.cp-item{
+  display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border:1px solid var(--border);
+  border-radius:10px;background:var(--surface);text-align:left;transition:var(--transition);
+}
+.cp-item:hover{border-color:var(--brand-2)}
+.cp-item.selected{box-shadow:inset 0 0 0 1.5px var(--brand);background:var(--brand-soft)}
+.cp-main{flex:1;min-width:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.cp-main strong{font-size:12.5px;font-weight:650}
+.cp-meta{font-size:11px;color:var(--muted);white-space:nowrap}
+.cp-item > .icon{color:var(--muted);flex:none}
+.check-list{display:flex;flex-direction:column;gap:6px;font-size:12px}
+.check-list li{display:flex;gap:6px;align-items:center}
+.check-list li.ok .icon{color:var(--success)}
+.check-list li.no .icon{color:var(--danger)}
+.check-list li.no{color:var(--muted)}
+
+/* Workflow board */
+.board{display:grid;grid-template-columns:repeat(4,minmax(220px,1fr));gap:12px;overflow-x:auto;padding-bottom:4px}
+.col-card{
+  background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:10px;
+  display:flex;flex-direction:column;gap:8px;min-height:220px;
+}
+.col-head{
+  display:flex;align-items:center;justify-content:space-between;font-size:11px;font-weight:700;
+  text-transform:uppercase;letter-spacing:.4px;color:var(--muted);padding:2px 2px 2px;
+}
+.col-head .count{background:var(--surface);border:1px solid var(--border);border-radius:99px;padding:1px 7px;font-size:10.5px;color:var(--text-2)}
+.wf-card{
+  background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:9px 10px;
+  box-shadow:var(--shadow-1);text-align:left;width:100%;
+}
+.wf-card:hover{border-color:var(--brand)}
+.wc-title{font-size:12px;font-weight:650}
+.wc-meta{font-size:10.5px;color:var(--muted);margin-top:4px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+
+/* NARA */
+.nara-card{display:flex;flex-direction:column;gap:12px;min-height:calc(100vh - 400px)}
+.chat{display:flex;flex-direction:column;gap:12px;flex:1}
+.msg{display:flex;gap:10px;max-width:94%}
+.msg.user{align-self:flex-end;flex-direction:row-reverse}
+.msg .bubble{
+  padding:10px 12px;border-radius:12px;background:var(--surface);border:1px solid var(--border);
+  font-size:12.5px;line-height:1.55;min-width:0;
+}
+.msg.user .bubble{background:var(--brand);border-color:var(--brand);color:#fff}
+.msg .avatar{width:30px;height:30px;flex:none}
+.badge-row{display:flex;gap:6px;margin-bottom:6px;flex-wrap:wrap}
+.chat-source{font-size:10.5px;color:var(--muted);margin-top:8px;border-top:1px dashed var(--border);padding-top:6px}
+.chat-input{
+  display:flex;gap:8px;align-items:center;border:1px solid var(--border);border-radius:12px;
+  padding:8px;background:var(--surface);
+}
+.chat-input > .icon{color:var(--brand);margin-left:4px}
+.chat-input input{flex:1;border:0;outline:none;background:none;font-size:12.5px;padding:4px;min-width:0}
+.ctx-chips{display:flex;gap:6px;flex-wrap:wrap}
+
+/* Insights bars */
+.bars{position:relative;display:flex;align-items:flex-end;gap:10px;height:220px;padding:18px 4px 0}
+.bars::before{
+  content:"Target 85%";position:absolute;left:0;right:0;bottom:85%;border-top:1px dashed var(--warning);
+  font-size:9.5px;color:var(--warning);text-align:right;padding-bottom:2px;pointer-events:none;
+}
+.bar-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;height:100%;justify-content:flex-end}
+.bar{width:100%;max-width:44px;border-radius:6px 6px 2px 2px;background:var(--brand);opacity:.88;position:relative;min-height:4px}
+.bar.bad{background:var(--danger)}
+.bar span{position:absolute;top:-18px;left:50%;transform:translateX(-50%);font-size:10px;color:var(--muted);white-space:nowrap}
+.bar-label{font-size:10px;color:var(--muted);white-space:nowrap}
+
+/* Month grid SPM */
+.month-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.month-cell{
+  border:1px solid var(--border);border-radius:8px;padding:6px 4px;text-align:center;
+  background:var(--surface-2);display:flex;flex-direction:column;gap:1px;
+}
+.month-cell span{font-size:11.5px;font-weight:700}
+.month-cell small{font-size:9px;color:var(--muted)}
+.month-cell.ok{background:var(--success-soft);border-color:transparent}
+.month-cell.warn{background:var(--warning-soft);border-color:transparent}
+.month-cell.bad{background:var(--danger-soft);border-color:transparent}
+
+/* ================= 5. OVERLAYS ================= */
+.sidebar-backdrop{
+  position:fixed;inset:0;background:rgba(6,12,24,.5);z-index:39;opacity:0;pointer-events:none;
+  transition:opacity .2s ease;display:none;
+}
+.pop-wrap{position:relative}
+.pop{
+  position:absolute;right:0;top:42px;width:264px;background:var(--surface);border:1px solid var(--border);
+  border-radius:12px;box-shadow:var(--shadow-2);padding:12px;display:none;z-index:50;
+}
+.pop.open{display:block}
+.pop-title{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin:2px 0 6px}
+.pop .chips{margin-bottom:10px}
+.pop-note{font-size:10.5px;color:var(--muted);border-top:1px solid var(--border);padding-top:8px;line-height:1.45}
+.chip-btn{
+  display:inline-flex;align-items:center;gap:5px;padding:5px 8px;border-radius:8px;
+  border:1px solid var(--border);background:var(--surface);font-size:11.5px;font-weight:600;color:var(--text-2);
+}
+.chip-btn:hover{background:var(--surface-2)}
+.chip-btn.active{border-color:var(--brand);background:var(--brand-soft);color:var(--brand-700)}
+html[data-mode="dark"] .chip-btn.active{color:#fff}
+.swatch{width:10px;height:10px;border-radius:50%;background:var(--c);flex:none}
+
+.modal::backdrop{background:rgba(6,12,24,.55);backdrop-filter:blur(3px)}
+.modal{
+  margin:auto;padding:0;color:var(--text);background:var(--surface);border:1px solid var(--border);
+  border-radius:16px;box-shadow:var(--shadow-2);width:min(680px,100% - 32px);max-height:90dvh;
+}
+.modal[open]{display:flex;flex-direction:column}
+.modal-head{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--border)}
+.modal-head > .icon{color:var(--brand)}
+.modal-head h2{font-size:15px;font-weight:750;flex:1}
+.modal-body{padding:16px;overflow-y:auto;display:flex;flex-direction:column;gap:14px}
+.modal-foot{display:flex;gap:8px;justify-content:flex-end;padding:12px 16px;border-top:1px solid var(--border);background:var(--surface-2)}
+.toast-wrap{position:fixed;right:16px;bottom:16px;z-index:120;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.toast{
+  background:var(--text);color:var(--bg);padding:9px 13px;border-radius:10px;font-size:12px;
+  font-weight:600;box-shadow:var(--shadow-2);animation:toastIn .2s ease;max-width:340px;
+}
+@keyframes toastIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* ================= 6. STATES & RESPONSIVE ================= */
+html[data-density="compact"] body{font-size:12.5px}
+html[data-density="compact"] .table-wrap tbody td{padding:5px 8px}
+html[data-density="compact"] .table-wrap thead th{padding:6px 8px}
+html[data-density="compact"] .card{padding:11px}
+html[data-density="compact"] .kpi{padding:10px 12px}
+
+body.focus-mode .sidebar{display:none}
+body.focus-mode .app{grid-template-columns:1fr}
+body.focus-mode .crumb{display:none}
+body.focus-mode #menuBtn{display:none}
+
+@media (max-width:1180px){
+  .ws-body.has-panel{grid-template-columns:1fr}
+  .ctx-panel{position:static;max-height:none}
+}
+@media (max-width:1100px){
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:1000px){
+  .dash-grid{grid-template-columns:1fr}
+  .grid-two,.settings-grid{grid-template-columns:1fr}
+}
+@media (max-width:960px){
+  .app{grid-template-columns:1fr}
+  .sidebar{
+    position:fixed;inset:0 auto 0 0;width:280px;transform:translateX(-105%);
+    transition:transform .22s ease;box-shadow:var(--shadow-2);
+  }
+  body.sidebar-open .sidebar{transform:none}
+  body.sidebar-open .sidebar-backdrop{opacity:1;pointer-events:auto;display:block}
+  .sidebar-close{display:grid}
+  .shell{padding:14px 14px 0}
+  .search kbd{display:none}
+  .search input{padding-right:12px}
+}
+@media (min-width:961px){
+  #menuBtn{display:none}
+  .sidebar-backdrop{display:none!important}
+}
+@media (max-width:900px){
+  .user-meta{display:none}
+  .search{max-width:none}
+  .topbar{gap:6px;padding:0 10px}
+  .topbar-actions{gap:2px}
+  .btn .btn-label{display:none}
+}
+@media (max-width:700px){
+  .kpis{grid-template-columns:1fr}
+  .form-grid{grid-template-columns:1fr}
+  .cp-meta{display:none}
+  .status-area .push{margin-left:0}
+  .import-label{display:none}
+}
+
+/* ===== Penyempurnaan (Des 2026) ===== */
+.chip svg,.chip .icon{width:12px!important;height:12px!important;flex:none}
+.chip{line-height:1.3;align-self:center}
+/* .brand (logo sidebar) tidak boleh bocor ke chip bertanda brand */
+.chip.brand{display:inline-flex;min-height:0;padding:2px 8px;gap:4px;border-bottom:1px solid transparent}
+.panel-chips .chip.brand{padding:4px 10px}
+.panel-chips .chip{white-space:normal;text-align:left;border-radius:10px;padding:4px 10px}
+.preview-ribbon{position:sticky;top:0;z-index:60;display:flex;align-items:center;gap:10px;justify-content:center;
+  padding:6px max(12px,env(safe-area-inset-right)) 6px max(12px,env(safe-area-inset-left));
+  background:#fef3c7;color:#713f12;font-size:12px;font-weight:600;border-bottom:1px solid #fde68a;text-align:center}
+html[data-mode="dark"] .preview-ribbon{background:#3b2f0b;color:#fde68a;border-bottom-color:#5a4512}
+.preview-ribbon button{border:0;background:transparent;color:inherit;font:inherit;font-weight:700;cursor:pointer;min-height:32px;padding:0 8px;border-radius:8px}
+.preview-ribbon button:hover{background:rgba(0,0,0,.06)}
+body.ribbon-hidden .preview-ribbon{display:none}
+@media (max-width:700px){
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px}
+  .kpi{padding:12px}
+  .ws-head{gap:10px}
+  h1{font-size:19px}
+}
+@media (max-width:560px){
+  #themeBtn,#focusBtn{display:none}
+  .search kbd{display:none}
+  .search input{min-width:0}
+  .topbar .btn{padding-inline:10px}
+}
+@media (max-width:380px){
+  .kpis{grid-template-columns:1fr!important}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+}
+</style>
+</head>
+<body>
+<div class="preview-ribbon" role="note">Pratinjau desain — semua angka dan nama adalah data sintetis, bukan data RSUD. <button type="button" id="ribbonClose" aria-label="Tutup pemberitahuan pratinjau">Tutup</button></div>
+
+<div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+<div class="app">
+  <!-- ============ SIDEBAR ============ -->
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-mark">A</div>
+      <div class="brand-text">
+        <strong>AUREKA</strong>
+        <span>RSUD SSMA • Mutu &amp; Keselamatan</span>
+      </div>
+      <button class="icon-btn sidebar-close" id="sidebarClose" aria-label="Tutup navigasi"><span data-icon="x"></span></button>
+    </div>
+    <nav class="nav" id="nav" aria-label="Navigasi utama"></nav>
+    <div class="sidebar-foot">
+      <div class="quota">
+        <div class="quota-row"><span>Neon compute</span><span>42%</span></div>
+        <div class="quota-bar"><i style="width:42%"></i></div>
+        <div class="quota-row"><span>Cloudflare requests</span><span>18%</span></div>
+        <div class="quota-bar"><i style="width:18%"></i></div>
+        <div class="quota-note">Snapshot tertunda • sumber: provider API (demo)</div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ============ MAIN ============ -->
+  <div class="main">
+    <header class="topbar">
+      <button class="icon-btn" id="menuBtn" aria-label="Buka navigasi"><span data-icon="menu"></span></button>
+      <div class="search">
+        <span data-icon="search"></span>
+        <input id="globalSearch" type="search" placeholder="Cari halaman, indikator, atau aksi…" autocomplete="off" aria-label="Cari halaman">
+        <kbd>⌘K</kbd>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn" id="importBtn" title="Import Center"><span data-icon="upload"></span><span class="import-label">Impor</span></button>
+        <button class="icon-btn" id="bellBtn" title="Notifikasi" aria-label="Notifikasi"><span data-icon="bell"></span><span class="notif-dot"></span></button>
+        <div class="pop-wrap">
+          <button class="icon-btn" id="themeBtn" title="Tampilan" aria-label="Tampilan"><span data-icon="palette"></span></button>
+          <div class="pop" id="themePop">
+            <div class="pop-title">Tema visual</div>
+            <div class="chips">
+              <button class="chip-btn" data-set-theme="alkadrie"><span class="swatch" style="--c:#0f766e"></span>Alkadrie</button>
+              <button class="chip-btn" data-set-theme="minimalis"><span class="swatch" style="--c:#2563eb"></span>Minimalis</button>
+              <button class="chip-btn" data-set-theme="modern"><span class="swatch" style="--c:#6366f1"></span>Modern</button>
+            </div>
+            <div class="pop-title">Kepadatan</div>
+            <div class="chips">
+              <button class="chip-btn" data-set-density="compact">Compact</button>
+              <button class="chip-btn" data-set-density="comfortable">Comfortable</button>
+            </div>
+            <div class="pop-title">Mode</div>
+            <div class="chips">
+              <button class="chip-btn" data-set-mode="light">Terang</button>
+              <button class="chip-btn" data-set-mode="dark">Gelap</button>
+            </div>
+            <div class="pop-note">Preferensi visual non-sensitif disimpan lokal; tidak ada PHI. Perubahan role/akses resmi melalui backend.</div>
+          </div>
+        </div>
+        <button class="icon-btn" id="modeBtn" title="Mode terang/gelap" aria-label="Mode warna"><span data-icon="moon"></span></button>
+        <button class="icon-btn" id="focusBtn" title="Mode fokus" aria-label="Mode fokus"><span data-icon="maximize"></span></button>
+        <div class="user" title="dr. F. Prasetio • PMKP">
+          <span class="avatar">FP</span>
+          <div class="user-meta"><strong>dr. F. Prasetio</strong><span>PMKP • Komite Mutu</span></div>
+        </div>
+      </div>
+    </header>
+
+    <div class="shell">
+      <nav class="crumb" id="crumb" aria-label="Breadcrumb"></nav>
+      <div class="ws-head">
+        <div class="ws-head-text">
+          <div class="ws-title-row">
+            <h1 id="wsTitle"></h1>
+            <span class="chip brand" id="wsPattern"></span>
+          </div>
+          <p id="wsSub"></p>
+        </div>
+        <div class="ws-head-actions" id="headActions"></div>
+      </div>
+      <div class="tabs" id="tabs" role="tablist"></div>
+      <div class="context-bar" id="contextBar"></div>
+      <div class="action-bar" id="actionBar"></div>
+      <div class="ws-body" id="wsBody">
+        <main class="canvas" id="canvas"></main>
+        <aside class="ctx-panel" id="ctxPanel" aria-label="Panel detail"></aside>
+      </div>
+      <footer class="status-area" id="statusArea"></footer>
+    </div>
+  </div>
+</div>
+
+<!-- ============ IMPORT MODAL ============ -->
+<dialog class="modal" id="importModal" aria-labelledby="importTitle" aria-describedby="importStatus">
+  <div class="modal-head">
+    <span data-icon="upload"></span>
+    <h2 id="importTitle">Pratinjau impor</h2>
+    <button type="button" class="icon-btn" data-close-modal autofocus aria-label="Tutup"><span data-icon="x"></span></button>
+  </div>
+  <div class="modal-body">
+    <p id="importStatus">Validasi berkas belum tersedia di pratinjau desain ini. Tidak ada berkas yang dibaca atau data yang disimpan.</p>
+  </div>
+  <div class="modal-foot">
+    <button type="button" class="btn" data-close-modal>Kembali</button>
+  </div>
+</dialog>
+
+<div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
+
+<script>
+/* =========================================================
+   AUREKA — Interactive Design Preview
+   Data sintetis untuk pratinjau desain. Bukan data nyata.
+   ========================================================= */
+
+/* ---------- Icons ---------- */
+const ICONS = {
+  grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+  users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+  activity:'<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
+  shield:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+  building:'<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4"/><path d="M8 6h.01M16 6h.01M12 6h.01M8 10h.01M16 10h.01M12 10h.01M8 14h.01M16 14h.01M12 14h.01"/>',
+  book:'<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
+  briefcase:'<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/>',
+  settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+  sparkles:'<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"/>',
+  chart:'<path d="M3 3v18h18"/><path d="M7 16l4-6 4 3 5-8"/>',
+  list:'<path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/>',
+  search:'<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
+  upload:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5"/><path d="M12 3v12"/>',
+  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  moon:'<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
+  maximize:'<path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/>',
+  x:'<path d="M18 6L6 18M6 6l12 12"/>',
+  chevronDown:'<path d="M6 9l6 6 6-6"/>',
+  chevronRight:'<path d="M9 18l6-6-6-6"/>',
+  filter:'<path d="M22 3H2l8 9.5V19l4 2v-8.5L22 3z"/>',
+  download:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  check:'<path d="M20 6L9 17l-5-5"/>',
+  alert:'<path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  file:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>',
+  refresh:'<path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.5 9a9 9 0 0 1 14.9-3.4L23 10M1 14l4.6 4.4A9 9 0 0 0 20.5 15"/>',
+  menu:'<path d="M3 6h18M3 12h18M3 18h18"/>',
+  bell:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>',
+  arrowRight:'<path d="M5 12h14M13 6l6 6-6 6"/>',
+  layers:'<path d="M12 2l10 6-10 6L2 8l10-6z"/><path d="M2 16l10 6 10-6"/>',
+  database:'<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.7 4 3 9 3s9-1.3 9-3V5"/><path d="M3 12c0 1.7 4 3 9 3s9-1.3 9-3"/>',
+  lock:'<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  eye:'<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>',
+  zap:'<path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z"/>',
+  palette:'<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18c1.5 0 2.5-1 2.5-2.2 0-.8-.4-1.4-.4-2.1 0-.9.7-1.6 1.6-1.6H17a4 4 0 0 0 4-4c0-4.5-4-8.1-9-8.1z"/><circle cx="7.5" cy="10.5" r="1"/><circle cx="10.5" cy="7.5" r="1"/><circle cx="14.5" cy="8.5" r="1"/>'
+};
+function icon(name, cls=''){
+  return `<svg class="icon ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]||''}</svg>`;
+}
+function hydrateIcons(){
+  document.querySelectorAll('[data-icon]').forEach(el=>{
+    const cls = el.dataset.iconClass ? ' '+el.dataset.iconClass : '';
+    el.outerHTML = icon(el.dataset.icon, cls.trim());
+  });
+}
+
+/* ---------- State ---------- */
+const state = {
+  view:'dashboard',
+  theme:'alkadrie',
+  mode:'light',
+  density:'comfortable',
+  panelOpen:true,
+  current:null
+};
+
+/* ---------- Navigation model (legacy groups) ---------- */
+const NAV = [
+  { id:'g-dashboard', label:'Dashboard', icon:'grid', items:[
+    { id:'dashboard', label:'Dashboard' }
+  ]},
+  { id:'g-patient', label:'Register Pasien', icon:'users', items:[
+    { id:'patient_directory', label:'Direktori Pasien' },
+    { id:'patient_patterns', label:'Pola Perawatan' }
+  ]},
+  { id:'g-clinical', label:'Peningkatan Kinerja Klinis', icon:'activity', items:[
+    { id:'realcost', label:'Audit Realcost' },
+    { id:'clinical_pathway', label:'Audit Clinical Pathway' },
+    { id:'clinical_death', label:'Audit Klinis dan Kematian' }
+  ]},
+  { id:'g-quality', label:'Peningkatan Mutu dan Keselamatan Pasien', icon:'shield', items:[
+    { id:'secretariat', label:'Sekretariat' },
+    { id:'quality', label:'Indikator Mutu' },
+    { id:'safety', label:'Keselamatan Pasien' },
+    { id:'risk', label:'Manajemen Risiko' }
+  ]},
+  { id:'g-management', label:'Manajemen Rumah Sakit', icon:'building', items:[
+    { id:'spm', label:'Pengembangan dan Pengendalian Mutu' },
+    { id:'staff', label:'Sumber Daya Manusia' }
+  ]},
+  { id:'g-education', label:'Pendidikan dan Pelatihan', icon:'book', items:[
+    { id:'training_iht', label:'In House Training' },
+    { id:'training_orientation', label:'Orientasi Mahasiswa' }
+  ]},
+  { id:'g-board', label:'Direktur dan Dewan Pengawas', icon:'briefcase', items:[
+    { id:'executive_rtl', label:'Rekomendasi dan Rencana Tindak Lanjut' }
+  ]},
+  { id:'g-settings', label:'Pengaturan', icon:'settings', items:[
+    { id:'settings_account', label:'Preferensi Akun' },
+    { id:'settings_system', label:'Preferensi Sistem' }
+  ]}
+];
+const QUICK = [
+  { id:'nara', label:'NARA AI', icon:'sparkles' },
+  { id:'insights', label:'Analitik Rumah Sakit', icon:'chart' },
+  { id:'program_rtl', label:'Program & RTL', icon:'list' }
+];
+
+/* ---------- Shared helpers ---------- */
+let gradSeq = 0;
+function sparkline(values, w=88, h=28){
+  const max=Math.max(...values), min=Math.min(...values), r=(max-min)||1;
+  const pts=values.map((v,i)=>[i*(w-2)/(values.length-1)+1, h-3-((v-min)/r)*(h-6)]);
+  const d=pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ');
+  return `<svg class="spark" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+}
+function kpiCard(label, value, unit, cls, delta, note, spark, ic){
+  return `<div class="kpi">
+    <div class="kpi-top"><span class="kpi-label">${label}</span><span class="kpi-icon">${icon(ic)}</span></div>
+    <div class="kpi-value">${value}<small>${unit}</small></div>
+    <div class="kpi-foot"><span class="delta ${cls}">${delta}</span>${note?`<span>${note}</span>`:''}${sparkline(spark)}</div>
+  </div>`;
+}
+function areaChart(values, labels){
+  const gid = 'g'+(++gradSeq);
+  const w=620,h=220,padL=36,padR=12,padT=14,padB=30;
+  const max=Math.max(...values), min=Math.min(...values);
+  const lo = Math.floor((min-5)/5)*5, hi = Math.ceil((max+5)/5)*5;
+  const r = hi-lo;
+  const x = i => padL + i*(w-padL-padR)/(values.length-1);
+  const y = v => padT + (1-(v-lo)/r)*(h-padT-padB);
+  let grid='';
+  for(let k=0;k<=4;k++){
+    const gv = lo + r*k/4;
+    const gy = y(gv);
+    grid += `<line x1="${padL}" y1="${gy}" x2="${w-padR}" y2="${gy}" stroke="var(--border)" stroke-width="1" stroke-dasharray="3 4"/>`;
+    grid += `<text x="${padL-8}" y="${gy+4}" text-anchor="end" font-size="10" fill="var(--muted)">${Math.round(gv)}</text>`;
+  }
+  const pts = values.map((v,i)=>[x(i),y(v)]);
+  const line = pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ');
+  const area = `${line} L ${x(values.length-1)} ${h-padB} L ${padL} ${h-padB} Z`;
+  const xlabels = labels.map((l,i)=>`<text x="${x(i)}" y="${h-10}" text-anchor="middle" font-size="10" fill="var(--muted)">${l}</text>`).join('');
+  return `<svg class="chart" viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="Grafik tren capaian indikator">
+    <defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="var(--brand)" stop-opacity=".28"/>
+      <stop offset="100%" stop-color="var(--brand)" stop-opacity="0"/>
+    </linearGradient></defs>
+    ${grid}
+    <path d="${area}" fill="url(#${gid})"/>
+    <path d="${line}" fill="none" stroke="var(--brand)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="${pts[pts.length-1][0]}" cy="${pts[pts.length-1][1]}" r="4" fill="var(--brand)" stroke="var(--surface)" stroke-width="2"/>
+    ${xlabels}
+  </svg>`;
+}
+function genericContext(){
+  return `
+  <div class="field"><label>Periode</label><select><option>Desember 2026</option><option>November 2026</option><option>Triwulan IV 2026</option></select></div>
+  <div class="field"><label>Unit</label><select><option>Semua Unit</option><option>Rawat Inap</option><option>ICU</option><option>IGD</option></select></div>
+  <div class="field search-field">${icon('search')}<input placeholder="Cari data…"></div>`;
+}
+function statusHTML(extra=''){
+  return `
+  <span class="status-item"><span class="status-dot"></span> Data segar • diperbarui 2 mnt lalu</span>
+  <span class="status-item">${icon('database','icon-sm')} Neon PostgreSQL • sintetis</span>
+  <span class="status-item">${icon('lock','icon-sm')} Sesi aman • RBAC aktif</span>
+  <span class="status-item">${icon('zap','icon-sm')} Cache 6/8 hit</span>
+  ${extra}
+  <span class="status-item chip warning" style="border:0">Pratinjau desain — data sintetis</span>
+  <span class="status-item push">AUREKA v1.0.0 • Asia/Pontianak</span>`;
+}
+
+/* ---------- Data: Dashboard ---------- */
+const KPI_DATA = [
+  {label:'Indikator tercapai', value:'78', unit:'%', cls:'good', delta:'▲ 4,2%', note:'vs Nov', spark:[70,72,71,74,76,78], ic:'shield'},
+  {label:'Insiden aktif', value:'12', unit:'kasus', cls:'good', delta:'▼ 2', note:'vs Nov', spark:[16,15,14,13,13,12], ic:'alert'},
+  {label:'RTL jatuh tempo', value:'5', unit:'item', cls:'bad', delta:'2 lewat tenggat', note:'', spark:[2,3,3,4,4,5], ic:'clock'},
+  {label:'Validasi menunggu', value:'9', unit:'berkas', cls:'neutral', delta:'3 baru', note:'hari ini', spark:[6,7,6,8,7,9], ic:'check'}
+];
+const PRIO_DETAIL = [
+  { title:'Kepatuhan kebersihan tangan ICU', status:'danger', statusText:'Di bawah target',
+    metaShort:'ICU • 62% vs target 85% • PIC: Komite PPI',
+    body:'Capaian turun 6 poin dari bulan sebelumnya. Observasi bulan ini mencakup 128 kepatuhan dari 206 kesempatan.',
+    facts:[['Capaian','62%'],['Target','85%'],['Gap','-23 poin'],['Observasi','206']],
+    actions:['Buat RTL','Lihat data unit'] },
+  { title:'Insiden jatuh pasien belum di-RCA', status:'warning', statusText:'Belum di-RCA',
+    metaShort:'Rawat Inap — Melati • 2 hari • PIC: Komite Mutu',
+    body:'Laporan terverifikasi dan masuk tahap investigasi. RCA dijadwalkan bersama KSM terkait; belum ada kesimpulan.',
+    facts:[['Status','Investigasi'],['Hari','2'],['Grading','Kuning'],['PIC','Komite Mutu']],
+    actions:['Mulai RCA','Lihat kronologi'] },
+  { title:'Validasi capaian Triwulan IV', status:'warning', statusText:'Jatuh tempo 14 Des',
+    metaShort:'9 berkas capaian • PIC: Sekretariat PMKP',
+    body:'Sembilan indikator menunggu validasi. Formula dan denominator sudah diperiksa otomatis; validasi manusia tetap wajib.',
+    facts:[['Berkas','9'],['Tenggat','14 Des'],['Validator','PMKP'],['Unit','5']],
+    actions:['Buka antrean','Lihat ringkasan'] },
+  { title:'RTL keterlambatan pelaporan IKP', status:'danger', statusText:'Lewat tenggat',
+    metaShort:'2 RTL • PIC: Kabid Pelayanan',
+    body:'Dua rencana tindak lanjut melewati tenggat tanpa bukti penyelesaian. Status tidak ditutup otomatis.',
+    facts:[['RTL','2'],['Lewat','5 hari'],['PIC','Kabid'],['Bukti','0/2']],
+    actions:['Tindak lanjuti','Lihat RTL'] }
+];
+function prioPanel(i){
+  const p = PRIO_DETAIL[i];
+  return `
+  <div class="panel-block"><div class="panel-chips" style="margin-top:0"><span class="chip ${p.status}">${p.statusText}</span></div></div>
+  <div class="panel-block"><div class="pb-label">Ringkasan</div><p style="line-height:1.55">${p.body}</p></div>
+  <div class="metric-row">${p.facts.map(([k,v])=>`<div class="metric"><span class="m-label">${k}</span><span class="m-value">${v}</span></div>`).join('')}</div>
+  <div class="panel-actions">
+    <button class="btn btn-primary btn-sm">${icon('plus')} ${p.actions[0]}</button>
+    <button class="btn btn-sm">${icon('eye')} ${p.actions[1]}</button>
+  </div>
+  <div class="panel-note">${icon('lock')} Setiap metrik dapat ditelusuri ke definisi, sumber, dan periode. Tidak ada data pasien pada ringkasan agregat.</div>`;
+}
+
+/* ---------- Data: Quality ---------- */
+const QUALITY_ROWS = [
+  {kode:'IKP-01', nama:'Kepatuhan kebersihan tangan', kat:'IKP', n:'412', d:'530', cap:'77,7%', target:'≥ 85%', status:'danger', statusText:'Di bawah target', pic:'Komite PPI', formula:'(Jumlah kepatuhan / Jumlah observasi) × 100', sumber:'Observasi langsung • Logbook PPI', versi:'v3.2'},
+  {kode:'IKP-02', nama:'Kepatuhan penggunaan APD', kat:'IKP', n:'388', d:'402', cap:'96,5%', target:'≥ 90%', status:'success', statusText:'Tercapai', pic:'Komite PPI', formula:'(Kepatuhan APD / Total observasi) × 100', sumber:'Observasi langsung • Logbook PPI', versi:'v3.2'},
+  {kode:'INM-01', nama:'Kepatuhan waktu tanggap operasi SC', kat:'INM', n:'176', d:'199', cap:'88,4%', target:'≥ 90%', status:'warning', statusText:'Perlu tindak lanjut', pic:'KSM Obstetri', formula:'(SC ≤ 30 menit / Total SC) × 100', sumber:'Rekam medis • Register OK', versi:'v2.0'},
+  {kode:'INM-02', nama:'Angka infeksi luka operasi (ILO)', kat:'INM', n:'6', d:'500', cap:'1,2%', target:'≤ 2%', status:'success', statusText:'Tercapai', pic:'Komite PPI', formula:'(Jumlah ILO / Jumlah operasi) × 100', sumber:'Surveilans PPI • Register OK', versi:'v1.8', arah:'↓ lebih rendah lebih baik'},
+  {kode:'IMP-RS-01', nama:'Kepatuhan visite dokter', kat:'IMP-RS', n:'320', d:'360', cap:'88,9%', target:'≥ 90%', status:'warning', statusText:'Perlu tindak lanjut', pic:'Komite Medik', formula:'(Visite terdokumentasi / Total visite) × 100', sumber:'Rekam medis elektronik', versi:'v2.4'},
+  {kode:'IMP-RS-02', nama:'Kepatuhan identifikasi pasien', kat:'IMP-RS', n:'448', d:'450', cap:'99,6%', target:'100%', status:'warning', statusText:'Perlu tindak lanjut', pic:'Komite Mutu', formula:'(Identifikasi lengkap / Total observasi) × 100', sumber:'Audit langsung • Logbook unit', versi:'v3.0'},
+  {kode:'IMP-Unit-01', nama:'Kepatuhan serah terima pasien', kat:'IMP-Unit', n:'152', d:'168', cap:'90,5%', target:'≥ 90%', status:'success', statusText:'Tercapai', pic:'Kepala Ruangan', formula:'(Serah terima lengkap / Total serah terima) × 100', sumber:'Logbook unit', versi:'v1.6'},
+  {kode:'IMP-Unit-02', nama:'Kepatuhan protokol transfusi', kat:'IMP-Unit', n:'96', d:'100', cap:'96,0%', target:'≥ 95%', status:'success', statusText:'Tercapai', pic:'KSM Anestesi', formula:'(Transfusi sesuai protokol / Total transfusi) × 100', sumber:'Rekam medis • Bank Darah', versi:'v1.3'},
+  {kode:'INM-03', nama:'Kepatuhan penandaan lokasi operasi', kat:'INM', n:'208', d:'210', cap:'99,0%', target:'≥ 98%', status:'success', statusText:'Tercapai', pic:'KSM Bedah', formula:'(Operasi bertanda / Total operasi) × 100', sumber:'Register OK • Checklist', versi:'v2.1'},
+  {kode:'IKP-03', nama:'Kepatuhan penggunaan antibiotik empiris', kat:'IKP', n:'142', d:'190', cap:'74,7%', target:'≥ 80%', status:'danger', statusText:'Di bawah target', pic:'Komite PPI', formula:'(Kepatuhan empiris / Total resep empiris) × 100', sumber:'Audit resep • Farmasi', versi:'v2.7'}
+];
+function qualityPanel(i){
+  const r = QUALITY_ROWS[i];
+  return `
+  <div>
+    <div class="panel-code">${r.kode} • ${r.kat}</div>
+    <h4 class="panel-title">${r.nama}</h4>
+    <div class="panel-chips">
+      <span class="chip ${r.status}">${r.statusText}</span>
+      <span class="chip">Target ${r.target}</span>
+      <span class="chip">${r.arah||'↑ lebih tinggi lebih baik'}</span>
+    </div>
+  </div>
+  <div class="metric-row">
+    <div class="metric"><span class="m-label">Numerator</span><span class="m-value">${r.n}</span></div>
+    <div class="metric"><span class="m-label">Denominator</span><span class="m-value">${r.d}</span></div>
+    <div class="metric"><span class="m-label">Capaian</span><span class="m-value">${r.cap}</span></div>
+  </div>
+  <div class="panel-block"><div class="pb-label">Definisi (${r.versi})</div><div class="formula">${r.formula}</div></div>
+  <div class="panel-block"><div class="pb-label">Sumber data</div><div>${r.sumber}</div></div>
+  <div class="panel-block"><div class="pb-label">PIC</div><div>${r.pic}</div></div>
+  <div class="panel-actions">
+    <button class="btn btn-primary btn-sm">${icon('check')} Validasi</button>
+    <button class="btn btn-sm">${icon('file')} Riwayat versi</button>
+  </div>
+  <div class="panel-note">${icon('lock')} Perhitungan resmi diverifikasi server; pratinjau browser hanya sementara. Perubahan formula melalui change control dan versioning.</div>`;
+}
+
+/* ---------- Data: SPM ---------- */
+const SPM_ROWS = [
+  {nama:'Kepatuhan standar pelayanan rawat inap', target:'≥ 90%', targetNum:90, cap:'94%', status:'success', statusText:'Tercapai', bukti:'12/12 bulan', rtl:'—', months:[88,89,90,91,92,93,93,94,94,95,94,94]},
+  {nama:'Waktu tunggu rawat jalan', target:'≥ 90%', targetNum:90, cap:'96%', status:'success', statusText:'Tercapai', bukti:'11/12 bulan', rtl:'—', months:[86,87,88,89,90,91,92,93,94,95,96,96]},
+  {nama:'Kepatuhan standar pelayanan ICU', target:'≥ 95%', targetNum:95, cap:'91%', status:'warning', statusText:'Perlu tindak lanjut', bukti:'10/12 bulan', rtl:'1 aktif', months:[88,89,90,89,90,91,92,91,90,91,91,91]},
+  {nama:'Kepatuhan standar pelayanan IGD', target:'≥ 90%', targetNum:90, cap:'88%', status:'warning', statusText:'Perlu tindak lanjut', bukti:'9/12 bulan', rtl:'1 aktif', months:[84,85,86,87,86,87,88,88,87,88,88,88]},
+  {nama:'Kepatuhan standar pelayanan bedah', target:'≥ 92%', targetNum:92, cap:'84%', status:'danger', statusText:'Di bawah target', bukti:'6/12 bulan', rtl:'2 aktif', months:[80,81,82,83,82,83,84,84,83,84,84,84]},
+  {nama:'Kepatuhan standar pelayanan laboratorium', target:'≥ 95%', targetNum:95, cap:'96%', status:'success', statusText:'Tercapai', bukti:'12/12 bulan', rtl:'—', months:[94,95,95,96,96,95,96,96,97,96,96,96]}
+];
+function spmPanel(i){
+  const r = SPM_ROWS[i];
+  return `
+  <div class="panel-chips" style="margin-top:0">
+    <span class="chip ${r.status}">${r.statusText}</span>
+    <span class="chip">Target ${r.target}</span>
+    <span class="chip">${r.bukti}</span>
+  </div>
+  <div class="metric-row">
+    <div class="metric"><span class="m-label">Capaian</span><span class="m-value">${r.cap}</span></div>
+    <div class="metric"><span class="m-label">RTL</span><span class="m-value">${r.rtl}</span></div>
+    <div class="metric"><span class="m-label">Bukti</span><span class="m-value">${r.bukti}</span></div>
+  </div>
+  <div class="panel-block"><div class="pb-label">Tren bulanan 2026</div>
+    <div class="month-grid">${r.months.map((m,idx)=>{
+      const cls = m>=r.targetNum ? 'ok' : (m>=r.targetNum-5 ? 'warn' : 'bad');
+      return `<div class="month-cell ${cls}" title="Bulan ${idx+1}: ${m}%"><span>${m}</span><small>${['J','F','M','A','M','J','J','A','S','O','N','D'][idx]}</small></div>`;
+    }).join('')}</div>
+  </div>
+  <div class="panel-note">${icon('layers')} SPM memiliki domain dan kewenangan sendiri. Rata-rata persentase bulanan tidak otomatis benar; agregasi mengikuti definisi versi aktif.</div>`;
+}
+
+/* ---------- Data: Clinical Pathway ---------- */
+function cpItems(flags){
+  const labels=['Triase & diagnosis awal','Antibiotik profilaksis','Waktu ke kamar operasi','Informed consent terdokumentasi','Asesmen nyeri','Rencana pulang'];
+  return labels.map((l,i)=>({label:l, ok:flags[i]}));
+}
+const CP_ROWS = [
+  {diag:'Appendicitis Akut', icd:'K35.8', versi:'v2.1', episode:42, capaian:'86%', capNum:86, deviasi:5, status:'warning', statusText:'3 deviasi terbuka', items:cpItems([true,true,false,true,true,true])},
+  {diag:'Pneumonia Komunitas', icd:'J18.9', versi:'v1.4', episode:38, capaian:'91%', capNum:91, deviasi:3, status:'success', statusText:'Tercapai', items:cpItems([true,true,true,true,false,true])},
+  {diag:'Diabetes Melitus Tipe 2', icd:'E11.9', versi:'v3.0', episode:56, capaian:'88%', capNum:88, deviasi:4, status:'warning', statusText:'2 deviasi terbuka', items:cpItems([true,true,true,true,true,false])},
+  {diag:'Stroke Iskemik', icd:'I63.9', versi:'v1.2', episode:21, capaian:'79%', capNum:79, deviasi:6, status:'danger', statusText:'Di bawah target', items:cpItems([true,false,false,true,true,true])},
+  {diag:'PPOK Eksaserbasi', icd:'J44.1', versi:'v1.1', episode:19, capaian:'84%', capNum:84, deviasi:3, status:'warning', statusText:'1 deviasi terbuka', items:cpItems([true,true,true,false,true,true])}
+];
+function cpPanel(i){
+  const r = CP_ROWS[i];
+  return `
+  <div class="panel-chips" style="margin-top:0">
+    <span class="chip">ICD ${r.icd}</span>
+    <span class="chip">CP ${r.versi}</span>
+    <span class="chip ${r.status}">${r.statusText}</span>
+  </div>
+  <div class="panel-block"><div class="pb-label">Capaian audit</div>
+    <div class="progress"><i style="width:${r.capNum}%"></i></div>
+    <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:4px"><span>${r.capaian} kepatuhan</span><span>${r.episode} episode</span></div>
+  </div>
+  <div class="panel-block"><div class="pb-label">Item audit kunci</div>
+    <ul class="check-list">${r.items.map(it=>`<li class="${it.ok?'ok':'no'}">${icon(it.ok?'check':'x','icon-sm')}<span>${it.label}</span></li>`).join('')}</ul>
+  </div>
+  <div class="panel-actions">
+    <button class="btn btn-primary btn-sm">${icon('plus')} Mulai audit episode</button>
+    <button class="btn btn-sm">${icon('alert')} Lihat deviasi</button>
+  </div>
+  <div class="panel-note">${icon('lock')} State audit per diagnosis terisolasi. Perpindahan A→B→A tidak membawa data diagnosis sebelumnya; respons lama diabaikan.</div>`;
+}
+
+/* ---------- Data: Patient Directory ---------- */
+const PATIENT_ROWS = [
+  {rm:'RM-004512', inisial:'N. S.**', unit:'Rawat Inap — Melati', episode:3, last:'12 Des 2026', status:'Aktif',
+   episodes:[{date:'12 Des 2026', name:'Rawat Inap — Melati', status:'Aktif'},{date:'02 Nov 2026', name:'IGD', status:'Selesai'},{date:'18 Jul 2026', name:'Poliklinik Penyakit Dalam', status:'Selesai'}]},
+  {rm:'RM-004498', inisial:'Tn. A.**', unit:'ICU', episode:2, last:'11 Des 2026', status:'Aktif',
+   episodes:[{date:'11 Des 2026', name:'ICU', status:'Aktif'},{date:'20 Okt 2026', name:'Rawat Inap — Anggrek', status:'Selesai'}]},
+  {rm:'RM-004477', inisial:'Ny. R.**', unit:'Rawat Inap — Anggrek', episode:4, last:'10 Des 2026', status:'Aktif',
+   episodes:[{date:'10 Des 2026', name:'Rawat Inap — Anggrek', status:'Aktif'},{date:'03 Sep 2026', name:'Poliklinik Bedah', status:'Selesai'},{date:'14 Mei 2026', name:'IGD', status:'Selesai'},{date:'22 Feb 2026', name:'Rawat Inap — Melati', status:'Selesai'}]},
+  {rm:'RM-004460', inisial:'Sdr. B.**', unit:'Poliklinik Penyakit Dalam', episode:1, last:'09 Des 2026', status:'Selesai',
+   episodes:[{date:'09 Des 2026', name:'Poliklinik Penyakit Dalam', status:'Selesai'}]},
+  {rm:'RM-004439', inisial:'Ny. L.**', unit:'Rawat Inap — Bedah', episode:2, last:'08 Des 2026', status:'Aktif',
+   episodes:[{date:'08 Des 2026', name:'Rawat Inap — Bedah', status:'Aktif'},{date:'15 Jun 2026', name:'IGD', status:'Selesai'}]}
+];
+function patientPanel(i){
+  const p = PATIENT_ROWS[i];
+  return `
+  <div class="panel-chips" style="margin-top:0">
+    <span class="chip info">${icon('lock')} PHI disamarkan</span>
+    <span class="chip">${p.status}</span>
+  </div>
+  <div class="panel-block"><div class="pb-label">Identitas</div>
+    <div class="kv-list">
+      <div class="kv"><span>No. RM</span><strong>${p.rm}</strong></div>
+      <div class="kv"><span>Pasien</span><strong>${p.inisial}</strong></div>
+      <div class="kv"><span>Unit terakhir</span><strong>${p.unit}</strong></div>
+    </div>
+  </div>
+  <div class="panel-block"><div class="pb-label">Episode (${p.episodes.length})</div>
+    <ul class="ep-list">${p.episodes.map(e=>`<li><span class="ep-date">${e.date}</span><span class="ep-name">${e.name}</span><span class="chip">${e.status}</span></li>`).join('')}</ul>
+  </div>
+  <div class="panel-actions">
+    <button class="btn btn-primary btn-sm">${icon('file')} Buka episode</button>
+    <button class="btn btn-sm">${icon('clock')} Riwayat akses</button>
+  </div>
+  <div class="panel-note">${icon('lock')} PHI tidak disimpan di URL, log, atau cache persisten. Detail episode dimuat lazy sesuai izin.</div>`;
+}
+
+/* ---------- Data: Safety workflow ---------- */
+const SAFETY_COLS = [
+  {title:'Verifikasi', items:[
+    {code:'INS-2026-041', title:'Pasien jatuh di rawat inap', unit:'Melati', time:'2 jam lalu', tone:'warning', tag:'Prioritas sedang'},
+    {code:'INS-2026-040', title:'Kesalahan pemberian obat', unit:'ICU', time:'5 jam lalu', tone:'danger', tag:'Prioritas tinggi'},
+    {code:'INS-2026-039', title:'Reaksi transfusi', unit:'IGD', time:'1 hari lalu', tone:'info', tag:'Perlu telaah'}
+  ]},
+  {title:'Grading', items:[
+    {code:'INS-2026-038', title:'Keterlambatan diagnostik', unit:'IGD', time:'1 hari lalu', tone:'warning', tag:'Kuning'},
+    {code:'INS-2026-037', title:'Dokumentasi tidak lengkap', unit:'Bedah', time:'2 hari lalu', tone:'info', tag:'Hijau'}
+  ]},
+  {title:'Investigasi / RCA', items:[
+    {code:'INS-2026-034', title:'Jatuh pasien saat transfer', unit:'Melati', time:'4 hari lalu', tone:'danger', tag:'RCA aktif'},
+    {code:'INS-2026-031', title:'Kesalahan identifikasi sampel', unit:'Lab', time:'6 hari lalu', tone:'warning', tag:'RCA aktif'},
+    {code:'INS-2026-029', title:'Kejadian nyaris cedera obat', unit:'ICU', time:'1 minggu lalu', tone:'info', tag:'Review'}
+  ]},
+  {title:'Monitoring', items:[
+    {code:'INS-2026-021', title:'Rekomendasi: double-check obat LASA', unit:'ICU', time:'Berjalan', tone:'success', tag:'Efektif'},
+    {code:'INS-2026-018', title:'Rekomendasi: tanda risiko jatuh', unit:'Melati', time:'Berjalan', tone:'warning', tag:'Perlu evaluasi'}
+  ]}
+];
+
+/* ---------- Data: Program & RTL ---------- */
+const PROGRAM_ROWS = [
+  {nama:'Penurunan angka infeksi luka operasi', sumber:'Rekomendasi Komite Medik', pic:'KSM Bedah', due:'31 Des 2026', progres:72, status:'On track', tone:'success'},
+  {nama:'Peningkatan kepatuhan kebersihan tangan', sumber:'RTL Audit PPI', pic:'Komite PPI', due:'15 Jan 2027', progres:48, status:'Perlu perhatian', tone:'warning'},
+  {nama:'Perbaikan waktu tunggu rawat jalan', sumber:'Rapat Manajemen', pic:'Kabid Pelayanan', due:'28 Feb 2027', progres:35, status:'Perlu perhatian', tone:'warning'},
+  {nama:'Penguatan budaya keselamatan', sumber:'Survey Budaya 2026', pic:'Komite Mutu', due:'30 Jun 2027', progres:20, status:'On track', tone:'success'},
+  {nama:'Penutupan RTL keterlambatan pelaporan IKP', sumber:'Rekomendasi Dewas', pic:'Sekretariat PMKP', due:'20 Des 2026', progres:90, status:'Hampir selesai', tone:'success'}
+];
+function programPanel(i){
+  const r = PROGRAM_ROWS[i];
+  return `
+  <div class="panel-chips" style="margin-top:0">
+    <span class="chip ${r.tone}">${r.status}</span>
+    <span class="chip">Tenggat ${r.due}</span>
+  </div>
+  <div class="panel-block"><div class="pb-label">Progres</div>
+    <div class="progress ${r.tone==='warning'?'warn':''}"><i style="width:${r.progres}%"></i></div>
+    <div style="font-size:11px;color:var(--muted);margin-top:4px">${r.progres}% • PIC ${r.pic}</div>
+  </div>
+  <div class="panel-block"><div class="pb-label">Alur program</div>
+    <ol class="step-list">
+      <li>Usulan &amp; sumber masalah</li>
+      <li>Persetujuan</li>
+      <li>Pelaksanaan</li>
+      <li>Monitoring</li>
+      <li>Evaluasi efektivitas</li>
+      <li>Penutupan berbasis bukti</li>
+    </ol>
+  </div>
+  <div class="panel-actions">
+    <button class="btn btn-primary btn-sm">${icon('plus')} Tambah aktivitas</button>
+    <button class="btn btn-sm">${icon('file')} Bukti</button>
+  </div>
+  <div class="panel-note">${icon('check')} Program tidak ditutup otomatis tanpa bukti dan evaluasi efektivitas sesuai kriteria resmi.</div>`;
+}
+
+/* ---------- Stub module blueprints ---------- */
+const STUBS = {
+  patient_patterns: {
+    crumb:['Register Pasien','Pola Perawatan'],
+    title:'Pola Perawatan dan Case Mix',
+    subtitle:'Analitik cohort • data sintetis',
+    pattern:'Analytical',
+    tabs:['Ringkasan Pola','Case Mix','Readmisi','LOS'],
+    layout:['Filter periode/unit; ICD-10, LOS, readmisi, visite, pemulangan, Case Mix; tabel drill-down dan provenance.'],
+    workflow:['Pilih cohort dan definisi → bandingkan periode → drill-down sesuai izin → ekspor terkontrol.'],
+    efficiency:['Summary table per unit/periode/definisi; incremental aggregate; lazy drill-down; chart downsampling yang mempertahankan makna.'],
+    acceptance:['Agregat direkonsiliasi dengan sumber; definisi LOS/readmisi/version sesuai kebijakan; tautan Case Mix dan back/refresh berfungsi.']
+  },
+  realcost: {
+    crumb:['Peningkatan Kinerja Klinis','Audit Realcost'],
+    title:'Audit Realcost',
+    subtitle:'Rekonsiliasi biaya aktual vs pembanding • data sintetis',
+    pattern:'Spreadsheet + Analytical',
+    tabs:['Rekonsiliasi','Mismatch','Komponen Biaya','Episode'],
+    layout:['Grid rekonsiliasi biaya aktual vs pembanding yang sah, mismatch, komponen, episode dan selisih.'],
+    workflow:['Import melalui Import Center → mapping → preview → pengecualian → commit → evaluasi hasil.'],
+    efficiency:['Workbook service native untuk file besar; batch streaming; projection field; exact monetary types/rounding; precomputed reconciliation.'],
+    acceptance:['Dataset sintetis besar, nilai negatif/duplikat/missing, decimal precision, retry idempotent, rollback dan mismatch report.']
+  },
+  clinical_death: {
+    crumb:['Peningkatan Kinerja Klinis','Audit Klinis dan Kematian'],
+    title:'Audit Klinis dan Kematian',
+    subtitle:'Telaah kasus & rekomendasi • data sintetis',
+    pattern:'Split + Workflow + Document Evidence',
+    tabs:['Daftar Kasus','Telaah','Rekomendasi','Monitoring'],
+    layout:['Daftar kasus, kriteria dan basis audit, dokumen klinis, temuan, kesimpulan, rekomendasi, monitoring.'],
+    workflow:['Identifikasi kasus → telaah → kesimpulan reviewer → rekomendasi → tindak lanjut → evaluasi.'],
+    efficiency:['Lazy evidence, metadata terlebih dahulu; cache memori terbatas; export/preview berdasarkan scope.'],
+    acceptance:['Cross-case isolation; draft recovery yang aman; approval/transition izin; rekomendasi traceable.']
+  },
+  secretariat: {
+    crumb:['Peningkatan Mutu dan Keselamatan Pasien','Sekretariat'],
+    title:'Sekretariat PMKP',
+    subtitle:'Kegiatan, dokumen & RTL • data sintetis',
+    pattern:'Document Evidence + Workflow',
+    tabs:['Kegiatan','Undangan & Agenda','Notulen','Dokumen','RTL'],
+    layout:['Kegiatan sebagai pusat undangan, agenda, daftar hadir, notulen, dokumentasi, rekomendasi dan RTL; dokumen versi.'],
+    workflow:['Buat kegiatan → metadata bersama → generate template → review/persetujuan → bukti → tindak lanjut.'],
+    efficiency:['Template statis versioned; dokumen dari data terotorisasi dapat dibuat lokal; R2 private untuk file bila disetujui; reuse metadata.'],
+    acceptance:['Dokumen menggunakan metadata konsisten; access control download; revisi tidak menimpa versi final tanpa audit.']
+  },
+  risk: {
+    crumb:['Peningkatan Mutu dan Keselamatan Pasien','Manajemen Risiko'],
+    title:'Manajemen Risiko',
+    subtitle:'Risk register, FMEA & RTP • data sintetis',
+    pattern:'Split + Spreadsheet + Workflow + Analytical',
+    tabs:['Risk Register','Matriks Risiko','FMEA','RTP','Evaluasi'],
+    layout:['Risk Register, profil, koneksi, RTP, kontrol, FMEA, evaluasi; matriks berdasarkan kebijakan RS; skor inherent/residual.'],
+    workflow:['Identifikasi → penilaian → kontrol → RTP → evaluasi efektivitas → residual risk → review.'],
+    efficiency:['Local score preview; aggregate matrix incremental; versioned matrix; delta sync untuk scope aman; lazy evidence.'],
+    acceptance:['Matriks versioning, skor ekstrem/null, perubahan kontrol, relasi IKP/indikator/RTL, FMEA ownership, concurrency edit.']
+  },
+  staff: {
+    crumb:['Manajemen Rumah Sakit','Sumber Daya Manusia'],
+    title:'SDM, OPPE dan FPPE',
+    subtitle:'Kompetensi & evaluasi tenaga • data sintetis',
+    pattern:'Split + Workflow + Analytical',
+    tabs:['Direktori','Kompetensi','OPPE','FPPE'],
+    layout:['Direktori, tim, profil tenaga, kompetensi, OPPE/FPPE sesuai baseline.'],
+    workflow:['Pilih tenaga dan periode → telaah kriteria → review berwenang → final → tindak lanjut.'],
+    efficiency:['Lazy profile/period, summary scoped, filter server; hindari preload semua staf.'],
+    acceptance:['Field masking, role/unit scope, versi penilaian, back/refresh dan konflik edit.']
+  },
+  training_iht: {
+    crumb:['Pendidikan dan Pelatihan','In House Training'],
+    title:'In House Training',
+    subtitle:'Kegiatan, peserta & evaluasi • data sintetis',
+    pattern:'Workflow + Document Evidence + Spreadsheet',
+    tabs:['Kegiatan','Peserta','Kehadiran','Evaluasi'],
+    layout:['Kegiatan, peserta, jadwal, materi, kehadiran, hasil evaluasi, bukti dan laporan.'],
+    workflow:['Daftar kegiatan → peserta → pelaksanaan → evaluasi → pelaporan.'],
+    efficiency:['Batch administrasi peserta; dedup; template reuse; summary per kegiatan.'],
+    acceptance:['Tab IHT dan orientasi tidak tercampur; batch retry aman; rekap sesuai daftar peserta aktual.']
+  },
+  training_orientation: {
+    crumb:['Pendidikan dan Pelatihan','Orientasi Mahasiswa'],
+    title:'Orientasi Mahasiswa',
+    subtitle:'Rotasi & evaluasi mahasiswa • data sintetis',
+    pattern:'Workflow + Document Evidence + Spreadsheet',
+    tabs:['Kegiatan','Peserta','Rotasi','Evaluasi'],
+    layout:['Kegiatan, peserta, jadwal rotasi, kehadiran, hasil evaluasi, bukti dan laporan; terpisah dari IHT.'],
+    workflow:['Daftar kegiatan → peserta → rotasi → evaluasi → pelaporan.'],
+    efficiency:['Batch administrasi peserta; dedup; template reuse; summary per kegiatan.'],
+    acceptance:['Tab IHT dan orientasi tidak tercampur; batch retry aman; rekap sesuai daftar peserta aktual.']
+  },
+  executive_rtl: {
+    crumb:['Direktur dan Dewan Pengawas','Rekomendasi dan Rencana Tindak Lanjut'],
+    title:'Rekomendasi dan RTL',
+    subtitle:'Snapshot eksekutif & pengawasan • data sintetis',
+    pattern:'Command Center + Workflow + Document Evidence',
+    tabs:['Snapshot Eksekutif','Rekomendasi','RTL','Keputusan'],
+    layout:['Executive snapshot, rekomendasi dan RTL, keputusan, risiko strategis, bukti dan efektivitas.'],
+    workflow:['Telaah temuan → keputusan → PIC → deadline → review hasil.'],
+    efficiency:['Summary period snapshot; drill-down lazy dan sesuai scope; tidak refresh terus menerus.'],
+    acceptance:['Rekomendasi traceable; pembatasan role; status overdue benar; tampilan tidak menyatakan selesai tanpa evaluasi.']
+  }
+};
+
+/* ================= VIEWS ================= */
+function viewDashboard(){
+  const vals=[72,75,74,78,80,79,82,84,83,86,85,88];
+  const labels=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+  return {
+    crumb:['Dashboard'],
+    title:'Dashboard',
+    subtitle:'Ringkasan prioritas • Role: PMKP • Data per 12 Des 2026',
+    pattern:'Command Center',
+    tabs:['Ringkasan','Prioritas Saya','Tren','Keputusan'],
+    contextHTML:`
+      <div class="field"><label>Periode</label><select><option>Desember 2026</option><option>November 2026</option><option>Triwulan IV 2026</option></select></div>
+      <div class="field"><label>Unit</label><select><option>Semua Unit</option><option>Rawat Inap</option><option>ICU</option><option>IGD</option></select></div>
+      <div class="field search-field">${icon('search')}<input placeholder="Cari indikator, insiden, atau RTL…"></div>`,
+    actionsHTML:`
+      <button class="btn btn-ghost">${icon('refresh')} Segarkan</button>
+      <button class="btn btn-ghost">${icon('download')} Ekspor ringkasan</button>
+      <button class="btn btn-primary">${icon('plus')} Tindakan</button>`,
+    canvasHTML:`
+      <section class="kpis">
+        ${KPI_DATA.map(k=>kpiCard(k.label,k.value,k.unit,k.cls,k.delta,k.note,k.spark,k.ic)).join('')}
+      </section>
+      <div class="dash-grid">
+        <div class="col">
+          <section class="card">
+            <div class="card-head"><div><h2>Prioritas &amp; tenggat</h2><div class="sub">Diurutkan berdasarkan risiko dan SLA</div></div><button class="link">Lihat semua</button></div>
+            <ul class="prio-list">
+              ${PRIO_DETAIL.map((p,i)=>`<li class="prio ${i===0?'selected':''}" data-prio="${i}">
+                <span class="prio-dot ${p.status}"></span>
+                <div class="prio-body">
+                  <div class="prio-title">${p.title} <span class="chip ${p.status}">${p.statusText}</span></div>
+                  <div class="prio-meta">${p.metaShort}</div>
+                </div>
+                ${icon('chevronRight','icon-sm')}
+              </li>`).join('')}
+            </ul>
+          </section>
+          <section class="card">
+            <div class="card-head">
+              <div><h2>Tren capaian indikator mutu</h2><div class="sub">Rata-rata 12 indikator prioritas • 2026</div></div>
+              <div class="field" style="height:28px"><select style="font-size:11px"><option>IKP</option><option>INM</option><option>IMP-RS</option></select></div>
+            </div>
+            ${areaChart(vals, labels)}
+            <div class="chart-note">Angka adalah capaian rata-rata berbobot sesuai definisi; klik titik untuk drill-down (pratinjau).</div>
+          </section>
+        </div>
+        <div class="col">
+          <section class="card">
+            <div class="card-head"><h2>Antrean tindakan</h2><button class="link">Lihat semua</button></div>
+            <div class="queue">
+              <div class="queue-item"><span class="avatar">SK</span><div class="q-body"><div class="q-title">Validasi capaian IKP Desember</div><div class="q-meta">Sekretariat PMKP • batas 14 Des</div></div><span class="chip warning">9</span></div>
+              <div class="queue-item"><span class="avatar">KM</span><div class="q-body"><div class="q-title">RCA insiden jatuh pasien</div><div class="q-meta">Komite Mutu • 2 hari</div></div><span class="chip danger">1</span></div>
+              <div class="queue-item"><span class="avatar">PP</span><div class="q-body"><div class="q-title">Tindak lanjut kebersihan tangan ICU</div><div class="q-meta">Komite PPI • jatuh tempo 18 Des</div></div><span class="chip warning">1</span></div>
+              <div class="queue-item"><span class="avatar">KB</span><div class="q-body"><div class="q-title">Review RTL keterlambatan laporan</div><div class="q-meta">Kabid Pelayanan • lewat tenggat</div></div><span class="chip danger">2</span></div>
+            </div>
+          </section>
+          <section class="card">
+            <div class="card-head"><h2>Kesiapan data</h2><span class="sub">ringkasan per domain</span></div>
+            <div class="ready-row"><div class="ready-head"><span>Logbook mutu</span><span>84%</span></div><div class="progress"><i style="width:84%"></i></div></div>
+            <div class="ready-row"><div class="ready-head"><span>Bukti RTL</span><span>71%</span></div><div class="progress warn"><i style="width:71%"></i></div></div>
+            <div class="ready-row"><div class="ready-head"><span>Data realcost</span><span>63%</span></div><div class="progress warn"><i style="width:63%"></i></div></div>
+            <div class="ready-row" style="margin-bottom:0"><div class="ready-head"><span>Validasi triwulan</span><span>92%</span></div><div class="progress success"><i style="width:92%"></i></div></div>
+            <div class="chart-note">Persentase adalah kelengkapan administrasi, bukan capaian klinis. Data kosong tidak diterjemahkan menjadi 0 atau 100%.</div>
+          </section>
+        </div>
+      </div>`,
+    panelTitle:'Detail prioritas',
+    panelHTML: prioPanel(0),
+    afterRender(canvas, panel){
+      const list = canvas.querySelectorAll('.prio');
+      list.forEach(el=>el.addEventListener('click',()=>{
+        list.forEach(x=>x.classList.remove('selected'));
+        el.classList.add('selected');
+        const pb = panel.querySelector('.panel-body');
+        if(pb) pb.innerHTML = prioPanel(+el.dataset.prio);
+        setPanel(true);
+      }));
+    }
+  };
+}
+
+function viewQuality(){
+  return {
+    crumb:['Peningkatan Mutu dan Keselamatan Pasien','Indikator Mutu'],
+    title:'Indikator Mutu PMKP',
+    subtitle:'Profil, logbook, capaian dan validasi • data sintetis',
+    pattern:'Spreadsheet + Workflow + Analytical',
+    tabs:['Profil Indikator','Logbook','Monitoring Pelaporan','Hasil Capaian','Validasi'],
+    contextHTML:`
+      <div class="field"><label>Periode</label><select><option>Desember 2026</option><option>November 2026</option><option>Triwulan IV 2026</option></select></div>
+      <div class="field"><label>Unit</label><select><option>Semua Unit</option><option>ICU</option><option>IGD</option><option>Rawat Inap</option></select></div>
+      <div class="field"><label>Kategori</label><select><option>Semua Kategori</option><option>INM</option><option>IMP-RS</option><option>IMP-Unit</option><option>IKP</option></select></div>
+      <div class="field search-field">${icon('search')}<input placeholder="Cari indikator atau kode…"></div>`,
+    actionsHTML:`
+      <button class="btn btn-primary">${icon('plus')} Input capaian</button>
+      <button class="btn">${icon('check')} Validasi</button>
+      <button class="btn btn-ghost">${icon('download')} Ekspor</button>`,
+    canvasHTML:`
+      <div class="banner info">${icon('database')}<div><strong>Ringkasan tersimpan.</strong> N, D, dan capaian diambil dari summary table per unit/periode; kalkulasi resmi tetap di server. Definisi aktif: v3.2.</div></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            <th>Kode</th><th>Indikator</th><th>Kategori</th><th class="num">Numerator</th><th class="num">Denominator</th>
+            <th class="num">Capaian</th><th>Target</th><th>Status</th><th>PIC</th>
+          </tr></thead>
+          <tbody>
+            ${QUALITY_ROWS.map((r,i)=>`<tr data-ind="${i}" class="${i===0?'selected':''}">
+              <td class="mono">${r.kode}</td>
+              <td><strong style="font-weight:650">${r.nama}</strong></td>
+              <td><span class="chip">${r.kat}</span></td>
+              <td class="num">${r.n}</td>
+              <td class="num">${r.d}</td>
+              <td class="num"><strong>${r.cap}</strong></td>
+              <td>${r.target}</td>
+              <td><span class="chip ${r.status}">${r.statusText}</span></td>
+              <td>${r.pic}</td>
+            </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+      <div class="table-foot">
+        <span>Menampilkan 1–10 dari 84 indikator • Data per 12 Des 2026</span>
+        <button class="link">Muat berikutnya (cursor)</button>
+      </div>
+      <div class="banner warning">${icon('alert')}<div><strong>Batas domain.</strong> SPM/SPO manajemen tidak ditampilkan sebagai tab PMKP. Workspace SPM berdiri sendiri di Manajemen Rumah Sakit.</div></div>`,
+    panelTitle:'Detail indikator',
+    panelHTML: qualityPanel(0),
+    afterRender(canvas, panel){
+      canvas.querySelectorAll('tr[data-ind]').forEach(tr=>{
+        tr.addEventListener('click',()=>{
+          canvas.querySelectorAll('tr[data-ind]').forEach(x=>x.classList.remove('selected'));
+          tr.classList.add('selected');
+          const i = +tr.dataset.ind;
+          const pb = panel.querySelector('.panel-body');
+          if(pb) pb.innerHTML = qualityPanel(i);
+          const pt = panel.querySelector('.panel-head h3');
+          if(pt) pt.textContent = QUALITY_ROWS[i].kode + ' • Detail';
+          setPanel(true);
+        });
+      });
+    }
+  };
+}
+
+function viewSPM(){
+  return {
+    crumb:['Manajemen Rumah Sakit','Pengembangan dan Pengendalian Mutu'],
+    title:'SPM dan SPO Manajemen',
+    subtitle:'Workspace terpisah dari PMKP • data sintetis',
+    pattern:'Spreadsheet + Analytical + Document Evidence',
+    tabs:['SPM','SPO','Gap Analysis','RTL'],
+    contextHTML:`
+      <div class="field"><label>Tahun</label><select><option>2026</option><option>2025</option></select></div>
+      <div class="field"><label>Jenis Layanan</label><select><option>Semua Layanan</option><option>Rawat Inap</option><option>ICU</option><option>IGD</option><option>Bedah</option></select></div>
+      <div class="field"><label>Unit</label><select><option>Semua Unit</option><option>Rawat Inap</option><option>ICU</option></select></div>
+      <div class="field search-field">${icon('search')}<input placeholder="Cari standar SPM…"></div>`,
+    actionsHTML:`
+      <button class="btn btn-primary">${icon('plus')} Input data SPM</button>
+      <button class="btn">${icon('file')} Lihat SPO</button>
+      <button class="btn btn-ghost">${icon('download')} Ekspor</button>`,
+    canvasHTML:`
+      <div class="banner info">${icon('layers')}<div><strong>Domain terpisah dari PMKP.</strong> SPM dan SPO dikelola Manajemen Rumah Sakit. Workspace ini tidak muncul sebagai tab pada Indikator Mutu PMKP; URL lama tetap menjadi alias kompatibel.</div></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            <th>Standar / Indikator SPM</th><th>Target</th><th class="num">Capaian Tahunan</th><th>Status</th><th>Bukti</th><th>RTL</th>
+          </tr></thead>
+          <tbody>
+            ${SPM_ROWS.map((r,i)=>`<tr data-spm="${i}" class="${i===0?'selected':''}">
+              <td><strong style="font-weight:650">${r.nama}</strong></td>
+              <td>${r.target}</td>
+              <td class="num"><strong>${r.cap}</strong></td>
+              <td><span class="chip ${r.status}">${r.statusText}</span></td>
+              <td>${r.bukti}</td>
+              <td>${r.rtl}</td>
+            </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+      <div class="table-foot">
+        <span>Menampilkan 6 dari 6 standar SPM • Tahun 2026</span>
+        <span>Agregasi tahunan mengikuti definisi versi aktif</span>
+      </div>`,
+    panelTitle:'Detail SPM',
+    panelHTML: spmPanel(0),
+    afterRender(canvas, panel){
+      canvas.querySelectorAll('tr[data-spm]').forEach(tr=>{
+        tr.addEventListener('click',()=>{
+          canvas.querySelectorAll('tr[data-spm]').forEach(x=>x.classList.remove('selected'));
+          tr.classList.add('selected');
+          const i = +tr.dataset.spm;
+          const pb = panel.querySelector('.panel-body');
+          if(pb) pb.innerHTML = spmPanel(i);
+          setPanel(true);
+        });
+      });
+    }
+  };
+}
+
+function viewClinicalPathway(){
+  return {
+    crumb:['Peningkatan Kinerja Klinis','Audit Clinical Pathway'],
+    title:'Audit Clinical Pathway',
+    subtitle:'Daftar diagnosis, versi CP & audit episode • data sintetis',
+    pattern:'Split + Workflow + Analytical',
+    tabs:['Daftar Diagnosis','Audit Episode','Deviasi','Hasil Capaian'],
+    contextHTML:`
+      <div class="field"><label>Periode</label><select><option>Desember 2026</option><option>November 2026</option></select></div>
+      <div class="field"><label>Unit</label><select><option>Semua Unit</option><option>Rawat Inap</option><option>ICU</option><option>Bedah</option></select></div>
+      <div class="field search-field">${icon('search')}<input placeholder="Cari diagnosis atau ICD…"></div>`,
+    actionsHTML:`
+      <button class="btn btn-primary">${icon('plus')} Audit baru</button>
+      <button class="btn btn-ghost">${icon('download')} Ekspor</button>`,
+    canvasHTML:`
+      <section class="card">
+        <div class="card-head">
+          <div><h2>Daftar diagnosis</h2><div class="sub">5 diagnosis aktif • CP berversi • state per diagnosis terisolasi</div></div>
+          <span class="chip brand">Split</span>
+        </div>
+        <div class="cp-list">
+          ${CP_ROWS.map((r,i)=>`<button class="cp-item ${i===0?'selected':''}" data-cp="${i}">
+            <div class="cp-main">
+              <strong>${r.diag}</strong>
+              <span class="chip">ICD ${r.icd}</span>
+              <span class="chip">CP ${r.versi}</span>
+            </div>
+            <div class="cp-meta">${r.episode} episode • capaian ${r.capaian}</div>
+            <span class="chip ${r.status}">${r.statusText}</span>
+            ${icon('chevronRight','icon-sm')}
+          </button>`).join('')}
+        </div>
+      </section>
+      <div class="banner info">${icon('alert')}<div><strong>Isolasi state.</strong> Perpindahan diagnosis A→B→A tidak boleh membawa data episode diagnosis sebelumnya. Respons lama diabaikan saat konteks berubah.</div></div>`,
+    panelTitle:'Detail Clinical Pathway',
+    panelHTML: cpPanel(0),
+    afterRender(canvas, panel){
+      canvas.querySelectorAll('.cp-item').forEach(btn=>{
+        btn.addEventListener('click',()=>{
+          canvas.querySelectorAll('.cp-item').forEach(x=>x.classList.remove('selected'));
+          btn.classList.add('selected');
+          const i = +btn.dataset.cp;
+          const pb = panel.querySelector('.panel-body');
+          if(pb) pb.innerHTML = cpPanel(i);
+          setPanel(true);
+        });
+      });
+    }
+  };
+}
+
+function viewPatientDirectory(){
+  return {
+    crumb:['Register Pasien','Direktori Pasien'],
+    title:'Direktori Pasien',
+    subtitle:'Daftar searchable & episode terpisah • PHI disamarkan • data sintetis',
+    pattern:'Split + Spreadsheet',
+    tabs:['Direktori','Episode','Deteksi Duplikasi'],
+    contextHTML:`
+      <div class="field"><label>Unit</label><select><option>Semua Unit</option><option>Rawat Inap</option><option>ICU</option><option>IGD</option></select></div>
+      <div class="field"><label>Status</label><select><option>Semua Status</option><option>Aktif</option><option>Selesai</option></select></div>
+      <div class="field search-field">${icon('search')}<input placeholder="Cari No. RM atau inisial pasien…"></div>`,
+    actionsHTML:`
+      <button class="btn btn-ghost">${icon('download')} Ekspor terbatas</button>
+      <button class="btn">${icon('clock')} Riwayat akses</button>`,
+    canvasHTML:`
+      <div class="banner info">${icon('lock')}<div><strong>PHI dilindungi.</strong> Daftar memakai projection kolom terbatas dan cursor pagination; detail episode dimuat lazy. Data sintetis untuk pratinjau.</div></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            <th>No. RM</th><th>Pasien</th><th>Unit terakhir</th><th class="num">Episode</th><th>Kunjungan terakhir</th><th>Status</th>
+          </tr></thead>
+          <tbody>
+            ${PATIENT_ROWS.map((p,i)=>`<tr data-patient="${i}" class="${i===0?'selected':''}">
+              <td class="mono">${p.rm}</td>
+              <td><strong style="font-weight:650">${p.inisial}</strong></td>
+              <td>${p.unit}</td>
+              <td class="num">${p.episode}</td>
+              <td>${p.last}</td>
+              <td><span class="chip ${p.status==='Aktif'?'success':''}">${p.status}</span></td>
+            </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+      <div class="table-foot">
+        <span>Menampilkan 1–5 dari 12.480 pasien (sintetis)</span>
+        <button class="link">Muat berikutnya (cursor)</button>
+      </div>`,
+    panelTitle:'Detail pasien',
+    panelHTML: patientPanel(0),
+    afterRender(canvas, panel){
+      canvas.querySelectorAll('tr[data-patient]').forEach(tr=>{
+        tr.addEventListener('click',()=>{
+          canvas.querySelectorAll('tr[data-patient]').forEach(x=>x.classList.remove('selected'));
+          tr.classList.add('selected');
+          const pb = panel.querySelector('.panel-body');
+          if(pb) pb.innerHTML = patientPanel(+tr.dataset.patient);
+          setPanel(true);
+        });
+      });
+    }
+  };
+}
+
+function viewSafety(){
+  return {
+    crumb:['Peningkatan Mutu dan Keselamatan Pasien','Keselamatan Pasien'],
+    title:'Keselamatan Pasien dan Budaya',
+    subtitle:'Antrean laporan, investigasi & monitoring • data sintetis',
+    pattern:'Workflow + Split + Document Evidence',
+    tabs:['Antrean Laporan','Investigasi & RCA','Rekomendasi','Monitoring'],
+    contextHTML:`
+      <div class="field"><label>Periode</label><select><option>Desember 2026</option><option>November 2026</option></select></div>
+      <div class="field"><label>Unit</label><select><option>Semua Unit</option><option>ICU</option><option>IGD</option><option>Rawat Inap</option></select></div>
+      <div class="field"><label>Jenis Insiden</label><select><option>Semua Jenis</option><option>Medikasi</option><option>Jatuh</option><option>Transfusi</option></select></div>`,
+    actionsHTML:`
+      <button class="btn btn-primary">${icon('plus')} Lapor insiden</button>
+      <button class="btn btn-ghost">${icon('download')} Ekspor</button>`,
+    canvasHTML:`
+      <div class="banner warning">${icon('shield')}<div><strong>Just culture.</strong> Antrean ini tidak untuk ranking individu. Investigasi berfokus pada sistem; transisi status resmi divalidasi server, bukan drag-drop bebas.</div></div>
+      <div class="board">
+        ${SAFETY_COLS.map(c=>`<div class="col-card">
+          <div class="col-head"><span>${c.title}</span><span class="count">${c.items.length}</span></div>
+          ${c.items.map(it=>`<button class="wf-card" data-code="${it.code}" data-title="${it.title}">
+            <div class="wc-title">${it.title}</div>
+            <div class="wc-meta"><span class="mono">${it.code}</span><span>${it.unit}</span><span>${it.time}</span></div>
+            <div class="wc-meta"><span class="chip ${it.tone}">${it.tag}</span></div>
+          </button>`).join('')}
+        </div>`).join('')}
+      </div>`,
+    panelTitle:'Tata kelola keselamatan',
+    panelHTML:`
+      <div class="panel-block"><div class="pb-label">Prinsip tata kelola</div>
+        <ul class="bullet-list">
+          <li>Just culture: investigasi berfokus pada sistem, bukan mencari kesalahan individu.</li>
+          <li>Tidak ada ranking individu berdasarkan jumlah laporan insiden.</li>
+          <li>Akses kasus per role dan unit; ringkasan tidak menampilkan identitas pasien.</li>
+          <li>Investigasi kritis tidak disampling; audit trail tidak dibuang.</li>
+          <li>Transisi status resmi divalidasi server, bukan drag-drop bebas.</li>
+        </ul>
+      </div>
+      <div class="panel-note">${icon('shield')} Laporan insiden adalah data sensitif; cache memori dibatasi dan tidak ada penyimpanan persisten di browser secara default.</div>`,
+    afterRender(canvas, panel){
+      canvas.querySelectorAll('.wf-card').forEach(c=>{
+        c.addEventListener('click',()=>{
+          const pb = panel.querySelector('.panel-body');
+          if(pb) pb.innerHTML = `
+            <div class="panel-chips" style="margin-top:0"><span class="chip warning">Kasus aktif</span><span class="chip">${c.dataset.code}</span></div>
+            <div class="panel-block"><div class="pb-label">Kasus</div><h4 class="panel-title" style="font-size:13px">${c.dataset.title}</h4></div>
+            <div class="panel-block"><div class="pb-label">Transisi resmi</div>
+              <ol class="step-list">
+                <li>Verifikasi laporan</li>
+                <li>Klasifikasi &amp; grading</li>
+                <li>Investigasi / RCA sesuai kewenangan</li>
+                <li>Rekomendasi &amp; monitoring efektivitas</li>
+              </ol>
+            </div>
+            <div class="panel-note">${icon('shield')} Transisi status divalidasi server; tidak ada auto-assign blame atau ranking individu.</div>`;
+          setPanel(true);
+        });
+      });
+    }
+  };
+}
+
+function viewNara(){
+  return {
+    crumb:['NARA AI'],
+    title:'NARA AI',
+    subtitle:'Deterministik dulu, LLM hanya bila perlu • output berlabel • data sintetis',
+    pattern:'Document Evidence + Analytical',
+    tabs:['Tanya','Riwayat','Sumber'],
+    contextHTML:`
+      <div class="field"><label>Konteks</label><select><option>Indikator Mutu</option><option>Keselamatan Pasien</option><option>SPM</option></select></div>
+      <div class="field"><label>Unit</label><select><option>Semua Unit</option><option>ICU</option><option>IGD</option></select></div>
+      <div class="field"><label>Periode</label><select><option>Triwulan III 2026</option><option>Desember 2026</option></select></div>`,
+    actionsHTML:`
+      <button class="btn btn-ghost">${icon('refresh')} Bersihkan konteks</button>`,
+    canvasHTML:`
+      <section class="card nara-card">
+        <div class="chat">
+          <div class="msg user">
+            <span class="avatar">PM</span>
+            <div class="bubble">Berapa capaian IKP Triwulan III 2026?</div>
+          </div>
+          <div class="msg">
+            <span class="avatar">N</span>
+            <div class="bubble">
+              <div class="badge-row"><span class="chip success">${icon('zap')} Deterministik • Rust engine</span><span class="chip">0 panggilan LLM</span></div>
+              <p>Capaian rata-rata 12 indikator prioritas <strong>84,6%</strong> (target 85%). Dua indikator di bawah target: kepatuhan kebersihan tangan ICU (62%) dan waktu tanggap SC (88,4% terhadap target 90%).</p>
+              <table class="mini-table">
+                <thead><tr><th>Indikator</th><th class="num">Capaian</th><th class="num">Target</th></tr></thead>
+                <tbody>
+                  <tr><td>Kebersihan tangan ICU</td><td class="num">62%</td><td class="num">≥ 85%</td></tr>
+                  <tr><td>Waktu tanggap SC</td><td class="num">88,4%</td><td class="num">≥ 90%</td></tr>
+                  <tr><td>Kepatuhan APD</td><td class="num">96,5%</td><td class="num">≥ 90%</td></tr>
+                </tbody>
+              </table>
+              <div class="chat-source">Sumber: ringkasan IKP Q3 2026 • revisi 2026-10-01 • dihitung ulang server</div>
+            </div>
+          </div>
+          <div class="msg user">
+            <span class="avatar">PM</span>
+            <div class="bubble">Buat draf narasi untuk laporan mutu Triwulan III.</div>
+          </div>
+          <div class="msg">
+            <span class="avatar">N</span>
+            <div class="bubble">
+              <div class="badge-row"><span class="chip warning">${icon('sparkles')} LLM • draf</span><span class="chip">Perlu review manusia</span></div>
+              <p>Pada Triwulan III 2026, capaian indikator mutu prioritas menunjukkan tren perbaikan dibanding Triwulan II. Sebanyak 10 dari 12 indikator mencapai target, sementara kepatuhan kebersihan tangan ICU dan waktu tanggap operasi SC masih memerlukan tindak lanjut terarah.</p>
+              <div class="chat-source">Sumber: Ringkasan IKP Q3, Logbook PPI, RTL 2026</div>
+            </div>
+          </div>
+        </div>
+        <div class="ctx-chips">
+          <span class="chip brand">Konteks: Indikator Mutu</span>
+          <span class="chip">Unit: Semua</span>
+          <span class="chip">Periode: Q3 2026</span>
+        </div>
+        <div class="chat-input">
+          ${icon('sparkles')}
+          <input placeholder="Tanya NARA… (mis. tren infeksi, capaian unit, draf narasi)" aria-label="Pertanyaan NARA">
+          <button class="btn btn-primary btn-sm">${icon('arrowRight')} Kirim</button>
+        </div>
+      </section>`,
+    panelTitle:'Kebijakan NARA',
+    panelHTML:`
+      <div class="panel-block"><div class="pb-label">Urutan routing</div>
+        <ol class="step-list">
+          <li>Deterministik Rust (hitung &amp; validasi)</li>
+          <li>Template narasi rutin</li>
+          <li>LLM ringan bila perlu</li>
+          <li>LLM lanjutan untuk analisis kompleks</li>
+        </ol>
+      </div>
+      <div class="panel-block"><div class="pb-label">Batas keamanan</div>
+        <ul class="bullet-list">
+          <li>Tidak ada keputusan klinis otonom.</li>
+          <li>Tidak menulis, menyetujui, atau mempublikasikan otomatis.</li>
+          <li>Konteks minimal sesuai izin; prompt injection dari dokumen dianggap data.</li>
+          <li>Output diberi label draf dan sumber.</li>
+        </ul>
+      </div>
+      <div class="panel-note">${icon('lock')} Cache hasil hanya untuk data non-sensitif dengan izin dan versi sama; tidak ada reuse konteks antar pengguna.</div>`
+  };
+}
+
+function viewInsights(){
+  const units = [
+    {n:'ICU', v:62, N:128, D:206, st:'danger', stt:'Di bawah target'},
+    {n:'IGD', v:81, N:212, D:262, st:'warning', stt:'Perlu tindak lanjut'},
+    {n:'Ranap', v:84, N:392, D:468, st:'warning', stt:'Perlu tindak lanjut'},
+    {n:'Bedah', v:79, N:168, D:212, st:'danger', stt:'Di bawah target'},
+    {n:'Poli', v:88, N:276, D:314, st:'success', stt:'Tercapai'},
+    {n:'Lab', v:92, N:184, D:200, st:'success', stt:'Tercapai'}
+  ];
+  return {
+    crumb:['Analitik Rumah Sakit'],
+    title:'Analitik Rumah Sakit',
+    subtitle:'Perbandingan unit, tren & kontrol • provenance eksplisit • data sintetis',
+    pattern:'Analytical',
+    tabs:['Perbandingan','Tren','Distribusi','Kontrol'],
+    contextHTML:`
+      <div class="field"><label>Periode</label><select><option>Desember 2026</option><option>November 2026</option><option>Triwulan IV 2026</option></select></div>
+      <div class="field"><label>Metrik</label><select><option>Rata-rata capaian indikator prioritas</option><option>Kepatuhan kebersihan tangan</option></select></div>
+      <div class="field"><label>Unit</label><select><option>Semua Unit</option><option>ICU</option><option>IGD</option></select></div>`,
+    actionsHTML:`
+      <button class="btn btn-ghost">${icon('download')} Ekspor data terfilter</button>
+      <button class="btn">${icon('refresh')} Hitung ulang</button>`,
+    canvasHTML:`
+      <section class="card">
+        <div class="card-head">
+          <div><h2>Capaian per unit</h2><div class="sub">Indikator prioritas • Desember 2026 • target 85%</div></div>
+          <span class="chip">Bar chart</span>
+        </div>
+        <div class="bars">
+          ${units.map(u=>`<div class="bar-col">
+            <div class="bar ${u.v<85?'bad':''}" style="height:${u.v}%"><span>${u.v}%</span></div>
+            <div class="bar-label">${u.n}</div>
+          </div>`).join('')}
+        </div>
+        <div class="chart-note">Capaian unit dihitung dari numerator/denominator sesuai definisi; unit dengan cohort kecil disuppress.</div>
+      </section>
+      <section class="card">
+        <div class="card-head"><div><h2>Tabel data alternatif</h2><div class="sub">Aksesibel &amp; dapat diekspor</div></div></div>
+        <table class="mini-table">
+          <thead><tr><th>Unit</th><th class="num">Capaian</th><th class="num">N</th><th class="num">D</th><th>Status</th></tr></thead>
+          <tbody>
+            ${units.map(u=>`<tr><td>${u.n}</td><td class="num">${u.v}%</td><td class="num">${u.N}</td><td class="num">${u.D}</td><td><span class="chip ${u.st}">${u.stt}</span></td></tr>`).join('')}
+          </tbody>
+        </table>
+      </section>`,
+    panelTitle:'Definisi metrik',
+    panelHTML:`
+      <div class="panel-block"><div class="pb-label">Metrik terpilih</div><div class="panel-title" style="font-size:13px">Rata-rata capaian indikator prioritas</div></div>
+      <div class="panel-block"><div class="pb-label">Definisi (v3.2)</div><div class="formula">AVG(capaian indikator prioritas) — hanya indikator dengan denominator &gt; 0</div></div>
+      <div class="panel-block"><div class="pb-label">Provenance</div>
+        <div class="kv-list">
+          <div class="kv"><span>Sumber</span><strong>Ringkasan IKP bulanan</strong></div>
+          <div class="kv"><span>Periode</span><strong>Des 2026</strong></div>
+          <div class="kv"><span>Revisi data</span><strong>2026-12-12</strong></div>
+        </div>
+      </div>
+      <div class="panel-note">${icon('alert')} Korelasi bukan sebab-akibat. Control chart hanya untuk data yang sesuai asumsi; small cells disuppress.</div>`
+  };
+}
+
+function viewProgramRTL(){
+  return {
+    crumb:['Program & RTL'],
+    title:'Program Kerja dan RTL',
+    subtitle:'Usulan → persetujuan → monitoring → evaluasi • data sintetis',
+    pattern:'Workflow + Command Center',
+    tabs:['Program 2026','RTL','Evaluasi Efektivitas'],
+    contextHTML:`
+      <div class="field"><label>Tahun</label><select><option>2026</option><option>2027</option></select></div>
+      <div class="field"><label>Status</label><select><option>Semua Status</option><option>On track</option><option>Perlu perhatian</option></select></div>
+      <div class="field search-field">${icon('search')}<input placeholder="Cari program atau PIC…"></div>`,
+    actionsHTML:`
+      <button class="btn btn-primary">${icon('plus')} Program baru</button>
+      <button class="btn btn-ghost">${icon('download')} Ekspor</button>`,
+    canvasHTML:`
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            <th>Program / RTL</th><th>Sumber</th><th>PIC</th><th>Tenggat</th><th>Progres</th><th>Status</th>
+          </tr></thead>
+          <tbody>
+            ${PROGRAM_ROWS.map((r,i)=>`<tr data-program="${i}" class="${i===0?'selected':''}">
+              <td><strong style="font-weight:650">${r.nama}</strong></td>
+              <td>${r.sumber}</td>
+              <td>${r.pic}</td>
+              <td>${r.due}</td>
+              <td style="min-width:120px"><div class="progress ${r.tone==='warning'?'warn':''}"><i style="width:${r.progres}%"></i></div><span style="font-size:10px;color:var(--muted)">${r.progres}%</span></td>
+              <td><span class="chip ${r.tone}">${r.status}</span></td>
+            </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+      <div class="table-foot">
+        <span>5 program aktif • Data sintetis</span>
+        <span>Penutupan hanya berdasarkan kriteria resmi &amp; bukti</span>
+      </div>`,
+    panelTitle:'Detail program',
+    panelHTML: programPanel(0),
+    afterRender(canvas, panel){
+      canvas.querySelectorAll('tr[data-program]').forEach(tr=>{
+        tr.addEventListener('click',()=>{
+          canvas.querySelectorAll('tr[data-program]').forEach(x=>x.classList.remove('selected'));
+          tr.classList.add('selected');
+          const pb = panel.querySelector('.panel-body');
+          if(pb) pb.innerHTML = programPanel(+tr.dataset.program);
+          setPanel(true);
+        });
+      });
+    }
+  };
+}
+
+function viewSettings(tab=0){
+  return {
+    crumb:['Pengaturan', tab===3 ? 'Preferensi Sistem' : 'Preferensi Akun'],
+    title: tab===3 ? 'Preferensi Sistem' : 'Preferensi Akun',
+    subtitle:'Preferensi visual lokal • perubahan akses melalui backend',
+    pattern:'Split + Document Evidence',
+    tabs:['Akun','Tampilan','Keamanan','Sistem'],
+    tabActive: tab,
+    contextHTML:`<div class="field"><label>Lingkungan</label><select><option>Production</option></select></div>`,
+    actionsHTML:`<button class="btn btn-ghost">${icon('refresh')} Segarkan</button>`,
+    canvasHTML:`
+      <div class="settings-grid">
+        <section class="card">
+          <div class="card-head"><h2>Profil akun</h2><span class="sub">dikelola backend</span></div>
+          <div class="form-grid">
+            <div class="form-row"><label>Nama</label><input class="input" value="dr. F. Prasetio" readonly></div>
+            <div class="form-row"><label>Jabatan</label><input class="input" value="Staf PMKP" readonly></div>
+            <div class="form-row"><label>Unit</label><input class="input" value="Komite Mutu &amp; Keselamatan" readonly></div>
+            <div class="form-row"><label>Role</label><input class="input" value="PMKP" readonly></div>
+          </div>
+        </section>
+        <section class="card">
+          <div class="card-head"><h2>Tampilan</h2><span class="sub">preferensi lokal non-sensitif</span></div>
+          <div class="form-row" style="margin-bottom:12px">
+            <label>Tema visual</label>
+            <div class="chips">
+              <button class="chip-btn" data-set-theme="alkadrie"><span class="swatch" style="--c:#0f766e"></span>Alkadrie</button>
+              <button class="chip-btn" data-set-theme="minimalis"><span class="swatch" style="--c:#2563eb"></span>Minimalis</button>
+              <button class="chip-btn" data-set-theme="modern"><span class="swatch" style="--c:#6366f1"></span>Modern</button>
+            </div>
+          </div>
+          <div class="form-row" style="margin-bottom:12px">
+            <label>Kepadatan</label>
+            <div class="chips">
+              <button class="chip-btn" data-set-density="compact">Compact</button>
+              <button class="chip-btn" data-set-density="comfortable">Comfortable</button>
+            </div>
+          </div>
+          <div class="form-row">
+            <label>Mode</label>
+            <div class="chips">
+              <button class="chip-btn" data-set-mode="light">Terang</button>
+              <button class="chip-btn" data-set-mode="dark">Gelap</button>
+            </div>
+          </div>
+        </section>
+        <section class="card">
+          <div class="card-head"><h2>Keamanan sesi</h2></div>
+          <div class="switch-row">
+            <div><strong>Sesi aktif</strong><div class="hint">Chrome • Pontianak • 12 Des 2026 08:14</div></div>
+            <button class="btn btn-sm">Cabut</button>
+          </div>
+          <div class="switch-row">
+            <div><strong>Verifikasi dua langkah</strong><div class="hint">Aktif untuk perubahan sensitif</div></div>
+            <span class="chip success">Aktif</span>
+          </div>
+          <div class="switch-row">
+            <div><strong>Audit akses</strong><div class="hint">Riwayat lengkap, tidak disampling</div></div>
+            <button class="btn btn-sm">Lihat log</button>
+          </div>
+        </section>
+        <section class="card">
+          <div class="card-head"><h2>Pengaturan sistem</h2><span class="sub">Admin</span></div>
+          <div class="form-grid">
+            <div class="form-row"><label>Zona waktu bisnis</label><input class="input" value="Asia/Pontianak" readonly></div>
+            <div class="form-row"><label>Batas halaman API</label><input class="input" value="200 baris" readonly></div>
+            <div class="form-row"><label>Retensi staging import</label><input class="input" value="7 hari" readonly></div>
+            <div class="form-row"><label>Kuota governor</label><input class="input" value="70% defer optional" readonly></div>
+          </div>
+        </section>
+      </div>`,
+    panelTitle:'Catatan preferensi',
+    panelHTML:`
+      <div class="panel-block"><div class="pb-label">Penyimpanan preferensi</div>
+        <ul class="bullet-list">
+          <li>Preferensi visual non-sensitif disimpan lokal dengan namespace &amp; versioning.</li>
+          <li>Tidak menyimpan patient ID, filter PHI, atau data sesi sensitif.</li>
+          <li>Data sesi dihapus saat logout; perubahan role mencabut cache.</li>
+        </ul>
+      </div>
+      <div class="panel-block"><div class="pb-label">Perubahan resmi</div>
+        <p>Role, unit, kebijakan akses, dan retensi diubah melalui backend dengan step-up authentication dan audit.</p>
+      </div>
+      <div class="panel-note">${icon('lock')} Secret provider tidak pernah dikirim ke frontend.</div>`
+  };
+}
+
+function viewStub(id){
+  const m = STUBS[id];
+  if(!m){
+    return {
+      crumb:['AUREKA'], title:'Workspace', subtitle:'Modul belum dipetakan', pattern:'Adaptive',
+      tabs:[], contextHTML:genericContext(), actionsHTML:'',
+      canvasHTML:`<div class="banner info">${icon('layers')}<div>Modul belum dipetakan.</div></div>`,
+      panelHTML:'', statusHTML:statusHTML()
+    };
+  }
+  return {
+    crumb:m.crumb,
+    title:m.title,
+    subtitle:m.subtitle,
+    pattern:m.pattern,
+    tabs:m.tabs,
+    tabActive:0,
+    contextHTML:genericContext(),
+    actionsHTML:`
+      <button class="btn btn-ghost">${icon('download')} Ekspor</button>
+      <button class="btn btn-primary">${icon('plus')} Tindakan</button>`,
+    canvasHTML:`
+      <div class="banner info">${icon('layers')}<div><strong>Blueprint modul — pratinjau pola.</strong> Workspace ini memakai pola <strong>${m.pattern}</strong>. Komponen bersama (grid, form, workflow, analitik) digunakan ulang sebelum membuat crate baru; tidak ada duplikasi domain.</div></div>
+      <div class="grid-two">
+        <section class="card"><div class="card-head"><h2>Pola &amp; layout</h2></div><ul class="bullet-list">${m.layout.map(x=>`<li>${x}</li>`).join('')}</ul></section>
+        <section class="card"><div class="card-head"><h2>Workflow</h2></div><ol class="step-list">${m.workflow.map(x=>`<li>${x}</li>`).join('')}</ol></section>
+        <section class="card"><div class="card-head"><h2>Efisiensi</h2></div><ul class="bullet-list">${m.efficiency.map(x=>`<li>${x}</li>`).join('')}</ul></section>
+        <section class="card"><div class="card-head"><h2>Kriteria penerimaan</h2></div><ul class="bullet-list">${m.acceptance.map(x=>`<li>${x}</li>`).join('')}</ul></section>
+      </div>`,
+    panelTitle:'Catatan blueprint',
+    panelHTML:`
+      <div class="panel-block"><div class="pb-label">Pemilik navigasi</div><div>${m.crumb[0]} › ${m.crumb[1]}</div></div>
+      <div class="panel-block"><div class="pb-label">Pola</div><div class="panel-chips" style="margin-top:0"><span class="chip brand">${m.pattern}</span></div></div>
+      <div class="panel-note">${icon('lock')} Modul ini mengikuti kontrak keamanan &amp; domain yang sama: otorisasi server, tanpa PHI di URL/cache publik, audit trail utuh.</div>`,
+    statusHTML:statusHTML()
+  };
+}
+
+/* ---------- View registry ---------- */
+const VIEWS = {
+  dashboard: viewDashboard,
+  patient_directory: viewPatientDirectory,
+  quality: viewQuality,
+  spm: viewSPM,
+  clinical_pathway: viewClinicalPathway,
+  safety: viewSafety,
+  nara: viewNara,
+  insights: viewInsights,
+  program_rtl: viewProgramRTL,
+  settings_account: ()=>viewSettings(0),
+  settings_system: ()=>viewSettings(3)
+};
+Object.keys(STUBS).forEach(k=>{ VIEWS[k] = ()=>viewStub(k); });
+
+/* ================= RENDER & NAVIGATION ================= */
+function renderNav(){
+  const nav = document.getElementById('nav');
+  let html = '';
+  NAV.forEach(g=>{
+    html += `<div class="nav-group" data-group="${g.id}">
+      <button class="nav-group-btn" data-toggle="${g.id}">${icon(g.icon)}<span>${g.label}</span>${icon('chevronDown','chev')}</button>
+      <div class="nav-items">
+        ${g.items.map(it=>`<button class="nav-item" data-view="${it.id}">${it.label}</button>`).join('')}
+      </div>
+    </div>`;
+  });
+  html += `<div class="nav-quick">
+    <div class="nav-group-btn">${icon('sparkles')}<span>Akses Cepat</span></div>
+    <div class="nav-items">
+      ${QUICK.map(q=>`<button class="nav-item" data-view="${q.id}">${icon(q.icon)}<span>${q.label}</span></button>`).join('')}
+    </div>
+  </div>`;
+  nav.innerHTML = html;
+  nav.querySelectorAll('[data-toggle]').forEach(b=>b.addEventListener('click',()=>{
+    b.closest('.nav-group').classList.toggle('collapsed');
+  }));
+  nav.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>{
+    navigate(b.dataset.view);
+    document.body.classList.remove('sidebar-open');
+  }));
+}
+
+function navigate(id){
+  state.view = id;
+  state.panelOpen = true;
+  document.querySelectorAll('.nav-item').forEach(b=>b.classList.toggle('active', b.dataset.view===id));
+  renderView();
+}
+
+function renderView(){
+  const fn = VIEWS[state.view] || (()=>viewStub(state.view));
+  const v = fn();
+  state.current = v;
+
+  const crumbEl = document.getElementById('crumb');
+  crumbEl.innerHTML = (v.crumb||[]).map((c,i,arr)=> i===arr.length-1 ? `<strong>${c}</strong>` : `<span>${c}</span><span class="sep">›</span>`).join('');
+  document.getElementById('wsTitle').textContent = v.title;
+  document.getElementById('wsPattern').innerHTML = `${icon('layers')} ${v.pattern}`;
+  document.getElementById('wsSub').textContent = v.subtitle || '';
+
+  const tabsEl = document.getElementById('tabs');
+  const tabs = v.tabs || [];
+  const active = v.tabActive ?? 0;
+  if(tabs.length){
+    tabsEl.innerHTML = tabs.map((t,i)=>`<button class="tab ${i===active?'active':''}" data-tab="${i}" role="tab">${t}</button>`).join('');
+    tabsEl.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{
+      tabsEl.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+      b.classList.add('active');
+    }));
+  } else {
+    tabsEl.innerHTML = '';
+  }
+
+  document.getElementById('contextBar').innerHTML = v.contextHTML || '';
+  document.getElementById('actionBar').innerHTML = v.actionsHTML || '';
+
+  const headActions = document.getElementById('headActions');
+  headActions.innerHTML = v.panelHTML
+    ? `<button class="btn btn-ghost" id="panelToggle">${icon('eye')} Detail</button>`
+    : '';
+
+  const canvas = document.getElementById('canvas');
+  canvas.innerHTML = v.canvasHTML || '';
+
+  const panel = document.getElementById('ctxPanel');
+  const body = document.getElementById('wsBody');
+
+  if(v.panelHTML){
+    panel.innerHTML = `<div class="panel-head"><h3>${v.panelTitle||'Detail'}</h3><button class="icon-btn" id="panelClose" title="Tutup panel" aria-label="Tutup panel">${icon('x')}</button></div><div class="panel-body">${v.panelHTML}</div>`;
+    panel.querySelector('#panelClose').addEventListener('click',()=>setPanel(false));
+    setPanel(true);
+    const pt = document.getElementById('panelToggle');
+    if(pt) pt.addEventListener('click',()=>setPanel(!state.panelOpen));
+  } else {
+    body.classList.remove('has-panel');
+    panel.style.display='none';
+    panel.innerHTML='';
+  }
+
+  document.getElementById('statusArea').innerHTML = v.statusHTML || statusHTML();
+  syncAppearance();
+  if(v.afterRender) v.afterRender(canvas, panel);
+}
+
+function setPanel(open){
+  if(!state.current || !state.current.panelHTML) return;
+  state.panelOpen = open;
+  const body = document.getElementById('wsBody');
+  const panel = document.getElementById('ctxPanel');
+  const btn = document.getElementById('panelToggle');
+  if(open){
+    body.classList.add('has-panel');
+    panel.style.display='flex';
+  } else {
+    body.classList.remove('has-panel');
+    panel.style.display='none';
+  }
+  if(btn) btn.classList.toggle('active', open);
+}
+
+/* ================= APPEARANCE ================= */
+function syncAppearance(){
+  document.querySelectorAll('[data-set-theme]').forEach(b=>b.classList.toggle('active', b.dataset.setTheme===state.theme));
+  document.querySelectorAll('[data-set-density]').forEach(b=>b.classList.toggle('active', b.dataset.setDensity===state.density));
+  document.querySelectorAll('[data-set-mode]').forEach(b=>b.classList.toggle('active', b.dataset.setMode===state.mode));
+  const mb = document.getElementById('modeBtn');
+  if(mb){
+    mb.innerHTML = icon(state.mode==='dark' ? 'sun' : 'moon');
+    mb.title = state.mode==='dark' ? 'Mode terang' : 'Mode gelap';
+  }
+}
+function setTheme(t){ state.theme=t; document.documentElement.dataset.theme=t; syncAppearance(); }
+function setDensity(d){ state.density=d; document.documentElement.dataset.density=d; syncAppearance(); }
+function setMode(m){ state.mode=m; document.documentElement.dataset.mode=m; syncAppearance(); }
+
+/* ================= TOPBAR / GLOBAL ================= */
+function initTopbar(){
+  const pop = document.getElementById('themePop');
+  document.getElementById('themeBtn').addEventListener('click', e=>{
+    e.stopPropagation();
+    pop.classList.toggle('open');
+  });
+  document.addEventListener('click', e=>{
+    if(!e.target.closest('.pop-wrap')) pop.classList.remove('open');
+  });
+
+  document.getElementById('modeBtn').addEventListener('click', ()=>{
+    setMode(state.mode==='light' ? 'dark' : 'light');
+  });
+  document.getElementById('focusBtn').addEventListener('click', ()=>{
+    document.body.classList.toggle('focus-mode');
+    toast(document.body.classList.contains('focus-mode')
+      ? 'Mode fokus aktif — klik lagi atau Escape untuk memulihkan chrome'
+      : 'Mode fokus dimatikan');
+  });
+  document.getElementById('menuBtn').addEventListener('click', ()=>{
+    document.body.classList.toggle('sidebar-open');
+  });
+  document.getElementById('sidebarClose').addEventListener('click', ()=>{
+    document.body.classList.remove('sidebar-open');
+  });
+  document.getElementById('sidebarBackdrop').addEventListener('click', ()=>{
+    document.body.classList.remove('sidebar-open');
+  });
+  document.getElementById('bellBtn').addEventListener('click', ()=>{
+    toast('3 notifikasi: 2 validasi menunggu, 1 RTL jatuh tempo.');
+  });
+}
+
+function initModal(){
+  const modal = document.getElementById('importModal');
+  const trigger = document.getElementById('importBtn');
+  trigger.addEventListener('click', ()=>modal.showModal());
+  modal.addEventListener('close', ()=>trigger.focus());
+  modal.querySelectorAll('[data-close-modal]').forEach(button=>{
+    button.addEventListener('click', ()=>modal.close());
+  });
+  const outside = event=>{
+    const box = modal.getBoundingClientRect();
+    return event.target === modal && (event.clientX < box.left || event.clientX > box.right ||
+      event.clientY < box.top || event.clientY > box.bottom);
+  };
+  let backdrop = false;
+  modal.addEventListener('pointerdown', event=>{ backdrop = outside(event); });
+  modal.addEventListener('click', event=>{
+    if(backdrop && outside(event)) modal.close();
+    backdrop = false;
+  });
+  modal.addEventListener('keydown', event=>{
+    if(event.key === 'Escape') event.stopPropagation();
+    if(event.key !== 'Tab') return;
+    const [first,last] = modal.querySelectorAll('[data-close-modal]');
+    if(event.shiftKey ? document.activeElement === first : document.activeElement === last){
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+    }
+  });
+}
+
+function initSearch(){
+  const input = document.getElementById('globalSearch');
+  const apply = ()=>{
+    const q = input.value.trim().toLowerCase();
+    document.querySelectorAll('#nav .nav-group').forEach(g=>{
+      let any=false;
+      g.querySelectorAll('.nav-item').forEach(it=>{
+        const match = !q || it.textContent.toLowerCase().includes(q);
+        it.style.display = match ? '' : 'none';
+        if(match) any=true;
+      });
+      g.style.display = any ? '' : 'none';
+      if(q) g.classList.remove('collapsed');
+    });
+    const quick = document.querySelector('#nav .nav-quick');
+    if(quick){
+      let any=false;
+      quick.querySelectorAll('.nav-item').forEach(it=>{
+        const match = !q || it.textContent.toLowerCase().includes(q);
+        it.style.display = match ? '' : 'none';
+        if(match) any=true;
+      });
+      quick.style.display = any ? '' : 'none';
+    }
+  };
+  input.addEventListener('input', apply);
+  document.addEventListener('keydown', e=>{
+    if((e.metaKey||e.ctrlKey) && e.key.toLowerCase()==='k'){
+      e.preventDefault(); input.focus(); input.select();
+    }
+    if(e.key==='Escape' && document.activeElement===input){
+      input.value=''; apply(); input.blur();
+    }
+  });
+}
+
+function initGlobal(){
+  document.addEventListener('click', e=>{
+    const t = e.target.closest('[data-set-theme]');
+    if(t){ setTheme(t.dataset.setTheme); return; }
+    const d = e.target.closest('[data-set-density]');
+    if(d){ setDensity(d.dataset.setDensity); return; }
+    const m = e.target.closest('[data-set-mode]');
+    if(m){ setMode(m.dataset.setMode); return; }
+  });
+  document.addEventListener('keydown', e=>{
+    if(e.key === 'Escape'){
+      document.body.classList.remove('sidebar-open');
+      document.body.classList.remove('focus-mode');
+      const pop = document.getElementById('themePop');
+      if(pop) pop.classList.remove('open');
+    }
+  });
+}
+
+/* ================= TOAST ================= */
+function toast(msg){
+  const wrap = document.getElementById('toastWrap');
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.textContent = msg;
+  wrap.appendChild(el);
+  setTimeout(()=>{
+    el.style.opacity='0';
+    el.style.transform='translateY(6px)';
+    el.style.transition='.2s';
+    setTimeout(()=>el.remove(), 220);
+  }, 3200);
+}
+
+/* ================= BOOT ================= */
+document.addEventListener('DOMContentLoaded', ()=>{
+  renderNav();
+  hydrateIcons();
+  initTopbar();
+  initModal();
+  initSearch();
+  initGlobal();
+  setTheme('alkadrie');
+  setDensity('comfortable');
+  setMode('light');
+  navigate('dashboard');
+});
+
+document.getElementById('ribbonClose')?.addEventListener('click',()=>document.body.classList.add('ribbon-hidden'));
+</script>
+</body>
+</html>
