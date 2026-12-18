@@ -1,0 +1,1444 @@
+{
+    "KPI_DATA":  {
+                     "value":  [
+                                   {
+                                       "label":  "Indikator tercapai",
+                                       "value":  "78",
+                                       "unit":  "%",
+                                       "cls":  "good",
+                                       "delta":  "▲ 4,2%",
+                                       "note":  "vs Nov",
+                                       "spark":  [
+                                                     70,
+                                                     72,
+                                                     71,
+                                                     74,
+                                                     76,
+                                                     78
+                                                 ],
+                                       "ic":  "shield"
+                                   },
+                                   {
+                                       "label":  "Insiden aktif",
+                                       "value":  "12",
+                                       "unit":  "kasus",
+                                       "cls":  "good",
+                                       "delta":  "▼ 2",
+                                       "note":  "vs Nov",
+                                       "spark":  [
+                                                     16,
+                                                     15,
+                                                     14,
+                                                     13,
+                                                     13,
+                                                     12
+                                                 ],
+                                       "ic":  "alert"
+                                   },
+                                   {
+                                       "label":  "RTL jatuh tempo",
+                                       "value":  "5",
+                                       "unit":  "item",
+                                       "cls":  "bad",
+                                       "delta":  "2 lewat tenggat",
+                                       "note":  "",
+                                       "spark":  [
+                                                     2,
+                                                     3,
+                                                     3,
+                                                     4,
+                                                     4,
+                                                     5
+                                                 ],
+                                       "ic":  "clock"
+                                   },
+                                   {
+                                       "label":  "Validasi menunggu",
+                                       "value":  "9",
+                                       "unit":  "berkas",
+                                       "cls":  "neutral",
+                                       "delta":  "3 baru",
+                                       "note":  "hari ini",
+                                       "spark":  [
+                                                     6,
+                                                     7,
+                                                     6,
+                                                     8,
+                                                     7,
+                                                     9
+                                                 ],
+                                       "ic":  "check"
+                                   }
+                               ],
+                     "Count":  4
+                 },
+    "PRIO_DETAIL":  {
+                        "value":  [
+                                      {
+                                          "title":  "Kepatuhan kebersihan tangan ICU",
+                                          "status":  "danger",
+                                          "statusText":  "Di bawah target",
+                                          "metaShort":  "ICU • 62% vs target 85% • PIC: Komite PPI",
+                                          "body":  "Capaian turun 6 poin dari bulan sebelumnya. Observasi bulan ini mencakup 128 kepatuhan dari 206 kesempatan.",
+                                          "facts":  [
+                                                        [
+                                                            "Capaian",
+                                                            "62%"
+                                                        ],
+                                                        [
+                                                            "Target",
+                                                            "85%"
+                                                        ],
+                                                        [
+                                                            "Gap",
+                                                            "-23 poin"
+                                                        ],
+                                                        [
+                                                            "Observasi",
+                                                            "206"
+                                                        ]
+                                                    ],
+                                          "actions":  [
+                                                          "Buat RTL",
+                                                          "Lihat data unit"
+                                                      ]
+                                      },
+                                      {
+                                          "title":  "Insiden jatuh pasien belum di-RCA",
+                                          "status":  "warning",
+                                          "statusText":  "Belum di-RCA",
+                                          "metaShort":  "Rawat Inap — Melati • 2 hari • PIC: Komite Mutu",
+                                          "body":  "Laporan terverifikasi dan masuk tahap investigasi. RCA dijadwalkan bersama KSM terkait; belum ada kesimpulan.",
+                                          "facts":  [
+                                                        [
+                                                            "Status",
+                                                            "Investigasi"
+                                                        ],
+                                                        [
+                                                            "Hari",
+                                                            "2"
+                                                        ],
+                                                        [
+                                                            "Grading",
+                                                            "Kuning"
+                                                        ],
+                                                        [
+                                                            "PIC",
+                                                            "Komite Mutu"
+                                                        ]
+                                                    ],
+                                          "actions":  [
+                                                          "Mulai RCA",
+                                                          "Lihat kronologi"
+                                                      ]
+                                      },
+                                      {
+                                          "title":  "Validasi capaian Triwulan IV",
+                                          "status":  "warning",
+                                          "statusText":  "Jatuh tempo 14 Des",
+                                          "metaShort":  "9 berkas capaian • PIC: Sekretariat PMKP",
+                                          "body":  "Sembilan indikator menunggu validasi. Formula dan denominator sudah diperiksa otomatis; validasi manusia tetap wajib.",
+                                          "facts":  [
+                                                        [
+                                                            "Berkas",
+                                                            "9"
+                                                        ],
+                                                        [
+                                                            "Tenggat",
+                                                            "14 Des"
+                                                        ],
+                                                        [
+                                                            "Validator",
+                                                            "PMKP"
+                                                        ],
+                                                        [
+                                                            "Unit",
+                                                            "5"
+                                                        ]
+                                                    ],
+                                          "actions":  [
+                                                          "Buka antrean",
+                                                          "Lihat ringkasan"
+                                                      ]
+                                      },
+                                      {
+                                          "title":  "RTL keterlambatan pelaporan IKP",
+                                          "status":  "danger",
+                                          "statusText":  "Lewat tenggat",
+                                          "metaShort":  "2 RTL • PIC: Kabid Pelayanan",
+                                          "body":  "Dua rencana tindak lanjut melewati tenggat tanpa bukti penyelesaian. Status tidak ditutup otomatis.",
+                                          "facts":  [
+                                                        [
+                                                            "RTL",
+                                                            "2"
+                                                        ],
+                                                        [
+                                                            "Lewat",
+                                                            "5 hari"
+                                                        ],
+                                                        [
+                                                            "PIC",
+                                                            "Kabid"
+                                                        ],
+                                                        [
+                                                            "Bukti",
+                                                            "0/2"
+                                                        ]
+                                                    ],
+                                          "actions":  [
+                                                          "Tindak lanjuti",
+                                                          "Lihat RTL"
+                                                      ]
+                                      }
+                                  ],
+                        "Count":  4
+                    },
+    "QUALITY_ROWS":  {
+                         "value":  [
+                                       {
+                                           "kode":  "IKP-01",
+                                           "nama":  "Kepatuhan kebersihan tangan",
+                                           "kat":  "IKP",
+                                           "n":  412,
+                                           "d":  530,
+                                           "cap":  "77,7%",
+                                           "capNum":  77.7,
+                                           "target":  "≥ 85%",
+                                           "status":  "danger",
+                                           "statusText":  "Di bawah target",
+                                           "pic":  "Komite PPI",
+                                           "formula":  "(Jumlah kepatuhan / Jumlah observasi) × 100",
+                                           "sumber":  "Observasi langsung • Logbook PPI",
+                                           "versi":  "v3.2"
+                                       },
+                                       {
+                                           "kode":  "IKP-02",
+                                           "nama":  "Kepatuhan penggunaan APD",
+                                           "kat":  "IKP",
+                                           "n":  388,
+                                           "d":  402,
+                                           "cap":  "96,5%",
+                                           "capNum":  96.5,
+                                           "target":  "≥ 90%",
+                                           "status":  "success",
+                                           "statusText":  "Tercapai",
+                                           "pic":  "Komite PPI",
+                                           "formula":  "(Kepatuhan APD / Total observasi) × 100",
+                                           "sumber":  "Observasi langsung • Logbook PPI",
+                                           "versi":  "v3.2"
+                                       },
+                                       {
+                                           "kode":  "INM-01",
+                                           "nama":  "Kepatuhan waktu tanggap operasi SC",
+                                           "kat":  "INM",
+                                           "n":  176,
+                                           "d":  199,
+                                           "cap":  "88,4%",
+                                           "capNum":  88.4,
+                                           "target":  "≥ 90%",
+                                           "status":  "warning",
+                                           "statusText":  "Perlu tindak lanjut",
+                                           "pic":  "KSM Obstetri",
+                                           "formula":  "(SC ≤ 30 menit / Total SC) × 100",
+                                           "sumber":  "Rekam medis • Register OK",
+                                           "versi":  "v2.0"
+                                       },
+                                       {
+                                           "kode":  "INM-02",
+                                           "nama":  "Angka infeksi luka operasi (ILO)",
+                                           "kat":  "INM",
+                                           "n":  6,
+                                           "d":  500,
+                                           "cap":  "1,2%",
+                                           "capNum":  1.2,
+                                           "target":  "≤ 2%",
+                                           "status":  "success",
+                                           "statusText":  "Tercapai",
+                                           "pic":  "Komite PPI",
+                                           "formula":  "(Jumlah ILO / Jumlah operasi) × 100",
+                                           "sumber":  "Surveilans PPI • Register OK",
+                                           "versi":  "v1.8",
+                                           "arah":  "↓ lebih rendah lebih baik"
+                                       },
+                                       {
+                                           "kode":  "IMP-RS-01",
+                                           "nama":  "Kepatuhan visite dokter",
+                                           "kat":  "IMP-RS",
+                                           "n":  320,
+                                           "d":  360,
+                                           "cap":  "88,9%",
+                                           "capNum":  88.9,
+                                           "target":  "≥ 90%",
+                                           "status":  "warning",
+                                           "statusText":  "Perlu tindak lanjut",
+                                           "pic":  "Komite Medik",
+                                           "formula":  "(Visite terdokumentasi / Total visite) × 100",
+                                           "sumber":  "Rekam medis elektronik",
+                                           "versi":  "v2.4"
+                                       },
+                                       {
+                                           "kode":  "IMP-RS-02",
+                                           "nama":  "Kepatuhan identifikasi pasien",
+                                           "kat":  "IMP-RS",
+                                           "n":  448,
+                                           "d":  450,
+                                           "cap":  "99,6%",
+                                           "capNum":  99.6,
+                                           "target":  "100%",
+                                           "status":  "warning",
+                                           "statusText":  "Perlu tindak lanjut",
+                                           "pic":  "Komite Mutu",
+                                           "formula":  "(Identifikasi lengkap / Total observasi) × 100",
+                                           "sumber":  "Audit langsung • Logbook unit",
+                                           "versi":  "v3.0"
+                                       },
+                                       {
+                                           "kode":  "IMP-Unit-01",
+                                           "nama":  "Kepatuhan serah terima pasien",
+                                           "kat":  "IMP-Unit",
+                                           "n":  152,
+                                           "d":  168,
+                                           "cap":  "90,5%",
+                                           "capNum":  90.5,
+                                           "target":  "≥ 90%",
+                                           "status":  "success",
+                                           "statusText":  "Tercapai",
+                                           "pic":  "Kepala Ruangan",
+                                           "formula":  "(Serah terima lengkap / Total serah terima) × 100",
+                                           "sumber":  "Logbook unit",
+                                           "versi":  "v1.6"
+                                       },
+                                       {
+                                           "kode":  "IMP-Unit-02",
+                                           "nama":  "Kepatuhan protokol transfusi",
+                                           "kat":  "IMP-Unit",
+                                           "n":  96,
+                                           "d":  100,
+                                           "cap":  "96,0%",
+                                           "capNum":  96,
+                                           "target":  "≥ 95%",
+                                           "status":  "success",
+                                           "statusText":  "Tercapai",
+                                           "pic":  "KSM Anestesi",
+                                           "formula":  "(Transfusi sesuai protokol / Total transfusi) × 100",
+                                           "sumber":  "Rekam medis • Bank Darah",
+                                           "versi":  "v1.3"
+                                       },
+                                       {
+                                           "kode":  "INM-03",
+                                           "nama":  "Kepatuhan penandaan lokasi operasi",
+                                           "kat":  "INM",
+                                           "n":  208,
+                                           "d":  210,
+                                           "cap":  "99,0%",
+                                           "capNum":  99,
+                                           "target":  "≥ 98%",
+                                           "status":  "success",
+                                           "statusText":  "Tercapai",
+                                           "pic":  "KSM Bedah",
+                                           "formula":  "(Operasi bertanda / Total operasi) × 100",
+                                           "sumber":  "Register OK • Checklist",
+                                           "versi":  "v2.1"
+                                       },
+                                       {
+                                           "kode":  "IKP-03",
+                                           "nama":  "Kepatuhan penggunaan antibiotik empiris",
+                                           "kat":  "IKP",
+                                           "n":  142,
+                                           "d":  190,
+                                           "cap":  "74,7%",
+                                           "capNum":  74.7,
+                                           "target":  "≥ 80%",
+                                           "status":  "danger",
+                                           "statusText":  "Di bawah target",
+                                           "pic":  "Komite PPI",
+                                           "formula":  "(Kepatuhan empiris / Total resep empiris) × 100",
+                                           "sumber":  "Audit resep • Farmasi",
+                                           "versi":  "v2.7"
+                                       }
+                                   ],
+                         "Count":  10
+                     },
+    "SPM_ROWS":  {
+                     "value":  [
+                                   {
+                                       "id":  "spm-01",
+                                       "nama":  "Kepatuhan standar pelayanan rawat inap",
+                                       "target":  "≥ 90%",
+                                       "targetNum":  90,
+                                       "cap":  "94%",
+                                       "status":  "success",
+                                       "statusText":  "Tercapai",
+                                       "bukti":  "12/12 bulan",
+                                       "rtl":  "—",
+                                       "months":  [
+                                                      88,
+                                                      89,
+                                                      90,
+                                                      91,
+                                                      92,
+                                                      93,
+                                                      93,
+                                                      94,
+                                                      94,
+                                                      95,
+                                                      94,
+                                                      94
+                                                  ]
+                                   },
+                                   {
+                                       "id":  "spm-02",
+                                       "nama":  "Waktu tunggu rawat jalan",
+                                       "target":  "≥ 90%",
+                                       "targetNum":  90,
+                                       "cap":  "96%",
+                                       "status":  "success",
+                                       "statusText":  "Tercapai",
+                                       "bukti":  "11/12 bulan",
+                                       "rtl":  "—",
+                                       "months":  [
+                                                      86,
+                                                      87,
+                                                      88,
+                                                      89,
+                                                      90,
+                                                      91,
+                                                      92,
+                                                      93,
+                                                      94,
+                                                      95,
+                                                      96,
+                                                      96
+                                                  ]
+                                   },
+                                   {
+                                       "id":  "spm-03",
+                                       "nama":  "Kepatuhan standar pelayanan ICU",
+                                       "target":  "≥ 95%",
+                                       "targetNum":  95,
+                                       "cap":  "91%",
+                                       "status":  "warning",
+                                       "statusText":  "Perlu tindak lanjut",
+                                       "bukti":  "10/12 bulan",
+                                       "rtl":  "1 aktif",
+                                       "months":  [
+                                                      88,
+                                                      89,
+                                                      90,
+                                                      89,
+                                                      90,
+                                                      91,
+                                                      92,
+                                                      91,
+                                                      90,
+                                                      91,
+                                                      91,
+                                                      91
+                                                  ]
+                                   },
+                                   {
+                                       "id":  "spm-04",
+                                       "nama":  "Kepatuhan standar pelayanan IGD",
+                                       "target":  "≥ 90%",
+                                       "targetNum":  90,
+                                       "cap":  "88%",
+                                       "status":  "warning",
+                                       "statusText":  "Perlu tindak lanjut",
+                                       "bukti":  "9/12 bulan",
+                                       "rtl":  "1 aktif",
+                                       "months":  [
+                                                      84,
+                                                      85,
+                                                      86,
+                                                      87,
+                                                      86,
+                                                      87,
+                                                      88,
+                                                      88,
+                                                      87,
+                                                      88,
+                                                      88,
+                                                      88
+                                                  ]
+                                   },
+                                   {
+                                       "id":  "spm-05",
+                                       "nama":  "Kepatuhan standar pelayanan bedah",
+                                       "target":  "≥ 92%",
+                                       "targetNum":  92,
+                                       "cap":  "84%",
+                                       "status":  "danger",
+                                       "statusText":  "Di bawah target",
+                                       "bukti":  "6/12 bulan",
+                                       "rtl":  "2 aktif",
+                                       "months":  [
+                                                      80,
+                                                      81,
+                                                      82,
+                                                      83,
+                                                      82,
+                                                      83,
+                                                      84,
+                                                      84,
+                                                      83,
+                                                      84,
+                                                      84,
+                                                      84
+                                                  ]
+                                   },
+                                   {
+                                       "id":  "spm-06",
+                                       "nama":  "Kepatuhan standar pelayanan laboratorium",
+                                       "target":  "≥ 95%",
+                                       "targetNum":  95,
+                                       "cap":  "96%",
+                                       "status":  "success",
+                                       "statusText":  "Tercapai",
+                                       "bukti":  "12/12 bulan",
+                                       "rtl":  "—",
+                                       "months":  [
+                                                      94,
+                                                      95,
+                                                      95,
+                                                      96,
+                                                      96,
+                                                      95,
+                                                      96,
+                                                      96,
+                                                      97,
+                                                      96,
+                                                      96,
+                                                      96
+                                                  ]
+                                   }
+                               ],
+                     "Count":  6
+                 },
+    "CP_ROWS":  {
+                    "value":  [
+                                  {
+                                      "id":  "cp-001",
+                                      "diag":  "Appendicitis Akut",
+                                      "icd":  "K35.8",
+                                      "versi":  "v2.1",
+                                      "episode":  42,
+                                      "capaian":  "86%",
+                                      "capNum":  86,
+                                      "deviasi":  5,
+                                      "status":  "warning",
+                                      "statusText":  "3 deviasi terbuka",
+                                      "items":  [
+                                                    {
+                                                        "ok":  true,
+                                                        "label":  "Triase \u0026 diagnosis awal"
+                                                    },
+                                                    {
+                                                        "ok":  true,
+                                                        "label":  "Antibiotik profilaksis"
+                                                    },
+                                                    {
+                                                        "ok":  false,
+                                                        "label":  "Waktu ke kamar operasi"
+                                                    },
+                                                    {
+                                                        "ok":  true,
+                                                        "label":  "Informed consent terdokumentasi"
+                                                    },
+                                                    {
+                                                        "ok":  true,
+                                                        "label":  "Asesmen nyeri"
+                                                    },
+                                                    {
+                                                        "ok":  true,
+                                                        "label":  "Rencana pulang"
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "id":  "cp-002",
+                                      "diag":  "Pneumonia Komunitas",
+                                      "icd":  "J18.9",
+                                      "versi":  "v1.4",
+                                      "episode":  38,
+                                      "capaian":  "91%",
+                                      "capNum":  91,
+                                      "deviasi":  3,
+                                      "status":  "success",
+                                      "statusText":  "Tercapai",
+                                      "items":  [
+                                                    {
+                                                        "ok":  true,
+                                                        "label":  "Triase \u0026 diagnosis awal"
+                                                    },
+                                                    {
+                                                        "ok":  true,
+                                                        "label":  "Antibiotik profilaksis"
+                                                    },
+                                                    {
+                                                        "ok":  true,
+                                                        "label":  "Waktu ke kamar operasi"
+                                                    },
+                                                    {
+                                                        "ok":  true,
+                                                        "label":  "Informed consent terdokumentasi"
+                                                    },
+                                                    {
+                                                        "ok":  false,
+                                                        "label":  "Asesmen nyeri"
+                                                    },
+                                                    {
+                                                        "ok":  true,
+                                                        "label":  "Rencana pulang"
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "id":  "cp-003",
+                                      "diag":  "Diabetes Melitus Tipe 2",
+                                      "icd":  "E11.9",
+                                      "versi":  "v3.0",
+                                      "episode":  56,
+                                      "capaian":  "88%",
+                                      "capNum":  88,
+                                      "deviasi":  4,
+                                      "status":  "warning",
+                                      "statusText":  "2 deviasi terbuka",
+                                      "items":  [
+                                                    {
+                                                        "ok":  true,
+                                                        "label":  "Triase \u0026 diagnosis awal"
+                                                    },
+                                                    {
+                                                        "ok":  true,
+                                                        "label":  "Antibiotik profilaksis"
+                                                    },
+                                                    {
+                                                        "ok":  true,
+                                                        "label":  "Waktu ke kamar operasi"
+                                                    },
+                                                    {
+                                                        "ok":  true,
+                                                        "label":  "Informed consent terdokumentasi"
+                                                    },
+                                                    {
+                                                        "ok":  true,
+                                                        "label":  "Asesmen nyeri"
+                                                    },
+                                                    {
+                                                        "ok":  false,
+                                                        "label":  "Rencana pulang"
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "id":  "cp-004",
+                                      "diag":  "Stroke Iskemik",
+                                      "icd":  "I63.9",
+                                      "versi":  "v1.2",
+                                      "episode":  21,
+                                      "capaian":  "79%",
+                                      "capNum":  79,
+                                      "deviasi":  6,
+                                      "status":  "danger",
+                                      "statusText":  "Di bawah target",
+                                      "items":  [
+                                                    {
+                                                        "ok":  true,
+                                                        "label":  "Triase \u0026 diagnosis awal"
+                                                    },
+                                                    {
+                                                        "ok":  false,
+                                                        "label":  "Antibiotik profilaksis"
+                                                    },
+                                                    {
+                                                        "ok":  false,
+                                                        "label":  "Waktu ke kamar operasi"
+                                                    },
+                                                    {
+                                                        "ok":  true,
+                                                        "label":  "Informed consent terdokumentasi"
+                                                    },
+                                                    {
+                                                        "ok":  true,
+                                                        "label":  "Asesmen nyeri"
+                                                    },
+                                                    {
+                                                        "ok":  true,
+                                                        "label":  "Rencana pulang"
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "id":  "cp-005",
+                                      "diag":  "PPOK Eksaserbasi",
+                                      "icd":  "J44.1",
+                                      "versi":  "v1.1",
+                                      "episode":  19,
+                                      "capaian":  "84%",
+                                      "capNum":  84,
+                                      "deviasi":  3,
+                                      "status":  "warning",
+                                      "statusText":  "1 deviasi terbuka",
+                                      "items":  [
+                                                    {
+                                                        "ok":  true,
+                                                        "label":  "Triase \u0026 diagnosis awal"
+                                                    },
+                                                    {
+                                                        "ok":  true,
+                                                        "label":  "Antibiotik profilaksis"
+                                                    },
+                                                    {
+                                                        "ok":  true,
+                                                        "label":  "Waktu ke kamar operasi"
+                                                    },
+                                                    {
+                                                        "ok":  false,
+                                                        "label":  "Informed consent terdokumentasi"
+                                                    },
+                                                    {
+                                                        "ok":  true,
+                                                        "label":  "Asesmen nyeri"
+                                                    },
+                                                    {
+                                                        "ok":  true,
+                                                        "label":  "Rencana pulang"
+                                                    }
+                                                ]
+                                  }
+                              ],
+                    "Count":  5
+                },
+    "PATIENT_ROWS":  {
+                         "value":  [
+                                       {
+                                           "id":  "p-001",
+                                           "rm":  "RM-004512",
+                                           "inisial":  "N. S.**",
+                                           "unit":  "Rawat Inap — Melati",
+                                           "episode":  3,
+                                           "last":  "12 Des 2026",
+                                           "status":  "Aktif",
+                                           "episodes":  [
+                                                            {
+                                                                "date":  "12 Des 2026",
+                                                                "name":  "Rawat Inap — Melati",
+                                                                "status":  "Aktif"
+                                                            },
+                                                            {
+                                                                "date":  "02 Nov 2026",
+                                                                "name":  "IGD",
+                                                                "status":  "Selesai"
+                                                            },
+                                                            {
+                                                                "date":  "18 Jul 2026",
+                                                                "name":  "Poliklinik Penyakit Dalam",
+                                                                "status":  "Selesai"
+                                                            }
+                                                        ]
+                                       },
+                                       {
+                                           "id":  "p-002",
+                                           "rm":  "RM-004498",
+                                           "inisial":  "Tn. A.**",
+                                           "unit":  "ICU",
+                                           "episode":  2,
+                                           "last":  "11 Des 2026",
+                                           "status":  "Aktif",
+                                           "episodes":  [
+                                                            {
+                                                                "date":  "11 Des 2026",
+                                                                "name":  "ICU",
+                                                                "status":  "Aktif"
+                                                            },
+                                                            {
+                                                                "date":  "20 Okt 2026",
+                                                                "name":  "Rawat Inap — Anggrek",
+                                                                "status":  "Selesai"
+                                                            }
+                                                        ]
+                                       },
+                                       {
+                                           "id":  "p-003",
+                                           "rm":  "RM-004477",
+                                           "inisial":  "Ny. R.**",
+                                           "unit":  "Rawat Inap — Anggrek",
+                                           "episode":  4,
+                                           "last":  "10 Des 2026",
+                                           "status":  "Aktif",
+                                           "episodes":  [
+                                                            {
+                                                                "date":  "10 Des 2026",
+                                                                "name":  "Rawat Inap — Anggrek",
+                                                                "status":  "Aktif"
+                                                            },
+                                                            {
+                                                                "date":  "03 Sep 2026",
+                                                                "name":  "Poliklinik Bedah",
+                                                                "status":  "Selesai"
+                                                            },
+                                                            {
+                                                                "date":  "14 Mei 2026",
+                                                                "name":  "IGD",
+                                                                "status":  "Selesai"
+                                                            },
+                                                            {
+                                                                "date":  "22 Feb 2026",
+                                                                "name":  "Rawat Inap — Melati",
+                                                                "status":  "Selesai"
+                                                            }
+                                                        ]
+                                       },
+                                       {
+                                           "id":  "p-004",
+                                           "rm":  "RM-004460",
+                                           "inisial":  "Sdr. B.**",
+                                           "unit":  "Poliklinik Penyakit Dalam",
+                                           "episode":  1,
+                                           "last":  "09 Des 2026",
+                                           "status":  "Selesai",
+                                           "episodes":  [
+                                                            {
+                                                                "date":  "09 Des 2026",
+                                                                "name":  "Poliklinik Penyakit Dalam",
+                                                                "status":  "Selesai"
+                                                            }
+                                                        ]
+                                       },
+                                       {
+                                           "id":  "p-005",
+                                           "rm":  "RM-004439",
+                                           "inisial":  "Ny. L.**",
+                                           "unit":  "Rawat Inap — Bedah",
+                                           "episode":  2,
+                                           "last":  "08 Des 2026",
+                                           "status":  "Aktif",
+                                           "episodes":  [
+                                                            {
+                                                                "date":  "08 Des 2026",
+                                                                "name":  "Rawat Inap — Bedah",
+                                                                "status":  "Aktif"
+                                                            },
+                                                            {
+                                                                "date":  "15 Jun 2026",
+                                                                "name":  "IGD",
+                                                                "status":  "Selesai"
+                                                            }
+                                                        ]
+                                       }
+                                   ],
+                         "Count":  5
+                     },
+    "PROGRAM_ROWS":  {
+                         "value":  [
+                                       {
+                                           "id":  "PRG-001",
+                                           "nama":  "Penurunan angka infeksi luka operasi",
+                                           "sumber":  "Rekomendasi Komite Medik",
+                                           "pic":  "KSM Bedah",
+                                           "due":  "31 Des 2026",
+                                           "progres":  72,
+                                           "status":  "On track",
+                                           "tone":  "success"
+                                       },
+                                       {
+                                           "id":  "PRG-002",
+                                           "nama":  "Peningkatan kepatuhan kebersihan tangan",
+                                           "sumber":  "RTL Audit PPI",
+                                           "pic":  "Komite PPI",
+                                           "due":  "15 Jan 2027",
+                                           "progres":  48,
+                                           "status":  "Perlu perhatian",
+                                           "tone":  "warning"
+                                       },
+                                       {
+                                           "id":  "PRG-003",
+                                           "nama":  "Perbaikan waktu tunggu rawat jalan",
+                                           "sumber":  "Rapat Manajemen",
+                                           "pic":  "Kabid Pelayanan",
+                                           "due":  "28 Feb 2027",
+                                           "progres":  35,
+                                           "status":  "Perlu perhatian",
+                                           "tone":  "warning"
+                                       },
+                                       {
+                                           "id":  "PRG-004",
+                                           "nama":  "Penguatan budaya keselamatan",
+                                           "sumber":  "Survey Budaya 2026",
+                                           "pic":  "Komite Mutu",
+                                           "due":  "30 Jun 2027",
+                                           "progres":  20,
+                                           "status":  "On track",
+                                           "tone":  "success"
+                                       },
+                                       {
+                                           "id":  "PRG-005",
+                                           "nama":  "Penutupan RTL keterlambatan pelaporan IKP",
+                                           "sumber":  "Rekomendasi Dewas",
+                                           "pic":  "Sekretariat PMKP",
+                                           "due":  "20 Des 2026",
+                                           "progres":  90,
+                                           "status":  "Hampir selesai",
+                                           "tone":  "success"
+                                       }
+                                   ],
+                         "Count":  5
+                     },
+    "SIM_OPTIONS":  {
+                        "value":  [
+                                      {
+                                          "id":  "normal",
+                                          "label":  "Normal — semua data segar"
+                                      },
+                                      {
+                                          "id":  "loading",
+                                          "label":  "Loading — skeleton + delay"
+                                      },
+                                      {
+                                          "id":  "stale-race",
+                                          "label":  "Stale race — respons lama diabaikan"
+                                      },
+                                      {
+                                          "id":  "offline",
+                                          "label":  "Offline — write ditahan"
+                                      },
+                                      {
+                                          "id":  "quota",
+                                          "label":  "Quota degraded — operasi berat ditunda"
+                                      },
+                                      {
+                                          "id":  "error",
+                                          "label":  "Error — gagal muat, data stale"
+                                      },
+                                      {
+                                          "id":  "conflict",
+                                          "label":  "Conflict 409 — pada simpan"
+                                      },
+                                      {
+                                          "id":  "unauthorized",
+                                          "label":  "Unauthorized — akses terbatas"
+                                      },
+                                      {
+                                          "id":  "filtered-empty",
+                                          "label":  "Filtered empty — tidak ada hasil"
+                                      }
+                                  ],
+                        "Count":  9
+                    },
+    "NAV":  {
+                "value":  [
+                              {
+                                  "id":  "g-dashboard",
+                                  "label":  "Dashboard",
+                                  "icon":  "grid",
+                                  "items":  [
+                                                {
+                                                    "id":  "dashboard",
+                                                    "label":  "Dashboard"
+                                                }
+                                            ]
+                              },
+                              {
+                                  "id":  "g-patient",
+                                  "label":  "Register Pasien",
+                                  "icon":  "users",
+                                  "items":  [
+                                                {
+                                                    "id":  "patient-directory",
+                                                    "label":  "Direktori Pasien"
+                                                },
+                                                {
+                                                    "id":  "patient-patterns",
+                                                    "label":  "Pola Perawatan"
+                                                }
+                                            ]
+                              },
+                              {
+                                  "id":  "g-clinical",
+                                  "label":  "Peningkatan Kinerja Klinis",
+                                  "icon":  "activity",
+                                  "items":  [
+                                                {
+                                                    "id":  "realcost",
+                                                    "label":  "Audit Realcost"
+                                                },
+                                                {
+                                                    "id":  "clinical-pathway",
+                                                    "label":  "Audit Clinical Pathway"
+                                                },
+                                                {
+                                                    "id":  "clinical-death",
+                                                    "label":  "Audit Klinis dan Kematian"
+                                                }
+                                            ]
+                              },
+                              {
+                                  "id":  "g-quality",
+                                  "label":  "Peningkatan Mutu dan Keselamatan Pasien",
+                                  "icon":  "shield",
+                                  "items":  [
+                                                {
+                                                    "id":  "secretariat",
+                                                    "label":  "Sekretariat"
+                                                },
+                                                {
+                                                    "id":  "quality",
+                                                    "label":  "Indikator Mutu"
+                                                },
+                                                {
+                                                    "id":  "safety",
+                                                    "label":  "Keselamatan Pasien"
+                                                },
+                                                {
+                                                    "id":  "risk",
+                                                    "label":  "Manajemen Risiko"
+                                                }
+                                            ]
+                              },
+                              {
+                                  "id":  "g-management",
+                                  "label":  "Manajemen Rumah Sakit",
+                                  "icon":  "building",
+                                  "items":  [
+                                                {
+                                                    "id":  "spm",
+                                                    "label":  "Pengembangan dan Pengendalian Mutu"
+                                                },
+                                                {
+                                                    "id":  "staff",
+                                                    "label":  "Sumber Daya Manusia"
+                                                }
+                                            ]
+                              },
+                              {
+                                  "id":  "g-education",
+                                  "label":  "Pendidikan dan Pelatihan",
+                                  "icon":  "book",
+                                  "items":  [
+                                                {
+                                                    "id":  "training-iht",
+                                                    "label":  "In House Training"
+                                                },
+                                                {
+                                                    "id":  "training-orientation",
+                                                    "label":  "Orientasi Mahasiswa"
+                                                }
+                                            ]
+                              },
+                              {
+                                  "id":  "g-board",
+                                  "label":  "Direktur dan Dewan Pengawas",
+                                  "icon":  "briefcase",
+                                  "items":  [
+                                                {
+                                                    "id":  "executive-rtl",
+                                                    "label":  "Rekomendasi dan Rencana Tindak Lanjut"
+                                                }
+                                            ]
+                              },
+                              {
+                                  "id":  "g-settings",
+                                  "label":  "Pengaturan",
+                                  "icon":  "settings",
+                                  "items":  [
+                                                {
+                                                    "id":  "settings-account",
+                                                    "label":  "Preferensi Akun"
+                                                },
+                                                {
+                                                    "id":  "settings-system",
+                                                    "label":  "Preferensi Sistem"
+                                                }
+                                            ]
+                              }
+                          ],
+                "Count":  8
+            },
+    "QUICK":  {
+                  "value":  [
+                                {
+                                    "id":  "nara",
+                                    "label":  "NARA AI",
+                                    "icon":  "sparkles"
+                                },
+                                {
+                                    "id":  "insights",
+                                    "label":  "Analitik Rumah Sakit",
+                                    "icon":  "chart"
+                                },
+                                {
+                                    "id":  "program-rtl",
+                                    "label":  "Program \u0026 RTL",
+                                    "icon":  "list"
+                                }
+                            ],
+                  "Count":  3
+              },
+    "SAFETY_STAGES":  {
+                          "value":  [
+                                        "verifikasi",
+                                        "grading",
+                                        "investigasi",
+                                        "monitoring"
+                                    ],
+                          "Count":  4
+                      },
+    "SAFETY_STAGE_LABEL":  {
+                               "verifikasi":  "Verifikasi",
+                               "grading":  "Grading",
+                               "investigasi":  "Investigasi / RCA",
+                               "monitoring":  "Monitoring"
+                           },
+    "SAFETY_ITEMS":  {
+                         "value":  [
+                                       {
+                                           "id":  "INS-2026-041",
+                                           "title":  "Pasien jatuh di rawat inap",
+                                           "unit":  "Melati",
+                                           "time":  "2 jam lalu",
+                                           "stage":  "verifikasi",
+                                           "tone":  "warning",
+                                           "tag":  "Prioritas sedang",
+                                           "guard":  "Dapat diverifikasi tanpa dependensi"
+                                       },
+                                       {
+                                           "id":  "INS-2026-040",
+                                           "title":  "Kesalahan pemberian obat",
+                                           "unit":  "ICU",
+                                           "time":  "5 jam lalu",
+                                           "stage":  "verifikasi",
+                                           "tone":  "danger",
+                                           "tag":  "Prioritas tinggi",
+                                           "guard":  "Dapat diverifikasi tanpa dependensi"
+                                       },
+                                       {
+                                           "id":  "INS-2026-039",
+                                           "title":  "Reaksi transfusi",
+                                           "unit":  "IGD",
+                                           "time":  "1 hari lalu",
+                                           "stage":  "verifikasi",
+                                           "tone":  "info",
+                                           "tag":  "Perlu telaah",
+                                           "guard":  "Dapat diverifikasi tanpa dependensi"
+                                       },
+                                       {
+                                           "id":  "INS-2026-038",
+                                           "title":  "Keterlambatan diagnostik",
+                                           "unit":  "IGD",
+                                           "time":  "1 hari lalu",
+                                           "stage":  "grading",
+                                           "tone":  "warning",
+                                           "tag":  "Kuning",
+                                           "guard":  "Verifikasi selesai ✓"
+                                       },
+                                       {
+                                           "id":  "INS-2026-037",
+                                           "title":  "Dokumentasi tidak lengkap",
+                                           "unit":  "Bedah",
+                                           "time":  "2 hari lalu",
+                                           "stage":  "grading",
+                                           "tone":  "info",
+                                           "tag":  "Hijau",
+                                           "guard":  "Verifikasi selesai ✓"
+                                       },
+                                       {
+                                           "id":  "INS-2026-034",
+                                           "title":  "Jatuh pasien saat transfer",
+                                           "unit":  "Melati",
+                                           "time":  "4 hari lalu",
+                                           "stage":  "investigasi",
+                                           "tone":  "danger",
+                                           "tag":  "RCA aktif",
+                                           "guard":  "Grading kuning ✓ • RCA owner ditetapkan"
+                                       },
+                                       {
+                                           "id":  "INS-2026-031",
+                                           "title":  "Kesalahan identifikasi sampel",
+                                           "unit":  "Lab",
+                                           "time":  "6 hari lalu",
+                                           "stage":  "investigasi",
+                                           "tone":  "warning",
+                                           "tag":  "RCA aktif",
+                                           "guard":  "Grading kuning ✓"
+                                       },
+                                       {
+                                           "id":  "INS-2026-029",
+                                           "title":  "Kejadian nyaris cedera obat",
+                                           "unit":  "ICU",
+                                           "time":  "1 minggu lalu",
+                                           "stage":  "investigasi",
+                                           "tone":  "info",
+                                           "tag":  "Review",
+                                           "guard":  "Grading hijau ✓"
+                                       },
+                                       {
+                                           "id":  "INS-2026-021",
+                                           "title":  "Rekomendasi: double-check obat LASA",
+                                           "unit":  "ICU",
+                                           "time":  "Berjalan",
+                                           "stage":  "monitoring",
+                                           "tone":  "success",
+                                           "tag":  "Efektif",
+                                           "guard":  "Rekomendasi \u0026 RTL ditetapkan"
+                                       },
+                                       {
+                                           "id":  "INS-2026-018",
+                                           "title":  "Rekomendasi: tanda risiko jatuh",
+                                           "unit":  "Melati",
+                                           "time":  "Berjalan",
+                                           "stage":  "monitoring",
+                                           "tone":  "warning",
+                                           "tag":  "Perlu evaluasi",
+                                           "guard":  "Rekomendasi ditetapkan, bukti 0/2"
+                                       }
+                                   ],
+                         "Count":  10
+                     },
+    "STUBS":  {
+                  "patient-patterns":  {
+                                           "crumb":  [
+                                                         "Register Pasien",
+                                                         "Pola Perawatan"
+                                                     ],
+                                           "title":  "Pola Perawatan dan Case Mix",
+                                           "subtitle":  "Analitik cohort • data sintetis",
+                                           "pattern":  "Analytical",
+                                           "tabs":  [
+                                                        "Ringkasan Pola",
+                                                        "Case Mix",
+                                                        "Readmisi",
+                                                        "LOS"
+                                                    ],
+                                           "layout":  [
+                                                          "Filter periode/unit; ICD-10, LOS, readmisi, visite, pemulangan, Case Mix; tabel drill-down dan provenance."
+                                                      ],
+                                           "workflow":  [
+                                                            "Pilih cohort dan definisi → bandingkan periode → drill-down sesuai izin → ekspor terkontrol."
+                                                        ],
+                                           "efficiency":  [
+                                                              "Summary table per unit/periode/definisi; incremental aggregate; lazy drill-down; chart downsampling yang mempertahankan makna."
+                                                          ],
+                                           "acceptance":  [
+                                                              "Agregat direkonsiliasi dengan sumber; definisi LOS/readmisi/version sesuai kebijakan; tautan Case Mix dan back/refresh berfungsi."
+                                                          ]
+                                       },
+                  "realcost":  {
+                                   "crumb":  [
+                                                 "Peningkatan Kinerja Klinis",
+                                                 "Audit Realcost"
+                                             ],
+                                   "title":  "Audit Realcost",
+                                   "subtitle":  "Rekonsiliasi biaya aktual vs pembanding • data sintetis",
+                                   "pattern":  "Spreadsheet + Analytical",
+                                   "tabs":  [
+                                                "Rekonsiliasi",
+                                                "Mismatch",
+                                                "Komponen Biaya",
+                                                "Episode"
+                                            ],
+                                   "layout":  [
+                                                  "Grid rekonsiliasi biaya aktual vs pembanding yang sah, mismatch, komponen, episode dan selisih."
+                                              ],
+                                   "workflow":  [
+                                                    "Import melalui Import Center → mapping → preview → pengecualian → commit → evaluasi hasil."
+                                                ],
+                                   "efficiency":  [
+                                                      "Workbook service native untuk file besar; batch streaming; projection field; exact monetary types/rounding; precomputed reconciliation."
+                                                  ],
+                                   "acceptance":  [
+                                                      "Dataset sintetis besar, nilai negatif/duplikat/missing, decimal precision, retry idempotent, rollback dan mismatch report."
+                                                  ]
+                               },
+                  "clinical-death":  {
+                                         "crumb":  [
+                                                       "Peningkatan Kinerja Klinis",
+                                                       "Audit Klinis dan Kematian"
+                                                   ],
+                                         "title":  "Audit Klinis dan Kematian",
+                                         "subtitle":  "Telaah kasus \u0026 rekomendasi • data sintetis",
+                                         "pattern":  "Split + Workflow + Document Evidence",
+                                         "tabs":  [
+                                                      "Daftar Kasus",
+                                                      "Telaah",
+                                                      "Rekomendasi",
+                                                      "Monitoring"
+                                                  ],
+                                         "layout":  [
+                                                        "Daftar kasus, kriteria dan basis audit, dokumen klinis, temuan, kesimpulan, rekomendasi, monitoring."
+                                                    ],
+                                         "workflow":  [
+                                                          "Identifikasi kasus → telaah → kesimpulan reviewer → rekomendasi → tindak lanjut → evaluasi."
+                                                      ],
+                                         "efficiency":  [
+                                                            "Lazy evidence, metadata terlebih dahulu; cache memori terbatas; export/preview berdasarkan scope."
+                                                        ],
+                                         "acceptance":  [
+                                                            "Cross-case isolation; draft recovery yang aman; approval/transition izin; rekomendasi traceable."
+                                                        ]
+                                     },
+                  "secretariat":  {
+                                      "crumb":  [
+                                                    "Peningkatan Mutu dan Keselamatan Pasien",
+                                                    "Sekretariat"
+                                                ],
+                                      "title":  "Sekretariat PMKP",
+                                      "subtitle":  "Kegiatan, dokumen \u0026 RTL • data sintetis",
+                                      "pattern":  "Document Evidence + Workflow",
+                                      "tabs":  [
+                                                   "Kegiatan",
+                                                   "Undangan \u0026 Agenda",
+                                                   "Notulen",
+                                                   "Dokumen",
+                                                   "RTL"
+                                               ],
+                                      "layout":  [
+                                                     "Kegiatan sebagai pusat undangan, agenda, daftar hadir, notulen, dokumentasi, rekomendasi dan RTL; dokumen versi."
+                                                 ],
+                                      "workflow":  [
+                                                       "Buat kegiatan → metadata bersama → generate template → review/persetujuan → bukti → tindak lanjut."
+                                                   ],
+                                      "efficiency":  [
+                                                         "Template statis versioned; dokumen dari data terotorisasi dapat dibuat lokal; R2 private untuk file bila disetujui; reuse metadata."
+                                                     ],
+                                      "acceptance":  [
+                                                         "Dokumen menggunakan metadata konsisten; access control download; revisi tidak menimpa versi final tanpa audit."
+                                                     ]
+                                  },
+                  "risk":  {
+                               "crumb":  [
+                                             "Peningkatan Mutu dan Keselamatan Pasien",
+                                             "Manajemen Risiko"
+                                         ],
+                               "title":  "Manajemen Risiko",
+                               "subtitle":  "Risk register, FMEA \u0026 RTP • data sintetis",
+                               "pattern":  "Split + Spreadsheet + Workflow + Analytical",
+                               "tabs":  [
+                                            "Risk Register",
+                                            "Matriks Risiko",
+                                            "FMEA",
+                                            "RTP",
+                                            "Evaluasi"
+                                        ],
+                               "layout":  [
+                                              "Risk Register, profil, koneksi, RTP, kontrol, FMEA, evaluasi; matriks berdasarkan kebijakan RS; skor inherent/residual."
+                                          ],
+                               "workflow":  [
+                                                "Identifikasi → penilaian → kontrol → RTP → evaluasi efektivitas → residual risk → review."
+                                            ],
+                               "efficiency":  [
+                                                  "Local score preview; aggregate matrix incremental; versioned matrix; delta sync untuk scope aman; lazy evidence."
+                                              ],
+                               "acceptance":  [
+                                                  "Matriks versioning, skor ekstrem/null, perubahan kontrol, relasi IKP/indikator/RTL, FMEA ownership, concurrency edit."
+                                              ]
+                           },
+                  "staff":  {
+                                "crumb":  [
+                                              "Manajemen Rumah Sakit",
+                                              "Sumber Daya Manusia"
+                                          ],
+                                "title":  "SDM, OPPE dan FPPE",
+                                "subtitle":  "Kompetensi \u0026 evaluasi tenaga • data sintetis",
+                                "pattern":  "Split + Workflow + Analytical",
+                                "tabs":  [
+                                             "Direktori",
+                                             "Kompetensi",
+                                             "OPPE",
+                                             "FPPE"
+                                         ],
+                                "layout":  [
+                                               "Direktori, tim, profil tenaga, kompetensi, OPPE/FPPE sesuai baseline."
+                                           ],
+                                "workflow":  [
+                                                 "Pilih tenaga dan periode → telaah kriteria → review berwenang → final → tindak lanjut."
+                                             ],
+                                "efficiency":  [
+                                                   "Lazy profile/period, summary scoped, filter server; hindari preload semua staf."
+                                               ],
+                                "acceptance":  [
+                                                   "Field masking, role/unit scope, versi penilaian, back/refresh dan konflik edit."
+                                               ]
+                            },
+                  "training-iht":  {
+                                       "crumb":  [
+                                                     "Pendidikan dan Pelatihan",
+                                                     "In House Training"
+                                                 ],
+                                       "title":  "In House Training",
+                                       "subtitle":  "Kegiatan, peserta \u0026 evaluasi • data sintetis",
+                                       "pattern":  "Workflow + Document Evidence + Spreadsheet",
+                                       "tabs":  [
+                                                    "Kegiatan",
+                                                    "Peserta",
+                                                    "Kehadiran",
+                                                    "Evaluasi"
+                                                ],
+                                       "layout":  [
+                                                      "Kegiatan, peserta, jadwal, materi, kehadiran, hasil evaluasi, bukti dan laporan."
+                                                  ],
+                                       "workflow":  [
+                                                        "Daftar kegiatan → peserta → pelaksanaan → evaluasi → pelaporan."
+                                                    ],
+                                       "efficiency":  [
+                                                          "Batch administrasi peserta; dedup; template reuse; summary per kegiatan."
+                                                      ],
+                                       "acceptance":  [
+                                                          "Tab IHT dan orientasi tidak tercampur; batch retry aman; rekap sesuai daftar peserta aktual."
+                                                      ]
+                                   },
+                  "training-orientation":  {
+                                               "crumb":  [
+                                                             "Pendidikan dan Pelatihan",
+                                                             "Orientasi Mahasiswa"
+                                                         ],
+                                               "title":  "Orientasi Mahasiswa",
+                                               "subtitle":  "Rotasi \u0026 evaluasi mahasiswa • data sintetis",
+                                               "pattern":  "Workflow + Document Evidence + Spreadsheet",
+                                               "tabs":  [
+                                                            "Kegiatan",
+                                                            "Peserta",
+                                                            "Rotasi",
+                                                            "Evaluasi"
+                                                        ],
+                                               "layout":  [
+                                                              "Kegiatan, peserta, jadwal rotasi, kehadiran, hasil evaluasi, bukti dan laporan; terpisah dari IHT."
+                                                          ],
+                                               "workflow":  [
+                                                                "Daftar kegiatan → peserta → rotasi → evaluasi → pelaporan."
+                                                            ],
+                                               "efficiency":  [
+                                                                  "Batch administrasi peserta; dedup; template reuse; summary per kegiatan."
+                                                              ],
+                                               "acceptance":  [
+                                                                  "Tab IHT dan orientasi tidak tercampur; batch retry aman; rekap sesuai daftar peserta aktual."
+                                                              ]
+                                           },
+                  "executive-rtl":  {
+                                        "crumb":  [
+                                                      "Direktur dan Dewan Pengawas",
+                                                      "Rekomendasi dan Rencana Tindak Lanjut"
+                                                  ],
+                                        "title":  "Rekomendasi dan RTL",
+                                        "subtitle":  "Snapshot eksekutif \u0026 pengawasan • data sintetis",
+                                        "pattern":  "Command Center + Workflow + Document Evidence",
+                                        "tabs":  [
+                                                     "Snapshot Eksekutif",
+                                                     "Rekomendasi",
+                                                     "RTL",
+                                                     "Keputusan"
+                                                 ],
+                                        "layout":  [
+                                                       "Executive snapshot, rekomendasi dan RTL, keputusan, risiko strategis, bukti dan efektivitas."
+                                                   ],
+                                        "workflow":  [
+                                                         "Telaah temuan → keputusan → PIC → deadline → review hasil."
+                                                     ],
+                                        "efficiency":  [
+                                                           "Summary period snapshot; drill-down lazy dan sesuai scope; tidak refresh terus menerus."
+                                                       ],
+                                        "acceptance":  [
+                                                           "Rekomendasi traceable; pembatasan role; status overdue benar; tampilan tidak menyatakan selesai tanpa evaluasi."
+                                                       ]
+                                    }
+              }
+}

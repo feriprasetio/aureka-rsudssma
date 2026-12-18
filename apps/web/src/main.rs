@@ -1,5 +1,8 @@
 #![forbid(unsafe_code)]
 
+#[cfg(target_arch = "wasm32")]
+mod aureka_app;
+
 #[cfg(any(test, target_arch = "wasm32"))]
 mod actionable_dashboard;
 
@@ -897,7 +900,7 @@ mod preview {
 #[cfg(target_arch = "wasm32")]
 fn main() {
     use leptos::{mount::mount_to_body, prelude::*};
-    mount_to_body(|| view! { <preview::App/> });
+    mount_to_body(|| view! { <aureka_app::AurekaApp/> });
 }
 
 #[cfg(not(target_arch = "wasm32"))]
