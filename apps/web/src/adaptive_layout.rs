@@ -13,12 +13,6 @@ pub fn WorkspaceHeading(
     staff: bool,
 ) -> impl IntoView {
     let (_, description) = crate::empty_workspace::page_info(&destination);
-    let pattern = match destination.module {
-        Module::Safety if destination.section == "overview" => "workflow",
-        Module::Settings => "settings",
-        Module::Nara => "assistant",
-        _ => workspace_pattern(&destination),
-    };
     let active = active_legacy_href(&destination);
     let category = LEGACY_GROUPS
         .iter()
@@ -50,7 +44,7 @@ pub fn WorkspaceHeading(
             </nav>
             <h1>{label}</h1>
             {staff.then(|| view! {
-                <DetailToggle panel=panel pattern=pattern/>
+                <DetailToggle panel=panel/>
                 <p class="page-deck">{description}</p>
             })}
         </header>
@@ -245,22 +239,8 @@ impl DetailPanel {
 }
 
 #[component]
-pub fn DetailToggle(panel: DetailPanel, pattern: &'static str) -> impl IntoView {
-    let label = match pattern {
-        "command-center" => "Command Center",
-        "document-evidence" => "Document & Evidence",
-        "analytical" => "Analytical",
-        "workflow" => "Workflow",
-        "spreadsheet" => "Spreadsheet",
-        "settings" => "Settings",
-        "assistant" => "Assistant",
-        _ => "Split",
-    };
+pub fn DetailToggle(panel: DetailPanel) -> impl IntoView {
     view! {
-        <span class="pattern-chip">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 8 10-6 10 6-10 6zM2 14l10 6 10-6"/></svg>
-            {label}
-        </span>
         <button type="button" class="secondary detail-toggle" aria-controls="context-panel"
             aria-expanded=move || panel.open.get().to_string() on:click=move|_|panel.open.update(|v|*v = !*v)>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12Q12-5 22 12Q12 29 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
@@ -275,6 +255,9 @@ pub fn ContextPanel(panel: DetailPanel, title: &'static str, children: Children)
         panel.open.set(false);
         if let Ok(Some(button)) = document().query_selector(".detail-toggle") {
             let _ = button.dyn_into::<web_sys::HtmlElement>().map(|b| b.focus());
+        }
+        if let Ok(event) = web_sys::Event::new("aureka-detail-closed") {
+            let _ = window().dispatch_event(&event);
         }
     };
     view! {
@@ -327,7 +310,7 @@ pub fn ModuleDetail(
                     <div aria-live="polite">{move||panel.row.get().map(|(i,text)|view!{
                         <div class="row-result"><span class="context-label">"Baris "{i+1}</span><strong>{text}</strong></div>
                     })}</div>
-                    <ol class="context-steps"><li>"Pilih periode dan muat data."</li><li>"Tambahkan atau edit baris."</li><li>"Periksa hasil dan simpan ke Neon."</li></ol>
+                    <ol class="context-steps"><li>"Pilih periode dan muat data."</li><li>"Tambahkan atau edit baris."</li><li>"Periksa hasil sebelum menyimpan."</li></ol>
                 }.into_any()
             }else{view!{<p>{desc}</p>}.into_any()}}
             {(!links.is_empty()).then(||view!{

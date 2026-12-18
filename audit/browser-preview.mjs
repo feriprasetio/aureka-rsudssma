@@ -757,7 +757,7 @@ try {
  await native.locator('#native-refresh').click();
  await native.getByRole('status').filter({hasText:'Sesi diperbarui.'}).waitFor();
  await native.locator('#native-logout').click();
- await native.getByRole('status').filter({hasText:'Sesi server diakhiri.'}).waitFor();
+ await native.getByRole('status').filter({hasText:'Anda telah keluar.'}).waitFor();
  assert.equal(await native.locator('#native-active').count(),0);
  assert.equal(nativeCalls,3);
  assert.equal(await page.evaluate(()=>JSON.stringify(localStorage).includes('a'.repeat(64))),false);

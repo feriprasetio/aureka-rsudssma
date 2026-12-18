@@ -323,10 +323,15 @@ mod ui {
             "{} tercapai · {} belum tercapai · {} belum dinilai",
             targets.met, targets.miss, targets.unknown
         );
+        let no_report = if staff {
+            "Laporan belum tersedia"
+        } else {
+            "Sumber data belum terhubung"
+        };
         let target_total = if fixture_mode {
             format!("{} profil aktif (contoh)", targets.total)
         } else {
-            "Sumber data belum terhubung".to_owned()
+            no_report.to_owned()
         };
         view! {
             <section id="actionable-dashboard" data-preview=(!fixture_mode).to_string() class="panel" aria-labelledby="dashboard-title"
@@ -343,11 +348,10 @@ mod ui {
                         {preview.then(|| view! {
                             <span id="dashboard-only-status" role="status">"Pratinjau · Data produksi belum terhubung"</span>
                         })}
-                        {staff.then(||view!{<nav class="workspace-breadcrumb" aria-label="Jejak halaman"><span aria-current="page">"Dashboard"</span></nav>})}
                         <h1 id="dashboard-title">{if staff {"Dashboard"}else{"Dashboard mutu & keselamatan pasien"}}</h1>
                         {staff.then(||view!{
-                            <crate::adaptive_layout::DetailToggle panel=panel pattern="command-center"/>
-                            <p class="page-deck">"Ringkasan prioritas • Mutu dan keselamatan pasien"</p>
+                            <crate::adaptive_layout::DetailToggle panel=panel/>
+                            <p class="page-deck">"Mutu dan keselamatan pasien"</p>
                         })}
                         {fixture_mode.then(|| view! { <p class="intro">"Data contoh"</p> })}
                     </div>
@@ -363,7 +367,7 @@ mod ui {
                     {staff.then(||view!{
                         <label class="priority-search">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
-                            <input type="search" placeholder="Cari prioritas…" aria-label="Cari prioritas" disabled=move||!show_actions.get() on:input=move|ev|{query.set(event_target_value(&ev));selected.set(None);}/>
+                            <input type="search" placeholder="Cari prioritas…" aria-label="Cari prioritas" prop:value=move||query.get() disabled=move||!show_actions.get() on:input=move|ev|{query.set(event_target_value(&ev));selected.set(None);}/>
                         </label>
                     })}
                 </header>
@@ -387,9 +391,9 @@ mod ui {
                     <p class="hint" role="status">{move || if saved_ok.get() { "Pilihan panel tersimpan di browser ini." } else { "Penyimpanan browser tidak tersedia. Perubahan berlaku sementara." }}</p>
                     <div class="dashboard-controls">
                         <label><input type="checkbox" prop:checked=move || show_actions.get()
-                            on:change=move |event| show_actions.set(event_target_checked(&event))/>" Perhatian manajemen"</label>
+                            on:change=move |event| { show_actions.set(event_target_checked(&event)); query.set(String::new()); selected.set(None); tab.set("summary"); }/>" Perhatian manajemen"</label>
                         <label><input type="checkbox" prop:checked=move || show_trend.get()
-                            on:change=move |event| show_trend.set(event_target_checked(&event))/>" Tren mutu"</label>
+                            on:change=move |event| { show_trend.set(event_target_checked(&event)); tab.set("summary"); }/>" Tren mutu"</label>
                         <label><input type="checkbox" prop:checked=move || show_progress.get()
                             on:change=move |event| show_progress.set(event_target_checked(&event))/>" Progres PIC"</label>
                         <label><input type="checkbox" prop:checked=move || show_activity.get()
@@ -422,7 +426,7 @@ mod ui {
                         hidden=move || !pic_reporting_active(&period.get())>
                         <h4>"PIC sudah melapor"<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v17H6zM9 4V2h6v2M9 12l2 2 4-5"/></svg></h4>
                         <p><strong class="portal-value">{pic_value}</strong></p>
-                        <p>{if fixture_mode { pic_detail } else { "Sumber data belum terhubung".to_owned() }}</p>
+                        <p>{if fixture_mode { pic_detail } else { no_report.to_owned() }}</p>
                         <a class="workspace-shortcut" href="#/indikator-mutu/monitoring/kinerja-pic">"Monitoring PIC"</a>
                     </article>
                     <article id="dashboard-quality-kpi" class="portal-card">
@@ -508,7 +512,7 @@ mod ui {
                     <p class="hint">"Belum ada aktivitas terverifikasi yang dapat ditampilkan."</p>
                     <a class="workspace-shortcut" href="#/indikator-mutu/monitoring/kinerja-pic">"Lihat semua"</a>
                 </section>
-                {(!fixture_mode).then(|| view! {
+                {(!fixture_mode && !staff).then(|| view! {
                     <section id="dashboard-source-status" aria-label="Ketersediaan data dashboard">
                         <h2>"Status sumber data"</h2>
                         <p role="status">{move || if pic_reporting_active(&period.get()) { "0 dari 4 sumber terhubung" } else { "0 dari 3 sumber terhubung" }}</p>

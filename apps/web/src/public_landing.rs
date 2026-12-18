@@ -6,7 +6,7 @@ const SECTIONS: [(&str, &str, &str, &str); 4] = [
     (
         "landing-mutu",
         "Indikator Mutu",
-        "Katalog nasional indikator mutu rumah sakit. Capaian dan periode pelaporan belum tersedia di beranda ini.",
+        "Telusuri indikator nasional mutu rumah sakit berdasarkan nama atau kode.",
         "#/indikator-mutu",
     ),
     (
@@ -102,7 +102,7 @@ pub fn PublicLanding(mode: RwSignal<String>) -> impl IntoView {
                         <p>{description}</p>
                         {(id == "landing-mutu").then(|| view! { <PublicIndicatorCatalog/> })}
                         {if href.starts_with("https://") {
-                            view! { <a href=href rel="noreferrer">"Buka verifikasi di portal lama AUREKA"</a> }.into_any()
+                            view! { <a href=href rel="noreferrer">"Verifikasi sertifikat di portal AUREKA"</a> }.into_any()
                         } else {
                             view! { <a href=href>{format!("Buka {label}")}</a> }.into_any()
                         }}

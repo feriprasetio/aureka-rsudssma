@@ -128,12 +128,15 @@ try {
     catch{return route.abort();}
   });
   const page=await context.newPage();
+  const errors=[];
+  page.on("pageerror",error=>errors.push(error.message));
   await page.goto(base.href+"#/dashboard");
   await page.locator("#native-session").waitFor();
   await page.getByRole("button",{name:supabase?"Masuk":"Login with Google",exact:true}).waitFor();
   assert.equal(await page.locator("#workspace-nav,#actionable-dashboard,#native-password,#login-visual-review,#staff-portal-unavailable").count(),0);
   assert.equal(await page.locator('a[href*="login-review.html"]').count(),0);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  assert.equal(await page.locator("#mode, #theme").filter({visible:true}).count(),0);
   await page.goto(base.href+"#landing");
   await page.locator("#public-landing").waitFor();
   await page.locator("#gateway-access").click();
@@ -157,8 +160,35 @@ try {
   assert.equal(sessionReadbacks,1);
   if(supabase)assert.equal(supabaseLogins,1);
   assert.equal(await page.locator(".tool-directory nav a").count(),8);
+  assert.equal(await page.locator(".pattern-chip,#dashboard-source-status").count(),0);
+  for(const size of [{width:320,height:568},{width:736,height:360},{width:769,height:650},{width:1280,height:720}]) {
+    await page.setViewportSize(size);
+    // Leptos updates the detail state on the next resize event.
+    await page.locator(".detail-toggle[aria-expanded="+(size.width>=1180)+"]").waitFor();
+    const account=page.locator(".account-menu summary");
+    const menu=page.locator("#mobile-menu-toggle");
+    if(size.width<=768){
+      await menu.click();
+      await page.locator("#workspace-nav.mobile-menu-open").waitFor();
+    }
+    for(const [trigger,popup] of [[".account-menu summary",".account-menu-panel"],[".import-center summary",".import-center nav"],["#header-appearance-trigger",".workspace-header-preferences"],[".header-search-trigger","#workspace-search-panel"]]){
+      await page.locator(trigger).click();
+      const rect=await page.locator(popup).boundingBox();
+      assert.ok(rect && rect.x>=-1 && rect.y>=0 && rect.x+rect.width<=size.width+1 && rect.y+rect.height<=size.height+1,JSON.stringify({size,popup,rect}));
+      assert.equal(await page.locator(".workspace-topbar details[open], .header-search-trigger[aria-expanded=true]").count(),1,popup);
+      assert.equal(await menu.getAttribute("aria-expanded"),"false");
+    }
+    await page.keyboard.press("Escape");
+    await account.click();
+    await page.keyboard.press("Escape");
+    assert.equal(await page.locator(".account-menu-panel").isVisible(),false);
+    assert.equal(await account.evaluate(el=>el===document.activeElement),true);
+  }
+  await page.setViewportSize({width:390,height:844});
   const detail=page.locator("#context-panel");
   const toggle=page.locator(".detail-toggle");
+  await detail.waitFor({state:"hidden"});
+  assert.equal(await toggle.getAttribute("aria-expanded"),"false");
   assert.equal(await detail.isVisible(),false);
   await page.getByRole("searchbox",{name:"Cari prioritas"}).fill("Risiko");
   assert.equal(await page.locator(".priority-item").count(),1);
@@ -189,13 +219,19 @@ try {
     const save=localSheet.locator("#sheet-save");
     const sync=localSheet.locator("#sheet-sync");
     const month=await localSheet.locator('input[type=month]').inputValue();
-    await save.click();
+    await page.keyboard.press("Control+s");
     await sync.filter({hasText:"versi 1"}).waitFor();
+    const period=localSheet.locator('input[type=month]');
+    await period.fill(month==="2024-01"?"2024-02":"2024-01");
+    assert.equal(await localSheet.locator(".sheet-table").isVisible(),false);
+    assert.equal(await save.isDisabled(),true);
+    await period.fill(month);
+    assert.equal(await localSheet.locator(".sheet-table").isVisible(),true);
     assert.deepEqual(sheets.get("fmea/"+month),{revision:1,rows:[[4,1,1]]});
     await page.goto(base.href+"#/dashboard");
     await page.locator("#actionable-dashboard").waitFor();
     await page.goto(base.href+"#/manajemen-risiko/fmea");
-    await sync.filter({hasText:"Dimuat dari Neon"}).waitFor();
+    await sync.filter({hasText:"Data dimuat"}).waitFor();
     await localSheet.getByRole("button",{name:"Edit",exact:true}).click();
     const first=localSheet.locator('input[type=number]').first();
     assert.equal(await first.inputValue(),"4");
@@ -211,12 +247,21 @@ try {
     await save.click();
     await sync.filter({hasText:"Versi berubah"}).waitFor();
     assert.deepEqual(sheets.get("fmea/"+month).rows,[[3,1,1]]);
+    assert.equal(await save.isDisabled(),true);
+    const warning=page.waitForEvent("dialog");
+    const navigate=page.locator('[data-mobile-destination="#/dashboard"]').click();
+    await (await warning).dismiss();
+    await navigate;
+    assert.equal(new URL(page.url()).hash,"#/manajemen-risiko/fmea");
   }
   await localSheet.locator("#sheet-csv summary").click();
   await localSheet.getByRole("button",{name:"Kosongkan"}).click();
   const csvFile=localSheet.locator('input[type=file]');
   await csvFile.setInputFiles({name:"fmea.csv",mimeType:"text/csv",buffer:Buffer.from("keparahan;kejadian;deteksi\n4;1;1")});
   await localSheet.getByText("RPN 4 · Prioritas Tinggi",{exact:true}).waitFor();
+  await csvFile.setInputFiles({name:"invalid.csv",mimeType:"text/csv",buffer:Buffer.from("bad")});
+  await localSheet.getByRole("status").filter({hasText:"Berkas ditolak"}).waitFor();
+  assert.equal(await localSheet.locator(".sheet-table tbody tr").count(),1);
   const saved=await localSheet.locator('[download="aureka-masukan.csv"]').getAttribute('href');
   assert.ok(decodeURIComponent(saved).endsWith("keparahan;kejadian;deteksi\r\n4;1;1"));
   await localSheet.locator('textarea').fill("keparahan;kejadian;deteksi\n1;2;9");
@@ -231,6 +276,7 @@ try {
   await guide.press("Enter");
   await page.locator("#nara-local-guidance article").getByText("Metode FMEA").waitFor();
   const artifacts=page.locator("#nara-artifact-workspace");
+  assert.equal(await artifacts.locator("article").isVisible(),false);
   await artifacts.locator('textarea').fill("| Ruang | Jumlah |\n| --- | --- |\n| A | 7 |");
   await artifacts.getByRole("button",{name:"Baca artefak"}).click();
   await artifacts.getByText("7",{exact:true}).first().waitFor();
@@ -392,10 +438,10 @@ try {
       assert.equal(await page.locator("#preview").count(),0,hash+" mounted local laboratory");
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,hash+" horizontal page overflow at "+viewport.width);
       if(!cloudflare && await workspace.locator(".local-sheet").count()){
-        await workspace.locator("#sheet-sync").filter({hasText:/Dimuat dari Neon|Belum ada data/}).waitFor();
+        await workspace.locator("#sheet-sync").filter({hasText:/Data dimuat|Belum ada data/}).waitFor();
         assert.equal(await workspace.locator(".empty-register").count(),0);
       }
-      assert.equal(await workspace.locator(".pattern-chip").count(),1,hash);
+      assert.equal(await workspace.locator(".pattern-chip").count(),0,hash);
       assert.equal(await workspace.locator("#context-panel").count(),1,hash);
       assert.equal(await detail.isVisible(),viewport.width>=1180,hash);
       if(viewport.width>=1180){
@@ -492,9 +538,10 @@ try {
 
   await page.evaluate(()=>{window.location.hash="#/pengaturan/security";});
   await page.locator("#verified-account-workspace").getByRole("button",{name:"Keluar dari AUREKA"}).click();
-  await page.locator("#native-session").getByText("Sesi server diakhiri.").waitFor();
+  await page.locator("#native-session").getByText("Anda telah keluar.").waitFor();
   assert.equal(sessionRevocations,1);
   await page.evaluate(()=>{window.location.hash="#/dashboard";});
   await page.locator("#native-session").waitFor();
   assert.equal(await page.locator("#actionable-dashboard").count(),0);
+  assert.deepEqual(errors,[]);
 }finally{await browser.close();}

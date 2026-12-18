@@ -56,6 +56,7 @@ CREATE FUNCTION aureka_worksheets.exchange(p_hash text, p_section text, p_month 
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $sheet$
 DECLARE
     actor uuid; scope_id bigint; d date; width integer; rec aureka_worksheets.sheets%ROWTYPE;
+    csv_bytes integer;
     row_data jsonb; n bigint[]; seen integer[]:='{}'; invalid constant jsonb:='{"status":400}';
 BEGIN
     IF p_hash IS NULL OR p_hash !~ '^[0-9a-f]{64}$' THEN RETURN '{"status":401}'; END IF;
@@ -76,9 +77,16 @@ BEGIN
         WHERE author=actor AND room=scope_id AND section=p_section AND period=d;
         IF NOT FOUND THEN RETURN '{"status":200,"revision":0,"rows":[]}'; END IF;
     ELSE
-        IF p_revision IS NULL OR p_revision<0 OR p_rows IS NULL
+        IF p_revision IS NULL OR p_revision NOT BETWEEN 0 AND 2147483646 OR p_rows IS NULL
           OR jsonb_typeof(p_rows)<>'array' OR octet_length(p_rows::text)>98304 THEN RETURN invalid; END IF;
         IF jsonb_array_length(p_rows) NOT BETWEEN 1 AND 250 THEN RETURN invalid; END IF;
+        -- Only the 41-column Real Cost sheet can exceed the editor's
+        -- 64 KiB limit within 250 rows. Count header and line endings too.
+        IF width=41 THEN
+            SELECT length('tarif_rs;tarif_inacbg;total_tarif;poli_eks;total_billing') + 1
+                 + sum(length(';biaya_'||i||';billing_'||i))
+              INTO csv_bytes FROM generate_series(1,18) i;
+        END IF;
         FOR row_data IN SELECT value FROM jsonb_array_elements(p_rows) LOOP
             IF jsonb_typeof(row_data)<>'array' THEN RETURN invalid; END IF;
             IF jsonb_array_length(row_data)<>width OR EXISTS(
@@ -86,6 +94,10 @@ BEGIN
             ) THEN RETURN invalid; END IF;
             n:=ARRAY(SELECT value::bigint FROM jsonb_array_elements_text(row_data));
             IF 1000000000000 < ANY(n) THEN RETURN invalid; END IF;
+            IF width=41 THEN
+              csv_bytes:=csv_bytes+length(array_to_string(n,';'))+1;
+              IF csv_bytes>65536 THEN RETURN invalid; END IF;
+            END IF;
             IF p_section IN ('risk-overview','register','fmea','fmea-overview','fmea-reactive') THEN
               IF 1>ANY(n) OR 5<ANY(n) THEN RETURN invalid; END IF;
             ELSIF width=2 AND n[1]>n[2] THEN RETURN invalid;

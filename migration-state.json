@@ -1,4 +1,45 @@
 {
+  "staff_workspace_reliability": {
+    "status": "implemented_pending_ci",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "target_sha": "af5eb19ff4dda840d9ad1327cac0c0981335a83e",
+    "target_parent_sha": "82691bf66a756c29c01b1a7796ba71d32e5ce2c6",
+    "changed_files": [
+      "apps/web/src/actionable_dashboard.rs",
+      "apps/web/src/adaptive_layout.rs",
+      "apps/web/src/main.rs",
+      "apps/web/src/nara_workspace.rs",
+      "apps/web/src/native_session_client.rs",
+      "apps/web/src/public_landing.rs",
+      "apps/web/src/quality_aggregate.rs",
+      "apps/web/src/worksheet.rs",
+      "apps/web/style.css",
+      "apps/web/workspace-shell.js",
+      "audit/browser-github-production.mjs",
+      "audit/browser-preview.mjs",
+      "audit/github-auth-gateway.test.mjs",
+      "audit/worksheet-db-test.sh",
+      "crates/engine/src/oppe_score.rs",
+      "crates/github-auth-gateway/index.mjs",
+      "db/neon/staff_worksheets.sql",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "commands": [
+      "cargo fmt --all --check",
+      "cargo test --locked --workspace",
+      "bash audit/worksheet-db-test.sh",
+      "node --test audit/{supabase-managed-panel,github-auth-gateway,pages-service-proxy,managed-auth-panel}.test.mjs",
+      "npm run test:neon"
+    ],
+    "ci_evidence": "Local native workspace tests, gateway and authentication tests, isolated PostgreSQL 18 worksheet and 21-section gateway round trips passed. GitHub Pages production release workflow validates browser interactions before publication.",
+    "remaining_blockers": [
+      "No live clinical cutover or production writes. Gateway and SQL changes require separate backend rollout."
+    ],
+    "next_gate": "Verify CI and live GitHub Pages staff marker. Validate service changes separately before any approved rollout.",
+    "release_allowed": false
+  },
   "staff_adaptive_workspace": {
     "status": "implemented_pending_ci",
     "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
