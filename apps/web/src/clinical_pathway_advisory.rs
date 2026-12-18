@@ -2,7 +2,7 @@
 use aureka_engine::clinical_pathway as cp;
 
 #[derive(Clone, Copy)]
-enum Measure {
+pub(crate) enum Measure {
     Ppa,
     Component,
     Episode,
@@ -12,7 +12,7 @@ fn parse_count(raw: &str) -> Option<usize> {
     raw.trim().parse::<usize>().ok().filter(|n| *n <= 1000)
 }
 
-fn calculate(measure: Measure, counts: [usize; 4]) -> cp::Rate {
+pub(crate) fn calculate(measure: Measure, counts: [usize; 4]) -> cp::Rate {
     let mut input = cp::PathwayInput::default();
     for (i, count) in counts.into_iter().enumerate() {
         match measure {

@@ -36,13 +36,38 @@
   }
   const appearance = () => find('.workspace-topbar .header-appearance[open]');
   const search = () => find('.header-search-trigger[aria-expanded="true"]');
+  const imports = () => find('.import-center[open]');
+  document.addEventListener('click', event => {
+    const link = event.target.closest('.import-center a');
+    if (!link) return;
+    imports()?.removeAttribute('open');
+    const focusFile = () => requestAnimationFrame(() => {
+      if (location.hash !== link.hash) return;
+      const panel = find('#csv-preflight');
+      if (panel) {
+        panel.open = true;
+        panel.querySelector('summary').focus();
+        panel.scrollIntoView({block:'center'});
+      }
+    });
+    if (location.hash === link.hash) focusFile();
+    else window.addEventListener('hashchange', focusFile, {once:true});
+  });
   function dismiss(target) {
+    if (!target.closest('.import-center')) imports()?.removeAttribute('open');
     if (!target.closest('.header-appearance')) appearance()?.removeAttribute('open');
     if (!target.closest('.header-search') && search()) window.dispatchEvent(new Event('aureka-dismiss-search'));
   }
   document.addEventListener('pointerdown', e => dismiss(e.target));
   document.addEventListener('focusin', e => dismiss(e.target));
   document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && imports()) {
+      const panel = imports();
+      panel.open = false;
+      panel.querySelector('summary').focus();
+      e.preventDefault();
+      return;
+    }
     if (e.key === 'Escape' && appearance() && e.target.closest('.header-appearance')) {
       e.preventDefault();
       e.stopPropagation();

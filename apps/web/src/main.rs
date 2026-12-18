@@ -30,6 +30,9 @@ mod workspace_forms;
 #[cfg(target_arch = "wasm32")]
 mod workbook_workspace;
 
+#[cfg(any(test, target_arch = "wasm32"))]
+mod worksheet;
+
 #[cfg(target_arch = "wasm32")]
 mod document_preview;
 
@@ -411,6 +414,21 @@ mod preview {
                     <div class="preferences">
                         <Show when=move || !entry_route()>
                             <crate::workspace_tools::WorkspaceSearch/>
+                            {(!dashboard_only && production).then(|| view!{
+                                <details class="import-center">
+                                    <summary aria-label="Impor berkas">
+                                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/></svg>
+                                        <span>"Impor"</span>
+                                    </summary>
+                                    <nav aria-label="Pilih tujuan impor">
+                                        <strong>"Periksa berkas"</strong>
+                                        <p>"Pilih tujuan untuk membuka pemeriksaan lokal tanpa mengunggah data."</p>
+                                        {aureka_contracts::navigation::CENTRAL_IMPORT_TARGETS.iter().map(|target|view!{
+                                            <a href=target.href>{target.label}</a>
+                                        }).collect_view()}
+                                    </nav>
+                                </details>
+                            })}
                         </Show>
                         <Show when=move || landing_route() || !entry_route()>
                             <button type="button" class="public-theme-toggle" on:click=move |_| {
@@ -773,11 +791,14 @@ mod preview {
                                             <crate::native_session_client::VerifiedAccountWorkspace login=login account_name=account_name notice=account_notice busy=account_busy security=destination.section == "security"/>
                                         })}
                                         {hosted_quality.then(|| view! { <crate::quality_aggregate::HostedQualityReader login=login profile_only=destination.section == "profile-indicators"/> })}
-                                        {(!hosted_quality && !(destination.module == Module::Settings && (destination.section == "appearance" || (production && matches!(destination.section.as_str(), "profile" | "security"))))).then(|| view! {
-                                            <crate::empty_workspace::EmptyWorkspace destination=destination.clone()/>
-                                        })}
                                         {(destination.module == Module::Nara).then(|| view! {
                                             <crate::nara_workspace::HostedNara/>
+                                        })}
+                                        {production.then(||crate::worksheet::for_route(&destination).map(|tool|view!{
+                                            <crate::worksheet::Worksheet tool=tool/>
+                                        }))}
+                                        {(!hosted_quality && !(destination.module == Module::Settings && (destination.section == "appearance" || (production && matches!(destination.section.as_str(), "profile" | "security"))))).then(|| view! {
+                                            <crate::empty_workspace::EmptyWorkspace destination=destination.clone()/>
                                         })}
                                         {(production && destination.module == Module::Risk && matches!(destination.section.as_str(), "overview" | "register" | "fmea" | "fmea-overview") || production && destination.module == Module::Safety && destination.section == "fmea-reactive").then(|| view! {
                                             <crate::risk_workspace::RiskAdvisory fmea=matches!(destination.section.as_str(), "fmea" | "fmea-overview" | "fmea-reactive")/>
@@ -790,7 +811,11 @@ mod preview {
                                         })}
                                         {aureka_contracts::navigation::CENTRAL_IMPORT_TARGETS.iter().any(|target|
                                             aureka_contracts::navigation::resolve_workspace_hash(target.href) == destination
-                                        ).then(|| view! { <crate::workbook_workspace::CsvPreflight/> })}
+                                        ).then(|| if production && destination.module == Module::Quality && destination.section == "audit-indicators" {
+                                            view!{<crate::workbook_workspace::WorkbookWorkspace/>}.into_any()
+                                        }else{
+                                            view!{<crate::workbook_workspace::CsvPreflight/>}.into_any()
+                                        })}
                                     }.into_any() }}
                                     {related.filter(|(href, _)| crate::staging_session::local_origin() || href.starts_with("#/")).map(|(href, label)| view! {
                                         <p><a class="workspace-shortcut" href=href>{label}</a></p>

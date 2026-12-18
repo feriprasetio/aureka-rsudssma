@@ -137,6 +137,37 @@ try {
   await page.waitForURL(url=>url.hash==="#/dashboard");
   assert.equal(sessionReadbacks,1);
   if(supabase)assert.equal(supabaseLogins,1);
+  // Exercise the same authenticated build at the project subpath, with only
+  // synthetic inputs. Neither the calculator nor the guides need a network call.
+  await page.locator('.import-center summary').click();
+  assert.equal(await page.locator('.import-center nav a').count(),9);
+  await page.keyboard.press("Escape");
+  assert.equal(await page.locator('.import-center nav').isVisible(),false);
+  await page.locator('.import-center summary').click();
+  await page.locator('.import-center a[href="#/indikator-mutu/form-logbook"]').click();
+  await page.locator('#csv-preflight[open]').waitFor();
+  await page.locator('#workbook-inspector input[accept*="xlsx"]').waitFor();
+  await page.goto(base.href+"#/manajemen-risiko/fmea");
+  const localSheet=page.locator(".local-sheet");
+  const csvFile=localSheet.locator('input[type=file]');
+  await csvFile.setInputFiles({name:"fmea.csv",mimeType:"text/csv",buffer:Buffer.from("keparahan;kejadian;deteksi\n4;1;1")});
+  await localSheet.getByText("RPN 4 · Prioritas Tinggi",{exact:true}).waitFor();
+  const saved=await localSheet.locator('[download="aureka-masukan.csv"]').getAttribute('href');
+  assert.ok(decodeURIComponent(saved).endsWith("keparahan;kejadian;deteksi\r\n4;1;1"));
+  await localSheet.locator('textarea').fill("keparahan;kejadian;deteksi\n1;2;9");
+  assert.equal(await localSheet.locator("ol").count(),0);
+  await localSheet.getByRole('button',{name:'Hitung lembar kerja'}).click();
+  assert.match(await localSheet.getByRole('status').innerText(),/Baris 2/);
+  await page.goto(base.href+"#/nara-ai");
+  const guide=page.getByRole("searchbox",{name:"Cari panduan NARA"});
+  await guide.fill("FMEA");
+  await guide.press("Enter");
+  await page.locator("#nara-local-guidance article").getByText("Metode FMEA").waitFor();
+  const artifacts=page.locator("#nara-artifact-workspace");
+  await artifacts.locator('textarea').fill("| Ruang | Jumlah |\n| --- | --- |\n| A | 7 |");
+  await artifacts.getByRole("button",{name:"Baca artefak"}).click();
+  await artifacts.getByText("7",{exact:true}).first().waitFor();
+  assert.equal(qualityReads,0);
   // Account Intelligence uses the verified server session, not reference grants.
   await page.evaluate(()=>{window.location.hash="#/pengaturan/profile";});
   await page.locator("#verified-account-workspace").waitFor();

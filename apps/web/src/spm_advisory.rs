@@ -24,7 +24,7 @@ fn count(raw: &str) -> Result<Option<u64>, ()> {
         .ok_or(())
 }
 
-fn monthly(month: u8, numerator: &str, denominator: &str) -> Result<Monthly, ()> {
+pub(crate) fn monthly(month: u8, numerator: &str, denominator: &str) -> Result<Monthly, ()> {
     let input = json!({
         "numerator": count(numerator)?,
         "denominator": count(denominator)?
@@ -37,7 +37,7 @@ fn monthly(month: u8, numerator: &str, denominator: &str) -> Result<Monthly, ()>
     ))
 }
 
-fn month_text(month: &Result<Monthly, ()>) -> String {
+pub(crate) fn month_text(month: &Result<Monthly, ()>) -> String {
     match month {
         Ok(row) if row.totals.status != Status::Invalid => row
             .totals
@@ -47,7 +47,7 @@ fn month_text(month: &Result<Monthly, ()>) -> String {
     }
 }
 
-fn annual_text(rows: &[Result<Monthly, ()>]) -> String {
+pub(crate) fn annual_text(rows: &[Result<Monthly, ()>]) -> String {
     if rows.iter().any(|row| {
         !row.as_ref()
             .is_ok_and(|m| m.totals.status != Status::Invalid)
