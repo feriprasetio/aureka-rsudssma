@@ -19,7 +19,11 @@ pub fn WorkspaceHeading(destination: Destination) -> impl IntoView {
         .find(|item| item.section == destination.section)
         .map(|item| item.label)
         .filter(|name| !name.eq_ignore_ascii_case(label))
-        .filter(|name| !label.to_lowercase().ends_with(&format!(" {}", name.to_lowercase())));
+        .filter(|name| {
+            !label
+                .to_lowercase()
+                .ends_with(&format!(" {}", name.to_lowercase()))
+        });
     view! {
         <header class="workspace-heading">
             <nav class="workspace-breadcrumb" aria-label="Jejak halaman">
