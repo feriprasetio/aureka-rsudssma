@@ -40,6 +40,25 @@
     ],
     "next_gate": "Worker WASM build and local Workerd probe, then verify deployed version"
   },
+  "managed_session_parameters": {
+    "status": "implemented_pending_ci",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "target_sha": "1a08c555e431c16f589bee9eb6ad4fdef29e7200",
+    "changed_files": [
+      "crates/aureka-worker/src/native_auth.rs",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "commands": [
+      "git diff --check",
+      "Synthetic invalid session through the gateway"
+    ],
+    "ci_evidence": "Pending PR checks",
+    "remaining_blockers": [
+      "Active session lookup returned 503 after role check"
+    ],
+    "next_gate": "Test typed statements on Workerd, then live synthetic session rejection"
+  },
   "workspace_preferences_and_preview": {
     "status": "implemented_pending_ci",
     "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",

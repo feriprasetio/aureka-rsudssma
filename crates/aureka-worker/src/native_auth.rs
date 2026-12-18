@@ -3,7 +3,7 @@
 use aureka_engine::native_session::SESSION_SECONDS;
 pub use aureka_engine::native_session::{Login, Session, valid_token};
 use serde::Deserialize;
-use tokio_postgres::Client;
+use tokio_postgres::{Client, types::Type};
 
 #[derive(Debug)]
 pub enum AuthError {
@@ -171,6 +171,13 @@ async fn verify_managed_role(client: &Client) -> Result<()> {
     Ok(())
 }
 
+fn managed_error(stage: &str) -> AuthError {
+    worker::console_error!("AUREKA managed session unavailable at {}", stage);
+    AuthError::Unavailable
+}
+
+// Typed parameters keep values off the SQL text and avoid named statements
+// across Hyperdrive round trips.
 pub(crate) async fn managed_session(
     client: &mut Client,
     issuer: &str,
@@ -181,14 +188,14 @@ pub(crate) async fn managed_session(
         .transaction()
         .await
         .map_err(|_| AuthError::Unavailable)?;
-    tx.query_one(
+    tx.query_typed_one(
         "SELECT set_config('app.managed_issuer',$1,true),set_config('app.managed_subject',$2,true)",
-        &[&issuer, &subject],
+        &[(&issuer, Type::TEXT), (&subject, Type::TEXT)],
     )
     .await
     .map_err(|_| AuthError::Unavailable)?;
     let row = tx
-        .query_opt(
+        .query_typed_opt(
             "SELECT u.id::text,r.code,p.primary_room_id,p.must_change_password
          FROM aureka_auth.external_identity_links m
          JOIN aureka_auth.auth_users u ON u.id=m.user_id
@@ -196,7 +203,7 @@ pub(crate) async fn managed_session(
          JOIN aureka_system.app_roles r ON r.id=p.role_id
          WHERE m.issuer=$1 AND m.subject=$2 AND m.disabled_at IS NULL
            AND u.disabled_at IS NULL AND p.is_active AND p.deactivated_at IS NULL AND r.is_active",
-            &[&issuer, &subject],
+            &[(&issuer, Type::TEXT), (&subject, Type::TEXT)],
         )
         .await
         .map_err(|_| AuthError::Unavailable)?
@@ -226,14 +233,14 @@ pub(crate) async fn managed_login(
         .transaction()
         .await
         .map_err(|_| AuthError::Unavailable)?;
-    tx.query_one(
+    tx.query_typed_one(
         "SELECT set_config('app.managed_issuer',$1,true),set_config('app.managed_subject',$2,true)",
-        &[&issuer, &subject],
+        &[(&issuer, Type::TEXT), (&subject, Type::TEXT)],
     )
     .await
     .map_err(|_| AuthError::Unavailable)?;
     let token: String = tx
-        .query_one("SELECT encode(extensions.gen_random_bytes(32),'hex')", &[])
+        .query_typed_one("SELECT encode(extensions.gen_random_bytes(32),'hex')", &[])
         .await
         .map_err(|_| AuthError::Unavailable)?
         .try_get(0)
@@ -242,9 +249,9 @@ pub(crate) async fn managed_login(
         return Err(AuthError::Unavailable);
     }
     let seconds = i32::try_from(lifetime).map_err(|_| AuthError::Denied)?;
-    tx.execute("INSERT INTO aureka_auth.access_sessions(user_id,token_digest,expires_at,provider_issuer,provider_subject)
+    tx.execute_typed("INSERT INTO aureka_auth.access_sessions(user_id,token_digest,expires_at,provider_issuer,provider_subject)
         VALUES($1::text::uuid,sha256(convert_to($2,'UTF8')),statement_timestamp()+make_interval(secs=>$3::int),$4,$5)",
-        &[&session.user_id,&token,&seconds,&issuer,&subject]).await.map_err(|_| AuthError::Unavailable)?;
+        &[(&session.user_id, Type::TEXT), (&token, Type::TEXT), (&seconds, Type::INT4), (&issuer, Type::TEXT), (&subject, Type::TEXT)]).await.map_err(|_| AuthError::Unavailable)?;
     tx.commit().await.map_err(|_| AuthError::Unavailable)?;
     Ok(Login {
         access_token: token,
@@ -261,13 +268,13 @@ pub(crate) async fn managed_active(client: &mut Client, token: &str) -> Result<S
     let tx = client
         .transaction()
         .await
-        .map_err(|_| AuthError::Unavailable)?;
-    tx.query_one("SELECT set_config('app.current_access_digest',encode(sha256(convert_to($1,'UTF8')),'hex'),true)", &[&token])
-        .await.map_err(|_| AuthError::Unavailable)?;
-    let row = tx.query_opt("SELECT user_id::text,provider_issuer,provider_subject FROM aureka_auth.access_sessions
+        .map_err(|_| managed_error("begin"))?;
+    tx.query_typed_one("SELECT set_config('app.current_access_digest',encode(sha256(convert_to($1,'UTF8')),'hex'),true)", &[(&token, Type::TEXT)])
+        .await.map_err(|_| managed_error("digest"))?;
+    let row = tx.query_typed_opt("SELECT user_id::text,provider_issuer,provider_subject FROM aureka_auth.access_sessions
         WHERE token_digest=sha256(convert_to($1,'UTF8')) AND provider_issuer IS NOT NULL AND revoked_at IS NULL
-        AND created_at<=statement_timestamp() AND expires_at>statement_timestamp()", &[&token])
-        .await.map_err(|_| AuthError::Unavailable)?.ok_or(AuthError::Denied)?;
+        AND created_at<=statement_timestamp() AND expires_at>statement_timestamp()", &[(&token, Type::TEXT)])
+        .await.map_err(|_| managed_error("lookup"))?.ok_or(AuthError::Denied)?;
     let user: String = row.try_get(0).map_err(|_| AuthError::Unavailable)?;
     let issuer: String = row.try_get(1).map_err(|_| AuthError::Unavailable)?;
     let subject: String = row.try_get(2).map_err(|_| AuthError::Unavailable)?;
@@ -288,10 +295,10 @@ pub(crate) async fn managed_logout(client: &mut Client, token: &str) -> Result<(
         .transaction()
         .await
         .map_err(|_| AuthError::Unavailable)?;
-    tx.query_one("SELECT set_config('app.current_access_digest',encode(sha256(convert_to($1,'UTF8')),'hex'),true)", &[&token])
+    tx.query_typed_one("SELECT set_config('app.current_access_digest',encode(sha256(convert_to($1,'UTF8')),'hex'),true)", &[(&token, Type::TEXT)])
         .await.map_err(|_| AuthError::Unavailable)?;
-    tx.execute("UPDATE aureka_auth.access_sessions SET revoked_at=statement_timestamp()
-        WHERE token_digest=sha256(convert_to($1,'UTF8')) AND provider_issuer IS NOT NULL AND revoked_at IS NULL", &[&token])
+    tx.execute_typed("UPDATE aureka_auth.access_sessions SET revoked_at=statement_timestamp()
+        WHERE token_digest=sha256(convert_to($1,'UTF8')) AND provider_issuer IS NOT NULL AND revoked_at IS NULL", &[(&token, Type::TEXT)])
         .await.map_err(|_| AuthError::Unavailable)?;
     tx.commit().await.map_err(|_| AuthError::Unavailable)?;
     Ok(())
