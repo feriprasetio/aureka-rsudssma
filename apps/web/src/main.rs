@@ -797,7 +797,7 @@ mod preview {
                                         {production.then(||crate::worksheet::for_route(&destination).map(|tool|view!{
                                             <crate::worksheet::Worksheet tool=tool login=login section=if destination.section=="overview" {"risk-overview".to_owned()}else{destination.section.clone()}/>
                                         }))}
-                                        {(!hosted_quality && !(destination.module == Module::Settings && (destination.section == "appearance" || (production && matches!(destination.section.as_str(), "profile" | "security"))))).then(|| view! {
+                                        {(!hosted_quality && !(destination.module == Module::Settings && (destination.section == "appearance" || (production && matches!(destination.section.as_str(), "profile" | "security"))))).then(|| {
                                             if production && crate::native_session_client::github_release_location() && crate::worksheet::for_route(&destination).is_some() {
                                                 view! {
                                                     <aside id="workspace-data-unavailable" class="hint" aria-label="Status register resmi">
