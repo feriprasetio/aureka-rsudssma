@@ -244,6 +244,7 @@ mod preview {
             );
         }
         let production = crate::native_session_client::production_origin();
+        let staff_layout = production && !dashboard_only;
         let signed_in = move || {
             login.with(|value| {
                 value
@@ -386,7 +387,7 @@ mod preview {
         let error = RwSignal::new(false);
         let main_content = NodeRef::<leptos::html::Main>::new();
         view! {
-            <div class="shell legacy-arctic-shell" data-entry=move || entry_route().to_string() data-theme=move || theme.get() data-mode=move || mode.get()
+            <div class="shell legacy-arctic-shell" class:staff-layout=move || staff_layout && !entry_route() data-entry=move || entry_route().to_string() data-theme=move || theme.get() data-mode=move || mode.get()
                 data-aureka-text-size=move || crate::appearance_settings::selected(&appearance.get(), "textSize")
                 data-aureka-density=move || crate::appearance_settings::selected(&appearance.get(), "density")
                 data-aureka-table-density=move || crate::appearance_settings::selected(&appearance.get(), "tableDensity")
@@ -573,7 +574,7 @@ mod preview {
                                     }
                                 }>"Tutup"</button>
                             </div>
-                            <p class="eyebrow">"Navigasi AUREKA"</p>
+                            <p class="eyebrow">{if staff_layout {"Dashboard"}else{"Navigasi AUREKA"}}</p>
                             {LEGACY_GROUPS.iter().map(|group| {
                                 if group.id == "command_center" && group.items.len() == 1 {
                                     let home = &group.items[0];
@@ -610,7 +611,7 @@ mod preview {
                                     open=move || {
                                         let layout = spatial.get();
                                         layout.mode == "expanded" && matches!(layout.position, "left" | "right")
-                                            && route().is_some_and(|destination| group.items.iter().any(|item| item.href == active_legacy_href(&destination)))
+                                            && (staff_layout || route().is_some_and(|destination| group.items.iter().any(|item| item.href == active_legacy_href(&destination))))
                                     }>
                                     <summary title=group.label aria-label=group.label node_ref=trigger>
                                         <svg class="legacy-category-icon" viewBox="0 0 24 24" aria-hidden="true"><path d=group.icon/></svg>
@@ -648,6 +649,14 @@ mod preview {
                                     </a>
                                 }).collect_view()}
                             </div>
+                            {staff_layout.then(||view!{
+                                <div class="legacy-quick-links">
+                                    <a class="workspace-link" href="#/program" title="Program & RTL" aria-label="Program & RTL">
+                                        <svg class="legacy-category-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h1M3 12h1M3 18h1"/></svg>
+                                        <span class="legacy-quick-label">"Program & RTL"</span>
+                                    </a>
+                                </div>
+                            })}
                             {crate::staging_session::local_origin().then(|| view! { <details class="legacy-lab"><summary title="Laboratorium sintetis" aria-label="Laboratorium sintetis"><svg class="legacy-category-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v7l-6 9a1 1 0 0 0 1 2h14a1 1 0 0 0 1-2l-6-9V3M7 16h10"/></svg><span class="legacy-lab-label">"Laboratorium sintetis"</span></summary><div class="legacy-lab-items">
                             <a class="active-link" href="#preview">"Laboratorium kalkulasi"</a>
                             <a class="active-link" href="#quality-preview">"Indikator mutu (simulasi)"</a>
@@ -672,7 +681,7 @@ mod preview {
                         {move || native_route().then(|| view! {
                             <crate::native_session_client::NativeSessionPanel login=login account_name=account_name notice=account_notice busy=account_busy/>
                         })}
-                        {move || (!entry_route() && !show_dashboard()).then(|| view! { <crate::workspace_tools::WorkspaceTools route=route_hash/> })}
+                        {move || (!entry_route() && !show_dashboard() && !staff_layout).then(|| view! { <crate::workspace_tools::WorkspaceTools route=route_hash/> })}
                         {move || verification_route().then(|| view! { <crate::legal_workspace::DocumentVerification/> })}
                         {move || show_dashboard().then(|| view! { <ActionableDashboard route=route_hash preview=dashboard_only/> })}
                         {move || active_workspace().map(|destination| {
@@ -680,6 +689,7 @@ mod preview {
                             let sections = contextual_sections(&destination);
                             let layout_mode = RwSignal::new("standard");
                             let workspace_pattern = crate::adaptive_layout::workspace_pattern(&destination);
+                            let detail = crate::adaptive_layout::DetailPanel::new();
                             let show_quality = destination.module == Module::Quality
                                 && matches!(
                                     destination.section.as_str(),
@@ -701,10 +711,26 @@ mod preview {
                                             layout_mode.set("standard");
                                         }
                                     }>
-                                    <crate::adaptive_layout::WorkspaceHeading destination=destination.clone()/>
+                                    <crate::adaptive_layout::WorkspaceHeading destination=destination.clone() panel=detail staff=staff_layout/>
                                     <crate::adaptive_layout::WorkspaceLayoutControls mode=layout_mode/>
                                     {(!sections.is_empty()).then(|| view! {
                                         <crate::adaptive_layout::WorkspaceTabs sections=sections destination=destination.clone()/>
+                                    })}
+                                    <div class="frame-body">
+                                    <div class="frame-canvas">
+                                    {(staff_layout && destination.module == Module::Safety && destination.section == "overview").then(||view!{
+                                        <section class="safety-board" aria-label="Alur keselamatan pasien">
+                                            <p>"Utamakan perbaikan sistem. Tinjau setiap kejadian sesuai kewenangan tim keselamatan pasien."</p>
+                                            <nav aria-label="Tahapan penanganan insiden">
+                                                {[
+                                                    ("Register insiden","Nilai dampak dan kemungkinan kejadian.","#/keselamatan-pasien/incidents"),
+                                                    ("Investigasi","Periksa hasil grading untuk telaah tim.","#/keselamatan-pasien/investigation"),
+                                                    ("FMEA reaktif","Hitung prioritas tindak lanjut.","#/keselamatan-pasien/fmea-reactive"),
+                                                ].into_iter().enumerate().map(|(i,(label,hint,href))|view!{
+                                                    <a href=href><span class="context-label">"Tahap 0"{i+1}</span><strong>{label}" →"</strong><span>{hint}</span></a>
+                                                }).collect_view()}
+                                            </nav>
+                                        </section>
                                     })}
                                     {let links = crate::workspace_navigation::supplementary_sections(&destination);
                                         (!links.is_empty()).then(|| view! {
@@ -795,7 +821,7 @@ mod preview {
                                             <crate::nara_workspace::HostedNara/>
                                         })}
                                         {production.then(||crate::worksheet::for_route(&destination).map(|tool|view!{
-                                            <crate::worksheet::Worksheet tool=tool login=login section=if destination.section=="overview" {"risk-overview".to_owned()}else{destination.section.clone()}/>
+                                            <crate::worksheet::Worksheet tool=tool panel=detail login=login section=if destination.section=="overview" {"risk-overview".to_owned()}else{destination.section.clone()}/>
                                         }))}
                                         {(!hosted_quality && !(destination.module == Module::Settings && (destination.section == "appearance" || (production && matches!(destination.section.as_str(), "profile" | "security"))))).then(|| {
                                             if production && crate::native_session_client::github_release_location() && crate::worksheet::for_route(&destination).is_some() {
@@ -829,6 +855,9 @@ mod preview {
                                         <p><a class="workspace-shortcut" href=href>{label}</a></p>
                                     })}
                                     <p><a class="workspace-shortcut" href="#/dashboard">"Kembali ke Dashboard"</a></p>
+                                    </div>
+                                    {staff_layout.then(||view!{<crate::adaptive_layout::ModuleDetail panel=detail destination=destination.clone() route=route_hash/>})}
+                                    </div>
                                 </section>
                             }
                         })}

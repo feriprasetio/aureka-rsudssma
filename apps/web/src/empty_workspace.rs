@@ -10,6 +10,11 @@ struct EmptySpec {
     fields: [&'static str; 3],
 }
 
+pub fn page_info(destination: &Destination) -> (&'static str, &'static str) {
+    let info = spec(destination);
+    (info.title, info.description)
+}
+
 fn spec(destination: &Destination) -> EmptySpec {
     use Module::*;
     match (destination.module, destination.section.as_str()) {

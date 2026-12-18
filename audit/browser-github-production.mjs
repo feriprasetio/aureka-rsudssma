@@ -50,7 +50,7 @@ let qualityMode="valid";
 let qualityReads=0;
 const sheets=new Map();
 const loadedSections=new Set();
-const mime={".html":"text/html; charset=utf-8",".js":"text/javascript",".css":"text/css",".wasm":"application/wasm",".svg":"image/svg+xml",".png":"image/png",".glb":"model/gltf-binary",".webmanifest":"application/manifest+json"};
+const mime={".html":"text/html; charset=utf-8",".js":"text/javascript",".css":"text/css",".wasm":"application/wasm",".svg":"image/svg+xml",".png":"image/png",".webp":"image/webp",".glb":"model/gltf-binary",".webmanifest":"application/manifest+json"};
 const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
 try {
   const context=await browser.newContext({serviceWorkers:"block",viewport:{width:390,height:844}});
@@ -157,6 +157,16 @@ try {
   assert.equal(sessionReadbacks,1);
   if(supabase)assert.equal(supabaseLogins,1);
   assert.equal(await page.locator(".tool-directory nav a").count(),8);
+  const detail=page.locator("#context-panel");
+  const toggle=page.locator(".detail-toggle");
+  assert.equal(await detail.isVisible(),false);
+  await page.getByRole("searchbox",{name:"Cari prioritas"}).fill("Risiko");
+  assert.equal(await page.locator(".priority-item").count(),1);
+  await page.locator(".priority-item").click();
+  await detail.getByRole("heading",{name:"Risiko terbuka sangat tinggi"}).waitFor();
+  await detail.getByRole("button",{name:"Tutup detail"}).click();
+  assert.equal(await toggle.getAttribute("aria-expanded"),"false");
+  await page.getByRole("searchbox",{name:"Cari prioritas"}).fill("");
   // Exercise the same authenticated build at the project subpath, with only
   // synthetic inputs. Neither the calculator nor the guides need a network call.
   await page.locator('.import-center summary').click();
@@ -172,6 +182,9 @@ try {
   for(const [i,n] of ["4","1","1"].entries())await localSheet.locator("input[type=number]").nth(i).fill(n);
   await localSheet.getByRole("button",{name:"Tambah dan hitung"}).click();
   await localSheet.getByText("RPN 4 · Prioritas Tinggi",{exact:true}).waitFor();
+  await localSheet.getByRole("button",{name:"Detail baris 1"}).click();
+  await detail.getByText("RPN 4 · Prioritas Tinggi",{exact:true}).waitFor();
+  await detail.getByRole("button",{name:"Tutup detail"}).click();
   if(!cloudflare){
     const save=localSheet.locator("#sheet-save");
     const sync=localSheet.locator("#sheet-sync");
@@ -212,6 +225,8 @@ try {
   assert.match(await localSheet.getByRole('status').innerText(),/Baris 2/);
   await page.goto(base.href+"#/nara-ai");
   const guide=page.getByRole("searchbox",{name:"Cari panduan NARA"});
+  await page.locator(".nara-avatar").evaluate(image=>image.decode());
+  assert.equal(await detail.locator(".row-result").count(),0);
   await guide.fill("FMEA");
   await guide.press("Enter");
   await page.locator("#nara-local-guidance article").getByText("Metode FMEA").waitFor();
@@ -379,6 +394,14 @@ try {
       if(!cloudflare && await workspace.locator(".local-sheet").count()){
         await workspace.locator("#sheet-sync").filter({hasText:/Dimuat dari Neon|Belum ada data/}).waitFor();
         assert.equal(await workspace.locator(".empty-register").count(),0);
+      }
+      assert.equal(await workspace.locator(".pattern-chip").count(),1,hash);
+      assert.equal(await workspace.locator("#context-panel").count(),1,hash);
+      assert.equal(await detail.isVisible(),viewport.width>=1180,hash);
+      if(viewport.width>=1180){
+        const canvas=await workspace.locator(".frame-canvas").boundingBox();
+        const aside=await detail.boundingBox();
+        assert.ok(canvas && aside && canvas.x+canvas.width<=aside.x,hash+" detail overlaps content");
       }
       const fallback=workspace.locator("#workspace-data-unavailable");
       const unavailable=await fallback.count()>0;

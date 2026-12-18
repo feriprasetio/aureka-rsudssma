@@ -264,6 +264,11 @@ mod ui {
                 .map(|(value, _)| value.clone())
                 .unwrap_or_default(),
         );
+        let staff = crate::native_session_client::production_origin() && !preview;
+        let panel = crate::adaptive_layout::DetailPanel::new();
+        let selected = RwSignal::new(None::<super::Action>);
+        let query = RwSignal::new(String::new());
+        let tab = RwSignal::new("summary");
         let settings_open = RwSignal::new(false);
         let layout_mode = RwSignal::new("standard");
         // Only panel visibility belongs in browser storage. Never persist records or session data.
@@ -338,26 +343,38 @@ mod ui {
                         {preview.then(|| view! {
                             <span id="dashboard-only-status" role="status">"Pratinjau · Data produksi belum terhubung"</span>
                         })}
-                        <h1 id="dashboard-title">"Dashboard mutu & keselamatan pasien"</h1>
+                        {staff.then(||view!{<nav class="workspace-breadcrumb" aria-label="Jejak halaman"><span aria-current="page">"Dashboard"</span></nav>})}
+                        <h1 id="dashboard-title">{if staff {"Dashboard"}else{"Dashboard mutu & keselamatan pasien"}}</h1>
+                        {staff.then(||view!{
+                            <crate::adaptive_layout::DetailToggle panel=panel pattern="command-center"/>
+                            <p class="page-deck">"Ringkasan prioritas • Mutu dan keselamatan pasien"</p>
+                        })}
                         {fixture_mode.then(|| view! { <p class="intro">"Data contoh"</p> })}
                     </div>
                     <div class="dashboard-period">
                         <label for="dashboard-period">"Periode"</label>
                         <select id="dashboard-period" prop:value=move || period.get()
-                            on:change=move |event| period.set(event_target_value(&event))>
+                            on:change=move |event| {selected.set(None);period.set(event_target_value(&event));}>
                             {periods.into_iter().map(|(value, label)| view! {
                                 <option value=value>{label}</option>
                             }).collect_view()}
                         </select>
                     </div>
+                    {staff.then(||view!{
+                        <label class="priority-search">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+                            <input type="search" placeholder="Cari prioritas…" aria-label="Cari prioritas" disabled=move||!show_actions.get() on:input=move|ev|{query.set(event_target_value(&ev));selected.set(None);}/>
+                        </label>
+                    })}
                 </header>
                 <nav class="dashboard-jump" aria-label="Bagian dashboard">
-                    <button type="button" on:click=move |_| jump(summary)>"Ringkasan"</button>
-                    <button type="button" hidden=move || !show_actions.get() on:click=move |_| jump(priorities)>"Prioritas"</button>
-                    <button type="button" hidden=move || !show_trend.get() on:click=move |_| jump(trend)>"Tren"</button>
+                    <button type="button" aria-pressed=move||(tab.get()=="summary").to_string() on:click=move |_| {tab.set("summary");jump(summary);}>"Ringkasan"</button>
+                    <button type="button" hidden=move || !show_actions.get() aria-pressed=move||(tab.get()=="priorities").to_string() on:click=move |_| {tab.set("priorities");jump(priorities);}>"Prioritas"</button>
+                    <button type="button" hidden=move || !show_trend.get() aria-pressed=move||(tab.get()=="trend").to_string() on:click=move |_| {tab.set("trend");jump(trend);}>"Tren"</button>
                 </nav>
                 <div class="dashboard-toolbar">
                     <crate::adaptive_layout::WorkspaceLayoutControls mode=layout_mode/>
+                    {staff.then(||view!{<crate::worksheet::ToolDirectory/>})}
                     <crate::workspace_tools::WorkspaceTools route=route/>
                     <button type="button" class="secondary" id="dashboard-settings-toggle"
                         aria-expanded=move || settings_open.get().to_string()
@@ -397,9 +414,8 @@ mod ui {
                         <a href=href><strong>{title}</strong><span>{description}</span><span aria-hidden="true">"→"</span></a>
                     }).collect_view()}
                 </div>
-                {(crate::native_session_client::production_origin() && !preview).then(||view!{
-                    <crate::worksheet::ToolDirectory/>
-                })}
+                <div class="frame-body">
+                <div class="frame-canvas">
                 <h2 tabindex="-1" node_ref=summary>"Ringkasan kinerja"</h2>
                 <div id="dashboard-kpis" class="portal-grid">
                     <article id="dashboard-pic-kpi" class="portal-card"
@@ -428,6 +444,14 @@ mod ui {
                         <p>"Belum tersedia"</p>
                         <a class="workspace-shortcut" href="#/keselamatan-pasien/fmea-reactive">"Buka antrean FMEA"</a>
                     </article>
+                    {staff.then(||view!{
+                        <article class="portal-card" hidden=move||pic_reporting_active(&period.get())>
+                            <h4>"RTL menunggu evaluasi"<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg></h4>
+                            <p><strong class="portal-value">"—"</strong></p>
+                            <p>"Belum tersedia"</p>
+                            <a class="workspace-shortcut" href="#/program/recommendations">"Tinjau RTL"</a>
+                        </article>
+                    })}
                 </div>
                 <p id="dashboard-pic-transition" class="hint"
                     hidden=move || pic_reporting_active(&period.get())>
@@ -441,18 +465,23 @@ mod ui {
                         .into_iter().map(|item| view! {
                             <button type="button" class="secondary"
                                 aria-pressed=move || (filter.get() == item).to_string()
-                                on:click=move |_| filter.set(item)>
+                                on:click=move |_| {filter.set(item);selected.set(None);}>
                                 {label(item)} " " {move || visible_actions(&scoped_actions(&period.get(), fixture_mode), item).len().to_string()}
                             </button>
                         }).collect_view()}
                 </div>
                 <p class="hint">"Filter menghitung kategori. Tanda — berarti data belum tersedia."</p>
                 <div id="dashboard-action-list" class="portal-grid" aria-live="polite">
-                    {move || { let actions = scoped_actions(&period.get(), fixture_mode); let visible = visible_actions(&actions, filter.get()); if visible.is_empty() { return view! { <p class="hint">"Tidak ada kategori pada filter ini."</p> }.into_any(); } visible.into_iter().map(|action| {
+                    {move || { let actions = scoped_actions(&period.get(), fixture_mode); let mut visible = visible_actions(&actions, filter.get());
+                        let term=query.get().trim().to_lowercase();
+                        visible.retain(|item|item.label.to_lowercase().contains(&term)); if visible.is_empty() { return view! { <p class="hint">"Tidak ada kategori pada filter ini."</p> }.into_any(); } visible.into_iter().map(|action| {
                         let state = status(action.count);
                         view! {
                             <article class="portal-card dashboard-action">
-                                <h4>{action.label}</h4>
+                                <h4>{if staff {view!{
+                                <button type="button" class="priority-item" aria-pressed=move||selected.get().is_some_and(|v|v.label==action.label).to_string()
+                                    on:click=move|_|{selected.set(Some(action));panel.reveal();}>{action.label}</button>
+                            }.into_any()}else{action.label.into_any()}}</h4>
                                 <p class="dashboard-action-count"><strong class="portal-value">
                                     {action.count.map(|count| count.to_string()).unwrap_or_else(|| "—".to_owned())}
                                 </strong></p>
@@ -493,6 +522,27 @@ mod ui {
                     </section>
                 })}
                 </div>
+                </div>
+                </div>
+                {staff.then(||view!{
+                    <crate::adaptive_layout::ContextPanel panel=panel title="Detail prioritas">
+                        <span class="context-tag">{move||period.get()}</span>
+                        {move || {
+                            let current=selected.get().unwrap_or_else(||scoped_actions(&period.get(),false)[0]);
+                            view!{
+                                <h3>{current.label}</h3>
+                                <span class="context-label">"Ringkasan"</span>
+                                <p>"Data resmi untuk periode ini belum tersedia. Buka modul terkait untuk meninjau sumber dan lembar kerja."</p>
+                                <div class="priority-stats">
+                                    <div><span>"Jumlah"</span><strong>"—"</strong></div>
+                                    <div><span>"Status"</span><strong>{label(status(current.count))}</strong></div>
+                                </div>
+                                <a class="detail-link" href=current.href>"Buka modul"<span aria-hidden="true">"→"</span></a>
+                            }
+                        }}
+                        <p class="context-note">"Ringkasan hanya menampilkan data agregat. Tanda — berarti data belum tersedia."</p>
+                    </crate::adaptive_layout::ContextPanel>
+                })}
                 </div>
                 <nav class="dashboard-links" aria-label="Analisis lanjutan">
                     <a class="workspace-shortcut" href="#/analitik-rumah-sakit">"Analitik lengkap"</a>
