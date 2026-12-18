@@ -463,6 +463,8 @@ fn spec(destination: &Destination) -> EmptySpec {
 pub fn EmptyWorkspace(destination: Destination) -> impl IntoView {
     let config = spec(&destination);
     let pattern = crate::adaptive_layout::workspace_pattern(&destination);
+    let repeated = crate::workspace_navigation::navigation_owner_label(&destination)
+        .eq_ignore_ascii_case(config.title);
     let nara = destination.module == Module::Nara;
     let analytical = matches!(pattern, "analytical" | "command-center");
     let workflow = pattern == "workflow";
@@ -470,7 +472,10 @@ pub fn EmptyWorkspace(destination: Destination) -> impl IntoView {
     view! {
         <section id="workspace-data-unavailable" class="empty-workspace" data-empty-pattern=pattern aria-labelledby="empty-workspace-title">
             <header class="empty-workspace-head">
-                <div><h2 id="empty-workspace-title">{config.title}</h2><p>{config.description}</p></div>
+                <div>
+                    <h2 id="empty-workspace-title">{if repeated { "Ketersediaan layanan" } else { config.title }}</h2>
+                    <p>{config.description}</p>
+                </div>
                 <span class="empty-state-label" role="status">"Sumber data belum terhubung"</span>
             </header>
             {analytical.then(|| view! {

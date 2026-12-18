@@ -324,7 +324,10 @@ try {
       for (const [hash,title] of sectionRoutes) {
         await page.goto(base.href+hash);
         await page.locator('#empty-workspace-title').waitFor();
-        assert.equal(await page.locator('#empty-workspace-title').innerText(),title);
+        const task = await page.locator('.workspace-heading h1').innerText();
+        const subheading = await page.locator('#empty-workspace-title').innerText();
+        assert.equal(subheading,task.toLowerCase()===title.toLowerCase()?'Ketersediaan layanan':title);
+        assert.notEqual(task.toLowerCase(),subheading.toLowerCase());
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,hash+' '+width);
       }
     }

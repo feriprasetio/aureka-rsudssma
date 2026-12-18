@@ -142,8 +142,13 @@ pub fn AppearanceSettings(
         <section id="appearance-settings" class="panel portal">
             <h2>"Preferensi tampilan"</h2>
             <p class="hint">"Perubahan langsung berlaku pada ruang kerja dan disimpan di browser ini. Tema dan mode tetap mengikuti pilihan pada header. Tidak mengubah data atau hak akses."</p>
-            <div class="portal-grid">
-                {FIELDS.iter().copied().map(|(key,label,_,options)| view! {
+            {["Teks dan kepadatan", "Material dan kontras"].into_iter().enumerate().map(|(index,title)| view! {
+                <section class="appearance-group">
+                <h3>{title}</h3>
+                <div class="portal-grid">
+                {FIELDS.iter().copied().filter(move |(key,_,_,_)| {
+                    matches!(*key, "textSize" | "density" | "tableDensity" | "readingWidth" | "motion") == (index == 0)
+                }).map(|(key,label,_,options)| view! {
                     <label>{label}
                         <select prop:value=move || selected(&prefs.get(), key)
                             on:change=move |ev| {
@@ -156,7 +161,9 @@ pub fn AppearanceSettings(
                         </select>
                     </label>
                 }).collect_view()}
-            </div>
+                </div>
+                </section>
+            }).collect_view()}
             <button class="secondary" type="button" on:click=move |_| {
                 prefs.update(|p| { for &(key,_,default,_) in FIELDS { p[key] = json!(default); } });
                 if let Some(s) = storage() { let _ = s.set_item(KEY,&prefs.get_untracked().to_string()); }

@@ -529,31 +529,17 @@ html[data-mode="dark"] .chip.brand{color:#fff}
 html[data-mode="dark"] .chip-btn.active{color:#fff}
 .swatch{width:10px;height:10px;border-radius:50%;background:var(--c);flex:none}
 
-.modal-backdrop{
-  position:fixed;inset:0;background:rgba(6,12,24,.55);backdrop-filter:blur(3px);z-index:100;
-  display:none;align-items:center;justify-content:center;padding:16px;
-}
-.modal-backdrop.open{display:flex}
+.modal::backdrop{background:rgba(6,12,24,.55);backdrop-filter:blur(3px)}
 .modal{
-  background:var(--surface);border:1px solid var(--border);border-radius:16px;box-shadow:var(--shadow-2);
-  width:min(680px,100%);max-height:90vh;display:flex;flex-direction:column;overflow:hidden;
+  margin:auto;padding:0;color:var(--text);background:var(--surface);border:1px solid var(--border);
+  border-radius:16px;box-shadow:var(--shadow-2);width:min(680px,100% - 32px);max-height:90dvh;
 }
+.modal[open]{display:flex;flex-direction:column}
 .modal-head{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--border)}
 .modal-head > .icon{color:var(--brand)}
 .modal-head h2{font-size:15px;font-weight:750;flex:1}
 .modal-body{padding:16px;overflow-y:auto;display:flex;flex-direction:column;gap:14px}
 .modal-foot{display:flex;gap:8px;justify-content:flex-end;padding:12px 16px;border-top:1px solid var(--border);background:var(--surface-2)}
-.steps{display:flex;gap:6px;flex-wrap:wrap}
-.step{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted);padding:4px 8px;border-radius:99px;border:1px solid var(--border)}
-.step.active{color:var(--brand);border-color:var(--brand);background:var(--brand-soft);font-weight:700}
-.step.done{color:var(--success);border-color:transparent;background:var(--success-soft)}
-.dropzone{
-  border:1.5px dashed var(--border-strong);border-radius:12px;padding:24px;text-align:center;color:var(--muted);
-  background:var(--surface-2);display:flex;flex-direction:column;align-items:center;gap:6px;
-}
-.dropzone > .icon{width:26px;height:26px;color:var(--brand)}
-.dropzone strong{color:var(--text-2)}
-
 .toast-wrap{position:fixed;right:16px;bottom:16px;z-index:120;display:flex;flex-direction:column;gap:8px;pointer-events:none}
 .toast{
   background:var(--text);color:var(--bg);padding:9px 13px;border-radius:10px;font-size:12px;
@@ -746,66 +732,19 @@ body.ribbon-hidden .preview-ribbon{display:none}
 </div>
 
 <!-- ============ IMPORT MODAL ============ -->
-<div class="modal-backdrop" id="importModal" aria-hidden="true">
-  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="importTitle">
-    <div class="modal-head">
-      <span data-icon="upload"></span>
-      <h2 id="importTitle">Import Center</h2>
-      <button class="icon-btn" data-close-modal aria-label="Tutup"><span data-icon="x"></span></button>
-    </div>
-    <div class="modal-body">
-      <div class="steps">
-        <span class="step done">1 Target</span>
-        <span class="step done">2 Unggah</span>
-        <span class="step active">3 Mapping</span>
-        <span class="step">4 Pratinjau</span>
-        <span class="step">5 Commit</span>
-      </div>
-      <div class="form-grid">
-        <div class="form-row">
-          <label>Target domain</label>
-          <select class="select">
-            <option>SPM — Manajemen Rumah Sakit</option>
-            <option>Indikator Mutu PMKP</option>
-            <option>Audit Realcost</option>
-          </select>
-        </div>
-        <div class="form-row">
-          <label>Adapter / mapping</label>
-          <select class="select"><option>spm_v3 (versi aktif)</option></select>
-        </div>
-      </div>
-      <div class="dropzone">
-        <span data-icon="file"></span>
-        <strong>spm_2026.xlsx • 1,2 MB</strong>
-        <span>Pratinjau lokal untuk file aman; file besar diproses di worker/backend. Tidak dikirim ke AI.</span>
-      </div>
-      <div class="table-wrap">
-        <table style="min-width:0">
-          <thead><tr><th>Kolom sumber</th><th>Target field</th><th>Status</th></tr></thead>
-          <tbody>
-            <tr><td>Kode Standar</td><td><code>spm.code</code></td><td><span class="chip success">Terpetakan</span></td></tr>
-            <tr><td>Target Tahunan</td><td><code>spm.target_pct</code></td><td><span class="chip success">Terpetakan</span></td></tr>
-            <tr><td>Capaian Q4</td><td><code>spm.q4_pct</code></td><td><span class="chip warning">Perlu konfirmasi</span></td></tr>
-          </tbody>
-        </table>
-      </div>
-      <div class="banner info">
-        <span data-icon="alert"></span>
-        <div><strong>Pratinjau tidak mengubah data.</strong> Commit memerlukan izin domain SPM, idempotency key, dan laporan rekonsiliasi. Baris duplikat mengikuti kebijakan conflict.</div>
-      </div>
-      <div class="metric-row">
-        <div class="metric"><span class="m-label">Baris terbaca</span><span class="m-value">1.243</span></div>
-        <div class="metric"><span class="m-label">Siap commit</span><span class="m-value">1.240</span></div>
-        <div class="metric"><span class="m-label">Peringatan</span><span class="m-value">3</span></div>
-      </div>
-    </div>
-    <div class="modal-foot">
-      <button class="btn" data-close-modal>Batal</button>
-      <button class="btn btn-primary" id="importValidate"><span data-icon="check"></span> Pratinjau &amp; validasi</button>
-    </div>
+<dialog class="modal" id="importModal" aria-labelledby="importTitle" aria-describedby="importStatus">
+  <div class="modal-head">
+    <span data-icon="upload"></span>
+    <h2 id="importTitle">Pratinjau impor</h2>
+    <button type="button" class="icon-btn" data-close-modal autofocus aria-label="Tutup"><span data-icon="x"></span></button>
   </div>
-</div>
+  <div class="modal-body">
+    <p id="importStatus">Validasi berkas belum tersedia di pratinjau desain ini. Tidak ada berkas yang dibaca atau data yang disimpan.</p>
+  </div>
+  <div class="modal-foot">
+    <button type="button" class="btn" data-close-modal>Kembali</button>
+  </div>
+</dialog>
 
 <div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
 
@@ -2181,16 +2120,31 @@ function initTopbar(){
 
 function initModal(){
   const modal = document.getElementById('importModal');
-  const open = ()=>{ modal.classList.add('open'); modal.setAttribute('aria-hidden','false'); };
-  const close = ()=>{ modal.classList.remove('open'); modal.setAttribute('aria-hidden','true'); };
-  window.openImport = open;
-  window.closeImport = close;
-
-  document.getElementById('importBtn').addEventListener('click', open);
-  document.querySelectorAll('[data-close-modal]').forEach(b=>b.addEventListener('click', close));
-  modal.addEventListener('click', e=>{ if(e.target === modal) close(); });
-  document.getElementById('importValidate').addEventListener('click', ()=>{
-    toast('Pratinjau validasi: 1.240 baris siap, 3 peringatan. Commit belum dijalankan pada pratinjau ini.');
+  const trigger = document.getElementById('importBtn');
+  trigger.addEventListener('click', ()=>modal.showModal());
+  modal.addEventListener('close', ()=>trigger.focus());
+  modal.querySelectorAll('[data-close-modal]').forEach(button=>{
+    button.addEventListener('click', ()=>modal.close());
+  });
+  const outside = event=>{
+    const box = modal.getBoundingClientRect();
+    return event.target === modal && (event.clientX < box.left || event.clientX > box.right ||
+      event.clientY < box.top || event.clientY > box.bottom);
+  };
+  let backdrop = false;
+  modal.addEventListener('pointerdown', event=>{ backdrop = outside(event); });
+  modal.addEventListener('click', event=>{
+    if(backdrop && outside(event)) modal.close();
+    backdrop = false;
+  });
+  modal.addEventListener('keydown', event=>{
+    if(event.key === 'Escape') event.stopPropagation();
+    if(event.key !== 'Tab') return;
+    const [first,last] = modal.querySelectorAll('[data-close-modal]');
+    if(event.shiftKey ? document.activeElement === first : document.activeElement === last){
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+    }
   });
 }
 
@@ -2245,7 +2199,6 @@ function initGlobal(){
       document.body.classList.remove('focus-mode');
       const pop = document.getElementById('themePop');
       if(pop) pop.classList.remove('open');
-      if(window.closeImport) window.closeImport();
     }
   });
 }

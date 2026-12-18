@@ -557,6 +557,19 @@ mod preview {
                             </div>
                             <p class="eyebrow">"Navigasi AUREKA"</p>
                             {LEGACY_GROUPS.iter().map(|group| {
+                                if group.id == "command_center" && group.items.len() == 1 {
+                                    let home = &group.items[0];
+                                    return view! {
+                                        <a class="workspace-link dashboard-direct" data-arctic-category=group.id
+                                            aria-label=home.label title=home.label href=home.href
+                                            aria-current=move || route().is_some_and(|destination| active_legacy_href(&destination) == home.href).then_some("page")
+                                            on:click=move |_| mobile_menu_open.set(false)>
+                                            <svg class="legacy-category-icon" viewBox="0 0 24 24" aria-hidden="true"><path d=group.icon/></svg>
+                                            <span class="legacy-category-label">{home.label}</span>
+                                            <span class="legacy-short-label" aria-hidden="true">{group.short_label}</span>
+                                        </a>
+                                    }.into_any();
+                                }
                                 let disclosure = NodeRef::<leptos::html::Details>::new();
                                 let trigger = NodeRef::<leptos::html::Summary>::new();
                                 view! {
@@ -604,7 +617,7 @@ mod preview {
                                         }).collect_view()}
                                     </div>
                                 </details>
-                            }}).collect_view()}
+                            }.into_any()}).collect_view()}
                             <div class="legacy-quick-links" aria-label="Akses cepat">
                                 <p class="eyebrow">"Akses cepat"</p>
                                 {LEGACY_QUICK_LINKS.iter().map(|item| view! {
