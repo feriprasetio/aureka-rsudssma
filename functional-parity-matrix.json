@@ -1,4 +1,27 @@
 {
+  "workspace_preferences_and_preview": {
+    "status": "implemented_pending_ci",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "target_sha": "721893cac83e94c4f220515a3b223c7d48a06b01",
+    "target_parent_sha": "8d0282795b1f98a95ddb90b4ce6c5d2ae80f5c62",
+    "changed_files": [
+      "apps/web/design-preview/index.html",
+      "apps/web/src/appearance_settings.rs",
+      "apps/web/src/empty_workspace.rs",
+      "apps/web/src/main.rs",
+      "apps/web/style.css",
+      "audit/browser-design-import.mjs",
+      "audit/browser-github-pages.mjs",
+      "migration-state.json"
+    ],
+    "checks": [
+      "node audit/browser-design-import.mjs (local Chromium executable override, 4 close paths passed)",
+      "git diff --check"
+    ],
+    "ci_evidence": "PR 285, final candidate pending CI.",
+    "next_gate": "Hosted browser matrix, synthetic session checks and visual review.",
+    "release_allowed": false
+  },
   "workspace_layout_review": {
     "status": "implemented_pending_ci",
     "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
