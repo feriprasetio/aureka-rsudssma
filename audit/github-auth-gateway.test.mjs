@@ -119,8 +119,7 @@ test("quality transport denies oversized, encoded or malformed transport and JWT
 });
 
 
-test("Supabase password bridge forwards bounded JSON without caller credentials", async () => {
-  const path = "/api/v1/managed/supabase-login";
+for (const path of ["/api/v1/managed/supabase-login","/api/v1/managed/supabase-signup"]) test(path+" forwards bounded JSON without caller credentials", async () => {
   const body = JSON.stringify({email:"synthetic@example.invalid",password:"test-only-password"});
   let calls = 0;
   const env = {AUREKA_API:{fetch:async r=>{

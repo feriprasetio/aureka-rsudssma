@@ -12,6 +12,7 @@ const routes = new Map([
   ["/api/v1/managed/registration", "POST"],
   ["/api/v1/managed/username-login", "POST"],
   ["/api/v1/managed/supabase-login", "POST"],
+  ["/api/v1/managed/supabase-signup", "POST"],
 ]);
 function headers(cors) {
   const h = new Headers({"Cache-Control":"no-store, max-age=0","Vary":"Origin","X-Content-Type-Options":"nosniff","Content-Type":"application/json"});
@@ -88,7 +89,7 @@ export default {
     const publicRooms = url.pathname.endsWith("/rooms");
     const registration = url.pathname.endsWith("/registration");
     const usernameLogin = url.pathname.endsWith("/username-login");
-    const supabaseLogin = url.pathname === "/api/v1/managed/supabase-login";
+    const supabaseLogin = ["/api/v1/managed/supabase-login","/api/v1/managed/supabase-signup"].includes(url.pathname);
     const jsonRequest = registration || usernameLogin || supabaseLogin || quality;
     const auth = request.headers.get("Authorization") || "";
     const pattern = registration || url.pathname.endsWith("/session") ? /^Bearer [A-Za-z0-9_-]+[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]+$/ : /^Bearer [0-9a-f]{64}$/;

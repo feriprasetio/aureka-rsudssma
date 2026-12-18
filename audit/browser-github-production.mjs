@@ -121,6 +121,12 @@ try {
   await page.getByRole("button",{name:supabase?"Masuk":"Login with Google",exact:true}).waitFor();
   // Inject only a synthetic exchange response; the real Rust listener must
   // independently read it back from the mock gateway before opening dashboard.
+  if(supabase && !process.env.AUREKA_BROWSER_CLOUDFLARE){
+    const panel=page.locator("aureka-managed-auth");
+    await panel.getByRole("button",{name:"Buat akun",exact:true}).click();
+    await panel.locator('input[autocomplete="new-password"]').waitFor();
+    await panel.getByRole("button",{name:"Kembali ke halaman masuk"}).click();
+  }
   if(supabase){
     await page.locator('aureka-managed-auth input[name="email"]').fill("synthetic@example.invalid");
     await page.locator('aureka-managed-auth input[name="password"]').fill("fixture-only-password");
