@@ -1,4 +1,36 @@
 {
+  "staff_local_worksheets": {
+    "status": "implemented_pending_ci",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "target_sha": "bd33e9d69a764ed4478a48273be778638fe0d6bd",
+    "target_parent_sha": "5ddcb10e47087962864d600e64990064b85d4ee4",
+    "changed_files": [
+      "apps/web/src/actionable_dashboard.rs",
+      "apps/web/src/clinical_pathway_advisory.rs",
+      "apps/web/src/main.rs",
+      "apps/web/src/nara_workspace.rs",
+      "apps/web/src/spm_advisory.rs",
+      "apps/web/src/workbook_workspace.rs",
+      "apps/web/src/worksheet.rs",
+      "apps/web/src/workspace_tools.rs",
+      "apps/web/style.css",
+      "apps/web/workspace-shell.js",
+      "audit/browser-github-production.mjs",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "commands": [
+      "cargo test --locked -p aureka-web",
+      "cargo fmt --all --check",
+      "cargo clippy --locked -p aureka-web --target wasm32-unknown-unknown --all-targets -- -D warnings",
+      "node --test audit/github-auth-gateway.test.mjs audit/supabase-managed-panel.test.mjs audit/pages-service-proxy.test.mjs"
+    ],
+    "ci_evidence": "Local Rust, WASM, gateway and authenticated Chromium checks passed at 390 and 1366 pixels. Protected CI pending.",
+    "remaining_blockers": [
+      "No clinical activation. File calculations and guidance are local. Staff mode blocks live quality endpoints and remote NARA chat."
+    ],
+    "next_gate": "Run authenticated Pages fixture, verify published build and retain release gates for clinical data."
+  },
   "adaptive_workspace_reference": {
     "status": "implemented_pending_ci",
     "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",

@@ -92,7 +92,10 @@ fn search_index() -> &'static [(Entry, String)] {
                     "#/indikator-mutu/spm" => "SPM",
                     "#/indikator-mutu/spo" => "SPO",
                     "#/peningkatan-kinerja-klinis" => "CP",
-                    "#/keselamatan-pasien/incidents" => "IKP",
+                    "#/keselamatan-pasien/incidents" => "IKP grading insiden",
+                    "#/indikator-mutu/form-logbook" => "impor excel xlsx csv",
+                    "#/nara-ai" => "artefak tabel pareto pdsa rca spc",
+                    "#/pasien/statistik/ringkasan" => "cakupan pelayanan",
                     "#/manajemen-risiko/mitigation" => "RTP",
                     _ => "",
                 };

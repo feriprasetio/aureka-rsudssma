@@ -7,7 +7,7 @@ use leptos::prelude::*;
 use serde_json::json;
 use std::fmt::Write;
 use wasm_bindgen_futures::JsFuture;
-fn data_url(text: &str) -> String {
+pub(crate) fn data_url(text: &str) -> String {
     let mut out = String::from("data:text/csv;charset=utf-8,");
     for byte in text.bytes() {
         let _ = write!(out, "%{byte:02X}");
@@ -32,9 +32,9 @@ pub fn WorkbookWorkspace() -> impl IntoView {
     view! {<section class="panel portal workspace-form" id="workbook-inspector">
         <h2>"Pemeriksaan file Excel"</h2>
         <CsvPreflight/>
-        <p class="notice">"Pilih workbook logbook contoh tanpa data pribadi, maksimal 5 MiB. File diperiksa di perangkat dan tidak diunggah."</p>
-        <label>"ID unit contoh"<input type="number" min="1" max="100000" prop:value=move||room.get() on:input=move|ev|{room.set(event_target_value(&ev));invalidate();}/></label>
-        <label>"Tahun profil contoh"<input type="number" min="2000" max="2100" prop:value=move||year.get() on:input=move|ev|{year.set(event_target_value(&ev));invalidate();}/></label>
+        <p class="notice">"Pilih logbook tanpa data pribadi, maksimal 5 MiB. File diperiksa di perangkat dan tidak diunggah."</p>
+        <label>"ID unit"<input type="number" min="1" max="100000" prop:value=move||room.get() on:input=move|ev|{room.set(event_target_value(&ev));invalidate();}/></label>
+        <label>"Tahun profil"<input type="number" min="2000" max="2100" prop:value=move||year.get() on:input=move|ev|{year.set(event_target_value(&ev));invalidate();}/></label>
         <label>"File Excel"<input node_ref=selected type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" on:change=move|_|invalidate()/></label>
         <div class="actions">
         <button type="button" disabled=move||busy.get() on:click=move|_|{

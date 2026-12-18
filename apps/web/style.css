@@ -822,3 +822,56 @@ html{scroll-padding-block-start:calc(var(--topbar-height,66px) + 8px)}
   .workspace-topbar .header-appearance>summary>span{display:none}
   .workspace-topbar .header-account .entry-primary{max-width:100%;overflow-wrap:anywhere}
 }
+
+/* Workspace tools share the shell's theme, motion and size preferences. */
+.import-center{position:relative;flex:none}
+.import-center summary{display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:0 12px;border:1px solid var(--header-border);border-radius:10px;cursor:pointer;list-style:none;font-weight:600;font-size:13px}
+.import-center summary::-webkit-details-marker{display:none}
+.import-center summary svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.import-center[open] summary,.import-center summary:hover{background:var(--soft)}
+.import-center nav{position:absolute;z-index:6;inset-inline-end:0;inset-block-start:calc(100% + 8px);width:min(340px,calc(100vw - 24px));padding:16px;border:1px solid var(--border);border-radius:16px;background:var(--surface);color:var(--text);box-shadow:0 8px 24px #0f172a24;max-height:calc(100dvh - var(--topbar-height,68px) - 20px);overflow:auto;overscroll-behavior:contain}
+.import-center nav p{color:var(--muted);font-size:13px;margin:6px 0 10px}
+.legacy-arctic-shell .import-center nav a{display:flex;align-items:center;min-height:44px;border-radius:8px;padding:6px 10px;color:var(--text);text-decoration:none;font-weight:600;font-size:14px}
+.import-center nav a:is(:hover,:focus-visible){background:var(--soft)}
+.local-sheet{min-width:0;max-width:100%;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-card);padding:clamp(12px,2vw,20px);margin-block:14px;overflow-wrap:anywhere;container-type:inline-size}
+.local-sheet>header,.guidance-search{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.local-sheet>header h2,.local-sheet aside h3{margin:0;padding:0;border:none}
+.local-sheet p{margin:8px 0;font-size:14px}
+.local-sheet a{font-size:13px;font-weight:650;color:var(--accent);text-underline-offset:3px}
+.sheet-layout{display:grid;gap:16px;margin-top:16px;grid-template-columns:minmax(0,1fr)}
+@container(min-width:650px){.sheet-layout{grid-template-columns:minmax(0,1fr) minmax(265px,40%)}}
+.sheet-layout>*{min-width:0}
+.sheet-layout aside{background:var(--field);border-radius:12px;padding:16px}
+.sheet-layout aside ol{padding-inline-start:24px;max-height:300px;overflow:auto}
+.sheet-layout aside li{padding:8px;border-bottom:1px solid var(--border);font-size:14px;font-variant-numeric:tabular-nums}
+.sheet-layout label{display:grid;gap:6px;margin-bottom:12px;color:var(--muted);font-size:13px;font-weight:600}
+.sheet-layout :is(textarea,input),.guidance-search input{min-width:0;width:100%;max-width:100%;padding:10px;border:1px solid var(--border);border-radius:10px;background:var(--field);color:var(--text);font-size:14px}
+.sheet-layout textarea{font:14px/1.6 ui-monospace,monospace;resize:vertical;white-space:pre;overflow:auto}
+.guidance-search input{flex:1 1 180px}
+@media(max-width:1099px){
+  .import-center summary span,.workspace-topbar:has(.import-center) .header-search-trigger span{display:none}
+  .import-center summary{min-width:48px;min-height:48px;padding:0}
+}
+@media(max-width:768px){
+  .import-center{position:static}
+  .import-center nav{inset-inline-end:0}
+  .sheet-layout :is(textarea,input),.guidance-search input{font-size:16px}
+  .workspace-topbar:has(.import-center) .account-identity{max-width:clamp(52px,calc(100vw - 290px),110px);font-size:12px}
+  .workspace-topbar:has(.import-center) .account-identity :is(strong,small){display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+  .legacy-arctic-shell .workspace-topbar:has(.import-center) .account-menu>summary{padding:0;justify-content:center}
+  .legacy-arctic-shell .workspace-topbar:has(.import-center) .preferences{gap:2px;position:static}
+  .workspace-topbar:has(.import-center) .import-center nav{inset-inline-end:12px}
+}
+@media(max-width:390px){
+  .workspace-topbar:has(.import-center) .aureka-brand-compact{width:clamp(78px,24vw,94px)}
+  .legacy-arctic-shell .workspace-topbar:has(.import-center) .import-center summary{min-width:44px}
+}
+.sheet-entry{border-bottom:1px solid var(--border);padding-bottom:14px;margin-bottom:14px}
+.sheet-entry summary{font-weight:650;font-size:14px;padding:6px 0;cursor:pointer}
+.sheet-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(132px,100%),1fr));gap:4px 12px;margin-top:8px}
+.sheet-fields label{text-transform:capitalize}
+.tool-directory{margin-block:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.tool-directory summary{padding:14px 16px;cursor:pointer;font-weight:650;font-size:14px}
+.tool-directory nav{display:grid;gap:6px;grid-template-columns:repeat(auto-fit,minmax(min(186px,100%),1fr));padding:0 12px 12px}
+.tool-directory nav a{display:flex;align-items:center;padding:8px 12px;min-height:44px;font-size:13px;text-decoration:none;color:var(--text);background:var(--field);border-radius:8px}
+.tool-directory nav a:is(:hover,:focus-visible){background:var(--soft);color:var(--accent);text-decoration:underline}

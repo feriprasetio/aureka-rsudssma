@@ -1,0 +1,511 @@
+//! Bounded, numeric-only worksheets. Input is never sent to an API or browser storage.
+use crate::clinical_pathway_advisory::{Measure, calculate};
+use crate::spm_advisory::{annual_text, month_text, monthly};
+use aureka_engine::{
+    incident_grading as ikp, oppe_score, patient_analytics, realcost, risk_workflow, tabular,
+};
+use serde_json::json;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Tool {
+    Coverage,
+    Risk,
+    Fmea,
+    Incident,
+    Spm,
+    Pathway,
+    Oppe,
+    Cost,
+}
+
+impl Tool {
+    fn spec(self) -> (&'static str, &'static str, &'static str) {
+        match self {
+            Self::Coverage => (
+                "Cakupan pelayanan",
+                "teramati;memenuhi_syarat",
+                "Jumlah teramati tidak boleh melebihi jumlah yang memenuhi syarat.",
+            ),
+            Self::Risk => (
+                "Skor risiko inheren",
+                "kemungkinan;dampak",
+                "Masukkan kedua faktor dengan skala 1–5. Status risiko tidak berubah.",
+            ),
+            Self::Fmea => (
+                "Prioritas FMEA",
+                "keparahan;kejadian;deteksi",
+                "Masukkan ketiga faktor dengan skala 1–5.",
+            ),
+            Self::Incident => (
+                "Grading insiden",
+                "sentinel;kemungkinan;dampak",
+                "Sentinel 1 untuk ya dan 0 untuk tidak. Kemungkinan 1–5 dari sangat jarang hingga sangat sering. Dampak 1–5 dari tidak signifikan hingga katastropik. Hasil perlu telaah tim keselamatan.",
+            ),
+            Self::Spm => (
+                "Proporsi SPM",
+                "bulan;pembilang;penyebut",
+                "Satu baris per bulan (1–12). Bulan tanpa pengukuran dapat dilewati. Ringkasan menggunakan penyebut gabungan.",
+            ),
+            Self::Pathway => (
+                "Kepatuhan layanan PPA",
+                "patuh;tidak_patuh;tertunda;eksklusi_tervalidasi",
+                "Masukkan empat jumlah 0–1.000 per kelompok layanan PPA. Hanya gunakan eksklusi tervalidasi.",
+            ),
+            Self::Oppe => (
+                "Domain manual OPPE",
+                "triwulan;baik;perlu_telaah;data_kurang;tertunda",
+                "Jumlah butir yang berlaku per triwulan (1–4), maksimal 1.000 per kolom. Keluarkan rapat tahunan sebelum triwulan keempat. Hasil ini hanya untuk domain manual.",
+            ),
+            Self::Cost => (
+                "Rekonsiliasi Real Cost",
+                "tarif_rs;tarif_inacbg;total_tarif;poli_eks;total_billing;biaya_1;biaya_2;biaya_3;biaya_4;biaya_5;biaya_6;biaya_7;biaya_8;biaya_9;biaya_10;biaya_11;biaya_12;biaya_13;biaya_14;biaya_15;biaya_16;biaya_17;biaya_18;billing_1;billing_2;billing_3;billing_4;billing_5;billing_6;billing_7;billing_8;billing_9;billing_10;billing_11;billing_12;billing_13;billing_14;billing_15;billing_16;billing_17;billing_18",
+                "Gunakan rupiah bulat untuk seluruh 18 pasang komponen biaya dan billing sesuai urutan sumber. Hanya untuk baris dengan rincian billing lengkap.",
+            ),
+        }
+    }
+}
+
+#[derive(Debug)]
+struct Sheet {
+    data: String,
+    results: String,
+    lines: Vec<String>,
+    summary: String,
+}
+fn run(tool: Tool, input: &str) -> Result<Sheet, String> {
+    if input.len() > 65536 {
+        return Err("Ukuran maksimal 64 KiB.".into());
+    }
+    let header = tool.spec().1;
+    let mut rows = input.trim_start_matches('\u{feff}').lines();
+    if rows.next() != Some(header) {
+        return Err("Nama atau urutan kolom tidak sesuai templat.".into());
+    }
+    let width = header.split(';').count();
+    let mut data = Vec::new();
+    let mut results = Vec::new();
+    let mut lines = Vec::new();
+    let mut months = Vec::new();
+    let mut seen = [false; 12];
+    for (i, row) in rows.enumerate() {
+        if row.trim().is_empty() {
+            continue;
+        }
+        if lines.len() >= 250 {
+            return Err("Maksimal 250 baris data.".into());
+        }
+        let err = |why: &str| format!("Baris {} — {why}", i + 2);
+        let nums = row
+            .split(';')
+            .map(|raw| {
+                let v = raw.trim();
+                v.parse::<u64>()
+                    .ok()
+                    .filter(|n| *n <= 1_000_000_000_000 && v.bytes().all(|b| b.is_ascii_digit()))
+                    .ok_or_else(|| {
+                        err("Gunakan bilangan bulat 0–1.000.000.000.000 tanpa pemisah ribuan.")
+                    })
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        if nums.len() != width {
+            return Err(err("Jumlah kolom tidak sesuai templat."));
+        }
+        let factor = |n: u64| {
+            if (1..=5).contains(&n) {
+                Ok(n as i32)
+            } else {
+                Err(err("Skala harus 1–5."))
+            }
+        };
+        let text = match tool {
+            Tool::Coverage => {
+                if nums[0] > nums[1] {
+                    return Err(err("Jumlah teramati terlalu besar."));
+                }
+                patient_analytics::coverage(nums[0] as f64, nums[1] as f64)
+                    .map_or_else(|| "Belum dapat dihitung".into(), |n| format!("{n:.2}%"))
+            }
+            Tool::Risk => {
+                let r = risk_workflow::recalculate_risk_register(
+                    factor(nums[0])?,
+                    factor(nums[1])?,
+                    None,
+                    None,
+                    "Open",
+                )
+                .map_err(|_| err("Risiko tidak valid."))?;
+                format!("{} · {}", r.risk_score, r.risk_level)
+            }
+            Tool::Fmea => {
+                let r = risk_workflow::recalculate_fmea(
+                    factor(nums[0])?,
+                    factor(nums[1])?,
+                    factor(nums[2])?,
+                )
+                .map_err(|_| err("FMEA tidak valid."))?;
+                format!("RPN {} · Prioritas {}", r.rpn, r.priority)
+            }
+            Tool::Incident => {
+                if nums[0] > 1 {
+                    return Err(err("Sentinel harus 0 atau 1."));
+                }
+                let input = ikp::IncidentInput {
+                    incident_type: if nums[0] == 1 { "Sentinel" } else { "" }.into(),
+                    likelihood: [
+                        "Sangat jarang",
+                        "Jarang",
+                        "Mungkin",
+                        "Sering",
+                        "Sangat sering",
+                    ][factor(nums[1])? as usize - 1]
+                        .into(),
+                    impact: [
+                        "Tidak signifikan",
+                        "Minor",
+                        "Moderat",
+                        "Mayor",
+                        "Katastropik",
+                    ][factor(nums[2])? as usize - 1]
+                        .into(),
+                };
+                let r = ikp::grade(&input).ok_or_else(|| err("Grading tidak tersedia."))?;
+                format!("{} · {} · {} · {}", r.label, r.level, r.action, r.deadline)
+            }
+            Tool::Spm => {
+                if !(1..=12).contains(&nums[0])
+                    || std::mem::replace(&mut seen[nums[0] as usize - 1], true)
+                {
+                    return Err(err("Bulan harus unik dari 1 hingga 12."));
+                }
+                if nums[1] > nums[2] {
+                    return Err(err("Pembilang melebihi penyebut."));
+                }
+                let value = monthly(nums[0] as u8, &nums[1].to_string(), &nums[2].to_string());
+                let text = month_text(&value);
+                months.push(value);
+                format!("Bulan {} · {text}", nums[0])
+            }
+            Tool::Pathway => {
+                if nums.iter().any(|n| *n > 1000) {
+                    return Err(err("Maksimal 1.000 per kolom."));
+                }
+                let rate = calculate(Measure::Ppa, std::array::from_fn(|i| nums[i] as usize));
+                rate.percentage.map_or_else(
+                    || "Belum dapat dihitung".into(),
+                    |n| format!("{}/{} · {n:.2}%", rate.numerator, rate.denominator),
+                )
+            }
+            Tool::Oppe => {
+                if !(1..=4).contains(&nums[0]) || nums[1..].iter().any(|n| *n > 1000) {
+                    return Err(err("Periksa triwulan dan jumlah butir."));
+                }
+                let mut items = Vec::new();
+                for (status, count) in ["good", "needs_review", "insufficient_data", "pending"]
+                    .into_iter()
+                    .zip(&nums[1..])
+                {
+                    for _ in 0..*count {
+                        items.push(oppe_score::ManualItem {
+                            id: items.len().to_string(),
+                            status: status.into(),
+                        })
+                    }
+                }
+                let r = oppe_score::manual(&items, nums[0] as i32);
+                format!(
+                    "TW {} · {} · {}",
+                    nums[0],
+                    r.label,
+                    r.score.map_or_else(|| "—".into(), |v| format!("{v:.2}%"))
+                )
+            }
+            Tool::Cost => {
+                let r = realcost::reconcile_episodes(&[realcost::EpisodeFacts {
+                    tarif_rs: nums[0] as f64,
+                    tariff_inacbg: nums[1] as f64,
+                    total_tarif: nums[2] as f64,
+                    tarif_poli_eks: nums[3] as f64,
+                    billing_group_total_tarif_rs: Some(nums[4] as f64),
+                    has_billing_group: true,
+                    costs: std::array::from_fn(|j| nums[5 + j] as f64),
+                    billing: std::array::from_fn(|j| Some(nums[23 + j] as f64)),
+                }]);
+                let failed = [
+                    ("total komponen", r.component_total_mismatch_count),
+                    ("komponen billing", r.c2_billing_group_mismatch_count),
+                    ("total billing", r.c2_total_tarif_mismatch_count),
+                    ("paket", r.total_tarif_vs_package_mismatch_count),
+                ]
+                .into_iter()
+                .filter_map(|(label, n)| (n > 0).then_some(label))
+                .collect::<Vec<_>>();
+                if failed.is_empty() {
+                    "Sesuai toleransi".into()
+                } else {
+                    format!("Periksa {}", failed.join(", "))
+                }
+            }
+        };
+        let values = nums.iter().map(|n| json!(n)).collect::<Vec<_>>();
+        let mut result = values.clone();
+        result.push(json!(text));
+        results.push(result);
+        data.push(values);
+        lines.push(text);
+    }
+    if lines.is_empty() {
+        return Err("Tambahkan setidaknya satu baris data.".into());
+    }
+    let mut headers = header.split(';').map(|s| json!(s)).collect::<Vec<_>>();
+    let data = tabular::csv_table(&headers, &data);
+    headers.push(json!("hasil_lokal"));
+    let results = tabular::csv_table(&headers, &results);
+    let summary = if tool == Tool::Spm {
+        annual_text(&months)
+    } else {
+        format!("{} baris dihitung", lines.len())
+    };
+    Ok(Sheet {
+        data,
+        results,
+        lines,
+        summary,
+    })
+}
+
+#[cfg(target_arch = "wasm32")]
+mod ui {
+    use super::*;
+    use crate::workbook_workspace::data_url;
+    use aureka_contracts::{Module, navigation::Destination};
+    use leptos::prelude::*;
+    use wasm_bindgen_futures::JsFuture;
+
+    pub fn for_route(dest: &Destination) -> Option<Tool> {
+        use Module::*;
+        Some(match (dest.module, dest.section.as_str()) {
+            (Risk, "register" | "overview") => Tool::Risk,
+            (Risk, "fmea" | "fmea-overview") | (Safety, "fmea-reactive") => Tool::Fmea,
+            (Safety, "incidents" | "investigation") => Tool::Incident,
+            (Clinical, "realcost") => Tool::Cost,
+            (Clinical, "audit-pathway" | "pathway-analysis" | "pathway-manual") => Tool::Pathway,
+            (Staff, "oppe-fppe") => Tool::Oppe,
+            (Quality, "spm") => Tool::Spm,
+            (Patients, "patterns" | "visite" | "pemulangan" | "readmisi")
+            | (
+                Quality,
+                "quality-overview" | "result-unit" | "quality-reporting" | "audit-indicators",
+            ) => Tool::Coverage,
+            _ => return None,
+        })
+    }
+
+    const TOOL_ROUTES: [&str; 8] = [
+        "#/indikator-mutu/spm",
+        "#/keselamatan-pasien/incidents",
+        "#/manajemen-risiko/register",
+        "#/manajemen-risiko/fmea",
+        "#/peningkatan-kinerja-klinis/clinical-pathway",
+        "#/peningkatan-kinerja-klinis/realcost",
+        "#/sumber-daya-manusia/oppe-fppe",
+        "#/pasien/statistik/ringkasan",
+    ];
+
+    #[component]
+    pub fn ToolDirectory() -> impl IntoView {
+        view! {
+            <details class="tool-directory">
+                <summary>"Alat hitung dan lembar kerja"</summary>
+                <nav aria-label="Alat hitung lokal">
+                    {TOOL_ROUTES.into_iter().filter_map(|href|{
+                        let tool=for_route(&aureka_contracts::navigation::resolve_workspace_hash(href))?;
+                        Some(view!{<a href=href>{tool.spec().0}</a>})
+                    }).collect_view()}
+                </nav>
+            </details>
+        }
+    }
+
+    #[component]
+    pub fn Worksheet(tool: Tool) -> impl IntoView {
+        let (title, header, help) = tool.spec();
+        let blank = move || format!("{header}\n");
+        let input = RwSignal::new(blank());
+        let message = RwSignal::new(String::new());
+        let output = RwSignal::new(None::<Sheet>);
+        let generation = RwSignal::new(0u64);
+        let reset = move || {
+            generation.update(|v| *v += 1);
+            output.set(None);
+            message.set(String::new());
+        };
+        let compute = move || {
+            reset();
+            match input.with_untracked(|text| run(tool, text)) {
+                Ok(sheet) => {
+                    message.set(sheet.summary.clone());
+                    output.set(Some(sheet));
+                }
+                Err(e) => message.set(e),
+            }
+        };
+        let draft = StoredValue::new(
+            header
+                .split(';')
+                .map(|_| RwSignal::new(String::new()))
+                .collect::<Vec<_>>(),
+        );
+        let clear_row = move || {
+            draft.with_value(|fields| {
+                for field in fields {
+                    field.set(String::new())
+                }
+            })
+        };
+        let append = move || {
+            let line = draft.with_value(|fields| {
+                fields
+                    .iter()
+                    .map(|f| f.get_untracked())
+                    .collect::<Vec<_>>()
+                    .join(";")
+            });
+            let next = input.with_untracked(|csv| format!("{}\n{line}", csv.trim_end()));
+            reset();
+            match run(tool, &next) {
+                Ok(sheet) => {
+                    clear_row();
+                    input.set(next);
+                    message.set(sheet.summary.clone());
+                    output.set(Some(sheet));
+                }
+                Err(e) => message.set(e),
+            }
+        };
+        let picker = NodeRef::<leptos::html::Input>::new();
+        view! {
+            <section class="local-sheet" aria-labelledby="sheet-title">
+                <header><h2 id="sheet-title">{title}</h2>
+                <a download="aureka-templat.csv" href=data_url(&blank())>"Unduh templat"</a></header>
+                <p>{help}</p>
+                <p class="hint">"Lembar kerja lokal untuk latihan dengan angka tanpa identitas. Tidak dikirim ke server dan tidak mengubah register resmi. Unduh sebelum berpindah halaman."</p>
+                <div class="sheet-layout">
+                <div>
+                    <details class="sheet-entry" open=tool!=Tool::Cost>
+                        <summary>"Isi per kolom"</summary>
+                        <form on:submit=move|ev|{ev.prevent_default();append();}>
+                            <div class="sheet-fields">
+                                {header.split(';').enumerate().map(|(i,column)|{
+                                    let field=draft.with_value(|fields|fields[i]);
+                                    let label=column.replace('_'," ");
+                                    view!{<label>{label}
+                                        <input type="number" inputmode="numeric" min="0" max="1000000000000" required=true step="1"
+                                            autocomplete="off" prop:value=move||field.get()
+                                            on:input=move|ev|{field.set(event_target_value(&ev));reset();}/>
+                                    </label>}
+                                }).collect_view()}
+                            </div>
+                            <button type="submit">"Tambah dan hitung"</button>
+                        </form>
+                    </details>
+                    <label>"Buka CSV UTF-8 · 64 KiB, 250 baris"
+                        <input type="file" accept=".csv,text/csv" node_ref=picker on:change=move |_|{
+                            let Some(el)=picker.get_untracked() else{return};
+                            let Some(file)=el.files().and_then(|list|list.get(0)) else{return};
+                            el.set_value("");
+                            reset();
+                            if !file.name().to_ascii_lowercase().ends_with(".csv")||file.size()<1.||file.size()>65536. {
+                                message.set("Pilih CSV berukuran 1 byte–64 KiB.".into());return
+                            }
+                            let ticket=generation.get_untracked();
+                            message.set("Membaca berkas…".into());
+                            leptos::task::spawn_local(async move{
+                                let text=JsFuture::from(file.text()).await.ok().and_then(|v|v.as_string());
+                                if generation.try_get_untracked()!=Some(ticket){return}
+                                if let Some(text)=text{
+                                    match run(tool,&text){
+                                        Ok(sheet)=>{clear_row();input.set(text);message.set(sheet.summary.clone());output.set(Some(sheet));}
+                                        Err(e)=>message.set(format!("{e} Berkas ditolak. Isi editor tetap.")),
+                                    }
+                                }else{message.set("Berkas tidak dapat dibaca.".into());}
+                            });
+                        }/>
+                    </label>
+                    <label>"Data dipisahkan titik koma"
+                        <textarea id="sheet-input" spellcheck="false" rows="6" maxlength="65536"
+                        prop:value=move||input.get() on:input=move|ev|{reset();input.set(event_target_value(&ev));}/>
+                    </label>
+                    <div class="actions">
+                        <button type="button" on:click=move|_|compute()>"Hitung lembar kerja"</button>
+                        <button class="secondary" type="button" on:click=move|_|{reset();clear_row();input.set(blank());}>"Kosongkan"</button>
+                    </div>
+                </div>
+                <aside>
+                    <h3>"Hasil perhitungan"</h3>
+                    <p role="status">{move||message.get()}</p>
+                    {move||output.with(|o|o.as_ref().map(|sheet|view!{
+                        <div class="actions">
+                            <a href=data_url(&sheet.data) download="aureka-masukan.csv">"Simpan masukan"</a>
+                            <a href=data_url(&sheet.results) download="aureka-hasil.csv">"Unduh hasil CSV"</a>
+                        </div>
+                        <ol>{sheet.lines.iter().map(|s|view!{<li>{s.clone()}</li>}).collect_view()}</ol>
+                    }))}
+                </aside>
+                </div>
+            </section>
+        }
+    }
+}
+#[cfg(target_arch = "wasm32")]
+pub use ui::{ToolDirectory, Worksheet, for_route};
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn numeric_tools_round_trip() {
+        for (tool, row, expected) in [
+            (Tool::Coverage, "0;9", "0.00%"),
+            (Tool::Incident, "1;1;1", "Merah"),
+            (Tool::Risk, "1;1", "1"),
+            (Tool::Fmea, "4;1;1", "Prioritas Tinggi"),
+            (Tool::Spm, "1;1;1\n2;0;9", "100.00%"),
+            (Tool::Pathway, "4;1;3;2", "80.00%"),
+            (Tool::Oppe, "2;3;1;0;0", "75.00%"),
+            (Tool::Cost, &["0"; 41].join(";"), "Sesuai toleransi"),
+        ] {
+            let sheet = run(tool, &format!("{}\n{row}", tool.spec().1)).unwrap();
+            assert!(sheet.lines[0].contains(expected), "{tool:?}");
+            assert_eq!(run(tool, &sheet.data).unwrap().results, sheet.results);
+            if tool == Tool::Spm {
+                assert!(sheet.summary.contains("10.00%"))
+            }
+        }
+    }
+    #[test]
+    fn invalid_batches_are_atomic() {
+        for (t, row) in [
+            (Tool::Spm, "1;0;1\n1;1;2"),
+            (Tool::Risk, "4294967297;1"),
+            (Tool::Coverage, "1;1\n=2;2"),
+            (Tool::Fmea, "1;2;6"),
+            (Tool::Pathway, "0;0;0;1001"),
+            (Tool::Cost, "1;2"),
+        ] {
+            assert!(run(t, &format!("{}\n{row}", t.spec().1)).is_err());
+        }
+        assert!(
+            run(Tool::Coverage, "teramati;memenuhi_syarat\n0;0")
+                .unwrap()
+                .lines[0]
+                .contains("Belum")
+        );
+        assert!(
+            run(
+                Tool::Coverage,
+                &format!("teramati;memenuhi_syarat\n{}", "1;1\n".repeat(251))
+            )
+            .is_err()
+        );
+    }
+}

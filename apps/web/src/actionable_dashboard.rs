@@ -397,6 +397,9 @@ mod ui {
                         <a href=href><strong>{title}</strong><span>{description}</span><span aria-hidden="true">"→"</span></a>
                     }).collect_view()}
                 </div>
+                {(crate::native_session_client::production_origin() && !preview).then(||view!{
+                    <crate::worksheet::ToolDirectory/>
+                })}
                 <h2 tabindex="-1" node_ref=summary>"Ringkasan kinerja"</h2>
                 <div id="dashboard-kpis" class="portal-grid">
                     <article id="dashboard-pic-kpi" class="portal-card"
