@@ -1,4 +1,33 @@
 {
+  "staff_adaptive_workspace": {
+    "status": "implemented_pending_ci",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "target_sha": "12a4de7fdfc4440f82bcd1beab4b784a7732f187",
+    "target_parent_sha": "5e2edf4a4c1f56dcbd8c00d0994e7a21ad336136",
+    "changed_files": [
+      "apps/web/src/actionable_dashboard.rs",
+      "apps/web/src/adaptive_layout.rs",
+      "apps/web/src/empty_workspace.rs",
+      "apps/web/src/main.rs",
+      "apps/web/src/worksheet.rs",
+      "apps/web/style.css",
+      "audit/browser-github-production.mjs",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "commands": [
+      "cargo fmt --all --check",
+      "cargo clippy --locked -p aureka-web --target wasm32-unknown-unknown --all-targets -- -D warnings",
+      "bash scripts/build-pages-preview.sh",
+      "python3 audit/prepare-github-pages-release.py",
+      "node audit/browser-github-production.mjs apps/web/dist"
+    ],
+    "ci_evidence": "Local authenticated browser fixture checked all 64 routes at 390 and 1366 px, panel and worksheet selection, and NARA portrait. Final protected CI pending.",
+    "remaining_blockers": [
+      "Synthetic dashboard metrics, simulator, sample patient records and quota values intentionally excluded. Unavailable official sources remain labeled."
+    ],
+    "next_gate": "Verify protected CI and confirm deployed staff artifact and worksheet round trips."
+  },
   "neon_staff_worksheets": {
     "status": "implemented_pending_ci",
     "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
