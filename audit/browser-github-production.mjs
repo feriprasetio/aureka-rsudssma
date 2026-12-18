@@ -163,6 +163,8 @@ try {
   assert.equal(await page.locator(".pattern-chip,#dashboard-source-status").count(),0);
   for(const size of [{width:320,height:568},{width:736,height:360},{width:769,height:650},{width:1280,height:720}]) {
     await page.setViewportSize(size);
+    // Leptos updates the detail state on the next resize event.
+    await page.locator(".detail-toggle[aria-expanded="+(size.width>=1180)+"]").waitFor();
     const account=page.locator(".account-menu summary");
     const menu=page.locator("#mobile-menu-toggle");
     if(size.width<=768){
@@ -185,6 +187,8 @@ try {
   await page.setViewportSize({width:390,height:844});
   const detail=page.locator("#context-panel");
   const toggle=page.locator(".detail-toggle");
+  await detail.waitFor({state:"hidden"});
+  assert.equal(await toggle.getAttribute("aria-expanded"),"false");
   assert.equal(await detail.isVisible(),false);
   await page.getByRole("searchbox",{name:"Cari prioritas"}).fill("Risiko");
   assert.equal(await page.locator(".priority-item").count(),1);
