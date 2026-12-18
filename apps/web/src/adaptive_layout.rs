@@ -4,9 +4,21 @@ use crate::workspace_navigation::{
 };
 use aureka_contracts::{Module, navigation::Destination};
 use leptos::prelude::*;
+use web_sys::wasm_bindgen::JsCast;
 
 #[component]
-pub fn WorkspaceHeading(destination: Destination) -> impl IntoView {
+pub fn WorkspaceHeading(
+    destination: Destination,
+    panel: DetailPanel,
+    staff: bool,
+) -> impl IntoView {
+    let (_, description) = crate::empty_workspace::page_info(&destination);
+    let pattern = match destination.module {
+        Module::Safety if destination.section == "overview" => "workflow",
+        Module::Settings => "settings",
+        Module::Nara => "assistant",
+        _ => workspace_pattern(&destination),
+    };
     let active = active_legacy_href(&destination);
     let category = LEGACY_GROUPS
         .iter()
@@ -37,6 +49,10 @@ pub fn WorkspaceHeading(destination: Destination) -> impl IntoView {
                 })}
             </nav>
             <h1>{label}</h1>
+            {staff.then(|| view! {
+                <DetailToggle panel=panel pattern=pattern/>
+                <p class="page-deck">{description}</p>
+            })}
         </header>
     }
 }
@@ -185,5 +201,142 @@ pub fn WorkspaceLayoutControls(mode: RwSignal<&'static str>) -> impl IntoView {
                 "Escape atau Standar untuk memulihkan navigasi."
             </span>
         </div>
+    }
+}
+
+/// One instance per destination. Row summaries never cross a navigation or enter storage.
+#[derive(Clone, Copy)]
+pub struct DetailPanel {
+    pub open: RwSignal<bool>,
+    pub row: RwSignal<Option<(usize, String)>>,
+}
+impl DetailPanel {
+    pub fn new() -> Self {
+        let wide = || {
+            window()
+                .match_media("(min-width: 1180px)")
+                .ok()
+                .flatten()
+                .is_some_and(|q| q.matches())
+        };
+        let last = StoredValue::new(wide());
+        let open = RwSignal::new(last.get_value());
+        let resize = window_event_listener(leptos::ev::resize, move |_| {
+            let next = wide();
+            if next != last.get_value() {
+                last.set_value(next);
+                open.set(next);
+            }
+        });
+        on_cleanup(move || resize.remove());
+        Self {
+            open,
+            row: RwSignal::new(None),
+        }
+    }
+    pub fn reveal(self) {
+        self.open.set(true);
+        if let Some(panel) = document().get_element_by_id("context-panel") {
+            let _ = panel
+                .dyn_into::<web_sys::HtmlElement>()
+                .map(|node| node.focus());
+        }
+    }
+}
+
+#[component]
+pub fn DetailToggle(panel: DetailPanel, pattern: &'static str) -> impl IntoView {
+    let label = match pattern {
+        "command-center" => "Command Center",
+        "document-evidence" => "Document & Evidence",
+        "analytical" => "Analytical",
+        "workflow" => "Workflow",
+        "spreadsheet" => "Spreadsheet",
+        "settings" => "Settings",
+        "assistant" => "Assistant",
+        _ => "Split",
+    };
+    view! {
+        <span class="pattern-chip">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 8 10-6 10 6-10 6zM2 14l10 6 10-6"/></svg>
+            {label}
+        </span>
+        <button type="button" class="secondary detail-toggle" aria-controls="context-panel"
+            aria-expanded=move || panel.open.get().to_string() on:click=move|_|panel.open.update(|v|*v = !*v)>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12Q12-5 22 12Q12 29 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+            "Detail"
+        </button>
+    }
+}
+
+#[component]
+pub fn ContextPanel(panel: DetailPanel, title: &'static str, children: Children) -> impl IntoView {
+    let close = move || {
+        panel.open.set(false);
+        if let Ok(Some(button)) = document().query_selector(".detail-toggle") {
+            let _ = button.dyn_into::<web_sys::HtmlElement>().map(|b| b.focus());
+        }
+    };
+    view! {
+        <aside id="context-panel" aria-label=title tabindex="-1" hidden=move|| !panel.open.get()
+            on:keydown=move|ev|if ev.key()=="Escape"{ev.stop_propagation();close()}>
+            <header><h2>{title}</h2>
+                <button class="secondary" type="button" aria-label="Tutup detail" on:click=move|_|close()>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg>
+                </button>
+            </header>
+            <div class="context-body">{children()}</div>
+        </aside>
+    }
+}
+
+#[component]
+pub fn ModuleDetail(
+    panel: DetailPanel,
+    destination: Destination,
+    route: RwSignal<String>,
+) -> impl IntoView {
+    let (title, desc) = crate::empty_workspace::page_info(&destination);
+    let tool = crate::worksheet::for_route(&destination);
+    let links = crate::workspace_navigation::contextual_sections(&destination)
+        .into_iter()
+        .filter(|item| item.section != destination.section)
+        .take(5)
+        .collect::<Vec<_>>();
+    let heading = match destination.module {
+        Module::Quality => "Detail indikator",
+        Module::Clinical => "Detail audit",
+        Module::Safety => "Tata kelola keselamatan",
+        Module::Risk => "Detail risiko",
+        Module::Settings => "Detail pengaturan",
+        Module::Patients => "Detail register",
+        Module::Nara => "Panduan NARA",
+        Module::Staff => "Detail kegiatan",
+        Module::Secretariat => "Detail dokumen",
+        _ => "Detail halaman",
+    };
+    view! {
+        <ContextPanel panel=panel title=heading>
+            <span class="context-label">{destination.module.label()}</span>
+            <h3>{title}</h3>
+            {if let Some(tool)=tool {
+                let (name,_,help)=tool.spec();
+                view!{
+                    <span class="context-tag">{name}</span>
+                    <p>{help}</p>
+                    <div aria-live="polite">{move||panel.row.get().map(|(i,text)|view!{
+                        <div class="row-result"><span class="context-label">"Baris "{i+1}</span><strong>{text}</strong></div>
+                    })}</div>
+                    <ol class="context-steps"><li>"Pilih periode dan muat data."</li><li>"Tambahkan atau edit baris."</li><li>"Periksa hasil dan simpan ke Neon."</li></ol>
+                }.into_any()
+            }else{view!{<p>{desc}</p>}.into_any()}}
+            {(!links.is_empty()).then(||view!{
+                <h4 class="context-label">"Halaman terkait"</h4>
+                <nav class="context-links" aria-label="Navigasi detail">{links.into_iter().map(|link|view!{
+                    <a href=link.href>{link.label}<span aria-hidden="true">"›"</span></a>
+                }).collect_view()}</nav>
+            })}
+            <crate::workspace_tools::WorkspaceTools route=route/>
+        </ContextPanel>
     }
 }

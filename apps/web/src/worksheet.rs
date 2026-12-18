@@ -19,7 +19,7 @@ pub enum Tool {
 }
 
 impl Tool {
-    fn spec(self) -> (&'static str, &'static str, &'static str) {
+    pub(crate) fn spec(self) -> (&'static str, &'static str, &'static str) {
         match self {
             Self::Coverage => (
                 "Cakupan pelayanan",
@@ -403,7 +403,12 @@ mod ui {
     }
 
     #[component]
-    pub fn Worksheet(tool: Tool, section: String, login: RwSignal<Option<Login>>) -> impl IntoView {
+    pub fn Worksheet(
+        tool: Tool,
+        panel: crate::adaptive_layout::DetailPanel,
+        section: String,
+        login: RwSignal<Option<Login>>,
+    ) -> impl IntoView {
         let (title, header, help) = tool.spec();
         let blank = move || format!("{header}\n");
         let input = RwSignal::new(blank());
@@ -411,6 +416,7 @@ mod ui {
         let output = RwSignal::new(None::<Sheet>);
         let generation = RwSignal::new(0u64);
         let reset = move || {
+            panel.row.set(None);
             generation.update(|v| *v += 1);
             output.set(None);
             message.set(String::new());
@@ -541,6 +547,7 @@ mod ui {
                                 .map(|s| s.summary.clone())
                                 .unwrap_or_default(),
                         );
+                        panel.row.set(None);
                         input.set(text);
                         output.set(sheet);
                         scope.set(Some((period.clone(), rev)));
@@ -589,6 +596,8 @@ mod ui {
             match run(tool, &next) {
                 Ok(sheet) => {
                     generation.update(|v| *v += 1);
+                    let i = editing.get_untracked().unwrap_or(sheet.lines.len() - 1);
+                    panel.row.set(Some((i, sheet.lines[i].clone())));
                     editing.set(None);
                     unsaved.set(true);
                     clear_row();
@@ -693,8 +702,9 @@ mod ui {
                     <tbody>{sheet.lines.iter().enumerate().map(|(i,result)|{
                         let row=sheet.cells[i].as_array().cloned().unwrap_or_default();
                         let edit=row.clone();
+                        let summary=result.clone();
                         view!{<tr>
-                            <th scope="row">{i+1}</th>
+                            <th scope="row"><button type="button" class="row-detail" aria-label=format!("Detail baris {}",i+1) on:click=move|_|{panel.row.set(Some((i,summary.clone())));panel.reveal();}>{i+1}</button></th>
                             {row.into_iter().map(|n|view!{<td>{n.to_string()}</td>}).collect_view()}
                             <td>{result.clone()}</td>
                             <td><button type="button" class="secondary" disabled=pending on:click=move|_|{
