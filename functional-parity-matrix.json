@@ -2,8 +2,8 @@
   "neon_staff_worksheets": {
     "status": "implemented_pending_ci",
     "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
-    "target_sha": "40898e887f25119c82a908a7bcc66378913d191d",
-    "target_parent_sha": "1c65e1fd246f1d4ae4658eeb00b931fc5ddfc2de",
+    "target_sha": "9ce1f5e43a2555554897cc32fb1645b4ededc2ca",
+    "target_parent_sha": "dc3ed0f6bda10404758e17ca9d77a4052df9b4f0",
     "batch_base": "cd384b3ff9c552d0d767a484ec356b155136d18d",
     "changed_files": [
       "apps/web/src/main.rs",
@@ -29,7 +29,7 @@
       "python3 audit/prepare-github-pages-release.py",
       "node audit/browser-github-production.mjs apps/web/dist"
     ],
-    "ci_evidence": "Disposable PostgreSQL 18 and gateway round trips for all 21 sections passed. Rust worksheet tests and initial synthetic browser pass. Protected CI pending.",
+    "ci_evidence": "PostgreSQL 18 isolation and 21 gateway round trips passed. Rust worksheet tests passed. Chromium on mobile and desktop exercised save and reload through disposable PostgreSQL. Fixed a duplicate register notice detected by the expanded browser suite. Final CI pending.",
     "remaining_blockers": [
       "Authenticated production writes not exercised. Clinical registers remain separate."
     ],
