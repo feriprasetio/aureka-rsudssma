@@ -11,10 +11,11 @@
     "27 native web tests",
     "WASM clippy",
     "Isolated PostgreSQL 18 with candidate schema and relations. Five synthetic grain round trips, two responses each, access denials, duplicate rejection, validated lock and index count.",
-    "Staged patch secret scan passed"
+    "Staged patch secret scan passed",
+    "Browser with quality-ci feature → Rust native test repository → isolated PostgreSQL success in run 50495253198, including reload, edit and network retry on synthetic episode and activity records.",
+    "45 static routes resolved to expected sections by the pinned legacy router."
   ],
   "next": [
-    "Validate browser → Rust native harness → PostgreSQL with synthetic records for rooms 6 and 2 and retry after failure",
     "Run browser DOM suite on all affected route variants",
     "Require effective permissions, versioned catalog, protected Rust Worker adapter and authenticated workflow evidence before clinical activation",
     "Verify approved deployment only after gates pass"
@@ -74,7 +75,15 @@
     "git diff --cached --check",
     "git diff --cached | gitleaks stdin --redact --no-banner"
   ],
-  "ci": "Pending PR validation at checkpoint. Check runs on latest head before promotion.",
+  "ci": {
+    "pr": 298,
+    "head_tested": "f603bb8aa7bf1749557ff5889ea676a4bf7fcb2d",
+    "success": 29,
+    "failed": 1,
+    "failure": "Uppercase CSS on visible logbook headers. Preserve source casing and rerun without changing expected labels.",
+    "run": 50495253312,
+    "loopback": 50495253198
+  },
   "blockers": [
     "Authorized hosted catalog is metadata only. Legacy links are navigation and require separate authorization. No hosted clinical editor or write path.",
     "No verified monthly dashboard feed, complete register adapters, protected import or all-unit UAT.",
