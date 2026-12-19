@@ -294,7 +294,8 @@
     "node_pass": 89,
     "worksheet_sections": 21,
     "catalog_grid": 304,
-    "worker": "Isolated lock and WASM native dependency filter passed. Packaged size must pass separately."
+    "worker": "Isolated lock and WASM native dependency filter passed. Packaged size must pass separately.",
+    "load": "Disposable PostgreSQL 18. Ten clients, 38 synthetic units, 1000 read/write transactions. 843 writes, 157 concurrent conflicts and 1000 stale retries rejected. All committed revisions audited. Assumed workload, no field SLA."
   },
   "existing_pages": {
     "url": "https://feriprasetio.github.io/aureka-rsudssma/",
@@ -312,5 +313,29 @@
     "G6 needs current-head CI and review",
     "G7 and G8 require approved artifact and release",
     "G9 backend activation and clinical acceptance remain separate"
-  ]
+  ],
+  "ux_followup": {
+    "target_sha": "40520751294e2637d878c8cef153a3dca6bef30d",
+    "status": "partial",
+    "environment": "Local Trunk release build with Chromium and Playwright 1.58.2, synthetic only.",
+    "changes": "Raised appearance control heights to 44px and 48px on phones and small tablets. Paired the header search text with its field background.",
+    "checked": [
+      "#landing",
+      "#/pengaturan/appearance"
+    ],
+    "widths": [
+      320,
+      360,
+      390,
+      768,
+      1024,
+      1366,
+      1440,
+      1920
+    ],
+    "observed": "144 layout combinations of two routes, three themes, three modes and eight widths. No page overflow, clipped tested controls or short tested selects and buttons after the change. The system mode sweep used a light OS. Browser regression also exercised dark system mode.",
+    "accessibility": "36 axe-core 4.10.3 checks at 390 and 1366px with WCAG 2 A/AA, 2.1 AA and 2.2 AA tags. No violations reported after fixing the search contrast. Manual and other route assessments remain open.",
+    "performance": "Local default frontend WASM 6477674 bytes. Throttled dashboard cold startup exceeded the initial 2.5s LCP objective in the initial three runs. Field monitoring and further work required.",
+    "verification": "Trunk release and browser-preview passed locally. CI run 50435774916 passed on c93c237928468d70eb398a2b2496fb87a694e131. Worker run 50435774915 reported 2441373 raw bytes on that revision. Current-head CI required."
+  }
 }

@@ -1,4 +1,30 @@
 {
+  "v3_appearance_accessibility": {
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "target_sha": "40520751294e2637d878c8cef153a3dca6bef30d",
+    "status": "partial",
+    "release_allowed": false,
+    "target_parent_sha": "c93c237928468d70eb398a2b2496fb87a694e131",
+    "changed_files": [
+      "apps/web/style.css",
+      "audit/browser-preview.mjs",
+      "audit/full-parity-evidence.json",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "evidence": [
+      "audit/full-parity-evidence.json#ux_followup"
+    ],
+    "ci": "Trunk release and browser-preview passed locally. CI run 50435774916 passed on c93c237928468d70eb398a2b2496fb87a694e131. Worker run 50435774915 reported 2441373 raw bytes on that revision. Current-head CI required.",
+    "tests": [
+      "cd apps/web && trunk build --release --locked",
+      "node browser-preview.mjs (Playwright 1.58.2, loopback)",
+      "git diff --check"
+    ],
+    "blocker": "Throttled cold dashboard LCP exceeded the initial goal. Full route coverage, effective permissions, review and acceptance remain open.",
+    "next_gate": "G0 and G1. Review 65 unclassified paths and reconcile effective configuration before promoting dependent phases."
+  },
   "v3_reference_and_preferences": {
     "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
     "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
