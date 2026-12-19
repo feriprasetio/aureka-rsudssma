@@ -10,12 +10,23 @@
     "options": 966,
     "matched_units": 38,
     "query": "audit/quality-parity/effective-profile-digest.sql",
-    "scope": "Effective 2026 published catalogs. The source fixture predates corrections. Equality of metadata does not verify calculations, staff assignment or storage."
+    "scope": "Effective 2026 published catalogs. The source fixture predates corrections. Equality of metadata does not verify calculations, staff assignment or storage.",
+    "single_grain_patient_episode": {
+      "rooms": 19,
+      "profiles": 121,
+      "options": 632,
+      "scope": "Published 2026 profiles in units with only patient_episode. Four mixed units are separate. Stock observation requires free text when an item is unavailable."
+    }
   },
   "draft_units": [
+    4,
     6,
+    7,
+    12,
+    14,
     18,
     19,
+    20,
     21,
     22,
     23,
@@ -31,27 +42,27 @@
   "gates": {
     "gateway": 18,
     "synthetic_pg": "PASS",
-    "worker_wasm_bytes": 2702862,
     "worker_clippy": "PASS",
     "staff_clippy": "PASS",
     "dependency_review": [
       "paste 1.0.15 unmaintained",
       "chrono 0.4.45 unmaintained"
     ],
-    "role_unit_matrix": "304 synthetic combinations, 8 roles × 38 units. Own draft only. Includes separate clinical permission denial.",
+    "role_unit_matrix": "304 combinations passed with the 19-unit scope. Roles without either patient permission are denied.",
     "workspace": "128 passed, 25 external or benchmark cases excluded by the default runner. Clippy native passed.",
-    "browser": "14 synthetic patient episode layouts, insert/read/edit, Control+S and network retry in Chromium through the gateway with mocked Worker and disposable PostgreSQL. Rerun pending after diagnosis predicate changes. No production access inferred."
+    "browser": "First 14 layouts passed in Chromium with gateway, Rust WASM in local workerd and disposable PG18. Synthetic sessions and metadata. 144 public and login theme, mode and width combinations passed. Rerun after extending to 19 layouts required.",
+    "initial_worker_wasm_bytes": 2702862
   },
   "open": [
     "Paired release and protected UAT, independently provisioned limited identity, uncached Hyperdrive and dedicated rate limit",
     "Clinical finalization, validation, staff links, complete patient index lifecycle, other grains and mixed forms",
     "Approved chart feeds, import lifecycle and all outstanding V2/V6 checks from #298"
   ],
-  "target_sha": "a6fc673bfcd4384b279b1aff54e1777aa80d041e",
+  "target_sha": "b4658b6d2716e0c7a2bd745dcc4fbeabe2ced1dc",
   "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
   "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
   "release_allowed": false,
-  "ci": "Pending branch checks. No protected release evidence or deployment claimed.",
+  "ci": "PR 299. First head 862cc901e959bf6ae4193ad0772aa998422eeac6 had 39 successful workflows at checkpoint. Require new head checks before integration.",
   "commands": [
     "cargo fmt --all --check",
     "cargo clippy --locked --workspace --all-targets -- -D warnings",
@@ -66,7 +77,9 @@
     "AUREKA_DRAFT_DRIVER=<browser-github-production.mjs with Playwright> AUREKA_AUTH_PROVIDER=supabase bash audit/quality-parity/episodes.sh --drafts",
     "cargo audit --no-fetch (both lockfiles)",
     "git diff --cached --check",
-    "git diff --cached | gitleaks stdin --redact --no-banner"
+    "git diff --cached | gitleaks stdin --redact --no-banner",
+    "bash audit/quality-parity/episodes.sh --worker-drafts",
+    "AUREKA_DRAFT_DRIVER=<browser-github-production.mjs with Playwright> bash audit/quality-parity/episodes.sh --worker-drafts"
   ],
   "changed_files": [
     "apps/web/src/episode_drafts.rs",
@@ -80,7 +93,10 @@
     "audit/quality-parity/draft-checks.sql",
     "audit/quality-parity/drafts.sql",
     "audit/quality-parity/effective-profile-digest.sql",
+    "audit/quality-parity/episode-checkpoint.json",
     "audit/quality-parity/episodes.sh",
+    "audit/quality-parity/worker-drafts.mjs",
+    "audit/quality-parity/worker-drafts.sh",
     "audit/workerd_browser_quality_ci.sh",
     "crates/aureka-worker/src/episode_routes.rs",
     "crates/aureka-worker/src/lib.rs",
@@ -88,15 +104,16 @@
     "crates/engine/src/lib.rs",
     "crates/github-auth-gateway/index.mjs",
     "db/neon/episode_drafts_candidate.sql",
-    "audit/quality-parity/episode-checkpoint.json",
-    "migration-state.json",
-    "functional-parity-matrix.json"
+    "functional-parity-matrix.json",
+    "migration-state.json"
   ],
   "evidence": [
     "audit/quality-parity/episode-checkpoint.json",
     "audit/quality-parity/effective-profile-digest.sql",
     "audit/quality-parity/draft-checks.sql",
-    "audit/browser-github-production.mjs"
+    "audit/browser-github-production.mjs",
+    "audit/quality-parity/worker-drafts.sh",
+    "audit/quality-parity/worker-drafts.mjs"
   ],
   "next": "Run final browser tests on pinned revisions, verify protected Worker and database integration, all release evidence and per-unit acceptance. Preserve the existing clinical register until then."
 }
