@@ -3,19 +3,21 @@
   "target_base": "b4902c378fc2c606792c96288685c75f029d1c34",
   "previous_verified_ci": "b82e331b2415185f3b3892b1c29b62dac8927ab4",
   "completed": [
-    "source-graph",
-    "catalog-38",
-    "profile-keys-189",
-    "preview-ux-144",
     "PR-297-31-checks",
-    "quality_forms/all_quality_profiles",
-    "quality_forms/source_choices_and_pharmacy",
-    "quality_forms/ambiguity_and_missing_codes",
+    "catalog-38",
+    "preview-ux-144",
+    "profile-keys-189",
+    "quality_catalog/high_alert_is_a_local_split_count_preview",
     "quality_forms/all_layouts",
+    "quality_forms/all_quality_profiles",
+    "quality_forms/ambiguity_and_missing_codes",
     "quality_forms/individual_observations",
+    "quality_forms/mapped_workbooks",
+    "quality_forms/revised_quality_profiles",
+    "quality_forms/source_choices_and_pharmacy",
+    "source-graph",
     "worksheets/6384",
-    "worksheets/denials",
-    "quality_catalog/high_alert_is_a_local_split_count_preview"
+    "worksheets/denials"
   ],
   "pending_profiles": "All verified_engine_ids require authenticated end-to-end validation",
   "plan": [
@@ -31,7 +33,7 @@
     "Pinned reference metadata differs from the effective catalogue. Do not seed it into production.",
     "Authenticated clinical workspace acceptance and approvals pending"
   ],
-  "next": "Verify revised profiles and workbook tests. Check staff WASM and signed-in synthetic routes.",
+  "next": "Review current CI and complete protected role and workflow evidence. Reconcile each effective catalog difference before enabling any clinical controls.",
   "release_allowed": false,
   "cache": {
     "pin": "d25b6a335add22456e0f4bfc931d59f083d61952",
@@ -291,5 +293,28 @@
     "G8",
     "G9"
   ],
-  "last_implementation": "b5017933c21eb9693aadc900f1bf83208584a941"
+  "last_implementation": "b5017933c21eb9693aadc900f1bf83208584a941",
+  "implementation_sha": "e369796607c5d8c8d65b0cbcca4a4c9fa178d5d7",
+  "changed_files": [
+    ".github/workflows/indicator-parity.yml",
+    "apps/web/src/quality_catalog.rs",
+    "apps/web/style.css",
+    "audit/browser-github-production.mjs",
+    "audit/quality-parity/checkpoint.json",
+    "audit/quality-parity/contracts.json",
+    "audit/quality-parity/extract.mjs",
+    "audit/quality-parity/layout.mjs",
+    "audit/quality-parity/observations.mjs",
+    "audit/quality-parity/revised-forms.mjs",
+    "audit/quality-parity/revisions.py",
+    "audit/quality-parity/workbook.mjs",
+    "audit/quality-parity/worksheets.sh",
+    "crates/engine/src/lib.rs",
+    "crates/engine/src/logbook_form.rs",
+    "crates/engine/src/logbook_layout.rs",
+    "crates/engine/src/mapped_workbook.rs",
+    "crates/engine/src/pharmacy.rs",
+    "crates/engine/src/quality_results.rs",
+    "crates/engine/tests/quality_forms.rs"
+  ]
 }

@@ -1,0 +1,94 @@
+{
+  "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+  "implementation_sha": "e369796607c5d8c8d65b0cbcca4a4c9fa178d5d7",
+  "scope": "Offline and synthetic tests. Replayed catalog entries overlap prior codes and are not additional live profiles. The reference material is not a deployment seed.",
+  "fixture_recipe": ".github/workflows/indicator-parity.yml",
+  "commands": [
+    "cargo fmt --all --check",
+    "cargo clippy --locked --workspace --all-targets -- -D warnings",
+    "cargo test --locked --workspace",
+    "cargo test --locked -p aureka-engine --test quality_forms -- --include-ignored",
+    "bash audit/quality-parity/worksheets.sh",
+    "git diff --check",
+    "gitleaks stdin --redact=100"
+  ],
+  "engine": {
+    "all_layouts": {
+      "status": "pass",
+      "rooms": 38,
+      "columns": 331,
+      "form_fields": 309,
+      "computed_cases": 140
+    },
+    "all_quality_profiles": {
+      "status": "pass",
+      "profiles": 189,
+      "choices": 938,
+      "response_cases": 3773,
+      "diagnosis_cases": 4914,
+      "aggregations": 378,
+      "individual_calculations_in_test": 0
+    },
+    "ambiguity_and_missing_codes": {
+      "status": "pass"
+    },
+    "individual_observations": {
+      "status": "pass",
+      "calculations": 3773
+    },
+    "mapped_workbooks": {
+      "status": "pass",
+      "room_date_cases": 38,
+      "profile_override_cases": 189,
+      "lookup_cases": 385,
+      "code_suffix_cases": 943,
+      "elapsed_cases": 44
+    },
+    "revised_quality_profiles": {
+      "status": "pass",
+      "profiles": 86,
+      "choices": 410,
+      "response_cases": 1922,
+      "diagnosis_cases": 2236,
+      "aggregations": 172,
+      "individual_calculations_in_test": 1922
+    },
+    "source_choices_and_pharmacy": {
+      "status": "pass",
+      "pharmacy_codes": 5,
+      "streams": 2,
+      "high_alert_pairs": 9,
+      "ambiguous_suffix_fixture": true
+    }
+  },
+  "postgres": {
+    "test": "worksheets.sh",
+    "version": "18-alpine",
+    "status": "pass",
+    "permission_contexts": 304,
+    "sections": 21,
+    "roundtrips": 6384,
+    "revision_events": 12768,
+    "room_changes": 304,
+    "reversals": 304,
+    "denial_states": 7,
+    "denied_operations": 4256,
+    "boundary": "Synthetic worksheet sessions. This does not prove clinical permissions."
+  },
+  "previous_ci": {
+    "commit": "b82e331b2415185f3b3892b1c29b62dac8927ab4",
+    "passed": 31,
+    "total": 31
+  },
+  "previous_evidence": "../full-parity-evidence.json",
+  "high_alert_preview": {
+    "unit_tests": "pass",
+    "browser_test": "audit/browser-github-production.mjs",
+    "browser_status": "pending on candidate"
+  },
+  "not_proven": [
+    "Every production catalog version and historical transition",
+    "All workbook variants and atomic imports",
+    "Real role, unit, clinical lifecycle, persistence and release checks"
+  ]
+}

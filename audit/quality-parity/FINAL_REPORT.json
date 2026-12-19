@@ -1,0 +1,160 @@
+{
+  "status": "BLOCKED",
+  "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+  "target_main": "b4902c378fc2c606792c96288685c75f029d1c34",
+  "candidate_implementation": "e369796607c5d8c8d65b0cbcca4a4c9fa178d5d7",
+  "release_allowed": false,
+  "score_policy": "100 * fully verified / total required. A missing denominator is unknown. Reference probes do not establish full runtime acceptance. No category has cleared all requirements. Counts are lower bounds from the pinned reference.",
+  "categories": {
+    "units": {
+      "minimum_reference_items": 38,
+      "fully_verified_end_to_end": 0,
+      "percent": 0,
+      "closed": false,
+      "evidence": "all_layouts"
+    },
+    "profiles": {
+      "minimum_reference_items": 189,
+      "fully_verified_end_to_end": 0,
+      "percent": 0,
+      "closed": false,
+      "evidence": "all_quality_profiles"
+    },
+    "grains": {
+      "minimum_reference_items": 5,
+      "fully_verified_end_to_end": 0,
+      "percent": 0,
+      "closed": false,
+      "evidence": "all_quality_profiles"
+    },
+    "headers/order": {
+      "minimum_reference_items": 331,
+      "fully_verified_end_to_end": 0,
+      "percent": 0,
+      "closed": false,
+      "evidence": "all_layouts"
+    },
+    "fields": {
+      "minimum_reference_items": 309,
+      "fully_verified_end_to_end": 0,
+      "percent": 0,
+      "closed": false,
+      "evidence": "all_layouts"
+    },
+    "dropdowns": {
+      "minimum_reference_items": 938,
+      "fully_verified_end_to_end": 0,
+      "percent": 0,
+      "closed": false,
+      "evidence": "revised_quality_profiles"
+    },
+    "conditional rules": {
+      "minimum_reference_items": null,
+      "fully_verified_end_to_end": null,
+      "percent": null,
+      "closed": false,
+      "evidence": "all_quality_profiles"
+    },
+    "validation": {
+      "minimum_reference_items": null,
+      "fully_verified_end_to_end": null,
+      "percent": null,
+      "closed": false,
+      "evidence": "all_quality_profiles"
+    },
+    "formula": {
+      "minimum_reference_items": 189,
+      "fully_verified_end_to_end": 0,
+      "percent": 0,
+      "closed": false,
+      "evidence": "individual_observations"
+    },
+    "coverage": {
+      "minimum_reference_items": null,
+      "fully_verified_end_to_end": null,
+      "percent": null,
+      "closed": false,
+      "evidence": "all_quality_profiles"
+    },
+    "workbook": {
+      "minimum_reference_items": null,
+      "fully_verified_end_to_end": null,
+      "percent": null,
+      "closed": false,
+      "evidence": "mapped_workbooks"
+    },
+    "database": {
+      "minimum_reference_items": null,
+      "fully_verified_end_to_end": null,
+      "percent": null,
+      "closed": false,
+      "evidence": "worksheets.sh"
+    },
+    "workflow": {
+      "minimum_reference_items": null,
+      "fully_verified_end_to_end": null,
+      "percent": null,
+      "closed": false,
+      "evidence": "../workflow-parity.json"
+    },
+    "authorization": {
+      "minimum_reference_items": null,
+      "fully_verified_end_to_end": null,
+      "percent": null,
+      "closed": false,
+      "evidence": "../role-unit-action-matrix.json"
+    },
+    "preferences": {
+      "minimum_reference_items": null,
+      "fully_verified_end_to_end": null,
+      "percent": null,
+      "closed": false,
+      "evidence": "../preference-parity.json"
+    },
+    "Rust implementation": {
+      "minimum_reference_items": null,
+      "fully_verified_end_to_end": null,
+      "percent": null,
+      "closed": false,
+      "evidence": "../rust-reachability.json"
+    },
+    "mandatory tests": {
+      "minimum_reference_items": null,
+      "fully_verified_end_to_end": null,
+      "percent": null,
+      "closed": false,
+      "evidence": "tests.json"
+    }
+  },
+  "categories_passed": 0,
+  "categories_required": 17,
+  "open_groups": [
+    "P0-access",
+    "P0-clinical",
+    "P1-workbooks",
+    "P1-ux",
+    "P0-release"
+  ],
+  "blockers": [
+    "Role permissions remain unreconciled",
+    "Pinned reference metadata differs from the effective catalogue. Do not seed it into production.",
+    "Authenticated clinical workspace acceptance and approvals pending"
+  ],
+  "missing_tests": [
+    "Every production catalog version and historical transition",
+    "All workbook variants and atomic imports",
+    "Real role, unit, clinical lifecycle, persistence and release checks"
+  ],
+  "published_base": {
+    "url": "https://feriprasetio.github.io/aureka-rsudssma/",
+    "sha": "b4902c378fc2c606792c96288685c75f029d1c34",
+    "mode": "staff",
+    "workflow_run": 50431763435,
+    "github_pages_artifact_digest": "sha256:f67204df261ef0a1cc2064d571177acc76752d0b859a97c3f5338efcf70c336d",
+    "live_wasm_sha256": "f1e0730bc6b5ee01a9d0bb9ef652fd3168974f54ee98987fcfd9d4e8f0295c72",
+    "smoke": "Existing public roots only. Chromium, static GET requests only, no horizontal page overflow at 320, 360, 390, 768, 1024, 1366, 1440, 1920. Target WASM initialized. No authenticated acceptance.",
+    "rollback_reference": "Preserve existing staff build and its workflow artifact. No change deployed."
+  },
+  "new_deployment": null,
+  "pr": "https://github.com/feriprasetio/aureka-rsudssma/pull/297"
+}

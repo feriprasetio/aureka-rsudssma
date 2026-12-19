@@ -1,4 +1,57 @@
 {
+  "v6_quality_contracts": {
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "target_sha": "e369796607c5d8c8d65b0cbcca4a4c9fa178d5d7",
+    "target_parent_sha": "b82e331b2415185f3b3892b1c29b62dac8927ab4",
+    "status": "partial",
+    "release_allowed": false,
+    "changed_files": [
+      ".github/workflows/indicator-parity.yml",
+      "apps/web/src/quality_catalog.rs",
+      "apps/web/style.css",
+      "audit/browser-github-production.mjs",
+      "audit/quality-parity/checkpoint.json",
+      "audit/quality-parity/contracts.json",
+      "audit/quality-parity/extract.mjs",
+      "audit/quality-parity/layout.mjs",
+      "audit/quality-parity/observations.mjs",
+      "audit/quality-parity/revised-forms.mjs",
+      "audit/quality-parity/revisions.py",
+      "audit/quality-parity/workbook.mjs",
+      "audit/quality-parity/worksheets.sh",
+      "crates/engine/src/lib.rs",
+      "crates/engine/src/logbook_form.rs",
+      "crates/engine/src/logbook_layout.rs",
+      "crates/engine/src/mapped_workbook.rs",
+      "crates/engine/src/pharmacy.rs",
+      "crates/engine/src/quality_results.rs",
+      "crates/engine/tests/quality_forms.rs"
+    ],
+    "evidence": [
+      "audit/quality-parity/checkpoint.json",
+      "audit/quality-parity/contracts.json",
+      "audit/quality-parity/diff.json",
+      "audit/quality-parity/tests.json",
+      "audit/quality-parity/FINAL_REPORT.json"
+    ],
+    "ci": "Previous protected PR checks passed on b82e331b2415185f3b3892b1c29b62dac8927ab4. Require checks on the new evidence commit.",
+    "tests": [
+      "cargo fmt --all --check",
+      "cargo clippy --locked --workspace --all-targets -- -D warnings",
+      "cargo test --locked --workspace",
+      "cargo test --locked -p aureka-engine --test quality_forms -- --include-ignored",
+      "bash audit/quality-parity/worksheets.sh",
+      "git diff --check",
+      "gitleaks stdin --redact=100"
+    ],
+    "blocker": [
+      "Role permissions remain unreconciled",
+      "Pinned reference metadata differs from the effective catalogue. Do not seed it into production.",
+      "Authenticated clinical workspace acceptance and approvals pending"
+    ],
+    "next_gate": "Review current CI and complete protected role and workflow evidence. Reconcile each effective catalog difference before enabling any clinical controls."
+  },
   "v3_appearance_accessibility": {
     "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
     "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
