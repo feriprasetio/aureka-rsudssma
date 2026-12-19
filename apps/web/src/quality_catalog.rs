@@ -322,14 +322,14 @@ mod ui {
                     {items.into_iter().skip(start).take(SIZE).map(|i|{
                         let row=rows[i].clone();
                         if mapping {
-                            view!{<div class="qc-mapping"><strong>{text(&row,"source_header").to_owned()}" (kolom ke-"{row["occurrence"].to_string()}")"</strong>
+                            view!{<div class="qc-mapping"><strong>{text(&row,"source_header").to_owned()}" (kemunculan ke-"{row["occurrence"].to_string()}")"</strong>
                               <span>{text(&row,"target_label").to_owned()}</span><small>{text(&row,"room").to_owned()}" · "{row["profile_year"].to_string()}</small></div>}.into_any()
                         }else{view!{<Indicator row=row spm=spm/>}.into_any()}
                     }).collect_view()}
                     {(count>SIZE).then(||view!{<nav aria-label="Halaman katalog">
-                        <button type="button" disabled=start==0 on:click=move |_|page.update(|v|*v=v.saturating_sub(1))>"Sebelumnya"</button>
+                        <button type="button" disabled={start==0} on:click=move |_|page.update(|v|*v=v.saturating_sub(1))>"Sebelumnya"</button>
                         <span>{format!("{} / {}",start/SIZE+1,count.div_ceil(SIZE))}</span>
-                        <button type="button" disabled=start+SIZE>=count on:click=move |_|page.update(|v|*v+=1)>"Berikutnya"</button>
+                        <button type="button" disabled={start+SIZE>=count} on:click=move |_|page.update(|v|*v+=1)>"Berikutnya"</button>
                     </nav>})}
                 }
             }}

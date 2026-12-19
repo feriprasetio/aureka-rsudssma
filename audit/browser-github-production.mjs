@@ -378,7 +378,7 @@ try {
     assert.equal(await catalog.locator(".qc-indicator").count(),10);
     await catalog.getByRole("button",{name:"Berikutnya",exact:true}).click();
     assert.equal(await catalog.locator(".qc-indicator").count(),2);
-    await catalog.getByLabel("Unit",{exact:true}).selectOption("Unit B");
+    await catalog.getByRole("combobox",{name:"Unit",exact:true}).selectOption("Unit B");
     assert.equal(await catalog.locator(".qc-indicator").count(),6);
     await catalog.locator("input[type=search]").fill("qc-11");
     await catalog.locator(".qc-indicator summary").click();
