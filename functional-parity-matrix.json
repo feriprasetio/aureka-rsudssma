@@ -1,4 +1,77 @@
 {
+  "p0_legacy": {
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "target_sha": "312d2dfb992322e902b037d631cad7db12a8b719",
+    "release_allowed": false,
+    "evidence": [
+      "audit/quality-parity/p0-checkpoint.json",
+      "audit/quality-parity/FINAL_REPORT.json",
+      "audit/browser-github-production.mjs",
+      "apps/api/tests/logbook_postgres.rs",
+      "audit/quality-parity/episodes.mjs"
+    ],
+    "changed_files": [
+      "apps/api/tests/logbook_postgres.rs",
+      "apps/web/src/actionable_dashboard.rs",
+      "apps/web/src/adaptive_layout.rs",
+      "apps/web/src/clinical_pathway_advisory.rs",
+      "apps/web/src/logbook-layout.json",
+      "apps/web/src/logbook.rs",
+      "apps/web/src/logbook_editor.rs",
+      "apps/web/src/main.rs",
+      "apps/web/src/nara_workspace.rs",
+      "apps/web/src/quality_catalog.rs",
+      "apps/web/src/quality_review_workspace.rs",
+      "apps/web/src/risk_workspace.rs",
+      "apps/web/src/spm_advisory.rs",
+      "apps/web/src/workbook_workspace.rs",
+      "apps/web/src/worksheet.rs",
+      "apps/web/src/workspace_navigation.rs",
+      "apps/web/src/workspace_tools.rs",
+      "apps/web/style.css",
+      "apps/web/workspace-shell.js",
+      "audit/browser-github-dashboard-only.mjs",
+      "audit/browser-github-pages.mjs",
+      "audit/browser-github-production.mjs",
+      "audit/browser-preview.mjs",
+      "audit/quality-parity/episodes.mjs",
+      "audit/quality-parity/episodes.sh",
+      "audit/quality-parity/project-layout.py",
+      "audit/workerd_browser_quality_ci.sh",
+      "audit/quality-parity/p0-checkpoint.json",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "commands": [
+      "cargo fmt --all --check",
+      "cargo check --locked --workspace",
+      "cargo clippy --locked --workspace --all-targets -- -D warnings",
+      "cargo test --locked --workspace",
+      "cargo clippy --locked -p aureka-web --target wasm32-unknown-unknown --all-targets -- -D warnings",
+      "cargo clippy --locked -p aureka-web --target wasm32-unknown-unknown --features quality-ci --all-targets -- -D warnings",
+      "bash scripts/build-pages-preview.sh",
+      "python3 audit/prepare-github-pages-release.py",
+      "node audit/browser-github-production.mjs apps/web/dist",
+      "bash audit/quality-parity/episodes.sh",
+      "bash audit/workerd_browser_quality_ci.sh",
+      "git diff --cached --check",
+      "git diff --cached | gitleaks stdin --redact --no-banner"
+    ],
+    "ci": "PR #298. Initial quality loopback passed in 50495253198. Corrected staff logbook header case and verified 128 local navigation cases at 59866d6. Check latest PR head before promotion.",
+    "blockers": [
+      "Authorized hosted catalog is metadata only. Legacy links are navigation and require separate authorization. No hosted clinical editor or write path.",
+      "No verified monthly dashboard feed, complete register adapters, protected import or all-unit UAT.",
+      "Five source role grants unresolved. Keep existing permissions."
+    ],
+    "next": [
+      "Validate browser → Rust native harness → PostgreSQL with synthetic records for rooms 6 and 2 and retry after failure",
+      "Run browser DOM suite on all affected route variants",
+      "Require effective permissions, versioned catalog, protected Rust Worker adapter and authenticated workflow evidence before clinical activation",
+      "Verify approved deployment only after gates pass"
+    ],
+    "status": "partial"
+  },
   "v6_frontend_wasm_budget": {
     "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
     "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",

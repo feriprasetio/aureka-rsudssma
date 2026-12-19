@@ -76,7 +76,12 @@ fn LogbookReview() -> impl IntoView {
         "archived".into(),
     ]);
     let choice = RwSignal::new("ready".to_owned());
+    #[cfg(feature = "quality-ci")]
+    let editor = crate::logbook_editor::isolated_editor();
+    #[cfg(not(feature = "quality-ci"))]
+    let editor = ();
     view! {<section class="portal workspace-form" id="logbook-evidence-review">
+        {editor}
         <h2>"Rekonsiliasi bukti logbook"</h2><p class="hint">"Data contoh. Pemeriksaan bukti bukan keputusan validasi."</p>
         <label hidden=!crate::staging_session::local_origin()>"Skenario bukti"<select prop:value=move||choice.get() on:change=move|ev|choice.set(event_target_value(&ev))>
             {["ready","validated","draft","review","review_unknown","missing_date","inactive_room","pending","profile_mismatch","source_warning","no_evidence","provider_day","archived"].into_iter().map(|s|view!{<option value=s>{s}</option>}).collect_view()}

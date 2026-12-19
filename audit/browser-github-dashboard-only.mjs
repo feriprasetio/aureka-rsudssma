@@ -144,16 +144,17 @@ try {
   }
   await page.setViewportSize({width:1864,height:980});
   await page.goto(base.href+"#/dashboard");
-  await page.locator("#dashboard-settings-toggle").click();
-  await page.getByLabel("Tren mutu",{exact:true}).uncheck();
-  await page.waitForFunction(()=>localStorage.getItem("aureka:dashboard-panels:v1")==="[true,false,true,true]");
+  await assertLegacyControls(page);
+  const period=page.locator("#dashboard-period");
+  await period.waitFor();
+  assert.equal(await period.locator("option").count(),12);
+  await period.selectOption({index:1});
+  assert.equal(await period.evaluate(s=>s.selectedIndex),1);
+  assert.equal(await page.evaluate(()=>localStorage.getItem("aureka:dashboard-panels:v1")),null);
   await page.reload();
   await page.locator("#dashboard-title").waitFor();
-  assert.equal(await page.locator("#dashboard-trend").isVisible(),false);
-  await page.locator("#dashboard-settings-toggle").click();
-  await page.getByRole("button",{name:"Pulihkan default",exact:true}).click();
   await page.locator("#dashboard-trend").waitFor();
-  await page.locator("#dashboard-settings-toggle").click();
+  assert.equal(await period.evaluate(s=>s.selectedIndex),0);
   const management=await page.locator("#dashboard-management").boundingBox();
   const insights=await page.locator(".dashboard-insights").boundingBox();
   assert.ok(management.x+management.width<=insights.x && Math.abs(management.y-insights.y)<2);
@@ -180,11 +181,10 @@ try {
   await page.locator('.workspace-search-results a[href="'+overview+'"]').click();
   await page.waitForFunction(()=>document.activeElement.matches("#workspace-route h1"));
   assert.match(await page.title(),/FMEA/i);
-  await page.locator('[aria-controls="workspace-share-panel"]').click();
-  assert.equal(await page.locator("#workspace-share-panel input").inputValue(),overview);
-  await page.locator("#copy-workspace-link").click();
-  assert.equal(await page.locator("#workspace-share-panel input").inputValue(),base.href+overview);
-  await page.locator("#workspace-share-panel [role=status]").filter({hasText:/disalin|manual/}).waitFor();
+  await assertLegacyControls(page);
+  await page.reload();
+  await page.locator('#workspace-route[data-workspace-section="fmea-overview"]').waitFor();
+  assert.equal(new URL(page.url()).hash,overview);
   // Exercise the actual public registry and preferences without API traffic.
   for (const width of [360,768,1363]) {
     await page.setViewportSize({width,height:844});
@@ -205,6 +205,7 @@ try {
           });
           await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
           const selector=hash==="#landing"?"#public-landing":hash==="#/dashboard"?"#actionable-dashboard":"#workspace-route";
+          if(document.querySelector(".local-sheet,.detail-toggle,#context-panel,#csv-preflight,[data-layout-choice],#workspace-share-panel,.tool-directory")) failures.push(hash);
           const shell=document.querySelector(".shell");
           if(!document.querySelector(selector)||document.documentElement.scrollWidth>innerWidth||
              shell.dataset.theme!==theme||shell.dataset.mode!==mode) failures.push(hash);
@@ -219,3 +220,14 @@ try {
   assert.deepEqual(errors,[]);
   console.log("Anonymous dashboard and read-only workspace checks passed; no API requests.");
 }finally{await browser.close();}
+
+async function assertLegacyControls(page){
+  const removed=[
+    ".dashboard-jump",".dashboard-toolbar",".dashboard-workspace-quick",".dashboard-links",
+    "#dashboard-settings-toggle","#dashboard-settings",".priority-search",".priority-item",
+    "#dashboard-pic-transition",".workspace-layout-controls","[data-layout-choice]","[data-workspace-mode]",
+    ".detail-toggle","#context-panel","#workspace-share-panel","#copy-workspace-link",
+    ".tool-directory",".local-sheet","#csv-preflight","#risk-advisory","#cp-advisory","#spm-advisory"
+  ];
+  assert.equal(await page.locator(removed.join(",")).count(),0);
+}

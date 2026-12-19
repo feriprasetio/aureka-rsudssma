@@ -466,6 +466,26 @@ pub const LEGACY_QUICK_LINKS: &[LegacyLink] = &[
     },
 ];
 
+/// Only reviewed, static section paths. Never forward browser fragments,
+/// query parameters, identifiers, credentials or in-memory drafts.
+pub fn operational_section(destination: &Destination) -> Option<&'static SectionLink> {
+    use Module::*;
+    if !matches!(
+        destination.module,
+        Quality | Patients | Clinical | Safety | Risk | Staff
+    ) {
+        return None;
+    }
+    if destination.module == Risk && destination.section == "fmea-overview" {
+        const OVERVIEW: SectionLink =
+            link("fmea-overview", "#/manajemen-risiko/fmea-overview", "FMEA");
+        return Some(&OVERVIEW);
+    }
+    preview_sections(destination.module)
+        .iter()
+        .find(|link| link.section == destination.section)
+}
+
 /// The transport module is not the navigation owner. Keep legacy bookmarks and
 /// shared engines, but expose only tabs belonging to the selected workspace.
 pub fn contextual_sections(destination: &Destination) -> Vec<&'static SectionLink> {

@@ -128,16 +128,8 @@ try {
   assert.equal(await page.locator('#preview').count(),0);
   assert.equal(await page.locator('#csv-preflight').count(),0);
   await page.goto(base.href+'#/indikator-mutu/form-logbook');
-  const preflight=page.locator('#csv-preflight');
-  await preflight.waitFor();
-  await preflight.locator('summary').click();
-  await preflight.locator('input[type=file]').setInputFiles({name:'synthetic.csv',mimeType:'text/csv',buffer:Buffer.from('A;B\n1;2\n3\n')});
-  await preflight.getByRole('button',{name:'Periksa CSV',exact:true}).click();
-  await preflight.getByText('Pemeriksaan selesai. Belum ada data yang diimpor.',{exact:true}).waitFor();
-  assert.deepEqual(await preflight.locator('dd').allInnerTexts(),['2','2','1','1','3']);
-  await preflight.getByRole('button',{name:'Bersihkan file',exact:true}).click();
-  assert.equal(await preflight.locator('dd').count(),0);
-  assert.equal(await preflight.locator('input[type=file]').inputValue(),'');
+  await page.locator('#workspace-route[data-workspace-section="audit-indicators"]').waitFor();
+  await assertLegacyControls(page);
   await page.goto(base.href+'#/dashboard');
   await page.locator('#actionable-dashboard').waitFor();
   assert.equal(await page.locator('#csv-preflight').count(),0);
@@ -186,14 +178,10 @@ try {
   assert.equal(await page.locator('#dashboard-period option').count(),12);
   assert.equal(await page.locator('#dashboard-trend').isVisible(),true);
   assert.equal(await page.locator('#dashboard-source-status').isVisible(),true);
-  await page.locator('#dashboard-settings-toggle').click();
-  assert.equal(await page.locator('#dashboard-settings').isVisible(),true);
-  await page.locator('#dashboard-settings').getByLabel('Tren mutu').uncheck();
-  assert.equal(await page.locator('#dashboard-trend').isVisible(),false);
-  await page.getByRole('button',{name:'Pulihkan default',exact:true}).click();
-  assert.equal(await page.locator('#dashboard-trend').isVisible(),true);
-  await page.locator('#dashboard-settings-toggle').click();
-  assert.equal(await page.locator('#dashboard-settings').isVisible(),false);
+  await assertLegacyControls(page);
+  await page.selectOption("#dashboard-period",{index:1});
+  assert.equal(await page.locator("#dashboard-trend").isVisible(),true);
+  await page.selectOption("#dashboard-period",expectedMonth);
   await page.getByRole('button',{name:'Nihil 0',exact:true}).click();
   assert.equal(await page.locator('.dashboard-action').count(),0);
   assert.match(await page.locator('#dashboard-action-list').innerText(),/Tidak ada kategori/);
@@ -290,17 +278,11 @@ try {
         const workspace=page.locator(module?'#workspace-route':'#actionable-dashboard');
         const originalHash=await page.evaluate(()=>location.hash);
         assert.ok(await workspace.getAttribute('data-workspace-pattern'),id+' pattern');
-        await workspace.locator('[data-layout-choice="data"]').click();
-        assert.equal(await workspace.getAttribute('data-workspace-mode'),'data');
-        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,id+' data '+width);
-        await workspace.locator('[data-layout-choice="focus"]').click();
-        assert.equal(await workspace.getAttribute('data-workspace-mode'),'focus');
-        assert.equal(await page.locator('.sidebar').isVisible(),false);
-        await workspace.locator('[data-layout-choice="focus"]').press('Escape');
-        assert.equal(await workspace.getAttribute('data-workspace-mode'),'standard');
+  await assertLegacyControls(page);
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,id+' '+width);
         assert.equal(await page.evaluate(()=>location.hash),originalHash);
         await page.evaluate(()=>window.scrollTo(0,0));
-        routeChecks.push({module:id,width,result:'pass',scope:'hosted_navigation_no_fixture_records_adaptive_modes'});
+        routeChecks.push({module:id,width,result:'pass',scope:'hosted_navigation_no_fixture_records_legacy_controls'});
         if (visualOut) await page.screenshot({path:path.join(visualOut,id+'-'+width+'.png'),animations:'disabled'});
       }
     }
@@ -338,3 +320,14 @@ try {
   assert.deepEqual(errors,[]);
   console.log('GITHUB_PAGES_PREVIEW=project subpath, CSP, assets, navigation, mobile and no authentication or external requests');
 } finally {await browser.close();}
+
+async function assertLegacyControls(page){
+  const removed=[
+    ".dashboard-jump",".dashboard-toolbar",".dashboard-workspace-quick",".dashboard-links",
+    "#dashboard-settings-toggle","#dashboard-settings",".priority-search",".priority-item",
+    "#dashboard-pic-transition",".workspace-layout-controls","[data-layout-choice]","[data-workspace-mode]",
+    ".detail-toggle","#context-panel","#workspace-share-panel","#copy-workspace-link",
+    ".tool-directory",".local-sheet","#csv-preflight","#risk-advisory","#cp-advisory","#spm-advisory"
+  ];
+  assert.equal(await page.locator(removed.join(",")).count(),0);
+}
