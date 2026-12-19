@@ -1,0 +1,163 @@
+//! The staff catalog authorizes metadata only. Never collect patient identifiers
+//! or route a clinical mutation through the personal worksheet endpoint.
+use aureka_engine::logbook_form::Grain;
+use serde_json::Value;
+use std::collections::BTreeMap;
+
+pub(super) const SCHEMA: &str = include_str!("logbook-layout.json");
+
+fn decode(value: &Value) -> Option<Grain> {
+    serde_json::from_value(value.clone()).ok()
+}
+
+// QualityIndicatorWorkspace.dominantGrain uses the layout override first,
+// then the most frequent grain, keeping source order on ties.
+fn dominant(layout: &Value, rows: &[&Value]) -> Option<Grain> {
+    if !layout["grain"].is_null() {
+        return decode(&layout["grain"]);
+    }
+    let mut counts: Vec<(Grain, usize)> = vec![];
+    for row in rows {
+        let g = decode(&row["measurement_grain"])?;
+        if let Some(pair) = counts.iter_mut().find(|(k, _)| *k == g) {
+            pair.1 += 1;
+        } else {
+            counts.push((g, 1));
+        }
+    }
+    counts
+        .into_iter()
+        .rev()
+        .max_by_key(|pair| pair.1)
+        .map(|pair| pair.0)
+}
+
+pub(super) fn label(grain: Grain) -> &'static str {
+    match grain {
+        Grain::PatientEpisode => "Per episode pasien",
+        Grain::Event => "Per kejadian",
+        Grain::Activity => "Per aktivitas",
+        Grain::DailyMetric => "Angka harian",
+        Grain::ProviderDay => "Per dokter per hari",
+    }
+}
+
+fn scoped_units<'a>(
+    catalog: &'a Value,
+    schema: &Value,
+) -> BTreeMap<&'a str, (&'a str, Vec<&'a Value>)> {
+    let mut groups = BTreeMap::new();
+    for row in catalog["profiles"].as_array().into_iter().flatten() {
+        let Some(room) = row["room"].as_str().filter(|s| !s.trim().is_empty()) else {
+            continue;
+        };
+        if row["profile_year"] != 2026 {
+            continue;
+        }
+        let id = row["code"]
+            .as_str()
+            .and_then(|c| c.split_once('.'))
+            .filter(|(_, n)| n.parse::<u16>().is_ok_and(|i| i > 0))
+            .map(|(k, _)| k)
+            .unwrap_or_default();
+        let entry = groups.entry(room).or_insert((id, Vec::new()));
+        if entry.0 != id || schema.get(id).is_none() || decode(&row["measurement_grain"]).is_none()
+        {
+            entry.0 = "";
+        }
+        entry.1.push(row);
+    }
+    groups.retain(|_, (id, _)| !id.is_empty());
+    groups
+}
+
+#[cfg(target_arch = "wasm32")]
+use leptos::prelude::*;
+#[cfg(target_arch = "wasm32")]
+#[component]
+pub fn UnitLogbook(catalog: std::sync::Arc<Value>) -> impl IntoView {
+    let schema: Value = serde_json::from_str(SCHEMA).expect("validated 2026 schema");
+    let groups = scoped_units(&catalog, &schema);
+    let names = groups.keys().map(|s| s.to_string()).collect::<Vec<_>>();
+    let room = RwSignal::new(names.first().cloned().unwrap_or_default());
+    if names.is_empty() {
+        return view!{<p role="status">"Struktur logbook 2026 belum tersedia untuk profil yang dapat diakses."</p>}.into_any();
+    }
+    view!{
+        <section id="unit-logbook" aria-labelledby="unit-title">
+            <h2 id="unit-title">"Form Logbook · 2026"</h2>
+            <label>"Unit logbook"
+                <select on:change=move|ev|room.set(event_target_value(&ev))>
+                    {names.into_iter().map(|n|view!{<option>{n}</option>}).collect_view()}
+                </select>
+            </label>
+            {move || {
+                let groups=scoped_units(&catalog,&schema);
+                let selected=room.get();
+                let (id,rows)=groups.get(selected.as_str())?;
+                let layout=&schema[*id];
+                let method=dominant(layout,rows)?;
+                let columns=layout["headers"].as_array()?.iter().map(|v|view!{<th scope="col">{v.as_str().unwrap_or_default().to_owned()}</th>}).collect_view();
+                let fields=layout["fields"].as_array()?.iter().map(|v|view!{<li data-kind=v[1].as_str().unwrap_or_default().to_owned()>{v[0].as_str().unwrap_or_default().to_owned()}</li>}).collect_view();
+                let measures=rows.iter().map(|p|{
+                    let title=format!("{} · {}",p["code"].as_str().unwrap_or_default(),p["title"].as_str().unwrap_or_default());
+                    view!{<li>{title}" — "{decode(&p["measurement_grain"]).map(label)}</li>}
+                }).collect_view();
+                Some(view!{
+                    <h3>{label(method)}</h3>
+                    <div class="table-scroll" tabindex="0" role="region" aria-label="Kolom register">
+                        <table class="portal-table"><caption>"Kolom register · "{selected}</caption><thead><tr>{columns}</tr></thead></table>
+                    </div>
+                    <details><summary>"Isian logbook"</summary><ol>{fields}</ol></details>
+                    <details><summary>"Penilaian Indikator Mutu"</summary><ul>{measures}</ul></details>
+                    <p>"Akses di sini hanya untuk membaca struktur logbook. Input dan perubahan catatan memerlukan akses register di AUREKA lama."</p>
+                })
+            }}
+        </section>
+    }.into_any()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+    #[test]
+    fn mixed_grain_ties_and_authorized_rooms() {
+        let layouts: Value = serde_json::from_str(SCHEMA).unwrap();
+        let mut data = json!({"profiles":[
+            {"room":"A","profile_year":2026,"code":"6.1","measurement_grain":"patient_episode"},
+            {"room":"A","profile_year":2026,"code":"6.2","measurement_grain":"activity"},
+            {"room":"B","profile_year":2025,"code":"2.1","measurement_grain":"activity"},
+            {"room":"C","profile_year":2026,"code":"5.3","measurement_grain":"daily_metric"}]});
+        let groups = scoped_units(&data, &layouts);
+        assert_eq!(groups.len(), 2);
+        let rows = &groups["A"].1;
+        assert_eq!(dominant(&layouts["6"], rows), Some(Grain::PatientEpisode));
+        assert_eq!(dominant(&layouts["5"], rows), Some(Grain::DailyMetric));
+        data["profiles"][1]["code"] = json!("1.2");
+        assert!(!scoped_units(&data, &layouts).contains_key("A"));
+    }
+
+    #[test]
+    fn all_layouts_match_engine_headers() {
+        let layouts: Value = serde_json::from_str(SCHEMA).unwrap();
+        let mut totals = (0, 0);
+        for room in 1..=38 {
+            let layout = &layouts[room.to_string()];
+            let fields = layout["fields"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|v| v[0].as_str().unwrap().to_owned())
+                .collect::<Vec<_>>();
+            let headers = aureka_engine::logbook_layout::headers(room, &fields);
+            assert_eq!(layout["headers"], json!(headers), "room {room}");
+            totals.0 += headers.len();
+            totals.1 += fields.len();
+            if let Some(g) = decode(&layout["grain"]) {
+                assert!(!label(g).is_empty());
+            }
+        }
+        assert_eq!(totals, (331, 309));
+    }
+}

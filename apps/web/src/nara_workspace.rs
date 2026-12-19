@@ -55,7 +55,7 @@ pub fn NaraWorkspace() -> impl IntoView {
 pub fn HostedNara() -> impl IntoView {
     provide_context(RwSignal::new(NaraActivity::Ready));
     view! { <crate::nara_mascot::Mascot/><LocalGuidanceWorkspace/>
-    {crate::native_session_client::production_origin().then(||view!{<crate::worksheet::ToolDirectory/><ArtifactWorkspace hosted=true/>})} }
+    {crate::native_session_client::production_origin().then(||view!{<ArtifactWorkspace hosted=true/>})} }
 }
 
 #[component]

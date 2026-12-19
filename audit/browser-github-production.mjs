@@ -50,8 +50,22 @@ let qualityMode="valid";
 let qualityReads=0;
 let catalogReads=0;
 let reportsEnabled=true;
-const sheets=new Map();
+let catalogScope="two";
+// V6 pinned layout lengths. Only invented unit names and observations are used.
+const fieldCounts=[12,5,9,6,3,9,7,5,8,14,4,5,4,9,3,3,3,9,9,11,12,13,9,9,9,9,9,7,27,7,9,4,7,5,11,13,9,2];
+const headerCounts=[9,9,9,9,10,9,9,9,9,9,8,9,8,9,7,7,7,9,9,9,9,9,9,9,9,9,9,9,9,9,9,8,9,9,9,9,9,6];
+const methods={patient_episode:"Per episode pasien",event:"Per kejadian",activity:"Per aktivitas",daily_metric:"Angka harian",provider_day:"Per dokter per hari"};
+function grain(n){
+  if(n===5)return "daily_metric";
+  if(n===11)return "provider_day";
+  if([1,3,9,10,29].includes(n))return "event";
+  if([2,7,8,12,13,15,16,17,28,30,38].includes(n))return "activity";
+  return "patient_episode";
+}
 const loadedSections=new Set();
+const previouslyCovered=new Set(["patterns","visite","pemulangan","readmisi","quality-overview","result-unit","quality-reporting","audit-indicators",
+    "register","fmea","fmea-overview","fmea-reactive","incidents","investigation","spm","audit-pathway",
+    "pathway-analysis","pathway-manual","oppe-fppe","realcost"]);
 const mime={".html":"text/html; charset=utf-8",".js":"text/javascript",".css":"text/css",".wasm":"application/wasm",".svg":"image/svg+xml",".png":"image/png",".webp":"image/webp",".glb":"model/gltf-binary",".webmanifest":"application/manifest+json"};
 const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
 try {
@@ -65,32 +79,26 @@ try {
       assert.equal(request.headers().authorization,"Bearer "+fixtureToken);
       assert.equal(request.postData(),null);
       catalogReads++;
+      if(catalogScope!=="two"){
+        const headers={"access-control-allow-origin":base.origin,"cache-control":"no-store"};
+        if(catalogScope==="denied") return route.fulfill({status:403,headers,json:{error:"forbidden"}});
+        const ids=catalogScope==="single"?[6]:fieldCounts.map((_,i)=>i+1);
+        const rooms=ids.map(n=>({name:"Unit "+n}));
+        const profiles=ids.map(n=>({profile_year:2026,version:1,room:"Unit "+n,code:n+".1",title:"Synthetic",measurement_grain:grain(n)}));
+        return route.fulfill({status:200,headers,json:{rooms,profiles,mappings:[],spm:[]}});
+      }
       const rooms=[{name:"Unit A"},{name:"Unit B"}];
       const profiles=Array.from({length:12},(_,i)=>({code:"QC-"+i,title:"Indikator "+i,room:rooms[i%2].name,
         version:1,profile_year:2026,indicator_type:i%2?"IMP":"INM",target_operator:">=",target_value:85,target_text:"≥ 85%"}));
-      Object.assign(profiles[9],{code:"5.3",measurement_grain:"daily_metric",title:"Pelabelan High Alert"});
+      profiles.forEach((p,i)=>Object.assign(p,{code:i%2?"5."+(1+(i>>1)):"6."+(1+(i>>1)),measurement_grain:i%2?"daily_metric":"patient_episode"}));
+      Object.assign(profiles[5],{title:"Pelabelan High Alert"});
+      profiles[11].title="QC-11";
       const spm=[{code:"S-1",title:"Ketepatan",profile_year:2026,group_name:"Layanan",source_mode:"standalone",
         calculation_config:{method:"ratio",result_unit:"proporsi",multiplier:1},target_value:0.8,target_operator:"≥",target_text:"0.8"}];
       return route.fulfill({status:200,headers:{"access-control-allow-origin":base.origin,"cache-control":"no-store"},
         json:{rooms,profiles,spm,mappings:[{profile_year:2026,room:"Unit A",source_header:"Waktu",target_label:"Jam",occurrence:1}],reports_enabled:reportsEnabled}});
     }
-    if(!cloudflare && url.origin===api && url.pathname==="/api/v1/worksheets"){
-      const request=route.request();
-      if(request.method()==="OPTIONS")return fulfillApi(route,{status:204});
-      assert.equal(request.method(),"POST");
-      assert.equal(request.headers().authorization,"Bearer "+fixtureToken);
-      const cors={"access-control-allow-origin":base.origin,"cache-control":"no-store"};
-      const {action,month,section,revision,rows}=request.postDataJSON();
-      assert.match(month,/^20\d\d-\d\d$/);
-      const key=section+"/"+month;
-      const old=sheets.get(key)??{revision:0,rows:[]};
-      if(action==="save"){
-        if(old.revision!==revision)return route.fulfill({status:409,headers:cors,json:{error:"revision_conflict"}});
-        assert.ok(rows.every(row=>row.every(Number.isSafeInteger)));
-        sheets.set(key,{revision:revision+1,rows});
-      }else {assert.equal(action,"load");loadedSections.add(section);}
-      return route.fulfill({status:200,headers:cors,json:{section,month,...(sheets.get(key)??old)}});
-    }
+    assert.notEqual(url.pathname,"/api/v1/worksheets","generic worksheet call");
     if(url.origin===api && url.pathname==="/api/v1/managed/supabase-login") {
       const cors={"access-control-allow-origin":base.origin,"access-control-allow-methods":"POST","access-control-allow-headers":"content-type","cache-control":"no-store"};
       if(route.request().method()==="OPTIONS") return fulfillApi(route,{status:204,headers:cors});
@@ -177,12 +185,16 @@ try {
   await page.waitForURL(url=>url.hash==="#/dashboard");
   assert.equal(sessionReadbacks,1);
   if(supabase)assert.equal(supabaseLogins,1);
-  assert.equal(await page.locator(".tool-directory nav a").count(),8);
+  const period=page.locator("#dashboard-period");
+  await period.waitFor();
+  assert.equal(await period.locator("option").count(),12);
+  await period.selectOption({index:1});
+  assert.equal(await period.evaluate(s=>s.selectedIndex),1);
+  assert.equal(await page.evaluate(()=>localStorage.getItem("aureka:dashboard-panels:v1")),null);
   assert.equal(await page.locator(".pattern-chip,#dashboard-source-status").count(),0);
   for(const size of [{width:320,height:568},{width:736,height:360},{width:769,height:650},{width:1280,height:720}]) {
     await page.setViewportSize(size);
-    // Leptos updates the detail state on the next resize event.
-    await page.locator(".detail-toggle[aria-expanded="+(size.width>=1180)+"]").waitFor();
+  await assertLegacyControls(page);
     const account=page.locator(".account-menu summary");
     const menu=page.locator("#mobile-menu-toggle");
     if(size.width<=768){
@@ -203,93 +215,23 @@ try {
     assert.equal(await account.evaluate(el=>el===document.activeElement),true);
   }
   await page.setViewportSize({width:390,height:844});
-  const detail=page.locator("#context-panel");
-  const toggle=page.locator(".detail-toggle");
-  await detail.waitFor({state:"hidden"});
-  assert.equal(await toggle.getAttribute("aria-expanded"),"false");
-  assert.equal(await detail.isVisible(),false);
-  await page.getByRole("searchbox",{name:"Cari prioritas"}).fill("Risiko");
-  assert.equal(await page.locator(".priority-item").count(),1);
-  await page.locator(".priority-item").click();
-  await detail.getByRole("heading",{name:"Risiko terbuka sangat tinggi"}).waitFor();
-  await detail.getByRole("button",{name:"Tutup detail"}).click();
-  assert.equal(await toggle.getAttribute("aria-expanded"),"false");
-  await page.getByRole("searchbox",{name:"Cari prioritas"}).fill("");
-  // Exercise the same authenticated build at the project subpath, with only
-  // synthetic inputs. Neither the calculator nor the guides need a network call.
+  await page.locator("#dashboard-management .dashboard-action a").first().waitFor();
+  await page.locator("#dashboard-trend").waitFor();
   await page.locator('.import-center summary').click();
   assert.equal(await page.locator('.import-center nav a').count(),9);
   await page.keyboard.press("Escape");
   assert.equal(await page.locator('.import-center nav').isVisible(),false);
   await page.locator('.import-center summary').click();
   await page.locator('.import-center a[href="#/indikator-mutu/form-logbook"]').click();
-  await page.locator('#csv-preflight[open]').waitFor();
+  await assertLegacyControls(page);
   await page.locator('#workbook-inspector input[accept*="xlsx"]').waitFor();
   await page.goto(base.href+"#/manajemen-risiko/fmea");
-  const localSheet=page.locator(".local-sheet");
-  for(const [i,n] of ["4","1","1"].entries())await localSheet.locator("input[type=number]").nth(i).fill(n);
-  await localSheet.getByRole("button",{name:"Tambah dan hitung"}).click();
-  await localSheet.getByText("RPN 4 · Prioritas Tinggi",{exact:true}).waitFor();
-  await localSheet.getByRole("button",{name:"Detail baris 1"}).click();
-  await detail.getByText("RPN 4 · Prioritas Tinggi",{exact:true}).waitFor();
-  await detail.getByRole("button",{name:"Tutup detail"}).click();
-  if(!cloudflare){
-    const save=localSheet.locator("#sheet-save");
-    const sync=localSheet.locator("#sheet-sync");
-    const month=await localSheet.locator('input[type=month]').inputValue();
-    await page.keyboard.press("Control+s");
-    await sync.filter({hasText:"versi 1"}).waitFor();
-    const period=localSheet.locator('input[type=month]');
-    await period.fill(month==="2024-01"?"2024-02":"2024-01");
-    assert.equal(await localSheet.locator(".sheet-table").isVisible(),false);
-    assert.equal(await save.isDisabled(),true);
-    await period.fill(month);
-    assert.equal(await localSheet.locator(".sheet-table").isVisible(),true);
-    assert.deepEqual(sheets.get("fmea/"+month),{revision:1,rows:[[4,1,1]]});
-    await page.goto(base.href+"#/dashboard");
-    await page.locator("#actionable-dashboard").waitFor();
-    await page.goto(base.href+"#/manajemen-risiko/fmea");
-    await sync.filter({hasText:"Data dimuat"}).waitFor();
-    await localSheet.getByRole("button",{name:"Edit",exact:true}).click();
-    const first=localSheet.locator('input[type=number]').first();
-    assert.equal(await first.inputValue(),"4");
-    await first.fill("3");
-    await localSheet.getByRole("button",{name:"Perbarui baris"}).click();
-    await save.click();
-    await sync.filter({hasText:"versi 2"}).waitFor();
-    assert.deepEqual(sheets.get("fmea/"+month),{revision:2,rows:[[3,1,1]]});
-    sheets.get("fmea/"+month).revision=3;
-    await localSheet.getByRole("button",{name:"Edit",exact:true}).click();
-    await first.fill("2");
-    await localSheet.getByRole("button",{name:"Perbarui baris"}).click();
-    await save.click();
-    await sync.filter({hasText:"Versi berubah"}).waitFor();
-    assert.deepEqual(sheets.get("fmea/"+month).rows,[[3,1,1]]);
-    assert.equal(await save.isDisabled(),true);
-    const warning=page.waitForEvent("dialog");
-    const navigate=page.locator('[data-mobile-destination="#/dashboard"]').click();
-    await (await warning).dismiss();
-    await navigate;
-    assert.equal(new URL(page.url()).hash,"#/manajemen-risiko/fmea");
-  }
-  await localSheet.locator("#sheet-csv summary").click();
-  await localSheet.getByRole("button",{name:"Kosongkan"}).click();
-  const csvFile=localSheet.locator('input[type=file]');
-  await csvFile.setInputFiles({name:"fmea.csv",mimeType:"text/csv",buffer:Buffer.from("keparahan;kejadian;deteksi\n4;1;1")});
-  await localSheet.getByText("RPN 4 · Prioritas Tinggi",{exact:true}).waitFor();
-  await csvFile.setInputFiles({name:"invalid.csv",mimeType:"text/csv",buffer:Buffer.from("bad")});
-  await localSheet.getByRole("status").filter({hasText:"Berkas ditolak"}).waitFor();
-  assert.equal(await localSheet.locator(".sheet-table tbody tr").count(),1);
-  const saved=await localSheet.locator('[download="aureka-masukan.csv"]').getAttribute('href');
-  assert.ok(decodeURIComponent(saved).endsWith("keparahan;kejadian;deteksi\r\n4;1;1"));
-  await localSheet.locator('textarea').fill("keparahan;kejadian;deteksi\n1;2;9");
-  assert.equal(await localSheet.locator(".sheet-table").count(),0);
-  await localSheet.getByRole('button',{name:'Hitung lembar kerja'}).click();
-  assert.match(await localSheet.getByRole('status').innerText(),/Baris 2/);
+  await page.locator('.official-register a[href$="#manajemen-risiko/fmea"]').waitFor();
+  await assertLegacyControls(page);
   await page.goto(base.href+"#/nara-ai");
   const guide=page.getByRole("searchbox",{name:"Cari panduan NARA"});
   await page.locator(".nara-avatar").evaluate(image=>image.decode());
-  assert.equal(await detail.locator(".row-result").count(),0);
+  await assertLegacyControls(page);
   await guide.fill("FMEA");
   await guide.press("Enter");
   await page.locator("#nara-local-guidance article").getByText("Metode FMEA").waitFor();
@@ -383,17 +325,10 @@ try {
     assert.equal(await catalog.locator(".qc-indicator").count(),6);
     await catalog.locator("input[type=search]").fill("qc-11");
     await catalog.locator(".qc-indicator summary").click();
-    await catalog.getByLabel("Capaian",{exact:true}).fill("84");
-    assert.match(await catalog.locator(".qc-indicator output").innerText(),/belum tercapai/);
+    assert.equal(await catalog.locator(".qc-indicator input").count(),0);
+    assert.match(await catalog.locator(".qc-indicator").innerText(),/Pengukuran harian/);
     await catalog.locator("input[type=search]").fill("High Alert");
-    const item=catalog.locator(".qc-indicator");
-    if(!await item.evaluate(el=>el.open)) await item.locator("summary").click();
-    const simulation=catalog.getByRole("region",{name:"Simulasi High Alert"});
-    const fields=simulation.locator("input");
-    for(const [i,value] of ["1","2","0","8"].entries()) await fields.nth(i).fill(value);
-    assert.match(await simulation.locator("output").innerText(),/9 dari 10 .*90,00%/);
-    await fields.nth(3).fill("0");
-    assert.match(await simulation.locator("output").innerText(),/Rawat Inap/);
+    assert.equal(await catalog.locator(".qc-indicator input,.qc-high-alert").count(),0);
     assert.equal(catalogReads,reads);
     reportsEnabled=false;
     await page.evaluate(()=>{window.location.hash="#/indikator-mutu";});
@@ -402,12 +337,52 @@ try {
     await page.evaluate(()=>{window.location.hash="#/indikator-mutu/form-logbook";});
     await catalog.locator(".qc-mapping").waitFor();
     assert.match(await catalog.innerText(),/Waktu/);
+    const unit=page.locator("#unit-logbook");
+    await unit.getByText("Per episode pasien",{exact:true}).waitFor();
+    assert.deepEqual(await unit.locator("th").allInnerTexts(),["No.","Nama Pasien","No. Rekam Medis","Diagnosa IGD","Dokter Umum","Waktu Masuk","Indikator terisi","Status","Tindakan"]);
+    assert.equal(await unit.locator('li[data-kind="datetime-local"]').count(),2);
+    await unit.locator("select").selectOption("Unit B");
+    await unit.getByText("Angka harian",{exact:true}).waitFor();
+    assert.equal(await unit.locator("li[data-kind=select]").textContent(),"Alur layanan");
+    assert.doesNotMatch(await unit.innerText(),/Nama Pasien/);
+    assert.equal(await unit.locator("input,textarea").count(),0,"read-only catalog must never collect clinical data");
     await page.evaluate(()=>{window.location.hash="#/indikator-mutu/spm";});
     await catalog.getByText("Ketepatan",{exact:true}).click();
     await catalog.getByLabel("Pembilang",{exact:true}).fill("4");
     await catalog.getByLabel("Penyebut",{exact:true}).fill("5");
     assert.match(await catalog.locator("output").innerText(),/0,8 .*Target tercapai/);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  }
+  if(!cloudflare){
+    const form="#/indikator-mutu/form-logbook";
+    const book=page.locator("#unit-logbook");
+    for(const scope of ["all","single","denied"]){
+      catalogScope=scope;
+      await page.goto(base.href+form);
+      if(scope==="denied"){
+        await page.locator("#quality-catalog [role=alert]").waitFor();
+        assert.equal(await book.count(),0);
+      } else {
+        await book.locator("select").waitFor();
+        if(scope==="all"){
+          assert.equal(await book.locator("option").count(),38);
+          for(const [i,count] of fieldCounts.entries()){
+            const name="Unit "+(i+1);
+            await book.locator("select").selectOption({label:name});
+            assert.equal(await book.locator("h3").textContent(),methods[grain(i+1)],name);
+            assert.equal(await book.locator("th").count(),headerCounts[i],name);
+            assert.equal(await book.locator("[data-kind]").count(),count,name);
+            assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,name);
+          }
+        }else{
+          assert.deepEqual(await book.locator("option").allTextContents(),["Unit 6"]);
+        }
+      }
+      await page.goto(base.href+"#/dashboard");
+      await page.locator("#dashboard-title").waitFor();
+      assert.equal(await book.count(),0);
+    }
+    catalogScope="two";
   }
   // Verify the production-shaped artifact, not the local-origin laboratory.
   // Explicit snapshot of the navigation leaf registry, plus FMEA overview,
@@ -491,17 +466,19 @@ try {
       assert.ok(await workspace.getAttribute("data-workspace-pattern"),hash+" missing presentation classification");
       assert.equal(await page.locator("#preview").count(),0,hash+" mounted local laboratory");
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,hash+" horizontal page overflow at "+viewport.width);
-      if(!cloudflare && await workspace.locator(".local-sheet").count()){
-        await workspace.locator("#sheet-sync").filter({hasText:/Data dimuat|Belum ada data/}).waitFor();
-        assert.equal(await workspace.locator(".empty-register").count(),0);
-      }
+  await assertLegacyControls(page);
       assert.equal(await workspace.locator(".pattern-chip").count(),0,hash);
-      assert.equal(await workspace.locator("#context-panel").count(),1,hash);
-      assert.equal(await detail.isVisible(),viewport.width>=1180,hash);
-      if(viewport.width>=1180){
-        const canvas=await workspace.locator(".frame-canvas").boundingBox();
-        const aside=await detail.boundingBox();
-        assert.ok(canvas && aside && canvas.x+canvas.width<=aside.x,hash+" detail overlaps content");
+      const external=workspace.locator(".official-register a");
+      if((previouslyCovered.has(section) && (section!=="register" || hash==="#/manajemen-risiko/register")) || hash==="#/manajemen-risiko"){
+        assert.equal(await external.count(),1,hash);
+        loadedSections.add(hash==="#/manajemen-risiko"?"risk-overview":section);
+      }
+      if(await external.count()){
+        const link=new URL(await external.getAttribute("href"));
+        assert.equal(link.origin+link.pathname,"https://feriprasetio.github.io/AUREKA-Hospital-Quality-Intelligence/");
+        assert.equal(link.search,"");
+        assert.match(link.hash,/^#[a-z0-9/-]+$/);
+        assert.equal(await external.getAttribute("rel"),"noopener noreferrer");
       }
       const fallback=workspace.locator("#workspace-data-unavailable");
       const unavailable=await fallback.count()>0;
@@ -509,87 +486,22 @@ try {
         assert.equal(await fallback.locator("input:not([disabled]),textarea:not([disabled]),button:not([disabled])").count(),0,hash+" enabled mutation in unavailable workspace");
         assert.doesNotMatch(await fallback.innerText(),/\bSIM-CP-0[12]\b/i,hash+" fixture record");
       }
-      coverage.push({hash,section,module,width:viewport.width,status:unavailable?"hosted-unavailable":"rendered",result:"pass"});
+      coverage.push({hash,section,module,width:viewport.width,status:unavailable?"hosted-unavailable":await external.count()?"legacy-navigation":"rendered",result:"pass"});
     }
   }
-  if(!cloudflare)assert.deepEqual([...loadedSections].sort(),[
-    "patterns","visite","pemulangan","readmisi","quality-overview","result-unit","quality-reporting","audit-indicators",
-    "register","risk-overview","fmea","fmea-overview","fmea-reactive","incidents","investigation","spm","audit-pathway",
-    "pathway-analysis","pathway-manual","oppe-fppe","realcost"
-  ].sort());
+  assert.deepEqual([...loadedSections].sort(),[...previouslyCovered,"risk-overview"].sort());
   assert.equal(coverage.length,128);
   console.log("PRODUCTION_ROUTE_COVERAGE="+JSON.stringify(coverage));
 
-  // Manual SPM proportion is isolated from official data and uses pooled denominators.
-  await page.evaluate(()=>{window.location.hash="#/indikator-mutu/spm";});
-  const spm=page.locator("#spm-advisory");
-  await spm.waitFor();
-  await page.locator("#workspace-data-unavailable").waitFor();
-  assert.match(await spm.locator("#spm-advisory-result").innerText(),/Belum dapat dihitung/);
-  assert.equal(await spm.locator("input").count(),24);
-  await spm.locator("#spm-n-1").fill("1");
-  await spm.locator("#spm-d-1").fill("1");
-  await spm.locator("#spm-n-2").fill("0");
-  await spm.locator("#spm-d-2").fill("9");
-  await page.waitForFunction(()=>document.querySelector("#spm-advisory-result")?.textContent.includes("10.00%"));
-  assert.equal(await spm.locator("#spm-month-2").innerText(),"0.00%");
-  assert.equal(await spm.locator("#spm-month-3").innerText(),"Belum dapat dihitung");
-  await spm.locator("#spm-n-2").fill("10");
-  await page.waitForFunction(()=>document.querySelector("#spm-advisory-result")?.textContent.includes("Perbaiki"));
-  await spm.getByRole("button",{name:"Reset simulasi",exact:true}).click();
-  await page.waitForFunction(()=>document.querySelector("#spm-advisory-result")?.textContent.includes("Belum dapat dihitung"));
-  assert.equal(await spm.locator("#spm-n-1").inputValue(),"");
-
-  // CP simulation keeps the three source-defined measurement grains separate.
-  await page.evaluate(()=>{window.location.hash="#/peningkatan-kinerja-klinis/clinical-pathway/hasil-capaian";});
-  const cp=page.locator("#cp-advisory");
-  await cp.waitFor();
-  await page.locator("#workspace-data-unavailable").waitFor();
-  for(const [key,expected] of [["ppa","80.00%"],["component","72.73%"],["episode","80.00%"]]){
-    const group=cp.locator('[data-cp-measure="'+key+'"]');
-    const result=group.locator(".cp-advisory-result");
-    assert.match(await result.innerText(),/Lengkapi/);
-    for(const [i,value] of ["8","2","1","1"].entries()){
-      await group.locator("input").nth(i).fill(value);
-    }
-    await page.waitForFunction(({key,expected})=>document.querySelector('[data-cp-measure="'+key+'"] .cp-advisory-result')?.textContent.includes(expected),{key,expected});
-    await group.locator("input").nth(0).fill("1001");
-    assert.match(await result.innerText(),/Masukan tidak valid/);
-    await group.getByRole("button",{name:"Reset simulasi",exact:true}).click();
-    assert.match(await result.innerText(),/Lengkapi/);
-  }
-
-  // Hosted advisory tools must remain separate from the unavailable register.
-  await page.evaluate(()=>{window.location.hash="#/manajemen-risiko/register";});
-  const advisory=page.locator("#risk-advisory");
-  await advisory.waitFor();
-  await page.locator("#workspace-data-unavailable").waitFor();
-  const riskResult=advisory.locator("#risk-advisory-result");
-  assert.match(await riskResult.innerText(),/Lengkapi skor inheren/);
-  await advisory.locator("select").nth(0).selectOption("3");
-  await advisory.locator("select").nth(1).selectOption("3");
-  await page.waitForFunction(()=>document.querySelector("#risk-advisory-result")?.textContent.includes("Inheren: 13"));
-  assert.match(await riskResult.innerText(),/Residual: Belum dinilai/);
-  await advisory.locator("select").nth(2).selectOption("1");
-  assert.match(await riskResult.innerText(),/Lengkapi skor inheren/);
-  await advisory.locator("select").nth(3).selectOption("1");
-  await page.waitForFunction(()=>document.querySelector("#risk-advisory-result")?.textContent.includes("Residual: 1"));
-  await advisory.getByRole("button",{name:"Reset penilaian",exact:true}).click();
-  assert.match(await riskResult.innerText(),/Lengkapi skor inheren/);
-
-  for(const hash of ["#/manajemen-risiko/fmea","#/keselamatan-pasien/fmea-reactive"]){
-    await page.evaluate(hash=>{window.location.hash=hash;},hash);
-    await page.locator('#workspace-route[data-workspace-section="'+(hash.endsWith("fmea-reactive")?"fmea-reactive":"fmea")+'"] #risk-advisory').waitFor();
-    assert.match(await riskResult.innerText(),/Lengkapi ketiga faktor/);
-    await advisory.locator("select").nth(0).selectOption("4");
-    await advisory.locator("select").nth(1).selectOption("1");
-    await advisory.locator("select").nth(2).selectOption("1");
-    await page.waitForFunction(()=>document.querySelector("#risk-advisory-result")?.textContent.includes("RPN 4 · Prioritas Tinggi"));
-    assert.equal(await advisory.locator("input,textarea").count(),0);
-    await advisory.getByRole("button",{name:"Reset penilaian",exact:true}).click();
-    assert.match(await riskResult.innerText(),/Lengkapi ketiga faktor/);
-  }
-
+  // A crafted bookmark must never be relayed to another application.
+  await page.goto(base.href+"#/indikator-mutu/form-logbook/extra-test-segment");
+  await page.locator('.official-register a[href$="#indikator-mutu/form-logbook"]').waitFor();
+  const workbook=page.locator("#workbook-inspector");
+  await workbook.locator('input[type=file]').setInputFiles({name:"bad.xlsx",mimeType:"application/octet-stream",buffer:Buffer.from("bad")});
+  await workbook.getByRole("button",{name:"Periksa file"}).click();
+  await workbook.getByRole("status").filter({hasText:"Workbook ditolak"}).waitFor();
+  await workbook.getByRole("button",{name:"Bersihkan"}).click();
+  assert.equal(await workbook.locator('input[type=file]').inputValue(),"");
   await page.evaluate(()=>{window.location.hash="#/pengaturan/security";});
   await page.locator("#verified-account-workspace").getByRole("button",{name:"Keluar dari AUREKA"}).click();
   await page.locator("#native-session").getByText("Anda telah keluar.").waitFor();
@@ -599,3 +511,14 @@ try {
   assert.equal(await page.locator("#actionable-dashboard").count(),0);
   assert.deepEqual(errors,[]);
 }finally{await browser.close();}
+
+async function assertLegacyControls(page){
+  const removed=[
+    ".dashboard-jump",".dashboard-toolbar",".dashboard-workspace-quick",".dashboard-links",
+    "#dashboard-settings-toggle","#dashboard-settings",".priority-search",".priority-item",
+    "#dashboard-pic-transition",".workspace-layout-controls","[data-layout-choice]","[data-workspace-mode]",
+    ".detail-toggle","#context-panel","#workspace-share-panel","#copy-workspace-link",
+    ".tool-directory",".local-sheet","#csv-preflight","#risk-advisory","#cp-advisory","#spm-advisory"
+  ];
+  assert.equal(await page.locator(removed.join(",")).count(),0);
+}

@@ -1,4 +1,4 @@
-//! Local navigation search and non-sensitive route sharing.
+//! Local navigation search.
 //! Uses implemented navigation entries, never indexes records or grants permission.
 use crate::workspace_navigation::{
     LEGACY_GROUPS, LEGACY_QUICK_LINKS, current_workspace, navigation_owner_label, preview_sections,
@@ -193,42 +193,5 @@ pub fn WorkspaceSearch() -> impl IntoView {
                 })}
             </div>
         </div>
-    }
-}
-
-#[component]
-pub fn WorkspaceTools(route: RwSignal<String>) -> impl IntoView {
-    let share_open = RwSignal::new(false);
-    Effect::new(move |_| {
-        route.track();
-        share_open.set(false);
-    });
-    let safe = Memo::new(move |_| {
-        let hash = route.get();
-        search_index()
-            .iter()
-            .find(|(entry, _)| entry.href == hash)
-            .map(|(entry, _)| entry.href)
-    });
-    view! {
-        <section class="workspace-utility" aria-label="Alat navigasi lokal">
-            <div class="workspace-utility-actions">
-                <button type="button" class="secondary" aria-controls="workspace-share-panel"
-                    aria-expanded=move || share_open.get().to_string()
-                    on:click=move |_| share_open.update(|open| *open = !*open)>
-                    "Tautan navigasi"
-                </button>
-            </div>
-            <div id="workspace-share-panel" hidden=move || !share_open.get() class="portal-card">
-                {move || match safe.get() {
-                    Some(href) => view! {
-                        <label>"Tautan halaman"<input readonly=true data-route=href prop:value=href/></label>
-                        <button type="button" id="copy-workspace-link">"Salin tautan"</button>
-                        <p class="hint" role="status"></p>
-                    }.into_any(),
-                    None => view! { <p role="status">"Tautan halaman ini tidak dapat dibagikan."</p> }.into_any(),
-                }}
-            </div>
-        </section>
     }
 }

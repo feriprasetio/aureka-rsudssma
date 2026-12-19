@@ -1,5 +1,5 @@
 //! Reference data only. Measurements stay on the device and never enter a register.
-use aureka_engine::{indicator, spm};
+use aureka_engine::spm;
 use serde_json::{Value, json};
 
 const INVALID: &str = "Katalog tidak lengkap. Muat ulang untuk mencoba lagi.";
@@ -35,7 +35,6 @@ fn text<'a>(row: &'a Value, key: &str) -> &'a str {
 
 fn inputs(row: &Value) -> Option<(&'static str, &'static str)> {
     match text(row, "source_mode") {
-        "" if row["version"].is_number() => Some(("Capaian", "")),
         "standalone" => match text(&row["calculation_config"], "method") {
             "manual_value" => Some(("Nilai", "")),
             "score_to_percent" => Some(("Skor rata-rata", "Jumlah responden")),
@@ -64,9 +63,7 @@ fn evaluate(row: &Value, a: &str, b: &str) -> String {
     let Some(first) = number(a) else {
         return invalid.into();
     };
-    let (result, met) = if row["version"].is_number() {
-        (first, indicator::compare_target(row, Some(first), "="))
-    } else {
+    let (result, met) = {
         let input = if second.is_empty() {
             json!({"value":first})
         } else {
@@ -100,8 +97,7 @@ fn evaluate(row: &Value, a: &str, b: &str) -> String {
     )
 }
 
-// The 2026 pharmacy workbook records unlabelled items. Keep this separate
-// from the generic target checker, which expects a final achievement value.
+#[cfg(test)]
 fn high_alert_profile(row: &Value) -> bool {
     row["profile_year"] == 2026
         && row["code"] == "5.3"
@@ -110,6 +106,7 @@ fn high_alert_profile(row: &Value) -> bool {
         && text(row, "source_mode").is_empty()
         && text(row, "title").to_lowercase().contains("high alert")
 }
+#[cfg(test)]
 fn high_alert_summary(values: [&str; 4]) -> String {
     use aureka_engine::pharmacy::{Metric, high_alert};
     let mut result = Metric::default();
@@ -235,6 +232,7 @@ mod ui {
                     let reports=reader && value["reports_enabled"]==true;
                     let profile=section=="profile-indicators";
                     view!{
+                        {(section=="audit-indicators").then(||view!{<crate::logbook::UnitLogbook catalog=value.clone()/>})}
                         <Directory data=value section=section.clone()/>
                         {reports.then(||view!{<crate::quality_aggregate::HostedQualityReader login=login profile_only=profile/>})}
                     }.into_any()
@@ -382,24 +380,6 @@ mod ui {
     }
 
     #[component]
-    fn HighAlert() -> impl IntoView {
-        let values = RwSignal::new([String::new(), String::new(), String::new(), String::new()]);
-        let streams=["Rawat Jalan","Rawat Inap"].into_iter().enumerate().map(|(i,service)|{
-            let fields=["Sediaan High Alert tidak berlabel","Total sediaan High Alert yang diperiksa"].into_iter().enumerate().map(|(j,label)|{
-                view!{<label>{label}<input inputmode="numeric" maxlength="10"
-                    on:input=move |ev| values.update(|v|v[2*i+j]=event_target_value(&ev)) /></label>}
-            }).collect_view();
-            view!{<fieldset><legend>{service}</legend><div class="qc-filters">{fields}</div></fieldset>}
-        }).collect_view();
-        view! {<section class="qc-high-alert" aria-label="Simulasi High Alert">
-           <h4>"Simulasi kepatuhan pelabelan"</h4>
-           <p>"Isi satu atau kedua layanan. Persentase dihitung dari jumlah gabungan. Data tidak disimpan."</p>
-           {streams}
-           <output>{move||values.with(|v|high_alert_summary(v.each_ref().map(String::as_str)))}</output>
-        </section>}
-    }
-
-    #[component]
     fn Indicator(row: Value, spm: bool) -> impl IntoView {
         let a = RwSignal::new(String::new());
         let b = RwSignal::new(String::new());
@@ -453,17 +433,15 @@ mod ui {
         let code = field("code");
         let year = row["profile_year"].to_string();
         let version = row["version"].as_i64().map(|n| format!(" · Versi {n}"));
-        let measure = inputs(&row);
-        let high_alert = !spm && high_alert_profile(&row);
+        let measure = spm.then(|| inputs(&row)).flatten();
         view! {
             <details class="qc-indicator">
                 <summary><span>{code}" · "{year}{(!room.is_empty()).then(||format!(" · {room}"))}</span>
                   <strong>{name}</strong>{(!target.is_empty()).then(||view!{<span>"Target "{target}</span>})}
                 </summary>
                 <div><p>{meta}{version}</p><dl>{definitions}</dl>
-                {high_alert.then(||view!{<HighAlert/>})}
                 {if let Some((first,second))=measure {
-                    view!{<fieldset><legend>"Cek target tanpa menyimpan"</legend>
+                    view!{<fieldset><legend>"Pengukuran SPM"</legend>
                         <div class="qc-filters">
                           <label>{first}<input inputmode="decimal" maxlength="20" on:input=move|ev|a.set(event_target_value(&ev))/></label>
                           {(!second.is_empty()).then(||view!{<label>{second}<input inputmode="decimal" maxlength="20" on:input=move|ev|b.set(event_target_value(&ev))/></label>})}
@@ -471,7 +449,7 @@ mod ui {
                         <output>{move||evaluate(&row,&a.get(),&b.get())}</output>
                     </fieldset>}.into_any()
                 }else{
-                    view!{<p>"Perhitungan memerlukan data dari register mutu."</p>}.into_any()
+                    ().into_any()
                 }}
                 </div>
             </details>
@@ -507,7 +485,7 @@ mod tests {
     #[test]
     fn compare_profiles_and_governed_spm_inputs() {
         let profile = json!({"version":1,"target_operator":"<=","target_value":1});
-        assert!(evaluate(&profile, "1,1", "").contains("belum tercapai"));
+        assert_eq!(inputs(&profile), None);
         let mut row = json!({"source_mode":"standalone","target_operator":"≥","target_value":75,"calculation_config":{"method":"score_to_percent","scale_max":4}});
         assert!(evaluate(&row, "3", "10").contains("Target tercapai"));
         assert!(evaluate(&row, "3", "0").contains("lebih dari nol"));

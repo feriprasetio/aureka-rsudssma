@@ -243,7 +243,7 @@ mod ui {
     }
 
     #[component]
-    pub fn ActionableDashboard(route: RwSignal<String>, preview: bool) -> impl IntoView {
+    pub fn ActionableDashboard(preview: bool) -> impl IntoView {
         let fixture_mode = crate::staging_session::local_origin();
         let filter = RwSignal::new(if fixture_mode {
             Filter::Attention
@@ -265,45 +265,6 @@ mod ui {
                 .unwrap_or_default(),
         );
         let staff = crate::native_session_client::production_origin() && !preview;
-        let panel = crate::adaptive_layout::DetailPanel::new();
-        let selected = RwSignal::new(None::<super::Action>);
-        let query = RwSignal::new(String::new());
-        let tab = RwSignal::new("summary");
-        let settings_open = RwSignal::new(false);
-        let layout_mode = RwSignal::new("standard");
-        // Only panel visibility belongs in browser storage. Never persist records or session data.
-        const PANELS: &str = "aureka:dashboard-panels:v1";
-        let saved = window()
-            .local_storage()
-            .ok()
-            .flatten()
-            .and_then(|store| store.get_item(PANELS).ok().flatten())
-            .and_then(|raw| serde_json::from_str::<[bool; 4]>(&raw).ok())
-            .unwrap_or([true; 4]);
-        let [show_actions, show_trend, show_progress, show_activity] = saved.map(RwSignal::new);
-        let summary = NodeRef::<leptos::html::H2>::new();
-        let priorities = NodeRef::<leptos::html::H2>::new();
-        let trend = NodeRef::<leptos::html::H2>::new();
-        let jump = move |target: NodeRef<leptos::html::H2>| {
-            if let Some(heading) = target.get_untracked() {
-                let _ = heading.focus();
-                heading.scroll_into_view();
-            }
-        };
-        let saved_ok = RwSignal::new(true);
-        Effect::new(move |_| {
-            let panels = [show_actions, show_trend, show_progress, show_activity].map(|v| v.get());
-            let ok = window()
-                .local_storage()
-                .ok()
-                .flatten()
-                .is_some_and(|store| {
-                    store
-                        .set_item(PANELS, &serde_json::json!(panels).to_string())
-                        .is_ok()
-                });
-            saved_ok.set(ok);
-        });
         let targets = summarize_targets(if fixture_mode { &TARGETS } else { &[] });
         let people = summarize_pic(if fixture_mode { &PIC_ASSIGNMENTS } else { &[] });
         let attainment = targets.percentage.map_or_else(
@@ -337,90 +298,29 @@ mod ui {
             <section id="actionable-dashboard" data-preview=(!fixture_mode).to_string() class="panel" aria-labelledby="dashboard-title"
                 data-workspace-pattern="command-center"
                 data-workspace-archetype="command-center"
-                data-workspace-mode=move || layout_mode.get()
-                on:keydown=move |event| {
-                    if event.key() == "Escape" && layout_mode.get_untracked() == "focus" {
-                        layout_mode.set("standard");
-                    }
-                }>
+                >
                 <header class="dashboard-head">
                     <div>
                         {preview.then(|| view! {
                             <span id="dashboard-only-status" role="status">"Pratinjau · Data produksi belum terhubung"</span>
                         })}
-                        <h1 id="dashboard-title">{if staff {"Dashboard"}else{"Dashboard mutu & keselamatan pasien"}}</h1>
-                        {staff.then(||view!{
-                            <crate::adaptive_layout::DetailToggle panel=panel/>
-                            <p class="page-deck">"Mutu dan keselamatan pasien"</p>
-                        })}
+                        <h1 id="dashboard-title">"Dashboard mutu & keselamatan pasien"</h1>
                         {fixture_mode.then(|| view! { <p class="intro">"Data contoh"</p> })}
                     </div>
                     <div class="dashboard-period">
                         <label for="dashboard-period">"Periode"</label>
                         <select id="dashboard-period" prop:value=move || period.get()
-                            on:change=move |event| {selected.set(None);period.set(event_target_value(&event));}>
+                            on:change=move |event| {period.set(event_target_value(&event));}>
                             {periods.into_iter().map(|(value, label)| view! {
                                 <option value=value>{label}</option>
                             }).collect_view()}
                         </select>
                     </div>
-                    {staff.then(||view!{
-                        <label class="priority-search">
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
-                            <input type="search" placeholder="Cari prioritas…" aria-label="Cari prioritas" prop:value=move||query.get() disabled=move||!show_actions.get() on:input=move|ev|{query.set(event_target_value(&ev));selected.set(None);}/>
-                        </label>
-                    })}
                 </header>
-                <nav class="dashboard-jump" aria-label="Bagian dashboard">
-                    <button type="button" aria-pressed=move||(tab.get()=="summary").to_string() on:click=move |_| {tab.set("summary");jump(summary);}>"Ringkasan"</button>
-                    <button type="button" hidden=move || !show_actions.get() aria-pressed=move||(tab.get()=="priorities").to_string() on:click=move |_| {tab.set("priorities");jump(priorities);}>"Prioritas"</button>
-                    <button type="button" hidden=move || !show_trend.get() aria-pressed=move||(tab.get()=="trend").to_string() on:click=move |_| {tab.set("trend");jump(trend);}>"Tren"</button>
-                </nav>
-                <div class="dashboard-toolbar">
-                    <crate::adaptive_layout::WorkspaceLayoutControls mode=layout_mode/>
-                    {staff.then(||view!{<crate::worksheet::ToolDirectory/>})}
-                    <crate::workspace_tools::WorkspaceTools route=route/>
-                    <button type="button" class="secondary" id="dashboard-settings-toggle"
-                        aria-expanded=move || settings_open.get().to_string()
-                        aria-controls="dashboard-settings"
-                        on:click=move |_| settings_open.update(|open| *open = !*open)>"Atur dashboard"</button>
-
-                </div>
-                <section id="dashboard-settings" hidden=move || !settings_open.get()>
-                    <h2>"Panel dashboard"</h2>
-                    <p class="hint" role="status">{move || if saved_ok.get() { "Pilihan panel tersimpan di browser ini." } else { "Penyimpanan browser tidak tersedia. Perubahan berlaku sementara." }}</p>
-                    <div class="dashboard-controls">
-                        <label><input type="checkbox" prop:checked=move || show_actions.get()
-                            on:change=move |event| { show_actions.set(event_target_checked(&event)); query.set(String::new()); selected.set(None); tab.set("summary"); }/>" Perhatian manajemen"</label>
-                        <label><input type="checkbox" prop:checked=move || show_trend.get()
-                            on:change=move |event| { show_trend.set(event_target_checked(&event)); tab.set("summary"); }/>" Tren mutu"</label>
-                        <label><input type="checkbox" prop:checked=move || show_progress.get()
-                            on:change=move |event| show_progress.set(event_target_checked(&event))/>" Progres PIC"</label>
-                        <label><input type="checkbox" prop:checked=move || show_activity.get()
-                            on:change=move |event| show_activity.set(event_target_checked(&event))/>" Aktivitas PIC"</label>
-                    </div>
-                    <button type="button" class="secondary" on:click=move |_| {
-                        show_actions.set(true);
-                        show_trend.set(true);
-                        show_progress.set(true);
-                        show_activity.set(true);
-                    }>"Pulihkan default"</button>
-                    <a class="workspace-shortcut" href="#/pengaturan/appearance">"Atur tampilan"</a>
-                </section>
                 {fixture_mode.then(|| view! { <p class="hint" role="note">"Data contoh, bukan capaian rumah sakit."</p> })}
-                <div class="dashboard-workspace-quick" aria-label="Ruang kerja utama">
-                    {[
-                        ("Indikator mutu", "Pemantauan capaian dan pelaporan", "#/indikator-mutu"),
-                        ("Keselamatan pasien", "Register dan investigasi insiden", "#/keselamatan-pasien"),
-                        ("Manajemen risiko", "Daftar risiko dan pengendalian", "#/manajemen-risiko/register"),
-                        ("Kinerja klinis", "Audit dan analisis pelayanan", "#/peningkatan-kinerja-klinis"),
-                    ].into_iter().map(|(title, description, href)| view! {
-                        <a href=href><strong>{title}</strong><span>{description}</span><span aria-hidden="true">"→"</span></a>
-                    }).collect_view()}
-                </div>
                 <div class="frame-body">
                 <div class="frame-canvas">
-                <h2 tabindex="-1" node_ref=summary>"Ringkasan kinerja"</h2>
+                <h2>"Ringkasan kinerja"</h2>
                 <div id="dashboard-kpis" class="portal-grid">
                     <article id="dashboard-pic-kpi" class="portal-card"
                         hidden=move || !pic_reporting_active(&period.get())>
@@ -457,35 +357,27 @@ mod ui {
                         </article>
                     })}
                 </div>
-                <p id="dashboard-pic-transition" class="hint"
-                    hidden=move || pic_reporting_active(&period.get())>
-                    "Kepatuhan pelaporan PIC mulai dihitung pada 2027."
-                </p>
                 <div class="dashboard-detail">
-                <section id="dashboard-management" hidden=move || !show_actions.get()>
-                <h2 tabindex="-1" node_ref=priorities>"Perhatian manajemen"</h2>
+                <section id="dashboard-management">
+                <h2>"Perhatian manajemen"</h2>
                 <div class="portal-tabs" role="group" aria-label="Filter antrean pekerjaan">
                     {[Filter::All, Filter::Attention, Filter::Unknown, Filter::Clear]
                         .into_iter().map(|item| view! {
                             <button type="button" class="secondary"
                                 aria-pressed=move || (filter.get() == item).to_string()
-                                on:click=move |_| {filter.set(item);selected.set(None);}>
+                                on:click=move |_| {filter.set(item);}>
                                 {label(item)} " " {move || visible_actions(&scoped_actions(&period.get(), fixture_mode), item).len().to_string()}
                             </button>
                         }).collect_view()}
                 </div>
                 <p class="hint">"Filter menghitung kategori. Tanda — berarti data belum tersedia."</p>
                 <div id="dashboard-action-list" class="portal-grid" aria-live="polite">
-                    {move || { let actions = scoped_actions(&period.get(), fixture_mode); let mut visible = visible_actions(&actions, filter.get());
-                        let term=query.get().trim().to_lowercase();
-                        visible.retain(|item|item.label.to_lowercase().contains(&term)); if visible.is_empty() { return view! { <p class="hint">"Tidak ada kategori pada filter ini."</p> }.into_any(); } visible.into_iter().map(|action| {
+                    {move || { let actions = scoped_actions(&period.get(), fixture_mode); let visible = visible_actions(&actions, filter.get());
+                        if visible.is_empty() { return view! { <p class="hint">"Tidak ada kategori pada filter ini."</p> }.into_any(); } visible.into_iter().map(|action| {
                         let state = status(action.count);
                         view! {
                             <article class="portal-card dashboard-action">
-                                <h4>{if staff {view!{
-                                <button type="button" class="priority-item" aria-pressed=move||selected.get().is_some_and(|v|v.label==action.label).to_string()
-                                    on:click=move|_|{selected.set(Some(action));panel.reveal();}>{action.label}</button>
-                            }.into_any()}else{action.label.into_any()}}</h4>
+                                <h4>{action.label}</h4>
                                 <p class="dashboard-action-count"><strong class="portal-value">
                                     {action.count.map(|count| count.to_string()).unwrap_or_else(|| "—".to_owned())}
                                 </strong></p>
@@ -497,17 +389,17 @@ mod ui {
                 </div>
                 </section>
                 <div class="dashboard-insights">
-                <section id="dashboard-trend" hidden=move || !show_trend.get()>
-                    <h2 tabindex="-1" node_ref=trend>"Tren pemenuhan standar mutu"</h2>
+                <section id="dashboard-trend">
+                    <h2>"Tren pemenuhan standar mutu"</h2>
                     <p class="hint">"Belum ada rangkaian hasil bulanan yang dapat ditampilkan. Bulan tanpa nilai bukan nol."</p>
                     <a class="workspace-shortcut" href="#/indikator-mutu/hasil-capaian">"Hasil capaian"</a>
                 </section>
-                <section id="dashboard-pic-progress" hidden=move || !show_progress.get() || !pic_reporting_active(&period.get())>
+                <section id="dashboard-pic-progress" hidden=move || !pic_reporting_active(&period.get())>
                     <h2>"Progres pelaporan PIC"</h2>
                     <p class="hint">"Belum ada riwayat tanggal input yang dapat ditampilkan."</p>
                     <a class="workspace-shortcut" href="#/indikator-mutu/monitoring/kinerja-pic">"Monitoring PIC"</a>
                 </section>
-                <section id="dashboard-pic-activity" hidden=move || !show_activity.get() || !pic_reporting_active(&period.get())>
+                <section id="dashboard-pic-activity" hidden=move || !pic_reporting_active(&period.get())>
                     <h2>"Pelaporan PIC terbaru"</h2>
                     <p class="hint">"Belum ada aktivitas terverifikasi yang dapat ditampilkan."</p>
                     <a class="workspace-shortcut" href="#/indikator-mutu/monitoring/kinerja-pic">"Lihat semua"</a>
@@ -528,30 +420,7 @@ mod ui {
                 </div>
                 </div>
                 </div>
-                {staff.then(||view!{
-                    <crate::adaptive_layout::ContextPanel panel=panel title="Detail prioritas">
-                        <span class="context-tag">{move||period.get()}</span>
-                        {move || {
-                            let current=selected.get().unwrap_or_else(||scoped_actions(&period.get(),false)[0]);
-                            view!{
-                                <h3>{current.label}</h3>
-                                <span class="context-label">"Ringkasan"</span>
-                                <p>"Data resmi untuk periode ini belum tersedia. Buka modul terkait untuk meninjau sumber dan lembar kerja."</p>
-                                <div class="priority-stats">
-                                    <div><span>"Jumlah"</span><strong>"—"</strong></div>
-                                    <div><span>"Status"</span><strong>{label(status(current.count))}</strong></div>
-                                </div>
-                                <a class="detail-link" href=current.href>"Buka modul"<span aria-hidden="true">"→"</span></a>
-                            }
-                        }}
-                        <p class="context-note">"Ringkasan hanya menampilkan data agregat. Tanda — berarti data belum tersedia."</p>
-                    </crate::adaptive_layout::ContextPanel>
-                })}
                 </div>
-                <nav class="dashboard-links" aria-label="Analisis lanjutan">
-                    <a class="workspace-shortcut" href="#/analitik-rumah-sakit">"Analitik lengkap"</a>
-                    <a class="workspace-shortcut" href="#/nara-ai">"NARA"</a>
-                </nav>
                 {fixture_mode.then(|| view! { <p><a class="workspace-shortcut" href="#preview">"Laboratorium kalkulasi"</a></p> })}
             </section>
         }
