@@ -125,7 +125,7 @@ fn day(s: &str) -> Option<(i32, u32, u32)> {
     }
     crate::quality_results::date_parts(s)
 }
-fn ordinal(s: &str) -> Option<i32> {
+pub(super) fn ordinal(s: &str) -> Option<i32> {
     let (y, m, d) = day(s)?;
     let y = y - i32::from(m <= 2);
     let m = if m <= 2 { m + 9 } else { m - 3 } as i32;

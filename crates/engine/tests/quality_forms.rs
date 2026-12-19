@@ -61,9 +61,19 @@ fn ambiguity_and_missing_codes() {
 #[test]
 #[ignore = "Pinned source checkout, run via audit/quality-parity/extract.mjs"]
 fn all_quality_profiles() {
+    compare_forms("profiles.json");
+}
+#[test]
+#[ignore = "Isolated post-snapshot migration replay"]
+fn revised_quality_profiles() {
+    compare_forms("revised-forms.json");
+}
+fn compare_forms(file: &str) {
     let other = read("other.json");
     let mut count = 0;
-    for case in list(&read("profiles.json")) {
+    let forms = read(file);
+    assert!(!list(&forms).is_empty());
+    for case in list(&forms) {
         let mut p = case["profile"].clone();
         let id = string(&p["code"]).to_string();
         p["id"] = json!(format!("synthetic-{id}"));
@@ -95,6 +105,12 @@ fn all_quality_profiles() {
                 case["eligibility"][j],
                 "{id}/{j}"
             );
+        }
+        if let Some(expected) = case["individual"].as_array() {
+            assert_eq!(expected.len(), list(&case["rows"]).len());
+            for (i, row) in list(&case["rows"]).iter().enumerate() {
+                check_observation(&p, row, &expected[i], i);
+            }
         }
         for (i, include) in [false, true].into_iter().enumerate() {
             let mut result = quality_results::calculate_results(
@@ -189,26 +205,57 @@ fn individual_observations() {
         p["id"] = json!(format!("synthetic-{}", p["code"]));
         assert_eq!(list(&case["rows"]).len(), list(&oracle["results"]).len());
         for (i, row) in list(&case["rows"]).iter().enumerate() {
-            let result = quality_results::calculate_results(
-                std::slice::from_ref(&p),
-                std::slice::from_ref(row),
-                2026,
-                true,
-            )
-            .unwrap()
-            .remove(0);
-            let actual = json!([
-                result["annualNumerator"],
-                result["annualDenominator"],
-                result["annualRate"],
-                result["observations"],
-                result["targetMet"]
-            ]);
-            compare(
-                &actual,
-                &oracle["results"][i],
-                &format!("{}/{i}", p["code"]),
+            check_observation(&p, row, &oracle["results"][i], i);
+        }
+    }
+}
+#[test]
+#[ignore = "Pinned standard workbook mapping oracle"]
+fn mapped_workbooks() {
+    use aureka_engine::mapped_workbook::*;
+    let data = read("workbook.json");
+    for a in list(&data["dates"]) {
+        assert_eq!(json!(room_date(a[0].as_u64().unwrap() as u32)), a[1]);
+    }
+    for a in list(&data["headers"]) {
+        assert_eq!(json!(header(string(&a[0]))), a[1]);
+    }
+    for a in list(&data["columns"]) {
+        for t in list(&a[1]) {
+            let cols = t.get(2).unwrap_or(&a[0]);
+            assert_eq!(
+                exact_column(list(cols), string(&t[0])).unwrap_or_default(),
+                t[1]
             );
         }
     }
+    for a in list(&data["choices"]) {
+        assert_eq!(json!(read_choice(string(&a[0]))), a[1]);
+    }
+    for a in list(&data["times"]) {
+        compare(
+            &json!(elapsed_minutes(string(&a[0]), &a[1], string(&a[2]), &a[3])),
+            &a[4],
+            "elapsed",
+        );
+    }
+}
+
+fn check_observation(p: &Value, row: &Value, expected: &Value, i: usize) {
+    let result = quality_results::calculate_results(
+        std::slice::from_ref(p),
+        std::slice::from_ref(row),
+        2026,
+        true,
+    )
+    .unwrap()
+    .remove(0);
+    let actual = json!([
+        result["annualNumerator"],
+        result["annualDenominator"],
+        result["annualRate"],
+        result["observations"],
+        result["targetMet"]
+    ]);
+    compare(&actual, expected, &format!("{}/{i}", p["code"]));
 }

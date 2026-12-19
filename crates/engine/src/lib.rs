@@ -19,6 +19,7 @@ pub mod inm_source_projection;
 pub mod logbook;
 pub mod logbook_form;
 pub mod logbook_layout;
+pub mod mapped_workbook;
 pub mod nara_artifacts;
 pub mod nara_guidance;
 pub mod nara_summary;

@@ -31,7 +31,7 @@
     "Pinned reference metadata differs from the effective catalogue. Do not seed it into production.",
     "Authenticated clinical workspace acceptance and approvals pending"
   ],
-  "next": "Verify the staff WASM build and browser preview, then reconcile effective metadata before enabling any clinical entry.",
+  "next": "Verify revised profiles and workbook tests. Check staff WASM and signed-in synthetic routes.",
   "release_allowed": false,
   "cache": {
     "pin": "d25b6a335add22456e0f4bfc931d59f083d61952",
@@ -264,6 +264,18 @@
     "observations": [
       "f2c5a9e667d5de922e054309292246f5451def6c2e474bbd6a97fcd041f65131",
       "4b3a2ed1cbf3b4252e01f49793c402958c94ff9f5299bfe9de295e58f6000995"
+    ],
+    "workbook": [
+      "8d2a6d4d8ebae7083f70561dc6769acccb9a4cdd859b9335b0e6a8d0e12bba03",
+      "43c13bed8684631d394e417ab8b12eca844d22938ff9c48f94ab01f3121239c4"
+    ],
+    "revisions": [
+      "5ebe969038d56bfaf06fd0fd67f0e0b9dafc1ef9451e4b634efeebcf7f38b5bc",
+      "11b1a909e076f626560d5372b15418a71df414769fecd6b32f919eabd75a2f9f"
+    ],
+    "revised-forms": [
+      "ea0598c0e2fd8e6805120d5808b4c13beb924ae46bf06ccff0a5b239778c9db4",
+      "162982e676d9f2acf1c6705f9efa4a992d68f4906da5c9e683073c5dc59259e1"
     ]
   },
   "failed_tests": [],
@@ -278,5 +290,6 @@
     "G7",
     "G8",
     "G9"
-  ]
+  ],
+  "last_implementation": "b5017933c21eb9693aadc900f1bf83208584a941"
 }

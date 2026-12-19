@@ -47,6 +47,9 @@ jobs:
           test "${#cache[@]}" = 1
           node audit/quality-parity/layout.mjs "$source" "${cache[0]}"
           node audit/quality-parity/observations.mjs "$source" "${cache[0]}"
+          node audit/quality-parity/workbook.mjs "$source" "${cache[0]}"
+          python3 audit/quality-parity/revisions.py "$source" "${cache[0]}"
+          node audit/quality-parity/revised-forms.mjs "$source" "${cache[0]}"
           AUREKA_QUALITY_CACHE="${cache[0]}" cargo test --locked -p aureka-engine --test quality_forms -- --ignored
       - name: Check worksheet revisions and isolation in a disposable PostgreSQL instance
         run: bash audit/quality-parity/worksheets.sh
