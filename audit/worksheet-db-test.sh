@@ -29,6 +29,7 @@ sed -n '/^CREATE TABLE aureka_quality."spm_indicators" (/,/^);/p' db/neon/qualit
 sed -n '/^CREATE TABLE aureka_quality."quality_excel_header_mappings" (/,/^);/p' db/neon/quality_imports_tables_candidate.sql | run_fixture_sql
 run_fixture_sql < db/neon/quality_catalog.sql
 run_fixture_sql < audit/quality-catalog-check.sql
+run_fixture_sql < audit/quality-catalog-grid.sql
 run_fixture_sql <<'SQL'
 SET ROLE aureka_worksheet_runtime;
 DO $$

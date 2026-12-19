@@ -347,6 +347,15 @@ mod preview {
             }
         });
         let appearance = RwSignal::new(crate::appearance_settings::load());
+        Effect::new(move |_| {
+            let prefs = appearance.get();
+            if let Some(root) = document().document_element() {
+                for field in aureka_contracts::appearance::FIELDS {
+                    let _ = root.set_attribute(field.attribute, prefs.value(field.key));
+                }
+                let _ = root.set_attribute("data-motion", prefs.value("motion"));
+            }
+        });
         let spatial = RwSignal::new(crate::spatial_settings::load());
         let theme = RwSignal::new(saved_theme());
         let mode = RwSignal::new(saved_mode());
@@ -368,7 +377,14 @@ mod preview {
                 spatial.set(crate::spatial_settings::load());
             }
             if event.storage_area() == storage()
-                && matches!(event.key().as_deref(), None | Some("aureka:appearance:v2"))
+                && matches!(
+                    event.key().as_deref(),
+                    None | Some(
+                        aureka_contracts::appearance::KEY
+                            | aureka_contracts::appearance::LEGACY_SIZE
+                            | aureka_contracts::appearance::LEGACY_MOTION
+                    )
+                )
             {
                 appearance.set(crate::appearance_settings::load());
             }
@@ -395,16 +411,16 @@ mod preview {
         let main_content = NodeRef::<leptos::html::Main>::new();
         view! {
             <div class="shell legacy-arctic-shell" class:staff-layout=move || staff_layout && !entry_route() data-entry=move || entry_route().to_string() data-theme=move || theme.get() data-mode=move || mode.get()
-                data-aureka-text-size=move || crate::appearance_settings::selected(&appearance.get(), "textSize")
-                data-aureka-density=move || crate::appearance_settings::selected(&appearance.get(), "density")
-                data-aureka-table-density=move || crate::appearance_settings::selected(&appearance.get(), "tableDensity")
-                data-aureka-reading-width=move || crate::appearance_settings::selected(&appearance.get(), "readingWidth")
-                data-motion=move || crate::appearance_settings::selected(&appearance.get(), "motion")
-                data-aureka-surface=move || crate::appearance_settings::selected(&appearance.get(), "surface")
-                data-aureka-material=move || crate::appearance_settings::selected(&appearance.get(), "material")
-                data-aureka-contrast=move || crate::appearance_settings::selected(&appearance.get(), "contrast")
-                data-aureka-dividers=move || crate::appearance_settings::selected(&appearance.get(), "dividers")
-                data-aureka-header=move || crate::appearance_settings::selected(&appearance.get(), "header")
+                data-aureka-text-size=move || appearance.get().value("textSize")
+                data-aureka-density=move || appearance.get().value("density")
+                data-aureka-table-density=move || appearance.get().value("tableDensity")
+                data-aureka-reading-width=move || appearance.get().value("readingWidth")
+                data-motion=move || appearance.get().value("motion")
+                data-aureka-surface=move || appearance.get().value("surface")
+                data-aureka-material=move || appearance.get().value("material")
+                data-aureka-contrast=move || appearance.get().value("contrast")
+                data-aureka-dividers=move || appearance.get().value("dividers")
+                data-aureka-header=move || appearance.get().value("header")
                 data-spatial-position=move || spatial.get().position
                 data-spatial-mode=move || spatial.get().mode
                 data-spatial-dock=move || spatial.get().dock.to_string()>

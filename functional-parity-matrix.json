@@ -1,4 +1,174 @@
 {
+  "v6_frontend_wasm_budget": {
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "status": "partial",
+    "release_allowed": false,
+    "evidence": [
+      "audit/quality-parity/checkpoint.json",
+      "audit/quality-parity/contracts.json",
+      "audit/quality-parity/diff.json",
+      "audit/quality-parity/tests.json",
+      "audit/quality-parity/FINAL_REPORT.json"
+    ],
+    "blocker": [
+      "Role permissions remain unreconciled",
+      "Pinned reference metadata differs from the effective catalogue. Do not seed it into production.",
+      "Authenticated clinical workspace acceptance and approvals pending"
+    ],
+    "target_sha": "e19611142ba2724ff6b1457e3aaee214aa2766ba",
+    "target_parent_sha": "b039638d0a9fde9a67e6d8f346a47b63feb0523e",
+    "changed_files": [
+      "apps/web/index.html"
+    ],
+    "ci": "Previous run 50461974126 failed the raw browser WASM budget. Require the new candidate checks.",
+    "tests": [
+      "git diff --check",
+      "Binaryen 131 wasm-opt -Oz on earlier staff build",
+      "WebAssembly.validate and import/export comparison"
+    ],
+    "next_gate": "Verify optimized browser artifact, then reconcile the open runtime and approval gates in diff.json."
+  },
+  "v6_quality_contracts": {
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "target_sha": "e369796607c5d8c8d65b0cbcca4a4c9fa178d5d7",
+    "target_parent_sha": "b82e331b2415185f3b3892b1c29b62dac8927ab4",
+    "status": "partial",
+    "release_allowed": false,
+    "changed_files": [
+      ".github/workflows/indicator-parity.yml",
+      "apps/web/src/quality_catalog.rs",
+      "apps/web/style.css",
+      "audit/browser-github-production.mjs",
+      "audit/quality-parity/checkpoint.json",
+      "audit/quality-parity/contracts.json",
+      "audit/quality-parity/extract.mjs",
+      "audit/quality-parity/layout.mjs",
+      "audit/quality-parity/observations.mjs",
+      "audit/quality-parity/revised-forms.mjs",
+      "audit/quality-parity/revisions.py",
+      "audit/quality-parity/workbook.mjs",
+      "audit/quality-parity/worksheets.sh",
+      "crates/engine/src/lib.rs",
+      "crates/engine/src/logbook_form.rs",
+      "crates/engine/src/logbook_layout.rs",
+      "crates/engine/src/mapped_workbook.rs",
+      "crates/engine/src/pharmacy.rs",
+      "crates/engine/src/quality_results.rs",
+      "crates/engine/tests/quality_forms.rs"
+    ],
+    "evidence": [
+      "audit/quality-parity/checkpoint.json",
+      "audit/quality-parity/contracts.json",
+      "audit/quality-parity/diff.json",
+      "audit/quality-parity/tests.json",
+      "audit/quality-parity/FINAL_REPORT.json"
+    ],
+    "ci": "Previous protected PR checks passed on b82e331b2415185f3b3892b1c29b62dac8927ab4. Require checks on the new evidence commit.",
+    "tests": [
+      "cargo fmt --all --check",
+      "cargo clippy --locked --workspace --all-targets -- -D warnings",
+      "cargo test --locked --workspace",
+      "cargo test --locked -p aureka-engine --test quality_forms -- --include-ignored",
+      "bash audit/quality-parity/worksheets.sh",
+      "git diff --check",
+      "gitleaks stdin --redact=100"
+    ],
+    "blocker": [
+      "Role permissions remain unreconciled",
+      "Pinned reference metadata differs from the effective catalogue. Do not seed it into production.",
+      "Authenticated clinical workspace acceptance and approvals pending"
+    ],
+    "next_gate": "Review current CI and complete protected role and workflow evidence. Reconcile each effective catalog difference before enabling any clinical controls."
+  },
+  "v3_appearance_accessibility": {
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "target_sha": "40520751294e2637d878c8cef153a3dca6bef30d",
+    "status": "partial",
+    "release_allowed": false,
+    "target_parent_sha": "c93c237928468d70eb398a2b2496fb87a694e131",
+    "changed_files": [
+      "apps/web/style.css",
+      "audit/browser-preview.mjs",
+      "audit/full-parity-evidence.json",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "evidence": [
+      "audit/full-parity-evidence.json#ux_followup"
+    ],
+    "ci": "Trunk release and browser-preview passed locally. CI run 50435774916 passed on c93c237928468d70eb398a2b2496fb87a694e131. Worker run 50435774915 reported 2441373 raw bytes on that revision. Current-head CI required.",
+    "tests": [
+      "cd apps/web && trunk build --release --locked",
+      "node browser-preview.mjs (Playwright 1.58.2, loopback)",
+      "git diff --check"
+    ],
+    "blocker": "Throttled cold dashboard LCP exceeded the initial goal. Full route coverage, effective permissions, review and acceptance remain open.",
+    "next_gate": "G0 and G1. Review 65 unclassified paths and reconcile effective configuration before promoting dependent phases."
+  },
+  "v3_reference_and_preferences": {
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "target_sha": "f3abe589d9a60b1ed636edd4d7181c8ee6792553",
+    "status": "partial",
+    "release_allowed": false,
+    "target_parent_sha": "b4902c378fc2c606792c96288685c75f029d1c34",
+    "changed_files": [
+      ".github/workflows/access-parity.yml",
+      "apps/web/src/appearance_settings.rs",
+      "apps/web/src/main.rs",
+      "apps/web/src/public_landing.rs",
+      "apps/web/style.css",
+      "audit/browser-github-dashboard-only.mjs",
+      "audit/browser-preview.mjs",
+      "audit/generate-access-fixture.mjs",
+      "audit/generate-appearance-fixture.mjs",
+      "audit/generate-publication-fixture.mjs",
+      "audit/parity-inventory.mjs",
+      "audit/quality-catalog-grid.sql",
+      "audit/reconcile-units.py",
+      "audit/source-graph.mjs",
+      "audit/unit-parity.json",
+      "audit/worksheet-db-test.sh",
+      "crates/contracts/src/appearance.rs",
+      "crates/contracts/src/lib.rs",
+      "crates/contracts/tests/access_parity.rs",
+      "crates/contracts/tests/appearance.rs",
+      "crates/engine/src/publication.rs",
+      "crates/engine/tests/publication_parity.rs",
+      "audit/full-parity-evidence.json",
+      "audit/role-unit-action-matrix.json",
+      "audit/data-object-parity.json",
+      "audit/workflow-parity.json",
+      "audit/preference-parity.json",
+      "audit/rust-reachability.json",
+      "functional-parity-matrix.json",
+      "migration-state.json"
+    ],
+    "evidence": [
+      "audit/unit-parity.json",
+      "audit/full-parity-evidence.json",
+      "audit/role-unit-action-matrix.json",
+      "audit/data-object-parity.json",
+      "audit/workflow-parity.json",
+      "audit/preference-parity.json",
+      "audit/rust-reachability.json"
+    ],
+    "ci": "Pending protected PR on evidence commit. Base workflow evidence is separate.",
+    "tests": [
+      "cargo fmt --all --check",
+      "cargo clippy --locked --workspace --all-targets -- -D warnings",
+      "cargo test --locked --workspace",
+      "bash audit/worksheet-db-test.sh",
+      "node --test audit/*.test.mjs",
+      "python3 audit/verify-resume-delta.py SOURCE",
+      "git diff --check"
+    ],
+    "blocker": "Effective authorization reconciliation, full workflow inventory, protected runtime acceptance, clinical review and release gates remain open.",
+    "next_gate": "G0 and G1. Review 65 unclassified paths and reconcile effective configuration before promoting dependent phases."
+  },
   "rust_quality_directory": {
     "status": "implemented_pending_ci",
     "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",

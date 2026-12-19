@@ -68,6 +68,7 @@ try {
       const rooms=[{name:"Unit A"},{name:"Unit B"}];
       const profiles=Array.from({length:12},(_,i)=>({code:"QC-"+i,title:"Indikator "+i,room:rooms[i%2].name,
         version:1,profile_year:2026,indicator_type:i%2?"IMP":"INM",target_operator:">=",target_value:85,target_text:"≥ 85%"}));
+      Object.assign(profiles[9],{code:"5.3",measurement_grain:"daily_metric",title:"Pelabelan High Alert"});
       const spm=[{code:"S-1",title:"Ketepatan",profile_year:2026,group_name:"Layanan",source_mode:"standalone",
         calculation_config:{method:"ratio",result_unit:"proporsi",multiplier:1},target_value:0.8,target_operator:"≥",target_text:"0.8"}];
       return route.fulfill({status:200,headers:{"access-control-allow-origin":base.origin,"cache-control":"no-store"},
@@ -384,6 +385,15 @@ try {
     await catalog.locator(".qc-indicator summary").click();
     await catalog.getByLabel("Capaian",{exact:true}).fill("84");
     assert.match(await catalog.locator(".qc-indicator output").innerText(),/belum tercapai/);
+    await catalog.locator("input[type=search]").fill("High Alert");
+    const item=catalog.locator(".qc-indicator");
+    if(!await item.evaluate(el=>el.open)) await item.locator("summary").click();
+    const simulation=catalog.getByRole("region",{name:"Simulasi High Alert"});
+    const fields=simulation.locator("input");
+    for(const [i,value] of ["1","2","0","8"].entries()) await fields.nth(i).fill(value);
+    assert.match(await simulation.locator("output").innerText(),/9 dari 10 .*90,00%/);
+    await fields.nth(3).fill("0");
+    assert.match(await simulation.locator("output").innerText(),/Rawat Inap/);
     assert.equal(catalogReads,reads);
     reportsEnabled=false;
     await page.evaluate(()=>{window.location.hash="#/indikator-mutu";});
