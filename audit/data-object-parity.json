@@ -1,0 +1,49 @@
+{
+  "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+  "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+  "target_sha": "f3abe589d9a60b1ed636edd4d7181c8ee6792553",
+  "status": "partial",
+  "release_allowed": false,
+  "scope": "Lexical SQL candidates, not a mapping of effective objects. Includes test DDL, repeated declarations and conditional statements.",
+  "ddl": {
+    "source": {
+      "sql.schema": 10,
+      "sql.table": 131,
+      "sql.references": 296,
+      "sql.alter_table": 270,
+      "sql.enable_row_level_security": 130,
+      "sql.policy": 281,
+      "sql.index": 267,
+      "sql.view": 13,
+      "sql.grant": 406,
+      "sql.function": 524,
+      "sql.trigger": 64,
+      "sql.revoke": 483,
+      "sql.constraint": 58,
+      "sql.storage.buckets": 3,
+      "sql.sequence": 1,
+      "sql.cron.schedule": 1
+    },
+    "target": {
+      "sql.grant": 114,
+      "sql.schema": 18,
+      "sql.revoke": 281,
+      "sql.table": 167,
+      "sql.index": 423,
+      "sql.references": 599,
+      "sql.alter_table": 660,
+      "sql.enable_row_level_security": 159,
+      "sql.policy": 66,
+      "sql.function": 121,
+      "sql.view": 7,
+      "sql.sequence": 2,
+      "sql.trigger": 41,
+      "sql.constraint": 851
+    }
+  },
+  "historical_ledger": "audit/object-parity-ledger.json",
+  "lineage": "audit/migration-lineage.json",
+  "reference_check": "audit/reconcile-units.py SOURCE --comparison-sql",
+  "reference": "38 room IDs and 189 profile assignments in versioned source files. Join by ID and exact label. Never derive an ID from order or overwrite live codes from seeds.",
+  "blocker": "Reconcile historical and effective configuration, grants, relational constraints and lifecycle behavior with the owner before any migration."
+}
