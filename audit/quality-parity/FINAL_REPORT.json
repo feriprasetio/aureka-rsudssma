@@ -156,5 +156,12 @@
     "rollback_reference": "Preserve existing staff build and its workflow artifact. No change deployed."
   },
   "new_deployment": null,
-  "pr": "https://github.com/feriprasetio/aureka-rsudssma/pull/297"
+  "pr": "https://github.com/feriprasetio/aureka-rsudssma/pull/297",
+  "frontend_candidate_sha": "e19611142ba2724ff6b1457e3aaee214aa2766ba",
+  "last_build_failure": {
+    "sha": "b039638d0a9fde9a67e6d8f346a47b63feb0523e",
+    "run": 50461974126,
+    "check": "WebAssembly raw size > 6500000 bytes",
+    "resolution": "Use the pinned Trunk wasm-opt size profile. Verify on CI before release."
+  }
 }

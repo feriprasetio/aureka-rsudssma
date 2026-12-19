@@ -33,7 +33,7 @@
     "Pinned reference metadata differs from the effective catalogue. Do not seed it into production.",
     "Authenticated clinical workspace acceptance and approvals pending"
   ],
-  "next": "Review current CI and complete protected role and workflow evidence. Reconcile each effective catalog difference before enabling any clinical controls.",
+  "next": "Verify optimized browser artifact, then reconcile the open runtime and approval gates in diff.json.",
   "release_allowed": false,
   "cache": {
     "pin": "d25b6a335add22456e0f4bfc931d59f083d61952",
@@ -280,7 +280,14 @@
       "162982e676d9f2acf1c6705f9efa4a992d68f4906da5c9e683073c5dc59259e1"
     ]
   },
-  "failed_tests": [],
+  "failed_tests": [
+    {
+      "sha": "b039638d0a9fde9a67e6d8f346a47b63feb0523e",
+      "run": 50461974126,
+      "check": "WebAssembly raw size > 6500000 bytes",
+      "resolution": "Use the pinned Trunk wasm-opt size profile. Verify on CI before release."
+    }
+  ],
   "pending_ids": [
     "G0",
     "G1",
@@ -316,5 +323,6 @@
     "crates/engine/src/pharmacy.rs",
     "crates/engine/src/quality_results.rs",
     "crates/engine/tests/quality_forms.rs"
-  ]
+  ],
+  "frontend_candidate_sha": "e19611142ba2724ff6b1457e3aaee214aa2766ba"
 }

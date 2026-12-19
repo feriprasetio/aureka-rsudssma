@@ -90,5 +90,28 @@
     "Every production catalog version and historical transition",
     "All workbook variants and atomic imports",
     "Real role, unit, clinical lifecycle, persistence and release checks"
-  ]
+  ],
+  "wasm_optimization": {
+    "implementation": "e19611142ba2724ff6b1457e3aaee214aa2766ba",
+    "previous_failure": {
+      "sha": "b039638d0a9fde9a67e6d8f346a47b63feb0523e",
+      "run": 50461974126,
+      "check": "WebAssembly raw size > 6500000 bytes",
+      "resolution": "Use the pinned Trunk wasm-opt size profile. Verify on CI before release."
+    },
+    "probe_only": "Reoptimized an earlier staff build with Binaryen 131 -Oz. This does not measure the new candidate. WebAssembly.validate and sorted import/export descriptor comparisons passed.",
+    "earlier_raw_bytes": 6497336,
+    "earlier_gzip_bytes": 2186069,
+    "reoptimized_raw_bytes": 6115062,
+    "reoptimized_gzip_bytes": 2171905,
+    "candidate_action": "Require current-head frontend-pages-candidate and GitHub Pages PR browser checks. Raw and gzip limits remain unchanged."
+  },
+  "worker_check": {
+    "sha": "b039638d0a9fde9a67e6d8f346a47b63feb0523e",
+    "run": 50461973997,
+    "job": 155703399024,
+    "wasm_bytes": 2441391,
+    "gzip_bytes": 978774,
+    "exclusive_limit": 3000000
+  }
 }

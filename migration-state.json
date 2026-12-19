@@ -1,4 +1,34 @@
 {
+  "v6_frontend_wasm_budget": {
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "status": "partial",
+    "release_allowed": false,
+    "evidence": [
+      "audit/quality-parity/checkpoint.json",
+      "audit/quality-parity/contracts.json",
+      "audit/quality-parity/diff.json",
+      "audit/quality-parity/tests.json",
+      "audit/quality-parity/FINAL_REPORT.json"
+    ],
+    "blocker": [
+      "Role permissions remain unreconciled",
+      "Pinned reference metadata differs from the effective catalogue. Do not seed it into production.",
+      "Authenticated clinical workspace acceptance and approvals pending"
+    ],
+    "target_sha": "e19611142ba2724ff6b1457e3aaee214aa2766ba",
+    "target_parent_sha": "b039638d0a9fde9a67e6d8f346a47b63feb0523e",
+    "changed_files": [
+      "apps/web/index.html"
+    ],
+    "ci": "Previous run 50461974126 failed the raw browser WASM budget. Require the new candidate checks.",
+    "tests": [
+      "git diff --check",
+      "Binaryen 131 wasm-opt -Oz on earlier staff build",
+      "WebAssembly.validate and import/export comparison"
+    ],
+    "next_gate": "Verify optimized browser artifact, then reconcile the open runtime and approval gates in diff.json."
+  },
   "v6_quality_contracts": {
     "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
     "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
