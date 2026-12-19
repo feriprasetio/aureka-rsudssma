@@ -41,3 +41,5 @@ jobs:
         env:
           AUREKA_APPEARANCE_FIXTURE: ${{ runner.temp }}/appearance-fixture.json
         run: cargo test --locked -p aureka-contracts --test appearance -- --ignored --nocapture
+      - name: Verify isolated catalog scope and worksheet revisions in PostgreSQL
+        run: bash audit/worksheet-db-test.sh
