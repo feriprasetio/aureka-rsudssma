@@ -160,12 +160,21 @@ try {
    ['Kepadatan tabel', 'relaxed', 'data-aureka-table-density', 'regular'],
    ['Lebar baca', 'focused', 'data-aureka-reading-width', 'fluid'],
    ['Animasi', 'off', 'data-motion', 'on'],
+   ['Latar ruang kerja', 'soft', 'data-aureka-surface', 'canvas'],
+   ['Material', 'aurora', 'data-aureka-material', 'acrylic'],
+   ['Kontras', 'high', 'data-aureka-contrast', 'standard'],
+   ['Pemisah', 'none', 'data-aureka-dividers', 'subtle'],
+   ['Header', 'standard', 'data-aureka-header', 'minimal'],
  ];
  const appearanceShell = appearance.locator('.shell');
+ await appearance.evaluate(()=>window.addEventListener('aureka:appearance-change',e=>{window.lastAppearance=e.detail;}));
  for (const [label, value, attribute] of preferences) {
    await settings.getByLabel(label).selectOption(value);
    assert.equal(await appearanceShell.getAttribute(attribute), value);
+   assert.equal(await appearance.locator('html').getAttribute(attribute), value);
  }
+ assert.deepEqual(await appearance.evaluate(()=>window.lastAppearance),
+   await appearance.evaluate(()=>JSON.parse(localStorage.getItem('aureka:appearance:v2'))));
  await appearance.reload();
  await settings.waitFor();
  for (const [label, value, attribute] of preferences) {
@@ -181,6 +190,37 @@ try {
    assert.equal(await appearanceShell.getAttribute(attribute), defaultValue);
  }
  assert.equal(await appearanceShell.getAttribute('data-theme'), 'modern');
+ // Legacy fallback is used only if v2 is absent or empty, including across tabs.
+ const otherTab = await context.newPage();
+ await otherTab.goto(appearance.url());
+ await otherTab.locator('#appearance-settings').waitFor();
+ await otherTab.evaluate(()=>{
+   localStorage.setItem('aureka-text-size','sangat-besar');
+   localStorage.setItem('aureka-motion','off');
+   localStorage.removeItem('aureka:appearance:v2');
+ });
+ await appearance.waitForFunction(()=>document.documentElement.dataset.aurekaTextSize==='l' && document.documentElement.dataset.motion==='off');
+ await otherTab.evaluate(()=>localStorage.setItem('aureka:appearance:v2','{'));
+ await appearance.waitForFunction(()=>document.documentElement.dataset.aurekaTextSize==='m' && document.documentElement.dataset.motion==='on');
+ await otherTab.evaluate(()=>{
+   localStorage.removeItem('aureka-text-size');
+   localStorage.removeItem('aureka-motion');
+ });
+ await otherTab.close();
+ await settings.getByRole('button', {name:'Reset preferensi tampilan'}).click();
+ const restricted = await context.newPage();
+ await restricted.addInitScript(()=>{
+   const save = Storage.prototype.setItem;
+   Storage.prototype.setItem = function(key,value) {
+     if(key==='aureka:appearance:v2') throw new DOMException('Blocked','QuotaExceededError');
+     return save.call(this,key,value);
+   };
+ });
+ await restricted.goto(appearance.url());
+ await restricted.locator('#appearance-settings').getByLabel('Ukuran teks').selectOption('xs');
+ assert.equal(await restricted.locator('.shell').getAttribute('data-aureka-text-size'),'xs');
+ await restricted.locator('#appearance-settings').getByText(/Penyimpanan browser/).waitFor();
+ await restricted.close();
  // All spatial combinations use the same route registry and avoid page overflow.
  const spatial=appearance.locator('.spatial-settings');
  const positions=['Kiri','Atas','Bawah','Kanan'];
