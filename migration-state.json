@@ -1,4 +1,64 @@
 {
+  "episode_drafts_v6": {
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "target_sha": "a6fc673bfcd4384b279b1aff54e1777aa80d041e",
+    "release_allowed": false,
+    "evidence": [
+      "audit/quality-parity/episode-checkpoint.json",
+      "audit/quality-parity/effective-profile-digest.sql",
+      "audit/quality-parity/draft-checks.sql",
+      "audit/browser-github-production.mjs"
+    ],
+    "changed_files": [
+      "apps/web/src/episode_drafts.rs",
+      "apps/web/src/logbook.rs",
+      "apps/web/src/main.rs",
+      "apps/web/src/public_landing.rs",
+      "apps/web/src/quality_catalog.rs",
+      "apps/web/style.css",
+      "audit/browser-github-production.mjs",
+      "audit/github-auth-gateway.test.mjs",
+      "audit/quality-parity/draft-checks.sql",
+      "audit/quality-parity/drafts.sql",
+      "audit/quality-parity/effective-profile-digest.sql",
+      "audit/quality-parity/episodes.sh",
+      "audit/workerd_browser_quality_ci.sh",
+      "crates/aureka-worker/src/episode_routes.rs",
+      "crates/aureka-worker/src/lib.rs",
+      "crates/engine/src/episode.rs",
+      "crates/engine/src/lib.rs",
+      "crates/github-auth-gateway/index.mjs",
+      "db/neon/episode_drafts_candidate.sql",
+      "audit/quality-parity/episode-checkpoint.json",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "commands": [
+      "cargo fmt --all --check",
+      "cargo clippy --locked --workspace --all-targets -- -D warnings",
+      "cargo test --locked --workspace",
+      "cargo clippy --locked -p aureka-web --target wasm32-unknown-unknown --all-targets -- -D warnings",
+      "cargo clippy --locked --manifest-path crates/aureka-worker/Cargo.toml --target wasm32-unknown-unknown --release -- -D warnings",
+      "cargo build --manifest-path crates/aureka-worker/Cargo.toml --locked --target wasm32-unknown-unknown --release",
+      "node --test audit/github-auth-gateway.test.mjs",
+      "bash audit/quality-parity/episodes.sh --drafts",
+      "bash scripts/build-pages-preview.sh",
+      "python3 audit/prepare-github-pages-release.py",
+      "AUREKA_DRAFT_DRIVER=<browser-github-production.mjs with Playwright> AUREKA_AUTH_PROVIDER=supabase bash audit/quality-parity/episodes.sh --drafts",
+      "cargo audit --no-fetch (both lockfiles)",
+      "git diff --cached --check",
+      "git diff --cached | gitleaks stdin --redact --no-banner"
+    ],
+    "ci": "Pending branch checks. No protected release evidence or deployment claimed.",
+    "open": [
+      "Paired release and protected UAT, independently provisioned limited identity, uncached Hyperdrive and dedicated rate limit",
+      "Clinical finalization, validation, staff links, complete patient index lifecycle, other grains and mixed forms",
+      "Approved chart feeds, import lifecycle and all outstanding V2/V6 checks from #298"
+    ],
+    "next": "Run final browser tests on pinned revisions, verify protected Worker and database integration, all release evidence and per-unit acceptance. Preserve the existing clinical register until then.",
+    "status": "partial"
+  },
   "p0_legacy": {
     "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
     "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
