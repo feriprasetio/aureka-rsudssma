@@ -100,6 +100,51 @@ fn evaluate(row: &Value, a: &str, b: &str) -> String {
     )
 }
 
+// The 2026 pharmacy workbook records unlabelled items. Keep this separate
+// from the generic target checker, which expects a final achievement value.
+fn high_alert_profile(row: &Value) -> bool {
+    row["profile_year"] == 2026
+        && row["code"] == "5.3"
+        && row["measurement_grain"] == "daily_metric"
+        && row["version"].is_number()
+        && text(row, "source_mode").is_empty()
+        && text(row, "title").to_lowercase().contains("high alert")
+}
+fn high_alert_summary(values: [&str; 4]) -> String {
+    use aureka_engine::pharmacy::{Metric, high_alert};
+    let mut result = Metric::default();
+    for (i, pair) in values.as_chunks::<2>().0.iter().enumerate() {
+        let service = ["Rawat Jalan", "Rawat Inap"][i];
+        if pair.iter().all(|n| n.trim().is_empty()) {
+            continue;
+        }
+        let count = |s: &str| s.trim().parse::<u32>().ok().map(f64::from);
+        let Some((numerator, denominator)) = high_alert(count(pair[0]), count(pair[1])) else {
+            return format!(
+                "{service} • Isi kedua jumlah dengan bilangan bulat. Total harus positif dan jumlah tanpa label tidak boleh melebihi total."
+            );
+        };
+        result = result.combined(Metric {
+            numerator,
+            denominator,
+            noncompliant: denominator - numerator,
+            observations: 1,
+            rate: None,
+        });
+    }
+    result
+        .rate
+        .map(|rate| {
+            format!(
+                "Berlabel {} dari {} • Kepatuhan {}%",
+                result.numerator,
+                result.denominator,
+                format!("{rate:.2}").replace('.', ",")
+            )
+        })
+        .unwrap_or_default()
+}
+
 #[cfg(target_arch = "wasm32")]
 pub use ui::QualityCatalog;
 
@@ -337,6 +382,24 @@ mod ui {
     }
 
     #[component]
+    fn HighAlert() -> impl IntoView {
+        let values = RwSignal::new([String::new(), String::new(), String::new(), String::new()]);
+        let streams=["Rawat Jalan","Rawat Inap"].into_iter().enumerate().map(|(i,service)|{
+            let fields=["Sediaan High Alert tidak berlabel","Total sediaan High Alert yang diperiksa"].into_iter().enumerate().map(|(j,label)|{
+                view!{<label>{label}<input inputmode="numeric" maxlength="10"
+                    on:input=move |ev| values.update(|v|v[2*i+j]=event_target_value(&ev)) /></label>}
+            }).collect_view();
+            view!{<fieldset><legend>{service}</legend><div class="qc-filters">{fields}</div></fieldset>}
+        }).collect_view();
+        view! {<section class="qc-high-alert" aria-label="Simulasi High Alert">
+           <h4>"Simulasi kepatuhan pelabelan"</h4>
+           <p>"Isi satu atau kedua layanan. Persentase dihitung dari jumlah gabungan. Data tidak disimpan."</p>
+           {streams}
+           <output>{move||values.with(|v|high_alert_summary(v.each_ref().map(String::as_str)))}</output>
+        </section>}
+    }
+
+    #[component]
     fn Indicator(row: Value, spm: bool) -> impl IntoView {
         let a = RwSignal::new(String::new());
         let b = RwSignal::new(String::new());
@@ -357,13 +420,14 @@ mod ui {
             field("indicator_type")
         };
         let room = field("room");
-        let grain = match text(&row, "measurement_grain") {
-            "patient_episode" => "Episode pasien",
-            "activity" => "Aktivitas",
-            "provider_day" => "Petugas per hari",
-            "daily_metric" => "Pengukuran harian",
-            "event" => "Kejadian",
-            _ => "",
+        use aureka_engine::logbook_form::Grain;
+        let grain = match serde_json::from_value::<Grain>(row["measurement_grain"].clone()) {
+            Ok(Grain::PatientEpisode) => "Episode pasien",
+            Ok(Grain::Activity) => "Aktivitas",
+            Ok(Grain::ProviderDay) => "Petugas per hari",
+            Ok(Grain::DailyMetric) => "Pengukuran harian",
+            Ok(Grain::Event) => "Kejadian",
+            Err(_) => "",
         };
         let meta = [
             kind,
@@ -390,12 +454,14 @@ mod ui {
         let year = row["profile_year"].to_string();
         let version = row["version"].as_i64().map(|n| format!(" · Versi {n}"));
         let measure = inputs(&row);
+        let high_alert = !spm && high_alert_profile(&row);
         view! {
             <details class="qc-indicator">
                 <summary><span>{code}" · "{year}{(!room.is_empty()).then(||format!(" · {room}"))}</span>
                   <strong>{name}</strong>{(!target.is_empty()).then(||view!{<span>"Target "{target}</span>})}
                 </summary>
                 <div><p>{meta}{version}</p><dl>{definitions}</dl>
+                {high_alert.then(||view!{<HighAlert/>})}
                 {if let Some((first,second))=measure {
                     view!{<fieldset><legend>"Cek target tanpa menyimpan"</legend>
                         <div class="qc-filters">
@@ -416,6 +482,20 @@ mod ui {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn high_alert_is_a_local_split_count_preview() {
+        let mut p = json!({"profile_year":2026,"code":"5.3","measurement_grain":"daily_metric","version":1,"title":"Pelabelan High Alert"});
+        assert!(high_alert_profile(&p));
+        p["profile_year"] = json!(2025);
+        assert!(!high_alert_profile(&p));
+        assert_eq!(high_alert_summary([""; 4]), "");
+        assert!(high_alert_summary(["1", "2", "0", "8"]).contains("9 dari 10 • Kepatuhan 90,00%"));
+        assert!(high_alert_summary(["", "", "0", "4"]).contains("100,00%"));
+        for bad in [["1", "0"], ["1", ""], ["-1", "2"], ["3", "1"], ["1.2", "3"]] {
+            assert!(high_alert_summary(["1", "3", bad[0], bad[1]]).starts_with("Rawat Inap"));
+        }
+    }
 
     #[test]
     fn only_accept_complete_reference_sets() {

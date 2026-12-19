@@ -36,3 +36,17 @@ jobs:
         env:
           AUREKA_INDICATOR_FIXTURE: ${{ runner.temp }}/indicator-fixture.json
         run: cargo test --locked -p aureka-engine --test indicator_parity -- --ignored --nocapture
+      - name: Compare logbook fields, choices and calculations at the reconciled source
+        run: |
+          set -euo pipefail
+          source="$RUNNER_TEMP/aureka-source"
+          git -C "$source" fetch --depth=1 origin d25b6a335add22456e0f4bfc931d59f083d61952
+          git -C "$source" checkout --detach FETCH_HEAD
+          node audit/quality-parity/extract.mjs "$source" "$RUNNER_TEMP/quality-cache"
+          cache=("$RUNNER_TEMP"/quality-cache/*)
+          test "${#cache[@]}" = 1
+          node audit/quality-parity/layout.mjs "$source" "${cache[0]}"
+          node audit/quality-parity/observations.mjs "$source" "${cache[0]}"
+          AUREKA_QUALITY_CACHE="${cache[0]}" cargo test --locked -p aureka-engine --test quality_forms -- --ignored
+      - name: Check worksheet revisions and isolation in a disposable PostgreSQL instance
+        run: bash audit/quality-parity/worksheets.sh

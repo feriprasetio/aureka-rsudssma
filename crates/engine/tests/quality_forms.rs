@@ -1,0 +1,214 @@
+use aureka_engine::{indicator, logbook_form::*, pharmacy::*, quality_results};
+use serde_json::{Value, json};
+fn list(v: &Value) -> &[Value] {
+    v.as_array().unwrap()
+}
+fn string(v: &Value) -> &str {
+    v.as_str().unwrap()
+}
+fn compare(a: &Value, b: &Value, key: &str) {
+    match (a, b) {
+        (Value::Object(a), Value::Object(b)) => {
+            assert_eq!(a.len(), b.len(), "{key}");
+            for (k, v) in b {
+                compare(&a[k], v, &format!("{key}/{k}"))
+            }
+        }
+        (Value::Array(a), Value::Array(b)) => {
+            assert_eq!(a.len(), b.len(), "{key}");
+            for (i, (x, y)) in a.iter().zip(b).enumerate() {
+                compare(x, y, &format!("{key}/{i}"))
+            }
+        }
+        (Value::Number(a), Value::Number(b)) => assert!(
+            (a.as_f64().unwrap() - b.as_f64().unwrap()).abs() < 1e-9,
+            "{key}: {a} vs {b}"
+        ),
+        _ => assert_eq!(a, b, "{key}"),
+    }
+}
+fn read(name: &str) -> Value {
+    let dir =
+        std::env::var("AUREKA_QUALITY_CACHE").expect("Run audit/quality-parity/extract.mjs first");
+    serde_json::from_reader(std::fs::File::open(std::path::Path::new(&dir).join(name)).unwrap())
+        .unwrap()
+}
+#[test]
+fn ambiguity_and_missing_codes() {
+    let p = json!({"options_json":[{"label":"A","code":1},{"label":"a","code":2},{"label":"B","code":null}]});
+    let opts = choices(
+        &p,
+        &[
+            "Ａ".into(),
+            "A (code 2)".into(),
+            "a (code 7)".into(),
+            "B".into(),
+        ],
+    );
+    assert!(opts[0].source_only && opts[0].review_required && opts[0].code.is_none());
+    assert_eq!(opts[1].code, Some(2));
+    assert!(opts[2].source_only && opts[2].code.is_none());
+    assert!(!opts[3].source_only && opts[3].code.is_none());
+    assert_eq!(selected(&opts, &json!({"answer":"unknown"})), None);
+    assert!(complete(&p, &json!({"answer":"B","code":null})));
+    assert!(!complete(&p, &json!({"answer":"B","code":1})));
+    assert!(!applicable("audit medis tidak dikenal", "Stroke"));
+    assert!(!applicable("audit medis Diabetes Mellitus", "admis"));
+    assert!(applicable("audit medis Tuberkulosis", "ＴＢＣ"));
+    assert_eq!(high_alert(Some(f64::INFINITY), Some(2.)), None);
+    assert_eq!(aggregate(&[], "5.3", Stream::Inpatient).rate, None);
+}
+#[test]
+#[ignore = "Pinned source checkout, run via audit/quality-parity/extract.mjs"]
+fn all_quality_profiles() {
+    let other = read("other.json");
+    let mut count = 0;
+    for case in list(&read("profiles.json")) {
+        let mut p = case["profile"].clone();
+        let id = string(&p["code"]).to_string();
+        p["id"] = json!(format!("synthetic-{id}"));
+        let grain: Grain = serde_json::from_value(p["measurement_grain"].clone()).unwrap();
+        assert_eq!(json!(grain), p["measurement_grain"]);
+        assert_eq!(measurement(&p), case["kind"], "{id}");
+        compare(&json!(indicator::read_target(&p)), &case["target"], &id);
+        let opts = choices(
+            &p,
+            &serde_json::from_value::<Vec<String>>(case["labels"].clone()).unwrap(),
+        );
+        assert_eq!(json!(opts), case["options"], "{id}");
+        assert_eq!(should_use_dropdown(&p), case["dropdown"], "{id}");
+        assert_eq!(initial(&p), case["initial"], "{id}");
+        for (i, a) in list(&case["answers"]).iter().enumerate() {
+            let r = &a["r"];
+            assert_eq!(show_choices(&p, r, &opts), a["generic"], "{id}/{i}");
+            assert_eq!(complete(&p, r), a["complete"], "{id}/{i}");
+            assert_eq!(
+                selected(&opts, r).map_or(-1, |n| n as i64),
+                a["select"],
+                "{id}/{i}"
+            );
+            count += 1;
+        }
+        for (j, d) in list(&other["dx"]).iter().enumerate() {
+            assert_eq!(
+                applicable(string(&p["indicator_type"]), string(d)),
+                case["eligibility"][j],
+                "{id}/{j}"
+            );
+        }
+        for (i, include) in [false, true].into_iter().enumerate() {
+            let mut result = quality_results::calculate_results(
+                std::slice::from_ref(&p),
+                list(&case["rows"]),
+                2026,
+                include,
+            )
+            .unwrap()
+            .remove(0);
+            result.as_object_mut().unwrap().remove("profile");
+            compare(&result, &case["expected"][i], &id);
+        }
+    }
+    println!("{count} response checks");
+}
+use indicator::measurement_kind as measurement;
+#[test]
+#[ignore = "External source reference fixture"]
+fn source_choices_and_pharmacy() {
+    let other = read("other.json");
+    let x = &other["extra"];
+    assert_eq!(
+        json!(choices(
+            &json!({"options_json":x["master"]}),
+            &serde_json::from_value::<Vec<String>>(x["labels"].clone()).unwrap()
+        )),
+        x["options"]
+    );
+    for a in list(&other["high"]) {
+        let counts = high_alert(a[0].as_f64(), a[1].as_f64())
+            .map(|(n, d)| json!({"numerator":n,"denominator":d}));
+        compare(&json!(counts), &a[2], "5.3");
+    }
+    for case in list(&other["pharmacy"]) {
+        let id = string(&case["code"]);
+        let totals =
+            [Stream::Outpatient, Stream::Inpatient].map(|s| aggregate(list(&case["rows"]), id, s));
+        compare(&json!(totals), &case["totals"], id);
+        compare(&json!(totals[0].combined(totals[1])), &case["combined"], id);
+    }
+}
+#[test]
+#[ignore = "Source layout input from the pinned workspace"]
+fn all_layouts() {
+    use aureka_engine::logbook_layout::{computed, field_kind, headers};
+    let cases = read("layout.json");
+    let units = read("units.json");
+    assert_eq!(list(&cases["cases"]).len(), list(&units).len());
+    for c in list(&cases["cases"]) {
+        let l = &c["layout"];
+        let room = l["roomId"].as_u64().unwrap() as u32;
+        let unit = list(&units).iter().find(|u| u["room"] == room).unwrap();
+        let fields: Vec<String> = serde_json::from_value(l["fields"].clone()).unwrap();
+        assert_eq!(
+            json!(headers(room, &fields)),
+            unit["headers"],
+            "room {room}"
+        );
+        assert_eq!(fields.len(), list(&unit["fields"]).len());
+        for (i, f) in fields.iter().enumerate() {
+            assert_eq!(*f, unit["fields"][i]["label"]);
+            assert_eq!(
+                field_kind(f, l),
+                unit["fields"][i]["kind"],
+                "room {room} field {i}"
+            );
+        }
+        for v in list(&c["computed"]) {
+            assert_eq!(
+                json!(computed(string(&v["field"]), &v["data"], "2026-01-01")),
+                v["expected"],
+                "room {room}"
+            );
+        }
+    }
+    assert_eq!(
+        computed("LOS", &json!({"Tanggal Masuk":"2025-02-29"}), "2025-03-01"),
+        None
+    );
+}
+
+#[test]
+#[ignore = "Per-response oracle from the reconciled source"]
+fn individual_observations() {
+    let profiles = read("profiles.json");
+    let expected = read("observations.json");
+    assert_eq!(list(&profiles).len(), list(&expected["cases"]).len());
+    for (case, oracle) in list(&profiles).iter().zip(list(&expected["cases"])) {
+        let mut p = case["profile"].clone();
+        assert_eq!(p["code"], oracle["code"]);
+        p["id"] = json!(format!("synthetic-{}", p["code"]));
+        assert_eq!(list(&case["rows"]).len(), list(&oracle["results"]).len());
+        for (i, row) in list(&case["rows"]).iter().enumerate() {
+            let result = quality_results::calculate_results(
+                std::slice::from_ref(&p),
+                std::slice::from_ref(row),
+                2026,
+                true,
+            )
+            .unwrap()
+            .remove(0);
+            let actual = json!([
+                result["annualNumerator"],
+                result["annualDenominator"],
+                result["annualRate"],
+                result["observations"],
+                result["targetMet"]
+            ]);
+            compare(
+                &actual,
+                &oracle["results"][i],
+                &format!("{}/{i}", p["code"]),
+            );
+        }
+    }
+}

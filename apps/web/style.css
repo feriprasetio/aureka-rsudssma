@@ -1183,3 +1183,12 @@ html{scroll-padding-block-start:calc(var(--topbar-height,66px) + 8px)}
 #quality-catalog output{display:block;margin-top:.55rem;font-weight:600}
 #quality-catalog nav{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.4rem}
 #quality-catalog button{min-height:44px}
+
+/* Preserve compact fine-pointer desktops. Use the enclosing label for checkbox targets. */
+@media(max-width:1099px),(pointer:coarse){
+  .staff-layout.shell .main #workspace-route{--route-touch:44px}
+  .staff-layout.shell .main #workspace-route :is(button,select,textarea,input:not([type=checkbox],[type=radio]),.spatial-check){min-height:var(--route-touch)}
+}
+@media(max-width:768px){
+  .staff-layout.shell .main #workspace-route{--route-touch:48px}
+}
