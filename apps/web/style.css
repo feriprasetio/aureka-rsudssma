@@ -1156,3 +1156,21 @@ html{scroll-padding-block-start:calc(var(--topbar-height,66px) + 8px)}
   .staff-layout.shell .workspace-topbar .account-identity small{display:none}
   .staff-layout.shell .workspace-topbar:has(.import-center) .account-menu>summary{border-radius:12px;padding-inline:4px}
 }
+
+/* Quality reference catalogue. Keep definitions readable in narrow workspaces. */
+#quality-catalog{min-width:0;overflow-wrap:anywhere;margin-block:1rem 1.5rem}
+#quality-catalog .qc-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:.75rem}
+#quality-catalog label{display:grid;min-width:0;gap:.35rem;font-weight:600}
+#quality-catalog :is(input,select){width:100%;min-width:0;min-height:44px;background:var(--field);color:var(--text);border:1px solid var(--border);border-radius:.55rem;padding:.55rem;font:inherit;text-overflow:ellipsis}
+#quality-catalog :is(.qc-indicator,.qc-mapping){margin:.6rem 0;background:var(--surface);border:1px solid var(--border);border-radius:.75rem}
+#quality-catalog :is(.qc-indicator>summary,.qc-indicator>div,.qc-mapping){padding:1rem}
+#quality-catalog .qc-indicator>summary{cursor:pointer;line-height:1.55}
+#quality-catalog .qc-indicator>summary strong,#quality-catalog .qc-mapping span{display:block;margin-block:.35rem}
+#quality-catalog .qc-indicator>summary span{font-size:.9rem;color:var(--accent)}
+#quality-catalog .qc-indicator[open]>summary{border-bottom:1px solid var(--border)}
+#quality-catalog dt{font-weight:700}
+#quality-catalog dd{margin:0 0 .7rem}
+#quality-catalog fieldset{min-inline-size:0;border:1px solid var(--border);border-radius:.55rem}
+#quality-catalog output{display:block;margin-top:.55rem;font-weight:600}
+#quality-catalog nav{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.4rem}
+#quality-catalog button{min-height:44px}

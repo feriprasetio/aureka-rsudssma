@@ -97,6 +97,9 @@ mod extended_quality_workspace;
 mod quality_aggregate;
 
 #[cfg(any(test, target_arch = "wasm32"))]
+mod quality_catalog;
+
+#[cfg(any(test, target_arch = "wasm32"))]
 mod quality_projection;
 
 #[cfg(target_arch = "wasm32")]
@@ -700,6 +703,9 @@ mod preview {
                                     "quality-overview" | "quality-reporting" | "result-unit"
                                 );
                             let hosted_quality = production && (show_quality || (destination.module == Module::Quality && destination.section == "profile-indicators")) && crate::native_session_client::managed_google_configured();
+                            let has_catalog = production && destination.module == Module::Quality
+                                && crate::native_session_client::github_release_location()
+                                && (hosted_quality || matches!(destination.section.as_str(), "audit-indicators" | "spm" | "result-category"));
                             let clinical = (destination.module == Module::Clinical
                                 && destination.section == "audit-pathway")
                                 .then(|| diagnosis_slug(&route_hash.get()).map(str::to_owned));
@@ -820,14 +826,15 @@ mod preview {
                                         verified_account.then(|| view! {
                                             <crate::native_session_client::VerifiedAccountWorkspace login=login account_name=account_name notice=account_notice busy=account_busy security=destination.section == "security"/>
                                         })}
-                                        {hosted_quality.then(|| view! { <crate::quality_aggregate::HostedQualityReader login=login profile_only=destination.section == "profile-indicators"/> })}
+                                        {has_catalog.then(||view!{<crate::quality_catalog::QualityCatalog login=login section=destination.section.clone() reader=hosted_quality/>})}
+                                        {(hosted_quality && !has_catalog).then(|| view! { <crate::quality_aggregate::HostedQualityReader login=login profile_only=destination.section == "profile-indicators"/> })}
                                         {(destination.module == Module::Nara).then(|| view! {
                                             <crate::nara_workspace::HostedNara/>
                                         })}
                                         {production.then(||crate::worksheet::for_route(&destination).map(|tool|view!{
                                             <crate::worksheet::Worksheet tool=tool panel=detail login=login section=if destination.section=="overview" {"risk-overview".to_owned()}else{destination.section.clone()}/>
                                         }))}
-                                        {(!hosted_quality && !(destination.module == Module::Settings && (destination.section == "appearance" || (production && matches!(destination.section.as_str(), "profile" | "security"))))).then(|| {
+                                        {(!hosted_quality && !(has_catalog && destination.section == "result-category") && !(destination.module == Module::Settings && (destination.section == "appearance" || (production && matches!(destination.section.as_str(), "profile" | "security"))))).then(|| {
                                             if production && destination.module == Module::Nara {
                                                 ().into_any()
                                             } else if production && crate::worksheet::for_route(&destination).is_some() {
