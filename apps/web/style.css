@@ -619,6 +619,10 @@ aureka-managed-auth{display:block;min-width:0}aureka-managed-auth form{display:g
 #landing-mutu{grid-column:1 / -1}
 .public-indicator-catalog label{margin-block-start:16px}
 .public-indicator-catalog input{width:min(100%,420px);min-height:48px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--field);color:var(--text);font:inherit}
+.public-categories{display:flex;gap:8px;flex-wrap:wrap;margin-block:12px}
+.public-categories button{min-height:48px;max-width:100%;padding:8px 12px;white-space:normal;overflow-wrap:anywhere;border-radius:11px;border:1px solid var(--border);background:var(--surface);color:var(--text);font:inherit;font-weight:650}
+.public-categories button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on-accent);text-decoration:underline;text-underline-offset:4px}
+.public-categories button:focus-visible{outline:3px solid var(--text);outline-offset:2px}
 .public-indicator-catalog ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:8px;list-style:none;padding:0;margin:12px 0}
 .public-indicator-catalog li{display:grid;align-content:start;gap:4px;padding:12px;border:1px solid var(--border);border-radius:10px;overflow-wrap:anywhere}
 .public-indicator-catalog li small{color:var(--muted)}
