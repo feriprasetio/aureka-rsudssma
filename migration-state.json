@@ -3,7 +3,7 @@
     "status": "implemented_pending_ci",
     "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
     "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
-    "target_sha": "8eb42f0d06cb04377f758d502dcd7adc00a06944",
+    "target_sha": "c5147b521111ccff96526cfd4ee7d91c74e8966f",
     "target_parent_sha": "ab3b2a1a6906479248335e61bfe203f2709de998",
     "changed_files": [
       "apps/web/src/main.rs",
@@ -33,7 +33,7 @@
       "python3 audit/prepare-github-pages-release.py",
       "node audit/browser-github-production.mjs apps/web/dist"
     ],
-    "ci_evidence": "Local native and WASM checks, isolated PostgreSQL 18 role and unit checks, gateway tests and pinned differential checks passed. Source indicator, monthly coverage, results and SPM engines match the baseline files. CI validates the exact Pages artifact with synthetic sessions.",
+    "ci_evidence": "Local native and WASM checks, isolated PostgreSQL 18 role and unit checks, gateway tests and pinned differential checks passed. Source indicator, monthly coverage, results and SPM engines match the baseline files. CI validates the exact Pages artifact with synthetic sessions. PR 296 initial CI passed 38 workflows. The Pages production test caught a disabled pagination button, fixed in the target commit with role-based unit selection.",
     "remaining_blockers": [
       "Read-only catalogue scope. Clinical transfer, official measurement writes, historical reporting and real-account acceptance remain separate gates. No source attestation or access grants copied."
     ],
