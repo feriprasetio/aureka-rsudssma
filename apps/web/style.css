@@ -1055,4 +1055,5 @@ html{scroll-padding-block-start:calc(var(--topbar-height,66px) + 8px)}
 #unit-logbook li{margin-block:6px;overflow-wrap:anywhere}
 .official-register{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 
-.staff-layout.shell #workspace-route #unit-logbook .portal-table thead th{text-transform:none}
+.staff-layout.shell #workspace-route #unit-logbook .portal-table thead th{text-transform:none;overflow-wrap:normal;word-break:normal}
+.staff-layout #workspace-route .frame-canvas>.official-register{order:-1}

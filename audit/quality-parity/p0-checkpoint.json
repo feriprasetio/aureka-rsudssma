@@ -16,7 +16,7 @@
     "45 static routes resolved to expected sections by the pinned legacy router."
   ],
   "next": [
-    "Run browser DOM suite on all affected route variants",
+    "Run mobile header regression, including word boundaries, in the PR suite",
     "Require effective permissions, versioned catalog, protected Rust Worker adapter and authenticated workflow evidence before clinical activation",
     "Verify approved deployment only after gates pass"
   ],
@@ -96,5 +96,24 @@
     "audit/browser-github-production.mjs",
     "apps/api/tests/logbook_postgres.rs",
     "audit/quality-parity/episodes.mjs"
-  ]
+  ],
+  "local_staff": {
+    "sha": "59866d6486f89dc4941ce3fbbd9fd7a8eecb0743",
+    "wasm_bytes": 5924576,
+    "clinical_ci_bridge_present": false,
+    "browser": "PASS",
+    "viewports": [
+      390,
+      1366
+    ],
+    "routes": 64,
+    "route_cases": 128,
+    "layouts": 38,
+    "staff_catalog": [
+      "all",
+      "single",
+      "denied"
+    ],
+    "scope": "Synthetic navigation only, including 45 external register paths and 15 explicit unavailable states. Production clinical acceptance is outstanding."
+  }
 }

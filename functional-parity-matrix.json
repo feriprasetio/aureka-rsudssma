@@ -58,7 +58,7 @@
       "git diff --cached --check",
       "git diff --cached | gitleaks stdin --redact --no-banner"
     ],
-    "ci": "Pending PR validation at checkpoint. Check runs on latest head before promotion.",
+    "ci": "PR #298. Initial quality loopback passed in 50495253198. Corrected staff logbook header case and verified 128 local navigation cases at 59866d6. Check latest PR head before promotion.",
     "blockers": [
       "Authorized hosted catalog is metadata only. Legacy links are navigation and require separate authorization. No hosted clinical editor or write path.",
       "No verified monthly dashboard feed, complete register adapters, protected import or all-unit UAT.",

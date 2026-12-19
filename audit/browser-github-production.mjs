@@ -339,6 +339,7 @@ try {
     assert.match(await catalog.innerText(),/Waktu/);
     const unit=page.locator("#unit-logbook");
     await unit.getByText("Per episode pasien",{exact:true}).waitFor();
+    assert.equal(await unit.locator("th").first().evaluate(el=>getComputedStyle(el).overflowWrap),"normal");
     assert.deepEqual(await unit.locator("th").allInnerTexts(),["No.","Nama Pasien","No. Rekam Medis","Diagnosa IGD","Dokter Umum","Waktu Masuk","Indikator terisi","Status","Tindakan"]);
     assert.equal(await unit.locator('li[data-kind="datetime-local"]').count(),2);
     await unit.locator("select").selectOption("Unit B");
