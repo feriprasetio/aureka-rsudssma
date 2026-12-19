@@ -1,0 +1,1221 @@
+{
+  "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+  "target_path": "db/neon/quality_catalog.sql",
+  "scope": "2026 profile metadata and audit layout. Seed sort order is not a generated ID. No assignments or historical authority inferred.",
+  "layout": "data/quality-audit-layout-2026.json",
+  "status": "partial",
+  "units": [
+    {
+      "code": "INF_PENGADUAN",
+      "order": 1,
+      "source_path": "supabase/migrations/20260911060211_foundation_clean_rebuild.sql",
+      "source_lines": 82,
+      "profiles": [
+        {
+          "code": "1.1",
+          "ref": "data/quality-profile-2026/chunk-01.json#/0"
+        },
+        {
+          "code": "1.2",
+          "ref": "data/quality-profile-2026/chunk-01.json#/1"
+        }
+      ],
+      "id": 1,
+      "name": "Informasi dan Pengaduan",
+      "object_id": "room:1",
+      "source_blob": "971af65f12136ec860726d4b4c6e702edbcd1ff7"
+    },
+    {
+      "code": "INFOTEK",
+      "order": 2,
+      "source_path": "supabase/migrations/20260911060211_foundation_clean_rebuild.sql",
+      "source_lines": 82,
+      "profiles": [
+        {
+          "code": "2.1",
+          "ref": "data/quality-profile-2026/chunk-01.json#/2"
+        }
+      ],
+      "id": 2,
+      "name": "Informatika dan Teknologi",
+      "object_id": "room:2",
+      "source_blob": "971af65f12136ec860726d4b4c6e702edbcd1ff7"
+    },
+    {
+      "code": "AMB",
+      "order": 3,
+      "source_path": "supabase/migrations/20260911060211_foundation_clean_rebuild.sql",
+      "source_lines": 82,
+      "profiles": [
+        {
+          "code": "3.1",
+          "ref": "data/quality-profile-2026/chunk-01.json#/3"
+        }
+      ],
+      "id": 3,
+      "name": "Instalasi Ambulance",
+      "object_id": "room:3",
+      "source_blob": "971af65f12136ec860726d4b4c6e702edbcd1ff7"
+    },
+    {
+      "code": "IBS",
+      "order": 4,
+      "source_path": "supabase/migrations/20260911060211_foundation_clean_rebuild.sql",
+      "source_lines": 82,
+      "profiles": [
+        {
+          "code": "4.1",
+          "ref": "data/quality-profile-2026/chunk-01.json#/4"
+        },
+        {
+          "code": "4.2",
+          "ref": "data/quality-profile-2026/chunk-01.json#/5"
+        },
+        {
+          "code": "4.3",
+          "ref": "data/quality-profile-2026/chunk-01.json#/6"
+        },
+        {
+          "code": "4.4",
+          "ref": "data/quality-profile-2026/chunk-01.json#/7"
+        },
+        {
+          "code": "4.5",
+          "ref": "data/quality-profile-2026/chunk-01.json#/8"
+        }
+      ],
+      "id": 4,
+      "name": "Instalasi Bedah Sentral",
+      "object_id": "room:4",
+      "source_blob": "971af65f12136ec860726d4b4c6e702edbcd1ff7"
+    },
+    {
+      "code": "FARM",
+      "order": 5,
+      "source_path": "supabase/migrations/20260911060211_foundation_clean_rebuild.sql",
+      "source_lines": 82,
+      "profiles": [
+        {
+          "code": "5.1",
+          "ref": "data/quality-profile-2026/chunk-01.json#/9"
+        },
+        {
+          "code": "5.2",
+          "ref": "data/quality-profile-2026/chunk-01.json#/10"
+        },
+        {
+          "code": "5.3",
+          "ref": "data/quality-profile-2026/chunk-01.json#/11"
+        },
+        {
+          "code": "5.4",
+          "ref": "data/quality-profile-2026/chunk-01.json#/12"
+        },
+        {
+          "code": "5.5",
+          "ref": "data/quality-profile-2026/chunk-02.json#/0"
+        }
+      ],
+      "id": 5,
+      "name": "Instalasi Farmasi",
+      "object_id": "room:5",
+      "source_blob": "971af65f12136ec860726d4b4c6e702edbcd1ff7"
+    },
+    {
+      "code": "IGD",
+      "order": 6,
+      "source_path": "supabase/migrations/20260911060211_foundation_clean_rebuild.sql",
+      "source_lines": 82,
+      "profiles": [
+        {
+          "code": "6.1",
+          "ref": "data/quality-profile-2026/chunk-02.json#/1"
+        },
+        {
+          "code": "6.2",
+          "ref": "data/quality-profile-2026/chunk-02.json#/2"
+        },
+        {
+          "code": "6.3",
+          "ref": "data/quality-profile-2026/chunk-02.json#/3"
+        },
+        {
+          "code": "6.4",
+          "ref": "data/quality-profile-2026/chunk-02.json#/4"
+        },
+        {
+          "code": "6.5",
+          "ref": "data/quality-profile-2026/chunk-02.json#/5"
+        },
+        {
+          "code": "6.6",
+          "ref": "data/quality-profile-2026/chunk-02.json#/6"
+        },
+        {
+          "code": "6.7",
+          "ref": "data/quality-profile-2026/chunk-02.json#/7"
+        }
+      ],
+      "id": 6,
+      "name": "Instalasi Gawat Darurat",
+      "object_id": "room:6",
+      "source_blob": "971af65f12136ec860726d4b4c6e702edbcd1ff7"
+    },
+    {
+      "code": "GIZI",
+      "order": 7,
+      "source_path": "supabase/migrations/20260911060211_foundation_clean_rebuild.sql",
+      "source_lines": 82,
+      "profiles": [
+        {
+          "code": "7.1",
+          "ref": "data/quality-profile-2026/chunk-02.json#/8"
+        },
+        {
+          "code": "7.2",
+          "ref": "data/quality-profile-2026/chunk-02.json#/9"
+        }
+      ],
+      "id": 7,
+      "name": "Instalasi Gizi",
+      "object_id": "room:7",
+      "source_blob": "971af65f12136ec860726d4b4c6e702edbcd1ff7"
+    },
+    {
+      "code": "HD",
+      "order": 8,
+      "source_path": "supabase/migrations/20260911060211_foundation_clean_rebuild.sql",
+      "source_lines": 82,
+      "profiles": [
+        {
+          "code": "8.1",
+          "ref": "data/quality-profile-2026/chunk-02.json#/10"
+        },
+        {
+          "code": "8.2",
+          "ref": "data/quality-profile-2026/chunk-02.json#/11"
+        },
+        {
+          "code": "8.3",
+          "ref": "data/quality-profile-2026/chunk-03.json#/0"
+        },
+        {
+          "code": "8.4",
+          "ref": "data/quality-profile-2026/chunk-03.json#/1"
+        }
+      ],
+      "id": 8,
+      "name": "Instalasi Hemodialisis",
+      "object_id": "room:8",
+      "source_blob": "971af65f12136ec860726d4b4c6e702edbcd1ff7"
+    },
+    {
+      "code": "LAB",
+      "order": 9,
+      "source_path": "supabase/migrations/20260911060211_foundation_clean_rebuild.sql",
+      "source_lines": 82,
+      "profiles": [
+        {
+          "code": "9.1",
+          "ref": "data/quality-profile-2026/chunk-03.json#/2"
+        },
+        {
+          "code": "9.2",
+          "ref": "data/quality-profile-2026/chunk-03.json#/3"
+        },
+        {
+          "code": "9.3",
+          "ref": "data/quality-profile-2026/chunk-03.json#/4"
+        },
+        {
+          "code": "9.4",
+          "ref": "data/quality-profile-2026/chunk-03.json#/5"
+        },
+        {
+          "code": "9.5",
+          "ref": "data/quality-profile-2026/chunk-03.json#/6"
+        }
+      ],
+      "id": 9,
+      "name": "Instalasi Laboratorium",
+      "object_id": "room:9",
+      "source_blob": "971af65f12136ec860726d4b4c6e702edbcd1ff7"
+    },
+    {
+      "code": "RAD",
+      "order": 10,
+      "source_path": "supabase/migrations/20260911060211_foundation_clean_rebuild.sql",
+      "source_lines": 82,
+      "profiles": [
+        {
+          "code": "10.1",
+          "ref": "data/quality-profile-2026/chunk-03.json#/7"
+        },
+        {
+          "code": "10.2",
+          "ref": "data/quality-profile-2026/chunk-03.json#/8"
+        },
+        {
+          "code": "10.3",
+          "ref": "data/quality-profile-2026/chunk-03.json#/9"
+        },
+        {
+          "code": "10.4",
+          "ref": "data/quality-profile-2026/chunk-03.json#/10"
+        }
+      ],
+      "id": 10,
+      "name": "Instalasi Radiologi",
+      "object_id": "room:10",
+      "source_blob": "971af65f12136ec860726d4b4c6e702edbcd1ff7"
+    },
+    {
+      "code": "IRJ",
+      "order": 11,
+      "source_path": "supabase/migrations/20260911060211_foundation_clean_rebuild.sql",
+      "source_lines": 82,
+      "profiles": [
+        {
+          "code": "11.1",
+          "ref": "data/quality-profile-2026/chunk-03.json#/11"
+        }
+      ],
+      "id": 11,
+      "name": "Instalasi Rawat Jalan",
+      "object_id": "room:11",
+      "source_blob": "971af65f12136ec860726d4b4c6e702edbcd1ff7"
+    },
+    {
+      "code": "REHAB",
+      "order": 12,
+      "source_path": "supabase/migrations/20260911060211_foundation_clean_rebuild.sql",
+      "source_lines": 82,
+      "profiles": [
+        {
+          "code": "12.1",
+          "ref": "data/quality-profile-2026/chunk-03.json#/12"
+        },
+        {
+          "code": "12.2",
+          "ref": "data/quality-profile-2026/chunk-04.json#/0"
+        },
+        {
+          "code": "12.3",
+          "ref": "data/quality-profile-2026/chunk-04.json#/1"
+        },
+        {
+          "code": "12.4",
+          "ref": "data/quality-profile-2026/chunk-04.json#/2"
+        },
+        {
+          "code": "12.5",
+          "ref": "data/quality-profile-2026/chunk-04.json#/3"
+        },
+        {
+          "code": "12.6",
+          "ref": "data/quality-profile-2026/chunk-04.json#/4"
+        }
+      ],
+      "id": 12,
+      "name": "Instalasi Rehab Medik",
+      "object_id": "room:12",
+      "source_blob": "971af65f12136ec860726d4b4c6e702edbcd1ff7"
+    },
+    {
+      "code": "RM",
+      "order": 13,
+      "source_path": "supabase/migrations/20260911060211_foundation_clean_rebuild.sql",
+      "source_lines": 82,
+      "profiles": [
+        {
+          "code": "13.1",
+          "ref": "data/quality-profile-2026/chunk-04.json#/5"
+        },
+        {
+          "code": "13.2",
+          "ref": "data/quality-profile-2026/chunk-04.json#/6"
+        }
+      ],
+      "id": 13,
+      "name": "Instalasi Rekam Medis",
+      "object_id": "room:13",
+      "source_blob": "971af65f12136ec860726d4b4c6e702edbcd1ff7"
+    },
+    {
+      "code": "ICU_HCU",
+      "order": 14,
+      "source_path": "supabase/migrations/20260911060211_foundation_clean_rebuild.sql",
+      "source_lines": 82,
+      "profiles": [
+        {
+          "code": "14.1",
+          "ref": "data/quality-profile-2026/chunk-04.json#/7"
+        },
+        {
+          "code": "14.2",
+          "ref": "data/quality-profile-2026/chunk-04.json#/8"
+        },
+        {
+          "code": "14.3",
+          "ref": "data/quality-profile-2026/chunk-04.json#/9"
+        },
+        {
+          "code": "14.4",
+          "ref": "data/quality-profile-2026/chunk-04.json#/10"
+        },
+        {
+          "code": "14.5",
+          "ref": "data/quality-profile-2026/chunk-05.json#/0"
+        },
+        {
+          "code": "14.6",
+          "ref": "data/quality-profile-2026/chunk-05.json#/1"
+        },
+        {
+          "code": "14.7",
+          "ref": "data/quality-profile-2026/chunk-05.json#/2"
+        },
+        {
+          "code": "14.8",
+          "ref": "data/quality-profile-2026/chunk-05.json#/3"
+        },
+        {
+          "code": "14.9",
+          "ref": "data/quality-profile-2026/chunk-05.json#/4"
+        }
+      ],
+      "id": 14,
+      "name": "Intensive Care Unit & High Care Unit",
+      "object_id": "room:14",
+      "source_blob": "971af65f12136ec860726d4b4c6e702edbcd1ff7"
+    },
+    {
+      "code": "KOMED",
+      "order": 15,
+      "source_path": "supabase/migrations/20260911060211_foundation_clean_rebuild.sql",
+      "source_lines": 82,
+      "profiles": [
+        {
+          "code": "15.1",
+          "ref": "data/quality-profile-2026/chunk-05.json#/5"
+        }
+      ],
+      "id": 15,
+      "name": "Komite Medik",
+      "object_id": "room:15",
+      "source_blob": "971af65f12136ec860726d4b4c6e702edbcd1ff7"
+    },
+    {
+      "code": "PPI",
+      "order": 16,
+      "source_path": "supabase/migrations/20260911060211_foundation_clean_rebuild.sql",
+      "source_lines": 82,
+      "profiles": [
+        {
+          "code": "16.1",
+          "ref": "data/quality-profile-2026/chunk-05.json#/6"
+        }
+      ],
+      "id": 16,
+      "name": "Komite Pencegahan dan Pengendalian Infeksi",
+      "object_id": "room:16",
+      "source_blob": "971af65f12136ec860726d4b4c6e702edbcd1ff7"
+    },
+    {
+      "code": "MRS",
+      "order": 17,
+      "source_path": "supabase/migrations/20260911060211_foundation_clean_rebuild.sql",
+      "source_lines": 82,
+      "profiles": [
+        {
+          "code": "17.1",
+          "ref": "data/quality-profile-2026/chunk-05.json#/7"
+        }
+      ],
+      "id": 17,
+      "name": "Manajemen rumah Sakit",
+      "object_id": "room:17",
+      "source_blob": "971af65f12136ec860726d4b4c6e702edbcd1ff7"
+    },
+    {
+      "code": "NICU_PHDU",
+      "order": 18,
+      "source_path": "supabase/migrations/20260911060211_foundation_clean_rebuild.sql",
+      "source_lines": 82,
+      "profiles": [
+        {
+          "code": "18.1",
+          "ref": "data/quality-profile-2026/chunk-05.json#/8"
+        },
+        {
+          "code": "18.2",
+          "ref": "data/quality-profile-2026/chunk-05.json#/9"
+        },
+        {
+          "code": "18.3",
+          "ref": "data/quality-profile-2026/chunk-05.json#/10"
+        },
+        {
+          "code": "18.4",
+          "ref": "data/quality-profile-2026/chunk-05.json#/11"
+        },
+        {
+          "code": "18.5",
+          "ref": "data/quality-profile-2026/chunk-05.json#/12"
+        },
+        {
+          "code": "18.6",
+          "ref": "data/quality-profile-2026/chunk-06.json#/0"
+        }
+      ],
+      "id": 18,
+      "name": "Neonatal Intensive Care Unit & Pediatrics High Dependency Unit",
+      "object_id": "room:18",
+      "source_blob": "971af65f12136ec860726d4b4c6e702edbcd1ff7"
+    },
+    {
+      "code": "NIFAS_OBGYN",
+      "order": 19,
+      "source_path": "supabase/migrations/20260911060211_foundation_clean_rebuild.sql",
+      "source_lines": 82,
+      "profiles": [
+        {
+          "code": "19.1",
+          "ref": "data/quality-profile-2026/chunk-06.json#/1"
+        },
+        {
+          "code": "19.10",
+          "ref": "data/quality-profile-2026/chunk-06.json#/2"
+        },
+        {
+          "code": "19.2",
+          "ref": "data/quality-profile-2026/chunk-06.json#/3"
+        },
+        {
+          "code": "19.3",
+          "ref": "data/quality-profile-2026/chunk-06.json#/4"
+        },
+        {
+          "code": "19.4",
+          "ref": "data/quality-profile-2026/chunk-06.json#/5"
+        },
+        {
+          "code": "19.5",
+          "ref": "data/quality-profile-2026/chunk-06.json#/6"
+        },
+        {
+          "code": "19.6",
+          "ref": "data/quality-profile-2026/chunk-06.json#/7"
+        },
+        {
+          "code": "19.7",
+          "ref": "data/quality-profile-2026/chunk-06.json#/8"
+        },
+        {
+          "code": "19.8",
+          "ref": "data/quality-profile-2026/chunk-06.json#/9"
+        },
+        {
+          "code": "19.9",
+          "ref": "data/quality-profile-2026/chunk-06.json#/10"
+        }
+      ],
+      "id": 19,
+      "name": "Nifas Obstetrics & Gynecology",
+      "object_id": "room:19",
+      "source_blob": "971af65f12136ec860726d4b4c6e702edbcd1ff7"
+    },
+    {
+      "code": "PERINATOLOGI",
+      "order": 20,
+      "source_path": "supabase/migrations/20260911060211_foundation_clean_rebuild.sql",
+      "source_lines": 82,
+      "profiles": [
+        {
+          "code": "20.1",
+          "ref": "data/quality-profile-2026/chunk-06.json#/11"
+        },
+        {
+          "code": "20.10",
+          "ref": "data/quality-profile-2026/chunk-06.json#/12"
+        },
+        {
+          "code": "20.11",
+          "ref": "data/quality-profile-2026/chunk-07.json#/0"
+        },
+        {
+          "code": "20.2",
+          "ref": "data/quality-profile-2026/chunk-07.json#/1"
+        },
+        {
+          "code": "20.3",
+          "ref": "data/quality-profile-2026/chunk-07.json#/2"
+        },
+        {
+          "code": "20.4",
+          "ref": "data/quality-profile-2026/chunk-07.json#/3"
+        },
+        {
+          "code": "20.5",
+          "ref": "data/quality-profile-2026/chunk-07.json#/4"
+        },
+        {
+          "code": "20.6",
+          "ref": "data/quality-profile-2026/chunk-07.json#/5"
+        },
+        {
+          "code": "20.7",
+          "ref": "data/quality-profile-2026/chunk-07.json#/6"
+        },
+        {
+          "code": "20.8",
+          "ref": "data/quality-profile-2026/chunk-07.json#/7"
+        },
+        {
+          "code": "20.9",
+          "ref": "data/quality-profile-2026/chunk-07.json#/8"
+        }
+      ],
+      "id": 20,
+      "name": "Perinatology & Neonatology",
+      "object_id": "room:20",
+      "source_blob": "971af65f12136ec860726d4b4c6e702edbcd1ff7"
+    },
+    {
+      "code": "PKRS",
+      "order": 21,
+      "source_path": "supabase/migrations/20260911060211_foundation_clean_rebuild.sql",
+      "source_lines": 82,
+      "profiles": [
+        {
+          "code": "21.1",
+          "ref": "data/quality-profile-2026/chunk-07.json#/9"
+        }
+      ],
+      "id": 21,
+      "name": "Promosi Kesehatan Rumah Sakit",
+      "object_id": "room:21",
+      "source_blob": "971af65f12136ec860726d4b4c6e702edbcd1ff7"
+    },
+    {
+      "code": "RI_ANAK",
+      "order": 22,
+      "source_path": "supabase/migrations/20260911060211_foundation_clean_rebuild.sql",
+      "source_lines": 82,
+      "profiles": [
+        {
+          "code": "22.1",
+          "ref": "data/quality-profile-2026/chunk-07.json#/10"
+        },
+        {
+          "code": "22.2",
+          "ref": "data/quality-profile-2026/chunk-07.json#/11"
+        },
+        {
+          "code": "22.3",
+          "ref": "data/quality-profile-2026/chunk-07.json#/12"
+        },
+        {
+          "code": "22.4",
+          "ref": "data/quality-profile-2026/chunk-08.json#/0"
+        },
+        {
+          "code": "22.5",
+          "ref": "data/quality-profile-2026/chunk-08.json#/1"
+        },
+        {
+          "code": "22.6",
+          "ref": "data/quality-profile-2026/chunk-08.json#/2"
+        },
+        {
+          "code": "22.7",
+          "ref": "data/quality-profile-2026/chunk-08.json#/3"
+        },
+        {
+          "code": "22.8",
+          "ref": "data/quality-profile-2026/chunk-08.json#/4"
+        }
+      ],
+      "id": 22,
+      "name": "Rawat Inap Anak",
+      "object_id": "room:22",
+      "source_blob": "971af65f12136ec860726d4b4c6e702edbcd1ff7"
+    },
+    {
+      "code": "RI_BEDAH",
+      "order": 23,
+      "source_path": "supabase/migrations/20260911060211_foundation_clean_rebuild.sql",
+      "source_lines": 82,
+      "profiles": [
+        {
+          "code": "23.1",
+          "ref": "data/quality-profile-2026/chunk-08.json#/5"
+        },
+        {
+          "code": "23.2",
+          "ref": "data/quality-profile-2026/chunk-08.json#/6"
+        },
+        {
+          "code": "23.3",
+          "ref": "data/quality-profile-2026/chunk-08.json#/7"
+        },
+        {
+          "code": "23.4",
+          "ref": "data/quality-profile-2026/chunk-08.json#/8"
+        },
+        {
+          "code": "23.5",
+          "ref": "data/quality-profile-2026/chunk-08.json#/9"
+        },
+        {
+          "code": "23.6",
+          "ref": "data/quality-profile-2026/chunk-08.json#/10"
+        },
+        {
+          "code": "23.7",
+          "ref": "data/quality-profile-2026/chunk-08.json#/11"
+        }
+      ],
+      "id": 23,
+      "name": "Rawat Inap Bedah",
+      "object_id": "room:23",
+      "source_blob": "971af65f12136ec860726d4b4c6e702edbcd1ff7"
+    },
+    {
+      "code": "RI_ISOLASI",
+      "order": 24,
+      "source_path": "supabase/migrations/20260911060211_foundation_clean_rebuild.sql",
+      "source_lines": 82,
+      "profiles": [
+        {
+          "code": "24.1",
+          "ref": "data/quality-profile-2026/chunk-08.json#/12"
+        },
+        {
+          "code": "24.10",
+          "ref": "data/quality-profile-2026/chunk-09.json#/0"
+        },
+        {
+          "code": "24.2",
+          "ref": "data/quality-profile-2026/chunk-09.json#/1"
+        },
+        {
+          "code": "24.3",
+          "ref": "data/quality-profile-2026/chunk-09.json#/2"
+        },
+        {
+          "code": "24.4",
+          "ref": "data/quality-profile-2026/chunk-09.json#/3"
+        },
+        {
+          "code": "24.5",
+          "ref": "data/quality-profile-2026/chunk-09.json#/4"
+        },
+        {
+          "code": "24.6",
+          "ref": "data/quality-profile-2026/chunk-09.json#/5"
+        },
+        {
+          "code": "24.7",
+          "ref": "data/quality-profile-2026/chunk-09.json#/6"
+        },
+        {
+          "code": "24.8",
+          "ref": "data/quality-profile-2026/chunk-09.json#/7"
+        },
+        {
+          "code": "24.9",
+          "ref": "data/quality-profile-2026/chunk-09.json#/8"
+        }
+      ],
+      "id": 24,
+      "name": "Rawat Inap Isolasi",
+      "object_id": "room:24",
+      "source_blob": "971af65f12136ec860726d4b4c6e702edbcd1ff7"
+    },
+    {
+      "code": "RI_IPD",
+      "order": 25,
+      "source_path": "supabase/migrations/20260911060211_foundation_clean_rebuild.sql",
+      "source_lines": 82,
+      "profiles": [
+        {
+          "code": "25.1",
+          "ref": "data/quality-profile-2026/chunk-09.json#/9"
+        },
+        {
+          "code": "25.10",
+          "ref": "data/quality-profile-2026/chunk-09.json#/10"
+        },
+        {
+          "code": "25.11",
+          "ref": "data/quality-profile-2026/chunk-09.json#/11"
+        },
+        {
+          "code": "25.12",
+          "ref": "data/quality-profile-2026/chunk-09.json#/12"
+        },
+        {
+          "code": "25.13",
+          "ref": "data/quality-profile-2026/chunk-10.json#/0"
+        },
+        {
+          "code": "25.14",
+          "ref": "data/quality-profile-2026/chunk-10.json#/1"
+        },
+        {
+          "code": "25.15",
+          "ref": "data/quality-profile-2026/chunk-10.json#/2"
+        },
+        {
+          "code": "25.16",
+          "ref": "data/quality-profile-2026/chunk-10.json#/3"
+        },
+        {
+          "code": "25.17",
+          "ref": "data/quality-profile-2026/chunk-10.json#/4"
+        },
+        {
+          "code": "25.18",
+          "ref": "data/quality-profile-2026/chunk-10.json#/5"
+        },
+        {
+          "code": "25.2",
+          "ref": "data/quality-profile-2026/chunk-10.json#/6"
+        },
+        {
+          "code": "25.3",
+          "ref": "data/quality-profile-2026/chunk-10.json#/7"
+        },
+        {
+          "code": "25.4",
+          "ref": "data/quality-profile-2026/chunk-10.json#/8"
+        },
+        {
+          "code": "25.5",
+          "ref": "data/quality-profile-2026/chunk-10.json#/9"
+        },
+        {
+          "code": "25.6",
+          "ref": "data/quality-profile-2026/chunk-10.json#/10"
+        },
+        {
+          "code": "25.7",
+          "ref": "data/quality-profile-2026/chunk-10.json#/11"
+        },
+        {
+          "code": "25.8",
+          "ref": "data/quality-profile-2026/chunk-10.json#/12"
+        },
+        {
+          "code": "25.9",
+          "ref": "data/quality-profile-2026/chunk-10.json#/13"
+        }
+      ],
+      "id": 25,
+      "name": "Rawat Inap Penyakit Dalam",
+      "object_id": "room:25",
+      "source_blob": "971af65f12136ec860726d4b4c6e702edbcd1ff7"
+    },
+    {
+      "code": "RI_SARAF",
+      "order": 26,
+      "source_path": "supabase/migrations/20260911060211_foundation_clean_rebuild.sql",
+      "source_lines": 82,
+      "profiles": [
+        {
+          "code": "26.1",
+          "ref": "data/quality-profile-2026/chunk-11.json#/0"
+        },
+        {
+          "code": "26.2",
+          "ref": "data/quality-profile-2026/chunk-11.json#/1"
+        },
+        {
+          "code": "26.3",
+          "ref": "data/quality-profile-2026/chunk-11.json#/2"
+        },
+        {
+          "code": "26.4",
+          "ref": "data/quality-profile-2026/chunk-11.json#/3"
+        },
+        {
+          "code": "26.5",
+          "ref": "data/quality-profile-2026/chunk-11.json#/4"
+        },
+        {
+          "code": "26.6",
+          "ref": "data/quality-profile-2026/chunk-11.json#/5"
+        },
+        {
+          "code": "26.7",
+          "ref": "data/quality-profile-2026/chunk-11.json#/6"
+        },
+        {
+          "code": "26.8",
+          "ref": "data/quality-profile-2026/chunk-11.json#/7"
+        },
+        {
+          "code": "26.9",
+          "ref": "data/quality-profile-2026/chunk-11.json#/8"
+        },
+        {
+          "code": "26.10",
+          "ref": "data/quality-profile-2026/chunk-11.json#/9"
+        },
+        {
+          "code": "26.11",
+          "ref": "data/quality-profile-2026/chunk-11.json#/10"
+        },
+        {
+          "code": "26.12",
+          "ref": "data/quality-profile-2026/chunk-11.json#/11"
+        },
+        {
+          "code": "26.13",
+          "ref": "data/quality-profile-2026/chunk-11.json#/12"
+        },
+        {
+          "code": "26.14",
+          "ref": "data/quality-profile-2026/chunk-11.json#/13"
+        },
+        {
+          "code": "26.15",
+          "ref": "data/quality-profile-2026/chunk-12.json#/0"
+        },
+        {
+          "code": "26.16",
+          "ref": "data/quality-profile-2026/chunk-12.json#/1"
+        }
+      ],
+      "id": 26,
+      "name": "Rawat Inap Saraf",
+      "object_id": "room:26",
+      "source_blob": "971af65f12136ec860726d4b4c6e702edbcd1ff7"
+    },
+    {
+      "code": "RI_VIP",
+      "order": 27,
+      "source_path": "supabase/migrations/20260911060211_foundation_clean_rebuild.sql",
+      "source_lines": 82,
+      "profiles": [
+        {
+          "code": "27.1",
+          "ref": "data/quality-profile-2026/chunk-12.json#/2"
+        },
+        {
+          "code": "27.10",
+          "ref": "data/quality-profile-2026/chunk-12.json#/3"
+        },
+        {
+          "code": "27.11",
+          "ref": "data/quality-profile-2026/chunk-12.json#/4"
+        },
+        {
+          "code": "27.12",
+          "ref": "data/quality-profile-2026/chunk-12.json#/5"
+        },
+        {
+          "code": "27.2",
+          "ref": "data/quality-profile-2026/chunk-12.json#/6"
+        },
+        {
+          "code": "27.3",
+          "ref": "data/quality-profile-2026/chunk-12.json#/7"
+        },
+        {
+          "code": "27.4",
+          "ref": "data/quality-profile-2026/chunk-12.json#/8"
+        },
+        {
+          "code": "27.5",
+          "ref": "data/quality-profile-2026/chunk-12.json#/9"
+        },
+        {
+          "code": "27.6",
+          "ref": "data/quality-profile-2026/chunk-12.json#/10"
+        },
+        {
+          "code": "27.7",
+          "ref": "data/quality-profile-2026/chunk-12.json#/11"
+        },
+        {
+          "code": "27.8",
+          "ref": "data/quality-profile-2026/chunk-12.json#/12"
+        },
+        {
+          "code": "27.9",
+          "ref": "data/quality-profile-2026/chunk-12.json#/13"
+        }
+      ],
+      "id": 27,
+      "name": "Rawat Inap VIP",
+      "object_id": "room:27",
+      "source_blob": "971af65f12136ec860726d4b4c6e702edbcd1ff7"
+    },
+    {
+      "code": "SPI",
+      "order": 28,
+      "source_path": "supabase/migrations/20260911060211_foundation_clean_rebuild.sql",
+      "source_lines": 82,
+      "profiles": [
+        {
+          "code": "28.1",
+          "ref": "data/quality-profile-2026/chunk-12.json#/14"
+        }
+      ],
+      "id": 28,
+      "name": "Satuan Pengawas Intern",
+      "object_id": "room:28",
+      "source_blob": "971af65f12136ec860726d4b4c6e702edbcd1ff7"
+    },
+    {
+      "code": "TIM_INVESTIGASI",
+      "order": 29,
+      "source_path": "supabase/migrations/20260911060211_foundation_clean_rebuild.sql",
+      "source_lines": 82,
+      "profiles": [
+        {
+          "code": "29.1",
+          "ref": "data/quality-profile-2026/chunk-12.json#/15"
+        },
+        {
+          "code": "29.2",
+          "ref": "data/quality-profile-2026/chunk-12.json#/16"
+        }
+      ],
+      "id": 29,
+      "name": "Tim Investigasi",
+      "object_id": "room:29",
+      "source_blob": "971af65f12136ec860726d4b4c6e702edbcd1ff7"
+    },
+    {
+      "code": "TIM_PENDIDIKAN",
+      "order": 30,
+      "source_path": "supabase/migrations/20260911060211_foundation_clean_rebuild.sql",
+      "source_lines": 82,
+      "profiles": [
+        {
+          "code": "30.1",
+          "ref": "data/quality-profile-2026/chunk-12.json#/17"
+        },
+        {
+          "code": "30.2",
+          "ref": "data/quality-profile-2026/chunk-12.json#/18"
+        },
+        {
+          "code": "30.3",
+          "ref": "data/quality-profile-2026/chunk-12.json#/19"
+        },
+        {
+          "code": "30.4",
+          "ref": "data/quality-profile-2026/chunk-12.json#/20"
+        },
+        {
+          "code": "30.5",
+          "ref": "data/quality-profile-2026/chunk-12.json#/21"
+        }
+      ],
+      "id": 30,
+      "name": "Tim Koordinasi Pendidikan",
+      "object_id": "room:30",
+      "source_blob": "971af65f12136ec860726d4b4c6e702edbcd1ff7"
+    },
+    {
+      "code": "TIM_HIV",
+      "order": 31,
+      "source_path": "supabase/migrations/20260911060211_foundation_clean_rebuild.sql",
+      "source_lines": 82,
+      "profiles": [
+        {
+          "code": "31.1",
+          "ref": "data/quality-profile-2026/chunk-12.json#/22"
+        }
+      ],
+      "id": 31,
+      "name": "Tim Pelayanan Human Immunodeficiency Virus",
+      "object_id": "room:31",
+      "source_blob": "971af65f12136ec860726d4b4c6e702edbcd1ff7"
+    },
+    {
+      "code": "TIM_KB_RS",
+      "order": 32,
+      "source_path": "supabase/migrations/20260911060211_foundation_clean_rebuild.sql",
+      "source_lines": 82,
+      "profiles": [
+        {
+          "code": "32.1",
+          "ref": "data/quality-profile-2026/chunk-12.json#/23"
+        }
+      ],
+      "id": 32,
+      "name": "Tim Pelayanan Keluarga Berencana Rumah Sakit",
+      "object_id": "room:32",
+      "source_blob": "971af65f12136ec860726d4b4c6e702edbcd1ff7"
+    },
+    {
+      "code": "PONEK",
+      "order": 33,
+      "source_path": "supabase/migrations/20260911060211_foundation_clean_rebuild.sql",
+      "source_lines": 82,
+      "profiles": [
+        {
+          "code": "33.1",
+          "ref": "data/quality-profile-2026/chunk-12.json#/24"
+        },
+        {
+          "code": "33.2",
+          "ref": "data/quality-profile-2026/chunk-12.json#/25"
+        },
+        {
+          "code": "33.3",
+          "ref": "data/quality-profile-2026/chunk-12.json#/26"
+        },
+        {
+          "code": "33.4",
+          "ref": "data/quality-profile-2026/chunk-12.json#/27"
+        }
+      ],
+      "id": 33,
+      "name": "Tim Pelayanan Obstetri Neonatal Emergensi Komprehensif",
+      "object_id": "room:33",
+      "source_blob": "971af65f12136ec860726d4b4c6e702edbcd1ff7"
+    },
+    {
+      "code": "ONKOLOGI",
+      "order": 34,
+      "source_path": "supabase/migrations/20260911060211_foundation_clean_rebuild.sql",
+      "source_lines": 82,
+      "profiles": [
+        {
+          "code": "34.1",
+          "ref": "data/quality-profile-2026/chunk-12.json#/28"
+        },
+        {
+          "code": "34.2",
+          "ref": "data/quality-profile-2026/chunk-12.json#/29"
+        },
+        {
+          "code": "34.3",
+          "ref": "data/quality-profile-2026/chunk-12.json#/30"
+        },
+        {
+          "code": "34.4",
+          "ref": "data/quality-profile-2026/chunk-12.json#/31"
+        },
+        {
+          "code": "34.5",
+          "ref": "data/quality-profile-2026/chunk-12.json#/32"
+        },
+        {
+          "code": "34.6",
+          "ref": "data/quality-profile-2026/chunk-12.json#/33"
+        }
+      ],
+      "id": 34,
+      "name": "Tim Pelayanan Onkologi",
+      "object_id": "room:34",
+      "source_blob": "971af65f12136ec860726d4b4c6e702edbcd1ff7"
+    },
+    {
+      "code": "PPRA",
+      "order": 35,
+      "source_path": "supabase/migrations/20260911060211_foundation_clean_rebuild.sql",
+      "source_lines": 82,
+      "profiles": [
+        {
+          "code": "35.1",
+          "ref": "data/quality-profile-2026/chunk-12.json#/34"
+        },
+        {
+          "code": "35.2",
+          "ref": "data/quality-profile-2026/chunk-12.json#/35"
+        }
+      ],
+      "id": 35,
+      "name": "Tim Pencegahan Resistensi Antimikroba",
+      "object_id": "room:35",
+      "source_blob": "971af65f12136ec860726d4b4c6e702edbcd1ff7"
+    },
+    {
+      "code": "TPKK",
+      "order": 36,
+      "source_path": "supabase/migrations/20260911060211_foundation_clean_rebuild.sql",
+      "source_lines": 82,
+      "profiles": [
+        {
+          "code": "36.1",
+          "ref": "data/quality-profile-2026/chunk-12.json#/36"
+        }
+      ],
+      "id": 36,
+      "name": "Tim Peningkatan Kinerja Klinis",
+      "object_id": "room:36",
+      "source_blob": "971af65f12136ec860726d4b4c6e702edbcd1ff7"
+    },
+    {
+      "code": "VERLOS",
+      "order": 37,
+      "source_path": "supabase/migrations/20260911060211_foundation_clean_rebuild.sql",
+      "source_lines": 82,
+      "profiles": [
+        {
+          "code": "37.1",
+          "ref": "data/quality-profile-2026/chunk-12.json#/37"
+        },
+        {
+          "code": "37.2",
+          "ref": "data/quality-profile-2026/chunk-12.json#/38"
+        },
+        {
+          "code": "37.3",
+          "ref": "data/quality-profile-2026/chunk-12.json#/39"
+        },
+        {
+          "code": "37.4",
+          "ref": "data/quality-profile-2026/chunk-12.json#/40"
+        },
+        {
+          "code": "37.5",
+          "ref": "data/quality-profile-2026/chunk-12.json#/41"
+        },
+        {
+          "code": "37.6",
+          "ref": "data/quality-profile-2026/chunk-12.json#/42"
+        },
+        {
+          "code": "37.7",
+          "ref": "data/quality-profile-2026/chunk-12.json#/43"
+        },
+        {
+          "code": "37.8",
+          "ref": "data/quality-profile-2026/chunk-12.json#/44"
+        },
+        {
+          "code": "37.9",
+          "ref": "data/quality-profile-2026/chunk-12.json#/45"
+        }
+      ],
+      "id": 37,
+      "name": "Verlos Kamer",
+      "object_id": "room:37",
+      "source_blob": "971af65f12136ec860726d4b4c6e702edbcd1ff7"
+    },
+    {
+      "code": "BID-YANMED-KEP",
+      "order": 38,
+      "id": 38,
+      "source_path": "scripts/reconcile-pmkp-2026.sql",
+      "source_lines": 96,
+      "profiles": [
+        {
+          "code": "38.1",
+          "ref": "data/quality-profile-2026/chunk-12.json#/46"
+        }
+      ],
+      "name": "Bidang Pelayanan Medik dan Keperawatan",
+      "object_id": "room:38",
+      "source_blob": "8d95d8acf29dc381056283336b2ca79981e4e800"
+    }
+  ]
+}
