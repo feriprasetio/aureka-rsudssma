@@ -92,68 +92,6 @@ fn describe(measure: Measure, raw: [&str; 4]) -> String {
     )
 }
 
-#[cfg(target_arch = "wasm32")]
-mod ui {
-    use super::*;
-    use leptos::prelude::*;
-
-    #[component]
-    fn Metric(
-        measure: Measure,
-        label: &'static str,
-        key: &'static str,
-        fields: [&'static str; 4],
-    ) -> impl IntoView {
-        let counts: [RwSignal<String>; 4] = std::array::from_fn(|_| RwSignal::new(String::new()));
-        view! {
-            <section class="workspace-form" data-cp-measure=key>
-                <h3>{label}</h3>
-                <div class="portal-grid">
-                    {fields.into_iter().enumerate().map(|(i, title)| {
-                        let count = counts[i];
-                        view! {
-                            <label>{title}
-                                <input type="number" min="0" max="1000" step="1"
-                                    prop:value=move || count.get()
-                                    on:input=move |ev| count.set(event_target_value(&ev))/>
-                            </label>
-                        }
-                    }).collect_view()}
-                </div>
-                <p class="cp-advisory-result" role="status">{move || {
-                    let raw = counts.map(|count| count.get());
-                    describe(measure, raw.each_ref().map(String::as_str))
-                }}</p>
-                <button type="button" class="secondary" on:click=move |_| {
-                    for count in counts {
-                        count.set(String::new());
-                    }
-                }>"Reset simulasi"</button>
-            </section>
-        }
-    }
-
-    #[component]
-    pub fn PathwayAdvisory() -> impl IntoView {
-        view! {
-            <section id="cp-advisory" class="portal workspace-form">
-                <h2>"Simulasi tiga ukuran Clinical Pathway"</h2>
-                <p class="hint">"Gunakan jumlah sintetis tanpa identitas pasien. Setiap kelompok berbeda satuan analisisnya. Tidak disimpan, tidak dikirim ke server, dan bukan hasil audit resmi."</p>
-                <Metric measure=Measure::Ppa label="Kepatuhan PPA (INM)" key="ppa"
-                    fields=["Observasi patuh", "Observasi tidak patuh", "Pending / eksklusi belum disahkan", "Eksklusi tervalidasi"]/>
-                <Metric measure=Measure::Component label="Kelengkapan komponen wajib" key="component"
-                    fields=["Lengkap tervalidasi", "Tidak lengkap tervalidasi", "Pending / belum tervalidasi", "Eksklusi klinis tervalidasi"]/>
-                <Metric measure=Measure::Episode label="Kepatuhan episode" key="episode"
-                    fields=["Episode eligible patuh", "Episode eligible tidak patuh", "Pending kelayakan / kepatuhan", "Episode dikecualikan"]/>
-                <p class="hint">"Pending komponen wajib tetap masuk penyebut; pending PPA dan episode tidak masuk penyebut. Eksklusi dalam simulasi mengandaikan validasi telah dilakukan pada data sintetis. Tidak menetapkan kelayakan, eksklusi, atau status klinis."</p>
-            </section>
-        }
-    }
-}
-
-#[cfg(target_arch = "wasm32")]
-pub use ui::PathwayAdvisory;
-
 #[cfg(test)]
 mod tests {
     use super::*;

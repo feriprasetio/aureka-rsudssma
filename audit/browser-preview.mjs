@@ -448,13 +448,13 @@ try {
  assert.match(await page.locator('#dashboard-quality-kpi').innerText(),/2 tercapai · 3 belum tercapai · 1 belum dinilai/);
  await page.selectOption('#dashboard-period','2026-12');
  assert.equal(await page.locator('#dashboard-pic-kpi').isVisible(),false);
- assert.equal(await page.locator('#dashboard-pic-transition').isVisible(),true);
+  await assertLegacyControls(page);
  assert.equal(await page.locator('.dashboard-action').count(),3);
  await page.getByRole('button',{name:'Semua 7',exact:true}).click();
  assert.equal(await page.locator('.dashboard-action').count(),7);
  await page.selectOption('#dashboard-period','2027-01');
  assert.equal(await page.locator('#dashboard-pic-kpi').isVisible(),true);
- assert.equal(await page.locator('#dashboard-pic-transition').isVisible(),false);
+ assert.equal(await page.locator('#dashboard-pic-transition').count(),0);
  await page.getByRole('button',{name:'Semua 8',exact:true}).click();
  assert.equal(await page.locator('.dashboard-action').count(),8);
  await page.getByRole('button',{name:'Belum tersedia 2',exact:true}).click();
@@ -863,3 +863,14 @@ try {
  assert.deepEqual(errors,[]);
  console.log('AUREKA_BROWSER_PREVIEW=7 calculators, 9 theme/mode selections, invalid input, reset, mobile width');
 }finally{await browser.close();}
+
+async function assertLegacyControls(page){
+  const removed=[
+    ".dashboard-jump",".dashboard-toolbar",".dashboard-workspace-quick",".dashboard-links",
+    "#dashboard-settings-toggle","#dashboard-settings",".priority-search",".priority-item",
+    "#dashboard-pic-transition",".workspace-layout-controls","[data-layout-choice]","[data-workspace-mode]",
+    ".detail-toggle","#context-panel","#workspace-share-panel","#copy-workspace-link",
+    ".tool-directory",".local-sheet","#csv-preflight","#risk-advisory","#cp-advisory","#spm-advisory"
+  ];
+  assert.equal(await page.locator(removed.join(",")).count(),0);
+}

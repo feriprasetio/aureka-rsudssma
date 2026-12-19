@@ -21,7 +21,7 @@ mod public_preview;
 #[cfg(target_arch = "wasm32")]
 mod quality_preview;
 
-#[cfg(any(test, target_arch = "wasm32"))]
+#[cfg(test)]
 mod spm_advisory;
 
 #[cfg(target_arch = "wasm32")]
@@ -30,7 +30,7 @@ mod workspace_forms;
 #[cfg(target_arch = "wasm32")]
 mod workbook_workspace;
 
-#[cfg(any(test, target_arch = "wasm32"))]
+#[cfg(test)]
 mod worksheet;
 
 #[cfg(target_arch = "wasm32")]
@@ -81,7 +81,7 @@ mod empty_workspace;
 #[cfg(target_arch = "wasm32")]
 mod clinical_workspace;
 
-#[cfg(any(test, target_arch = "wasm32"))]
+#[cfg(test)]
 mod clinical_pathway_advisory;
 
 #[cfg(target_arch = "wasm32")]
@@ -98,6 +98,12 @@ mod quality_aggregate;
 
 #[cfg(any(test, target_arch = "wasm32"))]
 mod quality_catalog;
+
+#[cfg(any(test, target_arch = "wasm32"))]
+mod logbook;
+
+#[cfg(all(target_arch = "wasm32", feature = "quality-ci"))]
+mod logbook_editor;
 
 #[cfg(any(test, target_arch = "wasm32"))]
 mod quality_projection;
@@ -704,15 +710,12 @@ mod preview {
                         {move || native_route().then(|| view! {
                             <crate::native_session_client::NativeSessionPanel login=login account_name=account_name notice=account_notice busy=account_busy/>
                         })}
-                        {move || (!entry_route() && !show_dashboard() && !staff_layout).then(|| view! { <crate::workspace_tools::WorkspaceTools route=route_hash/> })}
                         {move || verification_route().then(|| view! { <crate::legal_workspace::DocumentVerification/> })}
-                        {move || show_dashboard().then(|| view! { <ActionableDashboard route=route_hash preview=dashboard_only/> })}
+                        {move || show_dashboard().then(|| view! { <ActionableDashboard preview=dashboard_only/> })}
                         {move || active_workspace().map(|destination| {
                             let related = related_preview(&destination);
                             let sections = contextual_sections(&destination);
-                            let layout_mode = RwSignal::new("standard");
                             let workspace_pattern = crate::adaptive_layout::workspace_pattern(&destination);
-                            let detail = crate::adaptive_layout::DetailPanel::new();
                             let show_quality = destination.module == Module::Quality
                                 && matches!(
                                     destination.section.as_str(),
@@ -731,14 +734,8 @@ mod preview {
                                     data-workspace-module=destination.module.label()
                                     data-workspace-pattern=workspace_pattern
                                     data-workspace-archetype=aureka_contracts::navigation::workspace_archetype(&destination)
-                                    data-workspace-mode=move || layout_mode.get()
-                                    on:keydown=move |event| {
-                                        if event.key() == "Escape" && layout_mode.get_untracked() == "focus" {
-                                            layout_mode.set("standard");
-                                        }
-                                    }>
-                                    <crate::adaptive_layout::WorkspaceHeading destination=destination.clone() panel=detail staff=staff_layout/>
-                                    <crate::adaptive_layout::WorkspaceLayoutControls mode=layout_mode/>
+                                    >
+                                    <crate::adaptive_layout::WorkspaceHeading destination=destination.clone() staff=staff_layout/>
                                     {(!sections.is_empty()).then(|| view! {
                                         <crate::adaptive_layout::WorkspaceTabs sections=sections destination=destination.clone()/>
                                     })}
@@ -847,52 +844,32 @@ mod preview {
                                         {(destination.module == Module::Nara).then(|| view! {
                                             <crate::nara_workspace::HostedNara/>
                                         })}
-                                        {production.then(||crate::worksheet::for_route(&destination).map(|tool|view!{
-                                            <crate::worksheet::Worksheet tool=tool panel=detail login=login section=if destination.section=="overview" {"risk-overview".to_owned()}else{destination.section.clone()}/>
-                                        }))}
-                                        {(!hosted_quality && !(has_catalog && destination.section == "result-category") && !(destination.module == Module::Settings && (destination.section == "appearance" || (production && matches!(destination.section.as_str(), "profile" | "security"))))).then(|| {
-                                            if production && destination.module == Module::Nara {
-                                                ().into_any()
-                                            } else if production && crate::worksheet::for_route(&destination).is_some() {
-                                                view! {
-                                                    <aside id="workspace-data-unavailable" class="hint" aria-label="Status register resmi">
-                                                        "Perhitungan ini terpisah dari register resmi."
-                                                    </aside>
+                                        {(production && destination.module == Module::Quality && destination.section == "audit-indicators")
+                                            .then(|| view!{<crate::workbook_workspace::WorkbookWorkspace/>})}
+                                        {if production {
+                                            let route=crate::workspace_navigation::operational_section(&destination);
+                                            if let Some(link)=route {
+                                                let url=format!("https://feriprasetio.github.io/AUREKA-Hospital-Quality-Intelligence/#{}",link.href.trim_start_matches("#/"));
+                                                view!{
+                                                    <p class="official-register">
+                                                        <a class="workspace-shortcut" href=url target="_blank" rel="noopener noreferrer">
+                                                            "Buka "{link.label}" di AUREKA lama ↗"
+                                                        </a>
+                                                        " Akses register mengikuti izin akun di aplikasi tersebut."
+                                                    </p>
                                                 }.into_any()
-                                            } else if production {
-                                                view! {
-                                                    <section id="workspace-data-unavailable" class="empty-workspace panel" role="status">
-                                                        <h2>{crate::empty_workspace::page_info(&destination).0}</h2>
-                                                        <p>"Data belum tersedia. Untuk bantuan, hubungi Komite PMKP."</p>
-                                                    </section>
-                                                }.into_any()
-                                            } else {
-                                                view! { <crate::empty_workspace::EmptyWorkspace destination=destination.clone()/> }.into_any()
-                                            }
-                                        })}
-                                        {(production && destination.module == Module::Risk && matches!(destination.section.as_str(), "overview" | "register" | "fmea" | "fmea-overview") || production && destination.module == Module::Safety && destination.section == "fmea-reactive").then(|| view! {
-                                            <crate::risk_workspace::RiskAdvisory fmea=matches!(destination.section.as_str(), "fmea" | "fmea-overview" | "fmea-reactive")/>
-                                        })}
-                                        {(production && destination.module == Module::Clinical && destination.section == "pathway-analysis").then(|| view! {
-                                            <crate::clinical_pathway_advisory::PathwayAdvisory/>
-                                        })}
-                                        {(production && destination.module == Module::Quality && destination.section == "spm").then(|| view! {
-                                            <crate::spm_advisory::SpmAdvisory/>
-                                        })}
-                                        {aureka_contracts::navigation::CENTRAL_IMPORT_TARGETS.iter().any(|target|
-                                            aureka_contracts::navigation::resolve_workspace_hash(target.href) == destination
-                                        ).then(|| if production && destination.module == Module::Quality && destination.section == "audit-indicators" {
-                                            view!{<crate::workbook_workspace::WorkbookWorkspace/>}.into_any()
-                                        }else{
-                                            view!{<crate::workbook_workspace::CsvPreflight/>}.into_any()
-                                        })}
+                                            } else if !has_catalog && !hosted_quality && destination.module != Module::Nara && !(destination.module == Module::Settings && matches!(destination.section.as_str(),"profile" | "security" | "appearance")) {
+                                                view!{<p id="workspace-data-unavailable" role="status">"Data belum tersedia. Untuk bantuan, hubungi Komite PMKP."</p>}.into_any()
+                                            } else { ().into_any() }
+                                        }else if !hosted_quality && !(destination.module==Module::Settings && destination.section=="appearance") {
+                                            view!{<crate::empty_workspace::EmptyWorkspace destination=destination.clone()/>}.into_any()
+                                        }else{().into_any()}}
                                     }.into_any() }}
                                     {related.filter(|(href, _)| crate::staging_session::local_origin() || href.starts_with("#/")).map(|(href, label)| view! {
                                         <p><a class="workspace-shortcut" href=href>{label}</a></p>
                                     })}
                                     <p><a class="workspace-shortcut" href="#/dashboard">"Kembali ke Dashboard"</a></p>
                                     </div>
-                                    {staff_layout.then(||view!{<crate::adaptive_layout::ModuleDetail panel=detail destination=destination.clone() route=route_hash/>})}
                                     </div>
                                 </section>
                             }
@@ -984,7 +961,6 @@ mod preview {
                         <crate::legal_workspace::PublicationDesk/>
                         </div>
                         </Show>
-                        <footer>"AUREKA · Hospital Quality Intelligence"</footer>
                     </main>
                 </div>
             </div>

@@ -31,7 +31,6 @@ pub fn WorkbookWorkspace() -> impl IntoView {
     };
     view! {<section class="panel portal workspace-form" id="workbook-inspector">
         <h2>"Pemeriksaan file Excel"</h2>
-        <CsvPreflight/>
         <p class="notice">"Pilih logbook tanpa data pribadi, maksimal 5 MiB. File diperiksa di perangkat dan tidak diunggah."</p>
         <label>"ID unit"<input type="number" min="1" max="100000" prop:value=move||room.get() on:input=move|ev|{room.set(event_target_value(&ev));invalidate();}/></label>
         <label>"Tahun profil"<input type="number" min="2000" max="2100" prop:value=move||year.get() on:input=move|ev|{year.set(event_target_value(&ev));invalidate();}/></label>
@@ -105,89 +104,4 @@ pub fn WorkbookWorkspace() -> impl IntoView {
             }
         }))}
     </section>}
-}
-
-#[component]
-pub fn CsvPreflight() -> impl IntoView {
-    let file = NodeRef::<leptos::html::Input>::new();
-    let delimiter = RwSignal::new(";".to_owned());
-    let receipt = RwSignal::new(None::<aureka_workbook::csv_preflight::Receipt>);
-    let message = RwSignal::new(String::new());
-    let busy = RwSignal::new(false);
-    let generation = RwSignal::new(0u32);
-    let reset = move || {
-        generation.update(|v| *v = v.wrapping_add(1));
-        receipt.set(None);
-        message.set(String::new());
-        busy.set(false);
-    };
-    view! {
-        <details class="portal-card" id="csv-preflight">
-            <summary>"Pemeriksaan struktur CSV"</summary>
-            <p>"Maksimal 5 MiB dan 100.000 baris data. Pemeriksaan lokal, tanpa unggahan atau penyimpanan. Struktur valid belum berarti data siap diimpor."</p>
-            <label>"Pemisah kolom"
-                <select on:change=move |ev| { delimiter.set(event_target_value(&ev)); reset(); }>
-                    <option value=";">"Titik koma (;)"</option>
-                    <option value=",">"Koma (,)"</option>
-                    <option value="tab">"Tab"</option>
-                </select>
-            </label>
-            <label>"File CSV UTF-8"<input node_ref=file type="file" accept=".csv,text/csv" on:change=move |_| reset()/></label>
-            <button type="button" disabled=move || busy.get() on:click=move |_| {
-                reset();
-                let Some(selected) = file.get_untracked().and_then(|el| el.files()).and_then(|files| files.get(0)) else {
-                    message.set("Pilih file CSV.".into());
-                    return;
-                };
-                if !selected.name().to_ascii_lowercase().ends_with(".csv") || selected.size() < 1.0 || selected.size() > MAX_FILE as f64 {
-                    message.set("File harus CSV berukuran 1 byte–5 MiB.".into());
-                    return;
-                }
-                let separator = match delimiter.get_untracked().as_str() { "," => ',', "tab" => '\t', _ => ';' };
-                let ticket = generation.get_untracked();
-                busy.set(true);
-                message.set("Memeriksa struktur…".into());
-                leptos::task::spawn_local(async move {
-                    let result = async {
-                        let buffer = JsFuture::from(selected.array_buffer()).await.map_err(|_| "file_read")?;
-                        let bytes = Uint8Array::new(&buffer);
-                        if bytes.length() as u64 > MAX_FILE { return Err("file_limit"); }
-                        aureka_workbook::csv_preflight::inspect(&bytes.to_vec(), separator)
-                    }.await;
-                    if generation.try_get_untracked() != Some(ticket) { return; }
-                    match result {
-                        Ok(value) => {
-                            let _ = receipt.try_set(Some(value));
-                            let _ = message.try_set("Pemeriksaan selesai. Belum ada data yang diimpor.".into());
-                        },
-                        Err(code) => {
-                            let reason = match code {
-                                "invalid_header" => "Header kosong atau ganda.",
-                                "invalid_quote" => "Format tanda petik tidak valid.",
-                                "row_limit" | "column_limit" | "field_limit" | "file_limit" => "Batas ukuran atau struktur terlampaui.",
-                                "missing_records" => "Header atau baris data tidak tersedia.",
-                                _ => "File tidak dapat dibaca sebagai CSV UTF-8 yang valid.",
-                            };
-                            let _ = message.try_set(reason.into());
-                        }
-                    }
-                    let _ = busy.try_set(false);
-                });
-            }>"Periksa CSV"</button>
-            <button type="button" class="secondary" on:click=move |_| {
-                reset();
-                if let Some(el) = file.get_untracked() { el.set_value(""); }
-            }>"Bersihkan file"</button>
-            <p role="status">{move || message.get()}</p>
-            {move || receipt.with(|value| value.as_ref().map(|value| view! {
-                <dl>
-                    <dt>"Kolom"</dt><dd>{value.columns}</dd>
-                    <dt>"Baris data"</dt><dd>{value.records}</dd>
-                    <dt>"Lebar kolom sesuai"</dt><dd>{value.valid_width}</dd>
-                    <dt>"Lebar kolom tidak sesuai"</dt><dd>{value.rejected_width}</dd>
-                    <dt>"Nomor record bermasalah (maksimal 20)"</dt><dd>{if value.rejected_record_numbers.is_empty() {"—".to_owned()} else {value.rejected_record_numbers.iter().map(usize::to_string).collect::<Vec<_>>().join(", ")}}</dd>
-                </dl>
-            }))}
-        </details>
-    }
 }

@@ -34,30 +34,6 @@
     }
     updateArrows();
   }
-  const dirtySheet = () => find('.local-sheet[data-unsaved="true"]');
-  window.addEventListener('beforeunload', event => {
-    if (!dirtySheet()) return;
-    event.preventDefault();
-    event.returnValue = true;
-  });
-  document.addEventListener('click', event => {
-    const destination = event.target.closest('a[href^="#"],[data-mobile-destination]');
-    if (!destination || !dirtySheet() || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-    const hash = destination.hash || destination.dataset.mobileDestination;
-    if (hash === location.hash || hash === '#main-content') return;
-    if (!window.confirm('Perubahan lembar kerja belum disimpan. Tinggalkan halaman ini?')) {
-      event.preventDefault();
-      event.stopPropagation();
-    }
-  }, true);
-  document.addEventListener('keydown', event => {
-    if (event.defaultPrevented || event.altKey || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 's') return;
-    const save = find('#sheet-save');
-    if (save) {
-      event.preventDefault();
-      if (!save.disabled) save.click();
-    }
-  });
   const account = () => find('.account-menu[open]');
   const mobileMenu = () => find('#mobile-menu-toggle[aria-expanded="true"]');
   const desktop = matchMedia('(min-width:769px)');
@@ -77,12 +53,9 @@
     imports()?.removeAttribute('open');
     const focusFile = () => requestAnimationFrame(() => {
       if (location.hash !== link.hash) return;
-      const panel = find('#csv-preflight');
-      if (panel) {
-        panel.open = true;
-        panel.querySelector('summary').focus();
-        panel.scrollIntoView({block:'center'});
-      }
+      const file = find('#workbook-inspector input[type="file"]');
+      file?.focus();
+      file?.scrollIntoView({block:"center"});
     });
     if (location.hash === link.hash) focusFile();
     else window.addEventListener('hashchange', focusFile, {once:true});
@@ -121,44 +94,6 @@
       else row.nextElementSibling?.querySelector('a').focus();
     }
   }, true);
-  let detailOpener;
-  document.addEventListener('click', e => {
-    const button = e.target.closest('.priority-item,.row-detail,.detail-toggle[aria-expanded="false"]');
-    if (!button) return;
-    detailOpener = button;
-    requestAnimationFrame(() => {
-      const panel = find('#context-panel:not([hidden])');
-      if (!panel || matchMedia('(min-width:1180px)').matches) return;
-      panel.focus();
-      panel.scrollIntoView({block:'nearest'});
-    });
-  }, true);
-  window.addEventListener('aureka-detail-closed', () => {
-    if (detailOpener?.isConnected) detailOpener.focus();
-    detailOpener = null;
-  });
-  document.addEventListener('click', async e => {
-    if (!e.target.closest('#copy-workspace-link')) return;
-    const panel = find('#workspace-share-panel');
-    const field = panel.querySelector('input');
-    const status = panel.querySelector('[role=status]');
-    const url = new URL(location.href);
-    url.search = '';
-    url.hash = field.dataset.route;
-    if (!url.hash.startsWith('#/') || !['/','/index.html','/aureka-rsudssma/','/aureka-rsudssma/index.html'].includes(url.pathname)) {
-      status.textContent = 'Alamat halaman tidak didukung.';
-      return;
-    }
-    field.value = url.href;
-    try {
-      await navigator.clipboard.writeText(url.href);
-      status.textContent = 'Tautan disalin.';
-    } catch {
-      field.focus();
-      field.select();
-      status.textContent = 'Salin alamat yang dipilih secara manual.';
-    }
-  });
   function routeChanged(focus) {
     syncLayout();
     const heading = find('#workspace-route h1, #dashboard-title');
@@ -180,7 +115,6 @@
   if (find('.topbar')) { mount.disconnect(); routeChanged(false); }
   window.addEventListener('hashchange', () => {
     dismiss(document.body);
-    detailOpener = null;
     const previous = document.activeElement;
     requestAnimationFrame(() => routeChanged(document.activeElement === previous || document.activeElement === document.body));
   });

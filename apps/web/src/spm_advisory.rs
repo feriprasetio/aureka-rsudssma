@@ -70,61 +70,6 @@ pub(crate) fn annual_text(rows: &[Result<Monthly, ()>]) -> String {
     )
 }
 
-#[cfg(target_arch = "wasm32")]
-mod ui {
-    use super::*;
-    use leptos::prelude::*;
-
-    #[component]
-    pub fn SpmAdvisory() -> impl IntoView {
-        let numerators: [RwSignal<String>; 12] =
-            std::array::from_fn(|_| RwSignal::new(String::new()));
-        let denominators: [RwSignal<String>; 12] =
-            std::array::from_fn(|_| RwSignal::new(String::new()));
-        let months = [
-            "Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des",
-        ];
-        view! {
-            <section id="spm-advisory" class="portal workspace-form">
-                <h2>"Simulasi SPM — proporsi manual"</h2>
-                <p class="hint">"Hanya untuk metode proporsi manual. Tidak menggunakan profil resmi atau data mutu terhubung. Masukkan jumlah agregat sintetis, bukan data pasien. Tidak disimpan atau dikirim ke server."</p>
-                <p class="hint">"Ringkasan memakai total pembilang dibagi total penyebut bulan terukur, bukan rerata persentase bulanan. Penyebut nol atau data kosong tidak dianggap capaian nol."</p>
-                <div class="table-scroll">
-                    <table class="portal-table">
-                        <thead><tr><th scope="col">"Bulan"</th><th scope="col">"Pembilang"</th><th scope="col">"Penyebut"</th><th scope="col">"Hasil simulasi"</th></tr></thead>
-                        <tbody>
-                            {months.into_iter().enumerate().map(|(i, label)| {
-                                let n = numerators[i];
-                                let d = denominators[i];
-                                view! {
-                                    <tr>
-                                        <th scope="row">{label}</th>
-                                        <td><input id=format!("spm-n-{}", i+1) aria-label=format!("Pembilang {label}") type="number" min="0" step="1" max="9007199254740991" prop:value=move || n.get() on:input=move |ev| n.set(event_target_value(&ev))/></td>
-                                        <td><input id=format!("spm-d-{}", i+1) aria-label=format!("Penyebut {label}") type="number" min="0" step="1" max="9007199254740991" prop:value=move || d.get() on:input=move |ev| d.set(event_target_value(&ev))/></td>
-                                        <td id=format!("spm-month-{}", i+1)>{move || month_text(&monthly((i+1) as u8, &n.get(), &d.get()))}</td>
-                                    </tr>
-                                }
-                            }).collect_view()}
-                        </tbody>
-                    </table>
-                </div>
-                <p id="spm-advisory-result" role="status">{move || {
-                    let rows: Vec<_> = (0..12).map(|i| monthly((i+1) as u8, &numerators[i].get(), &denominators[i].get())).collect();
-                    annual_text(&rows)
-                }}</p>
-                <p class="hint">"Bulan kosong dikecualikan; ringkasan parsial bukan capaian tahunan resmi. Gunakan profil dan target yang disahkan untuk penilaian resmi."</p>
-                <button type="button" class="secondary" on:click=move |_| {
-                    for signal in numerators.into_iter().chain(denominators) {
-                        signal.set(String::new());
-                    }
-                }>"Reset simulasi"</button>
-            </section>
-        }
-    }
-}
-#[cfg(target_arch = "wasm32")]
-pub use ui::SpmAdvisory;
-
 #[cfg(test)]
 mod tests {
     use super::*;
