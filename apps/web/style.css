@@ -70,6 +70,11 @@ button{background:var(--accent);color:var(--on-accent);border-color:var(--accent
 #appearance-settings .appearance-group{margin-top:16px}
 #appearance-settings label{display:grid;gap:6px}
 #appearance-settings button{margin-top:16px}
+#appearance-settings :is(button,select,.spatial-check){min-height:44px}
+@media(max-width:768px){
+  #appearance-settings :is(button,select,.spatial-check){min-height:48px}
+  #appearance-settings select{font-size:16px}
+}
 @media(max-width:600px){.shell[data-aureka-density="spacious"] .main .panel{padding:18px}}
 
 /* Browser appearance and spatial preferences; theme tokens remain authoritative. */
@@ -814,7 +819,7 @@ html{scroll-padding-block-start:calc(var(--topbar-height,66px) + 8px)}
   .workspace-utility button,.workspace-tab-band :is(.workspace-section-link,.workspace-tab-arrow),.workspace-subtabs .workspace-section-link{min-height:48px}
   #workspace-global-query,#workspace-share-panel input{font-size:16px}
 }
-.legacy-arctic-shell .topbar .header-search-trigger{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 12px;background:var(--soft)}
+.legacy-arctic-shell .topbar .header-search-trigger{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 12px;background:var(--field);color:var(--text)}
 .header-search-trigger svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
 #workspace-search-panel{position:absolute;z-index:2;inset-inline-end:12px;inset-block-start:100%;width:min(360px,calc(100vw - 32px));padding:12px;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:12px}
 .legacy-arctic-shell .topbar #workspace-search-panel label{color:var(--text);display:block;margin-block-end:6px}

@@ -151,6 +151,13 @@ try {
  await appearance.goto(new URL('#/pengaturan/appearance', page.url()).href);
  const settings = appearance.locator('#appearance-settings');
  await settings.waitFor();
+ for(const width of [320,390,768,1024,1366]){
+   await appearance.setViewportSize({width,height:844});
+   const tooSmall=await settings.locator('select,button,.spatial-check').evaluateAll((nodes,min)=>
+     nodes.filter(n=>n.getBoundingClientRect().height<min).length,width<=768?48:44);
+   assert.equal(tooSmall,0,'Appearance control target size at '+width);
+ }
+ await appearance.setViewportSize({width:1280,height:800});
  await appearance.locator('#header-appearance-trigger').click();
  await appearance.locator('#theme').selectOption('modern');
  await appearance.locator('#header-appearance-trigger').click();
@@ -247,7 +254,7 @@ try {
  }
  await spatial.getByRole('button',{name:'Reset navigasi'}).click();
  await appearance.close();
- console.log('AUREKA_APPEARANCE_SETTINGS=five persisted controls, reading width, reset; 48 spatial combinations, compact rail and Escape');
+ console.log('AUREKA_APPEARANCE_SETTINGS=ten persisted controls, reading width, reset; 48 spatial combinations, compact rail and Escape');
  assert.equal(await page.locator('#portal-inm-panel [data-indicator]').count(),13);
  await page.click('#portal-kp');
  assert.equal(await page.locator('#portal-kp-panel').isVisible(),true);
