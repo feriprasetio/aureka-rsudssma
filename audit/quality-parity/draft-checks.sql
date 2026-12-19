@@ -6,7 +6,7 @@ BEGIN
  FOREACH n IN ARRAY ARRAY[1,2,3,5,6,7,8,9] LOOP
    FOR unit IN 1..38 LOOP
      allowed:=(n IN (1,5) OR (n=2 AND unit=6))
-        AND unit IN (6,18,19,21,22,23,24,26,27,31,32,34,35,36);
+        AND unit IN (4,6,7,12,14,18,19,20,21,22,23,24,26,27,31,32,34,35,36);
      result:=aureka_quality.episode_draft(public.test_session(n),unit,NULL);
      ASSERT result->>'status'=CASE WHEN allowed THEN '200' ELSE '403' END;
      IF NOT allowed THEN ASSERT result='{"status":403}'; END IF;

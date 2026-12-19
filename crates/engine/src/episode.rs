@@ -40,7 +40,8 @@ impl Draft {
 pub fn admission(room: u32) -> Option<&'static str> {
     Some(match room {
         6 => "Waktu Masuk",
-        18 | 19 | 21..=24 | 26 | 27 | 32 | 36 => "Tanggal Masuk",
+        4 | 7 | 14 | 18..=24 | 26 | 27 | 32 | 36 => "Tanggal Masuk",
+        12 => "Tanggal Dilayani",
         31 => "Tanggal Berkunjung",
         34 => "Tanggal Kunjungan",
         35 => "Tanggal Visite",
@@ -78,6 +79,8 @@ pub struct Draft {
 pub struct Answer {
     pub answer: String,
     pub code: Option<i16>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub free_text: Option<String>,
 }
 
 fn valid_field(kind: &str, s: &str) -> bool {
@@ -88,6 +91,7 @@ fn valid_field(kind: &str, s: &str) -> bool {
         return false;
     }
     match kind {
+        "select" => matches!(s, "Elektif" | "Cyto"),
         "date" => history_iso_day(s) == Some(s),
         "datetime-local" => {
             s.len() == 16
@@ -144,6 +148,9 @@ impl Request {
                 && k.starts_with(&format!("{}.", self.room))
                 && !a.answer.trim().is_empty()
                 && a.answer.len() <= 2048
+                && a.free_text
+                    .as_ref()
+                    .is_none_or(|s| s.len() <= 512 && !s.contains('\0'))
                 && matches!(a.code, None | Some(1..=3))
         })
     }
@@ -155,6 +162,9 @@ mod tests {
     use serde_json::json;
     #[test]
     fn layouts_and_closed_request() {
+        assert!(valid_field("select", "Elektif") && valid_field("select", "Cyto"));
+        assert!(!valid_field("select", "Unknown"));
+        assert_eq!((1..=38).filter(|&n| admission(n).is_some()).count(), 19);
         let schema: Value = serde_json::from_str(LAYOUTS).unwrap();
         for room in 1..=38 {
             let Some(field) = admission(room) else {
@@ -200,6 +210,7 @@ mod tests {
             Answer {
                 answer: "Synthetic".into(),
                 code: Some(1),
+                free_text: None,
             },
         );
         let audit = json!({"6.1":"IMP-Unit Audit Medis Stroke"});

@@ -160,7 +160,13 @@ fn DraftForm(
         let required=["Nama Pasien",episode::medical_number(room),episode::admission(room).unwrap()].contains(&name.as_str());
         let key=name.clone();
         let update=move|s:String|{fields.update(|f|f[&key]=json!(s));changed()};
-        let control=if kind=="textarea"{
+        let control=if kind=="select"{
+            view!{<select on:change=move|ev|update(event_target_value(&ev))>
+                <option value="">"Pilih tindakan"</option>
+                <option selected=value=="Elektif">"Elektif"</option>
+                <option selected=value=="Cyto">"Cyto"</option>
+            </select>}.into_any()
+        }else if kind=="textarea"{
             view!{<textarea prop:value=value autocomplete="off" on:input=move|ev|update(event_target_value(&ev))></textarea>}.into_any()
         }else{
             view!{<input type=kind prop:value=value required=required autocomplete="off" on:input=move|ev|update(event_target_value(&ev))/>}.into_any()
@@ -172,6 +178,33 @@ fn DraftForm(
         let code=text(&p["code"]).to_owned();
         let title=format!("{} · {}",code,text(&p["title"]));
         let category=text(&p["indicator_type"]).to_owned();
+        if p["input_mode"]=="free_text_event" {
+            let original=record["answers"][&code].clone();
+            let event=RwSignal::new(original["code"]==3);
+            let key=code.clone();
+            let entry=code.clone();
+            let read=code.clone();
+            return view!{<div class="stock-observation"><strong>{title}</strong>
+                <label>"Hasil pengamatan stok"
+                <select on:change=move|ev|{
+                    let stock=event_target_value(&ev);
+                    event.set(stock=="event");
+                    answers.update(|a|match stock.as_str(){
+                        "none"=>a[&key]=json!({"answer":"Tidak terjadi kekosongan obat","code":1,"free_text":""}),
+                        "event"=>a[&key]=json!({"answer":"Terjadi kekosongan obat","code":3,"free_text":""}),
+                        _=>{a.as_object_mut().unwrap().remove(&key);}
+                    });changed();
+                }>
+                    <option value="">"Belum diamati"</option>
+                    <option value="none" selected=original["code"]==1>"Tidak terjadi kekosongan"</option>
+                    <option value="event" selected=original["code"]==3>"Terjadi kekosongan"</option>
+                </select></label>
+                <label>"Nama obat yang tidak tersedia"
+                <input autocomplete="off" type="text" placeholder="Wajib jika terjadi kekosongan" disabled=move||!event.get()
+                  prop:value=move||answers.with(|v|text(&v[&read]["free_text"]).to_owned())
+                  on:input=move|ev|{answers.update(|v|v[&entry]["free_text"]=json!(event_target_value(&ev)));changed();}/>
+                </label></div>}.into_any()
+        }
         let options=logbook_form::choices(p,&[]);
         let selected=logbook_form::selected(&options,&record["answers"][&code]);
         let choices=options.iter().enumerate().map(|(i,c)|view!{<option value=i.to_string() selected=selected==Some(i)>{c.label.clone()}</option>}).collect_view();
@@ -182,7 +215,7 @@ fn DraftForm(
                 answers.update(|a|{if let Some(c)=value{a[&code]=json!({"answer":c.answer,"code":c.code})}else{a.as_object_mut().unwrap().remove(&code);}});
                 changed();
             }><option value="">"Belum dinilai"</option>{choices}</select>
-        </label>}
+        </label>}.into_any()
     }).collect_view();
     let save = move || {
         if busy.get_untracked() || !dirty.get_untracked() {
@@ -194,6 +227,15 @@ fn DraftForm(
             if !logbook_form::applicable(text(&p["indicator_type"]), diagnosis(&values)) {
                 active.as_object_mut().unwrap().remove(text(&p["code"]));
             }
+        }
+        if state["profiles"].as_array().unwrap().iter().any(|p| {
+            let answer = &active[text(&p["code"])];
+            p["input_mode"] == "free_text_event"
+                && answer["code"] == 3
+                && text(&answer["free_text"]).trim().is_empty()
+        }) {
+            message.set("Isi nama obat yang tidak tersedia.");
+            return;
         }
         let version = revision.get_untracked();
         let payload = json!({"id":record["id"],"catalog":state["catalog"],"revision":version,"fields":values,"answers":active});

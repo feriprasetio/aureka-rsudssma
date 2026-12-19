@@ -1,16 +1,21 @@
 #!/usr/bin/env bash
 # Isolated candidate schema only. No live database setting is consumed.
 set -euo pipefail
+database=aureka_episode_ci
+if [[ ${1:-} == --worker-drafts ]]; then
+  database=neondb
+  cargo build --manifest-path crates/aureka-worker/Cargo.toml --locked --release --target wasm32-unknown-unknown
+fi
 password="$(openssl rand -hex 16)"
-id=$(docker run --rm -d --tmpfs /var/lib/postgresql:rw,size=256m -e POSTGRES_PASSWORD="$password" -e POSTGRES_DB=aureka_episode_ci -p 127.0.0.1::5432 postgres:18-alpine)
+id=$(docker run --rm -d --tmpfs /var/lib/postgresql:rw,size=256m -e POSTGRES_PASSWORD="$password" -e POSTGRES_DB="$database" -p 127.0.0.1::5432 postgres:18-alpine)
 trap 'docker stop "$id" >/dev/null' EXIT
 for i in {1..60}; do
-  if docker exec "$id" pg_isready -h 127.0.0.1 -U postgres -d aureka_episode_ci >/dev/null; then break; fi
+  if docker exec "$id" pg_isready -h 127.0.0.1 -U postgres -d "$database" >/dev/null; then break; fi
   sleep 1
 done
 port=$(docker port "$id" 5432/tcp | sed -n 's/^127\.0\.0\.1://p')
 [[ $port =~ ^[0-9]+$ ]]
-function run_episode_sql(){ docker exec -i "$id" psql -qX -v ON_ERROR_STOP=1 -U postgres -d aureka_episode_ci; }
+function run_episode_sql(){ docker exec -i "$id" psql -qX -v ON_ERROR_STOP=1 -U postgres -d "$database"; }
 run_episode_sql <<'SQL'
 CREATE SCHEMA aureka_auth;
 CREATE SCHEMA aureka_system;
@@ -32,11 +37,12 @@ INSERT INTO aureka_quality.indicator_profiles (profile_year,room_id,unit_name,co
 SELECT 2026,id,name,id||'.'||n,'Synthetic '||n,'>=',CASE id WHEN 5 THEN 'daily_metric' WHEN 11 THEN 'provider_day' WHEN 1 THEN 'event' WHEN 2 THEN 'activity' ELSE 'patient_episode' END
 FROM public.master_rooms CROSS JOIN generate_series(1,2) n;
 SQL
-if [[ ${1:-} == --drafts ]]; then
+if [[ ${1:-} == --drafts || ${1:-} == --worker-drafts ]]; then
   run_episode_sql < audit/quality-parity/drafts.sql
   run_episode_sql < db/neon/episode_drafts_candidate.sql
-  if [[ -n ${AUREKA_DRAFT_DRIVER:-} ]]; then
-    AUREKA_DRAFT_CONTAINER="$id" node "$AUREKA_DRAFT_DRIVER" apps/web/dist
+  if [[ ${1:-} == --worker-drafts ]]; then
+    # shellcheck source=audit/quality-parity/worker-drafts.sh
+    source audit/quality-parity/worker-drafts.sh
     exit 0
   fi
   run_episode_sql < audit/quality-parity/draft-checks.sql

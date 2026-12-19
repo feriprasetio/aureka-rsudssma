@@ -46,7 +46,7 @@ DECLARE
  fields jsonb; answers jsonb; core jsonb; day date; mr text; entry text;
  resolved jsonb; drafts jsonb; needs_review boolean;
 BEGIN
- IF unit IS NULL OR unit NOT IN (6,18,19,21,22,23,24,26,27,31,32,34,35,36)
+ IF unit IS NULL OR unit NOT IN (4,6,7,12,14,18,19,20,21,22,23,24,26,27,31,32,34,35,36)
     OR digest IS NULL OR digest !~ '^[0-9a-f]{64}$' THEN RETURN '{"status":403}'; END IF;
  actor:=aureka_quality.episode_actor(digest,unit);
  IF actor IS NULL THEN RETURN '{"status":403}'; END IF;
@@ -57,7 +57,7 @@ BEGIN
  THEN RETURN '{"status":503}'; END IF;
  PERFORM set_config('app.episode_room',unit::text,true),set_config('app.episode_actor',actor::text,true);
  SELECT jsonb_agg(jsonb_build_object('id',id,'code',code,'title',title,'version',version,
-     'indicator_type',indicator_type,'options_json',options_json,'measurement_grain',measurement_grain)
+     'indicator_type',indicator_type,'input_mode',schema_json->>'input_mode','options_json',options_json,'measurement_grain',measurement_grain)
      ORDER BY length(code),code,id) INTO profiles
  FROM aureka_quality.indicator_profiles
  WHERE room_id=unit AND profile_year=2026 AND status='published' AND is_active
@@ -84,11 +84,11 @@ BEGIN
      OR payload - ARRAY['id','revision','catalog','answers','fields'] <> '{}'
      OR EXISTS(SELECT FROM jsonb_each(fields) f WHERE jsonb_typeof(f.value)<>'string')
      THEN RETURN '{"status":400}'; END IF;
- entry:=fields->>(CASE unit WHEN 6 THEN 'Waktu Masuk' WHEN 31 THEN 'Tanggal Berkunjung'
+ entry:=fields->>(CASE unit WHEN 6 THEN 'Waktu Masuk' WHEN 12 THEN 'Tanggal Dilayani' WHEN 31 THEN 'Tanggal Berkunjung'
     WHEN 34 THEN 'Tanggal Kunjungan' WHEN 35 THEN 'Tanggal Visite' ELSE 'Tanggal Masuk' END);
  day:=left(entry,10)::date;
  mr:=btrim(fields->>(CASE WHEN unit=36 THEN 'No. RM' ELSE 'No. Rekam Medis' END));
- IF day IS NULL OR extract(year FROM day)<>2026 OR nullif(mr,'') IS NULL
+ IF (unit=4 AND coalesce(fields->>'Jenis Tindakan','') NOT IN ('','Elektif','Cyto')) OR day IS NULL OR extract(year FROM day)<>2026 OR nullif(mr,'') IS NULL
     OR nullif(btrim(fields->>'Nama Pasien'),'') IS NULL THEN RETURN '{"status":400}'; END IF;
  -- Resolve decisions exclusively against the current published catalog, including NULL review codes.
  SELECT coalesce(jsonb_agg(jsonb_build_object('id',p->>'id','value',a.value,
@@ -97,7 +97,12 @@ BEGIN
  JOIN jsonb_array_elements(profiles) p ON p->>'code'=a.key
  CROSS JOIN LATERAL jsonb_array_elements(p->'options_json') o
  WHERE o->>'label'=a.value->>'answer' AND coalesce(o->'code','null')=a.value->'code'
-    AND a.value - ARRAY['answer','code']='{}';
+    AND a.value - ARRAY['answer','code','free_text']='{}'
+    AND CASE WHEN p->>'input_mode'='free_text_event'
+      THEN (o->>'code'='1' AND coalesce(a.value->>'free_text','')='')
+        OR (o->>'code'='3' AND jsonb_typeof(a.value->'free_text')='string'
+            AND length(btrim(a.value->>'free_text')) BETWEEN 1 AND 512)
+      ELSE NOT (a.value ? 'free_text') END;
  IF jsonb_array_length(resolved)<>(SELECT count(*) FROM jsonb_object_keys(answers))
     OR jsonb_array_length(resolved)<>(SELECT count(DISTINCT v->>'id') FROM jsonb_array_elements(resolved) v)
     THEN RETURN '{"status":400}'; END IF;
@@ -119,8 +124,8 @@ BEGIN
  END IF;
  IF NOT FOUND THEN RETURN '{"status":409}'; END IF;
  DELETE FROM aureka_quality.quality_record_responses WHERE record_id=rec;
- INSERT INTO aureka_quality.quality_record_responses(record_id,indicator_id,response_label,response_code,raw_value,review_status)
-   SELECT rec,(v->>'id')::uuid,v->'value'->>'answer',(v->'value'->>'code')::smallint,v->'value',
+ INSERT INTO aureka_quality.quality_record_responses(record_id,indicator_id,response_label,response_code,raw_value,other_text,review_status)
+   SELECT rec,(v->>'id')::uuid,v->'value'->>'answer',(v->'value'->>'code')::smallint,v->'value',nullif(btrim(v->'value'->>'free_text'),''),
         CASE WHEN v->'pending'='true' THEN 'pending' ELSE 'not_required' END FROM jsonb_array_elements(resolved) v;
  INSERT INTO aureka_quality.audit_log(id,actor_id,action,table_name,record_id,after_json)
  VALUES(gen_random_uuid(),actor,'episode_draft_save','quality_records',rec,

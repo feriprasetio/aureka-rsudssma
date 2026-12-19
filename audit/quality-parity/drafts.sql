@@ -22,3 +22,7 @@ INSERT INTO aureka_system.app_roles VALUES
  (5,true,'PMKP'),(6,true,'DIREKTUR'),(7,true,'KABID'),(8,true,'MANAGEMENT'),(9,true,'DEWAN_PENGAWAS');
 INSERT INTO aureka_system.user_profiles SELECT lpad(n::text,32,'0')::uuid,n,true,false,NULL,6 FROM generate_series(5,9) n;
 INSERT INTO aureka_governance.role_permissions SELECT code,unnest(ARRAY['quality.read.aggregate','patient.read.identifiable','patient.read.clinical_detail']),true FROM aureka_system.app_roles WHERE id>=5;
+
+UPDATE aureka_quality.indicator_profiles SET schema_json='{"input_mode":"free_text_event"}',
+ options_json='[{"label":"Terjadi kekosongan obat","code":3},{"label":"Tidak terjadi kekosongan obat","code":1}]'
+ WHERE code IN ('22.2','23.2');
