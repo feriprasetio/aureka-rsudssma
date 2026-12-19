@@ -2,7 +2,7 @@
 # Isolated candidate schema only. No live database setting is consumed.
 set -euo pipefail
 password="$(openssl rand -hex 16)"
-id=$(docker run --rm -d -e POSTGRES_PASSWORD="$password" -e POSTGRES_DB=aureka_episode_ci -p 127.0.0.1::5432 postgres:18-alpine)
+id=$(docker run --rm -d --tmpfs /var/lib/postgresql:rw,size=256m -e POSTGRES_PASSWORD="$password" -e POSTGRES_DB=aureka_episode_ci -p 127.0.0.1::5432 postgres:18-alpine)
 trap 'docker stop "$id" >/dev/null' EXIT
 for i in {1..60}; do
   if docker exec "$id" pg_isready -h 127.0.0.1 -U postgres -d aureka_episode_ci >/dev/null; then break; fi
@@ -32,4 +32,15 @@ INSERT INTO aureka_quality.indicator_profiles (profile_year,room_id,unit_name,co
 SELECT 2026,id,name,id||'.'||n,'Synthetic '||n,'>=',CASE id WHEN 5 THEN 'daily_metric' WHEN 11 THEN 'provider_day' WHEN 1 THEN 'event' WHEN 2 THEN 'activity' ELSE 'patient_episode' END
 FROM public.master_rooms CROSS JOIN generate_series(1,2) n;
 SQL
+if [[ ${1:-} == --drafts ]]; then
+  run_episode_sql < audit/quality-parity/drafts.sql
+  run_episode_sql < db/neon/episode_drafts_candidate.sql
+  if [[ -n ${AUREKA_DRAFT_DRIVER:-} ]]; then
+    AUREKA_DRAFT_CONTAINER="$id" node "$AUREKA_DRAFT_DRIVER" apps/web/dist
+    exit 0
+  fi
+  run_episode_sql < audit/quality-parity/draft-checks.sql
+  echo "Scoped draft PostgreSQL checks passed"
+  exit 0
+fi
 AUREKA_EPISODE_PORT="$port" PGPASSWORD="$password" cargo test --locked -p aureka-api --test logbook_postgres -- --ignored

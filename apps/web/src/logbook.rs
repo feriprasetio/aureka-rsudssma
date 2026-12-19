@@ -75,9 +75,13 @@ fn scoped_units<'a>(
 use leptos::prelude::*;
 #[cfg(target_arch = "wasm32")]
 #[component]
-pub fn UnitLogbook(catalog: std::sync::Arc<Value>) -> impl IntoView {
+pub fn UnitLogbook(
+    catalog: std::sync::Arc<Value>,
+    login: RwSignal<Option<aureka_engine::native_session::Login>>,
+) -> impl IntoView {
     let schema: Value = serde_json::from_str(SCHEMA).expect("validated 2026 schema");
     let groups = scoped_units(&catalog, &schema);
+    let locked = RwSignal::new(false);
     let names = groups.keys().map(|s| s.to_string()).collect::<Vec<_>>();
     let room = RwSignal::new(names.first().cloned().unwrap_or_default());
     if names.is_empty() {
@@ -87,7 +91,7 @@ pub fn UnitLogbook(catalog: std::sync::Arc<Value>) -> impl IntoView {
         <section id="unit-logbook" aria-labelledby="unit-title">
             <h2 id="unit-title">"Form Logbook · 2026"</h2>
             <label>"Unit logbook"
-                <select on:change=move|ev|room.set(event_target_value(&ev))>
+                <select disabled=move||locked.get() on:change=move|ev|room.set(event_target_value(&ev))>
                     {names.into_iter().map(|n|view!{<option>{n}</option>}).collect_view()}
                 </select>
             </label>
@@ -97,6 +101,10 @@ pub fn UnitLogbook(catalog: std::sync::Arc<Value>) -> impl IntoView {
                 let (id,rows)=groups.get(selected.as_str())?;
                 let layout=&schema[*id];
                 let method=dominant(layout,rows)?;
+                let draft_room=id.parse::<u32>().ok().filter(|n|catalog["episode_drafts"]==true &&
+                    method==Grain::PatientEpisode && aureka_engine::episode::admission(*n).is_some()
+                    && rows.iter().all(|p|p["measurement_grain"]=="patient_episode"));
+                let info=format!("{} kolom · {} isian · {} indikator",layout["headers"].as_array()?.len(),layout["fields"].as_array()?.len(),rows.len());
                 let columns=layout["headers"].as_array()?.iter().map(|v|view!{<th scope="col">{v.as_str().unwrap_or_default().to_owned()}</th>}).collect_view();
                 let fields=layout["fields"].as_array()?.iter().map(|v|view!{<li data-kind=v[1].as_str().unwrap_or_default().to_owned()>{v[0].as_str().unwrap_or_default().to_owned()}</li>}).collect_view();
                 let measures=rows.iter().map(|p|{
@@ -104,13 +112,14 @@ pub fn UnitLogbook(catalog: std::sync::Arc<Value>) -> impl IntoView {
                     view!{<li>{title}" — "{decode(&p["measurement_grain"]).map(label)}</li>}
                 }).collect_view();
                 Some(view!{
-                    <h3>{label(method)}</h3>
+                    <div class="register-summary"><h3>{label(method)}</h3><span>{info}</span></div>
+                    {draft_room.map(|n|view!{<crate::episode_drafts::EpisodeDrafts login=login room=n locked=locked/>})}
                     <div class="table-scroll" tabindex="0" role="region" aria-label="Kolom register">
                         <table class="portal-table"><caption>"Kolom register · "{selected}</caption><thead><tr>{columns}</tr></thead></table>
                     </div>
-                    <details><summary>"Isian logbook"</summary><ol>{fields}</ol></details>
+                    <details class="register-fields"><summary>"Isian logbook"</summary><ol>{fields}</ol></details>
                     <details><summary>"Penilaian Indikator Mutu"</summary><ul>{measures}</ul></details>
-                    <p>"Akses di sini hanya untuk membaca struktur logbook. Input dan perubahan catatan memerlukan akses register di AUREKA lama."</p>
+                    <p class="register-note">{if draft_room.is_some(){"Gunakan register AUREKA lama untuk finalisasi dan validasi."}else{"Struktur register dapat dibaca di sini. Untuk mencatat atau mengubah data, buka register unit di AUREKA lama."}}</p>
                 })
             }}
         </section>

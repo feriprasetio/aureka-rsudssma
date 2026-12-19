@@ -1,0 +1,141 @@
+-- One transaction. Rehearse with audit/quality-parity/episodes.sh --drafts before approval.
+-- No login password, production binding or application role changes in this file.
+BEGIN;
+CREATE ROLE aureka_episode_runtime NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+CREATE ROLE aureka_episode_writer NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+GRANT aureka_episode_writer TO CURRENT_USER;
+GRANT USAGE ON SCHEMA aureka_quality TO aureka_episode_runtime, aureka_episode_writer;
+-- Private identity lookup. The holder cannot supply a user id or a role.
+CREATE FUNCTION aureka_quality.episode_actor(digest text, unit bigint) RETURNS uuid
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $body$
+ SELECT i.uid FROM aureka_worksheets.identity_for(digest) i
+ JOIN aureka_system.user_profiles p ON p.user_id=i.uid
+ JOIN aureka_system.app_roles r ON r.id=p.role_id AND r.is_active
+ JOIN public.master_rooms m ON m.id=unit AND m.is_active
+ WHERE r.code IN ('ADMIN','PMKP','PIC') AND
+   (SELECT count(DISTINCT g.permission)=3 FROM aureka_governance.role_permissions g WHERE g.role_code=r.code
+          AND g.permission IN ('quality.read.aggregate','patient.read.identifiable','patient.read.clinical_detail') AND g.granted)
+   AND (r.code IN ('ADMIN','PMKP') OR i.scope_room=unit OR EXISTS(
+       SELECT FROM aureka_system.user_room_assignments a WHERE a.user_id=i.uid AND a.is_active AND a.room_id=unit))
+$body$;
+REVOKE ALL ON FUNCTION aureka_quality.episode_actor(text,bigint) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION aureka_quality.episode_actor(text,bigint) TO aureka_episode_writer;
+
+-- Independent RLS limits the function owner to the active room and its own drafts.
+CREATE POLICY episode_profiles ON aureka_quality.indicator_profiles FOR SELECT TO aureka_episode_writer
+ USING (room_id=current_setting('app.episode_room',true)::bigint AND profile_year=2026 AND is_active AND status='published');
+CREATE POLICY episode_owner ON aureka_quality.quality_records TO aureka_episode_writer
+ USING (entered_by=current_setting('app.episode_actor',true)::uuid AND room_id=current_setting('app.episode_room',true)::bigint
+ AND profile_year=2026 AND measurement_grain='patient_episode' AND status='draft' AND archived_at IS NULL
+ AND validated_at IS NULL AND validated_by IS NULL AND core_data->>'editor'='episode-v1');
+CREATE POLICY episode_answers ON aureka_quality.quality_record_responses TO aureka_episode_writer
+ USING (EXISTS(SELECT FROM aureka_quality.quality_records q WHERE q.id=record_id));
+CREATE POLICY episode_log ON aureka_quality.audit_log FOR INSERT TO aureka_episode_writer
+ WITH CHECK (actor_id=current_setting('app.episode_actor',true)::uuid AND action='episode_draft_save'
+ AND table_name='quality_records' AND EXISTS(SELECT FROM aureka_quality.quality_records q WHERE q.id=record_id));
+GRANT SELECT ON aureka_quality.indicator_profiles TO aureka_episode_writer;
+GRANT SELECT,INSERT,UPDATE(record_date,subject_key,subject_json,core_data,review_required,updated_at)
+ ON aureka_quality.quality_records TO aureka_episode_writer;
+GRANT SELECT,INSERT,DELETE ON aureka_quality.quality_record_responses TO aureka_episode_writer;
+GRANT INSERT ON aureka_quality.audit_log TO aureka_episode_writer;
+
+CREATE FUNCTION aureka_quality.episode_draft(digest text, unit bigint, payload jsonb)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $body$
+DECLARE
+ actor uuid; profiles jsonb; fingerprint text; rec uuid; rev integer;
+ fields jsonb; answers jsonb; core jsonb; day date; mr text; entry text;
+ resolved jsonb; drafts jsonb; needs_review boolean;
+BEGIN
+ IF unit IS NULL OR unit NOT IN (6,18,19,21,22,23,24,26,27,31,32,34,35,36)
+    OR digest IS NULL OR digest !~ '^[0-9a-f]{64}$' THEN RETURN '{"status":403}'; END IF;
+ actor:=aureka_quality.episode_actor(digest,unit);
+ IF actor IS NULL THEN RETURN '{"status":403}'; END IF;
+ IF NOT (SELECT count(*)=4 AND bool_and(c.relrowsecurity AND c.relforcerowsecurity AND NOT pg_has_role(current_user,c.relowner,'MEMBER'))
+       FROM pg_class c WHERE c.relnamespace='aureka_quality'::regnamespace
+         AND c.relname IN ('indicator_profiles','quality_records','quality_record_responses','audit_log'))
+    OR (SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname=current_user)
+ THEN RETURN '{"status":503}'; END IF;
+ PERFORM set_config('app.episode_room',unit::text,true),set_config('app.episode_actor',actor::text,true);
+ SELECT jsonb_agg(jsonb_build_object('id',id,'code',code,'title',title,'version',version,
+     'indicator_type',indicator_type,'options_json',options_json,'measurement_grain',measurement_grain)
+     ORDER BY length(code),code,id) INTO profiles
+ FROM aureka_quality.indicator_profiles
+ WHERE room_id=unit AND profile_year=2026 AND status='published' AND is_active
+ HAVING count(*) BETWEEN 1 AND 64 AND count(DISTINCT code)=count(*)
+    AND bool_and(measurement_grain='patient_episode' AND code ~ ('^'||unit||'[.][0-9]+$')
+        AND jsonb_typeof(options_json)='array' AND jsonb_array_length(options_json)>0);
+ IF profiles IS NULL THEN RETURN '{"status":403}'; END IF;
+ fingerprint:=encode(sha256(convert_to(profiles::text,'UTF8')),'hex');
+ IF payload IS NULL THEN
+   SELECT coalesce(jsonb_agg(d),'[]') INTO drafts FROM (
+     SELECT id,record_date,core_data->'revision' AS revision,core_data->'form_fields' AS fields,
+        core_data->'indicator_values' AS answers,core_data->'catalog' AS catalog
+     FROM aureka_quality.quality_records WHERE entered_by=actor AND room_id=unit
+     ORDER BY updated_at DESC,id LIMIT 10
+   ) d;
+   RETURN jsonb_build_object('status',200,'room',unit,'id',gen_random_uuid(),'catalog',fingerprint,
+     'profiles',profiles,'drafts',drafts);
+ END IF;
+ IF payload->>'catalog' IS DISTINCT FROM fingerprint THEN RETURN '{"status":409}'; END IF;
+ fields:=payload->'fields'; answers:=payload->'answers';
+ rec:=(payload->>'id')::uuid; rev:=(payload->>'revision')::integer;
+ IF rec IS NULL OR rev IS NULL OR rev<0 OR rev>=2147483647 OR octet_length(payload::text)>65536
+     OR jsonb_typeof(fields) IS DISTINCT FROM 'object' OR jsonb_typeof(answers) IS DISTINCT FROM 'object'
+     OR payload - ARRAY['id','revision','catalog','answers','fields'] <> '{}'
+     OR EXISTS(SELECT FROM jsonb_each(fields) f WHERE jsonb_typeof(f.value)<>'string')
+     THEN RETURN '{"status":400}'; END IF;
+ entry:=fields->>(CASE unit WHEN 6 THEN 'Waktu Masuk' WHEN 31 THEN 'Tanggal Berkunjung'
+    WHEN 34 THEN 'Tanggal Kunjungan' WHEN 35 THEN 'Tanggal Visite' ELSE 'Tanggal Masuk' END);
+ day:=left(entry,10)::date;
+ mr:=btrim(fields->>(CASE WHEN unit=36 THEN 'No. RM' ELSE 'No. Rekam Medis' END));
+ IF day IS NULL OR extract(year FROM day)<>2026 OR nullif(mr,'') IS NULL
+    OR nullif(btrim(fields->>'Nama Pasien'),'') IS NULL THEN RETURN '{"status":400}'; END IF;
+ -- Resolve decisions exclusively against the current published catalog, including NULL review codes.
+ SELECT coalesce(jsonb_agg(jsonb_build_object('id',p->>'id','value',a.value,
+    'pending',coalesce((o->>'review_required')::boolean,false) OR o->>'code' IS NULL)),'[]')
+ INTO resolved FROM jsonb_each(answers) a
+ JOIN jsonb_array_elements(profiles) p ON p->>'code'=a.key
+ CROSS JOIN LATERAL jsonb_array_elements(p->'options_json') o
+ WHERE o->>'label'=a.value->>'answer' AND coalesce(o->'code','null')=a.value->'code'
+    AND a.value - ARRAY['answer','code']='{}';
+ IF jsonb_array_length(resolved)<>(SELECT count(*) FROM jsonb_object_keys(answers))
+    OR jsonb_array_length(resolved)<>(SELECT count(DISTINCT v->>'id') FROM jsonb_array_elements(resolved) v)
+    THEN RETURN '{"status":400}'; END IF;
+ needs_review:=EXISTS(SELECT FROM jsonb_array_elements(resolved) v WHERE v->'pending'='true');
+ core:=jsonb_build_object('editor','episode-v1','catalog',fingerprint,'revision',rev+1,
+   'room_id',unit,'measurement_grain','patient_episode','patient_name',fields->>'Nama Pasien',
+   'medical_record_no',mr,'record_date',entry,'admission_at',entry,'form_fields',fields,'indicator_values',answers);
+ IF rev=0 THEN
+   INSERT INTO aureka_quality.quality_records(id,room_id,profile_year,measurement_grain,record_date,subject_key,
+       subject_json,core_data,status,review_required,entered_by)
+    VALUES(rec,unit,2026,'patient_episode',day,mr,core,core,'draft',needs_review,actor)
+    ON CONFLICT DO NOTHING;
+ ELSE
+   UPDATE aureka_quality.quality_records SET record_date=day,subject_key=mr,subject_json=core,core_data=core,
+      review_required=needs_review,updated_at=clock_timestamp()
+    WHERE id=rec AND entered_by=actor AND room_id=unit AND status='draft' AND core_data->>'catalog'=fingerprint
+       AND core_data->>'revision'=rev::text AND NOT EXISTS (SELECT FROM aureka_quality.quality_record_responses
+          WHERE record_id=rec AND (classified_by IS NOT NULL OR review_status='classified'));
+ END IF;
+ IF NOT FOUND THEN RETURN '{"status":409}'; END IF;
+ DELETE FROM aureka_quality.quality_record_responses WHERE record_id=rec;
+ INSERT INTO aureka_quality.quality_record_responses(record_id,indicator_id,response_label,response_code,raw_value,review_status)
+   SELECT rec,(v->>'id')::uuid,v->'value'->>'answer',(v->'value'->>'code')::smallint,v->'value',
+        CASE WHEN v->'pending'='true' THEN 'pending' ELSE 'not_required' END FROM jsonb_array_elements(resolved) v;
+ INSERT INTO aureka_quality.audit_log(id,actor_id,action,table_name,record_id,after_json)
+ VALUES(gen_random_uuid(),actor,'episode_draft_save','quality_records',rec,
+   jsonb_build_object('revision',rev+1,'room_id',unit,'responses',jsonb_array_length(resolved)));
+ -- Worker checks the source diagnosis predicates before COMMIT. Only codes
+ -- resolved in this transaction are returned; the client cannot choose types.
+ RETURN jsonb_build_object('status',200,'room',unit,'id',rec,'revision',rev+1,
+    'checks',(SELECT coalesce(jsonb_object_agg(p->>'code',coalesce(p->>'indicator_type','')),'{}')
+              FROM jsonb_array_elements(profiles) p WHERE answers ? (p->>'code')));
+END
+$body$;
+REVOKE ALL ON FUNCTION aureka_quality.episode_draft(text,bigint,jsonb) FROM PUBLIC;
+GRANT CREATE ON SCHEMA aureka_quality TO aureka_episode_writer;
+ALTER FUNCTION aureka_quality.episode_draft(text,bigint,jsonb) OWNER TO aureka_episode_writer;
+REVOKE CREATE ON SCHEMA aureka_quality FROM aureka_episode_writer;
+GRANT EXECUTE ON FUNCTION aureka_quality.episode_draft(text,bigint,jsonb) TO aureka_episode_runtime;
+REVOKE aureka_episode_writer FROM CURRENT_USER;
+COMMIT;

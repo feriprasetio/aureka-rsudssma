@@ -122,7 +122,7 @@ async function staffRpc(env,auth,value) {
       if(payload.status===401) return fail(401,true);
       const {rooms,profiles,spm,mappings}=payload;
       if(payload.status!==200 || ![rooms,profiles,spm,mappings].every(Array.isArray)) return fail(503,true);
-      const json=JSON.stringify({rooms,profiles,spm,mappings,reports_enabled:env.AUREKA_QUALITY_GATEWAY_ENABLED==="1"});
+      const json=JSON.stringify({rooms,profiles,spm,mappings,reports_enabled:env.AUREKA_QUALITY_GATEWAY_ENABLED==="1",...(env.AUREKA_EPISODE_DRAFTS_ENABLED==="1"?{episode_drafts:true}:{})});
       if(new TextEncoder().encode(json).length>2097152) return fail(503,true);
       return new Response(json,{status:200,headers:headers(true)});
     }
@@ -146,9 +146,10 @@ export default {
     if (["/api/v1/managed/rooms","/api/v1/managed/registration"].includes(url.pathname)
         && env.AUREKA_MANAGED_REGISTRATION_ENABLED !== "1") return fail(403,true);
     const quality = url.pathname === QUALITY_READ && env.AUREKA_QUALITY_GATEWAY_ENABLED === "1";
+    const episode = url.pathname === "/api/v1/quality/episode-drafts" && env.AUREKA_EPISODE_DRAFTS_ENABLED === "1";
     const sheet = url.pathname === "/api/v1/worksheets";
     const catalog = url.pathname === "/api/v1/quality/catalog";
-    const method = quality || sheet || catalog ? "POST" : routes.get(url.pathname);
+    const method = episode || quality || sheet || catalog ? "POST" : routes.get(url.pathname);
     if (!method || url.search || request.headers.has("Cookie")) return fail(403,true);
     if (request.method === "OPTIONS") {
       const asked = request.headers.get("Access-Control-Request-Method");
@@ -165,7 +166,7 @@ export default {
     const registration = url.pathname.endsWith("/registration");
     const usernameLogin = url.pathname.endsWith("/username-login");
     const supabaseLogin = ["/api/v1/managed/supabase-login","/api/v1/managed/supabase-signup"].includes(url.pathname);
-    const jsonRequest = registration || usernameLogin || supabaseLogin || quality;
+    const jsonRequest = registration || usernameLogin || supabaseLogin || quality || episode;
     const auth = request.headers.get("Authorization") || "";
     const pattern = registration || url.pathname.endsWith("/session") ? /^Bearer [A-Za-z0-9_-]+[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]+$/ : /^Bearer [0-9a-f]{64}$/;
     if ((publicRooms || usernameLogin || supabaseLogin) ? Boolean(auth) : auth.length > 8200 || !pattern.test(auth)) return fail(401,true);
@@ -180,8 +181,8 @@ export default {
       catch{return fail(503,true);}
     }
     let body;
-    if (quality) {
-      try { body = await boundedBody(request,MAX_QUALITY_BODY); } catch { return fail(503,true); }
+    if (quality || episode) {
+      try { body = await boundedBody(request,episode ? 32768 : MAX_QUALITY_BODY); } catch { return fail(503,true); }
       if (body === null) return new Response('{"error":"invalid_request"}',{status:400,headers:headers(true)});
     } else if (jsonRequest) {
       if (request.headers.get("Content-Type")?.split(";")[0] !== "application/json" || request.headers.has("Content-Encoding")) return fail(403,true);
@@ -200,7 +201,7 @@ export default {
       if (!publicRooms && !usernameLogin && !supabaseLogin) forwarded.set("Authorization",auth);
       if (jsonRequest) forwarded.set("Content-Type","application/json");
       const upstream = await env.AUREKA_API.fetch(new Request(BACKEND_ORIGIN + url.pathname,{method,headers:forwarded,redirect:"manual",...(jsonRequest?{body}: {})}));
-      if (![200,400,401,403,429,503].includes(upstream.status)) return fail(503,true);
+      if (!(episode && upstream.status === 409) && ![200,400,401,403,429,503].includes(upstream.status)) return fail(503,true);
       if (upstream.status === 200 &&
           upstream.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
         return fail(503,true);

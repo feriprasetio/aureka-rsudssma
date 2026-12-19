@@ -104,12 +104,23 @@ pub fn PublicLanding(mode: RwSignal<String>) -> impl IntoView {
         <section id="public-landing" class="public-entry"
             data-landing-design="public-overview" aria-label="Beranda AUREKA">
             <div class="public-landing-hero">
+                <div class="public-intro">
                 <p class="eyebrow">"AUREKA · RSUD Sultan Syarif Mohamad Alkadrie"</p>
                 <h1>"Mutu dan keselamatan pasien di RSUD Kota Pontianak"</h1>
                 <div class="entry-actions">
                     <a class="entry-primary" href="#landing-mutu">{format!("Lihat {} Indikator Mutu", NATIONAL.len())}</a>
                     <a class="public-landing-secondary" href="#landing-verifikasi">"Verifikasi sertifikat"</a>
                 </div>
+                </div>
+                <svg class="public-hospital" aria-hidden="true" viewBox="0 0 420 240" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">
+                    <circle cx="226" cy="115" r="110" fill="currentColor" fill-opacity=".08" stroke="none"/>
+                    <path opacity=".46" d="M20 92h64m-51-9h30m263-19h63m-41-9h26M22 211h378m-304 12h217"/>
+                    <path d="M142 210V55h136v155M129 55h162V43H129zM142 111H73v99m205-99h70v99M142 99H63v12h79m136-12h80v12h-80"/>
+                    <path stroke-width="6" d="M210 72v28m-14-14h28"/>
+                    <path d="M174 210v-42h72v42m-36-42v42m-48-42h96v-10h-96zM163 122h15v15h-15zm39 0h15v15h-15zm40 0h15v15h-15z"/>
+                    <path stroke-width="5" d="M92 133h8m16 0h8m-32 21h8m16 0h8m-32 21h8m16 0h8m172-42h8m16 0h8m-32 21h8m16 0h8m-32 21h8m16 0h8"/>
+                    <path d="M42 210v-40m0 19c-23 0-12-50 0-50s23 50 0 50zm335 21v-40m0 19c-23 0-12-50 0-50s23 50 0 50z"/>
+                </svg>
             </div>
             <div class="public-landing-sections">
                 {SECTIONS.into_iter().map(|(id, label, description, href)| view! {

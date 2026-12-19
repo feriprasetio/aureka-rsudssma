@@ -99,6 +99,8 @@ mod quality_aggregate;
 #[cfg(any(test, target_arch = "wasm32"))]
 mod quality_catalog;
 
+#[cfg(target_arch = "wasm32")]
+mod episode_drafts;
 #[cfg(any(test, target_arch = "wasm32"))]
 mod logbook;
 

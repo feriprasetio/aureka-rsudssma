@@ -1,5 +1,6 @@
 // Test exact production artifact without calling real Google, Neon or clinical data.
 import {chromium} from "playwright";
+import {execFileSync} from "node:child_process";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import path from "node:path";
@@ -26,6 +27,7 @@ async function fulfillApi(route, fixture) {
   });
   const response = await edge.fetch(request, {
     AUREKA_QUALITY_GATEWAY_ENABLED: "1",
+    AUREKA_EPISODE_DRAFTS_ENABLED: draftContainer?"1":"0",
     AUREKA_API: {fetch: async forwarded => {
       assert.notEqual(request.method, "OPTIONS");
       assert.equal(forwarded.url, backendOrigin + new URL(request.url).pathname);
@@ -51,6 +53,16 @@ let qualityReads=0;
 let catalogReads=0;
 let reportsEnabled=true;
 let catalogScope="two";
+const draftContainer=process.env.AUREKA_DRAFT_CONTAINER;
+let simulateFailure=true;
+function draftFixture({room,save}){
+  assert.match(draftContainer,/^[a-f0-9]{64}$/);
+  assert.ok(Number.isInteger(room));
+  // Only the synthetic database spawned by episodes.sh has this test_session helper.
+  const input="SET ROLE aureka_episode_runtime;\nSELECT aureka_quality.episode_draft(public.test_session(1),:room,NULLIF(:'save','')::jsonb);";
+  return JSON.parse(execFileSync("docker",["exec","-i",draftContainer,"psql","-qAtX","-v","ON_ERROR_STOP=1",
+    "-v","room="+room,"-v","save="+(save?JSON.stringify(save):""),"-U","postgres","-d","aureka_episode_ci"],{input,encoding:"utf8"}));
+}
 // V6 pinned layout lengths. Only invented unit names and observations are used.
 const fieldCounts=[12,5,9,6,3,9,7,5,8,14,4,5,4,9,3,3,3,9,9,11,12,13,9,9,9,9,9,7,27,7,9,4,7,5,11,13,9,2];
 const headerCounts=[9,9,9,9,10,9,9,9,9,9,8,9,8,9,7,7,7,9,9,9,9,9,9,9,9,9,9,9,9,9,9,8,9,9,9,9,9,6];
@@ -72,6 +84,19 @@ try {
   const context=await browser.newContext({serviceWorkers:"block",viewport:{width:390,height:844}});
   await context.route("**/*",async route=>{
     const url=new URL(route.request().url());
+    if(draftContainer && url.origin===api && url.pathname==="/api/v1/quality/episode-drafts"){
+      const request=route.request();
+      if(request.method()==="OPTIONS")return fulfillApi(route,{status:204});
+      assert.equal(request.method(),"POST");
+      assert.equal(request.headers().authorization,"Bearer "+fixtureToken);
+      const data=request.postDataJSON();
+      if(data.save && simulateFailure){
+        simulateFailure=false;
+        return route.abort();
+      }
+      const result=draftFixture(data);
+      return fulfillApi(route,{status:result.status,contentType:"application/json",body:JSON.stringify(result)});
+    }
     if(!cloudflare && url.origin===api && url.pathname==="/api/v1/quality/catalog"){
       const request=route.request();
       if(request.method()==="OPTIONS")return fulfillApi(route,{status:204});
@@ -85,7 +110,7 @@ try {
         const ids=catalogScope==="single"?[6]:fieldCounts.map((_,i)=>i+1);
         const rooms=ids.map(n=>({name:"Unit "+n}));
         const profiles=ids.map(n=>({profile_year:2026,version:1,room:"Unit "+n,code:n+".1",title:"Synthetic",measurement_grain:grain(n)}));
-        return route.fulfill({status:200,headers,json:{rooms,profiles,mappings:[],spm:[]}});
+        return route.fulfill({status:200,headers,json:{rooms,profiles,mappings:[],spm:[],episode_drafts:catalogScope==="drafts"}});
       }
       const rooms=[{name:"Unit A"},{name:"Unit B"}];
       const profiles=Array.from({length:12},(_,i)=>({code:"QC-"+i,title:"Indikator "+i,room:rooms[i%2].name,
@@ -382,6 +407,62 @@ try {
       await page.goto(base.href+"#/dashboard");
       await page.locator("#dashboard-title").waitFor();
       assert.equal(await book.count(),0);
+    }
+    if(draftContainer){
+      catalogScope="drafts";
+      await page.goto(base.href+form);
+      const unit=book.locator(":scope > label select");
+      const drafts=book.locator(".episode-drafts");
+      for(const room of [6,18,19,21,22,23,24,26,27,31,32,34,35,36]){
+        await unit.selectOption({label:"Unit "+room});
+        await drafts.getByText("Buka draf episode").click();
+        await drafts.getByText("Tambah episode pasien").click();
+        assert.ok(await unit.isDisabled());
+        const name=drafts.getByLabel("Nama Pasien");
+        await name.fill("SYNTHETIC "+room);
+        await drafts.getByLabel(room===36?"No. RM":"No. Rekam Medis").fill("000001");
+        await drafts.locator("input[type=date][required],input[type=datetime-local][required]").fill(room===6?"2026-02-03T14:25":"2026-02-03");
+        if(room===26 || room===34){
+          const diagnosis=drafts.getByLabel(room===26?"Diagnosa Tegak":"Diagnosa");
+          const conditional=drafts.locator("select").nth(1);
+          assert.ok(await conditional.isHidden());
+          await diagnosis.fill(room===26?"Stroke":"Kanker payudara");
+          await conditional.waitFor({state:"visible"});
+          await conditional.selectOption({label:"Tinjau"});
+          await diagnosis.fill("Synthetic");
+          await conditional.waitFor({state:"hidden"});
+        }
+        await drafts.locator("select").first().selectOption({label:"Sesuai"});
+        assert.equal(await drafts.getByText(/pembilang|penyebut/i).count(),0);
+        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+        const save=drafts.getByText("Simpan draf",{exact:true});
+        if(room===6){
+          await save.click();
+          await drafts.getByText(/Periksa koneksi/).waitFor();
+          assert.equal(await name.inputValue(),"SYNTHETIC 6");
+        }
+        await save.click();
+        await drafts.getByText(/Draf tersimpan/).waitFor();
+        const back=drafts.getByText("Kembali ke daftar");
+        await back.click();
+        await drafts.getByText(/versi 1/).click();
+        assert.equal(await name.inputValue(),"SYNTHETIC "+room);
+        if(room===26 || room===34)assert.equal(await drafts.locator("select").nth(1).inputValue(),"");
+        assert.equal(await drafts.locator("select").first().inputValue(),"0");
+        await name.fill("EDITED "+room);
+        await name.press("Control+s");
+        await drafts.getByText(/Draf tersimpan/).waitFor();
+        await back.click();
+        await drafts.getByText(/versi 2/).click();
+        assert.equal(await name.inputValue(),"EDITED "+room);
+        await back.click();
+        await drafts.getByText(/versi 2/).waitFor();
+        console.log("episode-draft",room,"pass");
+      }
+      await unit.selectOption({label:"Unit 5"});
+      assert.equal(await drafts.count(),0);
+      await page.goto(base.href+"#/dashboard");
+      await page.locator("#dashboard-title").waitFor();
     }
     catalogScope="two";
   }
