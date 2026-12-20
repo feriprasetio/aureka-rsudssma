@@ -27,6 +27,11 @@ for(const room of [4,6,7,12,14,18,19,20,21,22,23,24,26,27,31,32,34,35,36]){
  if(room===22||room===23){
    answers[room+".2"]={answer:"Terjadi kekosongan obat",code:3,free_text:""};
    await send({room,save},400);
+   answers[room+".2"].free_text=" \t";
+   await send({room,save},400);
+   answers[room+".2"].free_text="é".repeat(257);
+   await send({room,save},400);
+   assert.equal((await send({room},200)).drafts.length,0);
    answers[room+".2"].free_text="Synthetic item";
  }
  if(room===26||room===34){

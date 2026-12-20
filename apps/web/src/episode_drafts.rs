@@ -17,6 +17,17 @@ fn diagnosis(fields: &Value) -> &str {
         .find_map(|key| fields[*key].as_str())
         .unwrap_or_default()
 }
+fn remove_inactive(profiles: &[Value], fields: &Value, answers: &mut Value) {
+    let dx = diagnosis(fields);
+    if let Some(map) = answers.as_object_mut() {
+        for p in profiles {
+            if !logbook_form::applicable(text(&p["indicator_type"]), dx) {
+                map.remove(text(&p["code"]));
+            }
+        }
+    }
+}
+
 async fn call(login: Session, room: u32, save: Option<Value>) -> Result<Value, &'static str> {
     let session = login
         .try_get_untracked()
@@ -24,6 +35,10 @@ async fn call(login: Session, room: u32, save: Option<Value>) -> Result<Value, &
         .filter(|s| s.valid() && !s.session.must_change_password)
         .ok_or(DENIED)?;
     let origin = crate::native_session_client::managed_google_api().ok_or(UNAVAILABLE)?;
+    let body = json!({"room":room,"save":save});
+    if body.to_string().len() > episode::MAX_BODY_BYTES {
+        return Err("Draf melebihi 32 KiB. Ringkas isian teks sebelum menyimpan kembali.");
+    }
     let controller = web_sys::AbortController::new().map_err(|_| UNAVAILABLE)?;
     let signal = controller.signal();
     let timer = leptos::leptos_dom::helpers::set_timeout_with_handle(
@@ -36,7 +51,7 @@ async fn call(login: Session, room: u32, save: Option<Value>) -> Result<Value, &
             .mode(web_sys::RequestMode::Cors).credentials(web_sys::RequestCredentials::Omit)
             .redirect(web_sys::RequestRedirect::Error).cache(web_sys::RequestCache::NoStore)
             .abort_signal(Some(&signal)).header("Authorization",&format!("Bearer {}",session.access_token))
-            .json(&json!({"room":room,"save":save})).map_err(|_|UNAVAILABLE)?.send().await.map_err(|_|UNAVAILABLE)?;
+            .json(&body).map_err(|_|UNAVAILABLE)?.send().await.map_err(|_|UNAVAILABLE)?;
         match response.status(){
             200=>{
                 let value:Value=response.json().await.map_err(|_|UNAVAILABLE)?;
@@ -88,9 +103,20 @@ pub fn EpisodeDrafts(login: Session, room: u32, locked: RwSignal<bool>) -> impl 
                 Ok(v)
                     if text(&v["catalog"]).len() == 64
                         && text(&v["id"]).len() == 36
-                        && v["drafts"].is_array()
+                        && v["drafts"].as_array().is_some_and(|ds| {
+                            ds.len() <= 10
+                                && ds.iter().all(|d| {
+                                    d["fields"].is_object()
+                                        && d["answers"].is_object()
+                                        && d["revision"]
+                                            .as_u64()
+                                            .is_some_and(|n| n > 0 && n <= i32::MAX as u64)
+                                        && text(&d["id"]).len() == 36
+                                        && text(&d["catalog"]).len() == 64
+                                })
+                        })
                         && v["profiles"].as_array().is_some_and(|ps| {
-                            !ps.is_empty()
+                            (1..=64).contains(&ps.len())
                                 && ps.iter().all(|p| {
                                     p["measurement_grain"] == "patient_episode"
                                         && text(&p["code"]).starts_with(&format!("{room}."))
@@ -143,52 +169,70 @@ fn DraftForm(
     let fields = RwSignal::new(record["fields"].clone());
     let answers = RwSignal::new(record["answers"].clone());
     let revision = RwSignal::new(record["revision"].as_u64().unwrap_or_default());
-    let message = RwSignal::new("");
+    let message = RwSignal::new(String::new());
+    let invalid = RwSignal::new(String::new());
     let busy = RwSignal::new(false);
     let dirty = RwSignal::new(false);
     let confirm = RwSignal::new(false);
     let changed = move || {
         dirty.set(true);
         confirm.set(false);
-        message.set("");
+        invalid.set(String::new());
+        message.set(String::new());
     };
     let schema: Value = serde_json::from_str(episode::LAYOUTS).expect("checked unit layout");
+    let profiles = state["profiles"].as_array().unwrap();
     let inputs=schema[room.to_string()]["fields"].as_array().unwrap().iter().filter(|v|v[1]!="computed").map(|v|{
         let name=text(&v[0]).to_owned();
         let kind=text(&v[1]).to_owned();
         let value=text(&record["fields"][&name]).to_owned();
         let required=["Nama Pasien",episode::medical_number(room),episode::admission(room).unwrap()].contains(&name.as_str());
         let key=name.clone();
-        let update=move|s:String|{fields.update(|f|f[&key]=json!(s));changed()};
+        let check_dx = episode::DIAGNOSIS.contains(&name.as_str());
+        let catalog = state.clone();
+        let update=move|s:String|{
+            fields.update(|f|f[&key]=json!(s));
+            changed();
+            if check_dx {
+                fields.with_untracked(|f|answers.update(|a| {
+                    let before = a.as_object().unwrap().len();
+                    remove_inactive(catalog["profiles"].as_array().unwrap(), f, a);
+                    if a.as_object().unwrap().len() < before {
+                        message.set("Jawaban yang tidak berlaku untuk diagnosis ini telah dihapus.".into());
+                    }
+                }));
+            }
+        };
+        let field = name.clone();
+        let has_error = move || invalid.with(|k| *k == field).then_some("true");
         let control=if kind=="select"{
-            view!{<select on:change=move|ev|update(event_target_value(&ev))>
+            view!{<select aria-invalid=has_error on:change=move|ev|update(event_target_value(&ev))>
                 <option value="">"Pilih tindakan"</option>
                 <option selected=value=="Elektif">"Elektif"</option>
                 <option selected=value=="Cyto">"Cyto"</option>
             </select>}.into_any()
         }else if kind=="textarea"{
-            view!{<textarea prop:value=value autocomplete="off" on:input=move|ev|update(event_target_value(&ev))></textarea>}.into_any()
+            view!{<textarea aria-invalid=has_error prop:value=value autocomplete="off" on:input=move|ev|update(event_target_value(&ev))></textarea>}.into_any()
         }else{
-            view!{<input type=kind prop:value=value required=required autocomplete="off" on:input=move|ev|update(event_target_value(&ev))/>}.into_any()
+            view!{<input type=kind aria-invalid=has_error prop:value=value required=required autocomplete="off" on:input=move|ev|update(event_target_value(&ev))/>}.into_any()
         };
         view!{<label><span>{name}{required.then_some(" *")}</span>{control}</label>}
     }).collect_view();
-    let profiles = state["profiles"].as_array().unwrap();
     let selectors=profiles.iter().map(|p|{
         let code=text(&p["code"]).to_owned();
         let title=format!("{} · {}",code,text(&p["title"]));
         let category=text(&p["indicator_type"]).to_owned();
         if p["input_mode"]=="free_text_event" {
             let original=record["answers"][&code].clone();
-            let event=RwSignal::new(original["code"]==3);
+            let watch=code.clone();
+            let event=Memo::new(move |_|answers.with(|a|a[&watch]["code"].as_i64()));
             let key=code.clone();
             let entry=code.clone();
             let read=code.clone();
-            return view!{<div class="stock-observation"><strong>{title}</strong>
+            return view!{<div class="stock-observation" hidden=move||!fields.with(|f|logbook_form::applicable(&category,diagnosis(f)))><strong>{title}</strong>
                 <label>"Hasil pengamatan stok"
-                <select on:change=move|ev|{
+                <select prop:value=move||match event.get(){Some(1)=>"none",Some(3)=>"event",_=>""} on:change=move|ev|{
                     let stock=event_target_value(&ev);
-                    event.set(stock=="event");
                     answers.update(|a|match stock.as_str(){
                         "none"=>a[&key]=json!({"answer":"Tidak terjadi kekosongan obat","code":1,"free_text":""}),
                         "event"=>a[&key]=json!({"answer":"Terjadi kekosongan obat","code":3,"free_text":""}),
@@ -200,17 +244,21 @@ fn DraftForm(
                     <option value="event" selected=original["code"]==3>"Terjadi kekosongan"</option>
                 </select></label>
                 <label>"Nama obat yang tidak tersedia"
-                <input autocomplete="off" type="text" placeholder="Wajib jika terjadi kekosongan" disabled=move||!event.get()
+                <input autocomplete="off" type="text" placeholder="Wajib jika terjadi kekosongan" disabled=move||event.get()!=Some(3) required=move||event.get()==Some(3)
                   prop:value=move||answers.with(|v|text(&v[&read]["free_text"]).to_owned())
                   on:input=move|ev|{answers.update(|v|v[&entry]["free_text"]=json!(event_target_value(&ev)));changed();}/>
                 </label></div>}.into_any()
         }
         let options=logbook_form::choices(p,&[]);
         let selected=logbook_form::selected(&options,&record["answers"][&code]);
+        let watch=code.clone();
+        let options=Arc::new(options);
+        let current=options.clone();
+        let selection=move||answers.with(|a|logbook_form::selected(&current,&a[&watch]).map(|i|i.to_string()).unwrap_or_default());
         let choices=options.iter().enumerate().map(|(i,c)|view!{<option value=i.to_string() selected=selected==Some(i)>{c.label.clone()}</option>}).collect_view();
         view!{<label hidden=move||!fields.with(|f|logbook_form::applicable(&category,diagnosis(f)))>
             {title}
-            <select on:change=move|ev|{
+            <select prop:value=selection on:change=move|ev|{
                 let value=event_target_value(&ev).parse::<usize>().ok().and_then(|i|options.get(i));
                 answers.update(|a|{if let Some(c)=value{a[&code]=json!({"answer":c.answer,"code":c.code})}else{a.as_object_mut().unwrap().remove(&code);}});
                 changed();
@@ -223,30 +271,50 @@ fn DraftForm(
         }
         let values = fields.get_untracked();
         let mut active = answers.get_untracked();
-        for p in state["profiles"].as_array().unwrap() {
-            if !logbook_form::applicable(text(&p["indicator_type"]), diagnosis(&values)) {
-                active.as_object_mut().unwrap().remove(text(&p["code"]));
-            }
-        }
+        remove_inactive(state["profiles"].as_array().unwrap(), &values, &mut active);
         if state["profiles"].as_array().unwrap().iter().any(|p| {
             let answer = &active[text(&p["code"])];
             p["input_mode"] == "free_text_event"
                 && answer["code"] == 3
                 && text(&answer["free_text"]).trim().is_empty()
         }) {
-            message.set("Isi nama obat yang tidak tersedia.");
+            message.set("Isi nama obat yang tidak tersedia.".into());
             return;
         }
         let version = revision.get_untracked();
         let payload = json!({"id":record["id"],"catalog":state["catalog"],"revision":version,"fields":values,"answers":active});
-        if !serde_json::from_value::<episode::Request>(json!({"room":room,"save":payload}))
-            .is_ok_and(|r| r.valid())
-        {
-            message.set("Periksa nama, nomor rekam medis, tanggal tahun 2026 dan urutan waktu.");
+        let Ok(request) =
+            serde_json::from_value::<episode::Request>(json!({"room":room,"save":payload}))
+        else {
+            message.set("Periksa isian dan pilihan indikator.".into());
+            return;
+        };
+        if let Err(error) = request.validate() {
+            use episode::Invalid;
+            let admission = episode::admission(room).unwrap();
+            let (field, explanation) = match error {
+                Invalid::Required(k) => (k, format!("Isi kolom {k}.")),
+                Invalid::Field(k) => (k, format!("Periksa format atau panjang isian {k}.")),
+                Invalid::AdmissionYear => {
+                    (admission, format!("{admission} harus dalam tahun 2026."))
+                }
+                Invalid::Chronology("Tanggal Lahir") => (
+                    "Tanggal Lahir",
+                    format!("Tanggal Lahir tidak boleh setelah {admission}."),
+                ),
+                Invalid::Chronology(k) => (k, format!("{k} tidak boleh sebelum {admission}.")),
+                Invalid::Answer => (
+                    "",
+                    "Periksa pilihan indikator dan panjang nama obat (maksimal 512 byte).".into(),
+                ),
+                _ => ("", "Periksa versi draf dan profil unit.".into()),
+            };
+            invalid.set(field.to_owned());
+            message.set(explanation);
             return;
         }
         busy.set(true);
-        message.set("Menyimpan draf…");
+        message.set("Menyimpan draf…".into());
         let id = record["id"].clone();
         leptos::task::spawn_local(async move {
             let result = call(login, room, Some(payload)).await;
@@ -255,13 +323,14 @@ fn DraftForm(
                 Ok(v) if v["id"] == id && v["revision"] == version + 1 => {
                     let _ = revision.try_set(version + 1);
                     let _ = dirty.try_set(false);
-                    let _ = message.try_set("Draf tersimpan. Belum masuk hasil tervalidasi.");
+                    let _ =
+                        message.try_set("Draf tersimpan. Belum masuk hasil tervalidasi.".into());
                 }
                 Err(e) => {
-                    let _ = message.try_set(e);
+                    let _ = message.try_set(e.into());
                 }
                 _ => {
-                    let _ = message.try_set(UNAVAILABLE);
+                    let _ = message.try_set(UNAVAILABLE.into());
                 }
             }
         });
@@ -273,12 +342,12 @@ fn DraftForm(
         <p>"Kolom bertanda * wajib diisi. Draf hanya tersedia untuk pembuatnya."</p>
         <div class="episode-grid">{inputs}</div>
         <h3>"Penilaian indikator"</h3><div class="episode-grid">{selectors}</div>
+        <p role="status">{move||message.get()}</p>
         <div class="episode-actions">
             <button type="button" class="episode-primary" disabled=move||!dirty.get() on:click=move|_|save.with_value(|f|f())>"Simpan draf"</button>
             <button type="button" on:click=move|_|{if dirty.get()&&!confirm.get(){confirm.set(true);}else{close.run(())}}>
                 {move||if confirm.get(){"Buang perubahan dan kembali"}else{"Kembali ke daftar"}}
             </button>
         </div>
-        <p role="status">{move||message.get()}</p>
     </fieldset>}
 }

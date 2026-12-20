@@ -441,9 +441,24 @@ try {
         await drafts.getByText("Tambah episode pasien").click();
         assert.ok(await unit.isDisabled());
         const name=drafts.getByLabel("Nama Pasien");
+        if(room===6){
+          await name.fill(" ");
+          await name.press("Control+s");
+          await drafts.getByText("Isi kolom Nama Pasien.").waitFor();
+          assert.equal(await name.getAttribute("aria-invalid"),"true");
+        }
         await name.fill("SYNTHETIC "+room);
+        assert.equal(await name.getAttribute("aria-invalid"),null);
         await drafts.getByLabel(room===36?"No. RM":"No. Rekam Medis").fill("000001");
         await drafts.locator("input[type=date][required],input[type=datetime-local][required]").fill(room===6?"2026-02-03T14:25":"2026-02-03");
+        if(room===6){
+          const transfer=drafts.getByLabel("Waktu Transfer");
+          await transfer.fill("2026-02-03T14:24");
+          await drafts.getByText("Simpan draf",{exact:true}).click();
+          await drafts.getByText("Waktu Transfer tidak boleh sebelum Waktu Masuk.").waitFor();
+          assert.equal(await transfer.getAttribute("aria-invalid"),"true");
+          await transfer.fill("2026-02-03T14:25");
+        }
         if(room===4)await drafts.getByLabel("Jenis Tindakan").selectOption("Cyto");
         if(room===22 || room===23){
           await drafts.getByLabel("Hasil pengamatan stok").selectOption("event");
@@ -460,6 +475,10 @@ try {
           await conditional.selectOption({label:"Tinjau"});
           await diagnosis.fill("Synthetic");
           await conditional.waitFor({state:"hidden"});
+          await diagnosis.fill(room===26?"Stroke":"Kanker payudara");
+          await conditional.waitFor({state:"visible"});
+          assert.equal(await conditional.inputValue(),"");
+          await diagnosis.fill("Synthetic");
         }
         await drafts.getByLabel(room+".1 · Synthetic 1").selectOption({label:"Sesuai"});
         assert.equal(await drafts.getByText(/pembilang|penyebut/i).count(),0);
