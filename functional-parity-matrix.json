@@ -1,4 +1,53 @@
 {
+  "workspace_tables": {
+    "status": "INCOMPLETE",
+    "release_allowed": false,
+    "base": "9d1afe892972ac7b9acac0d8c1591fcce4249dac",
+    "target_sha": "e5eea10c2b78628fb1c1378565ed4735a13a05c7",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "changed_files": [
+      "apps/web/src/actionable_dashboard.rs",
+      "apps/web/src/appearance_settings.rs",
+      "apps/web/src/empty_workspace.rs",
+      "apps/web/src/episode_drafts.rs",
+      "apps/web/src/logbook.rs",
+      "apps/web/src/main.rs",
+      "apps/web/src/nara_workspace.rs",
+      "apps/web/src/native_session_client.rs",
+      "apps/web/src/public_landing.rs",
+      "apps/web/src/quality_catalog.rs",
+      "apps/web/src/spm_logbook.rs",
+      "apps/web/src/workbook_workspace.rs",
+      "apps/web/style.css",
+      "audit/browser-github-dashboard-only.mjs",
+      "audit/browser-github-production.mjs",
+      "audit/browser-preview.mjs"
+    ],
+    "scope": "Hosted tables across 64 workspaces, public catalog, dashboard, unit logbook, workbook metadata, account and preferences. Use existing authorized responses. Explicit unavailable rows where no approved data adapter exists.",
+    "commands": [
+      "cargo fmt --all --check",
+      "cargo test --locked -p aureka-web",
+      "cargo clippy --locked -p aureka-web --all-targets -- -D warnings",
+      "node --check audit/browser-github-production.mjs",
+      "node --check audit/browser-github-dashboard-only.mjs",
+      "node --check audit/browser-preview.mjs",
+      "git diff --cached --check",
+      "git diff --cached | gitleaks stdin --no-banner --redact=100"
+    ],
+    "local_web_tests": 29,
+    "prior_ci": "Base PR #302. Require checks on final PR head before consolidation. Browser checks use synthetic data.",
+    "evidence": [
+      "audit/browser-github-production.mjs",
+      "audit/browser-github-dashboard-only.mjs",
+      "audit/browser-preview.mjs"
+    ],
+    "open": [
+      "A header and unavailable status do not establish clinical data connectivity or full source parity. Verify each remaining read adapter and role/unit scope before enabling.",
+      "No change to clinical write gates, aggregate releases or backend deployment."
+    ],
+    "next": "Verify WASM, 64 mobile and desktop route layouts, scoped catalog, draft rows, workbook reset, CI and publication digest."
+  },
   "clinical_transfer_catalog": {
     "status": "INCOMPLETE",
     "release_allowed": false,
