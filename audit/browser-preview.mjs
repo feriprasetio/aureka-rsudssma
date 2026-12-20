@@ -861,7 +861,10 @@ try {
    const csv = await inspector.getByRole('link',{name:'Unduh ringkasan metadata CSV'}).getAttribute('href');
    assert.equal(decodeURIComponent(csv.split(',')[1]),'\uFEFFLembar;Sel terisi;Baris;Kolom;Sel error\r\n1;4;2;2;1\r\n2;1;1;1;0');
    await inspector.getByRole('button',{name:'Bersihkan',exact:true}).click();
-   assert.equal(await inspector.locator('tbody tr').count(),0);
+   assert.equal(await inspector.locator('tbody tr').count(),1);
+   assert.equal(await inspector.locator('tbody td[colspan="5"]').count(),1);
+   assert.equal(await inspector.locator('thead th').count(),5);
+   assert.equal(await inspector.locator('a[download]').count(),0);
  } finally {
    await rm(workbookDir,{recursive:true,force:true});
  }

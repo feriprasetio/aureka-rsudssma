@@ -87,11 +87,16 @@ fn PublicIndicatorCatalog() -> impl IntoView {
                             if let Some(field) = input.get() { let _ = field.focus(); }
                         }>"Hapus pencarian dan filter"</button>
                     })}
-                    <ul aria-label="Katalog Indikator Nasional Mutu">
-                        {results.into_iter().map(|(code, title)| view! {
-                            <li><strong>{title}</strong><small>{code}</small></li>
-                        }).collect_view()}
-                    </ul>
+                    <div class="table-scroll staff-table public-catalog-table" tabindex="0" role="region" aria-label="Katalog Indikator Nasional Mutu">
+                        <table class="portal-table" aria-label="Katalog Indikator Nasional Mutu">
+                            <thead><tr><th scope="col">"Kode"</th><th scope="col">"Indikator nasional mutu"</th></tr></thead>
+                            <tbody>
+                            {results.into_iter().map(|(code,title)|view!{
+                                <tr><th scope="row">{code}</th><td>{title}</td></tr>
+                            }).collect_view()}
+                            </tbody>
+                        </table>
+                    </div>
                 }
             }}
         </div>

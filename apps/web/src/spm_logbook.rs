@@ -143,13 +143,16 @@ pub fn SpmLogbook(indicator: Value) -> impl IntoView {
                     format!("{} catatan · {} {} · {status}",rows.len(),value.to_string().replace('.',","),unit)
                 }else{"Hasil belum dapat dihitung.".to_owned()}
             }}</output>
-            <ol>{move||current().into_iter().enumerate().map(|(i,v)|{
+            <div class="table-scroll staff-table observations" role="region" tabindex="0" aria-label="Catatan SPM">
+            <table class="portal-table" aria-label="Catatan SPM">
+            <thead><tr><th scope="col">"No."</th><th scope="col">"Pengamatan"</th><th scope="col">"Tindakan"</th></tr></thead>
+            <tbody>{move||current().into_iter().enumerate().map(|(i,v)|{
                 let display=if choice{labels[v as usize].to_owned()}else{v.to_string().replace('.',",")};
-                view!{<li><div class="spm-row"><span>{display}</span><button type="button" aria-label=format!("Hapus catatan {}",i+1) on:click=move|_|{
+                view!{<tr><td>{i+1}</td><td>{display}</td><td><button type="button" aria-label=format!("Hapus catatan {}",i+1) on:click=move|_|{
                     let idx=month.get_untracked() as usize-1;
                     entries.update(|all|{all[idx].remove(i);});
-                }>"Hapus"</button></div></li>}
-            }).collect_view()}</ol>
+                }>"Hapus"</button></td></tr>}
+            }).collect_view()}</tbody></table></div>
         </fieldset>
     }.into_any()
 }

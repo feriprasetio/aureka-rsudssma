@@ -123,6 +123,76 @@ mod ui {
         result
     }
 
+    fn headers(section: &str, mapping: bool) -> [&'static str; 5] {
+        if mapping {
+            return ["Kolom Excel", "Urutan", "Pemetaan", "Unit", "Tahun"];
+        }
+        match section {
+            "units" => ["Kode", "Unit", "Profil aktif", "SPM", "Kolom Excel"],
+            "spm" => ["Indikator SPM", "Kode", "Unit", "Kelompok", "Target"],
+            "result-category" => ["Indikator", "Kode", "Unit", "Kategori", "Target"],
+            _ => ["Indikator", "Kode", "Unit", "Jenis pengukuran", "Target"],
+        }
+    }
+
+    #[component]
+    fn CatalogStatus(section: String, message: &'static str, failed: bool) -> impl IntoView {
+        view! {
+            <div class="table-scroll staff-table" tabindex="0" role="region" aria-label="Katalog mutu">
+                <table class="portal-table" aria-label="Katalog mutu">
+                    <thead><tr>{headers(&section,false).into_iter().map(|name|view!{<th scope="col">{name}</th>}).collect_view()}</tr></thead>
+                    <tbody><tr><td class="table-message" colspan="5"><p role=if failed{"alert"}else{"status"}>{message}</p></td></tr></tbody>
+                </table>
+            </div>
+        }
+    }
+
+    #[component]
+    fn UnitDirectory(data: Arc<Value>) -> impl IntoView {
+        let rooms = data["rooms"].as_array().expect("validated");
+        let q = RwSignal::new(String::new());
+        let items = rooms
+            .iter()
+            .map(|room| {
+                let name = text(room, "name");
+                let code = text(room, "code");
+                let totals = ["profiles", "spm", "mappings"].map(|key| {
+                    data[key]
+                        .as_array()
+                        .expect("validated")
+                        .iter()
+                        .filter(|r| text(r, "room") == name)
+                        .count()
+                });
+                (
+                    name.to_owned(),
+                    code.to_owned(),
+                    format!("{name} {code}").to_lowercase(),
+                    totals,
+                )
+            })
+            .collect::<Vec<_>>();
+        view! {
+            <h2>"Unit dalam katalog mutu"</h2>
+            <label>"Cari unit"<input type="search" maxlength="120" on:input=move|ev|q.set(event_target_value(&ev))/></label>
+            <p class="hint">"Jumlah hanya mencakup entri katalog yang dapat dibaca oleh akun Anda."</p>
+            <div class="table-scroll staff-table" tabindex="0" role="region" aria-label="Daftar unit">
+                <table class="portal-table" aria-label="Daftar unit">
+                    <thead><tr>{headers("units",false).into_iter().map(|name|view!{<th scope="col">{name}</th>}).collect_view()}</tr></thead>
+                    <tbody>{move||{
+                        let term=q.get().trim().to_lowercase();
+                        let visible=items.iter().filter(|(_,_,key,_)|key.contains(&term)).collect::<Vec<_>>();
+                        if visible.is_empty(){return view!{<tr><td colspan="5">"Tidak ada unit untuk pilihan ini."</td></tr>}.into_any()}
+                        visible.into_iter().map(|(name,code,_,counts)|view!{
+                            <tr><td>{if code.is_empty(){"—".to_owned()}else{code.clone()}}</td><th scope="row">{name.clone()}</th>
+                            {counts.iter().copied().map(|n|view!{<td>{n}</td>}).collect_view()}</tr>
+                        }).collect_view().into_any()
+                    }}</tbody>
+                </table>
+            </div>
+        }
+    }
+
     #[component]
     pub fn QualityCatalog(
         login: RwSignal<Option<Login>>,
@@ -163,9 +233,10 @@ mod ui {
         view! {
             <section id="quality-catalog" aria-label="Katalog mutu">
             {move || match data.get(){
-                None=>view!{<p role="status">"Memuat indikator…"</p>}.into_any(),
-                Some(Err(msg))=>view!{<p role="alert">{msg}</p><button type="button" on:click=move |_|refresh.update(|n|*n+=1)>"Coba lagi"</button>}.into_any(),
+                None=>view!{<CatalogStatus section=section.clone() message="Memuat katalog…" failed=false/>}.into_any(),
+                Some(Err(msg))=>view!{<CatalogStatus section=section.clone() message=msg failed=true/><button type="button" on:click=move |_|refresh.update(|n|*n+=1)>"Coba lagi"</button>}.into_any(),
                 Some(Ok(value))=>{
+                    if section=="units" {return view!{<UnitDirectory data=value/>}.into_any()}
                     let reports=reader && value["reports_enabled"]==true;
                     let profile=section=="profile-indicators";
                     view!{
@@ -194,6 +265,7 @@ mod ui {
         } else {
             ("profiles", "Indikator aktif", "indicator_type")
         };
+        let columns = headers(&section, mapping);
         let rows = data[key].as_array().expect("validated");
         let mut units = BTreeSet::new();
         if !spm && !mapping {
@@ -298,14 +370,25 @@ mod ui {
                 let count=items.len();
                 let rows=data[key].as_array().expect("validated");
                 view!{
-                    {(count==0).then(||view!{<p>"Tidak ada hasil untuk pilihan ini."</p>})}
-                    {items.into_iter().skip(start).take(SIZE).map(|i|{
-                        let row=rows[i].clone();
-                        if mapping {
-                            view!{<div class="qc-mapping"><strong>{text(&row,"source_header").to_owned()}" (kemunculan ke-"{row["occurrence"].to_string()}")"</strong>
-                              <span>{text(&row,"target_label").to_owned()}</span><small>{text(&row,"room").to_owned()}" · "{row["profile_year"].to_string()}</small></div>}.into_any()
-                        }else{view!{<Indicator row=row spm=spm/>}.into_any()}
-                    }).collect_view()}
+                    <div class="table-scroll staff-table catalog-table" role="region" tabindex="0" aria-label=heading>
+                    <table class="portal-table" aria-label=heading>
+                        <thead><tr>{columns.into_iter().map(|name|view!{<th scope="col">{name}</th>}).collect_view()}</tr></thead>
+                        <tbody>
+                        {(count==0).then(||view!{<tr><td class="table-message" colspan="5">"Tidak ada hasil untuk pilihan ini."</td></tr>})}
+                        {items.into_iter().skip(start).take(SIZE).map(|i|{
+                            let row=rows[i].clone();
+                            if mapping {
+                                view!{<tr class="qc-mapping">
+                                    <th scope="row">{text(&row,"source_header").to_owned()}</th>
+                                    <td>{row["occurrence"].to_string()}</td>
+                                    <td>{text(&row,"target_label").to_owned()}</td>
+                                    <td>{text(&row,"room").to_owned()}</td>
+                                    <td>{row["profile_year"].to_string()}</td>
+                                </tr>}.into_any()
+                            }else{view!{<Indicator row=row spm=spm category=category/>}.into_any()}
+                        }).collect_view()}
+                        </tbody>
+                    </table></div>
                     {(count>SIZE).then(||view!{<nav aria-label="Halaman katalog">
                         <button type="button" disabled={start==0} on:click=move |_|page.update(|v|*v=v.saturating_sub(1))>"Sebelumnya"</button>
                         <span>{format!("{} / {}",start/SIZE+1,count.div_ceil(SIZE))}</span>
@@ -317,7 +400,7 @@ mod ui {
     }
 
     #[component]
-    fn Indicator(row: Value, spm: bool) -> impl IntoView {
+    fn Indicator(row: Value, spm: bool, category: bool) -> impl IntoView {
         let field = |k: &str| text(&row, k).to_owned();
         let target = if spm {
             format!(
@@ -344,6 +427,13 @@ mod ui {
             Ok(Grain::Event) => "Kejadian",
             Err(_) => "",
         };
+        let classification = if spm {
+            kind.clone()
+        } else if category {
+            field("category")
+        } else {
+            grain.to_string()
+        };
         let meta = [
             kind,
             field("category"),
@@ -362,15 +452,19 @@ mod ui {
             .then(|| crate::logbook::profile_path(&code))
             .flatten();
         view! {
-            <details class="qc-indicator">
-                <summary><span>{code}" · "{year}{(!room.is_empty()).then(||format!(" · {room}"))}</span>
-                  <strong>{name}</strong>{(!target.is_empty()).then(||view!{<span>"Target "{target}</span>})}
-                </summary>
-                <div><p>{meta}{version}</p>
-                {logbook.map(|href|view!{<a class="workspace-shortcut" href=href>"Buka logbook unit"</a>})}
-                {spm.then(||view!{<crate::spm_logbook::SpmLogbook indicator=row/>})}
-                </div>
-            </details>
+            <tr>
+                <th scope="row"><details class="qc-indicator">
+                    <summary><strong>{name}</strong></summary>
+                    <div><p>{meta}{version}</p>
+                    {logbook.map(|href|view!{<a class="workspace-shortcut" href=href>"Buka logbook unit"</a>})}
+                    {spm.then(||view!{<crate::spm_logbook::SpmLogbook indicator=row/>})}
+                    </div>
+                </details></th>
+                <td>{code}<br/><small>{year}</small></td>
+                <td>{if room.is_empty(){"—".to_owned()}else{room}}</td>
+                <td>{if classification.is_empty(){"—".to_owned()}else{classification}}</td>
+                <td>{if target.trim().is_empty(){"—".to_owned()}else{target}}</td>
+            </tr>
         }
     }
 }

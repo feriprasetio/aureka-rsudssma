@@ -104,8 +104,15 @@ pub fn LocalGuidanceWorkspace() -> impl IntoView {
                 </select>
             </label>
             <article class="portal-card" aria-live="polite">
-                <h3>{move || aureka_engine::nara_guidance::TOPICS[selected.get()].title}</h3>
-                <p>{move || aureka_engine::nara_guidance::TOPICS[selected.get()].text}</p>
+                <div class="table-scroll staff-table" role="region" tabindex="0" aria-label="Topik terpilih">
+                    <table class="portal-table" aria-label="Topik terpilih">
+                        <thead><tr><th scope="col">"Topik"</th><th scope="col">"Panduan"</th></tr></thead>
+                        <tbody><tr>
+                            <th scope="row">{move || aureka_engine::nara_guidance::TOPICS[selected.get()].title}</th>
+                            <td>{move || aureka_engine::nara_guidance::TOPICS[selected.get()].text}</td>
+                        </tr></tbody>
+                    </table>
+                </div>
                 <p class="hint">"Tidak menggunakan data pasien atau menghitung capaian indikator. Cocokkan dengan regulasi dan prosedur internal."</p>
             </article>
         </section>

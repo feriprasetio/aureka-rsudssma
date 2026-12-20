@@ -371,21 +371,26 @@ mod ui {
                         }).collect_view()}
                 </div>
                 <p class="hint">"Filter menghitung kategori. Tanda — berarti data belum tersedia."</p>
-                <div id="dashboard-action-list" class="portal-grid" aria-live="polite">
-                    {move || { let actions = scoped_actions(&period.get(), fixture_mode); let visible = visible_actions(&actions, filter.get());
-                        if visible.is_empty() { return view! { <p class="hint">"Tidak ada kategori pada filter ini."</p> }.into_any(); } visible.into_iter().map(|action| {
-                        let state = status(action.count);
-                        view! {
-                            <article class="portal-card dashboard-action">
-                                <h4>{action.label}</h4>
-                                <p class="dashboard-action-count"><strong class="portal-value">
-                                    {action.count.map(|count| count.to_string()).unwrap_or_else(|| "—".to_owned())}
-                                </strong></p>
-                                <p class="dashboard-action-state">{label(state)}</p>
-                                <a class="workspace-shortcut" href=action.href aria-label=format!("Buka {}", action.label)>"Buka →"</a>
-                            </article>
-                        }
-                    }).collect_view().into_any() }}
+                <div id="dashboard-action-list" class="table-scroll staff-table" tabindex="0" role="region" aria-label="Perhatian manajemen">
+                    <table class="portal-table" aria-label="Perhatian manajemen">
+                        <thead><tr><th scope="col">"Kategori"</th><th scope="col">"Jumlah"</th><th scope="col">"Status"</th><th scope="col">"Tindakan"</th></tr></thead>
+                        <tbody aria-live="polite">
+                        {move || {
+                            let actions=scoped_actions(&period.get(),fixture_mode);
+                            let visible=visible_actions(&actions,filter.get());
+                            if visible.is_empty(){return view!{<tr><td colspan="4">"Tidak ada kategori pada filter ini."</td></tr>}.into_any();}
+                            visible.into_iter().map(|action| {
+                                let state=status(action.count);
+                                view!{<tr class="dashboard-action">
+                                    <th scope="row">{action.label}</th>
+                                    <td class="dashboard-action-count"><strong class="portal-value">{action.count.map(|n|n.to_string()).unwrap_or_else(||"—".to_owned())}</strong></td>
+                                    <td>{label(state)}</td>
+                                    <td><a class="workspace-shortcut" href=action.href aria-label=format!("Buka {}",action.label)>"Buka →"</a></td>
+                                </tr>}
+                            }).collect_view().into_any()
+                        }}
+                        </tbody>
+                    </table>
                 </div>
                 </section>
                 <div class="dashboard-insights">

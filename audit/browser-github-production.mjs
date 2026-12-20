@@ -92,7 +92,7 @@ try {
       }
       return fulfillApi(route,{});
     }
-    if(!cloudflare && url.origin===api && url.pathname==="/api/v1/quality/catalog"){
+    if(url.origin===api && url.pathname==="/api/v1/quality/catalog"){
       const request=route.request();
       if(request.method()==="OPTIONS")return fulfillApi(route,{status:204});
       assert.equal(request.method(),"POST");
@@ -185,6 +185,7 @@ try {
   assert.equal(await page.locator("#mode, #theme").filter({visible:true}).count(),0);
   await page.goto(base.href+"#landing");
   await page.locator("#public-landing").waitFor();
+  assert.equal(await page.locator("#public-landing .public-indicator-catalog tbody tr").count(),13);
   await assertInternal(page);
   await page.locator('#landing-verifikasi').getByText(/Hubungi unit penerbit/).waitFor();
   await page.locator("#gateway-access").click();
@@ -237,7 +238,7 @@ try {
     assert.equal(await account.evaluate(el=>el===document.activeElement),true);
   }
   await page.setViewportSize({width:390,height:844});
-  await page.locator("#dashboard-management .dashboard-action a").first().waitFor();
+  await page.locator("#dashboard-management table tbody .dashboard-action a").first().waitFor();
   await page.locator("#dashboard-trend").waitFor();
   await page.locator('.import-center summary').click();
   assert.equal(await page.locator('.import-center nav a').count(),9);
@@ -341,11 +342,15 @@ try {
   if(!cloudflare){
     const catalog=page.locator("#quality-catalog");
     const reads=catalogReads;
+    assert.equal(await catalog.locator(".catalog-table > table > tbody > tr").count(),10);
     assert.equal(await catalog.locator(".qc-indicator").count(),10);
     await catalog.getByRole("button",{name:"Berikutnya",exact:true}).click();
     assert.equal(await catalog.locator(".qc-indicator").count(),2);
     await catalog.getByRole("combobox",{name:"Unit",exact:true}).selectOption("Unit B");
     assert.equal(await catalog.locator(".qc-indicator").count(),6);
+    await catalog.locator("input[type=search]").fill("no-such-indicator");
+    await catalog.locator(".catalog-table tbody .table-message").waitFor();
+    assert.equal(await catalog.locator(".catalog-table thead th").count(),5);
     await catalog.locator("input[type=search]").fill("qc-11");
     await catalog.locator(".qc-indicator summary").click();
     assert.equal(await catalog.locator(".qc-indicator input").count(),0);
@@ -371,12 +376,12 @@ try {
     await catalog.locator(".qc-mapping").waitFor();
     assert.match(await catalog.innerText(),/Waktu/);
     const unit=page.locator("#unit-logbook");
-    await unit.getByText("Per episode pasien",{exact:true}).waitFor();
-    assert.equal(await unit.locator("th").first().evaluate(el=>getComputedStyle(el).overflowWrap),"normal");
-    assert.deepEqual(await unit.locator("th").allInnerTexts(),["No.","Nama Pasien","No. Rekam Medis","Diagnosa IGD","Dokter Umum","Waktu Masuk","Indikator terisi","Status","Tindakan"]);
+    await unit.locator("h3").filter({hasText:/^Per episode pasien$/}).waitFor();
+    assert.equal(await unit.locator(".record-table thead th").first().evaluate(el=>getComputedStyle(el).overflowWrap),"normal");
+    assert.deepEqual(await unit.locator(".record-table thead th").allInnerTexts(),["No.","Nama Pasien","No. Rekam Medis","Diagnosa IGD","Dokter Umum","Waktu Masuk","Indikator terisi","Status","Tindakan"]);
     assert.equal(await unit.locator('li[data-kind="datetime-local"]').count(),2);
     await unit.locator("select").selectOption("Unit B");
-    await unit.getByText("Angka harian",{exact:true}).waitFor();
+    await unit.locator("h3").filter({hasText:/^Angka harian$/}).waitFor();
     assert.equal(await unit.locator("li[data-kind=select]").textContent(),"Alur layanan");
     assert.doesNotMatch(await unit.innerText(),/Nama Pasien/);
     assert.equal(await unit.locator("input,textarea").count(),0,"read-only catalog must never collect clinical data");
@@ -394,6 +399,7 @@ try {
       assert.equal(await result.inputValue(),"");
     }
     assert.match(await spm.locator("output").innerText(),/5 catatan · 0,8 .*Target tercapai/);
+    assert.equal(await spm.locator("table tbody tr").count(),5);
     await spm.getByLabel("Bulan pengamatan").selectOption("2");
     assert.match(await spm.locator("output").innerText(),/Belum ada catatan/);
     await spm.getByLabel("Bulan pengamatan").selectOption("1");
@@ -418,7 +424,9 @@ try {
             const name="Unit "+(i+1);
             await book.locator("select").selectOption({label:name});
             assert.equal(await book.locator("h3").textContent(),methods[grain(i+1)],name);
-            assert.equal(await book.locator("th").count(),headerCounts[i],name);
+            assert.equal(await book.locator(".record-table thead th").count(),headerCounts[i],name);
+            assert.equal(await book.locator(".unit-indicators tbody tr").count(),1,name);
+            assert.equal(await book.locator(".record-table tbody td[colspan]").count(),1,name);
             assert.equal(await book.locator("[data-kind]").count(),count,name);
             assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,name);
           }
@@ -493,7 +501,7 @@ try {
         await drafts.getByText(/Draf tersimpan/).waitFor();
         const back=drafts.getByText("Kembali ke daftar");
         await back.click();
-        await drafts.getByText(/versi 1/).click();
+        await drafts.locator(".record-table tbody tr").filter({hasText:"SYNTHETIC "+room}).getByRole("button",{name:"Buka versi 1"}).click();
         assert.equal(await name.inputValue(),"SYNTHETIC "+room);
         if(room===26 || room===34)assert.equal(await drafts.locator("select").nth(1).inputValue(),"");
         assert.equal(await drafts.getByLabel(room+".1 · Synthetic 1").inputValue(),"0");
@@ -503,7 +511,7 @@ try {
         await name.press("Control+s");
         await drafts.getByText(/Draf tersimpan/).waitFor();
         await back.click();
-        await drafts.getByText(/versi 2/).click();
+        await drafts.locator(".record-table tbody tr").filter({hasText:"EDITED "+room}).getByRole("button",{name:"Buka versi 2"}).click();
         assert.equal(await name.inputValue(),"EDITED "+room);
         await back.click();
         await drafts.getByText(/versi 2/).waitFor();
@@ -594,6 +602,26 @@ try {
       await page.evaluate(hash=>{window.location.hash=hash;},hash);
       const workspace=page.locator('#workspace-route[data-workspace-section="'+section+'"][data-workspace-module="'+module+'"]');
       await workspace.waitFor({state:"visible"});
+      if(await workspace.locator("#quality-catalog").count()){
+        await workspace.locator('#quality-catalog .catalog-table,#quality-catalog table[aria-label="Daftar unit"]').first().waitFor();
+        if(section==="units")assert.equal(await workspace.locator("#quality-catalog tbody tr").count(),2);
+      }
+      const tables=workspace.locator(".staff-table > table.portal-table:visible");
+      await tables.first().waitFor();
+      const layout=await tables.evaluateAll(nodes=>nodes.map(table=>{
+        const region=table.parentElement;
+        const headers=[...table.tHead.rows[0].cells];
+        const body=table.tBodies[0];
+        const overflow=region.scrollWidth>region.clientWidth;
+        if(overflow)region.scrollLeft=region.scrollWidth;
+        const reachable=!overflow||region.scrollLeft>0;
+        region.scrollLeft=0;
+        return {columns:headers.length,rows:body.rows.length,overflow,reachable,
+          visible:headers.every(h=>h.textContent.trim()&&h.offsetWidth&&h.offsetHeight)&&body.offsetHeight>0};
+      }));
+      for(const table of layout){
+        assert.ok(table.columns>=2&&table.rows>0&&table.visible&&table.reachable,hash+" "+JSON.stringify(table));
+      }
       assert.ok(await workspace.locator(".workspace-heading h1").innerText(),hash+" missing page heading");
       assert.ok(await workspace.getAttribute("data-workspace-pattern"),hash+" missing presentation classification");
       assert.equal(await page.locator("#preview").count(),0,hash+" mounted local laboratory");
@@ -615,7 +643,7 @@ try {
         assert.equal(await fallback.locator("input:not([disabled]),textarea:not([disabled]),button:not([disabled])").count(),0,hash+" enabled mutation in unavailable workspace");
         assert.doesNotMatch(await fallback.innerText(),/\bSIM-CP-0[12]\b/i,hash+" fixture record");
       }
-      coverage.push({hash,section,module,width:viewport.width,status:unavailable?"hosted-unavailable":"rendered",result:"pass"});
+      coverage.push({hash,section,module,layout,width:viewport.width,status:unavailable?"hosted-unavailable":"rendered",result:"pass"});
     }
   }
   assert.deepEqual([...loadedSections].sort(),[...previouslyCovered,"risk-overview"].sort());
@@ -627,6 +655,7 @@ try {
   await page.locator('#workspace-route[data-workspace-section="audit-indicators"]').waitFor();
   await assertInternal(page);
   const workbook=page.locator("#workbook-inspector");
+  assert.equal(await workbook.locator("table thead th").count(),5);
   await workbook.locator('input[type=file]').setInputFiles({name:"bad.xlsx",mimeType:"application/octet-stream",buffer:Buffer.from("bad")});
   await workbook.getByRole("button",{name:"Periksa file"}).click();
   await workbook.getByRole("status").filter({hasText:"Workbook ditolak"}).waitFor();
