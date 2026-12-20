@@ -354,7 +354,7 @@ try {
     assert.equal(await catalog.locator(".qc-indicator input,.qc-high-alert").count(),0);
     assert.equal(catalogReads,reads);
     assert.doesNotMatch(await catalog.textContent(),/pembilang|penyebut/i);
-    await catalog.locator(".qc-indicator summary").click();
+    if(await catalog.locator(".qc-indicator:not([open])").count())await catalog.locator(".qc-indicator summary").click();
     const openLog=catalog.getByRole("link",{name:"Buka logbook unit"});
     assert.equal(await openLog.getAttribute("href"),"#/indikator-mutu/form-logbook/5.3");
     await openLog.click();
