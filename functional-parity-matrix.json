@@ -4,10 +4,11 @@
     "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
     "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
     "base": "668e30cfd961aeff112f64706b24584703623538",
-    "target_sha": "169407501ceb24313e3704994137926a100cf4a0",
+    "target_sha": "6b77be0cd2fc2e975ac2383ee4058013c58964b9",
     "release_allowed": false,
     "changed_files": [
       "apps/web/design-preview/index.html",
+      "apps/web/design-preview/preview.js",
       "apps/web/palette.css",
       "apps/web/src/adaptive_layout.rs",
       "apps/web/src/clinical_workspace.rs",
@@ -35,11 +36,11 @@
       "cargo clippy --locked --workspace --all-targets -- -D warnings",
       "cargo test --locked --workspace",
       "cargo clippy --locked -p aureka-web --target wasm32-unknown-unknown --all-targets -- -D warnings",
-      "trunk build --locked",
+      "trunk build --release",
       "node audit/browser-workspace-layout.mjs"
     ],
-    "evidence": "Synthetic local browser sweep of 70 destinations at 320, 768, 1024, 1440 and 1920. Six light/dark brand pairs pass WCAG AA on canvas.",
-    "ci": "Pending GitHub Actions on the pull request",
+    "evidence": "70 synthetic destinations at 320, 768, 1024, 1440 and 1920 px with no detected layout collisions. Six theme pairs checked against AA token thresholds. Local axe scan of six sample routes in all six palettes returned no automated violations.",
+    "ci": "https://github.com/feriprasetio/aureka-rsudssma/pull/305",
     "blockers": [
       "Operational parity, protected validation and release approval remain separate."
     ],
