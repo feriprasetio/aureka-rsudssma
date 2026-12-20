@@ -3,7 +3,7 @@
     "status": "INCOMPLETE",
     "release_allowed": false,
     "base": "9d1afe892972ac7b9acac0d8c1591fcce4249dac",
-    "target_sha": "e5eea10c2b78628fb1c1378565ed4735a13a05c7",
+    "target_sha": "c16aaa7cd41309fb4e1689130238fea72a717e10",
     "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
     "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
     "changed_files": [
@@ -22,7 +22,9 @@
       "apps/web/style.css",
       "audit/browser-github-dashboard-only.mjs",
       "audit/browser-github-production.mjs",
-      "audit/browser-preview.mjs"
+      "audit/browser-preview.mjs",
+      "functional-parity-matrix.json",
+      "migration-state.json"
     ],
     "scope": "Hosted tables across 64 workspaces, public catalog, dashboard, unit logbook, workbook metadata, account and preferences. Use existing authorized responses. Explicit unavailable rows where no approved data adapter exists.",
     "commands": [
@@ -33,10 +35,11 @@
       "node --check audit/browser-github-dashboard-only.mjs",
       "node --check audit/browser-preview.mjs",
       "git diff --cached --check",
-      "git diff --cached | gitleaks stdin --no-banner --redact=100"
+      "git diff --cached | gitleaks stdin --no-banner --redact=100",
+      "bash audit/quality-parity/episodes.sh --worker-drafts"
     ],
     "local_web_tests": 29,
-    "prior_ci": "Base PR #302. Require checks on final PR head before consolidation. Browser checks use synthetic data.",
+    "prior_ci": "Base PR #302. Require checks on final PR head before consolidation. Browser checks use synthetic data. PR #303 head 1ee3064 found an ambiguous Material selector in runs 50635340414, 50635340363 and 50635340407. Target exact combobox and recheck all suites.",
     "evidence": [
       "audit/browser-github-production.mjs",
       "audit/browser-github-dashboard-only.mjs",
@@ -46,7 +49,8 @@
       "A header and unavailable status do not establish clinical data connectivity or full source parity. Verify each remaining read adapter and role/unit scope before enabling.",
       "No change to clinical write gates, aggregate releases or backend deployment."
     ],
-    "next": "Verify WASM, 64 mobile and desktop route layouts, scoped catalog, draft rows, workbook reset, CI and publication digest."
+    "next": "Verify WASM, 64 mobile and desktop route layouts, scoped catalog, draft rows, workbook reset, CI and publication digest.",
+    "draft_validation": "19 units passed in local isolated workerd and PostgreSQL 18. wasm-bindgen reports a missing target_features section on stripped WASM."
   },
   "clinical_transfer_catalog": {
     "status": "INCOMPLETE",
