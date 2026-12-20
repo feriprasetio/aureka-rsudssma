@@ -1018,7 +1018,12 @@ html{scroll-padding-block-start:calc(var(--topbar-height,66px) + 8px)}
 .legacy-arctic-shell .main .staff-table.unit-indicators>.portal-table{min-width:34rem}
 .legacy-arctic-shell .main .staff-table.unit-indicators tr.focused-indicator{background:var(--soft)}
 .staff-table.unit-indicators .focused-indicator td:first-child{border-inline-start:4px solid var(--accent)}
+#quality-catalog .staff-table>.portal-table>thead th{overflow-wrap:normal;word-break:normal}
+#quality-catalog .staff-table>.portal-table[aria-label="Daftar unit"]{min-width:34rem}
+#quality-catalog .catalog-table>table>thead th{min-width:6rem}
 #quality-catalog .catalog-table>table>tbody>tr>th{min-width:16rem;width:40%}
+#workspace-route #quality-catalog .catalog-table:has(.qc-indicator[open] .spm-logbook){max-height:none;overscroll-behavior-y:auto}
+#quality-catalog .qc-indicator[open]:has(.spm-logbook){min-width:clamp(16rem,65vw,27rem)}
 #quality-catalog .qc-indicator{font-weight:400;min-width:0}
 #quality-catalog .qc-indicator summary{cursor:pointer;min-height:44px;line-height:1.55;color:var(--accent)}
 #quality-catalog .qc-indicator summary strong{display:inline;font-weight:680}
