@@ -1,4 +1,57 @@
 {
+  "episode_validation": {
+    "id": "AUREKA-EPISODE-VALIDATION",
+    "base": "814a987102f6a1f5d73c77eee5206d10e8e23b11",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "target_sha": "12087cfac12b3e724a81638427880b05bbf796fe",
+    "status": "INCOMPLETE",
+    "release_allowed": false,
+    "scope": "Synthetic verification of episode draft validation and clearing inapplicable responses in the 19 supported units. No changes to formulas, grants, feature activation or production data.",
+    "changed_files": [
+      "apps/web/src/episode_drafts.rs",
+      "apps/web/style.css",
+      "audit/browser-github-production.mjs",
+      "audit/github-auth-gateway.test.mjs",
+      "audit/quality-parity/draft-checks.sql",
+      "audit/quality-parity/worker-drafts.mjs",
+      "crates/aureka-worker/src/episode_routes.rs",
+      "crates/engine/src/episode.rs",
+      "db/neon/episode_drafts_candidate.sql",
+      "functional-parity-matrix.json",
+      "migration-state.json"
+    ],
+    "commands": [
+      "cargo fmt --all --check",
+      "cargo fmt --manifest-path crates/aureka-worker/Cargo.toml --check",
+      "cargo test --locked --workspace",
+      "cargo clippy --locked --workspace --all-targets -- -D warnings",
+      "cargo clippy --locked --release -p aureka-web --target wasm32-unknown-unknown --all-targets -- -D warnings",
+      "cargo clippy --locked --manifest-path crates/aureka-worker/Cargo.toml --target wasm32-unknown-unknown --release -- -D warnings",
+      "cargo tree --locked --manifest-path crates/aureka-worker/Cargo.toml --target x86_64-unknown-linux-gnu -e normal",
+      "cargo test --locked --manifest-path crates/aureka-worker/Cargo.toml",
+      "AUREKA_QUALITY_CACHE=<pinned-cache> cargo test --locked -p aureka-engine --test quality_forms -- --ignored",
+      "node --test audit/supabase-managed-panel.test.mjs audit/github-auth-gateway.test.mjs",
+      "bash audit/quality-parity/episodes.sh --drafts",
+      "bash audit/quality-parity/episodes.sh --worker-drafts",
+      "AUREKA_PREVIEW_PUBLIC_URL=/aureka-rsudssma/ bash scripts/build-pages-preview.sh",
+      "python3 audit/prepare-github-pages-release.py",
+      "AUREKA_DRAFT_DRIVER=<playwright>/browser-github-production.mjs bash audit/quality-parity/episodes.sh --worker-drafts",
+      "cargo audit",
+      "cd crates/aureka-worker && cargo audit",
+      "git diff --check",
+      "git diff | gitleaks stdin --redact --no-banner"
+    ],
+    "local_evidence": [
+      "Workspace 132 passed, 25 ignored by default. Six pinned quality_forms differentials rerun separately and passed. Native Worker 26 passed, 2 ignored.",
+      "Gateway and managed panel 23 passed. PostgreSQL 18 checked 304 role/unit combinations and rejected malformed revisions, dates and oversized text. Isolated workerd save/reload/conflict tests passed for 19 units.",
+      "Worker WASM 2703906 bytes after wasm-bindgen. Trunk release build passed with GitHub Supabase settings from github-pages-preview.yml. Browser traffic intercepted with synthetic sessions and loopback workerd.",
+      "Chromium passed 19 episode workflows, validation feedback, transfer chronology, retry and conditional selection reset. 64 routes at 390 and 1366 px, 53 unavailable at 390 px and 53 unavailable at 1366 px.",
+      "RustSec unmaintained warnings for paste and chrono. wasm-bindgen warns about stripped target_features. Gitleaks passed on local diff."
+    ],
+    "ci": "Local tests only. Remote checks pending.",
+    "next": "Review paired browser and Worker changes and candidate SQL. Require CI, approved role/unit and clinical UAT, schema, restore and release gates before activation. Other unavailable workspaces remain open."
+  },
   "logbook_internal_v6": {
     "id": "AUREKA-V6-LOGBOOK-INTERNAL",
     "base": "bcb98ad24038c9453eeccf042701ee785c239dde",
