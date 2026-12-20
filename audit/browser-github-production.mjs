@@ -66,8 +66,8 @@ const methods={patient_episode:"Per episode pasien",event:"Per kejadian",activit
 function grain(n){
   if(n===5)return "daily_metric";
   if(n===11)return "provider_day";
-  if([1,3,9,10,29].includes(n))return "event";
-  if([2,7,8,12,13,15,16,17,28,30,38].includes(n))return "activity";
+  if([1,3,9,10,13,29].includes(n))return "event";
+  if([2,8,15,16,17,28,30,38].includes(n))return "activity";
   return "patient_episode";
 }
 const loadedSections=new Set();
@@ -86,7 +86,7 @@ try {
       assert.equal(request.method(),"POST");
       assert.equal(request.headers().authorization,"Bearer "+fixtureToken);
       const data=request.postDataJSON();
-      if(data.save && simulateFailure){
+      if(data.room===6 && data.save && simulateFailure){
         simulateFailure=false;
         return route.abort();
       }

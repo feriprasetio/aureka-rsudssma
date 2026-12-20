@@ -49,20 +49,19 @@
       "bash audit/quality-parity/episodes.sh --drafts",
       "bash scripts/build-pages-preview.sh",
       "python3 audit/prepare-github-pages-release.py",
-      "AUREKA_DRAFT_DRIVER=<browser-github-production.mjs with Playwright> AUREKA_AUTH_PROVIDER=supabase bash audit/quality-parity/episodes.sh --drafts",
       "cargo audit --no-fetch (both lockfiles)",
       "git diff --cached --check",
       "git diff --cached | gitleaks stdin --redact --no-banner",
       "bash audit/quality-parity/episodes.sh --worker-drafts",
       "AUREKA_DRAFT_DRIVER=<browser-github-production.mjs with Playwright> bash audit/quality-parity/episodes.sh --worker-drafts"
     ],
-    "ci": "PR 299. First head 862cc901e959bf6ae4193ad0772aa998422eeac6 had 39 successful workflows at checkpoint. Require new head checks before integration.",
+    "ci": "PR 299. 40 workflows passed for 6aadccf52b2080260c83425b35da434a811496b1. Recheck final CI after fixture updates for units 7, 12, 13 and network retry on unit 6.",
     "open": [
       "Paired release and protected UAT, independently provisioned limited identity, uncached Hyperdrive and dedicated rate limit",
       "Clinical finalization, validation, staff links, complete patient index lifecycle, other grains and mixed forms",
       "Approved chart feeds, import lifecycle and all outstanding V2/V6 checks from #298"
     ],
-    "next": "Run final browser tests on pinned revisions, verify protected Worker and database integration, all release evidence and per-unit acceptance. Preserve the existing clinical register until then.",
+    "next": "Verify protected integration, staff access and release evidence, official dashboard, import, other grains, mixed units and per-unit UAT. Preserve the existing clinical register until then.",
     "status": "INCOMPLETE"
   },
   "p0_legacy": {

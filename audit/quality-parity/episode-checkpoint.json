@@ -50,8 +50,10 @@
     ],
     "role_unit_matrix": "304 combinations passed with the 19-unit scope. Roles without either patient permission are denied.",
     "workspace": "128 passed, 25 external or benchmark cases excluded by the default runner. Clippy native passed.",
-    "browser": "First 14 layouts passed in Chromium with gateway, Rust WASM in local workerd and disposable PG18. Synthetic sessions and metadata. 144 public and login theme, mode and width combinations passed. Rerun after extending to 19 layouts required.",
-    "initial_worker_wasm_bytes": 2702862
+    "browser": "Chromium with synthetic sessions and metadata, gateway, Rust WASM in local workerd, disposable PG18. Create, reload, edit, reload again on 19 units. Network retry on unit 6. Passed 144 landing and login theme, mode and width combinations.",
+    "initial_worker_wasm_bytes": 2702862,
+    "worker_wasm_bytes": 2703472,
+    "options": "All 632 choices across 121 published profiles exercised with synthetic records in 130 saves in isolated PostgreSQL via Worker, including per-unit readback. This is not formula or UAT certification."
   },
   "open": [
     "Paired release and protected UAT, independently provisioned limited identity, uncached Hyperdrive and dedicated rate limit",
@@ -62,7 +64,7 @@
   "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
   "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
   "release_allowed": false,
-  "ci": "PR 299. First head 862cc901e959bf6ae4193ad0772aa998422eeac6 had 39 successful workflows at checkpoint. Require new head checks before integration.",
+  "ci": "PR 299. 40 workflows passed for 6aadccf52b2080260c83425b35da434a811496b1. Recheck final CI after fixture updates for units 7, 12, 13 and network retry on unit 6.",
   "commands": [
     "cargo fmt --all --check",
     "cargo clippy --locked --workspace --all-targets -- -D warnings",
@@ -74,7 +76,6 @@
     "bash audit/quality-parity/episodes.sh --drafts",
     "bash scripts/build-pages-preview.sh",
     "python3 audit/prepare-github-pages-release.py",
-    "AUREKA_DRAFT_DRIVER=<browser-github-production.mjs with Playwright> AUREKA_AUTH_PROVIDER=supabase bash audit/quality-parity/episodes.sh --drafts",
     "cargo audit --no-fetch (both lockfiles)",
     "git diff --cached --check",
     "git diff --cached | gitleaks stdin --redact --no-banner",
@@ -115,5 +116,5 @@
     "audit/quality-parity/worker-drafts.sh",
     "audit/quality-parity/worker-drafts.mjs"
   ],
-  "next": "Run final browser tests on pinned revisions, verify protected Worker and database integration, all release evidence and per-unit acceptance. Preserve the existing clinical register until then."
+  "next": "Verify protected integration, staff access and release evidence, official dashboard, import, other grains, mixed units and per-unit UAT. Preserve the existing clinical register until then."
 }
