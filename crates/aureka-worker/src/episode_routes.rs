@@ -4,7 +4,7 @@ use crate::native_auth::AuthError;
 use crate::native_auth_routes::{
     ORIGIN, bounded_staff_body, connect_binding, fail, respond, token,
 };
-use aureka_engine::episode::Request as Input;
+use aureka_engine::episode::{MAX_BODY_BYTES, Request as Input};
 use futures_util::{
     future::{Either, select},
     pin_mut,
@@ -39,7 +39,7 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
     for b in Sha256::digest(bearer.as_bytes()) {
         let _ = write!(digest, "{b:02x}");
     }
-    let Ok(input) = bounded_staff_body::<Input>(&mut req, 32768).await else {
+    let Ok(input) = bounded_staff_body::<Input>(&mut req, MAX_BODY_BYTES).await else {
         return fail(AuthError::Invalid, true);
     };
     if !input.valid()

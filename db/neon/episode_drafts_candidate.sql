@@ -77,15 +77,30 @@ BEGIN
      'profiles',profiles,'drafts',drafts);
  END IF;
  IF payload->>'catalog' IS DISTINCT FROM fingerprint THEN RETURN '{"status":409}'; END IF;
+ -- Check shape before casting. Invalid submissions must not abort the transaction.
+ IF jsonb_typeof(payload->'id') IS DISTINCT FROM 'string'
+    OR (payload->>'id') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+    OR payload->>'id'='00000000-0000-0000-0000-000000000000'
+    OR jsonb_typeof(payload->'revision') IS DISTINCT FROM 'number'
+    OR (payload->>'revision') !~ '^[0-9]{1,10}$'
+    OR octet_length(payload::text)>65536
+    OR jsonb_typeof(payload->'fields') IS DISTINCT FROM 'object'
+    OR jsonb_typeof(payload->'answers') IS DISTINCT FROM 'object'
+    OR payload - ARRAY['id','revision','catalog','answers','fields'] <> '{}'
+ THEN RETURN '{"status":400}'; END IF;
  fields:=payload->'fields'; answers:=payload->'answers';
+ IF (payload->>'revision')::bigint>=2147483647
+    OR EXISTS(SELECT FROM jsonb_each(fields) f WHERE jsonb_typeof(f.value)<>'string'
+              OR octet_length(f.value#>>'{}')>2048)
+    OR EXISTS(SELECT FROM jsonb_each(answers) a WHERE jsonb_typeof(a.value)<>'object')
+ THEN RETURN '{"status":400}'; END IF;
  rec:=(payload->>'id')::uuid; rev:=(payload->>'revision')::integer;
- IF rec IS NULL OR rev IS NULL OR rev<0 OR rev>=2147483647 OR octet_length(payload::text)>65536
-     OR jsonb_typeof(fields) IS DISTINCT FROM 'object' OR jsonb_typeof(answers) IS DISTINCT FROM 'object'
-     OR payload - ARRAY['id','revision','catalog','answers','fields'] <> '{}'
-     OR EXISTS(SELECT FROM jsonb_each(fields) f WHERE jsonb_typeof(f.value)<>'string')
-     THEN RETURN '{"status":400}'; END IF;
  entry:=fields->>(CASE unit WHEN 6 THEN 'Waktu Masuk' WHEN 12 THEN 'Tanggal Dilayani' WHEN 31 THEN 'Tanggal Berkunjung'
     WHEN 34 THEN 'Tanggal Kunjungan' WHEN 35 THEN 'Tanggal Visite' ELSE 'Tanggal Masuk' END);
+ IF entry IS NULL OR NOT pg_input_is_valid(left(entry,10),'date')
+    OR (CASE WHEN unit=6 THEN entry !~ '^2026-[0-9]{2}-[0-9]{2}T([01][0-9]|2[0-3]):[0-5][0-9]$'
+            ELSE entry !~ '^2026-[0-9]{2}-[0-9]{2}$' END)
+ THEN RETURN '{"status":400}'; END IF;
  day:=left(entry,10)::date;
  mr:=btrim(fields->>(CASE WHEN unit=36 THEN 'No. RM' ELSE 'No. Rekam Medis' END));
  IF (unit=4 AND coalesce(fields->>'Jenis Tindakan','') NOT IN ('','Elektif','Cyto')) OR day IS NULL OR extract(year FROM day)<>2026 OR nullif(mr,'') IS NULL
@@ -96,12 +111,15 @@ BEGIN
  INTO resolved FROM jsonb_each(answers) a
  JOIN jsonb_array_elements(profiles) p ON p->>'code'=a.key
  CROSS JOIN LATERAL jsonb_array_elements(p->'options_json') o
- WHERE o->>'label'=a.value->>'answer' AND coalesce(o->'code','null')=a.value->'code'
+ WHERE jsonb_typeof(a.value->'answer')='string'
+    AND octet_length(a.value->>'answer') BETWEEN 1 AND 2048
+    AND o->>'label'=a.value->>'answer' AND coalesce(o->'code','null')=a.value->'code'
     AND a.value - ARRAY['answer','code','free_text']='{}'
     AND CASE WHEN p->>'input_mode'='free_text_event'
-      THEN (o->>'code'='1' AND coalesce(a.value->>'free_text','')='')
+      THEN (o->>'code'='1' AND (NOT (a.value ? 'free_text') OR a.value->'free_text'='""'::jsonb))
         OR (o->>'code'='3' AND jsonb_typeof(a.value->'free_text')='string'
-            AND length(btrim(a.value->>'free_text')) BETWEEN 1 AND 512)
+            AND octet_length(a.value->>'free_text') BETWEEN 1 AND 512
+            AND (a.value->>'free_text') ~ '[^[:space:]]')
       ELSE NOT (a.value ? 'free_text') END;
  IF jsonb_array_length(resolved)<>(SELECT count(*) FROM jsonb_object_keys(answers))
     OR jsonb_array_length(resolved)<>(SELECT count(DISTINCT v->>'id') FROM jsonb_array_elements(resolved) v)

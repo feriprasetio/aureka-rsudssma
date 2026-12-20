@@ -238,3 +238,22 @@ test("episode drafts require a separate capability, bounded JSON, and an opaque 
   assert.match(response.headers.get("cache-control"),/no-store/);
   assert.equal(calls,1);
 });
+
+test("episode gateway measures the 32 KiB envelope in UTF-8 bytes",async()=>{
+  const path="/api/v1/quality/episode-drafts";
+  const headers={Origin:origin,"Content-Type":"application/json","CF-Connecting-IP":"192.0.2.1",Authorization:"Bearer "+"a".repeat(64)};
+  const post=body=>gateway.fetch(new Request(host+path,{method:"POST",headers,body}),env);
+  const body=JSON.stringify({room:6,save:null});
+  const exact=body.padEnd(32768);
+  let calls=0;
+  const env={AUREKA_EPISODE_DRAFTS_ENABLED:"1",AUREKA_API:{fetch:async r=>{
+    calls++;
+    assert.equal(await r.text(),exact);
+    return Response.json({status:200,room:6});
+  }}};
+  assert.equal((await post(exact)).status,200);
+  const multibyte=JSON.stringify({room:6,save:"é".repeat(16384)});
+  assert.ok(multibyte.length<32768);
+  assert.equal((await post(multibyte)).status,400);
+  assert.equal(calls,1);
+});

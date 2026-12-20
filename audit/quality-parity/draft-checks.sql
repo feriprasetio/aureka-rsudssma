@@ -19,7 +19,7 @@ $matrix$;
 DO $test$
 DECLARE
  pic text:=public.test_session(2); peer text:=public.test_session(4);
- init jsonb; req jsonb; reply jsonb;
+ init jsonb; req jsonb; reply jsonb; bad jsonb;
 BEGIN
  ASSERT NOT has_table_privilege(current_user,'aureka_quality.quality_records','SELECT');
  ASSERT NOT has_table_privilege(current_user,'aureka_quality.quality_record_responses','INSERT');
@@ -37,6 +37,17 @@ BEGIN
  ASSERT aureka_quality.episode_draft(pic,6,req||'{"status":"ready"}')->>'status'='400';
  ASSERT aureka_quality.episode_draft(pic,6,req||'{"catalog":"stale"}')->>'status'='409';
  ASSERT aureka_quality.episode_draft(pic,6,jsonb_set(req,'{answers,6.1,code}','2'))->>'status'='400';
+ FOREACH bad IN ARRAY ARRAY[
+   req||'{"id":"invalid"}', req||'{"revision":9999999999}', req||'{"revision":"1"}',
+   req||'{"answers":{"6.1":1}}', req||'{"fields":false}',
+   jsonb_set(req,'{fields,Waktu Masuk}','"2026-02-29T01:00"'),
+   jsonb_set(req,'{fields,Waktu Masuk}','"2026-01-01T24:00"'),
+   jsonb_set(req,'{fields,Waktu Masuk}','"2026-01-01"'),
+   jsonb_set(req,'{fields,Nama Pasien}',to_jsonb(repeat('é',1025)))
+ ] LOOP
+   ASSERT aureka_quality.episode_draft(pic,6,bad)->>'status'='400';
+ END LOOP;
+ ASSERT aureka_quality.episode_draft(pic,6,NULL)->'drafts'='[]';
  reply:=aureka_quality.episode_draft(pic,6,req);
  ASSERT reply->>'revision'='1';
  ASSERT aureka_quality.episode_draft(pic,6,req)->>'status'='409';
@@ -58,6 +69,26 @@ BEGIN
  ASSERT (SELECT count(*)=1 FROM aureka_quality.quality_records WHERE status='draft' AND review_required);
 END
 $test$;
+-- Match the byte limit enforced by the Worker even with multibyte input.
+SET ROLE aureka_episode_runtime;
+DO $stock$
+DECLARE
+ token text:=public.test_session(1); init jsonb; req jsonb; detail text;
+BEGIN
+ init:=aureka_quality.episode_draft(token,22,NULL);
+ req:=jsonb_build_object('id',init->'id','catalog',init->'catalog','revision',0,
+     'fields',jsonb_build_object('Nama Pasien','SYNTHETIC','No. Rekam Medis','000001','Tanggal Masuk','2026-02-03'),
+     'answers','{"22.2":{"answer":"Terjadi kekosongan obat","code":3}}'::jsonb);
+ FOREACH detail IN ARRAY ARRAY['',E' \t',repeat('é',257)] LOOP
+   ASSERT aureka_quality.episode_draft(token,22,jsonb_set(req,'{answers,22.2,free_text}',to_jsonb(detail)))->>'status'='400';
+ END LOOP;
+ ASSERT aureka_quality.episode_draft(token,22,NULL)->'drafts'='[]';
+ req:=jsonb_set(req,'{answers,22.2,free_text}',to_jsonb(repeat('é',256)));
+ ASSERT aureka_quality.episode_draft(token,22,req)->>'status'='200';
+ ASSERT aureka_quality.episode_draft(token,22,NULL)#>'{drafts,0,answers}'=req->'answers';
+END
+$stock$;
+RESET ROLE;
 UPDATE aureka_quality.quality_records SET status='validated';
 SET ROLE aureka_episode_runtime;
 DO $test$ BEGIN
