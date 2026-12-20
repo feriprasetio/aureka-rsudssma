@@ -30,6 +30,9 @@ mod workspace_forms;
 #[cfg(target_arch = "wasm32")]
 mod workbook_workspace;
 
+#[cfg(target_arch = "wasm32")]
+mod worksheet_import;
+
 #[cfg(test)]
 mod worksheet;
 
@@ -455,10 +458,14 @@ mod preview {
                                         <span>"Impor"</span>
                                     </summary>
                                     <nav aria-label="Pilih tujuan impor">
-                                        <strong>"Periksa berkas"</strong>
-                                        <p>"Pilih tujuan. Berkas diperiksa di perangkat Anda."</p>
+                                        <strong>"Impor Excel"</strong>
+                                        <p>"Pilih worksheet untuk menampilkan tabel."</p>
                                         {aureka_contracts::navigation::CENTRAL_IMPORT_TARGETS.iter().map(|target|view!{
-                                            <a href=target.href>{target.label}</a>
+                                            <a href=target.href class:current-sheet=move || resolved_route.get().is_some_and(|route| route == aureka_contracts::navigation::resolve_workspace_hash(target.href))>
+                                                <crate::worksheet_import::SheetIcon/>
+                                                <span>{target.label}</span>
+                                                <svg class="import-next" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>
+                                            </a>
                                         }).collect_view()}
                                     </nav>
                                 </details>
@@ -843,13 +850,16 @@ mod preview {
                                         verified_account.then(|| view! {
                                             <crate::native_session_client::VerifiedAccountWorkspace login=login account_name=account_name notice=account_notice busy=account_busy security=destination.section == "security"/>
                                         })}
+                                        {staff_layout.then(||aureka_contracts::navigation::CENTRAL_IMPORT_TARGETS.iter().find(|t|
+                                            aureka_contracts::navigation::resolve_workspace_hash(t.href) == destination
+                                        )).flatten().map(|target| view!{
+                                            <crate::worksheet_import::WorksheetImport title=target.label logbook=destination.section=="audit-indicators"/>
+                                        })}
                                         {has_catalog.then(||view!{<crate::quality_catalog::QualityCatalog login=login section=destination.section.clone() reader=hosted_quality/>})}
                                         {(hosted_quality && !has_catalog).then(|| view! { <crate::quality_aggregate::HostedQualityReader login=login profile_only=destination.section == "profile-indicators"/> })}
                                         {(destination.module == Module::Nara).then(|| view! {
                                             <crate::nara_workspace::HostedNara/>
                                         })}
-                                        {(production && destination.module == Module::Quality && destination.section == "audit-indicators")
-                                            .then(|| view!{<crate::workbook_workspace::WorkbookWorkspace/>})}
                                         {if production {
                                             if !has_catalog && !hosted_quality && destination.module != Module::Nara && !(destination.module == Module::Settings && matches!(destination.section.as_str(),"profile" | "security" | "appearance")) {
                                                 view!{<crate::empty_workspace::RegisterTable destination=destination.clone()/>}.into_any()

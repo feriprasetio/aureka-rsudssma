@@ -51,14 +51,14 @@
     const link = event.target.closest('.import-center a');
     if (!link) return;
     imports()?.removeAttribute('open');
-    const focusFile = () => requestAnimationFrame(() => {
+    const openImport = () => requestAnimationFrame(() => {
       if (location.hash !== link.hash) return;
-      const file = find('#workbook-inspector input[type="file"]');
-      file?.focus();
-      file?.scrollIntoView({block:"center"});
+      const trigger = find('#worksheet-open');
+      trigger?.focus({preventScroll:true});
+      trigger?.click();
     });
-    if (location.hash === link.hash) focusFile();
-    else window.addEventListener('hashchange', focusFile, {once:true});
+    if (location.hash === link.hash) openImport();
+    else window.addEventListener('hashchange', openImport, {once:true});
   });
   function dismiss(target) {
     if (!target.closest('.account-menu')) account()?.removeAttribute('open');
