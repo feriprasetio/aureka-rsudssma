@@ -115,6 +115,8 @@ mod ui {
             match response.status() {
                 200 => parse(&response.text().await.map_err(|_| OFFLINE)?),
                 401 | 403 => Err(DENIED),
+                429 => Err("Batas permintaan tercapai. Coba lagi beberapa saat lagi."),
+                409 => Err("Versi katalog berubah. Muat ulang sebelum melanjutkan."),
                 _ => Err(OFFLINE),
             }
         }
@@ -141,7 +143,7 @@ mod ui {
             <div class="table-scroll staff-table" tabindex="0" role="region" aria-label="Katalog mutu">
                 <table class="portal-table" aria-label="Katalog mutu">
                     <thead><tr>{headers(&section,false).into_iter().map(|name|view!{<th scope="col">{name}</th>}).collect_view()}</tr></thead>
-                    <tbody><tr><td class="table-message" colspan="5"><p role=if failed{"alert"}else{"status"}>{message}</p></td></tr></tbody>
+                    <tbody><tr><td class="table-message" colspan="5"><p class="ui-notice" role=if failed{"alert"}else{"status"} data-state=if !failed{"loading"}else if message==DENIED{"unauthorized"}else if message==OFFLINE{"offline"}else if message.starts_with("Batas permintaan"){"quota_degraded"}else if message.starts_with("Versi katalog"){"conflict"}else{"error"}>{message}</p></td></tr></tbody>
                 </table>
             </div>
         }
@@ -374,7 +376,7 @@ mod ui {
                     <table class="portal-table" aria-label=heading>
                         <thead><tr>{columns.into_iter().map(|name|view!{<th scope="col">{name}</th>}).collect_view()}</tr></thead>
                         <tbody>
-                        {(count==0).then(||view!{<tr><td class="table-message" colspan="5">"Tidak ada hasil untuk pilihan ini."</td></tr>})}
+                        {(count==0).then(||view!{<tr><td class="table-message" colspan="5">"Tidak ada hasil untuk pilihan ini. Ubah filter atau hapus pencarian."</td></tr>})}
                         {items.into_iter().skip(start).take(SIZE).map(|i|{
                             let row=rows[i].clone();
                             if mapping {

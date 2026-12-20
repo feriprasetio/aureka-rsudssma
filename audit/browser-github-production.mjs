@@ -222,9 +222,10 @@ try {
   await assertLegacyControls(page);
     const account=page.locator(".account-menu summary");
     const menu=page.locator("#mobile-menu-toggle");
-    if(size.width<=768){
+    if(size.width<960){
       await menu.click();
       await page.locator("#workspace-nav.mobile-menu-open").waitFor();
+      await page.keyboard.press("Escape");
     }
     for(const [trigger,popup] of [[".account-menu summary",".account-menu-panel"],[".import-center summary",".import-center nav"],["#header-appearance-trigger",".workspace-header-preferences"],[".header-search-trigger","#workspace-search-panel"]]){
       await page.locator(trigger).click();
@@ -673,7 +674,7 @@ try {
   assert.equal(routes.length,64);
   assert.equal(new Set(routes.map(([hash])=>hash)).size,64);
   const coverage=[];
-  for(const viewport of [{width:390,height:844},{width:1366,height:768}]){
+  for(const viewport of [320,390,768,1024,1366,1440,1920].map(width=>({width,height:844}))){
     await page.setViewportSize(viewport);
     for(const [hash,section,module] of routes){
       await page.evaluate(hash=>{window.location.hash=hash;},hash);

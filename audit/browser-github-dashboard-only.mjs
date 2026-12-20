@@ -139,7 +139,7 @@ try {
     await query.fill("Clinical Pathway");
     await page.locator(".workspace-search-results a").first().waitFor();
     await query.press("Escape");
-    assert.equal(await query.isVisible(),false);
+    await query.waitFor({state:"hidden"});
     assert.equal(await search.getAttribute("aria-expanded"),"false");
   }
   await page.setViewportSize({width:1864,height:980});
@@ -158,7 +158,7 @@ try {
   const management=await page.locator("#dashboard-management").boundingBox();
   const insights=await page.locator(".dashboard-insights").boundingBox();
   assert.ok(management.x+management.width<=insights.x && Math.abs(management.y-insights.y)<2);
-  await page.setViewportSize({width:844,height:390});
+  await page.setViewportSize({width:960,height:390});
   await page.goto(base.href+"#/indikator-mutu");
   await page.locator("#workspace-route").waitFor();
   await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));
@@ -186,7 +186,7 @@ try {
   await page.locator('#workspace-route[data-workspace-section="fmea-overview"]').waitFor();
   assert.equal(new URL(page.url()).hash,overview);
   // Exercise the actual public registry and preferences without API traffic.
-  for (const width of [360,768,1363]) {
+  for (const width of [320,360,768,1024,1363,1440,1920]) {
     await page.setViewportSize({width,height:844});
     for (const theme of ["alkadrie","minimalis","modern"]) for (const mode of ["light","dark"]) {
       await page.goto(base.href+"#/dashboard");

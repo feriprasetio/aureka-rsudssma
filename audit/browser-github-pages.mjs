@@ -51,7 +51,7 @@ try {
       window.dispatchEvent(new StorageEvent('storage',{key:'aureka-mode-preference',storageArea:localStorage}));
     }, [theme, mode]);
   };
-  for(const width of [320,390,768,1363,1440]){
+  for(const width of [320,390,768,1024,1363,1440,1920]){
     await page.setViewportSize({width,height:936});
     for(const theme of ['alkadrie','minimalis','modern']){
       for(const mode of ['light','dark','system']){
@@ -141,13 +141,13 @@ try {
   const brandTheme = await page.locator('#theme').inputValue();
   const brandMode = await page.locator('#mode').inputValue();
   await page.locator('#mode').selectOption('light');
-  for (const [theme, expected] of [['alkadrie','rgb(21, 132, 63)'],['minimalis','rgb(24, 24, 27)'],['modern','rgb(147, 187, 255)']]) {
+  for (const [theme, expected] of [['alkadrie','rgb(15, 118, 110)'],['minimalis','rgb(23, 23, 23)'],['modern','rgb(30, 58, 95)']]) {
     await page.locator('#theme').selectOption(theme);
     await page.waitForFunction(expected=>getComputedStyle(document.querySelector('.brand .brand-primary')).fill===expected,expected);
     await page.waitForFunction(theme=>document.querySelector('#aureka-favicon')?.getAttribute('href')===`./favicon-${theme}-light.svg`,theme);
   }
   await page.locator('#mode').selectOption('dark');
-  for (const [theme, expected] of [['alkadrie','rgb(74, 222, 128)'],['minimalis','rgb(244, 244, 245)'],['modern','rgb(147, 187, 255)']]) {
+  for (const [theme, expected] of [['alkadrie','rgb(20, 184, 166)'],['minimalis','rgb(229, 229, 229)'],['modern','rgb(107, 158, 209)']]) {
     await page.locator('#theme').selectOption(theme);
     await page.waitForFunction(expected=>getComputedStyle(document.querySelector('.brand .brand-primary')).fill===expected,expected);
     await page.waitForFunction(theme=>document.querySelector('#aureka-favicon')?.getAttribute('href')===`./favicon-${theme}-dark.svg`,theme);
@@ -159,11 +159,11 @@ try {
   assert.equal(await page.locator('#actionable-dashboard').evaluate(el=>getComputedStyle(el).boxShadow),'none');
   // Workspace design v2 (owner-approved, DESIGN.md): KPI cards are flat bordered surfaces, never shadowed.
   assert.deepEqual(await page.locator('#dashboard-kpis .portal-card').first().evaluate(el=>{const c=getComputedStyle(el);return [c.boxShadow,c.borderTopStyle,c.borderTopLeftRadius]}),['none','solid','12px']);
-  for (const width of [390, 768, 769, 1280]) {
+  for (const width of [390, 768, 769, 959, 960, 1280]) {
     await page.setViewportSize({width,height:844});
     assert.equal(await page.locator('.brand .aureka-brand-compact').isVisible(),true);
-    assert.equal(await page.locator('.legacy-mobile-dock').isVisible(),width<=768);
-    assert.equal(await page.locator('#workspace-nav').isVisible(),width>768);
+    assert.equal(await page.locator('.legacy-mobile-dock').isVisible(),width<960);
+    assert.equal(await page.locator('#workspace-nav').isVisible(),width>=960);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   }
   await page.setViewportSize({width:390,height:844});
@@ -191,7 +191,7 @@ try {
   await page.locator('#mobile-menu-toggle').click();
   assert.equal(await page.locator('.legacy-lab').count(),0);
   assert.doesNotMatch(await page.locator('#workspace-nav').innerText(),developerCopy);
-  await page.locator('#mobile-menu-toggle').click();
+  await page.keyboard.press("Escape");
   for (const hash of ['#preview','#quality-preview','#staging-session','#clinical-form']) {
     await page.goto(base.href+hash);
     await page.locator('#actionable-dashboard').waitFor();
@@ -249,7 +249,7 @@ try {
       ['settings','#/pengaturan/appearance','Pengaturan'],
       ['nara','#/nara-ai','NARA AI'],
     ];
-    for (const width of [390,768,1363]) {
+    for (const width of [320,390,768,1024,1363,1440,1920]) {
       await page.setViewportSize({width,height:900});
       for (const [id,hash,module] of routes) {
         await page.goto(base.href+hash);

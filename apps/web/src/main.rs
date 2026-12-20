@@ -423,7 +423,7 @@ mod preview {
         let error = RwSignal::new(false);
         let main_content = NodeRef::<leptos::html::Main>::new();
         view! {
-            <div class="shell legacy-arctic-shell" class:staff-layout=move || staff_layout && !entry_route() data-entry=move || entry_route().to_string() data-theme=move || theme.get() data-mode=move || mode.get()
+            <div class="shell legacy-arctic-shell" class:sidebar-open=move || mobile_menu_open.get() class:staff-layout=move || staff_layout && !entry_route() data-entry=move || entry_route().to_string() data-theme=move || theme.get() data-mode=move || mode.get()
                 data-aureka-text-size=move || appearance.get().value("textSize")
                 data-aureka-density=move || appearance.get().value("density")
                 data-aureka-table-density=move || appearance.get().value("tableDensity")
@@ -556,7 +556,6 @@ mod preview {
                 </header>
                 <div class="layout">
                     <Show when=move || !entry_route()>
-                    <aside class="sidebar">
                         <div class="legacy-mobile-dock" aria-label="Navigasi utama AUREKA">
                             {[
                                 (Module::Home, "Ringkasan", "#/dashboard", "M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6"),
@@ -594,6 +593,8 @@ mod preview {
                                 <span>"Lainnya"</span>
                             </button>
                         </div>
+                    <div class="sidebar-backdrop" aria-hidden="true"></div>
+                    <aside class="sidebar">
                         <nav id="workspace-nav" aria-label="Kategori utama AUREKA"
                             class:mobile-menu-open=move || mobile_menu_open.get()
                             on:keydown=move |event| {
@@ -714,6 +715,12 @@ mod preview {
                     </aside>
                     </Show>
                     <main id="main-content" class="main" tabindex="-1" node_ref=main_content>
+                        <div id="network-notice" class="ui-notice" data-state="offline" role="status" hidden>
+                            "Anda sedang luring. Periksa koneksi sebelum memuat atau menyimpan perubahan."
+                        </div>
+                        <div class="ui-feedback" aria-live="polite" aria-atomic="true">
+                            <div class="ui-toast" hidden><span></span><button type="button" class="ghost icon-button" aria-label="Tutup pemberitahuan">"×"</button></div>
+                        </div>
                         {move || (dashboard_only && !landing_route() && !show_dashboard()).then(|| view! {
                             <p id="dashboard-only-status" class="hint" role="status">"Pratinjau tanpa akses data produksi"</p>
                         })}
@@ -736,6 +743,7 @@ mod preview {
                             let has_catalog = production && crate::native_session_client::managed_google_configured()
                                 && (hosted_quality || (destination.module == Module::Quality && matches!(destination.section.as_str(), "audit-indicators" | "spm" | "result-category"))
                                     || (destination.module == Module::Settings && destination.section == "units"));
+                            let has_tabs = !sections.is_empty();
                             let clinical = (destination.module == Module::Clinical
                                 && destination.section == "audit-pathway")
                                 .then(|| diagnosis_slug(&route_hash.get()).map(str::to_owned));
@@ -751,7 +759,7 @@ mod preview {
                                         <crate::adaptive_layout::WorkspaceTabs sections=sections destination=destination.clone()/>
                                     })}
                                     <div class="frame-body">
-                                    <div class="frame-canvas">
+                                    <div class="frame-canvas" id="workspace-content" role=has_tabs.then_some("tabpanel") aria-label="Isi halaman" tabindex="0">
                                     {(staff_layout && destination.module == Module::Safety && destination.section == "overview").then(||view!{
                                         <section class="safety-board" aria-label="Alur keselamatan pasien">
                                             <p>"Utamakan perbaikan sistem. Tinjau setiap kejadian sesuai kewenangan tim keselamatan pasien."</p>
