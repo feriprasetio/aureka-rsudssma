@@ -7,6 +7,8 @@ use leptos::prelude::*;
 use serde_json::json;
 use std::fmt::Write;
 use wasm_bindgen_futures::JsFuture;
+const SHEET_COLUMNS: [&str; 5] = ["Lembar", "Sel terisi", "Baris", "Kolom", "Sel error"];
+
 pub(crate) fn data_url(text: &str) -> String {
     let mut out = String::from("data:text/csv;charset=utf-8,");
     for byte in text.bytes() {
@@ -68,9 +70,17 @@ pub fn WorkbookWorkspace() -> impl IntoView {
         }>"Periksa file"</button>
         <button type="button" class="secondary" on:click=move|_|{invalidate();if let Some(el)=selected.get_untracked(){el.set_value("");}}>"Bersihkan"</button></div>
         <p role="status">{move||status.get()}</p>
+        {move||report.with(|state|state.is_none()).then(||view!{
+            <div class="table-scroll staff-table" role="region" tabindex="0" aria-label="Lembar kerja Excel">
+                <table class="portal-table" aria-label="Lembar kerja Excel">
+                    <thead><tr>{SHEET_COLUMNS.into_iter().map(|name|view!{<th scope="col">{name}</th>}).collect_view()}</tr></thead>
+                    <tbody><tr><td colspan="5" class="table-message">{move||if busy.get(){"Membaca lembar kerja…"}else{"Periksa file untuk melihat rincian setiap lembar kerja."}}</td></tr></tbody>
+                </table>
+            </div>
+        })}
         {move || report.with(|report| report.as_ref().map(|report| {
             let label = report.hint.as_ref().map_or("Tidak dikenali", |hint| hint.unit);
-            let headers = ["Lembar", "Sel terisi", "Baris", "Kolom", "Sel error"];
+            let headers = SHEET_COLUMNS;
             let exported = report.sheets.iter().map(|sheet| vec![
                 json!(sheet.index), json!(sheet.used_cells), json!(sheet.rows),
                 json!(sheet.columns), json!(sheet.error_cells),
@@ -85,8 +95,8 @@ pub fn WorkbookWorkspace() -> impl IntoView {
                     } else {
                         "Struktur atau petunjuk unit tidak cocok; perlu telaah."
                     }}</p>
-                    <div class="table-scroll">
-                        <table class="portal-table">
+                    <div class="table-scroll staff-table" tabindex="0" role="region" aria-label="Rincian lembar kerja Excel">
+                        <table class="portal-table" aria-label="Rincian lembar kerja Excel">
                             <thead><tr>{headers.into_iter().map(|text| view! {
                                 <th scope="col">{text}</th>
                             }).collect_view()}</tr></thead>

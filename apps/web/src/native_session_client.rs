@@ -416,11 +416,16 @@ pub fn VerifiedAccountWorkspace(
         <section id="verified-account-workspace" class="portal workspace-form" aria-labelledby="verified-account-title">
             <h2 id="verified-account-title">{if security { "Keamanan sesi" } else { "Profil akun aktif" }}</h2>
             {move || login.with(|v| v.as_ref().map(|item| item.session.clone())).map(|session| view! {
-                <dl class="portal-grid">
-                    <div><dt>"Status sesi"</dt><dd id="verified-session-status">{if session.must_change_password { "Wajib mengganti kata sandi" } else { "Terverifikasi" }}</dd></div>
-                    <div><dt>"Peran akun"</dt><dd id="verified-account-role">{session.role_code}</dd></div>
-                    <div><dt>"Unit utama"</dt><dd id="verified-account-unit">{session.primary_room_id.map_or_else(|| "Belum ditetapkan".into(), |id| format!("Unit {id}"))}</dd></div>
-                </dl>
+                <div class="table-scroll staff-table" tabindex="0" role="region" aria-label="Rincian sesi">
+                    <table class="portal-table" aria-label="Rincian sesi">
+                        <thead><tr><th scope="col">"Atribut"</th><th scope="col">"Akun aktif"</th></tr></thead>
+                        <tbody>
+                    <tr><th scope="row">"Status sesi"</th><td id="verified-session-status">{if session.must_change_password { "Wajib mengganti kata sandi" } else { "Terverifikasi" }}</td></tr>
+                    <tr><th scope="row">"Peran akun"</th><td id="verified-account-role">{session.role_code}</td></tr>
+                    <tr><th scope="row">"Unit utama"</th><td id="verified-account-unit">{session.primary_room_id.map_or_else(|| "Belum ditetapkan".into(), |id| format!("Unit {id}"))}</td></tr>
+                        </tbody>
+                    </table>
+                </div>
                 <p class="hint">"Hubungi administrator untuk memperbarui profil atau unit Anda."</p>
                 <div class="actions">
                     <button id="verified-account-refresh" type="button" disabled=move || busy.get() on:click=move |_| refresh_session(login, account_name, notice, busy)>"Periksa ulang sesi"</button>

@@ -726,9 +726,9 @@ mod preview {
                                     "quality-overview" | "quality-reporting" | "result-unit"
                                 );
                             let hosted_quality = production && (show_quality || (destination.module == Module::Quality && destination.section == "profile-indicators")) && crate::native_session_client::managed_google_configured();
-                            let has_catalog = production && destination.module == Module::Quality
-                                && crate::native_session_client::github_release_location()
-                                && (hosted_quality || matches!(destination.section.as_str(), "audit-indicators" | "spm" | "result-category"));
+                            let has_catalog = production && crate::native_session_client::managed_google_configured()
+                                && (hosted_quality || (destination.module == Module::Quality && matches!(destination.section.as_str(), "audit-indicators" | "spm" | "result-category"))
+                                    || (destination.module == Module::Settings && destination.section == "units"));
                             let clinical = (destination.module == Module::Clinical
                                 && destination.section == "audit-pathway")
                                 .then(|| diagnosis_slug(&route_hash.get()).map(str::to_owned));
@@ -771,7 +771,7 @@ mod preview {
                                             </details>
                                         })
                                     }
-                                    {(!dashboard_only && !match destination.module {
+                                    {(!dashboard_only && !production && !match destination.module {
                                         Module::Home | Module::Nara | Module::Insights | Module::Analytics | Module::Secretariat | Module::Settings => true,
                                         Module::Clinical => matches!(destination.section.as_str(), "audit-pathway" | "realcost" | "audit-clinical" | "audit-death" | "result-clinical-death" | "pathway-analysis" | "pathway-manual"),
                                         Module::Quality => matches!(destination.section.as_str(), "quality-overview" | "quality-reporting" | "result-unit" | "profile-indicators" | "quality-reconciliation" | "audit-indicators" | "pic-performance" | "sop" | "result-category" | "spm"),
@@ -852,7 +852,7 @@ mod preview {
                                             .then(|| view!{<crate::workbook_workspace::WorkbookWorkspace/>})}
                                         {if production {
                                             if !has_catalog && !hosted_quality && destination.module != Module::Nara && !(destination.module == Module::Settings && matches!(destination.section.as_str(),"profile" | "security" | "appearance")) {
-                                                view!{<p id="workspace-data-unavailable" role="status">"Data untuk bagian ini belum tersedia. Hubungi Komite PMKP jika Anda membutuhkan bantuan."</p>}.into_any()
+                                                view!{<crate::empty_workspace::RegisterTable destination=destination.clone()/>}.into_any()
                                             } else { ().into_any() }
                                         }else if !hosted_quality && !(destination.module==Module::Settings && destination.section=="appearance") {
                                             view!{<crate::empty_workspace::EmptyWorkspace destination=destination.clone()/>}.into_any()

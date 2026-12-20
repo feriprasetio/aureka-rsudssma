@@ -79,6 +79,40 @@ pub fn profile_path(code: &str) -> Option<String> {
 #[cfg(target_arch = "wasm32")]
 use leptos::prelude::*;
 #[cfg(target_arch = "wasm32")]
+pub(super) fn record_table(
+    headers: &[String],
+    title: &str,
+    body: impl IntoView + 'static,
+) -> impl IntoView {
+    let caption = title.to_owned();
+    let columns = headers
+        .iter()
+        .map(|v| view! {<th scope="col">{v.clone()}</th>})
+        .collect_view();
+    view! {
+        <div class="table-scroll staff-table record-table" tabindex="0" role="region" aria-label="Kolom register">
+            <table class="portal-table"><caption>{caption}</caption><thead><tr>{columns}</tr></thead>
+                <tbody>{body}</tbody>
+            </table>
+        </div>
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+pub(super) fn register_status(
+    headers: &[String],
+    title: &str,
+    message: &'static str,
+) -> impl IntoView {
+    let count = headers.len().to_string();
+    record_table(
+        headers,
+        title,
+        view! {<tr><td class="table-message" colspan=count><span role="status">{message}</span></td></tr>},
+    )
+}
+
+#[cfg(target_arch = "wasm32")]
 #[component]
 pub fn UnitLogbook(
     catalog: std::sync::Arc<Value>,
@@ -126,21 +160,29 @@ pub fn UnitLogbook(
                     method==Grain::PatientEpisode && aureka_engine::episode::admission(*n).is_some()
                     && rows.iter().all(|p|p["measurement_grain"]=="patient_episode"));
                 let info=format!("{} kolom · {} isian · {} indikator",layout["headers"].as_array()?.len(),layout["fields"].as_array()?.len(),rows.len());
-                let columns=layout["headers"].as_array()?.iter().map(|v|view!{<th scope="col">{v.as_str().unwrap_or_default().to_owned()}</th>}).collect_view();
+                let columns=layout["headers"].as_array()?.iter().map(|v|v.as_str().unwrap_or_default().to_owned()).collect::<Vec<_>>();
+                let title=format!("Logbook · {selected}");
+                let table=if let Some(n)=draft_room {
+                    view!{<crate::episode_drafts::EpisodeDrafts login=login room=n locked=locked headers=columns title=title/>}.into_any()
+                }else{
+                    register_status(&columns,&title,"Data catatan belum terhubung. Daftar indikator unit tersedia di bawah.").into_any()
+                };
                 let fields=layout["fields"].as_array()?.iter().map(|v|view!{<li data-kind=v[1].as_str().unwrap_or_default().to_owned()>{v[0].as_str().unwrap_or_default().to_owned()}</li>}).collect_view();
                 let measures=rows.iter().map(|p|{
                     let title=format!("{} · {}",p["code"].as_str().unwrap_or_default(),p["title"].as_str().unwrap_or_default());
                     let chosen=focus_code.as_ref().is_some_and(|code|p["code"]==code.as_str());
-                    view!{<li class:focused-indicator=chosen>{title}" — "{decode(&p["measurement_grain"]).map(label)}</li>}
+                    view!{<tr class:focused-indicator=chosen><td>{title}</td><td>{decode(&p["measurement_grain"]).map(label)}</td><td>{p["target_text"].as_str().filter(|t|!t.is_empty()).unwrap_or("—").to_owned()}</td></tr>}
                 }).collect_view();
                 Some(view!{
                     <div class="register-summary"><h3>{label(method)}</h3><span>{info}</span></div>
-                    {draft_room.map(|n|view!{<crate::episode_drafts::EpisodeDrafts login=login room=n locked=locked/>})}
-                    <div class="table-scroll" tabindex="0" role="region" aria-label="Kolom register">
-                        <table class="portal-table"><caption>"Kolom register · "{selected}</caption><thead><tr>{columns}</tr></thead></table>
-                    </div>
+                    {table}
                     <details class="register-fields"><summary>"Isian logbook"</summary><ol>{fields}</ol></details>
-                    <details open=focus_code.is_some()><summary>"Penilaian Indikator Mutu"</summary><ul>{measures}</ul></details>
+                    <div class="table-scroll staff-table unit-indicators" tabindex="0" role="region" aria-label="Penilaian Indikator Mutu">
+                        <table class="portal-table"><caption>"Penilaian Indikator Mutu"</caption>
+                            <thead><tr><th scope="col">"Indikator"</th><th scope="col">"Pencatatan"</th><th scope="col">"Target"</th></tr></thead>
+                            <tbody>{measures}</tbody>
+                        </table>
+                    </div>
                     <p class="register-note">{if draft_room.is_some(){"Draf pribadi belum masuk laporan tervalidasi."}else{"Logbook ini hanya dapat dibaca. Penyimpanan untuk unit ini belum aktif."}}</p>
                 })
             }}

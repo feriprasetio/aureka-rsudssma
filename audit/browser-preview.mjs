@@ -176,7 +176,7 @@ try {
  const appearanceShell = appearance.locator('.shell');
  await appearance.evaluate(()=>window.addEventListener('aureka:appearance-change',e=>{window.lastAppearance=e.detail;}));
  for (const [label, value, attribute] of preferences) {
-   await settings.getByLabel(label).selectOption(value);
+   await settings.getByRole("combobox",{name:label,exact:true}).selectOption(value);
    assert.equal(await appearanceShell.getAttribute(attribute), value);
    assert.equal(await appearance.locator('html').getAttribute(attribute), value);
  }
@@ -185,7 +185,7 @@ try {
  await appearance.reload();
  await settings.waitFor();
  for (const [label, value, attribute] of preferences) {
-   assert.equal(await settings.getByLabel(label).inputValue(), value);
+   assert.equal(await settings.getByRole("combobox",{name:label,exact:true}).inputValue(), value);
    assert.equal(await appearanceShell.getAttribute(attribute), value);
  }
  assert.equal(await appearance.locator('.main').evaluate(el => getComputedStyle(el).maxWidth), '1000px');
@@ -193,7 +193,7 @@ try {
  await appearance.reload();
  await settings.waitFor();
  for (const [label, , attribute, defaultValue] of preferences) {
-   assert.equal(await settings.getByLabel(label).inputValue(), defaultValue);
+   assert.equal(await settings.getByRole("combobox",{name:label,exact:true}).inputValue(), defaultValue);
    assert.equal(await appearanceShell.getAttribute(attribute), defaultValue);
  }
  assert.equal(await appearanceShell.getAttribute('data-theme'), 'modern');
@@ -861,7 +861,10 @@ try {
    const csv = await inspector.getByRole('link',{name:'Unduh ringkasan metadata CSV'}).getAttribute('href');
    assert.equal(decodeURIComponent(csv.split(',')[1]),'\uFEFFLembar;Sel terisi;Baris;Kolom;Sel error\r\n1;4;2;2;1\r\n2;1;1;1;0');
    await inspector.getByRole('button',{name:'Bersihkan',exact:true}).click();
-   assert.equal(await inspector.locator('tbody tr').count(),0);
+   assert.equal(await inspector.locator('tbody tr').count(),1);
+   assert.equal(await inspector.locator('tbody td[colspan="5"]').count(),1);
+   assert.equal(await inspector.locator('thead th').count(),5);
+   assert.equal(await inspector.locator('a[download]').count(),0);
  } finally {
    await rm(workbookDir,{recursive:true,force:true});
  }

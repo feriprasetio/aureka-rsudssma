@@ -1,5 +1,6 @@
 //! Staff-only drafts. Clinical text stays in component memory until explicit save.
 //! The metadata catalog cannot itself grant access to the editor.
+use crate::logbook::{record_table, register_status};
 use aureka_engine::{episode, logbook_form, native_session::Login};
 use leptos::prelude::*;
 use serde_json::{Value, json};
@@ -79,7 +80,13 @@ async fn call(login: Session, room: u32, save: Option<Value>) -> Result<Value, &
     result
 }
 #[component]
-pub fn EpisodeDrafts(login: Session, room: u32, locked: RwSignal<bool>) -> impl IntoView {
+pub fn EpisodeDrafts(
+    login: Session,
+    room: u32,
+    locked: RwSignal<bool>,
+    headers: Vec<String>,
+    title: String,
+) -> impl IntoView {
     let data = RwSignal::new(None::<Arc<Value>>);
     let message = RwSignal::new("");
     let busy = RwSignal::new(false);
@@ -138,21 +145,40 @@ pub fn EpisodeDrafts(login: Session, room: u32, locked: RwSignal<bool>) -> impl 
     };
     view! {<section class="episode-drafts" aria-label="Draf episode">
         {move||{
-            let Some(state)=data.get() else{return view!{<button type="button" disabled=move||busy.get() on:click=move|_|load()>"Buka draf episode"</button>}.into_any()};
+            let Some(state)=data.get() else{return view!{
+                {register_status(&headers,&title,"Buka draf untuk membaca catatan Anda di unit ini.")}
+                <button type="button" disabled=move||busy.get() on:click=move|_|load()>"Buka draf episode"</button>}.into_any()};
             if let Some(record)=selected.get(){
                 return view!{<DraftForm login=login room=room state=state record=record close=Callback::new(move|()|load())/>}.into_any()
             }
             let new=json!({"id":state["id"],"revision":0,"fields":{},"answers":{}});
-            let drafts=state["drafts"].as_array().unwrap().iter().enumerate().map(|(i,d)|{
-                let record=d.clone();
-                let current=d["catalog"]==state["catalog"];
-                let label=format!("Draf {} · {} · versi {}",i+1,text(&d["record_date"]),d["revision"]);
-                view!{<button type="button" disabled=!current on:click=move|_|{locked.set(true);selected.set(Some(record.clone()));}>{label}{(!current).then_some(" · profil berubah")}</button>}
-            }).collect_view();
+            let records=state["drafts"].as_array().unwrap();
+            let grid=if records.is_empty(){
+                register_status(&headers,&title,"Belum ada draf.").into_any()
+            }else{
+                let drafts=records.iter().enumerate().map(|(i,d)|{
+                    let current=d["catalog"]==state["catalog"];
+                    let cells=headers.iter().map(|key|{
+                        if key=="Tindakan" {
+                            let record=d.clone();
+                            let label=format!("Buka versi {}",d["revision"]);
+                            return view!{<td><button type="button" disabled=!current on:click=move|_|{locked.set(true);selected.set(Some(record.clone()));}>{label}</button></td>}.into_any()
+                        }
+                        let value=match key.as_str() {
+                            "No."=>(i+1).to_string(),
+                            "Indikator terisi"=>d["answers"].as_object().unwrap().len().to_string(),
+                            "Status"=>if current{"Draf"}else{"Profil berubah"}.to_owned(),
+                            _=>text(&d["fields"][key.as_str()]).to_owned(),
+                        };
+                        view!{<td>{if value.is_empty(){"—".to_owned()}else{value}}</td>}.into_any()
+                    }).collect_view();
+                    view!{<tr>{cells}</tr>}
+                }).collect_view();
+                record_table(&headers,&title,drafts).into_any()
+            };
             view!{<button class="episode-primary" type="button" on:click=move|_|{locked.set(true);selected.set(Some(new.clone()));}>"Tambah episode pasien"</button>
                 <p>"Draf saya · 10 terakhir di unit ini"</p>
-                {state["drafts"].as_array().unwrap().is_empty().then_some("Belum ada draf.")}
-                <div class="episode-grid">{drafts}</div>}.into_any()
+                {grid}}.into_any()
         }}
         <span role="status">{move||message.get()}</span>
     </section>}

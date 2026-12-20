@@ -58,7 +58,7 @@ try {
     }
     assert.equal(await publicHeader.getByRole("link",{name:"Beranda",exact:true}).isVisible(),width<=1000);
     assert.equal(await page.locator("#actionable-dashboard,#native-session").count(),0);
-    const indicators=page.locator(".public-indicator-catalog li");
+    const indicators=page.locator(".public-indicator-catalog tbody tr");
     assert.equal(await indicators.count(),13);
     const indicatorQuery=page.getByRole("searchbox",{name:"Cari indikator",exact:true});
     await indicatorQuery.fill("tidak-ada-indikator");

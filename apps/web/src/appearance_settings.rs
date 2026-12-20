@@ -57,14 +57,17 @@ pub fn AppearanceSettings(
             {["Teks dan kepadatan", "Material dan kontras"].into_iter().enumerate().map(|(index,title)| view! {
                 <section class="appearance-group">
                 <h3>{title}</h3>
-                <div class="portal-grid">
+                <div class="table-scroll staff-table settings-table" tabindex="0" role="region" aria-label=title>
+                <table class="portal-table" aria-label=title>
+                <thead><tr><th scope="col">"Pengaturan"</th><th scope="col">"Pilihan"</th></tr></thead>
+                <tbody>
                 {FIELDS.iter().filter(move |field| {
                     matches!(field.key, "textSize" | "density" | "tableDensity" | "readingWidth" | "motion") == (index == 0)
                 }).map(|field| {
                     let (key, label, options) = (field.key, field.label, field.choices);
                     view! {
-                    <label>{label}
-                        <select prop:value=move || prefs.get().value(key)
+                    <tr><th scope="row"><label for=format!("pref-{key}")>{label}</label></th>
+                        <td><select id=format!("pref-{key}") prop:value=move || prefs.get().value(key)
                             on:change=move |ev| {
                                 let value = event_target_value(&ev);
                                 let mut next = prefs.get_untracked();
@@ -73,10 +76,10 @@ pub fn AppearanceSettings(
                                 }
                             }>
                             {options.iter().copied().map(|(id,label)| view! { <option value=id>{label}</option> }).collect_view()}
-                        </select>
-                    </label>
+                        </select></td>
+                    </tr>
                 }}).collect_view()}
-                </div>
+                </tbody></table></div>
                 </section>
             }).collect_view()}
             <button class="secondary" type="button" on:click=move |_| {
