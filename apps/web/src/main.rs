@@ -98,6 +98,8 @@ mod quality_aggregate;
 
 #[cfg(any(test, target_arch = "wasm32"))]
 mod quality_catalog;
+#[cfg(any(test, target_arch = "wasm32"))]
+mod spm_logbook;
 
 #[cfg(target_arch = "wasm32")]
 mod episode_drafts;
@@ -849,19 +851,8 @@ mod preview {
                                         {(production && destination.module == Module::Quality && destination.section == "audit-indicators")
                                             .then(|| view!{<crate::workbook_workspace::WorkbookWorkspace/>})}
                                         {if production {
-                                            let route=crate::workspace_navigation::operational_section(&destination);
-                                            if let Some(link)=route {
-                                                let url=format!("https://feriprasetio.github.io/AUREKA-Hospital-Quality-Intelligence/#{}",link.href.trim_start_matches("#/"));
-                                                view!{
-                                                    <p class="official-register">
-                                                        <a class="workspace-shortcut" href=url target="_blank" rel="noopener noreferrer">
-                                                            "Buka "{link.label}" di AUREKA lama ↗"
-                                                        </a>
-                                                        " Akses register mengikuti izin akun di aplikasi tersebut."
-                                                    </p>
-                                                }.into_any()
-                                            } else if !has_catalog && !hosted_quality && destination.module != Module::Nara && !(destination.module == Module::Settings && matches!(destination.section.as_str(),"profile" | "security" | "appearance")) {
-                                                view!{<p id="workspace-data-unavailable" role="status">"Data belum tersedia. Untuk bantuan, hubungi Komite PMKP."</p>}.into_any()
+                                            if !has_catalog && !hosted_quality && destination.module != Module::Nara && !(destination.module == Module::Settings && matches!(destination.section.as_str(),"profile" | "security" | "appearance")) {
+                                                view!{<p id="workspace-data-unavailable" role="status">"Data untuk bagian ini belum tersedia. Hubungi Komite PMKP jika Anda membutuhkan bantuan."</p>}.into_any()
                                             } else { ().into_any() }
                                         }else if !hosted_quality && !(destination.module==Module::Settings && destination.section=="appearance") {
                                             view!{<crate::empty_workspace::EmptyWorkspace destination=destination.clone()/>}.into_any()

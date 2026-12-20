@@ -1071,8 +1071,16 @@ html{scroll-padding-block-start:calc(var(--topbar-height,66px) + 8px)}
 }
 #unit-logbook caption{text-align:left;padding-block:8px}
 #unit-logbook summary{cursor:pointer;padding-block:10px;font-weight:600}
+#unit-logbook .focused-indicator{font-weight:750;border-inline-start:4px solid var(--accent);padding-inline-start:10px}
+.spm-logbook{display:grid;gap:12px;min-width:0;margin:10px 0;padding:14px;border:1px solid var(--border);border-radius:12px}
+.spm-logbook legend{color:var(--accent);font-weight:700}
+.spm-logbook label{display:grid;gap:6px;min-width:0}
+.spm-logbook :is(select,input,button){min-height:48px;max-width:100%;min-width:0;font:inherit;border-radius:10px;border:1px solid var(--border);color:var(--text);background:var(--field);padding:8px}
+.spm-logbook .spm-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.spm-logbook .spm-row>label{flex:1 1 160px}
+.spm-logbook output{font-weight:700;overflow-wrap:anywhere}
+.spm-logbook button{cursor:pointer;background:var(--soft)}
+.spm-logbook button:disabled{opacity:.6;cursor:default}
 #unit-logbook li{margin-block:6px;overflow-wrap:anywhere}
-.official-register{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 
 .staff-layout.shell #workspace-route #unit-logbook .portal-table thead th{text-transform:none;overflow-wrap:normal;word-break:normal}
-.staff-layout #workspace-route .frame-canvas>.official-register{order:-1}

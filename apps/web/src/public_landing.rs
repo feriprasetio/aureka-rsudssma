@@ -24,8 +24,8 @@ const SECTIONS: [(&str, &str, &str, &str); 4] = [
     (
         "landing-verifikasi",
         "Verifikasi",
-        "Periksa status sertifikat di portal publik AUREKA.",
-        "https://feriprasetio.github.io/AUREKA-Hospital-Quality-Intelligence/#trust",
+        "Verifikasi sertifikat daring belum tersedia. Hubungi unit penerbit untuk memeriksa keabsahan sertifikat.",
+        "",
     ),
 ];
 
@@ -131,11 +131,7 @@ pub fn PublicLanding(mode: RwSignal<String>) -> impl IntoView {
                             <PublicIndicatorCatalog/>
                             <p>"Data capaian belum tersedia di halaman ini. Data yang belum tersedia bukan berarti capaian nol."</p>
                         })}
-                        {if href.starts_with("https://") {
-                            view! { <a href=href rel="noreferrer">"Verifikasi sertifikat di portal AUREKA"</a> }.into_any()
-                        } else {
-                            view! { <a href=href>{format!("Buka {label}")}</a> }.into_any()
-                        }}
+                        {(!href.is_empty()).then(|| view! { <a href=href>{format!("Buka {label}")}</a> })}
                     </section>
                 }).collect_view()}
             </div>

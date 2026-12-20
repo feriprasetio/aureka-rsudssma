@@ -109,7 +109,7 @@ try {
       }
       const rooms=[{name:"Unit A"},{name:"Unit B"}];
       const profiles=Array.from({length:12},(_,i)=>({code:"QC-"+i,title:"Indikator "+i,room:rooms[i%2].name,
-        version:1,profile_year:2026,indicator_type:i%2?"IMP":"INM",target_operator:">=",target_value:85,target_text:"≥ 85%"}));
+        version:1,profile_year:2026,numerator_definition:"Pembilang uji",denominator_definition:"Penyebut uji",indicator_type:i%2?"IMP":"INM",target_operator:">=",target_value:85,target_text:"≥ 85%"}));
       profiles.forEach((p,i)=>Object.assign(p,{code:i%2?"5."+(1+(i>>1)):"6."+(1+(i>>1)),measurement_grain:i%2?"daily_metric":"patient_episode"}));
       Object.assign(profiles[5],{title:"Pelabelan High Alert"});
       profiles[11].title="QC-11";
@@ -185,6 +185,8 @@ try {
   assert.equal(await page.locator("#mode, #theme").filter({visible:true}).count(),0);
   await page.goto(base.href+"#landing");
   await page.locator("#public-landing").waitFor();
+  await assertInternal(page);
+  await page.locator('#landing-verifikasi').getByText(/Hubungi unit penerbit/).waitFor();
   await page.locator("#gateway-access").click();
   await page.getByRole("button",{name:supabase?"Masuk":"Login with Google",exact:true}).waitFor();
   // Inject only a synthetic exchange response; the real Rust listener must
@@ -246,7 +248,8 @@ try {
   await assertLegacyControls(page);
   await page.locator('#workbook-inspector input[accept*="xlsx"]').waitFor();
   await page.goto(base.href+"#/manajemen-risiko/fmea");
-  await page.locator('.official-register a[href$="#manajemen-risiko/fmea"]').waitFor();
+  await page.locator('#workspace-route[data-workspace-section="fmea"] #workspace-data-unavailable').waitFor();
+  await assertInternal(page);
   await assertLegacyControls(page);
   await page.goto(base.href+"#/nara-ai");
   const guide=page.getByRole("searchbox",{name:"Cari panduan NARA"});
@@ -350,6 +353,16 @@ try {
     await catalog.locator("input[type=search]").fill("High Alert");
     assert.equal(await catalog.locator(".qc-indicator input,.qc-high-alert").count(),0);
     assert.equal(catalogReads,reads);
+    assert.doesNotMatch(await catalog.textContent(),/pembilang|penyebut/i);
+    await catalog.locator(".qc-indicator summary").click();
+    const openLog=catalog.getByRole("link",{name:"Buka logbook unit"});
+    assert.equal(await openLog.getAttribute("href"),"#/indikator-mutu/form-logbook/5.3");
+    await openLog.click();
+    await page.locator("#unit-logbook .focused-indicator").waitFor();
+    assert.match(await page.locator("#unit-logbook .focused-indicator").innerText(),/5[.]3 · Pelabelan High Alert/);
+    assert.equal(await page.locator("#unit-logbook select").first().inputValue(),"Unit B");
+    await page.goto(base.href+"#/indikator-mutu/profil-indikator");
+    await catalog.locator(".qc-indicator").first().waitFor();
     reportsEnabled=false;
     await page.evaluate(()=>{window.location.hash="#/indikator-mutu";});
     await catalog.locator(".qc-indicator").first().waitFor();
@@ -369,9 +382,23 @@ try {
     assert.equal(await unit.locator("input,textarea").count(),0,"read-only catalog must never collect clinical data");
     await page.evaluate(()=>{window.location.hash="#/indikator-mutu/spm";});
     await catalog.getByText("Ketepatan",{exact:true}).click();
-    await catalog.getByLabel("Pembilang",{exact:true}).fill("4");
-    await catalog.getByLabel("Penyebut",{exact:true}).fill("5");
-    assert.match(await catalog.locator("output").innerText(),/0,8 .*Target tercapai/);
+    const spm=catalog.locator(".spm-logbook");
+    assert.doesNotMatch(await catalog.textContent(),/pembilang|penyebut/i);
+    assert.equal(await spm.locator("input").count(),0);
+    const result=spm.getByLabel("Hasil pengamatan");
+    const add=spm.getByRole("button",{name:"Tambah catatan"});
+    assert.ok(await add.isDisabled());
+    for(const value of ["1","1","0","1","1"]){
+      await result.selectOption(value);
+      await add.click();
+      assert.equal(await result.inputValue(),"");
+    }
+    assert.match(await spm.locator("output").innerText(),/5 catatan · 0,8 .*Target tercapai/);
+    await spm.getByLabel("Bulan pengamatan").selectOption("2");
+    assert.match(await spm.locator("output").innerText(),/Belum ada catatan/);
+    await spm.getByLabel("Bulan pengamatan").selectOption("1");
+    await spm.getByRole("button",{name:"Hapus catatan 1",exact:true}).click();
+    assert.match(await spm.locator("output").innerText(),/4 catatan · 0,75 .*Target belum tercapai/);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   }
   if(!cloudflare){
@@ -554,17 +581,14 @@ try {
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,hash+" horizontal page overflow at "+viewport.width);
   await assertLegacyControls(page);
       assert.equal(await workspace.locator(".pattern-chip").count(),0,hash);
-      const external=workspace.locator(".official-register a");
-      if((previouslyCovered.has(section) && (section!=="register" || hash==="#/manajemen-risiko/register")) || hash==="#/manajemen-risiko"){
-        assert.equal(await external.count(),1,hash);
-        loadedSections.add(hash==="#/manajemen-risiko"?"risk-overview":section);
+      await assertInternal(page);
+      if(hash.startsWith("#/indikator-mutu")) {
+        assert.doesNotMatch(await workspace.textContent(),/pembilang|penyebut/i);
+        assert.equal(await workspace.getByLabel(/pembilang|penyebut/i).count(),0);
       }
-      if(await external.count()){
-        const link=new URL(await external.getAttribute("href"));
-        assert.equal(link.origin+link.pathname,"https://feriprasetio.github.io/AUREKA-Hospital-Quality-Intelligence/");
-        assert.equal(link.search,"");
-        assert.match(link.hash,/^#[a-z0-9/-]+$/);
-        assert.equal(await external.getAttribute("rel"),"noopener noreferrer");
+      if((previouslyCovered.has(section) && (section!=="register" || hash==="#/manajemen-risiko/register")) || hash==="#/manajemen-risiko"){
+        assert.ok(await workspace.locator("#quality-catalog,#hosted-quality-reader,#workspace-data-unavailable,#workbook-inspector").count()>0,hash);
+        loadedSections.add(hash==="#/manajemen-risiko"?"risk-overview":section);
       }
       const fallback=workspace.locator("#workspace-data-unavailable");
       const unavailable=await fallback.count()>0;
@@ -572,7 +596,7 @@ try {
         assert.equal(await fallback.locator("input:not([disabled]),textarea:not([disabled]),button:not([disabled])").count(),0,hash+" enabled mutation in unavailable workspace");
         assert.doesNotMatch(await fallback.innerText(),/\bSIM-CP-0[12]\b/i,hash+" fixture record");
       }
-      coverage.push({hash,section,module,width:viewport.width,status:unavailable?"hosted-unavailable":await external.count()?"legacy-navigation":"rendered",result:"pass"});
+      coverage.push({hash,section,module,width:viewport.width,status:unavailable?"hosted-unavailable":"rendered",result:"pass"});
     }
   }
   assert.deepEqual([...loadedSections].sort(),[...previouslyCovered,"risk-overview"].sort());
@@ -581,7 +605,8 @@ try {
 
   // A crafted bookmark must never be relayed to another application.
   await page.goto(base.href+"#/indikator-mutu/form-logbook/extra-test-segment");
-  await page.locator('.official-register a[href$="#indikator-mutu/form-logbook"]').waitFor();
+  await page.locator('#workspace-route[data-workspace-section="audit-indicators"]').waitFor();
+  await assertInternal(page);
   const workbook=page.locator("#workbook-inspector");
   await workbook.locator('input[type=file]').setInputFiles({name:"bad.xlsx",mimeType:"application/octet-stream",buffer:Buffer.from("bad")});
   await workbook.getByRole("button",{name:"Periksa file"}).click();
@@ -607,4 +632,9 @@ async function assertLegacyControls(page){
     ".tool-directory",".local-sheet","#csv-preflight","#risk-advisory","#cp-advisory","#spm-advisory"
   ];
   assert.equal(await page.locator(removed.join(",")).count(),0);
+}
+
+async function assertInternal(page){
+  assert.equal(await page.locator('.official-register, a[href*="AUREKA-Hospital-Quality-Intelligence" i]').count(),0);
+  assert.doesNotMatch(await page.locator("body").innerText(),/AUREKA lama/i);
 }
