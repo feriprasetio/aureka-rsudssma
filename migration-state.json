@@ -3,7 +3,7 @@
     "status": "INCOMPLETE",
     "release_allowed": false,
     "base": "9d1afe892972ac7b9acac0d8c1591fcce4249dac",
-    "target_sha": "c16aaa7cd41309fb4e1689130238fea72a717e10",
+    "target_sha": "cf266edcbcff391eb4a58fce0437c4ac7f362e68",
     "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
     "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
     "changed_files": [
@@ -39,7 +39,7 @@
       "bash audit/quality-parity/episodes.sh --worker-drafts"
     ],
     "local_web_tests": 29,
-    "prior_ci": "Base PR #302. Require checks on final PR head before consolidation. Browser checks use synthetic data. PR #303 head 1ee3064 found an ambiguous Material selector in runs 50635340414, 50635340363 and 50635340407. Target exact combobox and recheck all suites.",
+    "prior_ci": "Base PR #302. Require checks on final PR head before consolidation. Browser checks use synthetic data. PR #303 head 1ee3064 found an ambiguous Material selector in runs 50635340414, 50635340363 and 50635340407. Target exact combobox and recheck all suites. Head 738a2ad native and frontend foundation checks passed. Synthetic mobile review found short column labels wrapping inside words. Set minimum widths and let the page scroll vertically for expanded SPM. Repeat browser and release checks.",
     "evidence": [
       "audit/browser-github-production.mjs",
       "audit/browser-github-dashboard-only.mjs",
