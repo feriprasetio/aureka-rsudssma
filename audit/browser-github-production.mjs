@@ -501,7 +501,11 @@ try {
         await drafts.getByText(/Draf tersimpan/).waitFor();
         const back=drafts.getByText("Kembali ke daftar");
         await back.click();
-        await drafts.locator(".record-table tbody tr").filter({hasText:"SYNTHETIC "+room}).getByRole("button",{name:"Buka versi 1"}).click();
+        // Unit 36 lists the care manager and record number, keeping the patient name inside the editor.
+        const savedRow1=drafts.locator(".record-table tbody tr").filter({hasText:room===36?"000001":"SYNTHETIC "+room});
+        await savedRow1.getByRole("button",{name:"Buka versi 1"}).waitFor();
+        if(room===36)assert.doesNotMatch(await savedRow1.innerText(),/SYNTHETIC 36/);
+        await savedRow1.getByRole("button",{name:"Buka versi 1"}).click();
         assert.equal(await name.inputValue(),"SYNTHETIC "+room);
         if(room===26 || room===34)assert.equal(await drafts.locator("select").nth(1).inputValue(),"");
         assert.equal(await drafts.getByLabel(room+".1 · Synthetic 1").inputValue(),"0");
@@ -511,7 +515,11 @@ try {
         await name.press("Control+s");
         await drafts.getByText(/Draf tersimpan/).waitFor();
         await back.click();
-        await drafts.locator(".record-table tbody tr").filter({hasText:"EDITED "+room}).getByRole("button",{name:"Buka versi 2"}).click();
+        // Unit 36 lists the care manager and record number, keeping the patient name inside the editor.
+        const savedRow2=drafts.locator(".record-table tbody tr").filter({hasText:room===36?"000001":"EDITED "+room});
+        await savedRow2.getByRole("button",{name:"Buka versi 2"}).waitFor();
+        if(room===36)assert.doesNotMatch(await savedRow2.innerText(),/EDITED 36/);
+        await savedRow2.getByRole("button",{name:"Buka versi 2"}).click();
         assert.equal(await name.inputValue(),"EDITED "+room);
         await back.click();
         await drafts.getByText(/versi 2/).waitFor();

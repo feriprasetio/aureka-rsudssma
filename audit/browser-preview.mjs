@@ -176,7 +176,7 @@ try {
  const appearanceShell = appearance.locator('.shell');
  await appearance.evaluate(()=>window.addEventListener('aureka:appearance-change',e=>{window.lastAppearance=e.detail;}));
  for (const [label, value, attribute] of preferences) {
-   await settings.getByLabel(label).selectOption(value);
+   await settings.getByRole("combobox",{name:label,exact:true}).selectOption(value);
    assert.equal(await appearanceShell.getAttribute(attribute), value);
    assert.equal(await appearance.locator('html').getAttribute(attribute), value);
  }
@@ -185,7 +185,7 @@ try {
  await appearance.reload();
  await settings.waitFor();
  for (const [label, value, attribute] of preferences) {
-   assert.equal(await settings.getByLabel(label).inputValue(), value);
+   assert.equal(await settings.getByRole("combobox",{name:label,exact:true}).inputValue(), value);
    assert.equal(await appearanceShell.getAttribute(attribute), value);
  }
  assert.equal(await appearance.locator('.main').evaluate(el => getComputedStyle(el).maxWidth), '1000px');
@@ -193,7 +193,7 @@ try {
  await appearance.reload();
  await settings.waitFor();
  for (const [label, , attribute, defaultValue] of preferences) {
-   assert.equal(await settings.getByLabel(label).inputValue(), defaultValue);
+   assert.equal(await settings.getByRole("combobox",{name:label,exact:true}).inputValue(), defaultValue);
    assert.equal(await appearanceShell.getAttribute(attribute), defaultValue);
  }
  assert.equal(await appearanceShell.getAttribute('data-theme'), 'modern');
