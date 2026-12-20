@@ -90,3 +90,4 @@ episode_driver="$(dirname "$AUREKA_QUALITY_BROWSER_DRIVER")/episodes.mjs"
 cp audit/quality-parity/episodes.mjs "$episode_driver"
 AUREKA_EPISODE_DRIVER="$episode_driver" AUREKA_EPISODE_DIST="$PWD/apps/web/dist" \
   bash audit/quality-parity/episodes.sh
+bash audit/quality-parity/episodes.sh --drafts

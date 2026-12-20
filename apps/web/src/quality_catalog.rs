@@ -232,7 +232,7 @@ mod ui {
                     let reports=reader && value["reports_enabled"]==true;
                     let profile=section=="profile-indicators";
                     view!{
-                        {(section=="audit-indicators").then(||view!{<crate::logbook::UnitLogbook catalog=value.clone()/>})}
+                        {(section=="audit-indicators").then(||view!{<crate::logbook::UnitLogbook catalog=value.clone() login=login/>})}
                         <Directory data=value section=section.clone()/>
                         {reports.then(||view!{<crate::quality_aggregate::HostedQualityReader login=login profile_only=profile/>})}
                     }.into_any()

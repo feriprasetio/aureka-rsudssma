@@ -216,3 +216,25 @@ test("quality catalog only sends a session digest and accepts no client scope",a
   assert.deepEqual(await response.json(),{rooms:[],profiles:[],mappings:[],spm:[],reports_enabled:false});
   assert.equal(mock.mock.callCount(),1);
 });
+test("episode drafts require a separate capability, bounded JSON, and an opaque staff session",async()=>{
+  const path="/api/v1/quality/episode-drafts";
+  const body=JSON.stringify({room:6});
+  const request=(value=body,extra={})=>new Request(host+path,{method:"POST",body:value,headers:{
+    Origin:origin,"Content-Type":"application/json","CF-Connecting-IP":"192.0.2.1",Authorization:"Bearer "+"a".repeat(64),...extra}});
+  let calls=0;
+  const env={AUREKA_QUALITY_GATEWAY_ENABLED:"1",AUREKA_API:{fetch:async r=>{
+    calls++;
+    assert.equal(r.url,"https://aureka-rsudssma.pages.dev"+path);
+    assert.equal(await r.text(),body);
+    return Response.json({error:"revision_conflict"},{status:409});
+  }}};
+  assert.equal((await gateway.fetch(request(),env)).status,403);
+  env.AUREKA_EPISODE_DRAFTS_ENABLED="1";
+  for(const [r,status] of [[request(body,{Cookie:"x"}),403],[request(body,{Authorization:"Bearer a.b.c"}),401],[request("x".repeat(32769)),400],[request(body,{"Content-Encoding":"gzip"}),400]]){
+    assert.equal((await gateway.fetch(r,env)).status,status);
+  }
+  const response=await gateway.fetch(request(),env);
+  assert.equal(response.status,409);
+  assert.match(response.headers.get("cache-control"),/no-store/);
+  assert.equal(calls,1);
+});

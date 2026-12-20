@@ -26,6 +26,7 @@ async function fulfillApi(route, fixture) {
   });
   const response = await edge.fetch(request, {
     AUREKA_QUALITY_GATEWAY_ENABLED: "1",
+    AUREKA_EPISODE_DRAFTS_ENABLED: draftPort?"1":"0",
     AUREKA_API: {fetch: async forwarded => {
       assert.notEqual(request.method, "OPTIONS");
       assert.equal(forwarded.url, backendOrigin + new URL(request.url).pathname);
@@ -34,6 +35,10 @@ async function fulfillApi(route, fixture) {
       assert.equal(await forwarded.text(), body?.toString() ?? "");
       const forwardedOrigin = gateway || request.method === "POST" ? backendOrigin : null;
       assert.equal(forwarded.headers.get("Origin"), forwardedOrigin);
+      if(draftPort && new URL(forwarded.url).pathname==="/api/v1/quality/episode-drafts"){
+        return fetch("http://127.0.0.1:"+draftPort+"/api/v1/quality/episode-drafts",
+          {method:"POST",headers:forwarded.headers,body,redirect:"error"});
+      }
       return new Response(fixture.body, {status:fixture.status, headers:{"Content-Type":fixture.contentType}});
     }}
   });
@@ -51,6 +56,9 @@ let qualityReads=0;
 let catalogReads=0;
 let reportsEnabled=true;
 let catalogScope="two";
+const draftPort=process.env.AUREKA_DRAFT_TEST_PORT;
+if(draftPort)assert.match(draftPort,/^[1-9][0-9]{3,4}$/);
+let simulateFailure=true;
 // V6 pinned layout lengths. Only invented unit names and observations are used.
 const fieldCounts=[12,5,9,6,3,9,7,5,8,14,4,5,4,9,3,3,3,9,9,11,12,13,9,9,9,9,9,7,27,7,9,4,7,5,11,13,9,2];
 const headerCounts=[9,9,9,9,10,9,9,9,9,9,8,9,8,9,7,7,7,9,9,9,9,9,9,9,9,9,9,9,9,9,9,8,9,9,9,9,9,6];
@@ -58,8 +66,8 @@ const methods={patient_episode:"Per episode pasien",event:"Per kejadian",activit
 function grain(n){
   if(n===5)return "daily_metric";
   if(n===11)return "provider_day";
-  if([1,3,9,10,29].includes(n))return "event";
-  if([2,7,8,12,13,15,16,17,28,30,38].includes(n))return "activity";
+  if([1,3,9,10,13,29].includes(n))return "event";
+  if([2,8,15,16,17,28,30,38].includes(n))return "activity";
   return "patient_episode";
 }
 const loadedSections=new Set();
@@ -72,6 +80,18 @@ try {
   const context=await browser.newContext({serviceWorkers:"block",viewport:{width:390,height:844}});
   await context.route("**/*",async route=>{
     const url=new URL(route.request().url());
+    if(draftPort && url.origin===api && url.pathname==="/api/v1/quality/episode-drafts"){
+      const request=route.request();
+      if(request.method()==="OPTIONS")return fulfillApi(route,{status:204});
+      assert.equal(request.method(),"POST");
+      assert.equal(request.headers().authorization,"Bearer "+fixtureToken);
+      const data=request.postDataJSON();
+      if(data.room===6 && data.save && simulateFailure){
+        simulateFailure=false;
+        return route.abort();
+      }
+      return fulfillApi(route,{});
+    }
     if(!cloudflare && url.origin===api && url.pathname==="/api/v1/quality/catalog"){
       const request=route.request();
       if(request.method()==="OPTIONS")return fulfillApi(route,{status:204});
@@ -84,8 +104,8 @@ try {
         if(catalogScope==="denied") return route.fulfill({status:403,headers,json:{error:"forbidden"}});
         const ids=catalogScope==="single"?[6]:fieldCounts.map((_,i)=>i+1);
         const rooms=ids.map(n=>({name:"Unit "+n}));
-        const profiles=ids.map(n=>({profile_year:2026,version:1,room:"Unit "+n,code:n+".1",title:"Synthetic",measurement_grain:grain(n)}));
-        return route.fulfill({status:200,headers,json:{rooms,profiles,mappings:[],spm:[]}});
+        const profiles=ids.flatMap(n=>(catalogScope==="drafts"?[1,2]:[1]).map(i=>({profile_year:2026,version:1,room:"Unit "+n,code:n+"."+i,title:"Synthetic "+i,measurement_grain:grain(n)})));
+        return route.fulfill({status:200,headers,json:{rooms,profiles,mappings:[],spm:[],episode_drafts:catalogScope==="drafts"}});
       }
       const rooms=[{name:"Unit A"},{name:"Unit B"}];
       const profiles=Array.from({length:12},(_,i)=>({code:"QC-"+i,title:"Indikator "+i,room:rooms[i%2].name,
@@ -382,6 +402,71 @@ try {
       await page.goto(base.href+"#/dashboard");
       await page.locator("#dashboard-title").waitFor();
       assert.equal(await book.count(),0);
+    }
+    if(draftPort){
+      catalogScope="drafts";
+      await page.goto(base.href+form);
+      const unit=book.locator(":scope > label select");
+      const drafts=book.locator(".episode-drafts");
+      for(const room of [4,6,7,12,14,18,19,20,21,22,23,24,26,27,31,32,34,35,36]){
+        await unit.selectOption({label:"Unit "+room});
+        await drafts.getByText("Buka draf episode").click();
+        await drafts.getByText("Tambah episode pasien").click();
+        assert.ok(await unit.isDisabled());
+        const name=drafts.getByLabel("Nama Pasien");
+        await name.fill("SYNTHETIC "+room);
+        await drafts.getByLabel(room===36?"No. RM":"No. Rekam Medis").fill("000001");
+        await drafts.locator("input[type=date][required],input[type=datetime-local][required]").fill(room===6?"2026-02-03T14:25":"2026-02-03");
+        if(room===4)await drafts.getByLabel("Jenis Tindakan").selectOption("Cyto");
+        if(room===22 || room===23){
+          await drafts.getByLabel("Hasil pengamatan stok").selectOption("event");
+          await drafts.getByText("Simpan draf",{exact:true}).click();
+          await drafts.getByText("Isi nama obat yang tidak tersedia.").waitFor();
+          await drafts.getByLabel("Nama obat yang tidak tersedia").fill("Synthetic item");
+        }
+        if(room===26 || room===34){
+          const diagnosis=drafts.getByLabel(room===26?"Diagnosa Tegak":"Diagnosa");
+          const conditional=drafts.locator("select").nth(1);
+          assert.ok(await conditional.isHidden());
+          await diagnosis.fill(room===26?"Stroke":"Kanker payudara");
+          await conditional.waitFor({state:"visible"});
+          await conditional.selectOption({label:"Tinjau"});
+          await diagnosis.fill("Synthetic");
+          await conditional.waitFor({state:"hidden"});
+        }
+        await drafts.getByLabel(room+".1 · Synthetic 1").selectOption({label:"Sesuai"});
+        assert.equal(await drafts.getByText(/pembilang|penyebut/i).count(),0);
+        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+        const save=drafts.getByText("Simpan draf",{exact:true});
+        if(room===6){
+          await save.click();
+          await drafts.getByText(/Periksa koneksi/).waitFor();
+          assert.equal(await name.inputValue(),"SYNTHETIC 6");
+        }
+        await save.click();
+        await drafts.getByText(/Draf tersimpan/).waitFor();
+        const back=drafts.getByText("Kembali ke daftar");
+        await back.click();
+        await drafts.getByText(/versi 1/).click();
+        assert.equal(await name.inputValue(),"SYNTHETIC "+room);
+        if(room===26 || room===34)assert.equal(await drafts.locator("select").nth(1).inputValue(),"");
+        assert.equal(await drafts.getByLabel(room+".1 · Synthetic 1").inputValue(),"0");
+        if(room===4)assert.equal(await drafts.getByLabel("Jenis Tindakan").inputValue(),"Cyto");
+        if(room===22||room===23)assert.equal(await drafts.getByLabel("Nama obat yang tidak tersedia").inputValue(),"Synthetic item");
+        await name.fill("EDITED "+room);
+        await name.press("Control+s");
+        await drafts.getByText(/Draf tersimpan/).waitFor();
+        await back.click();
+        await drafts.getByText(/versi 2/).click();
+        assert.equal(await name.inputValue(),"EDITED "+room);
+        await back.click();
+        await drafts.getByText(/versi 2/).waitFor();
+        console.log("episode-draft",room,"pass");
+      }
+      await unit.selectOption({label:"Unit 5"});
+      assert.equal(await drafts.count(),0);
+      await page.goto(base.href+"#/dashboard");
+      await page.locator("#dashboard-title").waitFor();
     }
     catalogScope="two";
   }
