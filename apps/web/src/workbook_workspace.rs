@@ -79,39 +79,58 @@ pub fn WorkbookWorkspace() -> impl IntoView {
             </div>
         })}
         {move || report.with(|report| report.as_ref().map(|report| {
-            let label = report.hint.as_ref().map_or("Tidak dikenali", |hint| hint.unit);
-            let headers = SHEET_COLUMNS;
-            let exported = report.sheets.iter().map(|sheet| vec![
-                json!(sheet.index), json!(sheet.used_cells), json!(sheet.rows),
-                json!(sheet.columns), json!(sheet.error_cells),
-            ]).collect::<Vec<_>>();
-            let url = data_url(&tabular::csv_table(&headers.map(|text| json!(text)), &exported));
-            view! {
-                <article class="portal-card">
-                    <h3>"Ringkasan workbook"</h3>
-                    <p>{format!("Petunjuk unit: {label}")}</p>
-                    <p>{if report.standard_for_selected_room {
-                        "Nama dan struktur standar cocok (bukan izin impor)."
-                    } else {
-                        "Struktur atau petunjuk unit tidak cocok; perlu telaah."
-                    }}</p>
-                    <div class="table-scroll staff-table" tabindex="0" role="region" aria-label="Rincian lembar kerja Excel">
-                        <table class="portal-table" aria-label="Rincian lembar kerja Excel">
-                            <thead><tr>{headers.into_iter().map(|text| view! {
-                                <th scope="col">{text}</th>
-                            }).collect_view()}</tr></thead>
-                            <tbody>{report.sheets.iter().map(|sheet| view! {
-                                <tr>
-                                    <td>{sheet.index}</td><td>{sheet.used_cells}</td>
-                                    <td>{sheet.rows}</td><td>{sheet.columns}</td>
-                                    <td>{sheet.error_cells}</td>
-                                </tr>
-                            }).collect_view()}</tbody>
-                        </table>
-                    </div>
-                    <a href=url download="aureka-metadata-workbook.csv">"Unduh ringkasan metadata CSV"</a>
-                </article>
-            }
+            summary(report)
         }))}
     </section>}
+}
+
+pub(crate) fn summary(report: &Report) -> impl IntoView + use<> {
+    let label = report
+        .hint
+        .as_ref()
+        .map_or("Tidak dikenali", |hint| hint.unit);
+    let headers = SHEET_COLUMNS;
+    let exported = report
+        .sheets
+        .iter()
+        .map(|sheet| {
+            vec![
+                json!(sheet.index),
+                json!(sheet.used_cells),
+                json!(sheet.rows),
+                json!(sheet.columns),
+                json!(sheet.error_cells),
+            ]
+        })
+        .collect::<Vec<_>>();
+    let url = data_url(&tabular::csv_table(
+        &headers.map(|text| json!(text)),
+        &exported,
+    ));
+    view! {
+        <article class="portal-card">
+            <h3>"Ringkasan workbook"</h3>
+            <p>{format!("Petunjuk unit: {label}")}</p>
+            <p>{if report.standard_for_selected_room {
+                "Nama dan struktur standar cocok (bukan izin impor)."
+            } else {
+                "Struktur atau petunjuk unit tidak cocok; perlu telaah."
+            }}</p>
+            <div class="table-scroll staff-table" tabindex="0" role="region" aria-label="Rincian lembar kerja Excel">
+                <table class="portal-table" aria-label="Rincian lembar kerja Excel">
+                    <thead><tr>{headers.into_iter().map(|text| view! {
+                        <th scope="col">{text}</th>
+                    }).collect_view()}</tr></thead>
+                    <tbody>{report.sheets.iter().map(|sheet| view! {
+                        <tr>
+                            <td>{sheet.index}</td><td>{sheet.used_cells}</td>
+                            <td>{sheet.rows}</td><td>{sheet.columns}</td>
+                            <td>{sheet.error_cells}</td>
+                        </tr>
+                    }).collect_view()}</tbody>
+                </table>
+            </div>
+            <a href=url download="aureka-metadata-workbook.csv">"Unduh ringkasan metadata CSV"</a>
+        </article>
+    }
 }

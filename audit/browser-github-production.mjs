@@ -1,7 +1,9 @@
 // Test exact production artifact without calling real Google, Neon or clinical data.
 import {chromium} from "playwright";
 import assert from "node:assert/strict";
-import {readFile} from "node:fs/promises";
+import {execFileSync} from "node:child_process";
+import {tmpdir} from "node:os";
+import {mkdtemp,rm,readFile} from "node:fs/promises";
 import path from "node:path";
 const root=path.resolve(process.argv[2]||"apps/web/dist");
 const cloudflare = process.env.AUREKA_BROWSER_CLOUDFLARE === "1";
@@ -247,7 +249,74 @@ try {
   await page.locator('.import-center summary').click();
   await page.locator('.import-center a[href="#/indikator-mutu/form-logbook"]').click();
   await assertLegacyControls(page);
-  await page.locator('#workbook-inspector input[accept*="xlsx"]').waitFor();
+  const popup = page.locator("#workbook-inspector dialog");
+  const pick = popup.locator('input[type="file"]');
+  await pick.waitFor();
+  const tmp = await mkdtemp(path.join(tmpdir(),"aureka-worksheet-"));
+  try {
+    const file = path.join(tmp, "Laporan.xlsx");
+    execFileSync("python3",["audit/synthetic-workbook.py",file,"--tables"]);
+    await pick.setInputFiles(file);
+    await popup.getByRole("table",{name:"Pratinjau Excel"}).waitFor();
+    await popup.locator("select").selectOption({label:"Profil"});
+    await popup.getByLabel("Baris judul").fill("2");
+    assert.ok(await popup.getByText("Terapkan tabel").isDisabled());
+    await popup.getByLabel("Baris judul").fill("3");
+    await popup.getByText("Pratinjau · 5 dari 27 baris · 3 kolom").waitFor();
+    assert.equal(await popup.evaluate(d=>d.scrollWidth<=d.clientWidth),true);
+    await popup.locator("details summary").click();
+    assert.equal(await popup.locator("details th").count(),5);
+    await popup.getByText("Terapkan tabel").click();
+    const grid=page.getByRole("table",{name:"Tabel dari Excel"});
+    await grid.waitFor();
+    assert.equal(await page.locator("#quality-catalog").isVisible(),false);
+    assert.deepEqual(await grid.locator("th").allTextContents(),["Kode","Kolom 2","Hasil"]);
+    assert.equal(await grid.locator("tbody tr").count(),25);
+    assert.deepEqual(await grid.locator("tbody tr").first().locator("td").allTextContents(),["001","-","0"]);
+    assert.equal(await grid.locator("tbody tr").nth(1).locator("td").first().textContent(),"<img src=x>");
+    assert.equal(await grid.locator("img").count(),0);
+    const pager=page.locator(".sheet-pager");
+    assert.ok(await pager.getByText("Sebelumnya").isDisabled());
+    await pager.getByText("Berikutnya").click();
+    assert.ok(await pager.getByText("Berikutnya").isDisabled());
+    assert.equal(await grid.locator("tbody tr").count(),2);
+    await page.locator("#worksheet-open").click();
+    await pick.setInputFiles({name:"bad.xlsx",mimeType:"application/octet-stream",buffer:Buffer.from("bad")});
+    await popup.getByRole("alert").filter({hasText:"Workbook ditolak"}).waitFor();
+    assert.ok(await popup.getByText("Terapkan tabel").isDisabled());
+    await page.keyboard.press("Escape");
+    assert.equal(await grid.locator("tbody tr").count(),2);
+    await pager.getByText("Sebelumnya").click();
+    assert.equal(await grid.locator("tbody tr").count(),25);
+    await page.locator("#worksheet-open").click();
+    await pick.setInputFiles(file);
+    await popup.getByText("Terapkan tabel").click();
+    assert.deepEqual(await grid.locator("th").allTextContents(),["Synthetic","0"]);
+    assert.equal(await grid.locator("tbody tr").count(),1);
+    assert.equal(await page.evaluate(()=>Object.values(localStorage).concat(Object.values(sessionStorage)).some(v=>v.includes("<img src=x>")||v.includes("Laporan.xlsx"))),false);
+    await page.getByText("Pulihkan tabel awal").click();
+    await page.locator("#quality-catalog").waitFor();
+    assert.equal(await grid.count(),0);
+    await page.setViewportSize({width:1280,height:820});
+    const targets=await page.locator(".import-center nav a").evaluateAll(links=>links.map(a=>a.hash));
+    for(const hash of targets.slice(1)) {
+      await page.locator(".import-center summary").click();
+      await page.locator('.import-center a[href="'+hash+'"]').click();
+      await pick.waitFor();
+      assert.equal(new URL(page.url()).hash,hash);
+      assert.equal(await grid.count(),0);
+      await pick.setInputFiles(file);
+      await popup.getByText("Terapkan tabel").click();
+      await grid.waitFor();
+      assert.equal(await grid.locator("th").first().textContent(),"Synthetic");
+      assert.equal(await page.locator("#workspace-data-unavailable:visible,#quality-catalog:visible").count(),0);
+    }
+    await page.setViewportSize({width:390,height:844});
+    console.log("AUREKA_WORKSHEET_IMPORT=9 destinations, sheet/header, paging, error, reset and isolation passed");
+  } finally {
+    await rm(tmp,{recursive:true,force:true});
+  }
+
   await page.goto(base.href+"#/manajemen-risiko/fmea");
   await page.locator('#workspace-route[data-workspace-section="fmea"] #workspace-data-unavailable').waitFor();
   await assertInternal(page);
@@ -663,12 +732,12 @@ try {
   await page.locator('#workspace-route[data-workspace-section="audit-indicators"]').waitFor();
   await assertInternal(page);
   const workbook=page.locator("#workbook-inspector");
-  assert.equal(await workbook.locator("table thead th").count(),5);
+  await workbook.locator("#worksheet-open").click();
   await workbook.locator('input[type=file]').setInputFiles({name:"bad.xlsx",mimeType:"application/octet-stream",buffer:Buffer.from("bad")});
-  await workbook.getByRole("button",{name:"Periksa file"}).click();
-  await workbook.getByRole("status").filter({hasText:"Workbook ditolak"}).waitFor();
+  await workbook.getByRole("alert").filter({hasText:"Workbook ditolak"}).waitFor();
   await workbook.getByRole("button",{name:"Bersihkan"}).click();
   assert.equal(await workbook.locator('input[type=file]').inputValue(),"");
+  await page.keyboard.press("Escape");
   await page.evaluate(()=>{window.location.hash="#/pengaturan/security";});
   await page.locator("#verified-account-workspace").getByRole("button",{name:"Keluar dari AUREKA"}).click();
   await page.locator("#native-session").getByText("Anda telah keluar.").waitFor();

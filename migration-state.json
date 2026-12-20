@@ -1,4 +1,49 @@
 {
+  "worksheet_excel_view": {
+    "status": "INCOMPLETE",
+    "release_allowed": false,
+    "base": "37f8f79350dee2899c374122853c931d6fa93dac",
+    "target_sha": "6a6f38ee9f4aaf5d22f339d13bba75c537f62868",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "changed_files": [
+      "apps/web/src/main.rs",
+      "apps/web/src/workbook_workspace.rs",
+      "apps/web/src/worksheet_import.rs",
+      "apps/web/style.css",
+      "apps/web/workspace-shell.js",
+      "apps/workbook/src/display.rs",
+      "apps/workbook/src/lib.rs",
+      "audit/browser-github-production.mjs",
+      "audit/synthetic-workbook.py",
+      "functional-parity-matrix.json",
+      "migration-state.json"
+    ],
+    "scope": "Local XLSX table view on the nine registered staff import destinations. Select visible sheet and header, inspect and replace or restore the on-screen table. Preserve the mounted server register and metadata-only CLI.",
+    "commands": [
+      "cargo fmt --all --check",
+      "cargo clippy --locked --workspace --all-targets -- -D warnings",
+      "cargo test --locked --workspace",
+      "cargo clippy --locked -p aureka-web --target wasm32-unknown-unknown --all-targets -- -D warnings",
+      "cargo clippy --locked -p aureka-web --target wasm32-unknown-unknown --features quality-ci --all-targets -- -D warnings",
+      "bash scripts/build-pages-preview.sh",
+      "python3 audit/prepare-github-pages-release.py",
+      "node --check audit/browser-github-production.mjs",
+      "git diff --cached --check",
+      "git diff --cached | gitleaks stdin --no-banner --redact=100"
+    ],
+    "evidence": [
+      "apps/workbook/src/display.rs",
+      "audit/synthetic-workbook.py",
+      "audit/browser-github-production.mjs"
+    ],
+    "prior_ci": "PR #304 initial head 0efab0a6dfb2857f351221f31b9908a9f4e6be02. Local synthetic browser test detected a disabled pagination action. Recheck on the updated head, including workflow github-pages-preview.yml. No production write or parity claim.",
+    "remaining": [
+      "Workbook data is transient and local to the current worksheet. No server import or clinical validation.",
+      "Existing evidence and authorization gates for clinical production remain unchanged."
+    ],
+    "next_gate": "Verify native, WASM and browser checks on the final PR head and confirm the main staff Pages release marker."
+  },
   "workspace_tables": {
     "status": "INCOMPLETE",
     "release_allowed": false,
