@@ -553,10 +553,10 @@ try {
  console.log('AUREKA_STAGING_SCOPE=late response ignored after leaving the laboratory');
  await page.setViewportSize({width:390,height:844});
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
- assert.equal(await page.locator('#workspace-nav').isVisible(),false);
+ await page.locator('#workspace-nav').waitFor({state:'hidden'});
  assert.equal(await page.locator('#mobile-menu-toggle').getAttribute('aria-expanded'),'false');
  await page.locator('#mobile-menu-toggle').click();
- assert.equal(await page.locator('#workspace-nav').isVisible(),true);
+ await page.locator('#workspace-nav').waitFor({state:'visible'});
  assert.equal(await page.locator('#mobile-menu-toggle').getAttribute('aria-expanded'),'true');
  assert.equal(await page.locator('.legacy-mobile-dock button').count(),5);
  assert.deepEqual(await page.locator('.legacy-mobile-dock button').allInnerTexts(),['Ringkasan','Indikator','Insiden','Risiko','Lainnya']);
@@ -566,7 +566,7 @@ try {
  assert.equal(await page.locator('[data-mobile-destination="#/indikator-mutu"]').getAttribute('aria-current'),'page');
  await page.locator('#mobile-menu-toggle').click();
  const clinicalCategory=page.locator('details[data-arctic-category="clinical_performance"]');
- assert.equal(await clinicalCategory.isVisible(),true);
+ await clinicalCategory.waitFor({state:'visible'});
  if(!await clinicalCategory.evaluate(node=>node.open)) await clinicalCategory.locator('summary').click();
  const clinicalDestination=clinicalCategory.locator('a.workspace-link[href="#/peningkatan-kinerja-klinis"]');
  await clinicalDestination.press('Escape');
@@ -583,10 +583,10 @@ try {
  assert.equal(await page.locator('#mobile-menu-toggle').getAttribute('aria-expanded'),'false');
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
  await page.setViewportSize({width:1280,height:800});
- assert.equal(await page.locator('#workspace-nav').isVisible(),true);
+ await page.locator('#workspace-nav').waitFor({state:'visible'});
  assert.equal(await page.locator('#mobile-menu-toggle').isVisible(),false);
  await page.setViewportSize({width:390,height:844});
- assert.equal(await page.locator('#workspace-nav').isVisible(),false);
+ await page.locator('#workspace-nav').waitFor({state:'hidden'});
  console.log('AUREKA_MOBILE_NAVIGATION=collapsed by default, toggle, close on route, desktop resize and no overflow');
  assert.equal(await page.locator('#workspace-route').getAttribute('data-workspace-section'),'audit-pathway');
  assert.equal(await page.locator('.workspace-breadcrumb').isVisible(),true);

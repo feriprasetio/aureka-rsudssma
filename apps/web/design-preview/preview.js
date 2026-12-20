@@ -1941,8 +1941,10 @@ function initSim(){
     const isOpen = drawer.classList.contains('open');
     drawer.classList.toggle('open');
     btn.setAttribute('aria-expanded', String(!isOpen));
+    if(!isOpen) close.focus();
   });
   close.addEventListener('click', ()=>{
+    if(drawer.classList.contains('open'))btn.focus();
     drawer.classList.remove('open');
     btn.setAttribute('aria-expanded','false');
   });
@@ -1974,16 +1976,23 @@ function buildPaletteItems(){
   all.push({label:'Shortcuts keyboard', group:'Aksi', icon:'helpCircle', action:()=>openShortcuts()});
   return all;
 }
+let paletteTrigger, shortcutTrigger;
 function openPalette(){
+  if(document.querySelector('dialog[open],#shortcutsModal.open')) return;
+  paletteTrigger=document.activeElement;
+  document.getElementById('simClose').click();
+  document.body.classList.remove('sidebar-open');
+  document.getElementById('themePop').classList.remove('open');
+  document.getElementById('themeBtn').setAttribute('aria-expanded','false');
   const p = document.getElementById('palette');
   p.classList.add('open');
   p.setAttribute('aria-hidden','false');
   state.paletteOpen = true;
   paletteItems = buildPaletteItems();
   paletteIndex = 0;
-  renderPalette();
   const input = document.getElementById('paletteInput');
   input.value = '';
+  renderPalette();
   input.focus();
 }
 function closePalette(){
@@ -1991,11 +2000,21 @@ function closePalette(){
   p.classList.remove('open');
   p.setAttribute('aria-hidden','true');
   state.paletteOpen = false;
+  paletteTrigger?.focus({preventScroll:true});
+  paletteTrigger=null;
 }
 function renderPalette(){
   const input = document.getElementById('paletteInput');
   const q = (input.value || '').toLowerCase().trim();
-  const filtered = q ? paletteItems.filter(it=>it.label.toLowerCase().includes(q) || (it.group||'').toLowerCase().includes(q)) : paletteItems;
+  const filtered = q ? paletteItems.filter(it=>{
+    const label=(it.label+' '+(it.group||'')).toLowerCase();
+    let at=0;
+    return [...q].every(ch=>{
+      const index=label.indexOf(ch,at);
+      at=index+1;
+      return index>=0;
+    });
+  }) : paletteItems;
   if(paletteIndex >= filtered.length) paletteIndex = Math.max(0, filtered.length - 1);
   const groups = {};
   filtered.forEach((it,i)=>{ (groups[it.group] = groups[it.group] || []).push({...it, idx:i}); });
@@ -2019,12 +2038,13 @@ function renderPalette(){
   results.querySelectorAll('[data-pidx]').forEach(b=>{
     b.addEventListener('click', ()=>{
       const idx = +b.dataset.pidx;
-      filtered[idx].action();
       closePalette();
+      filtered[idx].action();
     });
     b.addEventListener('mouseenter', ()=>{
       paletteIndex = +b.dataset.pidx;
-      renderPalette();
+      results.querySelector('[aria-selected="true"]')?.setAttribute('aria-selected','false');
+      b.setAttribute('aria-selected','true');
     });
   });
   // Scroll selected into view
@@ -2044,7 +2064,7 @@ function initPalette(){
       return;
     }
     if(!state.paletteOpen) return;
-    if(e.key === 'Escape'){ e.preventDefault(); closePalette(); }
+    if(e.key === 'Escape'){ e.preventDefault(); e.stopImmediatePropagation(); closePalette(); return; }
     if(e.key === 'ArrowDown'){
       e.preventDefault();
       const items = document.querySelectorAll('#paletteResults [data-pidx]');
@@ -2107,6 +2127,8 @@ function initModal(){
 function openImport(){document.getElementById('importModal').showModal();}
 function closeImport(){document.getElementById('importModal').close();}
 function openShortcuts(){
+  if(document.querySelector('dialog[open],#palette.open,#shortcutsModal.open'))return;
+  shortcutTrigger=document.activeElement;
   const modal = document.getElementById('shortcutsModal');
   modal.classList.add('open');
   modal.setAttribute('aria-hidden','false');
@@ -2114,6 +2136,8 @@ function openShortcuts(){
   if(close) close.focus();
 }
 function closeShortcuts(){
+  shortcutTrigger?.focus({preventScroll:true});
+  shortcutTrigger=null;
   const modal = document.getElementById('shortcutsModal');
   modal.classList.remove('open');
   modal.setAttribute('aria-hidden','true');
@@ -2123,7 +2147,7 @@ function closeShortcuts(){
 function focusTrap(e){
   if(e.key !== 'Tab') return;
   const modal = e.currentTarget;
-  const focusables = modal.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])');
+  const focusables = [...modal.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')].filter(el=>el.getClientRects().length);
   if(!focusables.length) return;
   const first = focusables[0];
   const last = focusables[focusables.length - 1];
@@ -2133,6 +2157,19 @@ function focusTrap(e){
 
 function initModals(){
   initModal();
+  for(const id of ['palette','themePop','simDrawer','sidebar']){
+    const surface=document.getElementById(id);
+    surface.addEventListener('keydown',event=>{
+      if(id==='sidebar' && !document.body.classList.contains('sidebar-open'))return;
+      focusTrap(event);
+      if(id==='themePop' && ['ArrowUp','ArrowDown'].includes(event.key)){
+        event.preventDefault();
+        const choices=[...surface.querySelectorAll('button')];
+        const delta=event.key==='ArrowDown'?1:-1;
+        choices[(choices.indexOf(event.target)+delta+choices.length)%choices.length]?.focus();
+      }
+    });
+  }
   document.querySelectorAll('#shortcutsModal [data-close-modal]').forEach(b=>{
     b.addEventListener('click', ()=>{ closeImport(); closeShortcuts(); });
   });
@@ -2173,6 +2210,7 @@ function initTopbar(){
   document.getElementById('themeBtn').addEventListener('click', e=>{
     e.stopPropagation();
     const isOpen = pop.classList.toggle('open');
+    if(isOpen)pop.querySelector('button')?.focus();
     document.getElementById('themeBtn').setAttribute('aria-expanded', String(isOpen));
   });
   document.addEventListener('click', e=>{
@@ -2192,12 +2230,15 @@ function initTopbar(){
   });
   document.getElementById('menuBtn').addEventListener('click', ()=>{
     document.body.classList.toggle('sidebar-open');
+    if(document.body.classList.contains('sidebar-open'))document.getElementById('sidebarClose').focus();
   });
   document.getElementById('sidebarClose').addEventListener('click', ()=>{
     document.body.classList.remove('sidebar-open');
+    document.getElementById('menuBtn').focus();
   });
   document.getElementById('sidebarBackdrop').addEventListener('click', ()=>{
     document.body.classList.remove('sidebar-open');
+    document.getElementById('menuBtn').focus();
   });
   document.getElementById('bellBtn').addEventListener('click', ()=>{
     toast('3 notifikasi: 2 validasi menunggu, 1 RTL jatuh tempo.');
@@ -2243,13 +2284,7 @@ function initSearch(){
     }
   };
   input.addEventListener('input', apply);
-  document.addEventListener('keydown', e=>{
-    if((e.metaKey||e.ctrlKey) && e.key.toLowerCase()==='k'){
-      e.preventDefault();
-      if(state.paletteOpen) closePalette(); else openPalette();
-      return;
-    }
-  });
+
 }
 
 /* ============================================================
@@ -2262,16 +2297,18 @@ function initShortcuts(){
     const isTyping = tag === 'input' || tag === 'textarea' || tag === 'select' || e.target.isContentEditable;
 
     if(e.key === 'Escape'){
-      document.body.classList.remove('sidebar-open');
+      if(document.querySelector('#shortcutsModal.open'))return closeShortcuts();
+      if(document.querySelector('#simDrawer.open'))return document.getElementById('simClose').click();
+      if(document.body.classList.contains('sidebar-open'))return document.getElementById('sidebarClose').click();
+      if(document.querySelector('#themePop.open')){
+        document.getElementById('themeBtn').click();
+        document.getElementById('themeBtn').focus();
+        return;
+      }
       document.body.classList.remove('focus-mode');
-      const pop = document.getElementById('themePop');
-      if(pop) pop.classList.remove('open');
-      closeImport();
-      closeShortcuts();
-      closePalette();
       return;
     }
-
+    if(document.querySelector('dialog[open],#shortcutsModal.open,#palette.open'))return;
     if(isTyping) return;
 
     if(e.key === '?'){
@@ -2324,12 +2361,17 @@ function toast(msg, tone=''){
   el.className = 'toast' + (tone ? ' ' + tone : '');
   el.textContent = msg;
   wrap.appendChild(el);
-  setTimeout(()=>{
-    el.style.opacity = '0';
-    el.style.transform = 'translateY(6px)';
-    el.style.transition = '.2s';
-    setTimeout(()=>el.remove(), 220);
-  }, 3200);
+  const close=document.createElement('button');
+  close.type='button';
+  close.textContent='×';
+  close.setAttribute('aria-label','Tutup pemberitahuan');
+  el.append(close);
+  const dismiss=()=>{
+    el.classList.add('leaving');
+    Promise.allSettled(el.getAnimations().map(animation=>animation.finished)).then(()=>el.remove());
+  };
+  close.addEventListener('click',dismiss,{once:true});
+  if(tone!=='danger')setTimeout(dismiss,4000);
 }
 
 /* ============================================================

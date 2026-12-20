@@ -105,6 +105,14 @@
   }
   document.addEventListener('keydown', e => {
     const surface = activeSurface();
+    if (e.key === 'Escape' && mobileMenu() && !find('dialog[open]')) {
+      // Escape can arrive before the first animation frame transfers focus.
+      e.preventDefault();
+      e.stopPropagation();
+      dismissMobile();
+      find('#mobile-menu-toggle')?.focus({preventScroll:true});
+      return;
+    }
     if (e.key === 'Tab' && surface) {
       const controls = enabled(surface);
       const index = controls.indexOf(document.activeElement);

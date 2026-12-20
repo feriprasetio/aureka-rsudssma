@@ -111,7 +111,7 @@ try {
     assert.ok(brand&&control&&brand.x+brand.width<=control.x);
     assert.ok(brand.y>=control.y&&brand.y+brand.height<=control.y+control.height);
     assert.ok(control.height>=(width<=768?48:44));
-    assert.equal(await theme.isVisible(),false);
+    await theme.waitFor({state:"hidden"});
     await trigger.focus();
     await trigger.press("Enter");
     const panel=await page.locator(".workspace-header-preferences").boundingBox();
@@ -121,18 +121,18 @@ try {
     await page.waitForFunction(()=>document.querySelector(".shell")?.dataset.theme==="modern"
       &&document.querySelector(".shell")?.dataset.mode==="dark");
     await trigger.press("Space");
-    assert.equal(await theme.isVisible(),false);
+    await theme.waitFor({state:"hidden"});
     const search=page.getByRole("button",{name:"Cari modul / halaman",exact:true});
     const query=page.locator("#workspace-global-query");
     const searchButton=await search.boundingBox();
     assert.ok(searchButton&&searchButton.x>=brand.x+brand.width&&searchButton.x+searchButton.width<=control.x);
     await trigger.press("Enter");
     await trigger.press("Escape");
-    assert.equal(await theme.isVisible(),false);
+    await theme.waitFor({state:"hidden"});
     assert.ok(await trigger.evaluate(el=>el===document.activeElement));
     await trigger.press("Enter");
     await search.press("Enter");
-    assert.equal(await theme.isVisible(),false);
+    await theme.waitFor({state:"hidden"});
     await page.waitForFunction(()=>document.activeElement?.id==="workspace-global-query");
     const searchPanel=await page.locator("#workspace-search-panel").boundingBox();
     assert.ok(searchPanel&&searchPanel.x>=0&&searchPanel.x+searchPanel.width<=width);
@@ -215,7 +215,7 @@ try {
       assert.deepEqual(failures,[],[width,theme,mode].join(" "));
     }
   }
-  console.log("Validated route/theme layouts:",18*(registered.length+1));
+  console.log("Validated route/theme layouts:",42*(registered.length+1));
   assert.deepEqual(denied,[],"no requests outside approved static assets");
   assert.deepEqual(errors,[]);
   console.log("Anonymous dashboard and read-only workspace checks passed; no API requests.");

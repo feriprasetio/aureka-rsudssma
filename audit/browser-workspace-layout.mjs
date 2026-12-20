@@ -18,6 +18,39 @@ async function bounds(selector) {
 try {
   await page.goto(base+'#/dashboard');
   await page.locator('#dashboard-title').waitFor();
+  const contrasts=await page.evaluate(()=>{
+    const root=document.documentElement;
+    const previous={theme:root.dataset.theme,mode:root.dataset.mode};
+    const results=[];
+    function luminance(token) {
+      const hex=getComputedStyle(root).getPropertyValue('--'+token).trim();
+      if(!/^#[0-9a-f]{6}$/i.test(hex)) throw Error('Unexpected color token '+token);
+      const [r,g,b]=hex.slice(1).match(/../g).map(component=>{
+        const v=parseInt(component,16)/255;
+        return v<=0.04045?v/12.92:((v+0.055)/1.055)**2.4;
+      });
+      return 0.2126*r+0.7152*g+0.0722*b;
+    }
+    function contrast(a,b){
+      const x=luminance(a),y=luminance(b);
+      return (Math.max(x,y)+0.05)/(Math.min(x,y)+0.05);
+    }
+    for(const theme of ['alkadrie','minimalis','modern']) for(const mode of ['light','dark']){
+      Object.assign(root.dataset,{theme,mode});
+      const surfaces=['canvas','surface','field','elevated'];
+      const text=Math.min(...['text','muted','success','warning','danger','info'].flatMap(
+        token=>surfaces.map(surface=>contrast(token,surface))));
+      const control=Math.min(...surfaces.map(surface=>contrast('control-border',surface)));
+      results.push({theme,mode,brand:contrast('brand','canvas'),onBrand:contrast('on-brand','brand'),text,control});
+    }
+    Object.assign(root.dataset,previous);
+    return results;
+  });
+  console.table(contrasts.map(row=>Object.fromEntries(Object.entries(row).map(([key,v])=>
+    [key,typeof v==='number'?v.toFixed(2):v]))));
+  for(const row of contrasts){
+    assert.ok(Math.min(row.text,row.brand,row.onBrand)>=4.5 && row.control>=3,JSON.stringify(row));
+  }
   await page.locator('.skip-link').focus();
   await press('Enter');
   assert.ok(await focused('main'));

@@ -163,7 +163,7 @@ try {
     await page.setViewportSize({width,height:844});
     assert.equal(await page.locator('.brand .aureka-brand-compact').isVisible(),true);
     assert.equal(await page.locator('.legacy-mobile-dock').isVisible(),width<960);
-    assert.equal(await page.locator('#workspace-nav').isVisible(),width>=960);
+    await page.locator('#workspace-nav').waitFor({state:width>=960?'visible':'hidden'});
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   }
   await page.setViewportSize({width:390,height:844});
@@ -286,7 +286,7 @@ try {
         if (visualOut) await page.screenshot({path:path.join(visualOut,id+'-'+width+'.png'),animations:'disabled'});
       }
     }
-    assert.equal(routeChecks.length,36);
+    assert.equal(routeChecks.length,84);
     // Distinct sections exercise domain-specific empty structure rather than one generic notice.
     const sectionRoutes=[
       ['#/pasien/statistik/icd','Distribusi diagnosis'],
@@ -301,7 +301,7 @@ try {
       ['#/program/recommendations','Pemantauan RTL'],
       ['#/pengaturan/audit-log','Audit log'],
     ];
-    for (const width of [390,1363]) {
+    for (const width of [320,390,768,1024,1363,1440,1920]) {
       await page.setViewportSize({width,height:900});
       for (const [hash,title] of sectionRoutes) {
         await page.goto(base.href+hash);

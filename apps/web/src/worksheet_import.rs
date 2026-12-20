@@ -1,4 +1,4 @@
-//! A view scoped to the mounted staff worksheet. No storage, API or register mutations.
+//! A view scoped to the mounted staff worksheet. Only column sizes persist. No API or register mutations.
 use aureka_engine::workbook_routing::{LogbookRoutingBlocker, logbook_routing_blockers};
 use aureka_workbook::{
     MAX_FILE, Report,
@@ -77,7 +77,20 @@ fn AppliedTable(grid: Grid) -> impl IntoView {
             let _ = storage.set_item(&key, &value);
         }
     });
+    let query = RwSignal::new(String::new());
     let filter = RwSignal::new(String::new());
+    // Cancel stale scans on the next keystroke and when the worksheet unmounts.
+    Effect::new(move |_| {
+        let term = query.get();
+        if term.is_empty() {
+            filter.set(term);
+        } else if let Ok(timer) = leptos::leptos_dom::helpers::set_timeout_with_handle(
+            move || filter.set(term),
+            std::time::Duration::from_millis(150),
+        ) {
+            on_cleanup(move || timer.clear());
+        }
+    });
     let sort = RwSignal::new(None::<(usize, bool)>);
     let edits = RwSignal::new(std::collections::BTreeMap::<(usize, usize), String>::new());
     let editing = RwSignal::new(None::<(usize, usize)>);
@@ -136,8 +149,8 @@ fn AppliedTable(grid: Grid) -> impl IntoView {
             <p role="status"><strong>{name}</strong>{format!(" · {count} baris · {width} kolom · Tampilan lokal")}</p>
             <p class="hint">"Pilih sel untuk menyunting salinan lokal. Perubahan hilang saat tabel ditutup. Berkas asli tetap utuh."</p>
             <div class="table-actions">
-                <label>"Cari di tabel"<input type="search" maxlength="100" autocomplete="off" prop:value=move||filter.get()
-                    on:input=move|e|{page.set(0);filter.set(event_target_value(&e))}/></label>
+                <label>"Cari di tabel"<input type="search" maxlength="100" autocomplete="off" prop:value=move||query.get()
+                    on:input=move|e|{page.set(0);query.set(event_target_value(&e))}/></label>
                 <details><summary>"Atur kolom"</summary>
                     {columns.into_iter().enumerate().map(|(i,h)|view!{
                         <label>{h}<select prop:value=move||sizes.with(|v|v[i].to_string())
@@ -147,7 +160,7 @@ fn AppliedTable(grid: Grid) -> impl IntoView {
                         </select></label>
                     }).collect_view()}
                 </details>
-                <button type="button" class="secondary" on:click=move |_|{filter.set(String::new());sort.set(None);page.set(0);sizes.set(vec![1;width])}>"Atur ulang tampilan"</button>
+                <button type="button" class="secondary" on:click=move |_|{query.set(String::new());sort.set(None);page.set(0);sizes.set(vec![1;width])}>"Atur ulang tampilan"</button>
             </div>
             <div class="table-scroll staff-table sheet-grid" role="region" aria-label="Tabel dari Excel" tabindex="0">
                 <table class="portal-table" aria-label="Tabel dari Excel">
