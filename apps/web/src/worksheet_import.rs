@@ -64,7 +64,7 @@ fn AppliedTable(grid: Grid) -> impl IntoView {
                 <span aria-live="polite">{move || format!("{}–{} dari {count} baris",page.get()*PAGE+1,((page.get()+1)*PAGE).min(count))}</span>
                 <button type="button" class="secondary" disabled=move||page.get()==0
                     on:click=move |_|page.update(|p|*p=p.saturating_sub(1))>"Sebelumnya"</button>
-                <button type="button" class="secondary" disabled=move||(page.get()+1)*PAGE>=count
+                <button type="button" class="secondary" disabled=move||{(page.get()+1)*PAGE >= count}
                     on:click=move |_|page.update(|p|*p+=1)>"Berikutnya"</button>
             </div>
         </div>
@@ -105,6 +105,7 @@ fn validate(name: &str, logbook: bool, room: &str, year: &str) -> Result<u32, St
 pub fn WorksheetImport(title: &'static str, logbook: bool) -> impl IntoView {
     let dialog = NodeRef::<leptos::html::Dialog>::new();
     let input = NodeRef::<leptos::html::Input>::new();
+    let filename = RwSignal::new(String::new());
     let room = RwSignal::new("6".to_string());
     let year = RwSignal::new("2026".to_string());
     let book = RwSignal::new(None::<Book>);
@@ -122,12 +123,14 @@ pub fn WorksheetImport(title: &'static str, logbook: bool) -> impl IntoView {
     };
     let clear = move || {
         invalidate();
+        filename.set(String::new());
         if let Some(el) = input.get_untracked() {
             el.set_value("");
         }
     };
     let read = move || {
         invalidate();
+        filename.set(String::new());
         let Some(file) = input
             .get_untracked()
             .and_then(|el| el.files())
@@ -136,6 +139,7 @@ pub fn WorksheetImport(title: &'static str, logbook: bool) -> impl IntoView {
             return;
         };
         let name = file.name();
+        filename.set(name.clone());
         if !name.to_ascii_lowercase().ends_with(".xlsx")
             || !(1.0..=MAX_FILE as f64).contains(&file.size())
         {
@@ -217,7 +221,7 @@ pub fn WorksheetImport(title: &'static str, logbook: bool) -> impl IntoView {
                     </button>
                 </div>
                 <div class="sheet-body">
-                    <p id="sheet-help">"Gunakan berkas tanpa data pribadi. Tabel hanya tampil di perangkat ini sampai Anda meninggalkan worksheet. Data server tetap utuh."</p>
+                    <p id="sheet-help">"Gunakan berkas tanpa data pribadi. Tabel hanya tampil di perangkat ini sampai Anda keluar dari worksheet."</p>
                     {logbook.then(||view!{
                         <div class="sheet-fields">
                             <label>"ID unit"<input type="number" min="1" max="100000" prop:value=move||room.get()
@@ -227,8 +231,11 @@ pub fn WorksheetImport(title: &'static str, logbook: bool) -> impl IntoView {
                         </div>
                     })}
                     <label class="sheet-picker">
-                        <strong>"Pilih berkas Excel"</strong><span>".xlsx · Maksimal 5 MiB"</span>
-                        <input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" node_ref=input on:change=move |_|read()/>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/></svg>
+                        <div><strong>{move||if filename.get().is_empty(){"Pilih berkas Excel".to_owned()}else{filename.get()}}</strong>
+                            <span>".xlsx · Maksimal 5 MiB"</span></div>
+                        <span class="sheet-browse">{move||if filename.get().is_empty(){"Pilih berkas"}else{"Ganti berkas"}}</span>
+                        <input aria-label="Pilih berkas Excel" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" node_ref=input on:change=move |_|read()/>
                     </label>
                     <div class="sheet-status" aria-live="polite">
                         {move||busy.get().then_some("Membaca lembar kerja…")}
@@ -245,7 +252,7 @@ pub fn WorksheetImport(title: &'static str, logbook: bool) -> impl IntoView {
                                     let i=event_target_value(&ev).parse().unwrap_or(0);
                                     if let Some(t)=data.1.get(i){selected.set(i);header.set(t.first_row());}
                                 }>{choices}</select></label>
-                                <label>"Baris judul"<input type="number" min="1" max="1048576" prop:value=move||header.get().to_string()
+                                <label>"Baris judul"<input type="number" min="1" max="1048576" prop:value=move||if header.get()==0{String::new()}else{header.get().to_string()}
                                     on:input=move|ev|header.set(event_target_value(&ev).parse().unwrap_or(0))/></label>
                             </div>
                             {move||match grid(){

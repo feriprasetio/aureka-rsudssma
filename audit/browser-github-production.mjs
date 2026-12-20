@@ -275,7 +275,10 @@ try {
     assert.deepEqual(await grid.locator("tbody tr").first().locator("td").allTextContents(),["001","-","0"]);
     assert.equal(await grid.locator("tbody tr").nth(1).locator("td").first().textContent(),"<img src=x>");
     assert.equal(await grid.locator("img").count(),0);
-    await page.locator(".sheet-pager").getByText("Berikutnya").click();
+    const pager=page.locator(".sheet-pager");
+    assert.ok(await pager.getByText("Sebelumnya").isDisabled());
+    await pager.getByText("Berikutnya").click();
+    assert.ok(await pager.getByText("Berikutnya").isDisabled());
     assert.equal(await grid.locator("tbody tr").count(),2);
     await page.locator("#worksheet-open").click();
     await pick.setInputFiles({name:"bad.xlsx",mimeType:"application/octet-stream",buffer:Buffer.from("bad")});
@@ -283,6 +286,14 @@ try {
     assert.ok(await popup.getByText("Terapkan tabel").isDisabled());
     await page.keyboard.press("Escape");
     assert.equal(await grid.locator("tbody tr").count(),2);
+    await pager.getByText("Sebelumnya").click();
+    assert.equal(await grid.locator("tbody tr").count(),25);
+    await page.locator("#worksheet-open").click();
+    await pick.setInputFiles(file);
+    await popup.getByText("Terapkan tabel").click();
+    assert.deepEqual(await grid.locator("th").allTextContents(),["Synthetic","0"]);
+    assert.equal(await grid.locator("tbody tr").count(),1);
+    assert.equal(await page.evaluate(()=>Object.values(localStorage).concat(Object.values(sessionStorage)).some(v=>v.includes("<img src=x>")||v.includes("Laporan.xlsx"))),false);
     await page.getByText("Pulihkan tabel awal").click();
     await page.locator("#quality-catalog").waitFor();
     assert.equal(await grid.count(),0);

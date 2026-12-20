@@ -815,10 +815,13 @@ html:has(.sheet-dialog[open]){overflow:hidden}
 .sheet-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .sheet-fields label{display:grid;gap:6px;font-weight:650;font-size:13px}
 .sheet-fields :is(input,select){background:var(--surface);border:1px solid var(--border);color:var(--text);font-size:14px;border-radius:10px;margin:0;min-height:44px;width:100%;min-width:0}
-.sheet-picker{background:var(--field);border:1px dashed color-mix(in srgb,var(--accent) 55%,var(--border));border-radius:14px;padding:18px;display:flex;flex-direction:column;align-items:center;cursor:pointer}
-.sheet-picker strong{font-size:15px;color:var(--text)}
-.sheet-picker input[type=file]{display:block;font:inherit;font-weight:500;font-size:13px;width:min(100%,320px);color:var(--text);margin:12px auto 0;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:4px}
-.sheet-picker input::file-selector-button{cursor:pointer;border:0;border-radius:9px;background:var(--accent);color:var(--on-accent);padding:10px 14px;margin-right:10px;font:inherit;font-weight:650}
+.sheet-picker{position:relative;background:var(--field);border:1px dashed color-mix(in srgb,var(--accent) 55%,var(--border));border-radius:14px;padding:18px;display:flex;gap:14px;align-items:center;cursor:pointer}
+.sheet-picker:focus-within{outline:3px solid var(--accent);outline-offset:2px}
+.sheet-picker svg{width:24px;height:24px;color:var(--accent)}
+.sheet-picker div{flex:1;min-width:0;overflow-wrap:anywhere}
+.sheet-picker strong{font-size:15px;color:var(--text);display:block}
+.sheet-picker input[type=file]{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.sheet-picker .sheet-browse{flex:none;border-radius:10px;background:var(--accent);color:var(--on-accent);padding:11px 14px;font-size:13px;font-weight:650}
 .sheet-dialog .sheet-status:empty{display:none}
 .sheet-dialog [role=alert]{color:var(--text);padding:10px 12px;border-inline-start:3px solid var(--accent);background:var(--field)}
 .sheet-dialog .sheet-count,.worksheet-result strong{font-weight:700;color:var(--text);overflow-wrap:anywhere}
@@ -828,7 +831,7 @@ html:has(.sheet-dialog[open]){overflow:hidden}
 .worksheet-import .sheet-grid{margin:0;max-height:56dvh;overflow:auto;max-width:100%}
 .worksheet-import .worksheet-result .sheet-grid{margin:12px 0}
 .worksheet-import .sheet-grid .portal-table{min-width:100%;table-layout:auto}
-.worksheet-import .sheet-grid .portal-table :is(th,td){min-width:8rem;max-width:24rem;overflow-wrap:anywhere;white-space:pre-wrap}
+.legacy-arctic-shell .main .worksheet-import .sheet-grid .portal-table :is(th,td){min-width:6rem;max-width:20rem;text-transform:none;overflow-wrap:anywhere;white-space:pre-wrap}
 .sheet-grid th{position:sticky;top:0}
 @media(max-width:768px){
   .staff-layout.shell .workspace-topbar .import-center summary{min-height:48px;min-width:48px}
@@ -836,7 +839,11 @@ html:has(.sheet-dialog[open]){overflow:hidden}
   .sheet-heading,.sheet-body,.sheet-footer{padding:14px 16px}
   .sheet-footer{padding-bottom:calc(14px + env(safe-area-inset-bottom))}
   .sheet-fields :is(input,select),.sheet-picker input[type=file]{font-size:16px;min-height:48px}
-  .worksheet-import button,.sheet-picker input::file-selector-button{min-height:48px;padding-inline:12px}
+  .worksheet-import button,.sheet-picker .sheet-browse{min-height:48px;padding-inline:12px}
+  .sheet-picker .sheet-browse{display:grid;place-items:center}
+  .sheet-picker{padding:14px;gap:10px}
+  .sheet-picker svg{display:none}
+  .sheet-picker strong{font-size:14px}
   .sheet-pager span{width:100%}
 }
 
