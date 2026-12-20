@@ -1,5 +1,4 @@
-//! The staff catalog authorizes metadata only. Never collect patient identifiers
-//! or route a clinical mutation through the personal worksheet endpoint.
+//! The catalog authorizes metadata only. Clinical drafts require a separate capability and session.
 use aureka_engine::logbook_form::Grain;
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -71,6 +70,12 @@ fn scoped_units<'a>(
     groups
 }
 
+pub fn profile_path(code: &str) -> Option<String> {
+    let (room, item) = code.split_once('.')?;
+    let valid = |v: &str| v.parse::<u16>().is_ok_and(|n| n > 0 && n.to_string() == v);
+    (valid(room) && valid(item)).then(|| format!("#/indikator-mutu/form-logbook/{code}"))
+}
+
 #[cfg(target_arch = "wasm32")]
 use leptos::prelude::*;
 #[cfg(target_arch = "wasm32")]
@@ -83,7 +88,23 @@ pub fn UnitLogbook(
     let groups = scoped_units(&catalog, &schema);
     let locked = RwSignal::new(false);
     let names = groups.keys().map(|s| s.to_string()).collect::<Vec<_>>();
-    let room = RwSignal::new(names.first().cloned().unwrap_or_default());
+    let hash = window().location().hash().unwrap_or_default();
+    let requested = hash
+        .strip_prefix("#/indikator-mutu/form-logbook/")
+        .filter(|c| profile_path(c).is_some());
+    let initial = if let Some(code) = requested {
+        let Some((name, _)) = groups
+            .iter()
+            .find(|(_, (_, rows))| rows.iter().any(|r| r["code"] == code))
+        else {
+            return view!{<p role="alert">"Indikator tidak tersedia untuk akses Anda. "<a href="#/indikator-mutu/form-logbook">"Lihat logbook unit"</a></p>}.into_any();
+        };
+        name.to_string()
+    } else {
+        names.first().cloned().unwrap_or_default()
+    };
+    let room = RwSignal::new(initial.clone());
+    let focus_code = requested.map(str::to_owned);
     if names.is_empty() {
         return view!{<p role="status">"Struktur logbook 2026 belum tersedia untuk profil yang dapat diakses."</p>}.into_any();
     }
@@ -92,7 +113,7 @@ pub fn UnitLogbook(
             <h2 id="unit-title">"Form Logbook · 2026"</h2>
             <label>"Unit logbook"
                 <select disabled=move||locked.get() on:change=move|ev|room.set(event_target_value(&ev))>
-                    {names.into_iter().map(|n|view!{<option>{n}</option>}).collect_view()}
+                    {names.into_iter().map(|n|{let selected=n==initial;view!{<option selected=selected>{n}</option>}}).collect_view()}
                 </select>
             </label>
             {move || {
@@ -109,7 +130,8 @@ pub fn UnitLogbook(
                 let fields=layout["fields"].as_array()?.iter().map(|v|view!{<li data-kind=v[1].as_str().unwrap_or_default().to_owned()>{v[0].as_str().unwrap_or_default().to_owned()}</li>}).collect_view();
                 let measures=rows.iter().map(|p|{
                     let title=format!("{} · {}",p["code"].as_str().unwrap_or_default(),p["title"].as_str().unwrap_or_default());
-                    view!{<li>{title}" — "{decode(&p["measurement_grain"]).map(label)}</li>}
+                    let chosen=focus_code.as_ref().is_some_and(|code|p["code"]==code.as_str());
+                    view!{<li class:focused-indicator=chosen>{title}" — "{decode(&p["measurement_grain"]).map(label)}</li>}
                 }).collect_view();
                 Some(view!{
                     <div class="register-summary"><h3>{label(method)}</h3><span>{info}</span></div>
@@ -118,8 +140,8 @@ pub fn UnitLogbook(
                         <table class="portal-table"><caption>"Kolom register · "{selected}</caption><thead><tr>{columns}</tr></thead></table>
                     </div>
                     <details class="register-fields"><summary>"Isian logbook"</summary><ol>{fields}</ol></details>
-                    <details><summary>"Penilaian Indikator Mutu"</summary><ul>{measures}</ul></details>
-                    <p class="register-note">{if draft_room.is_some(){"Gunakan register AUREKA lama untuk finalisasi dan validasi."}else{"Struktur register dapat dibaca di sini. Untuk mencatat atau mengubah data, buka register unit di AUREKA lama."}}</p>
+                    <details open=focus_code.is_some()><summary>"Penilaian Indikator Mutu"</summary><ul>{measures}</ul></details>
+                    <p class="register-note">{if draft_room.is_some(){"Draf pribadi belum masuk laporan tervalidasi."}else{"Logbook ini hanya dapat dibaca. Penyimpanan untuk unit ini belum aktif."}}</p>
                 })
             }}
         </section>
@@ -130,6 +152,25 @@ pub fn UnitLogbook(
 mod tests {
     use super::*;
     use serde_json::json;
+    #[test]
+    fn only_numeric_catalog_paths() {
+        assert_eq!(
+            profile_path("6.1").as_deref(),
+            Some("#/indikator-mutu/form-logbook/6.1")
+        );
+        for bad in [
+            "",
+            "0.1",
+            "06.1",
+            "1.2?x",
+            "6.1/7",
+            "6.1.3",
+            "6.+1",
+            "https://example.org",
+        ] {
+            assert!(profile_path(bad).is_none())
+        }
+    }
     #[test]
     fn mixed_grain_ties_and_authorized_rooms() {
         let layouts: Value = serde_json::from_str(SCHEMA).unwrap();

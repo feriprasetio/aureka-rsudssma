@@ -1,17 +1,10 @@
 //! Structured, local-only simulation of already migrated business functions.
-use aureka_engine::{clinical_pathway as cp, incident_grading as ig, spm, tabular, workbook};
+use aureka_engine::{clinical_pathway as cp, incident_grading as ig, tabular, workbook};
 use leptos::prelude::*;
-use serde_json::{Value, json};
+use serde_json::json;
 
 fn count(text: &str) -> Option<usize> {
     text.parse::<usize>().ok().filter(|n| *n <= 500)
-}
-fn number(text: &str) -> Option<f64> {
-    text.trim()
-        .replace(',', ".")
-        .parse::<f64>()
-        .ok()
-        .filter(|n| n.is_finite() && n.abs() <= 1e12)
 }
 fn percent(n: Option<f64>) -> String {
     n.map(|n| format!("{n:.2}%"))
@@ -129,54 +122,11 @@ pub fn IncidentForm() -> impl IntoView {
 
 #[component]
 pub fn SpmForm() -> impl IntoView {
-    let rows: [(RwSignal<String>, RwSignal<String>); 12] = std::array::from_fn(|i| {
-        (
-            RwSignal::new(if i == 0 {
-                "8".into()
-            } else if i == 1 {
-                "18".into()
-            } else {
-                String::new()
-            }),
-            RwSignal::new(if i == 0 {
-                "10".into()
-            } else if i == 1 {
-                "20".into()
-            } else {
-                String::new()
-            }),
-        )
-    });
-    let target = RwSignal::new("80".to_owned());
-    let indicator = move || json!({"source_mode":"manual","target_operator":">=","target_value":number(&target.get()),"calculation_config":{"method":"ratio","aggregation":"weighted_ratio","multiplier":100,"scale_max":4,"result_unit":"%"}});
-    let calculate = move || {
-        let i = indicator();
-        let months = rows
-            .iter()
-            .enumerate()
-            .map(|(m, (n, d))| {
-                spm::calculate_month(
-                    &i,
-                    &json!({"numerator":number(&n.get()),"denominator":number(&d.get())}),
-                    &Value::Null,
-                    (m + 1) as u8,
-                )
-            })
-            .collect::<Vec<_>>();
-        spm::aggregate_months(&i, &months)
-    };
+    let indicator = json!({"profile_year":2026,"source_mode":"standalone","unit_of_measure":"%","target_operator":">=","target_value":80,"calculation_config":{"method":"ratio","aggregation":"weighted_ratio","multiplier":100,"result_unit":"%"}});
     view! {
         <section id="spm-form" class="panel portal workspace-form">
-            <h2>"SPM — rekap rasio bulanan"</h2><p class="hint">"Perhitungan rasio berbobot berdasarkan pembilang dan penyebut. Data contoh."</p>
-            <label>"Target persentase"<input id="spm-target" type="number" step="any" prop:value=move||target.get() on:input=move|ev|target.set(event_target_value(&ev))/></label>
-            <div class="table-scroll"><table class="portal-table"><thead><tr><th scope="col">"Bulan"</th><th scope="col">"Pembilang"</th><th scope="col">"Penyebut"</th><th scope="col">"Capaian"</th></tr></thead>
-                <tbody>{rows.into_iter().enumerate().map(|(m,(n,d))|view!{
-                    <tr><th scope="row">{m+1}</th><td><input id=format!("spm-n-{}",m+1) aria-label=format!("Pembilang bulan {}",m+1) type="number" min="0" step="any" prop:value=move||n.get() on:input=move|ev|n.set(event_target_value(&ev))/></td>
-                    <td><input id=format!("spm-d-{}",m+1) aria-label=format!("Penyebut bulan {}",m+1) type="number" min="0" step="any" prop:value=move||d.get() on:input=move|ev|d.set(event_target_value(&ev))/></td>
-                    <td>{move||{let r=spm::calculate_month(&indicator(),&json!({"numerator":number(&n.get()),"denominator":number(&d.get())}),&Value::Null,(m+1) as u8);if r.totals.status==spm::Status::Invalid{"Tidak valid".into()}else{percent(r.totals.value)}}}</td></tr>
-                }).collect_view()}</tbody>
-            </table></div>
-            <div id="spm-summary" class="portal-card" aria-live="polite">{move||{let r=calculate();let label=match r.status{spm::Status::Invalid=>"Data tidak valid",spm::Status::Met=>"Memenuhi target",spm::Status::NotMet=>"Belum memenuhi target",_=>"Belum dapat dinilai"};format!("Agregat: {} · {}",percent(r.value),label)}}</div>
+            <h2>"SPM · Logbook pengamatan"</h2>
+            <crate::spm_logbook::SpmLogbook indicator=indicator/>
         </section>
     }
 }
@@ -195,20 +145,20 @@ fn data_url(text: &str) -> String {
 
 #[component]
 pub fn ImportForm() -> impl IntoView {
-    let sample = "Indikator\tPembilang\tPenyebut\nContoh A\t8\t10\nContoh B\t0\t5";
+    let sample = "Indikator\tTanggal\tHasil\nContoh A\t2026-01-02\tYa\nContoh B\t2026-01-03\tTidak";
     let text = RwSignal::new(sample.to_owned());
     let status = RwSignal::new(String::new());
     let export = RwSignal::new(String::new());
     view! {
         <section id="import-form" class="panel portal workspace-form">
-            <h2>"Import Excel — validasi tempelan"</h2><p class="hint">"Gunakan data contoh dipisahkan tab: Indikator, Pembilang, Penyebut. Data tidak diunggah."</p>
+            <h2>"Import Excel — validasi tempelan"</h2><p class="hint">"Gunakan data contoh dipisahkan tab: Indikator, Tanggal, Hasil. Data tidak diunggah."</p>
             <label for="paste-input">"Tempel tabel Excel"</label>
             <textarea id="paste-input" maxlength="131072" prop:value=move||text.get() on:input=move|ev|{text.set(event_target_value(&ev));status.set(String::new());export.set(String::new());}></textarea>
             <div class="actions"><button id="paste-validate" type="button" on:click=move|_|{
                 export.set(String::new());
                 let input=text.get_untracked();
                 if input.len()>131072{status.set("Tempelan terlalu besar.".into());return;}
-                let allowed=["Indikator".to_owned(),"Pembilang".to_owned(),"Penyebut".to_owned()];
+                let allowed=["Indikator".to_owned(),"Tanggal".to_owned(),"Hasil".to_owned()];
                 let p=tabular::paste(&input,&allowed);
                 if !p.errors.is_empty(){status.set(p.errors.join(" "));return;}
                 if p.matched_headers.len()!=allowed.len(){status.set("Header contoh belum lengkap.".into());return;}

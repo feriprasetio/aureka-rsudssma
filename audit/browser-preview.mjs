@@ -287,9 +287,15 @@ try {
  assert.match(await page.locator('#incident-summary').innerText(),/Merah/);
  await page.selectOption('#incident-kind','KTD');
  assert.match(await page.locator('#incident-summary').innerText(),/Belum dapat dinilai/);
- assert.match(await page.locator('#spm-summary').innerText(),/86\.67%/);
- await page.fill('#spm-n-1','0');
- assert.match(await page.locator('#spm-summary').innerText(),/60\.00%/);
+ const spmBook=page.locator('#spm-form .spm-logbook');
+ assert.doesNotMatch(await spmBook.textContent(),/pembilang|penyebut/i);
+ for(const answer of ['1','0']){
+   await spmBook.getByLabel("Hasil pengamatan").selectOption(answer);
+   await spmBook.getByRole("button",{name:"Tambah catatan"}).click();
+ }
+ assert.match(await spmBook.locator("output").innerText(),/50 % .*Target belum tercapai/);
+ await spmBook.getByRole("button",{name:"Hapus catatan 2"}).click();
+ assert.match(await spmBook.locator("output").innerText(),/100 % .*Target tercapai/);
  await page.click('#paste-validate');
  assert.match(await page.locator('#paste-status').innerText(),/2 baris material/);
  assert.equal(await page.locator('#paste-export').isVisible(),true);

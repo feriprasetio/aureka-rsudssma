@@ -1,4 +1,53 @@
 {
+  "logbook_internal_v6": {
+    "id": "AUREKA-V6-LOGBOOK-INTERNAL",
+    "base": "bcb98ad24038c9453eeccf042701ee785c239dde",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "target_sha": "54bde7e554cc6a0c1eec066cbf1471a3634b08b7",
+    "status": "INCOMPLETE",
+    "release_allowed": false,
+    "scope": "Owner request after PR 299. Internal navigation only, profile to authorized unit logbook, no manual aggregate pair or formula definitions in the indicator UI. Original indicator math retained.",
+    "changed_files": [
+      "apps/web/src/logbook.rs",
+      "apps/web/src/main.rs",
+      "apps/web/src/public_landing.rs",
+      "apps/web/src/quality_catalog.rs",
+      "apps/web/src/spm_logbook.rs",
+      "apps/web/src/workspace_forms.rs",
+      "apps/web/src/workspace_navigation.rs",
+      "apps/web/style.css",
+      "audit/browser-github-production.mjs",
+      "audit/browser-preview.mjs"
+    ],
+    "commands": [
+      "cargo fmt --all --check",
+      "cargo clippy --locked -p aureka-web --all-targets -- -D warnings",
+      "cargo test --locked -p aureka-web",
+      "bash scripts/build-pages-preview.sh",
+      "python3 audit/prepare-github-pages-release.py",
+      "AUREKA_AUTH_PROVIDER=supabase node <playwright>/browser-github-production.mjs apps/web/dist",
+      "git diff --cached --check",
+      "git diff --cached | gitleaks stdin --redact --no-banner"
+    ],
+    "evidence": [
+      "audit/browser-github-production.mjs",
+      "audit/browser-preview.mjs",
+      "apps/web/src/spm_logbook.rs",
+      "apps/web/src/logbook.rs"
+    ],
+    "local_web_tests": 29,
+    "prior_ci": "PR 299, production run 50575378234. New head checks required for this change.",
+    "open": [
+      "Unconnected workspace sections report unavailable locally. Public certificate status cannot be verified online.",
+      "SPM observation calculations are in memory only. Linked SPM indicators require authorized logbook data.",
+      "Clinical writes, all prior release gates and protected UAT remain separate. No permissions, official records or database schema changed."
+    ],
+    "next": "Verify release artifact and access boundaries. Require paired release gates before enabling clinical writes.",
+    "route_checks": "Chromium passed 64 routes at 390 and 1366px with a synthetic session. No old links or manual aggregate controls. 53 routes report data unavailable and 11 render without that status. This does not certify access to services.",
+    "profile_checks": "189 synthetic logbook paths across 38 unit layouts with cached active codes and grains. Selected unit, profile highlight and headers matched.",
+    "harness": "Open detail panel only when closed. Browser rerun passed locally. Require final head checks before merge."
+  },
   "episode_drafts_v6": {
     "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
     "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",

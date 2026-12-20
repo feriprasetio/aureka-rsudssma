@@ -1,6 +1,7 @@
 //! Reference data only. Measurements stay on the device and never enter a register.
-use aureka_engine::spm;
-use serde_json::{Value, json};
+use serde_json::Value;
+#[cfg(test)]
+use serde_json::json;
 
 const INVALID: &str = "Katalog tidak lengkap. Muat ulang untuk mencoba lagi.";
 
@@ -31,70 +32,6 @@ fn parse(body: &str) -> Result<Value, &'static str> {
 
 fn text<'a>(row: &'a Value, key: &str) -> &'a str {
     row[key].as_str().unwrap_or_default()
-}
-
-fn inputs(row: &Value) -> Option<(&'static str, &'static str)> {
-    match text(row, "source_mode") {
-        "standalone" => match text(&row["calculation_config"], "method") {
-            "manual_value" => Some(("Nilai", "")),
-            "score_to_percent" => Some(("Skor rata-rata", "Jumlah responden")),
-            "ratio" | "time_average" | "no_event_rate" => Some(("Pembilang", "Penyebut")),
-            _ => None,
-        },
-        _ => None,
-    }
-}
-
-fn evaluate(row: &Value, a: &str, b: &str) -> String {
-    let Some((_, second)) = inputs(row) else {
-        return String::new();
-    };
-    if a.is_empty() || (!second.is_empty() && b.is_empty()) {
-        return String::new();
-    }
-    let number = |s: &str| {
-        s.trim()
-            .replace(',', ".")
-            .parse::<f64>()
-            .ok()
-            .filter(|n| n.is_finite() && *n >= 0.)
-    };
-    let invalid = "Periksa nilai dan batas pengukuran.";
-    let Some(first) = number(a) else {
-        return invalid.into();
-    };
-    let (result, met) = {
-        let input = if second.is_empty() {
-            json!({"value":first})
-        } else {
-            let Some(d) = number(b).filter(|d| *d > 0.) else {
-                return "Penyebut atau jumlah responden harus lebih dari nol.".into();
-            };
-            if text(&row["calculation_config"], "method") == "score_to_percent" {
-                if d.fract() != 0. {
-                    return "Jumlah responden harus bulat.".into();
-                }
-                json!({"score_mean":first,"respondents":d})
-            } else {
-                json!({"numerator":first,"denominator":d})
-            }
-        };
-        let totals = spm::calculate_month(row, &input, &Value::Null, 1).totals;
-        let Some(value) = totals.value else {
-            return invalid.into();
-        };
-        (value, totals.target_met)
-    };
-    let status = match met {
-        Some(true) => "Target tercapai",
-        Some(false) => "Target belum tercapai",
-        None => "Target belum ditetapkan",
-    };
-    format!(
-        "{} {} · {status}",
-        result.to_string().replace('.', ","),
-        text(row, "unit_of_measure")
-    )
 }
 
 #[cfg(test)]
@@ -381,8 +318,6 @@ mod ui {
 
     #[component]
     fn Indicator(row: Value, spm: bool) -> impl IntoView {
-        let a = RwSignal::new(String::new());
-        let b = RwSignal::new(String::new());
         let field = |k: &str| text(&row, k).to_owned();
         let target = if spm {
             format!(
@@ -419,38 +354,21 @@ mod ui {
         .filter(|v| !v.is_empty())
         .collect::<Vec<_>>()
         .join(" · ");
-        let definitions = [
-            ("Pembilang", "numerator_definition"),
-            ("Penyebut", "denominator_definition"),
-        ]
-        .into_iter()
-        .filter_map(|(label, key)| {
-            let value = field(key);
-            (!value.is_empty()).then(|| view! {<dt>{label}</dt><dd>{value}</dd>})
-        })
-        .collect_view();
         let name = field("title");
         let code = field("code");
         let year = row["profile_year"].to_string();
         let version = row["version"].as_i64().map(|n| format!(" · Versi {n}"));
-        let measure = spm.then(|| inputs(&row)).flatten();
+        let logbook = (!spm && !grain.is_empty() && row["profile_year"] == 2026)
+            .then(|| crate::logbook::profile_path(&code))
+            .flatten();
         view! {
             <details class="qc-indicator">
                 <summary><span>{code}" · "{year}{(!room.is_empty()).then(||format!(" · {room}"))}</span>
                   <strong>{name}</strong>{(!target.is_empty()).then(||view!{<span>"Target "{target}</span>})}
                 </summary>
-                <div><p>{meta}{version}</p><dl>{definitions}</dl>
-                {if let Some((first,second))=measure {
-                    view!{<fieldset><legend>"Pengukuran SPM"</legend>
-                        <div class="qc-filters">
-                          <label>{first}<input inputmode="decimal" maxlength="20" on:input=move|ev|a.set(event_target_value(&ev))/></label>
-                          {(!second.is_empty()).then(||view!{<label>{second}<input inputmode="decimal" maxlength="20" on:input=move|ev|b.set(event_target_value(&ev))/></label>})}
-                        </div>
-                        <output>{move||evaluate(&row,&a.get(),&b.get())}</output>
-                    </fieldset>}.into_any()
-                }else{
-                    ().into_any()
-                }}
+                <div><p>{meta}{version}</p>
+                {logbook.map(|href|view!{<a class="workspace-shortcut" href=href>"Buka logbook unit"</a>})}
+                {spm.then(||view!{<crate::spm_logbook::SpmLogbook indicator=row/>})}
                 </div>
             </details>
         }
@@ -480,25 +398,5 @@ mod tests {
         assert!(parse("{}").is_err());
         let data = json!({"profiles":[{"profile_year":2026,"title":"A"}],"rooms":[],"mappings":[],"spm":[]});
         assert!(parse(&data.to_string()).is_ok());
-    }
-
-    #[test]
-    fn compare_profiles_and_governed_spm_inputs() {
-        let profile = json!({"version":1,"target_operator":"<=","target_value":1});
-        assert_eq!(inputs(&profile), None);
-        let mut row = json!({"source_mode":"standalone","target_operator":"≥","target_value":75,"calculation_config":{"method":"score_to_percent","scale_max":4}});
-        assert!(evaluate(&row, "3", "10").contains("Target tercapai"));
-        assert!(evaluate(&row, "3", "0").contains("lebih dari nol"));
-        assert!(evaluate(&row, "5", "10").contains("Periksa"));
-        row["calculation_config"] = json!({"method":"manual_value"});
-        assert!(evaluate(&row, "75", "").contains("Target tercapai"));
-        row["calculation_config"] = json!({"method":"time_average"});
-        assert!(evaluate(&row, "150", "2").contains("Target tercapai"));
-        row["calculation_config"] = json!({"method":"no_event_rate"});
-        assert!(evaluate(&row, "3", "2").contains("Periksa"));
-        row["source_mode"] = json!("quality_linked");
-        assert_eq!(inputs(&row), None);
-        row["source_mode"] = json!("quality_denominator_linked");
-        assert_eq!(inputs(&row), None);
     }
 }
