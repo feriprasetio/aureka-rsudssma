@@ -1,4 +1,57 @@
 {
+  "clinical_transfer_catalog": {
+    "status": "INCOMPLETE",
+    "release_allowed": false,
+    "base": "0568423dd5cd25250f1b80393458cfd0d976368c",
+    "target_sha": "8d8127e0aa259be00b066418a135ef20b386fb76",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "scope": "Cloudflare Pages catalog RPC and synthetic PostgreSQL clinical-only transfer. No production activation, patient export, role modifications or clinical acceptance claim.",
+    "changed_files": [
+      "apps/api/src/bin/neon_data_transfer.rs",
+      "apps/api/src/bin/neon_data_transfer/clinical.rs",
+      "apps/web/pages-service-proxy.mjs",
+      "audit/pages-service-proxy.test.mjs",
+      "audit/quality-parity/clinical-transfer.sh",
+      "audit/quality-parity/worker-drafts.mjs",
+      "audit/quality-parity/worker-drafts.sh",
+      "audit/release-cloudflare.py",
+      "audit/test-release-cloudflare.py",
+      "crates/aureka-worker/src/episode_routes.rs",
+      "crates/aureka-worker/src/lib.rs",
+      "crates/aureka-worker/src/native_auth_routes.rs",
+      "crates/aureka-worker/src/quality_catalog_routes.rs",
+      "db/verification/offline_transfer_target_guard.sql",
+      "docs/NEON_PRODUCTION_DATA_TRANSFER.md",
+      "docs/PRODUCTION_RELEASE_EVIDENCE.md",
+      "functional-parity-matrix.json",
+      "migration-state.json"
+    ],
+    "commands": [
+      "cargo fmt --all --check",
+      "cargo fmt --manifest-path crates/aureka-worker/Cargo.toml --check",
+      "cargo clippy --locked --workspace --all-targets -- -D warnings",
+      "cargo test --locked --workspace",
+      "cargo test --locked -p aureka-api --bin neon_data_transfer",
+      "cargo clippy --locked --manifest-path crates/aureka-worker/Cargo.toml --target wasm32-unknown-unknown --release -- -D warnings",
+      "cargo test --locked --manifest-path crates/aureka-worker/Cargo.toml",
+      "bash audit/quality-parity/clinical-transfer.sh",
+      "bash audit/quality-parity/episodes.sh --worker-drafts",
+      "node --test audit/pages-service-proxy.test.mjs audit/github-auth-gateway.test.mjs",
+      "python3 -B audit/test-release-cloudflare.py",
+      "python3 -B audit/test-upload-worker-candidate.py",
+      "cargo audit --no-fetch (both locks)",
+      "git diff --cached --check",
+      "git diff --cached | gitleaks stdin --redact --no-banner"
+    ],
+    "ci": "Local checks only at checkpoint. Require fresh PR and main checks.",
+    "evidence": [
+      "134 workspace tests passed and 25 ignored. Native Worker 26 passed and 2 ignored. Pages proxy and gateway 29 passed. Release and uploader 14 passed.",
+      "Disposable PostgreSQL 18 TLS rehearsal covered 140 synthetic application tables, account exclusion, maintenance, rollback, stale counts, retry and identity restart. Pages proxy, local workerd and PostgreSQL catalog checked with synthetic auth. Draft flows covered 19 units.",
+      "Worker 2710741 bytes after wasm-bindgen. Warning about stripped target_features. RustSec maintenance warnings for paste and chrono. Gitleaks found no leaks in the patch."
+    ],
+    "next": "Require approved inventory, identity and private object reconciliation, verified backup, source freeze, closed runtime guard, TLS access and independent clinical review. Provision scoped Hyperdrive and rate limits separately. Keep exact Cloudflare release and UAT gates closed until verified."
+  },
   "episode_validation": {
     "id": "AUREKA-EPISODE-VALIDATION",
     "base": "814a987102f6a1f5d73c77eee5206d10e8e23b11",

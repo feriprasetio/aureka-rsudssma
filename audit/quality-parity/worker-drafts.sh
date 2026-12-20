@@ -14,12 +14,25 @@ finish_episode_test(){
 }
 trap finish_episode_test EXIT
 dbpass="$(openssl rand -hex 16)"
+catalogpass="$(openssl rand -hex 16)"
 run_episode_sql <<SQL
 ALTER ROLE aureka_episode_runtime LOGIN PASSWORD '$dbpass';
+CREATE ROLE aureka_worksheet_runtime LOGIN PASSWORD '$catalogpass' NOSUPERUSER NOBYPASSRLS;
+GRANT USAGE ON SCHEMA aureka_worksheets TO aureka_worksheet_runtime;
+ALTER TABLE public.master_rooms ADD COLUMN sort_order integer DEFAULT 1;
+ALTER TABLE public.master_rooms ADD COLUMN code text;
+CREATE TABLE aureka_quality.spm_indicators(
+ profile_year integer,code text,title text,group_name text,group_order int,indicator_order int,
+ unit_of_measure text,target_operator text,target_value numeric,target_text text,
+ numerator_definition text,denominator_definition text,source_mode text,calculation_config jsonb,
+ owner_room_id bigint,is_active boolean);
+CREATE TABLE aureka_quality.quality_excel_header_mappings(
+ profile_year int,room_id bigint,target_label text,source_header text,occurrence int,mapping_status text);
 CREATE OR REPLACE FUNCTION aureka_worksheets.identity_for(digest text) RETURNS TABLE(uid uuid,scope_room bigint) LANGUAGE sql AS '
  SELECT user_id,primary_room_id FROM aureka_system.user_profiles WHERE is_active AND NOT must_change_password
  AND deactivated_at IS NULL AND user_id=lpad(''1'',32,''0'')::uuid AND digest=encode(sha256(convert_to(repeat(''a'',64),''UTF8'')),''hex'')';
 SQL
+run_episode_sql < db/neon/quality_catalog.sql
 worker_port="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')"
 export AUREKA_DRAFT_TEST_PORT="$worker_port"
 wasm-bindgen --target bundler --out-dir "$draft_dir" crates/aureka-worker/target/wasm32-unknown-unknown/release/aureka_worker.wasm
@@ -40,6 +53,15 @@ workers_dev = false
 preview_urls = false
 [vars]
 AUREKA_EPISODE_DRAFTS_ENABLED = "1"
+AUREKA_QUALITY_CATALOG_ENABLED = "1"
+[[hyperdrive]]
+binding = "WORKSHEET_HYPERDRIVE"
+id = "00000000000000000000000000000001"
+localConnectionString = "postgresql://aureka_worksheet_runtime:$catalogpass@127.0.0.1:$port/neondb"
+[[ratelimits]]
+name = "CATALOG_RATE_LIMITER"
+namespace_id = "99998"
+simple = { limit = 100, period = 60 }
 [[hyperdrive]]
 binding = "EPISODE_HYPERDRIVE"
 id = "00000000000000000000000000000000"

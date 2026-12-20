@@ -23,6 +23,7 @@ ORIGIN = u.PAGES_ORIGIN
 ACCOUNT = "321e60751eb12c993adbe08ea5b563db"
 UUID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 CONFIG_KEYS = ("compatibility_date", "compatibility_flags", "placement", "limits", "usage_model", "cache_options")
+APPROVED_DB_HOST = "ep-bold-mode-bip987bx.c-5.ap-southeast-1.aws.neon.tech"
 HYPERDRIVES = {
     "HYPERDRIVE": ("daf8982267164f98a6d87b4d0d2b1cf1", "aureka_readiness_runtime"),
     "MANAGED_AUTH_HYPERDRIVE": ("bb159f591b2642d9a800e7f6e759701c", "aureka_managed_auth_runtime"),
@@ -160,14 +161,35 @@ def active_version(deployment):
     return versions[0]["version_id"]
 
 
-def verify_origin(cf):
-    for hid, role in set(HYPERDRIVES.values()):
+def verify_origin(cf, version=None):
+    origins = set(HYPERDRIVES.values())
+    if version is not None:
+        existing = bindings(version)
+        for flag, binding, limiter, role in (
+            ("AUREKA_QUALITY_CATALOG_ENABLED", "WORKSHEET_HYPERDRIVE", "CATALOG_RATE_LIMITER", "aureka_worksheet_runtime"),
+            ("AUREKA_EPISODE_DRAFTS_ENABLED", "EPISODE_HYPERDRIVE", "EPISODE_RATE_LIMITER", "aureka_episode_runtime"),
+        ):
+            setting = existing.get(flag)
+            if setting is not None:
+                check(setting.get("type") == "plain_text" and setting.get("text") in ("0", "1"),
+                      "Invalid clinical feature flag")
+            active_flag = setting is not None and setting["text"] == "1"
+            if active_flag:
+                check(existing.get(limiter, {}).get("type") == "ratelimit",
+                      "Missing clinical rate limiter")
+            if active_flag or binding in existing:
+                resource = existing.get(binding, {})
+                hid = resource.get("id")
+                check(resource.get("type") == "hyperdrive" and isinstance(hid, str)
+                      and re.fullmatch("[a-f0-9]{32}", hid), "Missing clinical Hyperdrive")
+                origins.add((hid, role))
+    for hid, role in origins:
         h = cf.call("/hyperdrive/configs/" + hid)
         check(h.get("caching", {}).get("disabled") is True
               and h.get("mtls", {}).get("sslmode") in ("require", "verify-ca", "verify-full")
               and h.get("origin", {}).get("user") == role
               and h.get("origin", {}).get("database") == "neondb"
-              and h.get("origin", {}).get("host") == "ep-bold-mode-bip987bx.c-5.ap-southeast-1.aws.neon.tech",
+              and h.get("origin", {}).get("host") == APPROVED_DB_HOST,
               "Hyperdrive origin configuration does not match approved runtime")
 
 
@@ -212,8 +234,8 @@ def execute(cf, args, manifest, payload, pages_dir):
           "Pages service binding differs")
     subdomain = cf.call(SCRIPT + "/subdomain")
     check(subdomain.get("previews_enabled") is False, "Worker previews must remain disabled")
-    verify_origin(cf)
     old = cf.call(WORKER + "/versions/" + args.expected_active)
+    verify_origin(cf, old)
     upload = metadata(old, payload, args.expected_active, args.sha)
     check(active(cf) == live and cf.call(WORKER + "/versions/latest")["id"] == args.expected_latest,
           "Concurrent Worker change before upload")

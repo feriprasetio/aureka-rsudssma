@@ -47,6 +47,38 @@ class ReleaseSafety(unittest.TestCase):
         flags = {b["name"]: b["text"] for b in m["bindings"] if b["type"] == "plain_text"}
         self.assertEqual(flags, r.FLAGS)
 
+    def test_clinical_binding_preflight(self):
+        old = old_version()
+        bindings = old["bindings"]
+        bindings.append({"type": "plain_text", "name": "AUREKA_QUALITY_CATALOG_ENABLED", "text": "1"})
+        with self.assertRaisesRegex(RuntimeError, "rate limiter"):
+            r.verify_origin(None, old)
+        bindings.append({"type": "ratelimit", "name": "CATALOG_RATE_LIMITER"})
+        with self.assertRaisesRegex(RuntimeError, "clinical Hyperdrive"):
+            r.verify_origin(None, old)
+        bindings.append({"type": "hyperdrive", "name": "WORKSHEET_HYPERDRIVE", "id": "a"*32})
+        expected = dict(r.HYPERDRIVES.values())
+        expected["a"*32] = "aureka_worksheet_runtime"
+
+        class Fake:
+            cached = False
+
+            def call(self, path):
+                hid = path.split("/")[-1]
+                return {"origin": {"host": r.APPROVED_DB_HOST,
+                                   "database": "neondb", "user": expected[hid]},
+                        "caching": {"disabled": not self.cached}, "mtls": {"sslmode": "verify-full"}}
+
+        fake = Fake()
+        r.verify_origin(fake, old)
+        fake.cached = True
+        with self.assertRaisesRegex(RuntimeError, "origin configuration"):
+            r.verify_origin(fake, old)
+        fake.cached = False
+        expected["a"*32] = "aureka_managed_auth_runtime"
+        with self.assertRaisesRegex(RuntimeError, "origin configuration"):
+            r.verify_origin(fake, old)
+
     def test_refuses_wrong_hyperdrive(self):
         old = old_version()
         next(b for b in old["bindings"] if b["name"] == "HYPERDRIVE")["id"] = "wrong"
