@@ -21,6 +21,7 @@ const isApi = path => path === "/api" || path.startsWith("/api/") ||
   path === "/functions/v1" || path.startsWith("/functions/v1/") ||
   path === "/healthz" || path === "/readyz";
 const expectsJson = path => path.startsWith("/api/v1/managed/") ||
+  path === "/api/v1/quality/catalog" || path === "/api/v1/quality/episode-drafts" ||
   path === "/api/v1/quality/read-bundle" || path === "/healthz" || path === "/readyz";
 function fail(status) {
   return new Response(JSON.stringify({error:status === 403 ? "origin_not_allowed" : "unavailable"}), {

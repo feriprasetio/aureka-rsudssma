@@ -3,6 +3,9 @@
 //! are written to logs. Source writes are forbidden by a read-only snapshot.
 //! Target changes are atomic, insert-only and equality-verified.
 //! Run on an authorized institutional machine after freezing source writes.
+#[path = "neon_data_transfer/clinical.rs"]
+mod clinical;
+use clinical::Action;
 use sqlx::{
     ConnectOptions, Connection, PgConnection, Row,
     postgres::{PgConnectOptions, PgSslMode},
@@ -28,9 +31,12 @@ struct Column {
 fn ident(s: &str) -> Result<String> {
     if s.is_empty()
         || s.len() > 63
-        || !s
+        || (!matches!(
+            s,
+            "User" | "createdAt" | "updatedAt" | "passwordHash" | "mustChangePassword"
+        ) && !s
             .bytes()
-            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_'))
     {
         return Err("unreviewed catalog identifier".into());
     }
@@ -46,7 +52,7 @@ async fn exec(c: &mut PgConnection, q: &str, stage: &str) -> Result<()> {
     sqlx::query(q).execute(c).await.map_err(|_| error(stage))?;
     Ok(())
 }
-async fn catalog(c: &mut PgConnection) -> Result<BTreeMap<Key, Vec<Column>>> {
+async fn catalog(c: &mut PgConnection, clinical: bool) -> Result<BTreeMap<Key, Vec<Column>>> {
     let q = format!("{CATALOG}{SCHEMAS} ORDER BY 1,2,a.attnum");
     let rows = sqlx::query(&q)
         .fetch_all(c)
@@ -63,6 +69,12 @@ async fn catalog(c: &mut PgConnection) -> Result<BTreeMap<Key, Vec<Column>>> {
             generated: r.get("generated"),
             identity: r.get("identity"),
         };
+        if (name.bytes().any(|b| b.is_ascii_uppercase())
+            || col.name.bytes().any(|b| b.is_ascii_uppercase()))
+            && !(clinical && schema == "public" && name == "User")
+        {
+            return Err("unreviewed mixed-case identifier".into());
+        }
         ident(&schema)?;
         ident(&name)?;
         ident(&col.name)?;
@@ -140,6 +152,7 @@ async fn transfer(
     k: &Key,
     columns: &[Column],
     auth: bool,
+    reference: bool,
 ) -> Result<i64> {
     let name = table(k)?;
     let cols = columns
@@ -182,19 +195,30 @@ async fn transfer(
             return Err("source page exceeds approved 32 MB cap".into());
         }
         let payload = format!("[{}]", rows.join(","));
+        // Compare each source page before accepting casts performed by PostgreSQL.
+        // A comparison only against the typed staging table would miss lossy casts.
         let q = format!(
-            "INSERT INTO pg_temp.aureka_transfer_rows ({all_cols}) SELECT {all_cols} FROM jsonb_populate_recordset(NULL::{name},$1::text::jsonb)"
+            "WITH inserted AS (
+                INSERT INTO pg_temp.aureka_transfer_rows ({all_cols})
+                SELECT {all_cols} FROM jsonb_populate_recordset(NULL::{name},$1::text::jsonb)
+                RETURNING *
+             )
+             SELECT NOT EXISTS (
+                (SELECT jsonb_array_elements($1::text::jsonb))
+                EXCEPT ALL (SELECT to_jsonb(i) FROM inserted i)
+             ) AND (SELECT count(*) FROM inserted) = jsonb_array_length($1::text::jsonb)"
         );
-        let n = sqlx::query(&q)
+        let equal: bool = sqlx::query_scalar(&q)
             .bind(payload)
-            .execute(&mut *target)
+            .fetch_one(&mut *target)
             .await
-            .map_err(|_| error(&format!("buffer {name}")))?
-            .rows_affected();
-        if n != rows.len() as u64 {
-            return Err(format!("source page count mismatch: {name}"));
+            .map_err(|_| error(&format!("buffer {name}")))?;
+        if !equal {
+            return Err(format!("source page content mismatch: {name}"));
         }
-        count = count.checked_add(n as i64).ok_or("count overflow")?;
+        count = count
+            .checked_add(rows.len() as i64)
+            .ok_or("count overflow")?;
     }
     exec(
         source,
@@ -209,7 +233,13 @@ async fn transfer(
     };
     // Single statement per table preserves self-referencing FK relationships.
     // Existing exact reference rows are allowed; conflicting rows abort later.
-    exec(target,&format!("INSERT INTO {name} ({cols}) {override_identity} SELECT {cols} FROM pg_temp.aureka_transfer_rows ON CONFLICT DO NOTHING"),&format!("insert {name}")).await?;
+    if !reference {
+        let insert = format!(
+            "INSERT INTO {name} ({cols}) {override_identity}
+             SELECT {cols} FROM pg_temp.aureka_transfer_rows ON CONFLICT DO NOTHING"
+        );
+        exec(target, &insert, &format!("insert {name}")).await?;
+    }
     let check = format!(
         "SELECT NOT EXISTS((SELECT to_jsonb(s) FROM pg_temp.aureka_transfer_rows s) EXCEPT ALL (SELECT to_jsonb(t) FROM {name} t)) AND NOT EXISTS((SELECT to_jsonb(t) FROM {name} t) EXCEPT ALL (SELECT to_jsonb(s) FROM pg_temp.aureka_transfer_rows s))"
     );
@@ -225,7 +255,7 @@ async fn transfer(
         return Err(format!("source/target equality mismatch: {name}"));
     }
     // Sequences advance transactionally through ALTER rather than setval.
-    for col in columns.iter().filter(|c| c.identity) {
+    for col in columns.iter().filter(|c| c.identity && !reference) {
         let id = ident(&col.name)?;
         let next: Option<i64> =
             sqlx::query_scalar(&format!("SELECT max({id})::bigint FROM {name}"))
@@ -253,10 +283,18 @@ async fn transfer(
 }
 async fn run() -> Result<()> {
     let execute = env::args().skip(1).collect::<Vec<_>>();
-    if execute != ["--verify-only"] && execute != ["--execute-production"] {
-        return Err("choose --verify-only or --execute-production".into());
-    }
-    let apply = execute == ["--execute-production"];
+    let (apply, clinical) = match execute
+        .as_slice()
+        .first()
+        .map(String::as_str)
+        .filter(|_| execute.len() == 1)
+    {
+        Some("--verify-only") => (false, false),
+        Some("--execute-production") => (true, false),
+        Some("--verify-clinical") => (false, true),
+        Some("--execute-clinical") => (true, true),
+        _ => return Err("choose one documented transfer mode".into()),
+    };
     if apply
         && env::var("AUREKA_SOURCE_WRITE_FREEZE_CONFIRMED")
             .ok()
@@ -312,18 +350,31 @@ async fn run() -> Result<()> {
     if !safe {
         return Err("target not in approved closed maintenance state".into());
     }
-    let src_catalog = catalog(&mut source).await?;
-    let dst_catalog = catalog(&mut target).await?;
+    let src_catalog = catalog(&mut source, clinical).await?;
+    let dst_catalog = catalog(&mut target, clinical).await?;
     if src_catalog.len() != 140 || src_catalog != dst_catalog {
         return Err("140-table source/target catalog mismatch".into());
     }
-    verify_auth(&mut source).await?;
+    let plan = if clinical {
+        let path = env::var_os("AUREKA_CLINICAL_PLAN").ok_or("missing AUREKA_CLINICAL_PLAN")?;
+        let contents =
+            std::fs::read_to_string(path).map_err(|_| "cannot read clinical inventory")?;
+        let plan = clinical::parse(&contents, &src_catalog)?;
+        clinical::check_counts(&mut source, &mut target, &plan).await?;
+        Some(plan)
+    } else {
+        verify_auth(&mut source).await?;
+        None
+    };
     let auth_key = ("aureka_auth".to_owned(), "auth_users".to_owned());
     let mut keys: BTreeSet<Key> = src_catalog.keys().cloned().collect();
     keys.insert(auth_key.clone());
-    let sequence = order(&mut target, &keys).await?;
+    let mut sequence = order(&mut target, &keys).await?;
+    if let Some(plan) = &plan {
+        sequence.retain(|k| plan.get(k).is_some_and(|e| e.action != Action::Nonclinical));
+    }
     println!(
-        "catalog preflight passed: {} source tables plus auth.users mapping",
+        "catalog preflight passed: {} source tables",
         src_catalog.len()
     );
     if !apply {
@@ -369,17 +420,24 @@ async fn run() -> Result<()> {
         )
         .await?;
     }
+    if let Some(plan) = &plan {
+        clinical::check_counts(&mut source, &mut target, plan).await?;
+    }
     let mut total = 0i64;
     for k in &sequence {
-        let auth = k == &auth_key;
+        let auth = !clinical && k == &auth_key;
+        let reference = plan.as_ref().is_some_and(|p| p[k].action != Action::Copy);
         let cols = if auth {
             &auth_cols
         } else {
             src_catalog.get(k).ok_or("catalog entry disappeared")?
         };
         total = total
-            .checked_add(transfer(&mut source, &mut target, k, cols, auth).await?)
+            .checked_add(transfer(&mut source, &mut target, k, cols, auth, reference).await?)
             .ok_or("total overflow")?;
+    }
+    if let Some(plan) = &plan {
+        clinical::check_counts(&mut source, &mut target, plan).await?;
     }
     // Source snapshot is read-only; no session tokens copied. Target commit
     // occurs only if every table has passed two-way equality.
@@ -410,6 +468,25 @@ async fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn legacy_names_stay_quoted() {
+        assert_eq!(
+            table(&("public".into(), "User".into())).unwrap(),
+            r#""public"."User""#
+        );
+        for v in [
+            "createdAt",
+            "updatedAt",
+            "passwordHash",
+            "mustChangePassword",
+        ] {
+            assert_eq!(ident(v).unwrap(), format!("\"{v}\""));
+        }
+        for v in ["Other", "User;", "x.y", "x\"", ""] {
+            assert!(ident(v).is_err());
+        }
+    }
 
     fn column(name: &str, ty: &str, generated: bool, identity: bool) -> Column {
         Column {

@@ -9,6 +9,32 @@ async function send(body,expected,token=session){
  assert.match(r.headers.get("cache-control"),/no-store/);
  return r.json();
 }
+// Exercise the real Pages proxy, Rust Worker and session-scoped SQL function together.
+const proxy=(await import("../../apps/web/pages-service-proxy.mjs")).default;
+const origin="https://aureka-rsudssma.pages.dev";
+const catalog="/api/v1/quality/catalog";
+const env={AUREKA_API:{fetch:async req=>fetch("http://127.0.0.1:"+port+catalog+new URL(req.url).search,{
+  method:req.method,headers:req.headers,body:req.body,duplex:"half",redirect:"manual"
+})}};
+async function readCatalog(status,{token=session,headers={},body,query=""}={}){
+ const response=await proxy.fetch(new Request(origin+catalog+query,{method:"POST",body,
+   headers:{Origin:origin,Authorization:"Bearer "+token,...headers}}),env);
+ assert.equal(response.status,status);
+ assert.match(response.headers.get("cache-control"),/no-store/);
+ return response.json();
+}
+await readCatalog(403,{headers:{Origin:"https://invalid.example"}});
+await readCatalog(403,{headers:{Cookie:"synthetic=1"}});
+await readCatalog(403,{query:"?room=6"});
+await readCatalog(401,{token:"b".repeat(64)});
+await readCatalog(400,{body:'{"room":6}'});
+const metadata=await readCatalog(200);
+assert.deepEqual(Object.keys(metadata).sort(),["episode_drafts","mappings","profiles","reports_enabled","rooms","spm"]);
+assert.equal(metadata.rooms.length,38);
+assert.equal(metadata.profiles.length,76);
+assert.equal(metadata.episode_drafts,true);
+assert.equal(metadata.reports_enabled,false);
+console.log("Pages catalog and PostgreSQL scope ok");
 await send({room:6},403,"b".repeat(64));
 await send({room:6,actor:"other"},400);
 await send({room:5},400);

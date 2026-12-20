@@ -10,7 +10,6 @@ use futures_util::{
     pin_mut,
 };
 use serde_json::{Value, json};
-use sha2::{Digest, Sha256};
 use std::time::Duration;
 use worker::{Delay, Env, Method, Request, Response, Result};
 
@@ -34,11 +33,7 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
     let Ok(bearer) = token(&req) else {
         return fail(AuthError::Denied, true);
     };
-    use std::fmt::Write;
-    let mut digest = String::with_capacity(64);
-    for b in Sha256::digest(bearer.as_bytes()) {
-        let _ = write!(digest, "{b:02x}");
-    }
+    let digest = crate::native_auth_routes::session_digest(&bearer);
     let Ok(input) = bounded_staff_body::<Input>(&mut req, MAX_BODY_BYTES).await else {
         return fail(AuthError::Invalid, true);
     };
