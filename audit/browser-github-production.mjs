@@ -222,12 +222,14 @@ try {
   await assertLegacyControls(page);
     const account=page.locator(".account-menu summary");
     const menu=page.locator("#mobile-menu-toggle");
-    if(size.width<=768){
+    if(size.width<960){
       await menu.click();
       await page.locator("#workspace-nav.mobile-menu-open").waitFor();
+      await page.keyboard.press("Escape");
     }
     for(const [trigger,popup] of [[".account-menu summary",".account-menu-panel"],[".import-center summary",".import-center nav"],["#header-appearance-trigger",".workspace-header-preferences"],[".header-search-trigger","#workspace-search-panel"]]){
       await page.locator(trigger).click();
+      await page.locator(popup).waitFor({state:"visible"});
       const rect=await page.locator(popup).boundingBox();
       assert.ok(rect && rect.x>=-1 && rect.y>=0 && rect.x+rect.width<=size.width+1 && rect.y+rect.height<=size.height+1,JSON.stringify({size,popup,rect}));
       assert.equal(await page.locator(".workspace-topbar details[open], .header-search-trigger[aria-expanded=true]").count(),1,popup);
@@ -236,7 +238,7 @@ try {
     await page.keyboard.press("Escape");
     await account.click();
     await page.keyboard.press("Escape");
-    assert.equal(await page.locator(".account-menu-panel").isVisible(),false);
+    await page.locator(".account-menu-panel").waitFor({state:"hidden"});
     assert.equal(await account.evaluate(el=>el===document.activeElement),true);
   }
   await page.setViewportSize({width:390,height:844});
@@ -245,12 +247,12 @@ try {
   await page.locator('.import-center summary').click();
   assert.equal(await page.locator('.import-center nav a').count(),9);
   await page.keyboard.press("Escape");
-  assert.equal(await page.locator('.import-center nav').isVisible(),false);
+  await page.locator(".import-center nav").waitFor({state:"hidden"});
   await page.locator('.import-center summary').click();
   await page.locator('.import-center a[href="#/indikator-mutu/form-logbook"]').click();
   await assertLegacyControls(page);
   const popup = page.locator("#workbook-inspector dialog");
-  const pick = popup.locator('input[type="file"]');
+  const pick = page.locator('#workbook-inspector dialog[open] input[type="file"]');
   await pick.waitFor();
   const tmp = await mkdtemp(path.join(tmpdir(),"aureka-worksheet-"));
   try {
@@ -275,6 +277,23 @@ try {
     assert.deepEqual(await grid.locator("tbody tr").first().locator("td").allTextContents(),["001","-","0"]);
     assert.equal(await grid.locator("tbody tr").nth(1).locator("td").first().textContent(),"<img src=x>");
     assert.equal(await grid.locator("img").count(),0);
+    await grid.locator("td button").first().click();
+    const editor=grid.locator("input");
+    await editor.fill("CheckEditOnly");
+    await editor.press("Enter");
+    await grid.getByText("CheckEditOnly").waitFor();
+    await page.locator(".table-actions input").fill("CheckEditOnly");
+    await grid.locator("tbody tr").nth(1).waitFor({state:"detached"});
+    assert.equal(await grid.locator("tbody tr").count(),1);
+    await page.locator(".table-actions input").fill("");
+    await grid.locator("th button").first().click();
+    assert.equal(await grid.locator("th").first().getAttribute("aria-sort"),"ascending");
+    await page.locator(".table-actions summary").click();
+    await page.locator(".table-actions select").first().selectOption("0");
+    assert.equal(await grid.locator("th:visible").count(),2);
+    assert.equal(await page.evaluate(()=>JSON.stringify(localStorage).includes("CheckEditOnly")),false);
+    await page.getByRole("button",{name:"Atur ulang tampilan"}).click();
+    console.log("Table editing, sorting, filtering, column visibility, local-only content passed");
     const pager=page.locator(".sheet-pager");
     assert.ok(await pager.getByText("Sebelumnya").isDisabled());
     await pager.getByText("Berikutnya").click();
@@ -673,7 +692,7 @@ try {
   assert.equal(routes.length,64);
   assert.equal(new Set(routes.map(([hash])=>hash)).size,64);
   const coverage=[];
-  for(const viewport of [{width:390,height:844},{width:1366,height:768}]){
+  for(const viewport of [320,390,768,1024,1366,1440,1920].map(width=>({width,height:844}))){
     await page.setViewportSize(viewport);
     for(const [hash,section,module] of routes){
       await page.evaluate(hash=>{window.location.hash=hash;},hash);
@@ -724,7 +743,7 @@ try {
     }
   }
   assert.deepEqual([...loadedSections].sort(),[...previouslyCovered,"risk-overview"].sort());
-  assert.equal(coverage.length,128);
+  assert.equal(coverage.length,448);
   console.log("PRODUCTION_ROUTE_COVERAGE="+JSON.stringify(coverage));
 
   // A crafted bookmark must never be relayed to another application.

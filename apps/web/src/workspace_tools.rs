@@ -112,6 +112,7 @@ fn search_index() -> &'static [(Entry, String)] {
 pub fn WorkspaceSearch() -> impl IntoView {
     let open = RwSignal::new(false);
     let query = RwSignal::new(String::new());
+    let dialog = NodeRef::<leptos::html::Dialog>::new();
     let trigger = NodeRef::<leptos::html::Button>::new();
     let input = NodeRef::<leptos::html::Input>::new();
     let close = move || {
@@ -122,10 +123,18 @@ pub fn WorkspaceSearch() -> impl IntoView {
         }
     };
     Effect::new(move |_| {
-        if open.get()
-            && let Some(field) = input.get()
-        {
-            let _ = field.focus();
+        let active = open.get();
+        if let Some(panel) = dialog.get() {
+            if active {
+                if !panel.open() {
+                    let _ = panel.show_modal();
+                }
+                if let Some(field) = input.get_untracked() {
+                    let _ = field.focus();
+                }
+            } else if panel.open() {
+                panel.close();
+            }
         }
     });
     let shortcut = window_event_listener(leptos::ev::keydown, move |event| {
@@ -139,9 +148,7 @@ pub fn WorkspaceSearch() -> impl IntoView {
         {
             event.prevent_default();
             if open.get_untracked() {
-                if let Some(field) = input.get_untracked() {
-                    field.select();
-                }
+                close();
             } else {
                 open.set(true);
             }
@@ -171,27 +178,37 @@ pub fn WorkspaceSearch() -> impl IntoView {
                 </svg>
                 <span>"Cari modul atau halaman"</span><kbd aria-hidden="true">"⌘ / Ctrl K"</kbd>
             </button>
-            <div id="workspace-search-panel" hidden=move || !open.get()>
+            <dialog id="workspace-search-panel" node_ref=dialog aria-modal="true" aria-label="Cari halaman"
+                on:cancel=move|ev: web_sys::Event|{ev.prevent_default();close();}>
+                <button type="button" class="icon-button ghost palette-close" aria-label="Tutup pencarian" on:click=move |_| close()>"×"</button>
                 <label for="workspace-global-query">"Cari nama modul atau bagian"</label>
-                <input id="workspace-global-query" type="search" maxlength="120" node_ref=input
+                <input id="workspace-global-query" autocomplete="off" placeholder="Ketik nama atau singkatan modul" type="search" maxlength="120" node_ref=input
                     prop:value=move || query.get() on:input=move |event| query.set(event_target_value(&event))/>
                 {move || open.get().then(|| {
                     let query = normalize(&query.get());
                     let terms = query.split_whitespace().collect::<Vec<_>>();
-                    let matches = search_index().iter()
-                        .filter(|(_, text)| terms.iter().all(|term| text.contains(*term)))
-                        .map(|(entry, _)| *entry)
-                        .collect::<Vec<_>>();
+                    let mut hits=search_index().iter().filter_map(|(entry,text)|{
+                        let exact=terms.iter().all(|t|text.contains(t));
+                        let fuzzy=||terms.iter().all(|t|{
+                            let mut letters=text.chars();
+                            t.chars().all(|ch|letters.any(|candidate|candidate==ch))
+                        });
+                        (exact||fuzzy()).then_some((!exact,*entry))
+                    }).collect::<Vec<_>>();
+                    hits.sort_by_key(|(fuzzy,e)|(*fuzzy,e.module));
+                    let mut group=None;
                     view! {
-                        <p role="status">{format!("{} halaman ditemukan", matches.len())}</p>
+                        <p role="status">{if hits.is_empty(){"Tidak ada halaman yang cocok. Coba nama modul atau singkatan lain.".to_owned()}else{format!("{} halaman ditemukan",hits.len())}}</p>
                         <ul class="workspace-search-results">
-                            {matches.into_iter().map(|entry| view! {
-                                <li><a href=entry.href on:click=move |_| close()>{entry.label}</a><small>{entry.module}</small></li>
+                            {hits.into_iter().map(|(_,entry)| {
+                                let first=group.replace(entry.module)!=Some(entry.module);
+                                view!{<li>{first.then(||view!{<h3>{entry.module}</h3>})}
+                                    <a href=entry.href on:click=move |_| close()>{entry.label}</a></li>}
                             }).collect_view()}
                         </ul>
                     }
                 })}
-            </div>
+            </dialog>
         </div>
     }
 }

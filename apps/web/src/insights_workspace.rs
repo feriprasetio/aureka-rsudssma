@@ -77,15 +77,15 @@ pub fn InsightsWorkspace() -> impl IntoView {
                         let segments=values.windows(2).enumerate().filter_map(|(i,w)|Some((xy(i,w[0]?),xy(i+1,w[1]?)))).collect::<Vec<_>>();
                         view!{<svg class="insights-svg" viewBox="0 0 670 250" role="img" aria-label="Tren volume bulanan (contoh)">
                             <line x1="36" y1="218" x2="630" y2="218" stroke="currentColor"/>
-                            {segments.into_iter().map(|((x1,y1),(x2,y2))|view!{<line x1=x1.to_string() y1=y1.to_string() x2=x2.to_string() y2=y2.to_string() stroke="var(--accent)" stroke-width="3"/>}).collect_view()}
-                            {values.into_iter().enumerate().filter_map(|(i,v)|v.map(|v|(i,v))).map(|(i,v)|{let (x,y)=xy(i,v);view!{<circle cx=x.to_string() cy=y.to_string() r="4" fill="var(--accent)"><title>{format!("{}: {}",MONTHS[i],v)}</title></circle>}}).collect_view()}
+                            {segments.into_iter().map(|((x1,y1),(x2,y2))|view!{<line x1=x1.to_string() y1=y1.to_string() x2=x2.to_string() y2=y2.to_string() stroke="var(--brand)" stroke-width="3"/>}).collect_view()}
+                            {values.into_iter().enumerate().filter_map(|(i,v)|v.map(|v|(i,v))).map(|(i,v)|{let (x,y)=xy(i,v);view!{<circle cx=x.to_string() cy=y.to_string() r="4" fill="var(--brand)"><title>{format!("{}: {}",MONTHS[i],v)}</title></circle>}}).collect_view()}
                             {MONTHS.into_iter().enumerate().map(|(i,m)|view!{<text x=(36+i*54).to_string() y="239" text-anchor="middle" fill="currentColor" font-size="11">{m}</text>}).collect_view()}
                         </svg>}.into_any()
                     },
-                    "column"=>view!{<div class="insights-columns" aria-label="Kolom volume bulanan">{values.into_iter().enumerate().map(|(i,v)|view!{<div class="insights-column"><span>{v.map(|n|n.to_string()).unwrap_or("—".into())}</span><div class="insights-column-track"><div style=format!("height:{}%",v.map(|n|n as f64/max*100.0).unwrap_or(0.0))></div></div><small>{MONTHS[i]}</small></div>}).collect_view()}</div>}.into_any(),
+                    "column"=>view!{<div role="img" class="insights-columns" aria-label="Kolom volume bulanan">{values.into_iter().enumerate().map(|(i,v)|view!{<div class="insights-column"><span>{v.map(|n|n.to_string()).unwrap_or("—".into())}</span><div class="insights-column-track"><div style=format!("height:{}%",v.map(|n|n as f64/max*100.0).unwrap_or(0.0))></div></div><small>{MONTHS[i]}</small></div>}).collect_view()}</div>}.into_any(),
                     mode=>{
                         let distribution=mode=="donut";
-                        view!{<div class="insights-bars">{values.into_iter().enumerate().map(|(i,v)|{let width=v.map(|n|n as f64/if distribution{total.max(1.0)}else{max}*100.0).unwrap_or(0.0);view!{<div class="insights-bar"><span>{MONTHS[i]}</span><div class="insights-track"><div style=format!("width:{width}%")></div></div><span>{v.map(|n|if distribution{format!("{:.1}%",n as f64/total.max(1.0)*100.0)}else{n.to_string()}).unwrap_or("—".into())}</span></div>}}).collect_view()}</div>}.into_any()
+                        view!{<div class="insights-bars" role="img" aria-label="Volume bulanan, dengan rincian pada tabel">{values.into_iter().enumerate().map(|(i,v)|{let width=v.map(|n|n as f64/if distribution{total.max(1.0)}else{max}*100.0).unwrap_or(0.0);view!{<div class="insights-bar"><span>{MONTHS[i]}</span><div class="insights-track"><div style=format!("width:{width}%")></div></div><span>{v.map(|n|if distribution{format!("{:.1}%",n as f64/total.max(1.0)*100.0)}else{n.to_string()}).unwrap_or("—".into())}</span></div>}}).collect_view()}</div>}.into_any()
                     }
                 }
             }}

@@ -111,7 +111,7 @@ try {
     assert.ok(brand&&control&&brand.x+brand.width<=control.x);
     assert.ok(brand.y>=control.y&&brand.y+brand.height<=control.y+control.height);
     assert.ok(control.height>=(width<=768?48:44));
-    assert.equal(await theme.isVisible(),false);
+    await theme.waitFor({state:"hidden"});
     await trigger.focus();
     await trigger.press("Enter");
     const panel=await page.locator(".workspace-header-preferences").boundingBox();
@@ -121,25 +121,25 @@ try {
     await page.waitForFunction(()=>document.querySelector(".shell")?.dataset.theme==="modern"
       &&document.querySelector(".shell")?.dataset.mode==="dark");
     await trigger.press("Space");
-    assert.equal(await theme.isVisible(),false);
+    await theme.waitFor({state:"hidden"});
     const search=page.getByRole("button",{name:"Cari modul / halaman",exact:true});
     const query=page.locator("#workspace-global-query");
     const searchButton=await search.boundingBox();
     assert.ok(searchButton&&searchButton.x>=brand.x+brand.width&&searchButton.x+searchButton.width<=control.x);
     await trigger.press("Enter");
     await trigger.press("Escape");
-    assert.equal(await theme.isVisible(),false);
+    await theme.waitFor({state:"hidden"});
     assert.ok(await trigger.evaluate(el=>el===document.activeElement));
     await trigger.press("Enter");
     await search.press("Enter");
-    assert.equal(await theme.isVisible(),false);
+    await theme.waitFor({state:"hidden"});
     await page.waitForFunction(()=>document.activeElement?.id==="workspace-global-query");
     const searchPanel=await page.locator("#workspace-search-panel").boundingBox();
     assert.ok(searchPanel&&searchPanel.x>=0&&searchPanel.x+searchPanel.width<=width);
     await query.fill("Clinical Pathway");
     await page.locator(".workspace-search-results a").first().waitFor();
     await query.press("Escape");
-    assert.equal(await query.isVisible(),false);
+    await query.waitFor({state:"hidden"});
     assert.equal(await search.getAttribute("aria-expanded"),"false");
   }
   await page.setViewportSize({width:1864,height:980});
@@ -158,7 +158,7 @@ try {
   const management=await page.locator("#dashboard-management").boundingBox();
   const insights=await page.locator(".dashboard-insights").boundingBox();
   assert.ok(management.x+management.width<=insights.x && Math.abs(management.y-insights.y)<2);
-  await page.setViewportSize({width:844,height:390});
+  await page.setViewportSize({width:960,height:390});
   await page.goto(base.href+"#/indikator-mutu");
   await page.locator("#workspace-route").waitFor();
   await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));
@@ -186,7 +186,7 @@ try {
   await page.locator('#workspace-route[data-workspace-section="fmea-overview"]').waitFor();
   assert.equal(new URL(page.url()).hash,overview);
   // Exercise the actual public registry and preferences without API traffic.
-  for (const width of [360,768,1363]) {
+  for (const width of [320,360,768,1024,1363,1440,1920]) {
     await page.setViewportSize({width,height:844});
     for (const theme of ["alkadrie","minimalis","modern"]) for (const mode of ["light","dark"]) {
       await page.goto(base.href+"#/dashboard");
@@ -215,7 +215,7 @@ try {
       assert.deepEqual(failures,[],[width,theme,mode].join(" "));
     }
   }
-  console.log("Validated route/theme layouts:",18*(registered.length+1));
+  console.log("Validated route/theme layouts:",42*(registered.length+1));
   assert.deepEqual(denied,[],"no requests outside approved static assets");
   assert.deepEqual(errors,[]);
   console.log("Anonymous dashboard and read-only workspace checks passed; no API requests.");

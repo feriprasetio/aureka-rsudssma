@@ -74,7 +74,7 @@ mod ui {
                 </select>
                 {move || match validated(scenario.get()) {
                     Err(_) => view! {
-                        <p id="patient-unavailable" role="status">"Agregat tidak tersedia untuk lingkup ini."</p>
+                        <p id="patient-unavailable" role="status">"Agregat tidak tersedia untuk lingkup ini. Periksa hak akses dan unit Anda."</p>
                     }.into_any(),
                     Ok(value) => {
                         let los = value["average_los"].as_f64().map_or_else(|| "—".to_owned(), |n| format!("{n:.1} hari"));

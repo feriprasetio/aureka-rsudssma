@@ -1,4 +1,51 @@
 {
+  "workspace_ui_accessibility": {
+    "status": "implemented_pending_ci",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "base": "668e30cfd961aeff112f64706b24584703623538",
+    "target_sha": "6b77be0cd2fc2e975ac2383ee4058013c58964b9",
+    "release_allowed": false,
+    "changed_files": [
+      "apps/web/design-preview/index.html",
+      "apps/web/design-preview/preview.js",
+      "apps/web/palette.css",
+      "apps/web/src/adaptive_layout.rs",
+      "apps/web/src/clinical_workspace.rs",
+      "apps/web/src/insights_workspace.rs",
+      "apps/web/src/main.rs",
+      "apps/web/src/patient_aggregate.rs",
+      "apps/web/src/public_landing.rs",
+      "apps/web/src/quality_aggregate.rs",
+      "apps/web/src/quality_catalog.rs",
+      "apps/web/src/worksheet_import.rs",
+      "apps/web/src/workspace_tools.rs",
+      "apps/web/style.css",
+      "apps/web/workspace-shell.js",
+      "audit/browser-github-dashboard-only.mjs",
+      "audit/browser-github-pages.mjs",
+      "audit/browser-github-production.mjs",
+      "audit/browser-preview.mjs",
+      "audit/browser-workspace-layout.mjs",
+      "functional-parity-matrix.json",
+      "migration-state.json"
+    ],
+    "scope": "Leptos presentation, responsive navigation, keyboard access, local workbook view and isolated preview styles. No clinical contract or permission changes.",
+    "verification": [
+      "cargo fmt --all --check",
+      "cargo clippy --locked --workspace --all-targets -- -D warnings",
+      "cargo test --locked --workspace",
+      "cargo clippy --locked -p aureka-web --target wasm32-unknown-unknown --all-targets -- -D warnings",
+      "trunk build --release",
+      "node audit/browser-workspace-layout.mjs"
+    ],
+    "evidence": "70 synthetic destinations at 320, 768, 1024, 1440 and 1920 px with no detected layout collisions. Six theme pairs checked against AA token thresholds. Local axe scan of six sample routes in all six palettes returned no automated violations.",
+    "ci": "https://github.com/feriprasetio/aureka-rsudssma/pull/305",
+    "blockers": [
+      "Operational parity, protected validation and release approval remain separate."
+    ],
+    "next_gate": "Required branch checks and isolated GitHub Pages regressions."
+  },
   "worksheet_excel_view": {
     "status": "INCOMPLETE",
     "release_allowed": false,

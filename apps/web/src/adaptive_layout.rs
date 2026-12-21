@@ -89,7 +89,7 @@ pub fn WorkspaceTabs(
         <div class="workspace-tab-band">
             <button type="button" class="secondary workspace-tab-arrow"
                 aria-label="Geser tab ke kiri" on:click=move |_| shift(-1)>"‹"</button>
-            <nav node_ref=strip class="portal-tabs legacy-workspace-tabs" aria-label="Bagian modul">
+            <nav node_ref=strip role="tablist" class="portal-tabs legacy-workspace-tabs" aria-label="Bagian modul">
                 {sections.iter().filter_map(|link| {
                     if let Some(group) = groups.iter().find(|group| group.members.contains(&link.section)) {
                         // Emit one primary link at the first visible member, not one per leaf.
@@ -99,16 +99,16 @@ pub fn WorkspaceTabs(
                         }
                         let active = selected.is_some_and(|item| item.id == group.id);
                         return Some(if active {
-                            view! { <a node_ref=active_link class="workspace-section-link workspace-group-link" data-contextual-group=group.id href=group.href aria-current="location">{group.label}</a> }.into_any()
+                            view! { <a role="tab" aria-selected="true" aria-controls="workspace-content" node_ref=active_link class="workspace-section-link workspace-group-link" data-contextual-group=group.id href=group.href aria-current="location">{group.label}</a> }.into_any()
                         } else {
-                            view! { <a class="workspace-section-link workspace-group-link" data-contextual-group=group.id href=group.href>{group.label}</a> }.into_any()
+                            view! { <a role="tab" aria-selected="false" tabindex="-1" aria-controls="workspace-content" class="workspace-section-link workspace-group-link" data-contextual-group=group.id href=group.href>{group.label}</a> }.into_any()
                         });
                     }
                     let active = link.section == active_section;
                     Some(if active {
-                        view! { <a node_ref=active_link class="workspace-section-link" href=link.href aria-current="page">{link.label}</a> }.into_any()
+                        view! { <a role="tab" aria-selected="true" aria-controls="workspace-content" node_ref=active_link class="workspace-section-link" href=link.href aria-current="page">{link.label}</a> }.into_any()
                     } else {
-                        view! { <a class="workspace-section-link" href=link.href>{link.label}</a> }.into_any()
+                        view! { <a role="tab" aria-selected="false" tabindex="-1" aria-controls="workspace-content" class="workspace-section-link" href=link.href>{link.label}</a> }.into_any()
                     })
                 }).collect_view()}
             </nav>
@@ -116,9 +116,9 @@ pub fn WorkspaceTabs(
                 aria-label="Geser tab ke kanan" on:click=move |_| shift(1)>"›"</button>
         </div>
         {selected.map(|group| view! {
-            <nav class="portal-tabs workspace-subtabs" aria-label="Subbagian modul" data-contextual-parent=group.id>
+            <nav role="tablist" class="portal-tabs workspace-subtabs" aria-label="Subbagian modul" data-contextual-parent=group.id>
                 {secondary.into_iter().map(|link| view! {
-                    <a class="workspace-section-link" href=link.href aria-current=(link.section == active_section).then_some("page")>{link.label}</a>
+                    <a role="tab" aria-selected=(link.section == active_section).to_string() tabindex=if link.section==active_section{"0"}else{"-1"} aria-controls="workspace-content" class="workspace-section-link" href=link.href aria-current=(link.section == active_section).then_some("page")>{link.label}</a>
                 }).collect_view()}
             </nav>
         })}

@@ -117,7 +117,8 @@ pub fn PublicLanding(mode: RwSignal<String>) -> impl IntoView {
                     <a class="public-landing-secondary" href="#landing-verifikasi">"Verifikasi sertifikat"</a>
                 </div>
                 </div>
-                <svg class="public-hospital" aria-hidden="true" viewBox="0 0 420 240" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">
+                <div class="hospital-figure">
+                <svg class="public-hospital" aria-hidden="true" viewBox="0 0 420 240" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">
                     <circle cx="226" cy="115" r="110" fill="currentColor" fill-opacity=".08" stroke="none"/>
                     <path opacity=".46" d="M20 92h64m-51-9h30m263-19h63m-41-9h26M22 211h378m-304 12h217"/>
                     <path d="M142 210V55h136v155M129 55h162V43H129zM142 111H73v99m205-99h70v99M142 99H63v12h79m136-12h80v12h-80"/>
@@ -126,10 +127,16 @@ pub fn PublicLanding(mode: RwSignal<String>) -> impl IntoView {
                     <path stroke-width="5" d="M92 133h8m16 0h8m-32 21h8m16 0h8m-32 21h8m16 0h8m172-42h8m16 0h8m-32 21h8m16 0h8m-32 21h8m16 0h8"/>
                     <path d="M42 210v-40m0 19c-23 0-12-50 0-50s23 50 0 50zm335 21v-40m0 19c-23 0-12-50 0-50s23 50 0 50z"/>
                 </svg>
+                <dl class="public-facts" aria-label="Fakta layanan">
+                    <div><dt>"Indikator nasional"</dt><dd>{NATIONAL.len()}</dd></div>
+                    <div><dt>"Kelompok indikator"</dt><dd>{NATIONAL_GROUPS.len()}</dd></div>
+                </dl>
+                </div>
             </div>
             <div class="public-landing-sections">
-                {SECTIONS.into_iter().map(|(id, label, description, href)| view! {
+                {SECTIONS.into_iter().enumerate().map(|(i,(id, label, description, href))| view! {
                     <section id=id class="public-landing-section" aria-labelledby=format!("{id}-title")>
+                        <span class="section-no" aria-hidden="true">{format!("{:02}",i+1)}</span>
                         <h2 id=format!("{id}-title")>{label}</h2>
                         <p>{description}</p>
                         {(id == "landing-mutu").then(|| view! {
@@ -140,6 +147,11 @@ pub fn PublicLanding(mode: RwSignal<String>) -> impl IntoView {
                     </section>
                 }).collect_view()}
             </div>
+            <section class="public-governance" aria-labelledby="governance-title">
+                <h2 id="governance-title">"Tata kelola data"</h2>
+                <p>"Katalog ini memuat nama dan kode indikator nasional. Akses ke data operasional mengikuti peran dan unit petugas."</p>
+                <ul aria-label="Teknologi aplikasi"><li>"Rust"</li><li>"Leptos"</li><li>"WebAssembly"</li></ul>
+            </section>
             <footer class="gateway-footer">
                 <span>"RSUD Sultan Syarif Mohamad Alkadrie · Kota Pontianak"</span>
                 <button type="button" class="secondary" disabled=move || mode.get() == "system"

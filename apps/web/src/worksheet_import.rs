@@ -1,4 +1,4 @@
-//! A view scoped to the mounted staff worksheet. No storage, API or register mutations.
+//! A view scoped to the mounted staff worksheet. Only column sizes persist. No API or register mutations.
 use aureka_engine::workbook_routing::{LogbookRoutingBlocker, logbook_routing_blockers};
 use aureka_workbook::{
     MAX_FILE, Report,
@@ -50,22 +50,159 @@ impl Grid {
     }
 }
 
+// The workbook remains immutable. Only numeric layout options persist across visits.
 #[component]
 fn AppliedTable(grid: Grid) -> impl IntoView {
     let page = RwSignal::new(0usize);
     let count = grid.count();
+    let width = grid.table.width() as usize;
     let name = grid.table.name.clone();
-    let width = grid.table.width();
+    let key = format!("aureka:table-layout:v1:{width}");
+    let saved = window()
+        .local_storage()
+        .ok()
+        .flatten()
+        .and_then(|s| s.get_item(&key).ok().flatten())
+        .and_then(|v| serde_json::from_str::<Vec<u8>>(&v).ok())
+        .filter(|v| {
+            v.len() == width && v.iter().all(|size| *size <= 3) && v.iter().any(|size| *size > 0)
+        })
+        .unwrap_or_else(|| vec![1; width]);
+    let sizes = RwSignal::new(saved);
+    Effect::new(move |_| {
+        let layout = sizes.get();
+        if let (Ok(Some(storage)), Ok(value)) =
+            (window().local_storage(), serde_json::to_string(&layout))
+        {
+            let _ = storage.set_item(&key, &value);
+        }
+    });
+    let query = RwSignal::new(String::new());
+    let filter = RwSignal::new(String::new());
+    // Cancel stale scans on the next keystroke and when the worksheet unmounts.
+    Effect::new(move |_| {
+        let term = query.get();
+        if term.is_empty() {
+            filter.set(term);
+        } else if let Ok(timer) = leptos::leptos_dom::helpers::set_timeout_with_handle(
+            move || filter.set(term),
+            std::time::Duration::from_millis(150),
+        ) {
+            on_cleanup(move || timer.clear());
+        }
+    });
+    let sort = RwSignal::new(None::<(usize, bool)>);
+    let edits = RwSignal::new(std::collections::BTreeMap::<(usize, usize), String>::new());
+    let editing = RwSignal::new(None::<(usize, usize)>);
+    let grid = StoredValue::new(grid);
+    let headings = grid.with_value(|g| {
+        g.table
+            .cells(g.start - 1)
+            .enumerate()
+            .map(|(i, c)| {
+                c.map(str::to_owned)
+                    .unwrap_or_else(|| format!("Kolom {}", i + 1))
+            })
+            .collect::<Vec<_>>()
+    });
+    let rows = Memo::new(move |_| {
+        let needle = filter.get().trim().to_lowercase();
+        let order = sort.get();
+        grid.with_value(|g| {
+            edits.with(|values| {
+                let mut rows = (g.start..g.table.row_count())
+                    .filter(|&i| {
+                        needle.is_empty()
+                            || g.table.cells(i).enumerate().any(|(col, v)| {
+                                values
+                                    .get(&(i, col))
+                                    .map(String::as_str)
+                                    .unwrap_or(v.unwrap_or_default())
+                                    .to_lowercase()
+                                    .contains(&needle)
+                            })
+                    })
+                    .collect::<Vec<_>>();
+                if let Some((col, desc)) = order {
+                    rows.sort_by_cached_key(|&i| {
+                        values
+                            .get(&(i, col))
+                            .map(String::as_str)
+                            .unwrap_or_else(|| {
+                                g.table.cells(i).nth(col).flatten().unwrap_or_default()
+                            })
+                            .to_lowercase()
+                    });
+                    if desc {
+                        rows.reverse();
+                    }
+                }
+                rows
+            })
+        })
+    });
+    let total = move || rows.with(Vec::len);
+    let current = move || page.get().min(total().saturating_sub(1) / PAGE);
+    let columns = headings.clone();
     view! {
         <div class="worksheet-result">
             <p role="status"><strong>{name}</strong>{format!(" · {count} baris · {width} kolom · Tampilan lokal")}</p>
-            {move || grid.render(page.get(), PAGE, "Tabel dari Excel")}
+            <p class="hint">"Pilih sel untuk menyunting salinan lokal. Perubahan hilang saat tabel ditutup. Berkas asli tetap utuh."</p>
+            <div class="table-actions">
+                <label>"Cari di tabel"<input type="search" maxlength="100" autocomplete="off" prop:value=move||query.get()
+                    on:input=move|e|{page.set(0);query.set(event_target_value(&e))}/></label>
+                <details><summary>"Atur kolom"</summary>
+                    {columns.into_iter().enumerate().map(|(i,h)|view!{
+                        <label>{h}<select prop:value=move||sizes.with(|v|v[i].to_string())
+                            on:change=move|e|{let size=event_target_value(&e).parse().unwrap_or(1);sizes.update(|v|v[i]=size)}>
+                            <option value="0" disabled=move||sizes.with(|v|v[i]!=0 && v.iter().filter(|&&x|x!=0).count()==1)>"Sembunyikan"</option>
+                            <option value="1">"Normal"</option><option value="2">"Lebar"</option><option value="3">"Ekstra lebar"</option>
+                        </select></label>
+                    }).collect_view()}
+                </details>
+                <button type="button" class="secondary" on:click=move |_|{query.set(String::new());sort.set(None);page.set(0);sizes.set(vec![1;width])}>"Atur ulang tampilan"</button>
+            </div>
+            <div class="table-scroll staff-table sheet-grid" role="region" aria-label="Tabel dari Excel" tabindex="0">
+                <table class="portal-table" aria-label="Tabel dari Excel">
+                    <thead><tr>{headings.into_iter().enumerate().map(|(col,h)|view!{
+                        <th scope="col" hidden=move||sizes.with(|v|v[col]==0) data-size=move||sizes.with(|v|v[col].to_string())
+                            aria-sort=move||sort.get().filter(|(i,_)|*i==col).map(|(_,d)|if d{"descending"}else{"ascending"})>
+                            <button type="button" class="sort-key" on:click=move |_|{page.set(0);sort.update(|order|*order=Some((col,*order==Some((col,false)))))}>{h}</button>
+                        </th>
+                    }).collect_view()}</tr></thead>
+                    <tbody>{move||{
+                        let ids=rows.with(|v|v.iter().skip(current()*PAGE).take(PAGE).copied().collect::<Vec<_>>());
+                        ids.into_iter().map(|i|view!{
+                            <tr>{grid.with_value(|g|g.table.cells(i).enumerate().map(|(col,c)|{
+                                let value=c.unwrap_or("-").to_owned();
+                                let key=(i,col);
+                                view!{<td hidden=move||sizes.with(|v|v[col]==0)>
+                                    {move||{
+                                        let text=edits.with(|v|v.get(&key).unwrap_or(&value).clone());
+                                        if editing.get()==Some(key){
+                                            view!{<input type="text" aria-label="Nilai sel lokal" class="cell-editor" autocomplete="off" maxlength="1024"
+                                                prop:value=text on:keydown=move|e|match e.key().as_str(){
+                                                    "Escape"=>editing.set(None),
+                                                    "Enter"=>{let text=event_target_value(&e);editing.set(None);edits.update(|v|{v.insert(key,text);});},
+                                                    _=>()
+                                                } on:blur=move|_|editing.set(None)/>}.into_any()
+                                        }else{
+                                            view!{<button class="cell-value" type="button" on:click=move |_|editing.set(Some(key))>{text}</button>}.into_any()
+                                        }
+                                    }}
+                                </td>}
+                            }).collect_view())}</tr>
+                        }).collect_view()
+                    }}</tbody>
+                </table>
+            </div>
+            <Show when=move||total()==0><p role="status">"Tidak ada baris yang cocok. Ubah kata pencarian atau atur ulang tampilan."</p></Show>
             <div class="sheet-pager">
-                <span aria-live="polite">{move || format!("{}–{} dari {count} baris",page.get()*PAGE+1,((page.get()+1)*PAGE).min(count))}</span>
-                <button type="button" class="secondary" disabled=move||page.get()==0
-                    on:click=move |_|page.update(|p|*p=p.saturating_sub(1))>"Sebelumnya"</button>
-                <button type="button" class="secondary" disabled=move||{(page.get()+1)*PAGE >= count}
-                    on:click=move |_|page.update(|p|*p+=1)>"Berikutnya"</button>
+                <span aria-live="polite">{move || format!("{}–{} dari {} baris",(current()*PAGE+1).min(total()),((current()+1)*PAGE).min(total()),total())}</span>
+                <button type="button" class="secondary" disabled=move||current()==0
+                    on:click=move |_|page.set(current().saturating_sub(1))>"Sebelumnya"</button>
+                <button type="button" class="secondary" disabled=move||{(current()+1)*PAGE >= total()}
+                    on:click=move |_|page.set(current()+1)>"Berikutnya"</button>
             </div>
         </div>
     }
@@ -211,7 +348,7 @@ pub fn WorksheetImport(title: &'static str, logbook: bool) -> impl IntoView {
                 </Show>
             </div>
             {move ||applied.get().map(|grid|view!{<AppliedTable grid=grid/>})}
-            <dialog node_ref=dialog class="sheet-dialog" aria-labelledby="sheet-heading" aria-describedby="sheet-help"
+            <dialog node_ref=dialog class="sheet-dialog" aria-modal="true" aria-labelledby="sheet-heading" aria-describedby="sheet-help"
                 on:close=move |_|clear()>
                 <div class="sheet-heading">
                     <SheetIcon/>

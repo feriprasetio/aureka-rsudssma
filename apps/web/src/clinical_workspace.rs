@@ -165,6 +165,7 @@ pub fn ClinicalWorkspace(slug: Option<String>, search: RwSignal<String>) -> impl
                 <div class="cp-detail-actions">
                     <a class="workspace-shortcut" href=LIST>"Kembali ke daftar diagnosis"</a>
                     <button type="button" class="secondary" id="cp-library-toggle"
+                        aria-pressed=move || library_open.get().to_string()
                         aria-expanded=move || library_open.get().to_string()
                         on:click=move |_| library_open.update(|open| *open = !*open)>
                         {move || if library_open.get() { "Tutup daftar diagnosis" } else { "Tampilkan daftar diagnosis" }}

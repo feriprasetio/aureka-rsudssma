@@ -36,7 +36,7 @@
   }
   const account = () => find('.account-menu[open]');
   const mobileMenu = () => find('#mobile-menu-toggle[aria-expanded="true"]');
-  const desktop = matchMedia('(min-width:769px)');
+  const desktop = matchMedia('(min-width:960px)');
   function dismissMobile() {
     if (mobileMenu()) window.dispatchEvent(new Event('aureka-dismiss-menu'));
   }
@@ -83,8 +83,8 @@
       e.preventDefault();
       return;
     }
-    if (e.key === 'ArrowDown' && e.target.id === 'workspace-global-query') {
-      const first = find('.workspace-search-results a');
+    if (['ArrowDown','ArrowUp'].includes(e.key) && e.target.id === 'workspace-global-query') {
+      const first = e.key==='ArrowDown' ? find('.workspace-search-results a') : find('.workspace-search-results li:last-child a');
       if (first) { e.preventDefault(); first.focus(); }
     }
     if (e.target.matches('.workspace-search-results a') && ['ArrowUp','ArrowDown'].includes(e.key)) {
@@ -94,7 +94,139 @@
       else row.nextElementSibling?.querySelector('a').focus();
     }
   }, true);
+  // One active surface. Native dialogs also make the underlying page inert.
+  const activeSurface = () => find('dialog[open]') ||
+    (mobileMenu() && find('#workspace-nav')) || account() || imports() || appearance();
+  const enabled = scope => [...scope.querySelectorAll(
+    'a[href],button,input,select,textarea,summary,[tabindex]'
+  )].filter(el => el.tabIndex >= 0 && !el.matches(':disabled') && el.checkVisibility({visibilityProperty:true}));
+  function cycle(items, index, direction) {
+    if (items.length) items[(index + direction + items.length) % items.length].focus();
+  }
+  document.addEventListener('keydown', e => {
+    const surface = activeSurface();
+    if (e.key === 'Escape' && mobileMenu() && !find('dialog[open]')) {
+      // Escape can arrive before the first animation frame transfers focus.
+      e.preventDefault();
+      e.stopPropagation();
+      dismissMobile();
+      find('#mobile-menu-toggle')?.focus({preventScroll:true});
+      return;
+    }
+    if (e.key === 'Tab' && surface) {
+      const controls = enabled(surface);
+      const index = controls.indexOf(document.activeElement);
+      if (index < 0 || (e.shiftKey ? index === 0 : index === controls.length - 1)) {
+        e.preventDefault();
+        (e.shiftKey ? controls.at(-1) : controls[0])?.focus();
+      }
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && surface && !search()) {
+      if (surface.matches('dialog')) e.preventDefault();
+      else dismiss(document.body);
+      return;
+    }
+    const list = e.target.closest('[role=tablist]');
+    if (list && ['ArrowLeft','ArrowRight','Home','End',' '].includes(e.key)) {
+      e.preventDefault();
+      const tabs = [...list.querySelectorAll('[role=tab]')];
+      if (e.key === ' ') return e.target.click();
+      if (e.key === 'Home') return tabs[0]?.focus();
+      if (e.key === 'End') return tabs.at(-1)?.focus();
+      cycle(tabs, tabs.indexOf(e.target), e.key === 'ArrowLeft' ? -1 : 1);
+      return;
+    }
+    if (surface?.matches('details') && !e.target.closest('select,input,textarea') &&
+        ['ArrowUp','ArrowDown'].includes(e.key)) {
+      e.preventDefault();
+      const menu = enabled(surface);
+      cycle(menu, menu.indexOf(e.target), e.key === 'ArrowDown' ? 1 : -1);
+    }
+    if (e.target.id === 'workspace-global-query' && e.key === 'Enter' && !e.isComposing) {
+      e.preventDefault();
+      find('.workspace-search-results a')?.click();
+    }
+    if (e.target.closest('.sheet-grid') && !e.target.matches('input,select,textarea') &&
+        ['ArrowDown','ArrowUp','ArrowLeft','ArrowRight'].includes(e.key)) {
+      const cell = e.target.closest('td,th');
+      if (!cell) return;
+      const row = cell.parentElement;
+      const horizontal = ['ArrowRight','ArrowLeft'].includes(e.key);
+      const cols = [...row.cells].filter(c=>!c.hidden);
+      const delta = ['ArrowDown','ArrowRight'].includes(e.key) ? 1 : -1;
+      const next = horizontal ? cols[cols.indexOf(cell)+delta] :
+        cell.closest('table').rows[row.rowIndex+delta]?.cells[cell.cellIndex];
+      if (next) {
+        e.preventDefault();
+        next.querySelector('button,input')?.focus();
+      }
+    }
+  },true);
+  document.addEventListener('click', e => {
+    if (e.target.matches('dialog[open]')) {
+      const rect=e.target.getBoundingClientRect();
+      if (e.clientX<rect.left || e.clientX>rect.right || e.clientY<rect.top || e.clientY>rect.bottom)
+        e.target.requestClose();
+    }
+  });
+  document.addEventListener('pointerdown', e => {
+    if(e.target.matches('.sidebar-backdrop')) {
+      e.preventDefault();
+      find('#mobile-menu-toggle')?.focus();
+    }
+  }, true);
+  document.addEventListener('close', e => {
+    if (e.target.matches('.sheet-dialog')) find('#worksheet-open')?.focus();
+    if (e.target.id==='workspace-search-panel' && !e.target.open && !find('dialog[open]')) find('.header-search-trigger')?.focus({preventScroll:true});
+  }, true);
+  // All messages are fixed strings. Never include field values or server response bodies.
+  let toastTimer;
+  function toast(text, tone) {
+    const item=find('.ui-toast');
+    if (!item) return;
+    clearTimeout(toastTimer);
+    item.dataset.tone=tone;
+    item.querySelector('span').textContent=text;
+    item.hidden=false;
+    const close=()=>{item.hidden=true;};
+    item.querySelector('button').onclick=close;
+    if(tone!=='danger') toastTimer=setTimeout(close,5000);
+  }
+  function connection() {
+    const banner=find('#network-notice');
+    if (banner) banner.hidden=navigator.onLine;
+  }
+  window.addEventListener('offline', connection);
+  window.addEventListener('online', () => {
+    connection();
+    toast('Koneksi pulih. Periksa data sebelum melanjutkan.', 'success');
+  });
+  document.addEventListener('change', e => {
+    if (e.target.matches('.table-actions select')) toast('Tampilan kolom diperbarui.', 'info');
+  });
+  document.addEventListener('click',e=>{
+    if(e.target.closest('.cell-value')) requestAnimationFrame(()=>find('.cell-editor')?.select());
+  });
+  document.addEventListener('keydown',e=>{
+    if(e.target.matches('.cell-editor') && ['Enter','Escape'].includes(e.key)){
+      const cell=e.target.closest('td');
+      const row=cell.parentElement.rowIndex, col=cell.cellIndex;
+      requestAnimationFrame(()=>{
+        const grid=find('.worksheet-result table');
+        (grid?.rows[row]?.cells[col]?.querySelector('button') || find('.worksheet-result input[type=search]'))?.focus();
+      });
+    }
+  },true);
   function routeChanged(focus) {
+    connection();
+    for (const group of document.querySelectorAll('[role=tablist]')) {
+      const first=group.querySelector('[aria-selected=true]') || group.querySelector('[role=tab]');
+      if(first) first.tabIndex=0;
+    }
+    for(const table of document.querySelectorAll('.table-scroll')) {
+      if(!table.hasAttribute('tabindex')) table.tabIndex=0;
+    }
     syncLayout();
     const heading = find('#workspace-route h1, #dashboard-title');
     const section = find('.workspace-breadcrumb [aria-current]') || find('.workspace-subtabs [aria-current]') || find('.legacy-workspace-tabs [aria-current]');
