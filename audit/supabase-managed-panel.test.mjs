@@ -65,3 +65,42 @@ test("signup requires a long password, clears it and never emits a session", asy
   assert.equal(h.password.value,"");
   assert.match(h.notice.textContent,/verifikasi akun/);
 });
+
+const bridge=readFileSync(new URL("../apps/web/managed-auth/session-handoff.js",import.meta.url),"utf8");
+function handoff(){
+  let receive,now=1000;
+  const scope="https://feriprasetio.github.io/aureka-rsudssma/";
+  const self={registration:{scope},addEventListener(type,fn){assert.equal(type,"message");receive=fn;}};
+  vm.runInNewContext(bridge,{self,URL,Date:{now:()=>now},setTimeout(){}});
+  const key="00000000-0000-4000-8000-000000000001";
+  function send(action,source={},fields={}){
+    let response;
+    receive({source:{id:action,type:"window",frameType:"top-level",url:scope+"#/dashboard",...source},
+      data:{action,key,session,expires:241000,...fields},ports:[{postMessage:value=>response=value}]});
+    return response;
+  }
+  return {send,tick:ms=>now+=ms};
+}
+test("reload handoff is scoped to a new document of one entry, consumed once and short lived",()=>{
+  const h=handoff();
+  h.send("leave");
+  assert.equal(h.send("resume",{}, {key:"a".repeat(36)}),null);
+  assert.equal(h.send("resume",{frameType:"nested"}),undefined);
+  assert.equal(h.send("resume",{url:"https://feriprasetio.github.io/other/"}),undefined);
+  assert.equal(h.send("resume").expires,241000);
+  assert.equal(h.send("resume"),null);
+  h.send("leave");
+  h.tick(21000);
+  assert.equal(h.send("resume"),null);
+  h.send("leave");
+  assert.equal(h.send("resume",{id:"leave"}),null);
+});
+test("handoff does not admit expired, overlong or unverified credential shapes",()=>{
+  const h=handoff();
+  for(const data of [{expires:1000},{expires:302000},{session:{...session,access_token:"invalid"}},
+    {session:{...session,session:{must_change_password:true}}}]){
+    h.send("leave",{},data);
+    assert.equal(h.send("resume"),null);
+  }
+  assert.doesNotMatch(bridge,/localStorage|sessionStorage|indexedDB|caches\.|fetch\(/);
+});

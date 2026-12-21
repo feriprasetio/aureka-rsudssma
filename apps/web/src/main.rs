@@ -261,13 +261,14 @@ mod preview {
         }
         let production = crate::native_session_client::production_origin();
         let staff_layout = production && !dashboard_only;
-        let signed_in = move || {
+        let authenticated = Memo::new(move |_| {
             login.with(|value| {
                 value
                     .as_ref()
                     .is_some_and(|item| !item.session.must_change_password)
             })
-        };
+        });
+        let signed_in = move || authenticated.get();
         let resolved_route = Memo::new(move |_| current_workspace(&route_hash.get()));
         let route = move || {
             if production && !dashboard_only && !signed_in() {
