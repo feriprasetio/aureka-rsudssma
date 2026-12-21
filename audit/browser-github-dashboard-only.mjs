@@ -58,25 +58,8 @@ try {
     }
     assert.equal(await publicHeader.getByRole("link",{name:"Beranda",exact:true}).isVisible(),width<=1000);
     assert.equal(await page.locator("#actionable-dashboard,#native-session").count(),0);
-    const indicators=page.locator(".public-indicator-catalog tbody tr");
-    assert.equal(await indicators.count(),13);
-    const indicatorQuery=page.getByRole("searchbox",{name:"Cari indikator",exact:true});
-    await indicatorQuery.fill("tidak-ada-indikator");
-    await page.locator(".public-indicator-catalog").getByText("0 dari 13 indikator").waitFor();
-    await indicatorQuery.fill("");
-    await page.locator(".public-indicator-catalog").getByText("13 dari 13 indikator").waitFor();
-    const filters=page.getByRole("group",{name:"Kelompok indikator mutu"});
-    for(const [name,count] of [["Pencegahan Infeksi",2],["Ketepatan Waktu",5],["Kepatuhan Klinis",2],["Keselamatan dan Kepuasan",4]]){
-      const filter=filters.getByRole("button",{name});
-      await filter.press("Enter");
-      assert.equal(await filter.getAttribute("aria-pressed"),"true");
-      assert.equal(await indicators.count(),count);
-    }
-    await indicatorQuery.fill("kkt");
-    await page.getByRole("button",{name:"Hapus pencarian dan filter"}).click();
-    assert.equal(await indicatorQuery.inputValue(),"");
-    assert.equal(await indicators.count(),13);
-    assert.equal(await indicatorQuery.evaluate(el=>el===document.activeElement),true);
+    assert.equal(await page.locator(".public-indicator-catalog").count(),0);
+    await page.locator("#gateway-access").waitFor({state:"visible"});
     const currentMode = await page.locator(".shell").getAttribute("data-mode");
     const themeControl = publicHeader.locator(".public-theme-toggle");
     for (const key of ["Enter", "Space"]) {

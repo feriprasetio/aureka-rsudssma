@@ -141,13 +141,13 @@ try {
   const brandTheme = await page.locator('#theme').inputValue();
   const brandMode = await page.locator('#mode').inputValue();
   await page.locator('#mode').selectOption('light');
-  for (const [theme, expected] of [['alkadrie','rgb(15, 118, 110)'],['minimalis','rgb(23, 23, 23)'],['modern','rgb(30, 58, 95)']]) {
+  for (const [theme, expected] of [['alkadrie','rgb(21, 132, 63)'],['minimalis','rgb(24, 24, 27)'],['modern','rgb(22, 60, 107)']]) {
     await page.locator('#theme').selectOption(theme);
     await page.waitForFunction(expected=>getComputedStyle(document.querySelector('.brand .brand-primary')).fill===expected,expected);
     await page.waitForFunction(theme=>document.querySelector('#aureka-favicon')?.getAttribute('href')===`./favicon-${theme}-light.svg`,theme);
   }
   await page.locator('#mode').selectOption('dark');
-  for (const [theme, expected] of [['alkadrie','rgb(20, 184, 166)'],['minimalis','rgb(229, 229, 229)'],['modern','rgb(107, 158, 209)']]) {
+  for (const [theme, expected] of [['alkadrie','rgb(74, 222, 128)'],['minimalis','rgb(244, 244, 245)'],['modern','rgb(147, 187, 255)']]) {
     await page.locator('#theme').selectOption(theme);
     await page.waitForFunction(expected=>getComputedStyle(document.querySelector('.brand .brand-primary')).fill===expected,expected);
     await page.waitForFunction(theme=>document.querySelector('#aureka-favicon')?.getAttribute('href')===`./favicon-${theme}-dark.svg`,theme);

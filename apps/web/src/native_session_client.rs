@@ -545,17 +545,47 @@ pub fn NativeSessionPanel(
     let enabled = configured();
     let managed_google = managed_google_configured();
     view! {
-        <section id="native-session" class="portal workspace-form native-auth-card" aria-labelledby="staff-login-title">
-            <div class="staff-login-identity">
-                <crate::branding::BrandLogo variant="full"/>
-                <p class="eyebrow">"RSUD Sultan Syarif Mohamad Alkadrie"</p>
-                <p>"Ruang kerja staf untuk mutu pelayanan dan keselamatan pasien."</p>
+        <section id="native-session" class="portal workspace-form native-auth-card gw-shell gw-auth-shell" aria-labelledby="staff-login-title">
+            <div class="gw-brand-canvas staff-login-identity">
+                <div class="gw-aurora" aria-hidden="true">
+                    <div class="gw-orb gw-orb-1"></div>
+                    <div class="gw-orb gw-orb-2"></div>
+                    <div class="gw-orb gw-orb-3"></div>
+                </div>
+                <div class="gw-corak-layer" aria-hidden="true"></div>
+                <div class="gw-ring" aria-hidden="true"></div>
+                <div class="gw-brand-top">
+                    <div class="gw-brand-lockup">
+                        <div class="gw-logo-badge" aria-hidden="true">
+                            <crate::branding::BrandLogo variant="symbol"/>
+                        </div>
+                        <div class="gw-wordmark">
+                            <strong>"AUREKA"</strong>
+                            <span>"Hospital Quality Intelligence"</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="gw-brand-hero">
+                    <p class="gw-eyebrow">"RSUD Sultan Syarif Mohamad Alkadrie"</p>
+                    <p class="gw-headline gw-headline-compact">"Ruang kerja staf untuk mutu pelayanan & keselamatan pasien."</p>
+                    <p class="gw-subcopy">"Akses berbasis peran dan unit kerja dengan sesi terenkripsi tanpa penyimpanan token di browser."</p>
+                </div>
+                <div class="gw-brand-bottom">
+                    <span>"Kota Pontianak · Kalimantan Barat"</span>
+                    <span class="gw-security-tag">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                            <path d="m9 12 2 2 4-4"/>
+                        </svg>
+                        "Akses Terverifikasi"
+                    </span>
+                </div>
             </div>
-            <div class="staff-login-content">
+            <div class="gw-access-panel staff-login-content">
+            <div class="gw-access-card">
             <h1 id="staff-login-title">{move || if login.with(|v| v.is_some()) { "Akun dan keamanan" } else { "Masuk ke AUREKA" }}</h1>
             {move || (managed_google && login.with(|v| v.is_none())).then(|| view! {
-                <section id="managed-session" aria-labelledby="managed-session-title">
-                    <h2 id="managed-session-title">"Masuk ke AUREKA"</h2>
+                <section id="managed-session" aria-labelledby="staff-login-title">
                     <aureka-managed-auth></aureka-managed-auth>
                 </section>
             })}
@@ -684,6 +714,7 @@ pub fn NativeSessionPanel(
                 <p class="hint" id="staff-enrollment-status">"Untuk bantuan aktivasi akun, hubungi Komite PMKP."</p>
             </details>
             <a class="staff-login-back" href="#landing">"Kembali ke beranda publik"</a>
+            </div>
             </div>
         </section>
     }

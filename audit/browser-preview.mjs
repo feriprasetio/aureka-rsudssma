@@ -29,10 +29,10 @@ const approved={
     "nav-muted": "#505966",
     "error": "#ae2424",
     "bg": "#f7f8fa",
-    "brand": "#0f766e",
-    "brand-700": "#115e59",
-    "brand-2": "#14b8a6",
-    "accent": "#b45309",
+    "brand": "#15843f",
+    "brand-700": "#106631",
+    "brand-2": "#1f9d4e",
+    "accent": "#ffc400",
     "on-brand": "#ffffff"
   },
   "minimalis/terang": {
@@ -57,10 +57,10 @@ const approved={
     "nav-muted": "#505966",
     "error": "#ae2424",
     "bg": "#f7f8fa",
-    "brand": "#171717",
-    "brand-700": "#0a0a0a",
-    "brand-2": "#525252",
-    "accent": "#a3a3a3",
+    "brand": "#18181b",
+    "brand-700": "#09090b",
+    "brand-2": "#52525b",
+    "accent": "#71717a",
     "on-brand": "#ffffff"
   },
   "modern/terang": {
@@ -85,10 +85,10 @@ const approved={
     "nav-muted": "#505966",
     "error": "#ae2424",
     "bg": "#f7f8fa",
-    "brand": "#1e3a5f",
-    "brand-700": "#0f2540",
-    "brand-2": "#3d6b9c",
-    "accent": "#c9a227",
+    "brand": "#163c6b",
+    "brand-700": "#0f294a",
+    "brand-2": "#2d62a3",
+    "accent": "#3979c9",
     "on-brand": "#ffffff"
   },
   "alkadrie/gelap": {
@@ -113,11 +113,11 @@ const approved={
     "nav-muted": "#b6bfcc",
     "error": "#ff9797",
     "bg": "#101216",
-    "brand": "#14b8a6",
-    "brand-700": "#2dd4bf",
-    "brand-2": "#0f766e",
-    "accent": "#f59e0b",
-    "on-brand": "#0a1120"
+    "brand": "#4ade80",
+    "brand-700": "#86efac",
+    "brand-2": "#15843f",
+    "accent": "#ffc400",
+    "on-brand": "#052e16"
   },
   "minimalis/gelap": {
     "canvas": "#101216",
@@ -141,11 +141,11 @@ const approved={
     "nav-muted": "#b6bfcc",
     "error": "#ff9797",
     "bg": "#101216",
-    "brand": "#e5e5e5",
+    "brand": "#f4f4f5",
     "brand-700": "#ffffff",
-    "brand-2": "#a3a3a3",
-    "accent": "#737373",
-    "on-brand": "#0a1120"
+    "brand-2": "#a1a1aa",
+    "accent": "#a1a1aa",
+    "on-brand": "#09090b"
   },
   "modern/gelap": {
     "canvas": "#101216",
@@ -169,11 +169,11 @@ const approved={
     "nav-muted": "#b6bfcc",
     "error": "#ff9797",
     "bg": "#101216",
-    "brand": "#6b9ed1",
-    "brand-700": "#8fb8e0",
-    "brand-2": "#3d6b9c",
-    "accent": "#d4af37",
-    "on-brand": "#0a1120"
+    "brand": "#93bbff",
+    "brand-700": "#bfd7ff",
+    "brand-2": "#3979c9",
+    "accent": "#60a5fa",
+    "on-brand": "#07162a"
   }
 };
 const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
