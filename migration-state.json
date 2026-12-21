@@ -1,4 +1,49 @@
 {
+  "staff_session_continuity": {
+    "status": "implemented_pending_ci",
+    "release_allowed": false,
+    "base": "23cd8b2b27e8a6f4ce1957b7625db1130159f515",
+    "target_sha": "e8297f96b75e6ad35ce6e696331fa50f591cdbb3",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "changed_files": [
+      "apps/web/managed-auth/session-handoff.js",
+      "apps/web/managed-auth/supabase-panel.js",
+      "apps/web/src/main.rs",
+      "apps/web/src/native_session_client.rs",
+      "apps/web/style.css",
+      "apps/web/write-csp.py",
+      "audit/browser-github-production.mjs",
+      "audit/supabase-managed-panel.test.mjs",
+      "docs/SUPABASE_MANAGED_LOGIN_CUTOVER.md",
+      "functional-parity-matrix.json",
+      "migration-state.json"
+    ],
+    "scope": "Maintain staff login on resize. Verify same-entry reload against the active endpoint, enforce the existing deadline, permit same-account reauthentication and keep explicit revocation.",
+    "commands": [
+      "cargo fmt --all --check",
+      "cargo clippy --locked --workspace --all-targets -- -D warnings",
+      "cargo test --locked --workspace",
+      "cargo clippy --locked -p aureka-web --target wasm32-unknown-unknown --all-targets -- -D warnings",
+      "cargo clippy --locked -p aureka-web --target wasm32-unknown-unknown --features quality-ci --all-targets -- -D warnings",
+      "node --test audit/managed-auth-panel.test.mjs audit/supabase-managed-panel.test.mjs audit/github-auth-gateway.test.mjs",
+      "bash scripts/build-pages-preview.sh",
+      "python3 audit/prepare-github-pages-release.py",
+      "node --check audit/browser-github-production.mjs",
+      "git diff --cached --check",
+      "git diff --cached | gitleaks stdin --no-banner --redact=100"
+    ],
+    "evidence": [
+      "audit/browser-github-production.mjs",
+      "audit/supabase-managed-panel.test.mjs",
+      "docs/SUPABASE_MANAGED_LOGIN_CUTOVER.md"
+    ],
+    "prior_ci": "Base PR #305. Synthetic Chromium smoke passed two reloads, four resizes, isolated tab, manual sign-out, rotation, denial and expiry. Repeat on final head with one additional transient reload test.",
+    "remaining": [
+      "A new login is required when handoff is unsupported or verification fails. No server TTL extension, credential persistence, clinical activation or real-account acceptance."
+    ],
+    "next_gate": "Check required Rust and Worker tests plus authenticated staff build. Confirm live Pages staff SHA after merge."
+  },
   "workspace_ui_accessibility": {
     "status": "implemented_pending_ci",
     "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",

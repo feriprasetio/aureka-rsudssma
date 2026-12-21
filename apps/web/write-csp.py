@@ -64,6 +64,8 @@ if os.environ["TRUNK_PROFILE"] == "release":
         if os.environ.get("AUREKA_VERIFY_PAGES_CSP") != "1":
             npm_dir = Path(__file__).resolve().parent / "managed-auth"
             subprocess.run(["npm", "ci", "--ignore-scripts"], cwd=npm_dir, check=True)
+            if auth_provider == "supabase":
+                (output / "session-handoff.js").write_bytes((npm_dir / "session-handoff.js").read_bytes())
             entry = "supabase-panel.js" if auth_provider == "supabase" else "panel.js"
             subprocess.run(
                 ["npm", "exec", "--", "esbuild", entry, "--bundle", "--format=esm",
