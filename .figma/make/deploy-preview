@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+export PATH="$HOME/.cargo/bin:$PATH"
 (cd apps/web && trunk build --release --locked --dist dist-prod)
 [[ -d "apps/web/dist-prod" ]] || {
   echo "Expected build output at apps/web/dist-prod" >&2

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+export PATH="$HOME/.cargo/bin:$PATH"
 cd apps/web
 exec trunk serve --port "$PORT" --address 0.0.0.0
