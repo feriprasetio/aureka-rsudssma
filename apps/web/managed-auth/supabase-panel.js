@@ -49,9 +49,16 @@ function warnBeforeExpiry() {
     renewalDialog = document.createElement("dialog");
     renewalDialog.className = "session-renewal";
     renewalDialog.setAttribute("aria-label","Lanjutkan sesi");
+    renewalDialog.setAttribute("aria-modal","true");
     renewalDialog.innerHTML = '<aureka-managed-auth data-renew></aureka-managed-auth><button type="button" class="secondary">Batal</button>';
     renewalDialog.querySelector("button.secondary").onclick=()=>renewalDialog.close();
-    renewalDialog.onclose=()=>{renewalDialog?.remove();renewalDialog=null;};
+    renewalDialog.onclose=event=>{
+      const closed=event.currentTarget;
+      if (renewalDialog===closed) renewalDialog=null;
+      // Wait only for the closing surface, never for a child loading indicator.
+      const exit=closed.getAnimations().map(animation=>animation.finished);
+      Promise.allSettled(exit).then(()=>closed.remove());
+    };
     main.append(renewalDialog);
     renewalDialog.showModal();
   };

@@ -337,6 +337,9 @@ try {
       assert.equal(await page.locator("#workspace-data-unavailable:visible,#quality-catalog:visible").count(),0);
     }
     await page.setViewportSize({width:390,height:844});
+    // Resizing from the desktop rail must not trigger a mobile drawer exit.
+    assert.equal(await page.locator("#workspace-nav").isVisible(),false);
+    assert.ok(await page.locator(".sidebar").evaluate(el=>el.getBoundingClientRect().right<=0));
     console.log("AUREKA_WORKSHEET_IMPORT=9 destinations, sheet/header, paging, error, reset and isolation passed");
   } finally {
     await rm(tmp,{recursive:true,force:true});
@@ -825,7 +828,15 @@ try {
     await page.locator("#dashboard-period").waitFor();
     await page.evaluate(()=>{location.hash="#/pengaturan/security";});
     await page.locator("#verified-account-refresh").waitFor();
-    await page.getByRole("button",{name:"Lanjutkan sesi"}).click();
+    const continueSession=page.getByRole("button",{name:"Lanjutkan sesi"});
+    await continueSession.click();
+    const renewal=page.locator("dialog.session-renewal");
+    await renewal.waitFor();
+    assert.equal(await renewal.getAttribute("aria-modal"),"true");
+    await page.keyboard.press("Escape");
+    await renewal.waitFor({state:"detached"});
+    assert.ok(await continueSession.evaluate(el=>el===document.activeElement));
+    await continueSession.click();
     fixtureLifetime=240;
     fixtureToken="b".repeat(64);
     const revoked=()=>page.waitForResponse(response=>response.url()===api+"/api/v1/managed/logout" && response.request().method()==="POST");

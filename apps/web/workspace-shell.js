@@ -40,7 +40,17 @@
   function dismissMobile() {
     if (mobileMenu()) window.dispatchEvent(new Event('aureka-dismiss-menu'));
   }
-  desktop.addEventListener('change', dismissMobile);
+  // A breakpoint change must not animate the desktop rail across the mobile page.
+  desktop.addEventListener('change', () => {
+    if (!desktop.matches) return;
+    root.removeAttribute('data-drawer-motion');
+    dismissMobile();
+  });
+  document.addEventListener('click', event => {
+    if (!desktop.matches && event.target.closest('#mobile-menu-toggle')) {
+      root.setAttribute('data-drawer-motion', '');
+    }
+  }, true);
   const appearance = () => find('.workspace-topbar .header-appearance[open]');
   const search = () => find('.header-search-trigger[aria-expanded="true"]');
   const imports = () => find('.import-center[open]');
