@@ -51,7 +51,7 @@ try {
       window.dispatchEvent(new StorageEvent('storage',{key:'aureka-mode-preference',storageArea:localStorage}));
     }, [theme, mode]);
   };
-  for(const width of [320,390,768,1363,1440]){
+  for(const width of [320,390,768,1024,1363,1440,1920]){
     await page.setViewportSize({width,height:936});
     for(const theme of ['alkadrie','minimalis','modern']){
       for(const mode of ['light','dark','system']){
@@ -128,16 +128,8 @@ try {
   assert.equal(await page.locator('#preview').count(),0);
   assert.equal(await page.locator('#csv-preflight').count(),0);
   await page.goto(base.href+'#/indikator-mutu/form-logbook');
-  const preflight=page.locator('#csv-preflight');
-  await preflight.waitFor();
-  await preflight.locator('summary').click();
-  await preflight.locator('input[type=file]').setInputFiles({name:'synthetic.csv',mimeType:'text/csv',buffer:Buffer.from('A;B\n1;2\n3\n')});
-  await preflight.getByRole('button',{name:'Periksa CSV',exact:true}).click();
-  await preflight.getByText('Pemeriksaan selesai. Belum ada data yang diimpor.',{exact:true}).waitFor();
-  assert.deepEqual(await preflight.locator('dd').allInnerTexts(),['2','2','1','1','3']);
-  await preflight.getByRole('button',{name:'Bersihkan file',exact:true}).click();
-  assert.equal(await preflight.locator('dd').count(),0);
-  assert.equal(await preflight.locator('input[type=file]').inputValue(),'');
+  await page.locator('#workspace-route[data-workspace-section="audit-indicators"]').waitFor();
+  await assertLegacyControls(page);
   await page.goto(base.href+'#/dashboard');
   await page.locator('#actionable-dashboard').waitFor();
   assert.equal(await page.locator('#csv-preflight').count(),0);
@@ -149,13 +141,13 @@ try {
   const brandTheme = await page.locator('#theme').inputValue();
   const brandMode = await page.locator('#mode').inputValue();
   await page.locator('#mode').selectOption('light');
-  for (const [theme, expected] of [['alkadrie','rgb(21, 132, 63)'],['minimalis','rgb(24, 24, 27)'],['modern','rgb(147, 187, 255)']]) {
+  for (const [theme, expected] of [['alkadrie','rgb(15, 118, 110)'],['minimalis','rgb(23, 23, 23)'],['modern','rgb(30, 58, 95)']]) {
     await page.locator('#theme').selectOption(theme);
     await page.waitForFunction(expected=>getComputedStyle(document.querySelector('.brand .brand-primary')).fill===expected,expected);
     await page.waitForFunction(theme=>document.querySelector('#aureka-favicon')?.getAttribute('href')===`./favicon-${theme}-light.svg`,theme);
   }
   await page.locator('#mode').selectOption('dark');
-  for (const [theme, expected] of [['alkadrie','rgb(74, 222, 128)'],['minimalis','rgb(244, 244, 245)'],['modern','rgb(147, 187, 255)']]) {
+  for (const [theme, expected] of [['alkadrie','rgb(20, 184, 166)'],['minimalis','rgb(229, 229, 229)'],['modern','rgb(107, 158, 209)']]) {
     await page.locator('#theme').selectOption(theme);
     await page.waitForFunction(expected=>getComputedStyle(document.querySelector('.brand .brand-primary')).fill===expected,expected);
     await page.waitForFunction(theme=>document.querySelector('#aureka-favicon')?.getAttribute('href')===`./favicon-${theme}-dark.svg`,theme);
@@ -167,11 +159,11 @@ try {
   assert.equal(await page.locator('#actionable-dashboard').evaluate(el=>getComputedStyle(el).boxShadow),'none');
   // Workspace design v2 (owner-approved, DESIGN.md): KPI cards are flat bordered surfaces, never shadowed.
   assert.deepEqual(await page.locator('#dashboard-kpis .portal-card').first().evaluate(el=>{const c=getComputedStyle(el);return [c.boxShadow,c.borderTopStyle,c.borderTopLeftRadius]}),['none','solid','12px']);
-  for (const width of [390, 768, 769, 1280]) {
+  for (const width of [390, 768, 769, 959, 960, 1280]) {
     await page.setViewportSize({width,height:844});
     assert.equal(await page.locator('.brand .aureka-brand-compact').isVisible(),true);
-    assert.equal(await page.locator('.legacy-mobile-dock').isVisible(),width<=768);
-    assert.equal(await page.locator('#workspace-nav').isVisible(),width>768);
+    assert.equal(await page.locator('.legacy-mobile-dock').isVisible(),width<960);
+    await page.locator('#workspace-nav').waitFor({state:width>=960?'visible':'hidden'});
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   }
   await page.setViewportSize({width:390,height:844});
@@ -186,14 +178,10 @@ try {
   assert.equal(await page.locator('#dashboard-period option').count(),12);
   assert.equal(await page.locator('#dashboard-trend').isVisible(),true);
   assert.equal(await page.locator('#dashboard-source-status').isVisible(),true);
-  await page.locator('#dashboard-settings-toggle').click();
-  assert.equal(await page.locator('#dashboard-settings').isVisible(),true);
-  await page.locator('#dashboard-settings').getByLabel('Tren mutu').uncheck();
-  assert.equal(await page.locator('#dashboard-trend').isVisible(),false);
-  await page.getByRole('button',{name:'Pulihkan default',exact:true}).click();
-  assert.equal(await page.locator('#dashboard-trend').isVisible(),true);
-  await page.locator('#dashboard-settings-toggle').click();
-  assert.equal(await page.locator('#dashboard-settings').isVisible(),false);
+  await assertLegacyControls(page);
+  await page.selectOption("#dashboard-period",{index:1});
+  assert.equal(await page.locator("#dashboard-trend").isVisible(),true);
+  await page.selectOption("#dashboard-period",expectedMonth);
   await page.getByRole('button',{name:'Nihil 0',exact:true}).click();
   assert.equal(await page.locator('.dashboard-action').count(),0);
   assert.match(await page.locator('#dashboard-action-list').innerText(),/Tidak ada kategori/);
@@ -203,7 +191,7 @@ try {
   await page.locator('#mobile-menu-toggle').click();
   assert.equal(await page.locator('.legacy-lab').count(),0);
   assert.doesNotMatch(await page.locator('#workspace-nav').innerText(),developerCopy);
-  await page.locator('#mobile-menu-toggle').click();
+  await page.keyboard.press("Escape");
   for (const hash of ['#preview','#quality-preview','#staging-session','#clinical-form']) {
     await page.goto(base.href+hash);
     await page.locator('#actionable-dashboard').waitFor();
@@ -261,7 +249,7 @@ try {
       ['settings','#/pengaturan/appearance','Pengaturan'],
       ['nara','#/nara-ai','NARA AI'],
     ];
-    for (const width of [390,768,1363]) {
+    for (const width of [320,390,768,1024,1363,1440,1920]) {
       await page.setViewportSize({width,height:900});
       for (const [id,hash,module] of routes) {
         await page.goto(base.href+hash);
@@ -290,21 +278,15 @@ try {
         const workspace=page.locator(module?'#workspace-route':'#actionable-dashboard');
         const originalHash=await page.evaluate(()=>location.hash);
         assert.ok(await workspace.getAttribute('data-workspace-pattern'),id+' pattern');
-        await workspace.locator('[data-layout-choice="data"]').click();
-        assert.equal(await workspace.getAttribute('data-workspace-mode'),'data');
-        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,id+' data '+width);
-        await workspace.locator('[data-layout-choice="focus"]').click();
-        assert.equal(await workspace.getAttribute('data-workspace-mode'),'focus');
-        assert.equal(await page.locator('.sidebar').isVisible(),false);
-        await workspace.locator('[data-layout-choice="focus"]').press('Escape');
-        assert.equal(await workspace.getAttribute('data-workspace-mode'),'standard');
+  await assertLegacyControls(page);
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,id+' '+width);
         assert.equal(await page.evaluate(()=>location.hash),originalHash);
         await page.evaluate(()=>window.scrollTo(0,0));
-        routeChecks.push({module:id,width,result:'pass',scope:'hosted_navigation_no_fixture_records_adaptive_modes'});
+        routeChecks.push({module:id,width,result:'pass',scope:'hosted_navigation_no_fixture_records_legacy_controls'});
         if (visualOut) await page.screenshot({path:path.join(visualOut,id+'-'+width+'.png'),animations:'disabled'});
       }
     }
-    assert.equal(routeChecks.length,36);
+    assert.equal(routeChecks.length,84);
     // Distinct sections exercise domain-specific empty structure rather than one generic notice.
     const sectionRoutes=[
       ['#/pasien/statistik/icd','Distribusi diagnosis'],
@@ -319,7 +301,7 @@ try {
       ['#/program/recommendations','Pemantauan RTL'],
       ['#/pengaturan/audit-log','Audit log'],
     ];
-    for (const width of [390,1363]) {
+    for (const width of [320,390,768,1024,1363,1440,1920]) {
       await page.setViewportSize({width,height:900});
       for (const [hash,title] of sectionRoutes) {
         await page.goto(base.href+hash);
@@ -338,3 +320,14 @@ try {
   assert.deepEqual(errors,[]);
   console.log('GITHUB_PAGES_PREVIEW=project subpath, CSP, assets, navigation, mobile and no authentication or external requests');
 } finally {await browser.close();}
+
+async function assertLegacyControls(page){
+  const removed=[
+    ".dashboard-jump",".dashboard-toolbar",".dashboard-workspace-quick",".dashboard-links",
+    "#dashboard-settings-toggle","#dashboard-settings",".priority-search",".priority-item",
+    "#dashboard-pic-transition",".workspace-layout-controls","[data-layout-choice]","[data-workspace-mode]",
+    ".detail-toggle","#context-panel","#workspace-share-panel","#copy-workspace-link",
+    ".tool-directory",".local-sheet","#csv-preflight","#risk-advisory","#cp-advisory","#spm-advisory"
+  ];
+  assert.equal(await page.locator(removed.join(",")).count(),0);
+}

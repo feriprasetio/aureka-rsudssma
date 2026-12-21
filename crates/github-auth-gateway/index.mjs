@@ -1,4 +1,4 @@
-// Dedicated GitHub Pages authentication gateway. No database or secret bindings.
+// GitHub Pages gateway. Only scoped staff RPCs use WORKSHEET_DATABASE_URL.
 const FRONTEND = "https://feriprasetio.github.io";
 const GATEWAY = "https://aureka-github-auth.feri-prasetio.workers.dev";
 const BACKEND_ORIGIN = "https://aureka-rsudssma.pages.dev";
@@ -20,7 +20,7 @@ function headers(cors) {
   return h;
 }
 function fail(status, cors) {
-  const error = status === 401 ? "unauthorized" : status === 403 ? "origin_or_request_not_allowed" : "unavailable";
+  const error = status === 400 ? "invalid_request" : status === 401 ? "unauthorized" : status === 403 ? "origin_or_request_not_allowed" : "unavailable";
   return new Response(JSON.stringify({error}), {status,headers:headers(cors)});
 }
 // Cloudflare Workers expose an empty ReadableStream (not null) for a body-less POST,
@@ -42,21 +42,21 @@ async function bodyIsEmpty(request) {
 }
 // Preserve original JSON bytes for the backend's duplicate-field and scope
 // validation. No role inference or client identity authorization here.
-async function boundedQualityBody(request) {
+async function boundedBody(request,limit) {
   if (request.headers.get("Content-Type")?.split(";")[0] !== "application/json") return null;
   const encoding = request.headers.get("Content-Encoding");
   if (encoding !== null && encoding !== "identity") return null;
   const length = request.headers.get("Content-Length");
-  if (length !== null && (!/^[0-9]{1,4}$/.test(length) || Number(length) > MAX_QUALITY_BODY || Number(length) === 0)) return null;
+  if (length !== null && (!/^[0-9]{1,5}$/.test(length) || Number(length) > limit || Number(length) === 0)) return null;
   if (!request.body) return null;
   const reader = request.body.getReader();
-  const bytes = new Uint8Array(MAX_QUALITY_BODY);
+  const bytes = new Uint8Array(limit);
   let size = 0;
   try {
     for (;;) {
       const {value, done} = await reader.read();
       if (done) break;
-      if (size + value.byteLength > MAX_QUALITY_BODY) return null;
+      if (size + value.byteLength > limit) return null;
       bytes.set(value, size);
       size += value.byteLength;
     }
@@ -65,6 +65,79 @@ async function boundedQualityBody(request) {
     reader.cancel().catch(() => {});
   }
 }
+// Apply the same numeric envelope in both directions. The database validates
+// section-specific ranges. A successful save must acknowledge the submitted rows.
+function worksheetRows(rows) {
+  return Array.isArray(rows) && rows.length <= 250 && rows.every(row =>
+    Array.isArray(row) && row.length >= 2 && row.length <= 41 &&
+    row.length === rows[0].length &&
+    row.every(n => Number.isSafeInteger(n) && n >= 0 && n <= 1e12));
+}
+// One fixed, parameterized Neon call. The database resolves the active session,
+// actor and room. Never put credentials, data, or the bearer token in a URL.
+async function worksheet(request, env, auth) {
+  const raw = await boundedBody(request, 98304);
+  if (!raw) return fail(400,true);
+  let value;
+  try { value=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(raw)); }
+  catch { return fail(400,true); }
+  const save=value?.action==="save";
+  if ((!save && value?.action!=="load") ||
+      typeof value.section!=="string" || !/^[a-z-]{1,32}$/.test(value.section) ||
+      typeof value.month!=="string" || !/^20\d\d-(0[1-9]|1[0-2])$/.test(value.month) ||
+      Object.keys(value).some(key=>!(save?["section","month","action","revision","rows"]:["section","month","action"]).includes(key)) ||
+      (save && (!Number.isSafeInteger(value.revision) || value.revision<0 || value.revision>2147483646 ||
+        !worksheetRows(value.rows) || !value.rows.length))) return fail(400,true);
+  return staffRpc(env,auth,value);
+}
+
+async function staffRpc(env,auth,value) {
+  const catalog=value===null;
+  const save=value?.action==="save";
+  const uri=env.WORKSHEET_DATABASE_URL;
+  if(!uri) return fail(503,true);
+  const url=new URL(uri);
+  if(url.protocol!=="postgresql:" || url.username!=="aureka_worksheet_runtime" ||
+     !/^ep-[a-z0-9-]+[.]c-5[.]ap-southeast-1[.]aws[.]neon[.]tech$/.test(url.hostname) ||
+     !url.password || url.pathname!=="/neondb") return fail(503,true);
+  const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(auth.slice(7)));
+  const hash=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),15000);
+  try {
+    const reply=await fetch("https://api.c-5.ap-southeast-1.aws.neon.tech/sql",{
+      method:"POST",redirect:"manual",signal:controller.signal,
+      headers:{"Content-Type":"application/json","Neon-Connection-String":uri,
+        "Neon-Array-Mode":"true","Neon-Raw-Text-Output":"true"},
+      body:JSON.stringify(catalog ? {
+        query:"SELECT aureka_worksheets.quality_catalog($1::text)",params:[hash]
+      } : {
+        query:"SELECT aureka_worksheets.exchange($1::text,$2::text,$3::text,$4::integer,$5::jsonb)",
+        params:[hash,value.section,value.month,save?String(value.revision):null,save?JSON.stringify(value.rows):null]
+      })
+    });
+    if(!reply.ok) return fail(503,true);
+    const payload=JSON.parse((await reply.json()).rows[0][0]);
+    if(catalog){
+      if(payload.status===401) return fail(401,true);
+      const {rooms,profiles,spm,mappings}=payload;
+      if(payload.status!==200 || ![rooms,profiles,spm,mappings].every(Array.isArray)) return fail(503,true);
+      const json=JSON.stringify({rooms,profiles,spm,mappings,reports_enabled:env.AUREKA_QUALITY_GATEWAY_ENABLED==="1",...(env.AUREKA_EPISODE_DRAFTS_ENABLED==="1"?{episode_drafts:true}:{})});
+      if(new TextEncoder().encode(json).length>2097152) return fail(503,true);
+      return new Response(json,{status:200,headers:headers(true)});
+    }
+    if(payload.status===409) return new Response('{"error":"revision_conflict"}',{status:409,headers:headers(true)});
+    if(payload.status===400 || payload.status===401) return fail(payload.status,true);
+    if(payload.status!==200 || !Number.isSafeInteger(payload.revision) ||
+       payload.revision<0 || payload.revision>2147483647 ||
+       !worksheetRows(payload.rows) || (payload.revision===0)!==(payload.rows.length===0) ||
+       (save && (payload.revision!==value.revision+1 || JSON.stringify(payload.rows)!==JSON.stringify(value.rows))))
+      return fail(503,true);
+    return new Response(JSON.stringify({section:value.section,month:value.month,revision:payload.revision,
+      rows:payload.rows,saved_at:payload.saved_at??null}),{status:200,headers:headers(true)});
+  } finally { clearTimeout(timer); }
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -73,7 +146,10 @@ export default {
     if (["/api/v1/managed/rooms","/api/v1/managed/registration"].includes(url.pathname)
         && env.AUREKA_MANAGED_REGISTRATION_ENABLED !== "1") return fail(403,true);
     const quality = url.pathname === QUALITY_READ && env.AUREKA_QUALITY_GATEWAY_ENABLED === "1";
-    const method = quality ? "POST" : routes.get(url.pathname);
+    const episode = url.pathname === "/api/v1/quality/episode-drafts" && env.AUREKA_EPISODE_DRAFTS_ENABLED === "1";
+    const sheet = url.pathname === "/api/v1/worksheets";
+    const catalog = url.pathname === "/api/v1/quality/catalog";
+    const method = episode || quality || sheet || catalog ? "POST" : routes.get(url.pathname);
     if (!method || url.search || request.headers.has("Cookie")) return fail(403,true);
     if (request.method === "OPTIONS") {
       const asked = request.headers.get("Access-Control-Request-Method");
@@ -90,13 +166,23 @@ export default {
     const registration = url.pathname.endsWith("/registration");
     const usernameLogin = url.pathname.endsWith("/username-login");
     const supabaseLogin = ["/api/v1/managed/supabase-login","/api/v1/managed/supabase-signup"].includes(url.pathname);
-    const jsonRequest = registration || usernameLogin || supabaseLogin || quality;
+    const jsonRequest = registration || usernameLogin || supabaseLogin || quality || episode;
     const auth = request.headers.get("Authorization") || "";
     const pattern = registration || url.pathname.endsWith("/session") ? /^Bearer [A-Za-z0-9_-]+[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]+$/ : /^Bearer [0-9a-f]{64}$/;
     if ((publicRooms || usernameLogin || supabaseLogin) ? Boolean(auth) : auth.length > 8200 || !pattern.test(auth)) return fail(401,true);
+    if(catalog){
+      try{
+        if(!(await bodyIsEmpty(request))) return fail(400,true);
+        return await staffRpc(env,auth,null);
+      }catch{return fail(503,true);}
+    }
+    if(sheet){
+      try{return await worksheet(request,env,auth);}
+      catch{return fail(503,true);}
+    }
     let body;
-    if (quality) {
-      try { body = await boundedQualityBody(request); } catch { return fail(503,true); }
+    if (quality || episode) {
+      try { body = await boundedBody(request,episode ? 32768 : MAX_QUALITY_BODY); } catch { return fail(503,true); }
       if (body === null) return new Response('{"error":"invalid_request"}',{status:400,headers:headers(true)});
     } else if (jsonRequest) {
       if (request.headers.get("Content-Type")?.split(";")[0] !== "application/json" || request.headers.has("Content-Encoding")) return fail(403,true);
@@ -115,7 +201,7 @@ export default {
       if (!publicRooms && !usernameLogin && !supabaseLogin) forwarded.set("Authorization",auth);
       if (jsonRequest) forwarded.set("Content-Type","application/json");
       const upstream = await env.AUREKA_API.fetch(new Request(BACKEND_ORIGIN + url.pathname,{method,headers:forwarded,redirect:"manual",...(jsonRequest?{body}: {})}));
-      if (![200,400,401,403,429,503].includes(upstream.status)) return fail(503,true);
+      if (!(episode && upstream.status === 409) && ![200,400,401,403,429,503].includes(upstream.status)) return fail(503,true);
       if (upstream.status === 200 &&
           upstream.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
         return fail(503,true);

@@ -5,8 +5,177 @@ import {execFileSync} from 'node:child_process';
 import {mkdtemp, readFile, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-// Values transcribed from the six approved source palette blocks at 2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311.
-const approved={"alkadrie/terang":{"canvas":"#f7faf8","surface":"#ffffff","elevated":"#ffffff","field":"#edf5ef","text":"#142019","muted":"#506359","border":"#dce7df","accent":"#087a3c","on-accent":"#ffffff","gold":"#ffc810","header-bg":"#ffffff","header-text":"#142019","header-muted":"#506359","header-border":"#dce7df","nav":"#edf5ef","nav-text":"#142019","nav-muted":"#506359","error":"#b91c1c"},"alkadrie/gelap":{"canvas":"#0b1410","surface":"#14201a","elevated":"#14201a","field":"#1b2b22","text":"#eff8f1","muted":"#a0b5a6","border":"#2d4035","accent":"#4ade80","on-accent":"#10261a","gold":"#ffc810","header-bg":"#14201a","header-text":"#eff8f1","header-muted":"#a0b5a6","header-border":"#2d4035","nav":"#1b2b22","nav-text":"#eff8f1","nav-muted":"#a0b5a6","error":"#fca5a5"},"minimalis/terang":{"canvas":"#ffffff","surface":"#ffffff","elevated":"#ffffff","field":"#f4f4f5","text":"#18181b","muted":"#62626b","border":"#e4e4e7","accent":"#18181b","on-accent":"#ffffff","gold":"#71717a","header-bg":"#ffffff","header-text":"#18181b","header-muted":"#62626b","header-border":"#e4e4e7","nav":"#f4f4f5","nav-text":"#18181b","nav-muted":"#62626b","error":"#b91c1c"},"minimalis/gelap":{"canvas":"#09090b","surface":"#141416","elevated":"#141416","field":"#222225","text":"#f4f4f5","muted":"#a1a1aa","border":"#34343a","accent":"#f4f4f5","on-accent":"#18181b","gold":"#a1a1aa","header-bg":"#141416","header-text":"#f4f4f5","header-muted":"#a1a1aa","header-border":"#34343a","nav":"#222225","nav-text":"#f4f4f5","nav-muted":"#a1a1aa","error":"#fca5a5"},"modern/terang":{"canvas":"#f3f6fb","surface":"#ffffff","elevated":"#ffffff","field":"#e9eff7","text":"#101d31","muted":"#52637a","border":"#d9e2ef","accent":"#163c6b","on-accent":"#ffffff","gold":"#3979c9","header-bg":"#10223d","header-text":"#f3f7ff","header-muted":"#bdcde3","header-border":"#345071","nav":"#e9eff7","nav-text":"#101d31","nav-muted":"#52637a","error":"#b91c1c"},"modern/gelap":{"canvas":"#0a1120","surface":"#121e31","elevated":"#121e31","field":"#1b2a41","text":"#eef4ff","muted":"#9cadc4","border":"#2e405d","accent":"#93bbff","on-accent":"#10223d","gold":"#60a5fa","header-bg":"#0d182b","header-text":"#eef4ff","header-muted":"#9cadc4","header-border":"#2e405d","nav":"#1b2a41","nav-text":"#eef4ff","nav-muted":"#9cadc4","error":"#fca5a5"}};
+// Owner-approved mode and brand values. Verify computed tokens, including system mode.
+const approved={
+  "alkadrie/terang": {
+    "canvas": "#f7f8fa",
+    "surface": "#ffffff",
+    "elevated": "#ffffff",
+    "field": "#f0f2f5",
+    "text": "#191c21",
+    "muted": "#505966",
+    "border": "#dce0e6",
+    "control-border": "#757e89",
+    "success": "#116435",
+    "warning": "#8b4708",
+    "danger": "#ae2424",
+    "info": "#135886",
+    "header-bg": "#ffffff",
+    "header-text": "#191c21",
+    "header-muted": "#505966",
+    "header-border": "#dce0e6",
+    "nav": "#ffffff",
+    "nav-text": "#191c21",
+    "nav-muted": "#505966",
+    "error": "#ae2424",
+    "bg": "#f7f8fa",
+    "brand": "#0f766e",
+    "brand-700": "#115e59",
+    "brand-2": "#14b8a6",
+    "accent": "#b45309",
+    "on-brand": "#ffffff"
+  },
+  "minimalis/terang": {
+    "canvas": "#f7f8fa",
+    "surface": "#ffffff",
+    "elevated": "#ffffff",
+    "field": "#f0f2f5",
+    "text": "#191c21",
+    "muted": "#505966",
+    "border": "#dce0e6",
+    "control-border": "#757e89",
+    "success": "#116435",
+    "warning": "#8b4708",
+    "danger": "#ae2424",
+    "info": "#135886",
+    "header-bg": "#ffffff",
+    "header-text": "#191c21",
+    "header-muted": "#505966",
+    "header-border": "#dce0e6",
+    "nav": "#ffffff",
+    "nav-text": "#191c21",
+    "nav-muted": "#505966",
+    "error": "#ae2424",
+    "bg": "#f7f8fa",
+    "brand": "#171717",
+    "brand-700": "#0a0a0a",
+    "brand-2": "#525252",
+    "accent": "#a3a3a3",
+    "on-brand": "#ffffff"
+  },
+  "modern/terang": {
+    "canvas": "#f7f8fa",
+    "surface": "#ffffff",
+    "elevated": "#ffffff",
+    "field": "#f0f2f5",
+    "text": "#191c21",
+    "muted": "#505966",
+    "border": "#dce0e6",
+    "control-border": "#757e89",
+    "success": "#116435",
+    "warning": "#8b4708",
+    "danger": "#ae2424",
+    "info": "#135886",
+    "header-bg": "#ffffff",
+    "header-text": "#191c21",
+    "header-muted": "#505966",
+    "header-border": "#dce0e6",
+    "nav": "#ffffff",
+    "nav-text": "#191c21",
+    "nav-muted": "#505966",
+    "error": "#ae2424",
+    "bg": "#f7f8fa",
+    "brand": "#1e3a5f",
+    "brand-700": "#0f2540",
+    "brand-2": "#3d6b9c",
+    "accent": "#c9a227",
+    "on-brand": "#ffffff"
+  },
+  "alkadrie/gelap": {
+    "canvas": "#101216",
+    "surface": "#181b20",
+    "elevated": "#20242b",
+    "field": "#22262d",
+    "text": "#f4f5f7",
+    "muted": "#b6bfcc",
+    "border": "#353b45",
+    "control-border": "#87909d",
+    "success": "#73dfa2",
+    "warning": "#ffc36c",
+    "danger": "#ff9797",
+    "info": "#82cfff",
+    "header-bg": "#181b20",
+    "header-text": "#f4f5f7",
+    "header-muted": "#b6bfcc",
+    "header-border": "#353b45",
+    "nav": "#181b20",
+    "nav-text": "#f4f5f7",
+    "nav-muted": "#b6bfcc",
+    "error": "#ff9797",
+    "bg": "#101216",
+    "brand": "#14b8a6",
+    "brand-700": "#2dd4bf",
+    "brand-2": "#0f766e",
+    "accent": "#f59e0b",
+    "on-brand": "#0a1120"
+  },
+  "minimalis/gelap": {
+    "canvas": "#101216",
+    "surface": "#181b20",
+    "elevated": "#20242b",
+    "field": "#22262d",
+    "text": "#f4f5f7",
+    "muted": "#b6bfcc",
+    "border": "#353b45",
+    "control-border": "#87909d",
+    "success": "#73dfa2",
+    "warning": "#ffc36c",
+    "danger": "#ff9797",
+    "info": "#82cfff",
+    "header-bg": "#181b20",
+    "header-text": "#f4f5f7",
+    "header-muted": "#b6bfcc",
+    "header-border": "#353b45",
+    "nav": "#181b20",
+    "nav-text": "#f4f5f7",
+    "nav-muted": "#b6bfcc",
+    "error": "#ff9797",
+    "bg": "#101216",
+    "brand": "#e5e5e5",
+    "brand-700": "#ffffff",
+    "brand-2": "#a3a3a3",
+    "accent": "#737373",
+    "on-brand": "#0a1120"
+  },
+  "modern/gelap": {
+    "canvas": "#101216",
+    "surface": "#181b20",
+    "elevated": "#20242b",
+    "field": "#22262d",
+    "text": "#f4f5f7",
+    "muted": "#b6bfcc",
+    "border": "#353b45",
+    "control-border": "#87909d",
+    "success": "#73dfa2",
+    "warning": "#ffc36c",
+    "danger": "#ff9797",
+    "info": "#82cfff",
+    "header-bg": "#181b20",
+    "header-text": "#f4f5f7",
+    "header-muted": "#b6bfcc",
+    "header-border": "#353b45",
+    "nav": "#181b20",
+    "nav-text": "#f4f5f7",
+    "nav-muted": "#b6bfcc",
+    "error": "#ff9797",
+    "bg": "#101216",
+    "brand": "#6b9ed1",
+    "brand-700": "#8fb8e0",
+    "brand-2": "#3d6b9c",
+    "accent": "#d4af37",
+    "on-brand": "#0a1120"
+  }
+};
 const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
 try {
  const context=await browser.newContext({viewport:{width:1280,height:800}});
@@ -30,7 +199,7 @@ try {
  await firstPaint.goto(localUrl);
  assert.equal(await firstPaint.locator('html').getAttribute('data-mode'),'dark');
  assert.equal(await firstPaint.locator('html').getAttribute('data-theme'),'modern');
- assert.equal(await firstPaint.locator('html').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(10, 17, 32)');
+ assert.equal(await firstPaint.locator('html').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(16, 18, 22)');
  assert.equal(await firstPaint.locator('.shell').count(),0);
  await firstPaint.evaluate(()=>localStorage.clear());
  await firstPaint.close();
@@ -146,11 +315,18 @@ try {
  console.log('AUREKA_THEME_PREFERENCES=reload, cross-tab synchronization, legacy theme and mode');
  await page.selectOption('#mode','system');
  await page.locator('#header-appearance-trigger').click();
- console.log('AUREKA_APPROVED_PALETTES=6 palettes, 18 tokens each, system mode light and dark');
+ console.log('AUREKA_APPROVED_PALETTES=6 palettes, mode and brand tokens, system mode light and dark');
  const appearance = await context.newPage();
  await appearance.goto(new URL('#/pengaturan/appearance', page.url()).href);
  const settings = appearance.locator('#appearance-settings');
  await settings.waitFor();
+ for(const width of [320,390,768,1024,1366]){
+   await appearance.setViewportSize({width,height:844});
+   const tooSmall=await settings.locator('select,button,.spatial-check').evaluateAll((nodes,min)=>
+     nodes.filter(n=>n.getBoundingClientRect().height<min).length,width<=768?48:44);
+   assert.equal(tooSmall,0,'Appearance control target size at '+width);
+ }
+ await appearance.setViewportSize({width:1280,height:800});
  await appearance.locator('#header-appearance-trigger').click();
  await appearance.locator('#theme').selectOption('modern');
  await appearance.locator('#header-appearance-trigger').click();
@@ -160,16 +336,25 @@ try {
    ['Kepadatan tabel', 'relaxed', 'data-aureka-table-density', 'regular'],
    ['Lebar baca', 'focused', 'data-aureka-reading-width', 'fluid'],
    ['Animasi', 'off', 'data-motion', 'on'],
+   ['Latar ruang kerja', 'soft', 'data-aureka-surface', 'canvas'],
+   ['Material', 'aurora', 'data-aureka-material', 'acrylic'],
+   ['Kontras', 'high', 'data-aureka-contrast', 'standard'],
+   ['Pemisah', 'none', 'data-aureka-dividers', 'subtle'],
+   ['Header', 'standard', 'data-aureka-header', 'minimal'],
  ];
  const appearanceShell = appearance.locator('.shell');
+ await appearance.evaluate(()=>window.addEventListener('aureka:appearance-change',e=>{window.lastAppearance=e.detail;}));
  for (const [label, value, attribute] of preferences) {
-   await settings.getByLabel(label).selectOption(value);
+   await settings.getByRole("combobox",{name:label,exact:true}).selectOption(value);
    assert.equal(await appearanceShell.getAttribute(attribute), value);
+   assert.equal(await appearance.locator('html').getAttribute(attribute), value);
  }
+ assert.deepEqual(await appearance.evaluate(()=>window.lastAppearance),
+   await appearance.evaluate(()=>JSON.parse(localStorage.getItem('aureka:appearance:v2'))));
  await appearance.reload();
  await settings.waitFor();
  for (const [label, value, attribute] of preferences) {
-   assert.equal(await settings.getByLabel(label).inputValue(), value);
+   assert.equal(await settings.getByRole("combobox",{name:label,exact:true}).inputValue(), value);
    assert.equal(await appearanceShell.getAttribute(attribute), value);
  }
  assert.equal(await appearance.locator('.main').evaluate(el => getComputedStyle(el).maxWidth), '1000px');
@@ -177,15 +362,46 @@ try {
  await appearance.reload();
  await settings.waitFor();
  for (const [label, , attribute, defaultValue] of preferences) {
-   assert.equal(await settings.getByLabel(label).inputValue(), defaultValue);
+   assert.equal(await settings.getByRole("combobox",{name:label,exact:true}).inputValue(), defaultValue);
    assert.equal(await appearanceShell.getAttribute(attribute), defaultValue);
  }
  assert.equal(await appearanceShell.getAttribute('data-theme'), 'modern');
+ // Legacy fallback is used only if v2 is absent or empty, including across tabs.
+ const otherTab = await context.newPage();
+ await otherTab.goto(appearance.url());
+ await otherTab.locator('#appearance-settings').waitFor();
+ await otherTab.evaluate(()=>{
+   localStorage.setItem('aureka-text-size','sangat-besar');
+   localStorage.setItem('aureka-motion','off');
+   localStorage.removeItem('aureka:appearance:v2');
+ });
+ await appearance.waitForFunction(()=>document.documentElement.dataset.aurekaTextSize==='l' && document.documentElement.dataset.motion==='off');
+ await otherTab.evaluate(()=>localStorage.setItem('aureka:appearance:v2','{'));
+ await appearance.waitForFunction(()=>document.documentElement.dataset.aurekaTextSize==='m' && document.documentElement.dataset.motion==='on');
+ await otherTab.evaluate(()=>{
+   localStorage.removeItem('aureka-text-size');
+   localStorage.removeItem('aureka-motion');
+ });
+ await otherTab.close();
+ await settings.getByRole('button', {name:'Reset preferensi tampilan'}).click();
+ const restricted = await context.newPage();
+ await restricted.addInitScript(()=>{
+   const save = Storage.prototype.setItem;
+   Storage.prototype.setItem = function(key,value) {
+     if(key==='aureka:appearance:v2') throw new DOMException('Blocked','QuotaExceededError');
+     return save.call(this,key,value);
+   };
+ });
+ await restricted.goto(appearance.url());
+ await restricted.locator('#appearance-settings').getByLabel('Ukuran teks').selectOption('xs');
+ assert.equal(await restricted.locator('.shell').getAttribute('data-aureka-text-size'),'xs');
+ await restricted.locator('#appearance-settings').getByText(/Penyimpanan browser/).waitFor();
+ await restricted.close();
  // All spatial combinations use the same route registry and avoid page overflow.
  const spatial=appearance.locator('.spatial-settings');
  const positions=['Kiri','Atas','Bawah','Kanan'];
  const modes=['Lengkap','Ringkas','Tersembunyi'];
- for(const width of [390,768,769,1280]){
+ for(const width of [390,768,769,959,960,1280]){
    await appearance.setViewportSize({width,height:844});
    for(const position of positions){
      await spatial.getByRole('button',{name:position,exact:true}).click();
@@ -193,7 +409,7 @@ try {
        await spatial.getByRole('button',{name:mode,exact:true}).click();
        assert.equal(await appearance.locator('a.workspace-link').count(),19);
        assert.equal(await appearance.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,`spatial ${width} ${position} ${mode}`);
-       if(mode==='Ringkas'&&width>=769&&(position==='Kiri'||position==='Kanan')){
+       if(mode==='Ringkas'&&width>=960&&(position==='Kiri'||position==='Kanan')){
          const rail=await appearance.locator('.sidebar').boundingBox();
          assert.ok(rail&&rail.width<=72,'compact rail uses icon width');
          const category=appearance.locator('details[data-arctic-category="clinical_performance"]');
@@ -207,7 +423,7 @@ try {
  }
  await spatial.getByRole('button',{name:'Reset navigasi'}).click();
  await appearance.close();
- console.log('AUREKA_APPEARANCE_SETTINGS=five persisted controls, reading width, reset; 48 spatial combinations, compact rail and Escape');
+ console.log('AUREKA_APPEARANCE_SETTINGS=ten persisted controls, reading width, reset; 72 spatial combinations, compact rail and Escape');
  assert.equal(await page.locator('#portal-inm-panel [data-indicator]').count(),13);
  await page.click('#portal-kp');
  assert.equal(await page.locator('#portal-kp-panel').isVisible(),true);
@@ -240,9 +456,15 @@ try {
  assert.match(await page.locator('#incident-summary').innerText(),/Merah/);
  await page.selectOption('#incident-kind','KTD');
  assert.match(await page.locator('#incident-summary').innerText(),/Belum dapat dinilai/);
- assert.match(await page.locator('#spm-summary').innerText(),/86\.67%/);
- await page.fill('#spm-n-1','0');
- assert.match(await page.locator('#spm-summary').innerText(),/60\.00%/);
+ const spmBook=page.locator('#spm-form .spm-logbook');
+ assert.doesNotMatch(await spmBook.textContent(),/pembilang|penyebut/i);
+ for(const answer of ['1','0']){
+   await spmBook.getByLabel("Hasil pengamatan").selectOption(answer);
+   await spmBook.getByRole("button",{name:"Tambah catatan"}).click();
+ }
+ assert.match(await spmBook.locator("output").innerText(),/50 % .*Target belum tercapai/);
+ await spmBook.getByRole("button",{name:"Hapus catatan 2"}).click();
+ assert.match(await spmBook.locator("output").innerText(),/100 % .*Target tercapai/);
  await page.click('#paste-validate');
  assert.match(await page.locator('#paste-status').innerText(),/2 baris material/);
  assert.equal(await page.locator('#paste-export').isVisible(),true);
@@ -331,20 +553,20 @@ try {
  console.log('AUREKA_STAGING_SCOPE=late response ignored after leaving the laboratory');
  await page.setViewportSize({width:390,height:844});
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
- assert.equal(await page.locator('#workspace-nav').isVisible(),false);
+ await page.locator('#workspace-nav').waitFor({state:'hidden'});
  assert.equal(await page.locator('#mobile-menu-toggle').getAttribute('aria-expanded'),'false');
  await page.locator('#mobile-menu-toggle').click();
- assert.equal(await page.locator('#workspace-nav').isVisible(),true);
+ await page.locator('#workspace-nav').waitFor({state:'visible'});
  assert.equal(await page.locator('#mobile-menu-toggle').getAttribute('aria-expanded'),'true');
  assert.equal(await page.locator('.legacy-mobile-dock button').count(),5);
  assert.deepEqual(await page.locator('.legacy-mobile-dock button').allInnerTexts(),['Ringkasan','Indikator','Insiden','Risiko','Lainnya']);
- await page.locator('#mobile-menu-toggle').click();
+ await page.keyboard.press("Escape");
  await page.locator('[data-mobile-destination="#/indikator-mutu"]').click();
  await page.locator('#workspace-route[data-workspace-section="quality-overview"]').waitFor();
  assert.equal(await page.locator('[data-mobile-destination="#/indikator-mutu"]').getAttribute('aria-current'),'page');
  await page.locator('#mobile-menu-toggle').click();
  const clinicalCategory=page.locator('details[data-arctic-category="clinical_performance"]');
- assert.equal(await clinicalCategory.isVisible(),true);
+ await clinicalCategory.waitFor({state:'visible'});
  if(!await clinicalCategory.evaluate(node=>node.open)) await clinicalCategory.locator('summary').click();
  const clinicalDestination=clinicalCategory.locator('a.workspace-link[href="#/peningkatan-kinerja-klinis"]');
  await clinicalDestination.press('Escape');
@@ -361,10 +583,10 @@ try {
  assert.equal(await page.locator('#mobile-menu-toggle').getAttribute('aria-expanded'),'false');
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
  await page.setViewportSize({width:1280,height:800});
- assert.equal(await page.locator('#workspace-nav').isVisible(),true);
+ await page.locator('#workspace-nav').waitFor({state:'visible'});
  assert.equal(await page.locator('#mobile-menu-toggle').isVisible(),false);
  await page.setViewportSize({width:390,height:844});
- assert.equal(await page.locator('#workspace-nav').isVisible(),false);
+ await page.locator('#workspace-nav').waitFor({state:'hidden'});
  console.log('AUREKA_MOBILE_NAVIGATION=collapsed by default, toggle, close on route, desktop resize and no overflow');
  assert.equal(await page.locator('#workspace-route').getAttribute('data-workspace-section'),'audit-pathway');
  assert.equal(await page.locator('.workspace-breadcrumb').isVisible(),true);
@@ -401,13 +623,13 @@ try {
  assert.match(await page.locator('#dashboard-quality-kpi').innerText(),/2 tercapai · 3 belum tercapai · 1 belum dinilai/);
  await page.selectOption('#dashboard-period','2026-12');
  assert.equal(await page.locator('#dashboard-pic-kpi').isVisible(),false);
- assert.equal(await page.locator('#dashboard-pic-transition').isVisible(),true);
+  await assertLegacyControls(page);
  assert.equal(await page.locator('.dashboard-action').count(),3);
  await page.getByRole('button',{name:'Semua 7',exact:true}).click();
  assert.equal(await page.locator('.dashboard-action').count(),7);
  await page.selectOption('#dashboard-period','2027-01');
  assert.equal(await page.locator('#dashboard-pic-kpi').isVisible(),true);
- assert.equal(await page.locator('#dashboard-pic-transition').isVisible(),false);
+ assert.equal(await page.locator('#dashboard-pic-transition').count(),0);
  await page.getByRole('button',{name:'Semua 8',exact:true}).click();
  assert.equal(await page.locator('.dashboard-action').count(),8);
  await page.getByRole('button',{name:'Belum tersedia 2',exact:true}).click();
@@ -757,7 +979,7 @@ try {
  await native.locator('#native-refresh').click();
  await native.getByRole('status').filter({hasText:'Sesi diperbarui.'}).waitFor();
  await native.locator('#native-logout').click();
- await native.getByRole('status').filter({hasText:'Sesi server diakhiri.'}).waitFor();
+ await native.getByRole('status').filter({hasText:'Anda telah keluar.'}).waitFor();
  assert.equal(await native.locator('#native-active').count(),0);
  assert.equal(nativeCalls,3);
  assert.equal(await page.evaluate(()=>JSON.stringify(localStorage).includes('a'.repeat(64))),false);
@@ -808,7 +1030,10 @@ try {
    const csv = await inspector.getByRole('link',{name:'Unduh ringkasan metadata CSV'}).getAttribute('href');
    assert.equal(decodeURIComponent(csv.split(',')[1]),'\uFEFFLembar;Sel terisi;Baris;Kolom;Sel error\r\n1;4;2;2;1\r\n2;1;1;1;0');
    await inspector.getByRole('button',{name:'Bersihkan',exact:true}).click();
-   assert.equal(await inspector.locator('tbody tr').count(),0);
+   assert.equal(await inspector.locator('tbody tr').count(),1);
+   assert.equal(await inspector.locator('tbody td[colspan="5"]').count(),1);
+   assert.equal(await inspector.locator('thead th').count(),5);
+   assert.equal(await inspector.locator('a[download]').count(),0);
  } finally {
    await rm(workbookDir,{recursive:true,force:true});
  }
@@ -816,3 +1041,14 @@ try {
  assert.deepEqual(errors,[]);
  console.log('AUREKA_BROWSER_PREVIEW=7 calculators, 9 theme/mode selections, invalid input, reset, mobile width');
 }finally{await browser.close();}
+
+async function assertLegacyControls(page){
+  const removed=[
+    ".dashboard-jump",".dashboard-toolbar",".dashboard-workspace-quick",".dashboard-links",
+    "#dashboard-settings-toggle","#dashboard-settings",".priority-search",".priority-item",
+    "#dashboard-pic-transition",".workspace-layout-controls","[data-layout-choice]","[data-workspace-mode]",
+    ".detail-toggle","#context-panel","#workspace-share-panel","#copy-workspace-link",
+    ".tool-directory",".local-sheet","#csv-preflight","#risk-advisory","#cp-advisory","#spm-advisory"
+  ];
+  assert.equal(await page.locator(removed.join(",")).count(),0);
+}

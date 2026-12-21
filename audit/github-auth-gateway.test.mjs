@@ -153,3 +153,107 @@ test("managed authentication and quality reads reject upstream HTML success", as
     assert.deepEqual(await response.json(),{error:"unavailable"});
   }
 });
+
+test("worksheet transport only sends numeric cells and a session digest to the scoped function",async t=>{
+  const url=host+"/api/v1/worksheets";
+  const token="a".repeat(64);
+  const headers={Origin:origin,Authorization:"Bearer "+token,"Content-Type":"application/json"};
+  const env={WORKSHEET_DATABASE_URL:"postgresql://aureka_worksheet_runtime:test@ep-fixture.c-5.ap-southeast-1.aws.neon.tech/neondb"};
+  const post=(body,h=headers)=>gateway.fetch(new Request(url,{method:"POST",headers:h,body:JSON.stringify(body)}),env);
+  let result={status:200,revision:1,rows:[[1,2,3]]},calls=0;
+  t.mock.method(globalThis,"fetch",async (dest,opts)=>{
+    calls++;
+    assert.equal(dest,"https://api.c-5.ap-southeast-1.aws.neon.tech/sql");
+    assert.equal(opts.redirect,"manual");
+    assert.ok(!opts.body.includes(token));
+    const {query,params}=JSON.parse(opts.body);
+    assert.match(query,/^SELECT aureka_worksheets\.exchange/);
+    assert.match(params[0],/^[a-f0-9]{64}$/);
+    assert.deepEqual(params.slice(1,3),["fmea","2026-12"]);
+    return Response.json({rows:[[JSON.stringify(result)]]});
+  });
+  const load={action:"load",month:"2026-12",section:"fmea"};
+  const save={...load,action:"save",revision:0,rows:[[1,2,3]]};
+  assert.equal((await post(load,{Origin:origin})).status,401);
+  assert.equal((await post(save,{...headers,Origin:"https://invalid.example"})).status,403);
+  for(const bad of [{...save,room:30},{...save,rows:[["patient"]]},{...load,month:"2026-13"},{...save,revision:-1}])
+    assert.equal((await post(bad)).status,400);
+  assert.equal(calls,0);
+  const ok=await post(save);
+  assert.equal(ok.status,200);
+  assert.deepEqual((await ok.json()).rows,save.rows);
+  assert.match(ok.headers.get("Cache-Control"),/no-store/);
+  for (const rows of [[], [[2,"3",1]], [[3,1,2],[2,4]], [[1,2,-1]]]) {
+    result={status:200,revision:1,rows};
+    assert.equal((await post(load)).status,503);
+  }
+  result={status:200,revision:2,rows:save.rows};
+  assert.equal((await post(save)).status,503);
+  result={status:200,revision:1,rows:[[1,1,1]]};
+  assert.equal((await post(save)).status,503);
+  for(const status of [401,409,400]){
+    result={status};
+    assert.equal((await post(load)).status,status);
+  }
+});
+test("quality catalog only sends a session digest and accepts no client scope",async t=>{
+  const path="/api/v1/quality/catalog";
+  const token="a".repeat(64);
+  const headers={Origin:origin,Authorization:"Bearer "+token};
+  const env={WORKSHEET_DATABASE_URL:"postgresql://aureka_worksheet_runtime:fixture@ep-fixture.c-5.ap-southeast-1.aws.neon.tech/neondb"};
+  const mock=t.mock.method(globalThis,"fetch",async(_url,options)=>{
+    const {query,params}=JSON.parse(options.body);
+    assert.equal(query,"SELECT aureka_worksheets.quality_catalog($1::text)");
+    assert.equal(params.length,1);
+    assert.match(params[0],/^[0-9a-f]{64}$/);
+    assert.notEqual(params[0],token);
+    return Response.json({rows:[[JSON.stringify({status:200,rooms:[],profiles:[],mappings:[],spm:[],private:"omit"})]]});
+  });
+  assert.equal((await gateway.fetch(req(path),env)).status,401);
+  assert.equal((await gateway.fetch(new Request(host+path,{headers,method:"POST",body:'{"room":1}'}),env)).status,400);
+  assert.equal((await gateway.fetch(req(path+"?role=ADMIN","POST",headers),env)).status,403);
+  const response=await gateway.fetch(req(path,"POST",headers),env);
+  assert.deepEqual(await response.json(),{rooms:[],profiles:[],mappings:[],spm:[],reports_enabled:false});
+  assert.equal(mock.mock.callCount(),1);
+});
+test("episode drafts require a separate capability, bounded JSON, and an opaque staff session",async()=>{
+  const path="/api/v1/quality/episode-drafts";
+  const body=JSON.stringify({room:6});
+  const request=(value=body,extra={})=>new Request(host+path,{method:"POST",body:value,headers:{
+    Origin:origin,"Content-Type":"application/json","CF-Connecting-IP":"192.0.2.1",Authorization:"Bearer "+"a".repeat(64),...extra}});
+  let calls=0;
+  const env={AUREKA_QUALITY_GATEWAY_ENABLED:"1",AUREKA_API:{fetch:async r=>{
+    calls++;
+    assert.equal(r.url,"https://aureka-rsudssma.pages.dev"+path);
+    assert.equal(await r.text(),body);
+    return Response.json({error:"revision_conflict"},{status:409});
+  }}};
+  assert.equal((await gateway.fetch(request(),env)).status,403);
+  env.AUREKA_EPISODE_DRAFTS_ENABLED="1";
+  for(const [r,status] of [[request(body,{Cookie:"x"}),403],[request(body,{Authorization:"Bearer a.b.c"}),401],[request("x".repeat(32769)),400],[request(body,{"Content-Encoding":"gzip"}),400]]){
+    assert.equal((await gateway.fetch(r,env)).status,status);
+  }
+  const response=await gateway.fetch(request(),env);
+  assert.equal(response.status,409);
+  assert.match(response.headers.get("cache-control"),/no-store/);
+  assert.equal(calls,1);
+});
+
+test("episode gateway measures the 32 KiB envelope in UTF-8 bytes",async()=>{
+  const path="/api/v1/quality/episode-drafts";
+  const headers={Origin:origin,"Content-Type":"application/json","CF-Connecting-IP":"192.0.2.1",Authorization:"Bearer "+"a".repeat(64)};
+  const post=body=>gateway.fetch(new Request(host+path,{method:"POST",headers,body}),env);
+  const body=JSON.stringify({room:6,save:null});
+  const exact=body.padEnd(32768);
+  let calls=0;
+  const env={AUREKA_EPISODE_DRAFTS_ENABLED:"1",AUREKA_API:{fetch:async r=>{
+    calls++;
+    assert.equal(await r.text(),exact);
+    return Response.json({status:200,room:6});
+  }}};
+  assert.equal((await post(exact)).status,200);
+  const multibyte=JSON.stringify({room:6,save:"é".repeat(16384)});
+  assert.ok(multibyte.length<32768);
+  assert.equal((await post(multibyte)).status,400);
+  assert.equal(calls,1);
+});

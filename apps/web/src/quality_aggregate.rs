@@ -173,7 +173,7 @@ pub fn QualityAggregate() -> impl IntoView {
                 let source = if integration {
                     match probe.get() {
                         IntegrationState::Loading => {
-                            return view! { <p id="qa-loading" role="status">"Memuat hasil uji integrasi…"</p> }.into_any();
+                            return view! { <p id="qa-loading" data-state="loading" role="status">"Memuat hasil uji integrasi…"</p> }.into_any();
                         }
                         IntegrationState::Complete(result) => result,
                     }
@@ -288,7 +288,8 @@ async fn hosted_read(
         if !response.ok() {
             return Err(match response.status() {
                 401 | 403 => "Akses data belum tersedia atau tidak diizinkan untuk unit ini.",
-                429 => "Batas permintaan tercapai.",
+                429 => "Batas permintaan tercapai. Tunggu sejenak dan coba lagi.",
+                409 => "Versi data berubah. Muat ulang untuk meninjau versi terbaru.",
                 _ => "Layanan data mutu belum tersedia.",
             });
         }
@@ -385,7 +386,7 @@ pub fn HostedQualityReader(
         <section id="hosted-quality-reader" class="portal workspace-form">
             <h2>{if profile_only { "Profil indikator terbit" } else { "Profil indikator dan monitoring pelaporan" }}</h2>
             {profile_only.then(|| view! { <p class="hint" id="hosted-profile-read-only">"Baca saja. Pembuatan, revisi, dan penerbitan profil belum tersedia."</p> })}
-            <p class="hint">"Data berdasarkan unit dan tahun. Akses ditentukan server. Tidak ada data contoh atau penyimpanan lokal."</p>
+            <p class="hint">"Pilih unit dan tahun sesuai hak akses Anda."</p>
             <form on:submit=move |event| {
                 event.prevent_default();
                 load(None);
@@ -406,11 +407,11 @@ pub fn HostedQualityReader(
                 </label>
             })}
             {move || if busy.get() {
-                view! { <p role="status">"Memuat data…"</p> }.into_any()
+                view! { <p role="status" data-state="loading">"Memuat data…"</p> }.into_any()
             } else {
                 match result.get() {
                     None => view! { <p role="status">"Pilih unit dan tahun untuk membaca data."</p> }.into_any(),
-                    Some(Err(message)) => view! { <p id="hosted-quality-error" role="status">{message}</p> }.into_any(),
+                    Some(Err(message)) => view! { <p id="hosted-quality-error" class="ui-notice" role="status" data-state="error">{message}</p> }.into_any(),
                     Some(Ok(data)) => view! {
                         <div id="hosted-quality-ready">
                             <h3>"Profil indikator aktif"</h3>

@@ -54,19 +54,41 @@ pub fn NaraWorkspace() -> impl IntoView {
 #[component]
 pub fn HostedNara() -> impl IntoView {
     provide_context(RwSignal::new(NaraActivity::Ready));
-    view! { <crate::nara_mascot::Mascot/><LocalGuidanceWorkspace/> }
+    view! { <crate::nara_mascot::Mascot/><LocalGuidanceWorkspace/>
+    {crate::native_session_client::production_origin().then(||view!{<ArtifactWorkspace hosted=true/>})} }
 }
 
 #[component]
 pub fn LocalGuidanceWorkspace() -> impl IntoView {
     let selected = RwSignal::new(0usize);
+    let query = RwSignal::new(String::new());
+    let feedback = RwSignal::new(String::new());
     let activity = use_context::<RwSignal<NaraActivity>>();
     view! {
         <section class="panel portal workspace-form" id="nara-local-guidance">
             <h2>"NARA · Panduan mutu"</h2>
             <p class="hint">"Panduan umum mutu rumah sakit, bukan penilaian operasional."</p>
+            <form class="guidance-search" on:submit=move|event|{
+                event.prevent_default();
+                let key=query.get_untracked().trim().to_lowercase();
+                let matched=aureka_engine::nara_guidance::lookup(&key)
+                    .or_else(||aureka_engine::nara_guidance::lookup(&format!("panduan {key}")))
+                    .or_else(||aureka_engine::nara_guidance::TOPICS.iter().find(|t|t.title.eq_ignore_ascii_case(&key)).copied());
+                if let Some(topic)=matched{
+                    if let Some(idx)=aureka_engine::nara_guidance::TOPICS.iter().position(|t|*t==topic){
+                        selected.set(idx);
+                        feedback.set(format!("Panduan ditemukan · {}",topic.title));
+                        if let Some(activity)=activity{activity.set(NaraActivity::Reading);}
+                    }
+                }else{feedback.set("Topik tidak ditemukan. Pilih salah satu panduan di bawah.".into());}
+            }>
+                <input type="search" aria-label="Cari panduan NARA" placeholder="FMEA, PDSA, Pareto…" autocomplete="off" maxlength="64" prop:value=move||query.get() on:input=move|ev|{query.set(event_target_value(&ev));feedback.set(String::new());}/>
+                <button type="submit">"Cari panduan"</button>
+            </form>
+            <p role="status">{move||feedback.get()}</p>
             <label>"Topik panduan mutu"
-                <select id="nara-guidance-topic" on:change=move |ev| {
+                <select id="nara-guidance-topic" prop:value=move||selected.get().to_string() on:change=move |ev| {
+                    feedback.set(String::new());query.set(String::new());
                     if let Ok(index) = event_target_value(&ev).parse::<usize>()
                         && index < aureka_engine::nara_guidance::TOPICS.len()
                     {
@@ -82,34 +104,42 @@ pub fn LocalGuidanceWorkspace() -> impl IntoView {
                 </select>
             </label>
             <article class="portal-card" aria-live="polite">
-                <h3>{move || aureka_engine::nara_guidance::TOPICS[selected.get()].title}</h3>
-                <p>{move || aureka_engine::nara_guidance::TOPICS[selected.get()].text}</p>
+                <div class="table-scroll staff-table" role="region" tabindex="0" aria-label="Topik terpilih">
+                    <table class="portal-table" aria-label="Topik terpilih">
+                        <thead><tr><th scope="col">"Topik"</th><th scope="col">"Panduan"</th></tr></thead>
+                        <tbody><tr>
+                            <th scope="row">{move || aureka_engine::nara_guidance::TOPICS[selected.get()].title}</th>
+                            <td>{move || aureka_engine::nara_guidance::TOPICS[selected.get()].text}</td>
+                        </tr></tbody>
+                    </table>
+                </div>
                 <p class="hint">"Tidak menggunakan data pasien atau menghitung capaian indikator. Cocokkan dengan regulasi dan prosedur internal."</p>
             </article>
         </section>
     }
 }
 #[component]
-fn ArtifactWorkspace() -> impl IntoView {
-    let input = RwSignal::new(EXAMPLE.to_owned());
-    let parsed = RwSignal::new(artifact_tables(EXAMPLE));
+fn ArtifactWorkspace(#[prop(optional)] hosted: bool) -> impl IntoView {
+    let initial = if hosted { "" } else { EXAMPLE };
+    let input = RwSignal::new(initial.to_owned());
+    let parsed = RwSignal::new(artifact_tables(initial));
     let mode = RwSignal::new("table".to_owned());
     let index = RwSignal::new(0usize);
-    let open = RwSignal::new(true);
+    let open = RwSignal::new(!hosted);
     let notice = RwSignal::new(String::new());
     view! {
         <section class="panel portal workspace-form" id="nara-artifact-workspace">
             <h2>"NARA AI · Artefak jawaban"</h2>
-            <p class="hint">"Data contoh. Jangan masukkan informasi pribadi atau klinis."</p>
-            <label>"Isi respons contoh"<textarea maxlength="65536" prop:value=move||input.get() on:input=move|ev|input.set(event_target_value(&ev))/></label>
+            <p class="hint">{if hosted {"Tempel tabel Markdown atau visual NARA. Pembacaan dan ekspor CSV hanya di perangkat. Jangan masukkan data pribadi atau klinis."}else{"Data contoh. Jangan masukkan informasi pribadi atau klinis."}}</p>
+            <label>{if hosted{"Isi respons NARA"}else{"Isi respons contoh"}}<textarea maxlength="65536" spellcheck="false" prop:value=move||input.get() on:input=move|ev|{input.set(event_target_value(&ev));parsed.set(artifact_tables(""));if hosted {open.set(false);}notice.set(String::new());}/></label>
             <div class="actions"><button type="button" on:click=move|_|{
                 let value=input.get_untracked();
                 if value.len()>65536{notice.set("Respons melebihi batas 64 KiB.".into());return;}
                 parsed.set(artifact_tables(&value));index.set(0);open.set(true);notice.set(String::new());
             }>"Baca artefak"</button>
-            <button type="button" class="secondary" on:click=move|_|{input.set(EXAMPLE.into());parsed.set(artifact_tables(EXAMPLE));index.set(0);open.set(true);notice.set(String::new());}>"Reset contoh"</button></div>
+            <button type="button" class="secondary" on:click=move|_|{input.set(initial.into());parsed.set(artifact_tables(initial));index.set(0);open.set(!hosted);notice.set(String::new());}>{if hosted{"Bersihkan"}else{"Reset contoh"}}</button></div>
             <p role="status">{move||notice.get()}</p>
-            <button type="button" class="secondary" aria-expanded=move||open.get().to_string() on:click=move|_|open.update(|v|*v = !*v)>{move||if open.get(){"Tutup artefak"}else{"Buka artefak"}}</button>
+            <button type="button" class="secondary" hidden=move||hosted&&parsed.with(|(_,tables,_)|tables.is_empty()) aria-expanded=move||open.get().to_string() on:click=move|_|open.update(|v|*v = !*v)>{move||if open.get(){"Tutup artefak"}else{"Buka artefak"}}</button>
             <article class="portal-card" hidden=move||!open.get()>
                 <h3>"Artefak jawaban"</h3>
                 <div class="portal-tabs">
@@ -124,13 +154,13 @@ fn ArtifactWorkspace() -> impl IntoView {
                     let url=csv_url(&table);
                     view!{
                         {visual.map(|title|view!{<p class="hint">{title}" — representasi tabel tervalidasi"</p>})}
-                        <label>"Pilih tabel"<select prop:value=move||index.get().to_string() on:change=move|ev|{if let Some(i)=event_target_value(&ev).parse::<usize>().ok().filter(|i|*i<count){index.set(i);}}>
+                        <label hidden=hosted&&count==1>"Pilih tabel"<select prop:value=move||index.get().to_string() on:change=move|ev|{if let Some(i)=event_target_value(&ev).parse::<usize>().ok().filter(|i|*i<count){index.set(i);}}>
                             {(0..count).map(|i|view!{<option value=i.to_string()>{format!("Tabel {}",i+1)}</option>}).collect_view()}
                         </select></label>
                         <div class="table-scroll"><table class="portal-table"><thead><tr>{table.columns.into_iter().map(|c|view!{<th scope="col">{c}</th>}).collect_view()}</tr></thead><tbody>
                             {table.rows.into_iter().map(|r|view!{<tr>{r.into_iter().map(|c|view!{<td>{c}</td>}).collect_view()}</tr>}).collect_view()}
                         </tbody></table></div>
-                        <a href=url download="nara-artefak-sintetis.csv">"Unduh CSV"</a>
+                        <a href=url download=if hosted{"nara-artefak.csv"}else{"nara-artefak-sintetis.csv"}>"Unduh CSV"</a>
                     }.into_any()
                 }}
             </article>

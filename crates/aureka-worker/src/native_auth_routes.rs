@@ -105,6 +105,16 @@ pub(crate) async fn connect_binding(
     });
     Ok(client)
 }
+pub(crate) fn session_digest(bearer: &str) -> String {
+    use sha2::{Digest, Sha256};
+    use std::fmt::Write;
+    let mut digest = String::with_capacity(64);
+    for b in Sha256::digest(bearer.as_bytes()) {
+        let _ = write!(digest, "{b:02x}");
+    }
+    digest
+}
+
 pub(crate) fn token(req: &Request) -> std::result::Result<String, AuthError> {
     let value = req
         .headers()

@@ -18,6 +18,101 @@ function validSession(s) {
     && Number.isInteger(s.expires_in) && s.expires_in >= 1 && s.expires_in <= 300
     && s.session?.must_change_password === false;
 }
+
+// A reload (including a browser's desktop-site switch) replaces the document.
+// The browser supplies a unique history entry key. Never write a bearer,
+// password, user record or recovery handle to web storage or the URL.
+let activeSession, handoff, warning, warningTimer, renewalDialog;
+let attemptedResume = false;
+const sameTab = () => window.navigation?.currentEntry?.key;
+const staffPage = () => location.hash.startsWith("#/") || location.hash==="#native-session";
+const workerURL = () => new URL("./session-handoff.js",location.href).href;
+
+function clearSession() {
+  activeSession = null;
+  clearTimeout(warningTimer);
+  warning?.remove();
+  renewalDialog?.remove();
+  warning = renewalDialog = null;
+}
+
+function warnBeforeExpiry() {
+  if (!activeSession || activeSession.expires <= Date.now()+5000 || warning) return;
+  const main = document.querySelector("#main-content");
+  if (!main) return;
+  warning = document.createElement("aside");
+  warning.className = "session-warning";
+  warning.setAttribute("role","status");
+  warning.innerHTML = '<span>Sesi segera berakhir. Verifikasi kembali akun Anda untuk melanjutkan.</span><button type="button">Lanjutkan sesi</button>';
+  warning.querySelector("button").onclick = () => {
+    if (renewalDialog?.open) return;
+    renewalDialog = document.createElement("dialog");
+    renewalDialog.className = "session-renewal";
+    renewalDialog.setAttribute("aria-label","Lanjutkan sesi");
+    renewalDialog.setAttribute("aria-modal","true");
+    renewalDialog.innerHTML = '<aureka-managed-auth data-renew></aureka-managed-auth><button type="button" class="secondary">Batal</button>';
+    renewalDialog.querySelector("button.secondary").onclick=()=>renewalDialog.close();
+    renewalDialog.onclose=event=>{
+      const closed=event.currentTarget;
+      if (renewalDialog===closed) renewalDialog=null;
+      // Wait only for the closing surface, never for a child loading indicator.
+      const exit=closed.getAnimations().map(animation=>animation.finished);
+      Promise.allSettled(exit).then(()=>closed.remove());
+    };
+    main.append(renewalDialog);
+    renewalDialog.showModal();
+  };
+  main.prepend(warning);
+}
+
+function remember(session,expires) {
+  clearSession();
+  activeSession={session,expires};
+  warningTimer=setTimeout(warnBeforeExpiry,Math.max(0,expires-Date.now()-65_000));
+  if (sameTab() && navigator.serviceWorker && !location.search && (githubRelease || ["/","/index.html"].includes(location.pathname))) {
+    navigator.serviceWorker.register(workerURL(),{scope:"./",updateViaCache:"none"})
+      .then(()=>navigator.serviceWorker.ready)
+      .then(reg=>{if(reg.active?.scriptURL===workerURL())handoff=reg.active;})
+      .catch(()=>{}); // Unsupported browsers still have the live document.
+  }
+}
+if (allowed && window.top===window.self && window.addEventListener) {
+  window.addEventListener("aureka-managed-signout",clearSession);
+  window.addEventListener("pagehide",event=>{
+    if (!event.persisted && activeSession && handoff && sameTab() && staffPage()) {
+      handoff.postMessage({action:"leave",key:sameTab(),...activeSession});
+    }
+  });
+}
+
+function verify(session,expires,resume,failed) {
+  const event=new CustomEvent("aureka-managed-session",{detail:JSON.stringify(session)});
+  event.resume=resume;
+  event.acknowledge=accepted=>{
+    if (accepted) remember(session,expires);
+    else failed();
+  };
+  window.dispatchEvent(event);
+}
+
+async function resumeTab() {
+  if (attemptedResume || !sameTab() || !staffPage() ||
+      location.search || !navigator.serviceWorker ||
+      performance.getEntriesByType("navigation")[0]?.type!=="reload") return;
+  attemptedResume=true;
+  const reg=await navigator.serviceWorker.getRegistration();
+  const worker=reg?.active;
+  if (!worker || worker.scriptURL!==workerURL()) return;
+  handoff=worker;
+  return new Promise(resolve=>{
+    const {port1,port2}=new MessageChannel();
+    const finish=value=>{clearTimeout(timer);port1.close();resolve(value);};
+    const timer=setTimeout(()=>finish(null),1500);
+    port1.onmessage=e=>finish(e.data);
+    worker.postMessage({action:"resume",key:sameTab()},[port2]);
+  });
+}
+
 class SupabasePanel extends HTMLElement {
   connectedCallback() {
     if (!allowed || window.top !== window.self || this.querySelector("form")) return;
@@ -40,7 +135,26 @@ class SupabasePanel extends HTMLElement {
     const status=this.querySelector("[data-auth-status]");
     let active=true, busy=false, signup=false;
     const change=form.querySelector('[data-action="switch-account"]');
-    change.hidden=!githubRelease;
+    const renew=this.hasAttribute?.("data-renew");
+    change.hidden=!githubRelease || renew;
+    if (renew) {
+      form.querySelector("h2").textContent="Lanjutkan sesi";
+      form.querySelector("p").textContent="Masuk dengan akun yang sama sebelum sesi berakhir.";
+      submit.textContent="Verifikasi akun";
+    }
+    if (!renew && sameTab() && staffPage() && performance.getEntriesByType("navigation")[0]?.type==="reload") {
+      const showForm=()=>{form.hidden=false;status.textContent="";busy=false;};
+      form.hidden=true;
+      busy=true;
+      status.textContent="Memeriksa sesi AUREKA…";
+      resumeTab().then(item=>{
+        if(!active || !this.isConnected)return;
+        if (!item || !Number.isFinite(item.expires) || !validSession(item.session))return showForm();
+        const seconds=Math.min(item.session.expires_in,Math.floor((item.expires-Date.now())/1000));
+        if(seconds<=5)return showForm();
+        verify({...item.session,expires_in:seconds},item.expires,true,showForm);
+      }).catch(showForm);
+    }
     function selectMode(create){
       signup=create;
       password.value="";
@@ -55,7 +169,7 @@ class SupabasePanel extends HTMLElement {
       status.textContent="";
       email.focus();
     }
-    change.addEventListener("click",()=>{if(githubRelease&&!busy)selectMode(!signup);});
+    change.addEventListener("click",()=>{if(!renew&&githubRelease&&!busy)selectMode(!signup);});
     this.stop=()=>{active=false;password.value="";};
     function hidePassword() {
       password.type="password";
@@ -104,9 +218,16 @@ class SupabasePanel extends HTMLElement {
           return;
         }
         status.textContent="Memeriksa sesi AUREKA…";
-        window.dispatchEvent(new CustomEvent("aureka-managed-session",{detail:JSON.stringify(session)}));
+        if (renew && activeSession?.session.session.user_id !== session.session.user_id) {
+          status.textContent="Gunakan akun yang sama untuk melanjutkan sesi.";
+          await fetch(api+"/api/v1/managed/logout",{method:"POST",mode,credentials:"omit",cache:"no-store",redirect:"error",headers:{Authorization:"Bearer "+session.access_token},signal:AbortSignal.timeout(10000)});
+          return;
+        }
+        verify(session,Date.now()+session.expires_in*1000,false,()=>{
+          if(active)status.textContent="Sesi belum dapat diverifikasi. Silakan coba kembali.";
+        });
       }catch{if(active)status.textContent="Autentikasi belum dapat diselesaikan. Periksa jaringan dan coba kembali.";}
-      finally{busy=false;for(const el of [email,password,toggle,submit,change])el.disabled=false;submit.textContent=signup?"Buat akun":"Masuk";form.setAttribute("aria-busy","false");}
+      finally{busy=false;for(const el of [email,password,toggle,submit,change])el.disabled=false;submit.textContent=renew?"Verifikasi akun":signup?"Buat akun":"Masuk";form.setAttribute("aria-busy","false");}
     });
   }
   disconnectedCallback(){this.stop?.();this.replaceChildren();}

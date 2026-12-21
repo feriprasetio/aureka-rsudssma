@@ -7,6 +7,7 @@ const [source,output]=process.argv.slice(2);
 if(execFileSync('git',['rev-parse','HEAD'],{cwd:source,encoding:'utf8'}).trim()!=='2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311')throw Error('baseline mismatch');
 const load=p=>import(pathToFileURL(path.resolve(source,p)).href);
 const {NATIONAL_INDICATORS:national}=await load('lib/aureka/national-indicators.ts');
+const {NATIONAL_INDICATOR_CLUSTERS:groups}=await load('lib/aureka/public-indicator-clusters.ts');
 const {nationalCode, safePublicPartition, buildPublicInm}=await load('lib/aureka/public-publication-engine.ts');
 const aliases=['kecepatan respon terhadap komplain','kepatuhan jam visite dokter spesialis','kepatuhan upaya pencegahan risiko cedera akibat pasien jatuh','indeks kepuasan pasien','waktu tanggap operasi sectio caesarea emergency','waktu lapor hasil tes kritis laboratorium'];
 const titles=[...national.map(x=>x[1]),...aliases,...national.map(x=>' '+x[1].toUpperCase().replaceAll(' ','--')+' '),'unknown',''].map(input=>({input,expected:nationalCode(input)??null}));
@@ -35,5 +36,5 @@ for(let i=0;i<13;i++){
  rows=base();rows[i].monthly[0].mean=null;rows[i].monthly[0].rate=null;add('missing value '+i,rows);
  rows=base();rows[i].profile.indicator_type='IMUT';add('not INM '+i,rows);
 }
-writeFileSync(output,JSON.stringify({titles,partitions,publications}));
+writeFileSync(output,JSON.stringify({titles,partitions,publications,groups,national}));
 console.log(JSON.stringify({titles:titles.length,partitions:partitions.length,publications:publications.length}));

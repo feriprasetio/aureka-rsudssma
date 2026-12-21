@@ -82,3 +82,12 @@ JS
 )"
 AUREKA_QUALITY_BROWSER_SYNTHETIC_TOKEN="$token" node "$AUREKA_QUALITY_BROWSER_DRIVER"
 echo 'Chromium → local Workerd → disposable PostgreSQL: three projections rendered; no provider deployment'
+
+# Use the same quality-ci WASM artifact. The write test is a separate native
+# harness on a new synthetic database, never a production Worker write route.
+cd "$GITHUB_WORKSPACE"
+episode_driver="$(dirname "$AUREKA_QUALITY_BROWSER_DRIVER")/episodes.mjs"
+cp audit/quality-parity/episodes.mjs "$episode_driver"
+AUREKA_EPISODE_DRIVER="$episode_driver" AUREKA_EPISODE_DIST="$PWD/apps/web/dist" \
+  bash audit/quality-parity/episodes.sh
+bash audit/quality-parity/episodes.sh --drafts

@@ -8,7 +8,25 @@ try {
   await page.route("**/*", route => route.request().url() === base
     ? route.fulfill({contentType:"text/html",path:"apps/web/design-preview/index.html"})
     : route.abort());
+  await page.route(base+"preview.js", route=>route.fulfill({contentType:"text/javascript",path:"apps/web/design-preview/preview.js"}));
+  await page.route(base+"logo-aureka-v2.svg", route=>route.fulfill({contentType:"image/svg+xml",path:"apps/web/logo-aureka-v2.svg"}));
+  const errors=[];
+  page.on("pageerror",error=>errors.push(error.message));
   await page.goto(base);
+  assert.ok(await page.locator(".brand-mark img").evaluate(el=>el.naturalWidth>0));
+  for(const theme of ["alkadrie","minimalis","modern"]){
+    for(const mode of ["dark","light"]){
+      for(const [key,value] of [["theme",theme],["mode",mode]]){
+        const option=page.locator(`#sidebar ~ .main .topbar [data-set-${key}="${value}"]`);
+        if(!await option.isVisible()) await page.locator("#themeBtn").click();
+        await option.click();
+        assert.equal(await page.locator("html").getAttribute("data-"+key),value);
+      }
+    }
+  }
+  await page.reload();
+  assert.equal(await page.locator("html").getAttribute("data-theme"),"modern");
+  assert.deepEqual(errors,[]);
   const trigger = page.locator("#importBtn");
   const modal = page.getByRole("dialog",{name:"Pratinjau impor"});
   for (const action of ["Escape","Tutup","Kembali","backdrop"]) {

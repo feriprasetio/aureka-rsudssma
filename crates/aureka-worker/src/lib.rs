@@ -9,6 +9,8 @@ pub mod access_token;
 #[cfg(target_arch = "wasm32")]
 mod document_ingest_routes;
 #[cfg(target_arch = "wasm32")]
+mod episode_routes;
+#[cfg(target_arch = "wasm32")]
 mod firebase_auth_routes;
 #[cfg(target_arch = "wasm32")]
 mod firebase_identity;
@@ -34,6 +36,8 @@ mod pmkp_report;
 mod pmkp_scheduled;
 #[cfg(target_arch = "wasm32")]
 mod quality_calculator_routes;
+#[cfg(target_arch = "wasm32")]
+mod quality_catalog_routes;
 #[cfg(any(target_arch = "wasm32", test))]
 mod quality_http_contract;
 #[cfg(any(target_arch = "wasm32", test))]
@@ -196,6 +200,12 @@ mod edge {
         }
         if crate::document_ingest_routes::handles(&path) {
             return crate::document_ingest_routes::dispatch(req, &env).await;
+        }
+        if path == crate::quality_catalog_routes::PATH {
+            return crate::quality_catalog_routes::dispatch(req, &env).await;
+        }
+        if path == aureka_engine::episode::PATH {
+            return crate::episode_routes::dispatch(req, &env).await;
         }
         if path == crate::quality_read_contract::PATH {
             return crate::quality_read_routes::dispatch(req, &env).await;

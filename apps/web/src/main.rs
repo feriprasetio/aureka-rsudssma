@@ -24,7 +24,7 @@ mod public_preview;
 #[cfg(target_arch = "wasm32")]
 mod quality_preview;
 
-#[cfg(any(test, target_arch = "wasm32"))]
+#[cfg(test)]
 mod spm_advisory;
 
 #[cfg(target_arch = "wasm32")]
@@ -32,6 +32,12 @@ mod workspace_forms;
 
 #[cfg(target_arch = "wasm32")]
 mod workbook_workspace;
+
+#[cfg(target_arch = "wasm32")]
+mod worksheet_import;
+
+#[cfg(test)]
+mod worksheet;
 
 #[cfg(target_arch = "wasm32")]
 mod document_preview;
@@ -81,7 +87,7 @@ mod empty_workspace;
 #[cfg(target_arch = "wasm32")]
 mod clinical_workspace;
 
-#[cfg(any(test, target_arch = "wasm32"))]
+#[cfg(test)]
 mod clinical_pathway_advisory;
 
 #[cfg(target_arch = "wasm32")]
@@ -95,6 +101,19 @@ mod extended_quality_workspace;
 
 #[cfg(target_arch = "wasm32")]
 mod quality_aggregate;
+
+#[cfg(any(test, target_arch = "wasm32"))]
+mod quality_catalog;
+#[cfg(any(test, target_arch = "wasm32"))]
+mod spm_logbook;
+
+#[cfg(target_arch = "wasm32")]
+mod episode_drafts;
+#[cfg(any(test, target_arch = "wasm32"))]
+mod logbook;
+
+#[cfg(all(target_arch = "wasm32", feature = "quality-ci"))]
+mod logbook_editor;
 
 #[cfg(any(test, target_arch = "wasm32"))]
 mod quality_projection;
@@ -244,13 +263,15 @@ mod preview {
             );
         }
         let production = crate::native_session_client::production_origin();
-        let signed_in = move || {
+        let staff_layout = production && !dashboard_only;
+        let authenticated = Memo::new(move |_| {
             login.with(|value| {
                 value
                     .as_ref()
                     .is_some_and(|item| !item.session.must_change_password)
             })
-        };
+        });
+        let signed_in = move || authenticated.get();
         let resolved_route = Memo::new(move |_| current_workspace(&route_hash.get()));
         let route = move || {
             if production && !dashboard_only && !signed_in() {
@@ -285,6 +306,10 @@ mod preview {
         );
         let clinical_search = RwSignal::new(String::new());
         let mobile_menu_open = RwSignal::new(false);
+        let dismiss_menu = window_event_listener_untyped("aureka-dismiss-menu", move |_| {
+            mobile_menu_open.set(false)
+        });
+        on_cleanup(move || dismiss_menu.remove());
         let mobile_trigger = NodeRef::<leptos::html::Button>::new();
         let mobile_close = NodeRef::<leptos::html::Button>::new();
         let listener = window_event_listener_untyped("hashchange", move |_| {
@@ -339,6 +364,15 @@ mod preview {
             }
         });
         let appearance = RwSignal::new(crate::appearance_settings::load());
+        Effect::new(move |_| {
+            let prefs = appearance.get();
+            if let Some(root) = document().document_element() {
+                for field in aureka_contracts::appearance::FIELDS {
+                    let _ = root.set_attribute(field.attribute, prefs.value(field.key));
+                }
+                let _ = root.set_attribute("data-motion", prefs.value("motion"));
+            }
+        });
         let spatial = RwSignal::new(crate::spatial_settings::load());
         let theme = RwSignal::new(saved_theme());
         let mode = RwSignal::new(saved_mode());
@@ -360,7 +394,14 @@ mod preview {
                 spatial.set(crate::spatial_settings::load());
             }
             if event.storage_area() == storage()
-                && matches!(event.key().as_deref(), None | Some("aureka:appearance:v2"))
+                && matches!(
+                    event.key().as_deref(),
+                    None | Some(
+                        aureka_contracts::appearance::KEY
+                            | aureka_contracts::appearance::LEGACY_SIZE
+                            | aureka_contracts::appearance::LEGACY_MOTION
+                    )
+                )
             {
                 appearance.set(crate::appearance_settings::load());
             }
@@ -386,17 +427,17 @@ mod preview {
         let error = RwSignal::new(false);
         let main_content = NodeRef::<leptos::html::Main>::new();
         view! {
-            <div class="shell legacy-arctic-shell" data-entry=move || entry_route().to_string() data-theme=move || theme.get() data-mode=move || mode.get()
-                data-aureka-text-size=move || crate::appearance_settings::selected(&appearance.get(), "textSize")
-                data-aureka-density=move || crate::appearance_settings::selected(&appearance.get(), "density")
-                data-aureka-table-density=move || crate::appearance_settings::selected(&appearance.get(), "tableDensity")
-                data-aureka-reading-width=move || crate::appearance_settings::selected(&appearance.get(), "readingWidth")
-                data-motion=move || crate::appearance_settings::selected(&appearance.get(), "motion")
-                data-aureka-surface=move || crate::appearance_settings::selected(&appearance.get(), "surface")
-                data-aureka-material=move || crate::appearance_settings::selected(&appearance.get(), "material")
-                data-aureka-contrast=move || crate::appearance_settings::selected(&appearance.get(), "contrast")
-                data-aureka-dividers=move || crate::appearance_settings::selected(&appearance.get(), "dividers")
-                data-aureka-header=move || crate::appearance_settings::selected(&appearance.get(), "header")
+            <div class="shell legacy-arctic-shell" class:sidebar-open=move || mobile_menu_open.get() class:staff-layout=move || staff_layout && !entry_route() data-entry=move || entry_route().to_string() data-theme=move || theme.get() data-mode=move || mode.get()
+                data-aureka-text-size=move || appearance.get().value("textSize")
+                data-aureka-density=move || appearance.get().value("density")
+                data-aureka-table-density=move || appearance.get().value("tableDensity")
+                data-aureka-reading-width=move || appearance.get().value("readingWidth")
+                data-motion=move || appearance.get().value("motion")
+                data-aureka-surface=move || appearance.get().value("surface")
+                data-aureka-material=move || appearance.get().value("material")
+                data-aureka-contrast=move || appearance.get().value("contrast")
+                data-aureka-dividers=move || appearance.get().value("dividers")
+                data-aureka-header=move || appearance.get().value("header")
                 data-spatial-position=move || spatial.get().position
                 data-spatial-mode=move || spatial.get().mode
                 data-spatial-dock=move || spatial.get().dock.to_string()>
@@ -406,7 +447,7 @@ mod preview {
                         let _ = main.focus();
                     }
                 }>"Lewati ke konten utama"</a>
-                <header class="topbar" class:public-topbar=landing_route class:workspace-topbar=move || !entry_route()>
+                <header class="topbar" hidden=move || staff_layout && native_route() class:public-topbar=landing_route class:workspace-topbar=move || !entry_route()>
                     <a class="brand" href=move || if entry_route() { "#landing" } else { "#/dashboard" } aria-label=move || if entry_route() { "AUREKA – Beranda" } else { "AUREKA – Dashboard" }><crate::branding::BrandLogo variant="compact"/></a>
                     <Show when=landing_route>
                         <crate::public_landing::PublicNavigation route=route_hash/>
@@ -414,8 +455,27 @@ mod preview {
                     <div class="preferences">
                         <Show when=move || !entry_route()>
                             <crate::workspace_tools::WorkspaceSearch/>
+                            {(!dashboard_only && production).then(|| view!{
+                                <details class="import-center">
+                                    <summary aria-label="Impor berkas">
+                                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/></svg>
+                                        <span>"Impor"</span>
+                                    </summary>
+                                    <nav aria-label="Pilih tujuan impor">
+                                        <strong>"Impor Excel"</strong>
+                                        <p>"Pilih worksheet untuk menampilkan tabel."</p>
+                                        {aureka_contracts::navigation::CENTRAL_IMPORT_TARGETS.iter().map(|target|view!{
+                                            <a href=target.href class:current-sheet=move || resolved_route.get().is_some_and(|route| route == aureka_contracts::navigation::resolve_workspace_hash(target.href))>
+                                                <crate::worksheet_import::SheetIcon/>
+                                                <span>{target.label}</span>
+                                                <svg class="import-next" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>
+                                            </a>
+                                        }).collect_view()}
+                                    </nav>
+                                </details>
+                            })}
                         </Show>
-                        <Show when=landing_route>
+                        <Show when=move || landing_route() || !entry_route()>
                             <button type="button" class="public-theme-toggle" on:click=move |_| {
                                 let dark = match mode.get_untracked().as_str() {
                                     "dark" => true,
@@ -437,7 +497,7 @@ mod preview {
                                 </span>
                             </button>
                         </Show>
-                        <details class="header-appearance" hidden=landing_route open=entry_route>
+                        <details class="header-appearance" hidden=move || landing_route() || (staff_layout && entry_route()) open=move || !staff_layout && entry_route()>
                             <summary id="header-appearance-trigger" aria-label="Tampilan" hidden=entry_route>
                                 <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11M15 14h3"/></svg>
                                 <span>"Tampilan"</span>
@@ -490,7 +550,7 @@ mod preview {
                         <Show when=landing_route>
                             <a id="gateway-access" class="entry-primary"
                                 href=move || if dashboard_only || signed_in() { "#/dashboard" } else { "#native-session" }>
-                                {move || if dashboard_only { "Lihat pratinjau" } else if signed_in() { "Buka workspace" } else { "Masuk ke AUREKA" }}
+                                {move || if dashboard_only { "Lihat pratinjau" } else if signed_in() { "Buka ruang kerja" } else { "Masuk ke AUREKA" }}
                             </a>
                         </Show>
                         <Show when=move || !dashboard_only>
@@ -500,7 +560,6 @@ mod preview {
                 </header>
                 <div class="layout">
                     <Show when=move || !entry_route()>
-                    <aside class="sidebar">
                         <div class="legacy-mobile-dock" aria-label="Navigasi utama AUREKA">
                             {[
                                 (Module::Home, "Ringkasan", "#/dashboard", "M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6"),
@@ -538,6 +597,8 @@ mod preview {
                                 <span>"Lainnya"</span>
                             </button>
                         </div>
+                    <div class="sidebar-backdrop" aria-hidden="true"></div>
+                    <aside class="sidebar">
                         <nav id="workspace-nav" aria-label="Kategori utama AUREKA"
                             class:mobile-menu-open=move || mobile_menu_open.get()
                             on:keydown=move |event| {
@@ -558,7 +619,7 @@ mod preview {
                                     }
                                 }>"Tutup"</button>
                             </div>
-                            <p class="eyebrow">"Navigasi AUREKA"</p>
+                            <p class="eyebrow">{if staff_layout {"Dashboard"}else{"Navigasi AUREKA"}}</p>
                             {LEGACY_GROUPS.iter().map(|group| {
                                 if group.id == "command_center" && group.items.len() == 1 {
                                     let home = &group.items[0];
@@ -595,7 +656,7 @@ mod preview {
                                     open=move || {
                                         let layout = spatial.get();
                                         layout.mode == "expanded" && matches!(layout.position, "left" | "right")
-                                            && route().is_some_and(|destination| group.items.iter().any(|item| item.href == active_legacy_href(&destination)))
+                                            && (staff_layout || route().is_some_and(|destination| group.items.iter().any(|item| item.href == active_legacy_href(&destination))))
                                     }>
                                     <summary title=group.label aria-label=group.label node_ref=trigger>
                                         <svg class="legacy-category-icon" viewBox="0 0 24 24" aria-hidden="true"><path d=group.icon/></svg>
@@ -633,6 +694,14 @@ mod preview {
                                     </a>
                                 }).collect_view()}
                             </div>
+                            {staff_layout.then(||view!{
+                                <div class="legacy-quick-links">
+                                    <a class="workspace-link" href="#/program" title="Program & RTL" aria-label="Program & RTL">
+                                        <svg class="legacy-category-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h1M3 12h1M3 18h1"/></svg>
+                                        <span class="legacy-quick-label">"Program & RTL"</span>
+                                    </a>
+                                </div>
+                            })}
                             {crate::staging_session::local_origin().then(|| view! { <details class="legacy-lab"><summary title="Laboratorium sintetis" aria-label="Laboratorium sintetis"><svg class="legacy-category-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v7l-6 9a1 1 0 0 0 1 2h14a1 1 0 0 0 1-2l-6-9V3M7 16h10"/></svg><span class="legacy-lab-label">"Laboratorium sintetis"</span></summary><div class="legacy-lab-items">
                             <a class="active-link" href="#preview">"Laboratorium kalkulasi"</a>
                             <a class="active-link" href="#quality-preview">"Indikator mutu (simulasi)"</a>
@@ -650,6 +719,12 @@ mod preview {
                     </aside>
                     </Show>
                     <main id="main-content" class="main" tabindex="-1" node_ref=main_content>
+                        <div id="network-notice" class="ui-notice" data-state="offline" role="status" hidden>
+                            "Anda sedang luring. Periksa koneksi sebelum memuat atau menyimpan perubahan."
+                        </div>
+                        <div class="ui-feedback" aria-live="polite" aria-atomic="true">
+                            <div class="ui-toast" hidden><span></span><button type="button" class="ghost icon-button" aria-label="Tutup pemberitahuan">"×"</button></div>
+                        </div>
                         {move || (dashboard_only && !landing_route() && !show_dashboard()).then(|| view! {
                             <p id="dashboard-only-status" class="hint" role="status">"Pratinjau tanpa akses data produksi"</p>
                         })}
@@ -657,13 +732,11 @@ mod preview {
                         {move || native_route().then(|| view! {
                             <crate::native_session_client::NativeSessionPanel login=login account_name=account_name notice=account_notice busy=account_busy/>
                         })}
-                        {move || (!entry_route() && !show_dashboard()).then(|| view! { <crate::workspace_tools::WorkspaceTools route=route_hash/> })}
                         {move || verification_route().then(|| view! { <crate::legal_workspace::DocumentVerification/> })}
-                        {move || show_dashboard().then(|| view! { <ActionableDashboard route=route_hash preview=dashboard_only/> })}
+                        {move || show_dashboard().then(|| view! { <ActionableDashboard preview=dashboard_only/> })}
                         {move || active_workspace().map(|destination| {
                             let related = related_preview(&destination);
                             let sections = contextual_sections(&destination);
-                            let layout_mode = RwSignal::new("standard");
                             let workspace_pattern = crate::adaptive_layout::workspace_pattern(&destination);
                             let show_quality = destination.module == Module::Quality
                                 && matches!(
@@ -671,6 +744,10 @@ mod preview {
                                     "quality-overview" | "quality-reporting" | "result-unit"
                                 );
                             let hosted_quality = production && (show_quality || (destination.module == Module::Quality && destination.section == "profile-indicators")) && crate::native_session_client::managed_google_configured();
+                            let has_catalog = production && crate::native_session_client::managed_google_configured()
+                                && (hosted_quality || (destination.module == Module::Quality && matches!(destination.section.as_str(), "audit-indicators" | "spm" | "result-category"))
+                                    || (destination.module == Module::Settings && destination.section == "units"));
+                            let has_tabs = !sections.is_empty();
                             let clinical = (destination.module == Module::Clinical
                                 && destination.section == "audit-pathway")
                                 .then(|| diagnosis_slug(&route_hash.get()).map(str::to_owned));
@@ -680,16 +757,26 @@ mod preview {
                                     data-workspace-module=destination.module.label()
                                     data-workspace-pattern=workspace_pattern
                                     data-workspace-archetype=aureka_contracts::navigation::workspace_archetype(&destination)
-                                    data-workspace-mode=move || layout_mode.get()
-                                    on:keydown=move |event| {
-                                        if event.key() == "Escape" && layout_mode.get_untracked() == "focus" {
-                                            layout_mode.set("standard");
-                                        }
-                                    }>
-                                    <crate::adaptive_layout::WorkspaceHeading destination=destination.clone()/>
-                                    <crate::adaptive_layout::WorkspaceLayoutControls mode=layout_mode/>
+                                    >
+                                    <crate::adaptive_layout::WorkspaceHeading destination=destination.clone() staff=staff_layout/>
                                     {(!sections.is_empty()).then(|| view! {
                                         <crate::adaptive_layout::WorkspaceTabs sections=sections destination=destination.clone()/>
+                                    })}
+                                    <div class="frame-body">
+                                    <div class="frame-canvas" id="workspace-content" role=has_tabs.then_some("tabpanel") aria-label="Isi halaman" tabindex="0">
+                                    {(staff_layout && destination.module == Module::Safety && destination.section == "overview").then(||view!{
+                                        <section class="safety-board" aria-label="Alur keselamatan pasien">
+                                            <p>"Utamakan perbaikan sistem. Tinjau setiap kejadian sesuai kewenangan tim keselamatan pasien."</p>
+                                            <nav aria-label="Tahapan penanganan insiden">
+                                                {[
+                                                    ("Register insiden","Nilai dampak dan kemungkinan kejadian.","#/keselamatan-pasien/incidents"),
+                                                    ("Investigasi","Periksa hasil grading untuk telaah tim.","#/keselamatan-pasien/investigation"),
+                                                    ("FMEA reaktif","Hitung prioritas tindak lanjut.","#/keselamatan-pasien/fmea-reactive"),
+                                                ].into_iter().enumerate().map(|(i,(label,hint,href))|view!{
+                                                    <a href=href><span class="context-label">"Tahap 0"{i+1}</span><strong>{label}" →"</strong><span>{hint}</span></a>
+                                                }).collect_view()}
+                                            </nav>
+                                        </section>
                                     })}
                                     {let links = crate::workspace_navigation::supplementary_sections(&destination);
                                         (!links.is_empty()).then(|| view! {
@@ -703,7 +790,7 @@ mod preview {
                                             </details>
                                         })
                                     }
-                                    {(!dashboard_only && !match destination.module {
+                                    {(!dashboard_only && !production && !match destination.module {
                                         Module::Home | Module::Nara | Module::Insights | Module::Analytics | Module::Secretariat | Module::Settings => true,
                                         Module::Clinical => matches!(destination.section.as_str(), "audit-pathway" | "realcost" | "audit-clinical" | "audit-death" | "result-clinical-death" | "pathway-analysis" | "pathway-manual"),
                                         Module::Quality => matches!(destination.section.as_str(), "quality-overview" | "quality-reporting" | "result-unit" | "profile-indicators" | "quality-reconciliation" | "audit-indicators" | "pic-performance" | "sop" | "result-category" | "spm"),
@@ -775,30 +862,30 @@ mod preview {
                                         verified_account.then(|| view! {
                                             <crate::native_session_client::VerifiedAccountWorkspace login=login account_name=account_name notice=account_notice busy=account_busy security=destination.section == "security"/>
                                         })}
-                                        {hosted_quality.then(|| view! { <crate::quality_aggregate::HostedQualityReader login=login profile_only=destination.section == "profile-indicators"/> })}
-                                        {(!hosted_quality && !(destination.module == Module::Settings && (destination.section == "appearance" || (production && matches!(destination.section.as_str(), "profile" | "security"))))).then(|| view! {
-                                            <crate::empty_workspace::EmptyWorkspace destination=destination.clone()/>
+                                        {staff_layout.then(||aureka_contracts::navigation::CENTRAL_IMPORT_TARGETS.iter().find(|t|
+                                            aureka_contracts::navigation::resolve_workspace_hash(t.href) == destination
+                                        )).flatten().map(|target| view!{
+                                            <crate::worksheet_import::WorksheetImport title=target.label logbook=destination.section=="audit-indicators"/>
                                         })}
+                                        {has_catalog.then(||view!{<crate::quality_catalog::QualityCatalog login=login section=destination.section.clone() reader=hosted_quality/>})}
+                                        {(hosted_quality && !has_catalog).then(|| view! { <crate::quality_aggregate::HostedQualityReader login=login profile_only=destination.section == "profile-indicators"/> })}
                                         {(destination.module == Module::Nara).then(|| view! {
                                             <crate::nara_workspace::HostedNara/>
                                         })}
-                                        {(production && destination.module == Module::Risk && matches!(destination.section.as_str(), "overview" | "register" | "fmea" | "fmea-overview") || production && destination.module == Module::Safety && destination.section == "fmea-reactive").then(|| view! {
-                                            <crate::risk_workspace::RiskAdvisory fmea=matches!(destination.section.as_str(), "fmea" | "fmea-overview" | "fmea-reactive")/>
-                                        })}
-                                        {(production && destination.module == Module::Clinical && destination.section == "pathway-analysis").then(|| view! {
-                                            <crate::clinical_pathway_advisory::PathwayAdvisory/>
-                                        })}
-                                        {(production && destination.module == Module::Quality && destination.section == "spm").then(|| view! {
-                                            <crate::spm_advisory::SpmAdvisory/>
-                                        })}
-                                        {aureka_contracts::navigation::CENTRAL_IMPORT_TARGETS.iter().any(|target|
-                                            aureka_contracts::navigation::resolve_workspace_hash(target.href) == destination
-                                        ).then(|| view! { <crate::workbook_workspace::CsvPreflight/> })}
+                                        {if production {
+                                            if !has_catalog && !hosted_quality && destination.module != Module::Nara && !(destination.module == Module::Settings && matches!(destination.section.as_str(),"profile" | "security" | "appearance")) {
+                                                view!{<crate::empty_workspace::RegisterTable destination=destination.clone()/>}.into_any()
+                                            } else { ().into_any() }
+                                        }else if !hosted_quality && !(destination.module==Module::Settings && destination.section=="appearance") {
+                                            view!{<crate::empty_workspace::EmptyWorkspace destination=destination.clone()/>}.into_any()
+                                        }else{().into_any()}}
                                     }.into_any() }}
                                     {related.filter(|(href, _)| crate::staging_session::local_origin() || href.starts_with("#/")).map(|(href, label)| view! {
                                         <p><a class="workspace-shortcut" href=href>{label}</a></p>
                                     })}
                                     <p><a class="workspace-shortcut" href="#/dashboard">"Kembali ke Dashboard"</a></p>
+                                    </div>
+                                    </div>
                                 </section>
                             }
                         })}
@@ -889,7 +976,6 @@ mod preview {
                         <crate::legal_workspace::PublicationDesk/>
                         </div>
                         </Show>
-                        <footer>"AUREKA · Hospital Quality Intelligence"</footer>
                     </main>
                 </div>
             </div>

@@ -15,3 +15,19 @@ with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as z:
     z.writestr("xl/_rels/workbook.xml.rels", f'<Relationships xmlns="{pkg}"><Relationship Id="rId1" Type="{rel}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="{rel}/worksheet" Target="worksheets/sheet2.xml"/></Relationships>')
     z.writestr("xl/worksheets/sheet1.xml", f'<worksheet xmlns="{ns}"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Synthetic</t></is></c><c r="B1"><v>0</v></c></row><row r="2"><c r="A2" t="b"><v>0</v></c><c r="B2" t="e"><v>#REF!</v></c></row></sheetData></worksheet>')
     z.writestr("xl/worksheets/sheet2.xml", f'<worksheet xmlns="{ns}"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Example</t></is></c></row></sheetData></worksheet>')
+
+# Optional multi-page worksheet fixture. Preserve the metadata fixture above for CLI tests.
+if sys.argv[2:] == ["--tables"]:
+    with zipfile.ZipFile(target) as z:
+        parts = {key: z.read(key) for key in z.namelist()}
+    rows = [
+        '<row r="1"><c r="A1" t="inlineStr"><is><t>Ringkasan</t></is></c></row>',
+        '<row r="3"><c r="A3" t="inlineStr"><is><t>Kode</t></is></c><c r="C3" t="inlineStr"><is><t>Hasil</t></is></c></row>',
+    ]
+    for i in range(4, 31):
+        label = '&lt;img src=x&gt;' if i == 5 else f'{i-3:03}'
+        rows.append(f'<row r="{i}"><c r="A{i}" t="inlineStr"><is><t>{label}</t></is></c><c r="C{i}"><v>{i-4}</v></c></row>')
+    parts["xl/worksheets/sheet2.xml"] = f'<worksheet xmlns="{ns}"><sheetData>{"".join(rows)}</sheetData></worksheet>'
+    with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as z:
+        for key, body in parts.items():
+            z.writestr(key, body)

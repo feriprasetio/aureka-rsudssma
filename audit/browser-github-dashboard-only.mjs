@@ -58,13 +58,25 @@ try {
     }
     assert.equal(await publicHeader.getByRole("link",{name:"Beranda",exact:true}).isVisible(),width<=1000);
     assert.equal(await page.locator("#actionable-dashboard,#native-session").count(),0);
-    const indicators=page.locator(".public-indicator-catalog li");
+    const indicators=page.locator(".public-indicator-catalog tbody tr");
     assert.equal(await indicators.count(),13);
     const indicatorQuery=page.getByRole("searchbox",{name:"Cari indikator",exact:true});
     await indicatorQuery.fill("tidak-ada-indikator");
     await page.locator(".public-indicator-catalog").getByText("0 dari 13 indikator").waitFor();
     await indicatorQuery.fill("");
     await page.locator(".public-indicator-catalog").getByText("13 dari 13 indikator").waitFor();
+    const filters=page.getByRole("group",{name:"Kelompok indikator mutu"});
+    for(const [name,count] of [["Pencegahan Infeksi",2],["Ketepatan Waktu",5],["Kepatuhan Klinis",2],["Keselamatan dan Kepuasan",4]]){
+      const filter=filters.getByRole("button",{name});
+      await filter.press("Enter");
+      assert.equal(await filter.getAttribute("aria-pressed"),"true");
+      assert.equal(await indicators.count(),count);
+    }
+    await indicatorQuery.fill("kkt");
+    await page.getByRole("button",{name:"Hapus pencarian dan filter"}).click();
+    assert.equal(await indicatorQuery.inputValue(),"");
+    assert.equal(await indicators.count(),13);
+    assert.equal(await indicatorQuery.evaluate(el=>el===document.activeElement),true);
     const currentMode = await page.locator(".shell").getAttribute("data-mode");
     const themeControl = publicHeader.locator(".public-theme-toggle");
     for (const key of ["Enter", "Space"]) {
@@ -99,7 +111,7 @@ try {
     assert.ok(brand&&control&&brand.x+brand.width<=control.x);
     assert.ok(brand.y>=control.y&&brand.y+brand.height<=control.y+control.height);
     assert.ok(control.height>=(width<=768?48:44));
-    assert.equal(await theme.isVisible(),false);
+    await theme.waitFor({state:"hidden"});
     await trigger.focus();
     await trigger.press("Enter");
     const panel=await page.locator(".workspace-header-preferences").boundingBox();
@@ -109,48 +121,52 @@ try {
     await page.waitForFunction(()=>document.querySelector(".shell")?.dataset.theme==="modern"
       &&document.querySelector(".shell")?.dataset.mode==="dark");
     await trigger.press("Space");
-    assert.equal(await theme.isVisible(),false);
+    await theme.waitFor({state:"hidden"});
     const search=page.getByRole("button",{name:"Cari modul / halaman",exact:true});
     const query=page.locator("#workspace-global-query");
     const searchButton=await search.boundingBox();
     assert.ok(searchButton&&searchButton.x>=brand.x+brand.width&&searchButton.x+searchButton.width<=control.x);
     await trigger.press("Enter");
     await trigger.press("Escape");
-    assert.equal(await theme.isVisible(),false);
+    await theme.waitFor({state:"hidden"});
     assert.ok(await trigger.evaluate(el=>el===document.activeElement));
     await trigger.press("Enter");
     await search.press("Enter");
-    assert.equal(await theme.isVisible(),false);
+    await theme.waitFor({state:"hidden"});
     await page.waitForFunction(()=>document.activeElement?.id==="workspace-global-query");
     const searchPanel=await page.locator("#workspace-search-panel").boundingBox();
     assert.ok(searchPanel&&searchPanel.x>=0&&searchPanel.x+searchPanel.width<=width);
     await query.fill("Clinical Pathway");
     await page.locator(".workspace-search-results a").first().waitFor();
     await query.press("Escape");
-    assert.equal(await query.isVisible(),false);
+    await query.waitFor({state:"hidden"});
     assert.equal(await search.getAttribute("aria-expanded"),"false");
   }
   await page.setViewportSize({width:1864,height:980});
   await page.goto(base.href+"#/dashboard");
-  await page.locator("#dashboard-settings-toggle").click();
-  await page.getByLabel("Tren mutu",{exact:true}).uncheck();
-  await page.waitForFunction(()=>localStorage.getItem("aureka:dashboard-panels:v1")==="[true,false,true,true]");
+  await assertLegacyControls(page);
+  const period=page.locator("#dashboard-period");
+  await period.waitFor();
+  assert.equal(await period.locator("option").count(),12);
+  await period.selectOption({index:1});
+  assert.equal(await period.evaluate(s=>s.selectedIndex),1);
+  assert.equal(await page.evaluate(()=>localStorage.getItem("aureka:dashboard-panels:v1")),null);
   await page.reload();
   await page.locator("#dashboard-title").waitFor();
-  assert.equal(await page.locator("#dashboard-trend").isVisible(),false);
-  await page.locator("#dashboard-settings-toggle").click();
-  await page.getByRole("button",{name:"Pulihkan default",exact:true}).click();
   await page.locator("#dashboard-trend").waitFor();
-  await page.locator("#dashboard-settings-toggle").click();
+  assert.equal(await period.evaluate(s=>s.selectedIndex),0);
   const management=await page.locator("#dashboard-management").boundingBox();
   const insights=await page.locator(".dashboard-insights").boundingBox();
   assert.ok(management.x+management.width<=insights.x && Math.abs(management.y-insights.y)<2);
-  await page.setViewportSize({width:844,height:390});
+  await page.setViewportSize({width:960,height:390});
   await page.goto(base.href+"#/indikator-mutu");
   await page.locator("#workspace-route").waitFor();
   await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));
   await page.waitForFunction(()=>document.querySelector(".sidebar").getBoundingClientRect().top >=
     document.querySelector(".topbar").getBoundingClientRect().bottom - 1);
+  await page.keyboard.press("Control+k");
+  await page.waitForFunction(()=>document.activeElement?.id==="workspace-global-query");
+  await page.keyboard.press("Escape");
   await page.locator(".header-search-trigger").click();
   const panel=await page.locator("#workspace-search-panel").boundingBox();
   assert.ok(panel.y+panel.height<=390);
@@ -165,13 +181,12 @@ try {
   await page.locator('.workspace-search-results a[href="'+overview+'"]').click();
   await page.waitForFunction(()=>document.activeElement.matches("#workspace-route h1"));
   assert.match(await page.title(),/FMEA/i);
-  await page.locator('[aria-controls="workspace-share-panel"]').click();
-  assert.equal(await page.locator("#workspace-share-panel input").inputValue(),overview);
-  await page.locator("#copy-workspace-link").click();
-  assert.equal(await page.locator("#workspace-share-panel input").inputValue(),base.href+overview);
-  await page.locator("#workspace-share-panel [role=status]").filter({hasText:/disalin|manual/}).waitFor();
+  await assertLegacyControls(page);
+  await page.reload();
+  await page.locator('#workspace-route[data-workspace-section="fmea-overview"]').waitFor();
+  assert.equal(new URL(page.url()).hash,overview);
   // Exercise the actual public registry and preferences without API traffic.
-  for (const width of [360,768,1363]) {
+  for (const width of [320,360,768,1024,1363,1440,1920]) {
     await page.setViewportSize({width,height:844});
     for (const theme of ["alkadrie","minimalis","modern"]) for (const mode of ["light","dark"]) {
       await page.goto(base.href+"#/dashboard");
@@ -190,6 +205,7 @@ try {
           });
           await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
           const selector=hash==="#landing"?"#public-landing":hash==="#/dashboard"?"#actionable-dashboard":"#workspace-route";
+          if(document.querySelector(".local-sheet,.detail-toggle,#context-panel,#csv-preflight,[data-layout-choice],#workspace-share-panel,.tool-directory")) failures.push(hash);
           const shell=document.querySelector(".shell");
           if(!document.querySelector(selector)||document.documentElement.scrollWidth>innerWidth||
              shell.dataset.theme!==theme||shell.dataset.mode!==mode) failures.push(hash);
@@ -199,8 +215,19 @@ try {
       assert.deepEqual(failures,[],[width,theme,mode].join(" "));
     }
   }
-  console.log("Validated route/theme layouts:",18*(registered.length+1));
+  console.log("Validated route/theme layouts:",42*(registered.length+1));
   assert.deepEqual(denied,[],"no requests outside approved static assets");
   assert.deepEqual(errors,[]);
   console.log("Anonymous dashboard and read-only workspace checks passed; no API requests.");
 }finally{await browser.close();}
+
+async function assertLegacyControls(page){
+  const removed=[
+    ".dashboard-jump",".dashboard-toolbar",".dashboard-workspace-quick",".dashboard-links",
+    "#dashboard-settings-toggle","#dashboard-settings",".priority-search",".priority-item",
+    "#dashboard-pic-transition",".workspace-layout-controls","[data-layout-choice]","[data-workspace-mode]",
+    ".detail-toggle","#context-panel","#workspace-share-panel","#copy-workspace-link",
+    ".tool-directory",".local-sheet","#csv-preflight","#risk-advisory","#cp-advisory","#spm-advisory"
+  ];
+  assert.equal(await page.locator(removed.join(",")).count(),0);
+}

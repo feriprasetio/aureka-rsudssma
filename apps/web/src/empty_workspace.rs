@@ -10,6 +10,11 @@ struct EmptySpec {
     fields: [&'static str; 3],
 }
 
+pub fn page_info(destination: &Destination) -> (&'static str, &'static str) {
+    let info = spec(destination);
+    (info.title, info.description)
+}
+
 fn spec(destination: &Destination) -> EmptySpec {
     use Module::*;
     match (destination.module, destination.section.as_str()) {
@@ -456,6 +461,26 @@ fn spec(destination: &Destination) -> EmptySpec {
             columns: ["Judul", "Tanggal", "Jenis", "Status"],
             fields: ["Percakapan", "Dokumen", "Riwayat"],
         },
+    }
+}
+
+/// The hosted register retains the section-specific schema even without a data adapter.
+/// Never mount demonstration records, editing controls or fake counts in this branch.
+#[component]
+pub fn RegisterTable(destination: Destination) -> impl IntoView {
+    let config = spec(&destination);
+    view! {
+        <section id="workspace-data-unavailable" class="register-table" aria-label=config.title>
+            <div class="table-scroll staff-table" role="region" tabindex="0" aria-label=config.title>
+                <table class="portal-table">
+                    <caption>{config.title}</caption>
+                    <thead><tr>{config.columns.into_iter().map(|name|view!{<th scope="col">{name}</th>}).collect_view()}</tr></thead>
+                    <tbody><tr><td colspan="4" class="table-message">
+                        <p role="status">"Sumber data belum terhubung. Jumlah catatan belum diketahui."</p>
+                    </td></tr></tbody>
+                </table>
+            </div>
+        </section>
     }
 }
 
