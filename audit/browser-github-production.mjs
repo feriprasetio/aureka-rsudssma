@@ -828,7 +828,15 @@ try {
     await page.locator("#dashboard-period").waitFor();
     await page.evaluate(()=>{location.hash="#/pengaturan/security";});
     await page.locator("#verified-account-refresh").waitFor();
-    await page.getByRole("button",{name:"Lanjutkan sesi"}).click();
+    const continueSession=page.getByRole("button",{name:"Lanjutkan sesi"});
+    await continueSession.click();
+    const renewal=page.locator("dialog.session-renewal");
+    await renewal.waitFor();
+    assert.equal(await renewal.getAttribute("aria-modal"),"true");
+    await page.keyboard.press("Escape");
+    await renewal.waitFor({state:"detached"});
+    assert.ok(await continueSession.evaluate(el=>el===document.activeElement));
+    await continueSession.click();
     fixtureLifetime=240;
     fixtureToken="b".repeat(64);
     const revoked=()=>page.waitForResponse(response=>response.url()===api+"/api/v1/managed/logout" && response.request().method()==="POST");
