@@ -48,27 +48,29 @@
     "status": "implemented_pending_ci",
     "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
     "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
-    "base": "23cd8b2b27e8a6f4ce1957b7625db1130159f515",
-    "target_sha": "c2dd13c7d4f3cfe07e9f3c5114635d477a57b4c1",
+    "base": "27d73f65d980c9b2f24b6944e1482f098877c35c",
+    "target_sha": "7f21a9baa56fbc2fb3260d6df55ea7a696e471c6",
     "release_allowed": false,
     "changed_files": [
+      "apps/web/managed-auth/supabase-panel.js",
       "apps/web/style.css",
       "apps/web/workspace-shell.js",
       "audit/browser-github-production.mjs",
       "functional-parity-matrix.json",
       "migration-state.json"
     ],
-    "scope": "Follow-up to #305. Prevent a desktop rail transition over narrow content while retaining user-triggered drawer motion.",
+    "scope": "Follow-up to #305. Prevent a desktop rail transition over narrow content while retaining user-triggered drawer motion. Align the new session warning and dialog with the shell. Keep authentication and session lifecycle unchanged.",
     "verification": [
       "cargo fmt --all --check",
       "cargo clippy --locked --workspace --all-targets -- -D warnings",
       "cargo test --locked --workspace",
       "cargo clippy --locked -p aureka-web --target wasm32-unknown-unknown --all-targets -- -D warnings",
       "trunk build --release",
-      "node audit/browser-workspace-layout.mjs"
+      "node audit/browser-workspace-layout.mjs",
+      "node --test audit/supabase-managed-panel.test.mjs"
     ],
     "evidence": "Desktop to 320/390/768/959 px, three rounds per width, no visible navigation on resize. Explicit open and close have 200 ms transforms, none with reduced motion. Added a staff regression immediately after viewport change.",
-    "ci": "Pending checks on ui/mobile-drawer-breakpoint",
+    "ci": "https://github.com/feriprasetio/aureka-rsudssma/pull/306",
     "blockers": [
       "Operational parity, protected validation and release approval remain separate."
     ],
