@@ -44,19 +44,35 @@ if os.environ["TRUNK_PROFILE"] == "release":
     if api_origin and not re.fullmatch(r"https://[a-z0-9.-]+\.[a-z0-9.-]+", api_origin):
         raise SystemExit("AUREKA_API_ORIGIN must be one explicit HTTPS origin")
     neon_url = os.environ.get("AUREKA_NEON_AUTH_URL", "")
+    auth_provider = os.environ.get("AUREKA_AUTH_PROVIDER", "neon")
+    if auth_provider not in {"neon", "supabase"}:
+        raise SystemExit("AUREKA_AUTH_PROVIDER must be neon or supabase")
+    if auth_provider == "supabase" and not api_origin:
+        raise SystemExit("Supabase managed login requires the approved HTTPS Worker origin")
+    supabase_username = os.environ.get("AUREKA_SUPABASE_USERNAME_ENABLED", "0")
+    if supabase_username not in {"0", "1"}:
+        raise SystemExit("AUREKA_SUPABASE_USERNAME_ENABLED must be 0 or 1")
+    if supabase_username == "1" and auth_provider != "supabase":
+        raise SystemExit("Supabase alias option requires Supabase auth")
     connect_origins = [api_origin] if api_origin else []
-    if neon_url:
+    if neon_url or auth_provider == "supabase":
         neon = re.fullmatch(r"(https://[a-z0-9][a-z0-9.-]*[.]neon[.]tech)/(?:neondb|aureka_identity)/auth", neon_url)
-        if not neon or not api_origin:
-            raise SystemExit("Managed Auth requires a Neon Auth URL and HTTPS Worker origin")
-        connect_origins.append(neon[1])
+        if auth_provider == "neon":
+            if not neon or not api_origin:
+                raise SystemExit("Managed Auth requires a Neon Auth URL and HTTPS Worker origin")
+            connect_origins.append(neon[1])
         if os.environ.get("AUREKA_VERIFY_PAGES_CSP") != "1":
             npm_dir = Path(__file__).resolve().parent / "managed-auth"
             subprocess.run(["npm", "ci", "--ignore-scripts"], cwd=npm_dir, check=True)
+            if auth_provider == "supabase":
+                (output / "session-handoff.js").write_bytes((npm_dir / "session-handoff.js").read_bytes())
+            entry = "supabase-panel.js" if auth_provider == "supabase" else "panel.js"
             subprocess.run(
-                ["npm", "run", "build", "--", f"--outfile={output.resolve() / 'managed-auth.js'}",
+                ["npm", "exec", "--", "esbuild", entry, "--bundle", "--format=esm",
+                 "--platform=browser", "--minify", f"--outfile={output.resolve() / 'managed-auth.js'}",
                  f"--define:AUREKA_NEON_AUTH_URL={json.dumps(neon_url)}",
-                 f"--define:AUREKA_API_ORIGIN={json.dumps(api_origin)}"],
+                 f"--define:AUREKA_API_ORIGIN={json.dumps(api_origin)}",
+                 f"--define:AUREKA_SUPABASE_USERNAME_ENABLED={json.dumps(supabase_username)}"],
                 cwd=npm_dir, check=True,
             )
             index = output / "index.html"
@@ -88,5 +104,5 @@ if os.environ["TRUNK_PROFILE"] == "release":
             raise SystemExit("Missing fingerprinted WASM preload")
         for name in fingerprints:
             file.write(f"\n/{name}\n  Cache-Control: public, max-age=31536000, immutable\n")
-        for name in ("/", "/index.html", "/theme-init.js", "/managed-auth.js", "/models/nara-mascot.glb", "/typography-license.html", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png"):
+        for name in ("/", "/index.html", "/theme-init.js", "/workspace-shell.js", "/managed-auth.js", "/models/nara-tengkawang-portrait.webp", "/typography-license.html", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png"):
             file.write(f"\n{name}\n  Cache-Control: no-cache, must-revalidate\n")

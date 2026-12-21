@@ -10,3 +10,17 @@
 /build/neon-functions/
 .neon
 /apps/web/managed-auth/node_modules/
+
+# Local build and test outputs (never commit clinical exports or credentials)
+**/target/
+**/node_modules/
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+.DS_Store
+Thumbs.db
+*.swp
+*.bak
+*.tmp
+/playwright-report/
+/test-results/

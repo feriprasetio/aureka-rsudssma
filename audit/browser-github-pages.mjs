@@ -36,80 +36,53 @@ try {
   await page.goto(base.href);
   await page.locator('.shell').waitFor();
   await page.locator('#public-landing').waitFor();
-  assert.equal(await page.locator('#public-landing').getAttribute('data-landing-design'),'v5');
-  assert.equal(await page.locator('.entry-hero-index,.entry-tab-number,.entry-tab-copy').count(),0);
-  assert.equal(await page.locator('.entry-tabs button').count(),4);
-  assert.equal(await page.locator('.entry-hero h1').innerText(),'Data yang bermakna.\nPelayanan yang lebih baik.');
-  assert.equal(await page.locator('#public-landing .entry-indicator').count(),13);
-  await page.locator('#public-inm-search').fill('  kkt  ');
-  await page.locator('#public-inm-count').filter({hasText:'1 dari 13 indikator'}).waitFor();
-  assert.equal(await page.locator('#public-landing .entry-indicator:visible').count(),1);
-  await page.getByRole('button',{name:'Lihat rincian',exact:true}).click();
-  await page.locator('.entry-detail').waitFor();
-  await page.locator('#public-inm-search').fill('zzzz');
-  await page.locator('#public-inm-count').filter({hasText:'0 dari 13 indikator'}).waitFor();
-  await page.getByText('Tidak ada indikator sesuai pencarian.',{exact:true}).waitFor();
-  assert.equal(await page.locator('#public-landing .entry-indicator:visible').count(),0);
-  assert.equal(await page.locator('.entry-detail').count(),0);
-  await page.locator('#public-inm-search').fill('');
-  await page.getByRole('button',{name:'Pencegahan Infeksi',exact:true}).click();
-  assert.equal(await page.locator('#public-landing .entry-indicator:visible').count(),2);
-  await page.getByRole('button',{name:'Semua',exact:true}).click();
-  assert.equal(await page.locator('#public-landing .entry-indicator:visible').count(),13);
+  assert.equal(await page.locator('#public-landing').getAttribute('data-landing-design'),'public-overview');
+  assert.equal(await page.locator('#public-landing :is(.entry-tabs,.entry-indicator,.living-concierge,#public-risk,#public-safety)').count(),0);
   assert.equal(await page.locator('#workspace-nav').count(),0);
-  assert.equal(await page.locator('#public-landing a[href="#native-session"]').count(),0);
-  await page.locator('#public-landing .nara-avatar').waitFor();
-  await page.locator('#public-landing .nara-avatar').evaluate(image=>image.decode());
-  assert.equal(served.some(s=>s.endsWith('/models/nara-mascot.glb')),false,'production must not load the low-poly GLB');
-  assert.equal(await page.locator('#public-landing .nara-mascot-card :is(button,select,input,output)').count(),0);
-  assert.match(await page.locator('#public-landing .nara-avatar').getAttribute('src'),/nara-tengkawang-portrait\.webp$/);
-  const beforeGuide=served.length;
-  await page.locator('#living-question').fill('apa itu FMEA');
-  await page.locator('.living-search button').click();
-  await page.locator('.living-response').filter({hasText:'FMEA menilai potensi kegagalan'}).waitFor();
-  await page.locator('.living-open-topic').click();
-  await page.locator('#public-risk').waitFor();
-  await page.locator('#living-question').fill('zzzz');
-  await page.locator('.living-search button').click();
-  await page.locator('.living-response').filter({hasText:'Topik belum ditemukan'}).waitFor();
-  await page.getByRole('button',{name:'Indikator Nasional Mutu',exact:true}).click();
-  assert.equal(served.length,beforeGuide,'NARA local guide must not request data');
+  assert.equal(await page.locator('#gateway-access').getAttribute('href'),'#native-session');
+  await page.locator('.public-topbar .aureka-brand-compact').waitFor();
+  assert.equal(await page.locator('.public-header-nav a').count(),5);
+  assert.equal(served.some(s=>s.endsWith('/models/nara-mascot.glb')),false);
   const entryRequests=served.length;
-  for(const width of [320,390,768,1363,1440]){
+  const setLandingAppearance = async (theme, mode) => {
+    await page.evaluate(([theme, mode]) => {
+      localStorage.setItem('aureka-theme', theme);
+      localStorage.setItem('aureka-mode-preference', {light:'terang',dark:'gelap',system:'system'}[mode]);
+      window.dispatchEvent(new StorageEvent('storage',{key:'aureka-mode-preference',storageArea:localStorage}));
+    }, [theme, mode]);
+  };
+  for(const width of [320,390,768,1024,1363,1440,1920]){
     await page.setViewportSize({width,height:936});
-    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'entry '+width);
-    const heroColumns=await page.locator('.entry-hero').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length);
-    assert.equal(heroColumns,width<=720?1:2,'hero layout '+width);
-    assert.equal(await page.locator('.entry-indicators').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),width<=720?1:width<=1050?2:3,'catalogue layout '+width);
-    assert.equal(await page.locator('.entry-hero').evaluate(el=>getComputedStyle(el).backgroundImage.startsWith('linear-gradient')),true);
-    assert.equal(await page.locator('.entry-indicator').first().evaluate(el=>parseFloat(getComputedStyle(el).borderRadius)>=12),true);
-    assert.equal(await page.locator('.entry-tabs button[aria-pressed=true]').count(),1);
-    assert.equal(await page.locator('.entry-tabs button').evaluateAll(els=>els.every(el=>el.getBoundingClientRect().height>=44)),true);
-    await page.locator('#entry-explore').click();
-    assert.equal(await page.locator('.entry-tabs').evaluate(el=>el===document.activeElement),true);
-    await page.getByRole('button',{name:'Keselamatan Pasien',exact:true}).click();
-    await page.locator('#public-safety').waitFor();
-    assert.equal(await page.locator('.entry-indicator').count(),0);
-    assert.match(await page.locator('#public-safety').innerText(),/berdasarkan Jenis Insiden/);
-    assert.equal(await page.locator('#public-incident-chart[data-state="unavailable"] .incident-row').count(),5);
-    assert.equal(await page.locator('#public-incident-chart .incident-bar').count(),0);
-    assert.ok((await page.locator('#public-incident-chart .incident-count').allInnerTexts()).every(v=>v==='—'));
-    await page.getByRole('button',{name:'Manajemen Risiko',exact:true}).click();
-    await page.locator('#public-risk').waitFor();
-    assert.match(await page.locator('#public-risk').innerText(),/Peta Risiko Rumah Sakit/);
-    assert.equal(await page.locator('#public-risk-heatmap[data-state="unavailable"] td').count(),25);
-    assert.ok((await page.locator('#public-risk-heatmap .risk-cell-count').allInnerTexts()).every(v=>v==='—'));
-    assert.match(await page.locator('#public-risk-heatmap figcaption').innerText(),/Template matriks/);
-    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'risk '+width);
-    await page.getByRole('button',{name:'Verifikasi Sertifikat',exact:true}).click();
-    await page.getByRole('button',{name:'Indikator Nasional Mutu',exact:true}).click();
-    assert.equal(await page.locator('.entry-indicator').count(),13);
+    for(const theme of ['alkadrie','minimalis','modern']){
+      for(const mode of ['light','dark','system']){
+        await setLandingAppearance(theme, mode);
+        await page.waitForFunction(([theme,mode])=>document.querySelector('.shell')?.dataset.theme===theme&&document.querySelector('.shell')?.dataset.mode===mode,[theme,mode]);
+        const state=await page.evaluate(()=>{
+          const shell=document.querySelector('.shell'), entry=document.querySelector('#public-landing');
+          const logo=document.querySelector('.topbar>.brand').getBoundingClientRect();
+          const cta=document.querySelector('#gateway-access').getBoundingClientRect();
+          return {overflow:document.documentElement.scrollWidth>innerWidth, overlap:logo.left<cta.right&&logo.right>cta.left&&logo.top<cta.bottom&&logo.bottom>cta.top, token:getComputedStyle(entry).color===getComputedStyle(shell).color, cta:cta.height, headerLogo:logo.width};
+        });
+        assert.equal(state.overflow,false,'entry '+width+' '+theme+' '+mode);
+        assert.equal(state.overlap,false,'logo/CTA '+width);
+        assert.equal(state.token,true);
+        assert.ok(state.cta>=48);
+        assert.ok(state.headerLogo>0);
+      }
+    }
     if (visualOut && [390,1440].includes(width)) {
       await mkdir(visualOut,{recursive:true});
-      await page.evaluate(()=>window.scrollTo(0,0));
       await page.screenshot({path:path.join(visualOut,'public-landing-'+width+'.png'),fullPage:true,animations:'disabled'});
     }
   }
+  await setLandingAppearance('alkadrie','system');
+  await page.emulateMedia({colorScheme:'dark'});
+  await page.getByRole('button',{name:'Ganti tema terang',exact:true}).press('Enter');
+  await page.waitForFunction(()=>document.querySelector('.shell')?.dataset.mode==='light');
+  await page.getByRole('button',{name:'Ganti tema gelap',exact:true}).press('Space');
+  await page.waitForFunction(()=>document.querySelector('.shell')?.dataset.mode==='dark');
+  await setLandingAppearance('alkadrie','system');
+  await page.emulateMedia({colorScheme:null});
   assert.equal(served.length,entryRequests,'local entry interactions must not request data');
   await page.setViewportSize({width:390,height:844});
   const directEntry = page.locator('#header-account a.entry-primary');
@@ -142,7 +115,7 @@ try {
   await page.locator('#native-session a[href="#landing"]').click();
   await page.locator('#public-landing').waitFor();
   if (!publicPortalAvailable) {
-    await page.locator('#header-account a.entry-primary').click();
+    await page.locator('#gateway-access').click();
     await page.locator('#native-session').waitFor();
     assert.equal(await page.locator('#native-session form').count(),0);
     assert.equal(await page.locator('#staff-portal-unavailable').isVisible(),true);
@@ -155,47 +128,42 @@ try {
   assert.equal(await page.locator('#preview').count(),0);
   assert.equal(await page.locator('#csv-preflight').count(),0);
   await page.goto(base.href+'#/indikator-mutu/form-logbook');
-  const preflight=page.locator('#csv-preflight');
-  await preflight.waitFor();
-  await preflight.locator('summary').click();
-  await preflight.locator('input[type=file]').setInputFiles({name:'synthetic.csv',mimeType:'text/csv',buffer:Buffer.from('A;B\n1;2\n3\n')});
-  await preflight.getByRole('button',{name:'Periksa CSV',exact:true}).click();
-  await preflight.getByText('Pemeriksaan selesai. Belum ada data yang diimpor.',{exact:true}).waitFor();
-  assert.deepEqual(await preflight.locator('dd').allInnerTexts(),['2','2','1','1','3']);
-  await preflight.getByRole('button',{name:'Bersihkan file',exact:true}).click();
-  assert.equal(await preflight.locator('dd').count(),0);
-  assert.equal(await preflight.locator('input[type=file]').inputValue(),'');
+  await page.locator('#workspace-route[data-workspace-section="audit-indicators"]').waitFor();
+  await assertLegacyControls(page);
   await page.goto(base.href+'#/dashboard');
   await page.locator('#actionable-dashboard').waitFor();
   assert.equal(await page.locator('#csv-preflight').count(),0);
   // Verify actual inherited brand paint for all three saved themes without a reload.
   await page.setViewportSize({width:1280,height:844});
   await page.waitForFunction(()=>{const el=document.querySelector('.brand .aureka-brand-compact svg use');return el?.getBBox().width>0});
+  const appearanceTrigger=page.locator('#header-appearance-trigger');
+  await appearanceTrigger.click();
   const brandTheme = await page.locator('#theme').inputValue();
   const brandMode = await page.locator('#mode').inputValue();
   await page.locator('#mode').selectOption('light');
-  for (const [theme, expected] of [['alkadrie','rgb(21, 132, 63)'],['minimalis','rgb(24, 24, 27)'],['modern','rgb(147, 187, 255)']]) {
+  for (const [theme, expected] of [['alkadrie','rgb(15, 118, 110)'],['minimalis','rgb(23, 23, 23)'],['modern','rgb(30, 58, 95)']]) {
     await page.locator('#theme').selectOption(theme);
     await page.waitForFunction(expected=>getComputedStyle(document.querySelector('.brand .brand-primary')).fill===expected,expected);
     await page.waitForFunction(theme=>document.querySelector('#aureka-favicon')?.getAttribute('href')===`./favicon-${theme}-light.svg`,theme);
   }
   await page.locator('#mode').selectOption('dark');
-  for (const [theme, expected] of [['alkadrie','rgb(74, 222, 128)'],['minimalis','rgb(244, 244, 245)'],['modern','rgb(147, 187, 255)']]) {
+  for (const [theme, expected] of [['alkadrie','rgb(20, 184, 166)'],['minimalis','rgb(229, 229, 229)'],['modern','rgb(107, 158, 209)']]) {
     await page.locator('#theme').selectOption(theme);
     await page.waitForFunction(expected=>getComputedStyle(document.querySelector('.brand .brand-primary')).fill===expected,expected);
     await page.waitForFunction(theme=>document.querySelector('#aureka-favicon')?.getAttribute('href')===`./favicon-${theme}-dark.svg`,theme);
   }
   await page.locator('#theme').selectOption(brandTheme);
   await page.locator('#mode').selectOption(brandMode);
+  await appearanceTrigger.click();
   assert.deepEqual(await page.locator('.legacy-mobile-dock button').allInnerTexts(),['Ringkasan','Indikator','Insiden','Risiko','Lainnya']);
   assert.equal(await page.locator('#actionable-dashboard').evaluate(el=>getComputedStyle(el).boxShadow),'none');
-  assert.equal(await page.locator('#dashboard-kpis .portal-card').first().evaluate(el=>getComputedStyle(el).backgroundColor),'rgba(0, 0, 0, 0)');
-  for (const width of [390, 768, 769, 1280]) {
+  // Workspace design v2 (owner-approved, DESIGN.md): KPI cards are flat bordered surfaces, never shadowed.
+  assert.deepEqual(await page.locator('#dashboard-kpis .portal-card').first().evaluate(el=>{const c=getComputedStyle(el);return [c.boxShadow,c.borderTopStyle,c.borderTopLeftRadius]}),['none','solid','12px']);
+  for (const width of [390, 768, 769, 959, 960, 1280]) {
     await page.setViewportSize({width,height:844});
-    assert.equal(await page.locator('.brand .aureka-brand-symbol').isVisible(),width<=768);
-    assert.equal(await page.locator('.brand .aureka-brand-compact').isVisible(),width>768);
-    assert.equal(await page.locator('.legacy-mobile-dock').isVisible(),width<=768);
-    assert.equal(await page.locator('#workspace-nav').isVisible(),width>768);
+    assert.equal(await page.locator('.brand .aureka-brand-compact').isVisible(),true);
+    assert.equal(await page.locator('.legacy-mobile-dock').isVisible(),width<960);
+    await page.locator('#workspace-nav').waitFor({state:width>=960?'visible':'hidden'});
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   }
   await page.setViewportSize({width:390,height:844});
@@ -210,14 +178,10 @@ try {
   assert.equal(await page.locator('#dashboard-period option').count(),12);
   assert.equal(await page.locator('#dashboard-trend').isVisible(),true);
   assert.equal(await page.locator('#dashboard-source-status').isVisible(),true);
-  await page.locator('#dashboard-settings-toggle').click();
-  assert.equal(await page.locator('#dashboard-settings').isVisible(),true);
-  await page.locator('#dashboard-settings').getByLabel('Tren mutu').uncheck();
-  assert.equal(await page.locator('#dashboard-trend').isVisible(),false);
-  await page.getByRole('button',{name:'Pulihkan default',exact:true}).click();
-  assert.equal(await page.locator('#dashboard-trend').isVisible(),true);
-  await page.locator('#dashboard-settings-toggle').click();
-  assert.equal(await page.locator('#dashboard-settings').isVisible(),false);
+  await assertLegacyControls(page);
+  await page.selectOption("#dashboard-period",{index:1});
+  assert.equal(await page.locator("#dashboard-trend").isVisible(),true);
+  await page.selectOption("#dashboard-period",expectedMonth);
   await page.getByRole('button',{name:'Nihil 0',exact:true}).click();
   assert.equal(await page.locator('.dashboard-action').count(),0);
   assert.match(await page.locator('#dashboard-action-list').innerText(),/Tidak ada kategori/);
@@ -227,7 +191,7 @@ try {
   await page.locator('#mobile-menu-toggle').click();
   assert.equal(await page.locator('.legacy-lab').count(),0);
   assert.doesNotMatch(await page.locator('#workspace-nav').innerText(),developerCopy);
-  await page.locator('#mobile-menu-toggle').click();
+  await page.keyboard.press("Escape");
   for (const hash of ['#preview','#quality-preview','#staging-session','#clinical-form']) {
     await page.goto(base.href+hash);
     await page.locator('#actionable-dashboard').waitFor();
@@ -240,7 +204,7 @@ try {
   await page.locator('#native-session').waitFor();
   assert.equal(await page.locator('#native-session form').count(),0);
   assert.equal(await page.locator('#workspace-nav').count(),0);
-  await page.locator('a.brand').click();
+  await page.locator('#native-session .staff-login-back').click();
   await page.locator('#public-landing').waitFor();
   assert.equal(new URL(page.url()).hash,'#landing');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
@@ -285,7 +249,7 @@ try {
       ['settings','#/pengaturan/appearance','Pengaturan'],
       ['nara','#/nara-ai','NARA AI'],
     ];
-    for (const width of [390,768,1363]) {
+    for (const width of [320,390,768,1024,1363,1440,1920]) {
       await page.setViewportSize({width,height:900});
       for (const [id,hash,module] of routes) {
         await page.goto(base.href+hash);
@@ -307,28 +271,22 @@ try {
           } else {
             assert.equal(await page.locator('.empty-register-table th').count(),4);
             assert.equal(await page.locator('.empty-register-table tbody tr').count(),1);
-            assert.match(await page.locator('.empty-register-table tbody').innerText(),/Belum ada data/);
+            assert.match(await page.locator('.empty-register-table tbody').innerText(),/Daftar belum dapat dimuat.*Jumlah data belum diketahui/s);
           }
         }
         assert.equal(await page.locator('#preview,.legacy-lab,#staging-session').count(),0);
         const workspace=page.locator(module?'#workspace-route':'#actionable-dashboard');
         const originalHash=await page.evaluate(()=>location.hash);
         assert.ok(await workspace.getAttribute('data-workspace-pattern'),id+' pattern');
-        await workspace.locator('[data-layout-choice="data"]').click();
-        assert.equal(await workspace.getAttribute('data-workspace-mode'),'data');
-        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,id+' data '+width);
-        await workspace.locator('[data-layout-choice="focus"]').click();
-        assert.equal(await workspace.getAttribute('data-workspace-mode'),'focus');
-        assert.equal(await page.locator('.sidebar').isVisible(),false);
-        await workspace.locator('[data-layout-choice="focus"]').press('Escape');
-        assert.equal(await workspace.getAttribute('data-workspace-mode'),'standard');
+  await assertLegacyControls(page);
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,id+' '+width);
         assert.equal(await page.evaluate(()=>location.hash),originalHash);
         await page.evaluate(()=>window.scrollTo(0,0));
-        routeChecks.push({module:id,width,result:'pass',scope:'hosted_navigation_no_fixture_records_adaptive_modes'});
+        routeChecks.push({module:id,width,result:'pass',scope:'hosted_navigation_no_fixture_records_legacy_controls'});
         if (visualOut) await page.screenshot({path:path.join(visualOut,id+'-'+width+'.png'),animations:'disabled'});
       }
     }
-    assert.equal(routeChecks.length,36);
+    assert.equal(routeChecks.length,84);
     // Distinct sections exercise domain-specific empty structure rather than one generic notice.
     const sectionRoutes=[
       ['#/pasien/statistik/icd','Distribusi diagnosis'],
@@ -343,12 +301,15 @@ try {
       ['#/program/recommendations','Pemantauan RTL'],
       ['#/pengaturan/audit-log','Audit log'],
     ];
-    for (const width of [390,1363]) {
+    for (const width of [320,390,768,1024,1363,1440,1920]) {
       await page.setViewportSize({width,height:900});
       for (const [hash,title] of sectionRoutes) {
         await page.goto(base.href+hash);
         await page.locator('#empty-workspace-title').waitFor();
-        assert.equal(await page.locator('#empty-workspace-title').innerText(),title);
+        const task = await page.locator('.workspace-heading h1').innerText();
+        const subheading = await page.locator('#empty-workspace-title').innerText();
+        assert.equal(subheading,task.toLowerCase()===title.toLowerCase()?'Ketersediaan layanan':title);
+        assert.notEqual(task.toLowerCase(),subheading.toLowerCase());
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,hash+' '+width);
       }
     }
@@ -359,3 +320,14 @@ try {
   assert.deepEqual(errors,[]);
   console.log('GITHUB_PAGES_PREVIEW=project subpath, CSP, assets, navigation, mobile and no authentication or external requests');
 } finally {await browser.close();}
+
+async function assertLegacyControls(page){
+  const removed=[
+    ".dashboard-jump",".dashboard-toolbar",".dashboard-workspace-quick",".dashboard-links",
+    "#dashboard-settings-toggle","#dashboard-settings",".priority-search",".priority-item",
+    "#dashboard-pic-transition",".workspace-layout-controls","[data-layout-choice]","[data-workspace-mode]",
+    ".detail-toggle","#context-panel","#workspace-share-panel","#copy-workspace-link",
+    ".tool-directory",".local-sheet","#csv-preflight","#risk-advisory","#cp-advisory","#spm-advisory"
+  ];
+  assert.equal(await page.locator(removed.join(",")).count(),0);
+}

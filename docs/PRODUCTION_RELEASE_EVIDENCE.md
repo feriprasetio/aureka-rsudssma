@@ -38,3 +38,16 @@ remain separate steps. No preview or permanent staging deployment is needed.
 ## Exact Worker-only activation path
 
 The manual **Approved exact Worker release (manual)** workflow downloads the exact approved candidate artifact from GitHub, verifies the package ZIP and both payload digests, and runs the existing committed release guard. Configure a protected worker-production-release environment with an independently reviewed Workers Scripts Write token and required reviewer protection before any activation. Default activate=false validates only. With explicit activation and current active/latest UUID leases, it uploads the exact Rust JS/WASM bytes using deploy=false, inherits and compares every binding and runtime setting from the existing active Worker, verifies module readback, checks unchanged deployment and subdomain, then activates 100% of Worker traffic and reports the rollback UUID. No Pages publication, route modification, feature flag enablement or automatic rollback is performed. Complete live acceptance after activation. The legacy Cloudflare Git trigger must not rebuild after approval; use this exact-artifact route instead. Do not retry historical failed builds.
+
+## Same-origin clinical catalog
+
+The Pages service proxy forwards a body-less POST to `/api/v1/quality/catalog`. The Rust Worker verifies the production origin and application session, rejects cookies, queries and non-empty bodies, and reads the catalog through the scoped worksheet function in a read-only transaction. The RPC determines role and room scope. Staff requests continue to require authentication independently of any offline migration.
+
+Provision the following bindings independently in the protected release environment. Keep the feature disabled during migration. The paired uploader inherits existing bindings and checks the actual Hyperdrive origin, TLS, database, cache and role before upload. It does not create credentials or switch these features on.
+
+| Capability | Opt-in flag | Uncached Hyperdrive | Database role | Rate limiter |
+| --- | --- | --- | --- | --- |
+| Catalog | AUREKA_QUALITY_CATALOG_ENABLED | WORKSHEET_HYPERDRIVE | aureka_worksheet_runtime | CATALOG_RATE_LIMITER |
+| Private drafts | AUREKA_EPISODE_DRAFTS_ENABLED | EPISODE_HYPERDRIVE | aureka_episode_runtime | EPISODE_RATE_LIMITER |
+
+Run `bash audit/quality-parity/episodes.sh --worker-drafts` with the pinned Rust, wasm-bindgen and Wrangler tools for the synthetic Pages-to-PostgreSQL rehearsal. Confirm the separate GitHub gateway configuration when publishing to that origin. Complete the release evidence and protected acceptance checks above before enabling clinical reads or writes.

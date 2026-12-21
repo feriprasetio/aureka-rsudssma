@@ -1,0 +1,71 @@
+name: AUREKA owner-approved Worker recovery
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'release/worker-recovery-approved.json'
+      - 'audit/recover-worker.py'
+      - 'audit/test-recover-worker.py'
+      - '.github/workflows/aureka-worker-recovery.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'release/worker-recovery-approved.json'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: aureka-production-cloudflare-release
+  cancel-in-progress: false
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: python3 -B audit/test-recover-worker.py
+      - name: Verify approved artifact provenance and checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          marker=release/worker-recovery-approved.json
+          id="$(jq -er .artifact_id "$marker")"
+          sha="$(jq -er .candidate_sha "$marker")"
+          digest="$(jq -er .zip_sha256 "$marker")"
+          [[ "$id" =~ ^[0-9]+$ && "$sha" =~ ^[0-9a-f]{40}$ && "$digest" =~ ^[0-9a-f]{64}$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id" > "$RUNNER_TEMP/artifact.json"
+          run="$(jq -er '.workflow_run.id' "$RUNNER_TEMP/artifact.json")"
+          jq -e --arg sha "$sha" --arg digest "sha256:$digest" '.expired == false and .name == "aureka-supabase-paired-candidate" and .digest == $digest and .workflow_run.head_sha == $sha and .workflow_run.head_branch == "main" and .workflow_run.repository_id == 1490630268 and .workflow_run.head_repository_id == 1490630268' "$RUNNER_TEMP/artifact.json" >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" | jq -e --arg sha "$sha" '.conclusion == "success" and .head_sha == $sha and .head_branch == "main" and (.event == "push" or .event == "workflow_dispatch") and .path == ".github/workflows/aureka-paired-candidate.yml"' >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/recovery.zip"
+          echo "$digest  $RUNNER_TEMP/recovery.zip" | sha256sum --check
+          python3 -B audit/recover-worker.py --artifact "$RUNNER_TEMP/recovery.zip"
+  recover:
+    needs: validate
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'feriprasetio/aureka-rsudssma'
+    runs-on: ubuntu-24.04
+    environment: aureka-production
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Apply exact scoped approved Worker recovery
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)"
+          marker=release/worker-recovery-approved.json
+          id="$(jq -er .artifact_id "$marker")"
+          digest="$(jq -er .zip_sha256 "$marker")"
+          [[ "$id" =~ ^[0-9]+$ && "$digest" =~ ^[0-9a-f]{64}$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/recovery.zip"
+          echo "$digest  $RUNNER_TEMP/recovery.zip" | sha256sum --check
+          python3 -B audit/recover-worker.py --artifact "$RUNNER_TEMP/recovery.zip" --apply

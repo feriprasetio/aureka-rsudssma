@@ -4,8 +4,8 @@ use crate::native_auth::{self, AuthError};
 use aureka_engine::native_session::{CHANGE_PASSWORD_PATH, LOGIN_PATH, LOGOUT_PATH, SESSION_PATH};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use tokio_postgres::{Client, config::SslMode};
-use worker::{postgres_tls::PassthroughTls, *};
+use tokio_postgres::{Client, NoTls, config::SslMode};
+use worker::*;
 pub(crate) const ORIGIN: &str = "https://aureka-rsudssma.pages.dev";
 const LEGACY_LOGIN: &str = "/functions/v1/aureka-username-auth";
 const RESET: &str = "/functions/v1/aureka-admin-reset-unit-password";
@@ -56,27 +56,65 @@ pub(crate) async fn connect_binding(
     env: &Env,
     binding: &str,
 ) -> std::result::Result<Client, AuthError> {
+    let report = |stage: &str| {
+        // Only fixed stage labels, never driver messages, DSNs or credentials.
+        if binding == "MANAGED_AUTH_HYPERDRIVE" {
+            worker::console_error!("AUREKA managed Hyperdrive {}", stage);
+        }
+        AuthError::Unavailable
+    };
     let h = env
         .hyperdrive(binding)
-        .map_err(|_| AuthError::Unavailable)?;
-    let socket = Socket::builder()
-        .secure_transport(SecureTransport::StartTls)
-        .connect(h.host(), h.port())
-        .map_err(|_| AuthError::Unavailable)?;
+        .map_err(|_| report("binding_missing"))?;
+    let socket = h.connect().map_err(|_| report("socket_connect"))?;
     let mut config = h
         .connection_string()
         .parse::<tokio_postgres::Config>()
-        .map_err(|_| AuthError::Unavailable)?;
-    config.ssl_mode(SslMode::Require);
-    let (client, connection) = config
-        .connect_raw(socket, PassthroughTls)
-        .await
-        .map_err(|_| AuthError::Unavailable)?;
+        .map_err(|_| report("configuration_invalid"))?;
+    // Cloudflare Hyperdrive terminates the local PostgreSQL protocol: inbound
+    // STARTTLS on a binding socket is unsupported. Hyperdrive itself requires
+    // TLS to the origin. Never use this transport for a direct database socket,
+    // and never retry against an origin or a different binding.
+    config.ssl_mode(SslMode::Disable);
+    let connect = config.connect_raw(socket, NoTls);
+    let timeout = Delay::from(std::time::Duration::from_secs(8));
+    futures_util::pin_mut!(connect, timeout);
+    let (client, connection) = match futures_util::future::select(connect, timeout).await {
+        futures_util::future::Either::Left((Ok(value), _)) => value,
+        futures_util::future::Either::Left((Err(error), _)) => {
+            let mut current: Option<&(dyn std::error::Error + 'static)> = Some(&error);
+            let mut ssl_unavailable = false;
+            while let Some(cause) = current {
+                let message = cause.to_string().to_ascii_lowercase();
+                ssl_unavailable |= message.contains("does not support tls")
+                    || message.contains("does not support ssl")
+                    || message.contains("ssl-unavailable")
+                    || message.contains("tls required but not supported");
+                current = cause.source();
+            }
+            return Err(report(if ssl_unavailable {
+                "tls_not_supported"
+            } else {
+                "protocol_or_authentication"
+            }));
+        }
+        futures_util::future::Either::Right(_) => return Err(report("connect_timeout")),
+    };
     wasm_bindgen_futures::spawn_local(async move {
         let _ = connection.await;
     });
     Ok(client)
 }
+pub(crate) fn session_digest(bearer: &str) -> String {
+    use sha2::{Digest, Sha256};
+    use std::fmt::Write;
+    let mut digest = String::with_capacity(64);
+    for b in Sha256::digest(bearer.as_bytes()) {
+        let _ = write!(digest, "{b:02x}");
+    }
+    digest
+}
+
 pub(crate) fn token(req: &Request) -> std::result::Result<String, AuthError> {
     let value = req
         .headers()

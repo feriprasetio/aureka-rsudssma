@@ -202,6 +202,18 @@ pub(crate) async fn exchange(p: Credentials, key: &str) -> AuthResult<Identity> 
         None,
     )
     .await?;
+    let verified = verify_login(&token, key).await;
+    // This bridge does not retain or refresh the provider session. Revoke only
+    // that session before issuing the independent bounded application session.
+    // Never use global logout here: other devices must remain unaffected.
+    let cleanup: AuthResult<Value> =
+        request(LOCAL_LOGOUT, key, None, Some(&token.access_token)).await;
+    let identity = verified?;
+    cleanup?;
+    Ok(identity)
+}
+
+async fn verify_login(token: &Token, key: &str) -> AuthResult<Identity> {
     let now = Date::now().as_millis() / 1000;
     let c = claims(&token.access_token, now)?;
     let user: User = request("/user", key, None, Some(&token.access_token)).await?;
@@ -216,10 +228,6 @@ pub(crate) async fn exchange(p: Credentials, key: &str) -> AuthResult<Identity> 
     {
         return Err(AuthError::Denied);
     }
-    // This bridge does not retain or refresh the provider session. Revoke only
-    // that session before issuing the independent bounded application session.
-    // Never use global logout here: other devices must remain unaffected.
-    let _: Value = request(LOCAL_LOGOUT, key, None, Some(&token.access_token)).await?;
     Ok(Identity {
         issuer: c.iss,
         subject: c.sub,

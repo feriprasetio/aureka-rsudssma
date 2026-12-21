@@ -21,6 +21,29 @@ pub const NATIONAL: [(&str, &str); 13] = [
     ("IKP", "Kepuasan Pasien"),
 ];
 
+/// Editorial partition from lib/aureka/public-indicator-clusters.ts.
+pub const NATIONAL_GROUPS: [(&str, &[&str]); 4] = [
+    ("Pencegahan Infeksi", &["KKT", "KPAPD"]),
+    ("Ketepatan Waktu", &["WTSC", "WTRJ", "POE", "KWVD", "PHKL"]),
+    ("Kepatuhan Klinis", &["KF", "KCP"]),
+    ("Keselamatan dan Kepuasan", &["KIP", "KPRPJ", "KWTK", "IKP"]),
+];
+
+pub fn national_catalog(query: &str, group: Option<usize>) -> Vec<(&'static str, &'static str)> {
+    let query = query.to_lowercase();
+    NATIONAL
+        .into_iter()
+        .filter(|(code, title)| {
+            let text = format!("{code} {title}").to_lowercase();
+            group.is_none_or(|i| {
+                NATIONAL_GROUPS
+                    .get(i)
+                    .is_some_and(|(_, codes)| codes.contains(code))
+            }) && query.split_whitespace().all(|term| text.contains(term))
+        })
+        .collect()
+}
+
 fn normalized(value: &str) -> String {
     let mut result = String::new();
     let mut separator = false;

@@ -24,3 +24,26 @@ After reviewing preflight and independently confirming backup, source freeze, ta
 The candidate uses a read-only repeatable-read source snapshot, TLS verify-full, catalog comparison, foreign-key dependency order, 50-row bounded pages, a single serializable target transaction and two-way row equality including generated columns. Existing identical reference rows are retained; mismatches abort. Auth hashes pass directly between databases; no old session tokens are copied. Authentication states not supported by the native implementation fail closed. No clinical payload is printed. Sequence restart and source/target equality need integration testing. The procedure has not been executed; do not describe it as completed data migration. If the target commit connection fails, inspect the transaction outcome before retrying.
 
 No source database mutation, production release, actual account migration, clinical data migration, or application activation was performed in this batch. Current gate remains release_allowed=false until verified data, runtime role policies, credentials/bindings, actual login and API parity are ready.
+
+## Clinical records without an API token
+
+Use the clinical modes for a patient transfer. The historical full-copy modes above include authentication data. Do not run those modes for a clinical-only request. The clinical modes use the same two approved direct PostgreSQL connections and host checks with TLS certificate and host verification. They do not require an API token. The databases still authenticate both connections.
+
+Run the disposable rehearsal with `bash audit/quality-parity/clinical-transfer.sh`. It creates two local databases with short-lived test certificates and synthetic rows. Never point CI at a production database.
+
+### Scope and approval
+
+1. On the authorized machine, verify a recoverable encrypted backup and stop source writes for the approved maintenance window. Check that the target maintenance guard passes. A running login, worksheet or draft service can prevent the transfer. Avoid revoking live access outside the window.
+2. Review all application tables, including historical records, imported source rows, diagnoses, audit trails and any free text or attachments that may hold patient data. Reconcile staff identities and attribution in advance. Ensure target foreign keys reference the approved identities. The tool does not infer identity equivalence from a name or email address.
+3. Set `AUREKA_CLINICAL_PLAN` to a private JSON file outside the repository. Each of the 140 application tables must occur once with its reviewed source count under the freeze. Use an array of objects with fields `schema`, `table`, `action` and `rows`. Each count is a nonnegative integer. Keep the reviewed file unchanged between checks.
+4. Use `copy` for approved clinical records and their required dependencies. Use `reference` to verify that a reference table already matches without inserting into it. Use `empty` for tables empty on both sides. Use `nonclinical` only for individually reviewed exclusions with no patient content. This last action checks the source count and leaves the destination untouched. The tool rejects omissions, duplicates and clinical exclusions in the core quality and patient safety tables. It cannot infer patient content from an arbitrary table name. Never mark unresolved content as nonclinical to get a passing run.
+5. The clinical modes exclude auth.users, legacy login rows and permission changes. If a protected table contains patient information, stop for an approved field-level mapping. Review storage separately. A PostgreSQL copy cannot move Supabase Storage object bytes. Verify private destination access and content digests for each required object.
+6. Run the checks with the direct connection settings listed above. The planning check verifies the maintenance guard, catalog, table coverage, visibility, row counts and dependency graph. Content equality runs in the write transaction. Set the freeze confirmation only after verifying the real freeze and backup.
+
+```sh
+cargo run --locked --release -p aureka-api --bin neon_data_transfer -- --verify-clinical
+# Only in the reviewed maintenance window after all prerequisites pass
+cargo run --locked --release -p aureka-api --bin neon_data_transfer -- --execute-clinical
+```
+
+The copy uses one target transaction. Each page is checked against the original JSON before accepting database casts. Each included table must match in both directions with duplicate multiplicity. Count drift, identity conflicts, permission failures and constraint violations abort the transaction. Table progress is provisional until commit. If commit acknowledgement is lost, reconcile before retrying. A database receipt does not certify object storage, clinical UAT or Cloudflare release approval.

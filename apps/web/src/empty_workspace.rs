@@ -10,6 +10,11 @@ struct EmptySpec {
     fields: [&'static str; 3],
 }
 
+pub fn page_info(destination: &Destination) -> (&'static str, &'static str) {
+    let info = spec(destination);
+    (info.title, info.description)
+}
+
 fn spec(destination: &Destination) -> EmptySpec {
     use Module::*;
     match (destination.module, destination.section.as_str()) {
@@ -459,10 +464,32 @@ fn spec(destination: &Destination) -> EmptySpec {
     }
 }
 
+/// The hosted register retains the section-specific schema even without a data adapter.
+/// Never mount demonstration records, editing controls or fake counts in this branch.
+#[component]
+pub fn RegisterTable(destination: Destination) -> impl IntoView {
+    let config = spec(&destination);
+    view! {
+        <section id="workspace-data-unavailable" class="register-table" aria-label=config.title>
+            <div class="table-scroll staff-table" role="region" tabindex="0" aria-label=config.title>
+                <table class="portal-table">
+                    <caption>{config.title}</caption>
+                    <thead><tr>{config.columns.into_iter().map(|name|view!{<th scope="col">{name}</th>}).collect_view()}</tr></thead>
+                    <tbody><tr><td colspan="4" class="table-message">
+                        <p role="status">"Sumber data belum terhubung. Jumlah catatan belum diketahui."</p>
+                    </td></tr></tbody>
+                </table>
+            </div>
+        </section>
+    }
+}
+
 #[component]
 pub fn EmptyWorkspace(destination: Destination) -> impl IntoView {
     let config = spec(&destination);
     let pattern = crate::adaptive_layout::workspace_pattern(&destination);
+    let repeated = crate::workspace_navigation::navigation_owner_label(&destination)
+        .eq_ignore_ascii_case(config.title);
     let nara = destination.module == Module::Nara;
     let analytical = matches!(pattern, "analytical" | "command-center");
     let workflow = pattern == "workflow";
@@ -470,19 +497,14 @@ pub fn EmptyWorkspace(destination: Destination) -> impl IntoView {
     view! {
         <section id="workspace-data-unavailable" class="empty-workspace" data-empty-pattern=pattern aria-labelledby="empty-workspace-title">
             <header class="empty-workspace-head">
-                <div><p class="eyebrow">"Ruang kerja"</p><h2 id="empty-workspace-title">{config.title}</h2><p>{config.description}</p></div>
+                <div>
+                    <h2 id="empty-workspace-title">{if repeated { "Ketersediaan layanan" } else { config.title }}</h2>
+                    <p>{config.description}</p>
+                </div>
                 <span class="empty-state-label" role="status">"Sumber data belum terhubung"</span>
             </header>
             {analytical.then(|| view! {
-                <div class="empty-metrics" aria-label="Ringkasan data">
-                    {config.fields.into_iter().map(|field| view! {
-                        <article><small>{field}</small><strong>"—"</strong><span>"Belum tersedia"</span></article>
-                    }).collect_view()}
-                </div>
-                <figure class="empty-trend" aria-label="Grafik tanpa data">
-                    <figcaption>"Tren dan distribusi"</figcaption>
-                    <div class="empty-chart-frame"><span>"Belum ada nilai untuk ditampilkan"</span></div>
-                </figure>
+                <p class="empty-summary">"Ringkasan dan tren belum tersedia karena sumber data belum terhubung."</p>
             })}
             {workflow.then(|| view! {
                 <ol class="empty-flow" aria-label="Alur pengelolaan">
@@ -502,16 +524,16 @@ pub fn EmptyWorkspace(destination: Destination) -> impl IntoView {
             }.into_any() } else { view! {
                 <div class="empty-workspace-body">
                     <section class="empty-register" aria-label="Daftar data">
-                        <header><h3>{if document { "Daftar dokumen" } else { "Daftar data" }}</h3><button type="button" disabled>"Tambah"</button></header>
-                        <div class="empty-filters">
+                        <header><h3>{if document { "Daftar dokumen" } else { "Daftar data" }}</h3><button type="button" disabled aria-describedby="empty-data-reason">"Tambah"</button></header>
+                        <details><summary>"Lihat pilihan filter yang belum aktif"</summary><div class="empty-filters">
                             {config.fields.into_iter().map(|field| view! {
                                 <label>{field}<input disabled placeholder="Belum tersedia"/></label>
                             }).collect_view()}
-                        </div>
-                        <div class="table-scroll">
+                        </div></details>
+                        <div class="table-scroll" tabindex="0" role="region" aria-label="Kolom daftar data">
                             <table class="portal-table empty-register-table">
                                 <thead><tr>{config.columns.into_iter().map(|column| view! { <th scope="col">{column}</th> }).collect_view()}</tr></thead>
-                                <tbody><tr><td colspan="4"><div class="empty-table-message"><strong>"Belum ada data yang dapat ditampilkan"</strong><p>"Sumber data perlu terhubung sebelum daftar dapat digunakan."</p></div></td></tr></tbody>
+                                <tbody><tr><td colspan="4"><div class="empty-table-message"><strong>"Daftar belum dapat dimuat"</strong><p>"Jumlah data belum diketahui. Hubungi pengelola untuk memeriksa koneksi sumber data."</p></div></td></tr></tbody>
                             </table>
                         </div>
                     </section>
@@ -524,7 +546,7 @@ pub fn EmptyWorkspace(destination: Destination) -> impl IntoView {
                     })}
                 </div>
             }.into_any() }}
-            <p class="hint empty-data-footnote">"— berarti belum tersedia, bukan nol. Pencatatan dan perubahan data belum aktif."</p>
+            <p id="empty-data-reason" class="hint empty-data-footnote">"— berarti belum tersedia, bukan nol. Pencatatan dan perubahan data belum aktif."</p>
         </section>
     }
 }

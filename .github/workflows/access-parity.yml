@@ -29,6 +29,7 @@ jobs:
           git -C "$source" fetch --depth=1 origin 2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311
           git -C "$source" checkout --detach FETCH_HEAD
           node --experimental-strip-types audit/generate-access-fixture.mjs "$source" "$RUNNER_TEMP/access-fixture.json"
+          node --experimental-strip-types audit/generate-appearance-fixture.mjs "$source" "$RUNNER_TEMP/appearance-fixture.json"
       - run: cargo fmt --all --check
       - run: cargo clippy --locked -p aureka-contracts --all-targets -- -D warnings
       - run: cargo test --locked -p aureka-contracts
@@ -36,3 +37,9 @@ jobs:
         env:
           AUREKA_ACCESS_FIXTURE: ${{ runner.temp }}/access-fixture.json
         run: cargo test --locked -p aureka-contracts --test access_parity -- --ignored --nocapture
+      - name: Compare browser preferences against pinned source
+        env:
+          AUREKA_APPEARANCE_FIXTURE: ${{ runner.temp }}/appearance-fixture.json
+        run: cargo test --locked -p aureka-contracts --test appearance -- --ignored --nocapture
+      - name: Verify isolated catalog scope and worksheet revisions in PostgreSQL
+        run: bash audit/worksheet-db-test.sh

@@ -33,6 +33,8 @@ AUREKA_PMKP_REPORT_ENABLED = "0"
 # No cron registered; enable only after synthetic validation and cutover.
 AUREKA_NATIVE_AUTH_ENABLED = "0"
 AUREKA_MANAGED_AUTH_ENABLED = "0"
+# Opt-in candidate only. Requires reviewed Supabase identity links and live session tests.
+AUREKA_SUPABASE_MANAGED_LOGIN_ENABLED = "0"
 AUREKA_FIREBASE_AUTH_ENABLED = "0"
 # Candidate only. Select supabase explicitly after reviewed migration and acceptance.
 AUREKA_STAFF_AUTH_PROVIDER = "firebase"

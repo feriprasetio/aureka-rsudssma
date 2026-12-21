@@ -98,6 +98,19 @@ class UploaderTests(unittest.TestCase):
                 with self.assertRaises(SystemExit):
                     u.verify_provenance({**m, **bad}, SHA)
 
+    def test_supabase_candidate_provenance(self):
+        manifest = {"candidate_sha": SHA, "release_authorization": False,
+                    "synthetic_origin": False, "frontend_target": "cloudflare-pages",
+                    "api_origin": u.PAGES_ORIGIN, "neon_auth_url": None,
+                    "auth_provider": "supabase"}
+        u.verify_provenance(manifest, SHA)
+        for changes in ({"auth_provider": "neon"}, {"auth_provider": None},
+                        {"api_origin": "https://wrong.invalid"},
+                        {"neon_auth_url": u.NEON_ORIGIN},
+                        {"frontend_target": "github-pages"}):
+            with self.assertRaises(SystemExit):
+                u.verify_provenance({**manifest, **changes}, SHA)
+
     def test_reject_missing_runtime_compatibility(self):
         with self.assertRaisesRegex(SystemExit, "Runtime redirect compatibility flag missing"):
             self.run_upload("compatibility")

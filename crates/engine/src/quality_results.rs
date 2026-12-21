@@ -47,7 +47,7 @@ fn options(p: &Value) -> &[Value] {
         .map(Vec::as_slice)
         .unwrap_or(&[])
 }
-fn categorical(p: &Value) -> bool {
+pub(crate) fn categorical(p: &Value) -> bool {
     let schema = &p["schema_json"];
     let mode = norm(&schema["response_capture_mode"]);
     if !mode.is_empty() {
@@ -99,7 +99,7 @@ fn categorical(p: &Value) -> bool {
             .count()
             >= 2
 }
-fn stored_ratio(p: &Value, r: &Value) -> bool {
+pub(crate) fn stored_ratio(p: &Value, r: &Value) -> bool {
     p["schema_json"]["accept_aggregate_responses"] == true
         && (!r["numerator"].is_null() || !r["denominator"].is_null())
         && s(&r["answer"]).is_empty()
@@ -247,7 +247,7 @@ fn option_obs(p: &Value, r: &Value) -> Option<Option<Obs>> {
     }
     Some(o["numerator"].as_bool().map(yes))
 }
-fn date_parts(raw: &str) -> Option<(i32, u32, u32)> {
+pub(crate) fn date_parts(raw: &str) -> Option<(i32, u32, u32)> {
     static ISO: OnceLock<Regex> = OnceLock::new();
     static LOCAL: OnceLock<Regex> = OnceLock::new();
     let t = raw.trim();

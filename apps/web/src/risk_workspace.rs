@@ -1,4 +1,4 @@
-//! Source risk matrix preview, for synthetic inputs only.
+//! Source risk matrix for isolated test origins.
 
 fn score(likelihood: u8, impact: u8) -> Option<u8> {
     aureka_engine::catalog_rules::calculate_risk_score(i32::from(likelihood), i32::from(impact))

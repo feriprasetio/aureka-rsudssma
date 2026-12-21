@@ -20,6 +20,9 @@ function githubCors(response) {
 const isApi = path => path === "/api" || path.startsWith("/api/") ||
   path === "/functions/v1" || path.startsWith("/functions/v1/") ||
   path === "/healthz" || path === "/readyz";
+const expectsJson = path => path.startsWith("/api/v1/managed/") ||
+  path === "/api/v1/quality/catalog" || path === "/api/v1/quality/episode-drafts" ||
+  path === "/api/v1/quality/read-bundle" || path === "/healthz" || path === "/readyz";
 function fail(status) {
   return new Response(JSON.stringify({error:status === 403 ? "origin_not_allowed" : "unavailable"}), {
     status, headers:{"Content-Type":"application/json","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}
@@ -66,6 +69,12 @@ export default {
       }
       const upstream = await env.AUREKA_API.fetch(new Request(request, {redirect:"manual",headers:forwarded}));
       if (upstream.status >= 300 && upstream.status < 400) return unavailable();
+      // An Access page or static Worker fallback must not look like a
+      // successful session, quality response or readiness check.
+      if (expectsJson(url.pathname) && upstream.status >= 200 && upstream.status < 300 &&
+          upstream.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
+        return unavailable();
+      }
       const headers = new Headers(upstream.headers);
       headers.set("Cache-Control","no-store");
       headers.set("X-Content-Type-Options","nosniff");

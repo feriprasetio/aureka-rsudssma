@@ -1,0 +1,93 @@
+{
+  "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+  "implementation_sha": "e369796607c5d8c8d65b0cbcca4a4c9fa178d5d7",
+  "release_allowed": false,
+  "status": "INCOMPLETE",
+  "join": "Use contracts.json IDs to resolve unit, profile and historical file. Oracle tests compare reference functions, not real sessions.",
+  "map": [
+    [
+      "QualityIndicatorWorkspace.tsx:435-452,466-495,774-789,1506-1509",
+      "logbook_layout.rs::field_kind,computed,headers",
+      "all_layouts",
+      "Date-only arithmetic. Dynamic providers, sticky states, actual editor binding and tab behavior open."
+    ],
+    [
+      "indicator-dropdown.ts, indicator-engine.ts, QualityIndicatorWorkspace.tsx:259-290,1267-1280",
+      "logbook_form.rs::choices,selected,should_use_dropdown,show_choices,initial,complete",
+      "all_quality_profiles, revised_quality_profiles, source_choices_and_pharmacy",
+      "Reference forms only. Dynamic source label injection on edit, code-only history and effective versions open."
+    ],
+    [
+      "quality-logbook-coverage.ts",
+      "logbook_form.rs::applicable,complete",
+      "all_quality_profiles, revised_quality_profiles",
+      "Input applicability only. Separate diagnosis highlighting and stored eligibility still require runtime validation."
+    ],
+    [
+      "quality-results-engine.ts",
+      "quality_results.rs::calculate_results",
+      "individual_observations, all_quality_profiles, revised_quality_profiles",
+      "Compares shared monthly and annual metrics. Does not prove lineage, live projection, every data type or dashboard behavior."
+    ],
+    [
+      "pharmacy-logbook.ts",
+      "pharmacy.rs::high_alert,aggregate,Metric::combined and apps/web/src/quality_catalog.rs::HighAlert",
+      "source_choices_and_pharmacy, high_alert_is_a_local_split_count_preview",
+      "Simulation only. No clinical writes. Confirm the selected profile version before adoption."
+    ],
+    [
+      "standard-mapped-quality-workbook.ts",
+      "mapped_workbook.rs::room_date,header,exact_column,read_choice,elapsed_minutes",
+      "mapped_workbooks",
+      "Metadata mapping, ISO dates, text times and numeric day fractions. Full XLSX import, receipt, rollback, preview and export workflows open."
+    ]
+  ],
+  "map_columns": [
+    "source",
+    "rust",
+    "tests",
+    "limits"
+  ],
+  "relative_paths": [
+    "components/",
+    "lib/aureka/",
+    "crates/engine/src/"
+  ],
+  "gaps": [
+    {
+      "id": "P0-access",
+      "scope": "All role and unit actions",
+      "gate": "G1",
+      "next": "Reconcile effective grants and review each allow/deny matrix without changing production grants."
+    },
+    {
+      "id": "P0-clinical",
+      "scope": "All 38 units and historical versions",
+      "gate": "G2-G5",
+      "next": "Reconcile current definitions and versions, bind authorized data to typed form controls, verify atomic save, edits, conflicts, review, correction, archive and publication in isolation."
+    },
+    {
+      "id": "P1-workbooks",
+      "scope": "All supported workbook routes",
+      "gate": "G2-G5",
+      "next": "Verify actual sheets, headers, validations, import/export and idempotent retry using approved synthetic templates per unit."
+    },
+    {
+      "id": "P1-ux",
+      "scope": "Staff sessions, preferences and performance",
+      "gate": "G5-G6",
+      "next": "Complete responsive and failure-state checks on the authorized app, confirm persistence across refresh, logout and recovery, and verify cold-load budget."
+    },
+    {
+      "id": "P0-release",
+      "scope": "PR, Worker, Pages and runtime",
+      "gate": "G6-G9",
+      "next": "Require all checks, approval, candidate digest, deployed SHA, health and authorized end-to-end evidence."
+    }
+  ],
+  "prior_scope": [
+    "../../migration-state.json",
+    "../../functional-parity-matrix.json",
+    "../full-parity-evidence.json"
+  ]
+}

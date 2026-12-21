@@ -4,7 +4,9 @@ import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
-const baseline = '2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311';
+// The historical run stays pinned by default. Candidate evidence is separate.
+const candidate = process.argv[5] === '--candidate';
+const baseline = candidate ? 'd25b6a335add22456e0f4bfc931d59f083d61952' : '2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311';
 const [sourceArg, outputArg, parserArg] = process.argv.slice(2);
 if (!sourceArg || !outputArg || !parserArg) throw new Error('Usage: node audit/source-graph.mjs SOURCE OUTPUT PARSER_DIR');
 const source = path.resolve(sourceArg), output = path.resolve(outputArg);
@@ -17,7 +19,7 @@ const tracked = git('ls-tree', '-r', '-z', 'HEAD').split('\0').filter(Boolean).m
 });
 const blobs = tracked.filter(x => x.type === 'blob');
 const known = new Set(blobs.map(x => x.path));
-if (blobs.length !== 1270 || known.size !== blobs.length || tracked.length !== blobs.length) throw new Error('Pinned inventory mismatch');
+if (blobs.length !== (candidate ? 1273 : 1270) || known.size !== blobs.length || tracked.length !== blobs.length) throw new Error('Pinned inventory mismatch');
 const require = createRequire(path.join(path.resolve(parserArg), 'package.json'));
 const ts = require('typescript');
 if (ts.version !== '5.9.3' || !ts.sys || typeof ts.createSourceFile !== 'function') throw new Error('Unexpected TypeScript audit parser version/API');
