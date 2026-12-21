@@ -331,6 +331,9 @@ try {
       assert.equal(await page.locator("#workspace-data-unavailable:visible,#quality-catalog:visible").count(),0);
     }
     await page.setViewportSize({width:390,height:844});
+    // Resizing from the desktop rail must not trigger a mobile drawer exit.
+    assert.equal(await page.locator("#workspace-nav").isVisible(),false);
+    assert.ok(await page.locator(".sidebar").evaluate(el=>el.getBoundingClientRect().right<=0));
     console.log("AUREKA_WORKSHEET_IMPORT=9 destinations, sheet/header, paging, error, reset and isolation passed");
   } finally {
     await rm(tmp,{recursive:true,force:true});

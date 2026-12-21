@@ -1215,8 +1215,8 @@ body{overflow-x:clip}
   .sheet-dialog[open]::backdrop{opacity:0}
 }
 @media(max-width:959px){
- .shell .sidebar{transition:transform var(--duration-base) var(--ease-decelerate),visibility var(--duration-base) allow-discrete}
- .shell .sidebar #workspace-nav{transition:display var(--duration-base) allow-discrete}
+ html[data-drawer-motion] .shell .sidebar{transition:transform var(--duration-base) var(--ease-decelerate),visibility var(--duration-base) allow-discrete}
+ html[data-drawer-motion] .shell .sidebar #workspace-nav{transition:display var(--duration-base) allow-discrete}
 }
 @media(prefers-reduced-motion:no-preference){
  @supports (animation-timeline:scroll()){
