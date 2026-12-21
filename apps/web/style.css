@@ -1455,3 +1455,12 @@ html:has(dialog[open]){overflow:hidden}
  .shell :is([aria-selected=true],[aria-pressed=true],[aria-current]){border:2px solid Highlight}
 }
 html[data-motion=off] :is(*,dialog)::backdrop,html[data-motion=off] details::details-content{animation:none!important;transition:none!important}
+
+/* The verified session remains active while staff confirm the same account. */
+.session-warning{position:sticky;top:var(--topbar-height,64px);z-index:4;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:12px 16px;border:1px solid var(--border);background:var(--field);color:var(--text);border-radius:14px;margin-block:12px;font-size:14px}
+.session-warning span{flex:1 1 240px}
+.session-warning button,.session-renewal button{min-height:48px;border-radius:10px}
+.session-renewal{width:min(420px,calc(100vw - 32px));padding:22px;border:1px solid var(--border);border-radius:18px;max-height:90dvh;overflow:auto;color:var(--text);background:var(--surface)}
+.session-renewal::backdrop{background:#07151b80}
+.session-renewal .secondary{width:100%}
+aureka-managed-auth form[hidden]{display:none}
