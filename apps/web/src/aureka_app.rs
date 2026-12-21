@@ -1259,56 +1259,200 @@ fn render_route(
             }.into_any()
         }
         "nara" => {
+            const POSES: &[(&str, &str, &str, &str)] = &[
+                (
+                    "hero",
+                    "Hero",
+                    "./models/nara/nara_hero_fullbody.png",
+                    "Siap membantu analisis mutu & keselamatan pasien",
+                ),
+                (
+                    "happy",
+                    "Ceria",
+                    "./models/nara/nara_happy.png",
+                    "Memantau capaian indikator positif",
+                ),
+                (
+                    "thinking",
+                    "Analisis",
+                    "./models/nara/nara_thinking.png",
+                    "Menganalisis tren unit & tahun secara otomatis",
+                ),
+                (
+                    "headset",
+                    "Dukungan",
+                    "./models/nara/nara_headset_avatar.png",
+                    "Mendampingi laporan insiden & rencana tindak lanjut",
+                ),
+            ];
+
             let (prompt, set_prompt) = signal(String::new());
+            let (pose_idx, set_pose_idx) = signal(0usize);
             let (messages, set_messages) = signal(vec![(
                 "ai".to_string(),
-                format!("Halo! Saya NARA AI. Saya siap menganalisis lembar kerja {unit} tahun {year}. Tanyakan ringkasan IKP, insiden keselamatan, atau rekomendasi RTL."),
+                format!(
+                    "Halo! Saya NARA AI v2. Saya siap menganalisis lembar kerja {unit} tahun {year}. Pilih pertanyaan cepat atau ketik pertanyaan Anda."
+                ),
             )]);
-            let unit_owned = unit.to_string();
-            let year_owned = year.to_string();
+
+            // Auto-cycle pose, motion, and gesture every 4.2 seconds without needing clicks
+            Effect::new(move |_| {
+                if let Some(win) = web_sys::window() {
+                    let cb = Closure::<dyn FnMut()>::new(move || {
+                        set_pose_idx.update(|i| *i = (*i + 1) % POSES.len());
+                    });
+                    let _ = win.set_interval_with_callback_and_timeout_and_arguments_0(
+                        cb.as_ref().unchecked_ref(),
+                        4200,
+                    );
+                    cb.forget();
+                }
+            });
+
+            let unit_send = unit.to_string();
+            let year_send = year.to_string();
+            let send_msg = move |q_raw: String| {
+                let q = q_raw.trim().to_string();
+                if q.is_empty() {
+                    return;
+                }
+                set_pose_idx.set(2); // Thinking gesture
+                let reply = format!(
+                    "Ringkasan NARA ({} • {}): berdasarkan pertanyaan \"{q}\", capaian IKP-01 tercatat 77,7% (target ≥ 85%), kepatuhan SPM rawat inap 94%, dan terdapat laporan keselamatan pasien pada tahap verifikasi.",
+                    unit_send, year_send
+                );
+                set_messages.update(|m| {
+                    m.push(("user".to_string(), q));
+                    m.push(("ai".to_string(), reply));
+                });
+                set_prompt.set(String::new());
+                set_pose_idx.set(1); // Happy gesture after responding
+            };
+
+            let quick_prompts = vec![
+                format!("Ringkas indikator {unit} {year}"),
+                "Mana prioritas insiden keselamatan?".to_string(),
+                "Rekomendasi RTL untuk IKP-01".to_string(),
+                "Status kepatuhan SPM terbaru".to_string(),
+            ];
+
+            let send_for_btn = send_msg.clone();
+            let send_for_key = send_msg.clone();
 
             view! {
                 <div class="page-head">
                     <div>
                         <div class="crumb">"Akses Cepat / NARA AI"</div>
                         <h1>"NARA AI"</h1>
-                        <p class="subtitle">{format!("Asisten analitik mutu & keselamatan pasien • {unit} • {year} (simulasi)")}</p>
+                        <p class="subtitle">{format!("Asisten analitik mutu & keselamatan pasien • {unit} • {year} (data sintetis)")}</p>
                     </div>
                 </div>
-                <div class="card nara-card">
-                    <div class="chat">
-                        {move || messages.get().into_iter().map(|(role, text)| {
-                            let cls = if role == "user" { "msg user" } else { "msg ai" };
-                            view! {
-                                <div class=cls>
-                                    <div class="bubble">{text}</div>
+
+                <div class="nara-studio">
+                    <section class="nara-stage" aria-label="Panggung animasi NARA AI">
+                        <div class="nara-stage-top">
+                            <span class="nara-brand-pill">
+                                <img src="./models/nara/aureka-app-icon.png" alt="Logo AUREKA"/>
+                                <span>"NARA AI v2"</span>
+                            </span>
+                            <span class="nara-live-badge">
+                                <span class="nara-live-dot" aria-hidden="true"></span>
+                                <span>"Aktif Otomatis"</span>
+                            </span>
+                        </div>
+
+                        <div class="nara-mascot-viewport">
+                            <div class="nara-aura" aria-hidden="true"></div>
+                            <div class="nara-orbit" aria-hidden="true"></div>
+                            <div class=move || format!("nara-avatar-wrap pose-{}", POSES[pose_idx.get()].0)>
+                                <img
+                                    class="nara-avatar-img"
+                                    src=move || POSES[pose_idx.get()].2
+                                    alt=move || format!("NARA AI pose {}", POSES[pose_idx.get()].1)
+                                />
+                            </div>
+                        </div>
+
+                        <div>
+                            <div class="nara-caption">
+                                <strong>{move || format!("Mode Gesture: {}", POSES[pose_idx.get()].1)}</strong>
+                                <span>{move || POSES[pose_idx.get()].3}</span>
+                            </div>
+                            <div class="nara-pose-dots">
+                                {POSES.iter().enumerate().map(|(i, (_, label, _, _))| {
+                                    view! {
+                                        <button
+                                            type="button"
+                                            class="nara-pose-pill"
+                                            class:active=move || pose_idx.get() == i
+                                            on:click=move |_| set_pose_idx.set(i)
+                                        >{*label}</button>
+                                    }
+                                }).collect_view()}
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="nara-chat-panel" aria-label="Percakapan NARA AI">
+                        <div class="nara-chat-head">
+                            <div class="nara-chat-head-left">
+                                <img class="nara-mini-avatar" src="./models/nara/nara_headset_avatar.png" alt="NARA AI"/>
+                                <div>
+                                    <strong>"NARA Intelligence"</strong>
+                                    <span>{format!("Konteks aktif: {unit} • Tahun {year}")}</span>
                                 </div>
-                            }
-                        }).collect_view()}
-                    </div>
-                    <div class="chat-input">
-                        <input
-                            type="text"
-                            class="input"
-                            placeholder="Tulis pertanyaan untuk NARA…"
-                            prop:value=move || prompt.get()
-                            on:input=move |ev| set_prompt.set(event_target_value(&ev))
-                        />
-                        <button class="btn btn-primary" on:click=move |_| {
-                            let q = prompt.get();
-                            if !q.trim().is_empty() {
-                                let reply = format!(
-                                    "Ringkasan NARA ({} • {}): untuk \"{q}\", capaian IKP-01 tercatat 77,7% (target ≥ 85%), SPM rawat inap 94%, dan terdapat laporan keselamatan pasien yang perlu verifikasi.",
-                                    unit_owned, year_owned
-                                );
-                                set_messages.update(|m| {
-                                    m.push(("user".to_string(), q));
-                                    m.push(("ai".to_string(), reply));
-                                });
-                                set_prompt.set(String::new());
-                            }
-                        }>"Kirim"</button>
-                    </div>
+                            </div>
+                            <span class="chip success">"Siap"</span>
+                        </div>
+
+                        <div class="nara-quick-prompts">
+                            {quick_prompts.into_iter().map(|qp| {
+                                let qp_click = qp.clone();
+                                let send_chip = send_msg.clone();
+                                view! {
+                                    <button
+                                        type="button"
+                                        class="nara-prompt-chip"
+                                        on:click=move |_| send_chip(qp_click.clone())
+                                    >{qp}</button>
+                                }
+                            }).collect_view()}
+                        </div>
+
+                        <div class="nara-chat-stream">
+                            {move || messages.get().into_iter().map(|(role, text)| {
+                                let is_user = role == "user";
+                                view! {
+                                    <div class=if is_user { "nara-msg user" } else { "nara-msg ai" }>
+                                        {(!is_user).then(|| view! {
+                                            <img class="nara-msg-avatar" src="./models/nara/nara_headset_avatar.png" alt="NARA"/>
+                                        })}
+                                        <div class="nara-msg-bubble">{text}</div>
+                                    </div>
+                                }
+                            }).collect_view()}
+                        </div>
+
+                        <div class="nara-chat-compose">
+                            <input
+                                type="text"
+                                class="input"
+                                placeholder="Tulis pertanyaan untuk NARA AI…"
+                                prop:value=move || prompt.get()
+                                on:input=move |ev| set_prompt.set(event_target_value(&ev))
+                                on:keydown=move |ev| {
+                                    if ev.key() == "Enter" {
+                                        send_for_key(prompt.get_untracked());
+                                    }
+                                }
+                            />
+                            <button
+                                type="button"
+                                class="nara-send-btn"
+                                on:click=move |_| send_for_btn(prompt.get_untracked())
+                            >"Kirim"</button>
+                        </div>
+                    </section>
                 </div>
             }.into_any()
         }
