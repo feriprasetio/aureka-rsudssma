@@ -193,7 +193,7 @@ try {
   assert.equal(await page.locator("#mode, #theme").filter({visible:true}).count(),0);
   await page.goto(base.href+"#landing");
   await page.locator("#public-landing").waitFor();
-  assert.equal(await page.locator("#public-landing .public-indicator-catalog tbody tr").count(),13);
+  assert.equal(await page.locator("#public-landing .public-indicator-catalog").count(),0);
   await assertInternal(page);
   await page.locator('#landing-verifikasi').getByText(/Hubungi unit penerbit/).waitFor();
   await page.locator("#gateway-access").click();
