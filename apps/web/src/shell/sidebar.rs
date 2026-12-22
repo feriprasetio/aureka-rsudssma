@@ -43,7 +43,7 @@ pub fn shell_nav_groups() -> Vec<NavGroup> {
                     slug: "clinical-pathway".to_string(),
                     label: "Clinical Pathway".to_string(),
                     icon: "stethoscope".to_string(),
-                    count: Some(4),
+                    count: None,
                 },
                 NavItem {
                     slug: "nara".to_string(),
@@ -61,19 +61,19 @@ pub fn shell_nav_groups() -> Vec<NavGroup> {
                     slug: "quality".to_string(),
                     label: "Indikator Mutu".to_string(),
                     icon: "activity".to_string(),
-                    count: Some(12),
+                    count: None,
                 },
                 NavItem {
                     slug: "safety".to_string(),
                     label: "Keselamatan Pasien".to_string(),
                     icon: "shield-alert".to_string(),
-                    count: Some(3),
+                    count: None,
                 },
                 NavItem {
                     slug: "risk".to_string(),
                     label: "Manajemen Risiko".to_string(),
                     icon: "alert-triangle".to_string(),
-                    count: Some(5),
+                    count: None,
                 },
                 NavItem {
                     slug: "spm".to_string(),
@@ -109,7 +109,7 @@ pub fn shell_nav_groups() -> Vec<NavGroup> {
                     slug: "program-rtl".to_string(),
                     label: "Program & RTL".to_string(),
                     icon: "clipboard-check".to_string(),
-                    count: Some(2),
+                    count: None,
                 },
                 NavItem {
                     slug: "staff".to_string(),

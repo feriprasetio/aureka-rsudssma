@@ -2,19 +2,27 @@
 
 use crate::shell::{
     command_palette::{CommandAction, CommandItem, CommandPalette},
-    controls::{NativeSelect, SelectOption},
+    controls::{NativeSelect, SelectOption, ToggleSwitch},
     header::Header,
+    icons::Icon,
     overlays::{ConfirmModal, ContextMenu, ContextMenuState, Toast, ToastMessage},
     sidebar::{Sidebar, breadcrumb_for_slug, shell_nav_groups},
 };
+use gloo_net::http::Request;
 use leptos::prelude::*;
-use serde_json::Value;
-use std::collections::HashMap;
+use serde_json::{Value, json};
+use wasm_bindgen_futures::spawn_local;
 use web_sys::wasm_bindgen::JsCast;
 use web_sys::wasm_bindgen::closure::Closure;
 
-const DATA_JSON: &str = include_str!("../data.json");
-const ICONS_JSON: &str = include_str!("../icons.json");
+const DEFAULT_API_ORIGIN: &str = "https://aureka-github-auth.feri-prasetio.workers.dev";
+
+fn api_origin() -> &'static str {
+    match option_env!("AUREKA_API_ORIGIN") {
+        Some(v) if !v.is_empty() => v,
+        _ => DEFAULT_API_ORIGIN,
+    }
+}
 
 const UNITS: &[&str] = &[
     "Semua Unit",
@@ -30,8 +38,6 @@ const UNITS: &[&str] = &[
     "Komite PPI",
     "Komite Mutu",
 ];
-
-const YEARS: &[&str] = &["2026", "2025", "2024"];
 
 const THEMES: &[(&str, &str)] = &[
     ("alkadrie", "Alkadrie"),
@@ -103,160 +109,158 @@ fn current_hash() -> String {
         .unwrap_or_default()
 }
 
-pub fn navigate(slug: &str, id: Option<&str>) {
-    if let Some(w) = web_sys::window() {
+fn navigate(slug: &str, id: Option<&str>) {
+    if let Some(win) = web_sys::window() {
         let target = match id {
             Some(i) if !i.is_empty() => format!("#/{slug}/{i}"),
             _ => format!("#/{slug}"),
         };
-        let _ = w.location().set_hash(&target);
+        let _ = win.location().set_hash(&target);
     }
-}
-
-fn unwrap_array(v: &Value) -> Vec<Value> {
-    if let Some(arr) = v.as_array() {
-        return arr.clone();
-    }
-    if let Some(arr) = v.get("value").and_then(|x| x.as_array()) {
-        return arr.clone();
-    }
-    Vec::new()
-}
-
-fn str_field(v: &Value, key: &str) -> String {
-    v.get(key)
-        .and_then(|x| match x {
-            Value::String(s) => Some(s.clone()),
-            Value::Number(n) => Some(n.to_string()),
-            Value::Bool(b) => Some(if *b {
-                "Ya".to_string()
-            } else {
-                "Tidak".to_string()
-            }),
-            _ => None,
-        })
-        .unwrap_or_default()
 }
 
 fn storage_get(key: &str) -> Option<String> {
-    web_sys::window()
-        .and_then(|w| w.local_storage().ok().flatten())
-        .and_then(|s| s.get_item(key).ok().flatten())
+    web_sys::window()?
+        .local_storage()
+        .ok()
+        .flatten()?
+        .get_item(key)
+        .ok()
+        .flatten()
 }
 
 fn storage_set(key: &str, val: &str) {
-    if let Some(s) = web_sys::window().and_then(|w| w.local_storage().ok().flatten()) {
-        let _ = s.set_item(key, val);
+    if let Some(st) = web_sys::window()
+        .and_then(|w| w.local_storage().ok())
+        .flatten()
+    {
+        let _ = st.set_item(key, val);
     }
 }
 
-fn resolve_mode(mode: &str) -> &'static str {
-    match mode {
-        "dark" => "dark",
-        "light" => "light",
-        _ => {
-            let prefers_dark = web_sys::window()
-                .and_then(|w| w.match_media("(prefers-color-scheme: dark)").ok().flatten())
-                .map(|m| m.matches())
-                .unwrap_or(false);
-            if prefers_dark { "dark" } else { "light" }
-        }
+fn session_get(key: &str) -> Option<String> {
+    web_sys::window()?
+        .session_storage()
+        .ok()
+        .flatten()?
+        .get_item(key)
+        .ok()
+        .flatten()
+}
+
+fn session_set(key: &str, val: &str) {
+    if let Some(st) = web_sys::window()
+        .and_then(|w| w.session_storage().ok())
+        .flatten()
+    {
+        let _ = st.set_item(key, val);
+    }
+}
+
+fn session_remove(key: &str) {
+    if let Some(st) = web_sys::window()
+        .and_then(|w| w.session_storage().ok())
+        .flatten()
+    {
+        let _ = st.remove_item(key);
     }
 }
 
 fn apply_theme_and_mode(theme: &str, mode: &str) {
-    let valid_theme = match theme {
-        "minimalis" | "modern" | "alkadrie" => theme,
-        _ => "alkadrie",
-    };
-    let resolved = resolve_mode(mode);
-    if let Some(el) = web_sys::window()
-        .and_then(|w| w.document())
-        .and_then(|d| d.document_element())
+    if let Some(doc) = web_sys::window().and_then(|w| w.document())
+        && let Some(root) = doc.document_element()
     {
-        let _ = el.set_attribute("data-theme", valid_theme);
-        let _ = el.set_attribute("data-mode", resolved);
+        let _ = root.set_attribute("data-theme", theme);
+        let _ = root.set_attribute("data-mode", mode);
     }
 }
 
-fn icon_svg(icons: &HashMap<String, String>, name: &str) -> String {
-    let path = icons
-        .get(name)
-        .map(|s| s.as_str())
-        .unwrap_or("<circle cx=\"12\" cy=\"12\" r=\"9\"/>");
-    format!(
-        "<svg class=\"icon\" viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\">{path}</svg>"
-    )
+#[derive(Clone, Debug, PartialEq)]
+struct LiveSession {
+    email: String,
+    role: String,
+    token: String,
 }
 
-fn matches_unit(text: &str, selected_unit: &str) -> bool {
-    if selected_unit == "Semua Unit" {
-        return true;
-    }
-    text.to_lowercase().contains(&selected_unit.to_lowercase())
+#[derive(Clone, Debug, PartialEq)]
+struct CatalogIndicator {
+    code: String,
+    name: String,
+    category: String,
+    target: String,
 }
 
-fn badge_tone_class(status: &str) -> &'static str {
-    match status {
-        "danger" | "error" | "critical" => "danger",
-        "warning" | "warn" => "warning",
-        "success" | "good" | "ok" => "success",
-        "info" => "info",
-        _ => "neutral",
-    }
-}
-
-fn status_pill_html(status: &str, text: &str) -> AnyView {
-    let cls = format!("chip {}", badge_tone_class(status));
-    view! { <span class=cls>{text.to_string()}</span> }.into_any()
-}
-
-fn spark_bars(values: &[Value]) -> AnyView {
-    let nums: Vec<f64> = values.iter().filter_map(|v| v.as_f64()).collect();
-    let max = nums.iter().copied().fold(1.0_f64, f64::max);
-    view! {
-        <div class="spark" aria-hidden="true">
-            {nums.into_iter().map(|n| {
-                let pct = ((n / max) * 100.0).clamp(15.0, 100.0);
-                let style = format!("height:{pct:.0}%");
-                view! { <i style=style></i> }
-            }).collect_view()}
-        </div>
-    }
-    .into_any()
+fn parse_catalog_items(val: &Value) -> Vec<CatalogIndicator> {
+    let arr = val
+        .get("indicators")
+        .or_else(|| val.get("items"))
+        .or_else(|| val.get("data"))
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+    arr.into_iter()
+        .map(|item| CatalogIndicator {
+            code: item
+                .get("code")
+                .or_else(|| item.get("indicator_code"))
+                .and_then(|v| v.as_str())
+                .unwrap_or("-")
+                .to_string(),
+            name: item
+                .get("name")
+                .or_else(|| item.get("title"))
+                .and_then(|v| v.as_str())
+                .unwrap_or("-")
+                .to_string(),
+            category: item
+                .get("category")
+                .or_else(|| item.get("group"))
+                .and_then(|v| v.as_str())
+                .unwrap_or("Mutu")
+                .to_string(),
+            target: item
+                .get("target")
+                .or_else(|| item.get("target_label"))
+                .and_then(|v| v.as_str())
+                .unwrap_or("-")
+                .to_string(),
+        })
+        .collect()
 }
 
 #[component]
 pub fn AurekaApp() -> impl IntoView {
-    let data: Value = serde_json::from_str(DATA_JSON).unwrap_or(Value::Null);
-    let icons: HashMap<String, String> = serde_json::from_str(ICONS_JSON).unwrap_or_default();
-    let data_stored = StoredValue::new(data);
-    let icons_stored = StoredValue::new(icons);
-
     let init_theme = storage_get("aureka-theme").unwrap_or_else(|| "alkadrie".to_string());
     let init_mode = storage_get("aureka-mode").unwrap_or_else(|| "light".to_string());
     let init_unit = storage_get("aureka-unit").unwrap_or_else(|| "Semua Unit".to_string());
     let init_year = storage_get("aureka-year").unwrap_or_else(|| "2026".to_string());
-    apply_theme_and_mode(&init_theme, &init_mode);
-
     let init_collapsed = storage_get("aureka-sidebar-collapsed").as_deref() == Some("1");
+    apply_theme_and_mode(&init_theme, &init_mode);
 
     let (route, set_route) = signal(parse_hash(&current_hash()));
     let (sidebar_open, set_sidebar_open) = signal(false);
     let (sidebar_collapsed, set_sidebar_collapsed) = signal(init_collapsed);
-    let (sim_open, set_sim_open) = signal(false);
-    let (sim_state, set_sim_state) = signal("normal".to_string());
     let (theme, set_theme) = signal(init_theme);
     let (mode, set_mode) = signal(init_mode);
     let (selected_unit, set_selected_unit) = signal(init_unit);
     let (selected_year, set_selected_year) = signal(init_year);
     let (cmd_open, set_cmd_open) = signal(false);
     let (cmd_query, set_cmd_query) = signal(String::new());
-    let (import_open, set_import_open) = signal(false);
-    let (unread_count, set_unread_count) = signal(3usize);
+    let (unread_count, set_unread_count) = signal(0usize);
     let (logout_confirm_open, set_logout_confirm_open) = signal(false);
     let (context_menu, set_context_menu) = signal(Option::<ContextMenuState>::None);
     let (toast, set_toast) = signal(Option::<ToastMessage>::None);
+
+    // Live Neon & Supabase Auth State
+    let (session, set_session) = signal(Option::<LiveSession>::None);
+    let (auth_email, set_auth_email) = signal(String::new());
+    let (auth_password, set_auth_password) = signal(String::new());
+    let (auth_busy, set_auth_busy) = signal(false);
+    let (auth_error, set_auth_error) = signal(Option::<String>::None);
+    let (catalog_items, set_catalog_items) = signal(Vec::<CatalogIndicator>::new());
+    let (catalog_loading, set_catalog_loading) = signal(false);
+    let (neon_status, set_neon_status) = signal("Menunggu autentikasi".to_string());
+    let (compact_density, set_compact_density) = signal(false);
 
     let show_toast = move |msg: &str| {
         set_toast.set(Some(ToastMessage {
@@ -268,6 +272,77 @@ pub fn AurekaApp() -> impl IntoView {
             std::time::Duration::from_secs(4),
         );
     };
+
+    let fetch_neon_catalog = move |token: String| {
+        set_catalog_loading.set(true);
+        spawn_local(async move {
+            let url = format!("{}/api/v1/quality/catalog", api_origin());
+            let resp = Request::post(&url)
+                .header("Authorization", &format!("Bearer {token}"))
+                .send()
+                .await;
+            match resp {
+                Ok(r) if r.ok() => {
+                    if let Ok(val) = r.json::<Value>().await {
+                        set_catalog_items.set(parse_catalog_items(&val));
+                        set_neon_status.set("Terhubung ke Neon PostgreSQL".to_string());
+                    }
+                }
+                Ok(r) if r.status() == 401 => {
+                    session_remove("aureka-session-token");
+                    set_session.set(None);
+                    set_neon_status.set("Sesi berakhir — silakan masuk kembali".to_string());
+                }
+                _ => {
+                    set_neon_status.set("Gagal memuat katalog dari Neon".to_string());
+                }
+            }
+            set_catalog_loading.set(false);
+        });
+    };
+
+    // Restore active session from sessionStorage and validate against Neon
+    Effect::new(move |_| {
+        if let Some(token) = session_get("aureka-session-token")
+            && !token.is_empty()
+        {
+            set_neon_status.set("Memverifikasi sesi Neon…".to_string());
+            spawn_local(async move {
+                let url = format!("{}/api/v1/managed/active", api_origin());
+                let resp = Request::get(&url)
+                    .header("Authorization", &format!("Bearer {token}"))
+                    .send()
+                    .await;
+                if let Ok(r) = resp
+                    && r.ok()
+                    && let Ok(val) = r.json::<Value>().await
+                {
+                    let email = val
+                        .get("email")
+                        .or_else(|| val.get("user").and_then(|u| u.get("email")))
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("Pengguna AUREKA")
+                        .to_string();
+                    let role = val
+                        .get("role_code")
+                        .or_else(|| val.get("role"))
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("STAFF")
+                        .to_string();
+                    set_session.set(Some(LiveSession {
+                        email,
+                        role,
+                        token: token.clone(),
+                    }));
+                    set_neon_status.set("Terhubung ke Neon PostgreSQL".to_string());
+                    fetch_neon_catalog(token);
+                } else {
+                    session_remove("aureka-session-token");
+                    set_neon_status.set("Menunggu autentikasi".to_string());
+                }
+            });
+        }
+    });
 
     let toggle_sidebar_desktop = move || {
         set_sidebar_collapsed.update(|v| {
@@ -304,8 +379,6 @@ pub fn AurekaApp() -> impl IntoView {
                         toggle_sidebar_desktop();
                     } else if ev.key() == "Escape" {
                         set_cmd_open.set(false);
-                        set_sim_open.set(false);
-                        set_import_open.set(false);
                         set_logout_confirm_open.set(false);
                         set_context_menu.set(None);
                         set_sidebar_open.set(false);
@@ -317,9 +390,7 @@ pub fn AurekaApp() -> impl IntoView {
         }
     });
 
-    let sim_options = data_stored.with_value(|d| unwrap_array(&d["SIM_OPTIONS"]));
-
-    // Build Command Palette items (routes + theme/mode + sidebar toggle)
+    // Build Command Palette items
     let mut cmd_items: Vec<CommandItem> = Vec::new();
     for group in shell_nav_groups() {
         for item in group.items {
@@ -408,6 +479,94 @@ pub fn AurekaApp() -> impl IntoView {
         storage_set("aureka-unit", &u);
     });
 
+    let do_login = move |ev: web_sys::SubmitEvent| {
+        ev.prevent_default();
+        let email = auth_email.get_untracked().trim().to_string();
+        let password = auth_password.get_untracked();
+        if email.is_empty() || password.is_empty() {
+            set_auth_error.set(Some("Email dan kata sandi wajib diisi.".to_string()));
+            return;
+        }
+        set_auth_busy.set(true);
+        set_auth_error.set(None);
+        spawn_local(async move {
+            let url = format!("{}/api/v1/managed/supabase-login", api_origin());
+            let body = json!({ "email": email, "password": password });
+            let req = Request::post(&url)
+                .header("Content-Type", "application/json")
+                .body(body.to_string());
+            match req {
+                Ok(built) => match built.send().await {
+                    Ok(resp) if resp.ok() => {
+                        if let Ok(val) = resp.json::<Value>().await {
+                            let token = val
+                                .get("access_token")
+                                .or_else(|| val.get("token"))
+                                .and_then(|v| v.as_str())
+                                .unwrap_or_default()
+                                .to_string();
+                            let role = val
+                                .get("session")
+                                .and_then(|s| s.get("role_code"))
+                                .and_then(|v| v.as_str())
+                                .unwrap_or("STAFF")
+                                .to_string();
+                            if !token.is_empty() {
+                                session_set("aureka-session-token", &token);
+                                set_session.set(Some(LiveSession {
+                                    email: email.clone(),
+                                    role,
+                                    token: token.clone(),
+                                }));
+                                set_auth_password.set(String::new());
+                                set_neon_status.set("Terhubung ke Neon PostgreSQL".to_string());
+                                fetch_neon_catalog(token);
+                                show_toast("Berhasil masuk ke AUREKA.");
+                            } else {
+                                set_auth_error.set(Some(
+                                    "Token sesi tidak diterima dari server.".to_string(),
+                                ));
+                            }
+                        }
+                    }
+                    Ok(resp) => {
+                        let status = resp.status();
+                        set_auth_error.set(Some(format!(
+                            "Gagal masuk (HTTP {status}). Periksa email dan kata sandi Anda."
+                        )));
+                    }
+                    Err(_) => {
+                        set_auth_error.set(Some(
+                            "Tidak dapat menghubungi gateway Cloudflare Worker / Neon.".to_string(),
+                        ));
+                    }
+                },
+                Err(_) => {
+                    set_auth_error.set(Some("Gagal membentuk permintaan login.".to_string()));
+                }
+            }
+            set_auth_busy.set(false);
+        });
+    };
+
+    let do_logout = move || {
+        let tok = session.get_untracked().map(|s| s.token);
+        session_remove("aureka-session-token");
+        set_session.set(None);
+        set_catalog_items.set(Vec::new());
+        set_neon_status.set("Menunggu autentikasi".to_string());
+        if let Some(token) = tok {
+            spawn_local(async move {
+                let url = format!("{}/api/v1/managed/logout", api_origin());
+                let _ = Request::post(&url)
+                    .header("Authorization", &format!("Bearer {token}"))
+                    .send()
+                    .await;
+            });
+        }
+        show_toast("Anda telah keluar dari sesi AUREKA.");
+    };
+
     view! {
         <a href="#main" class="skip-link">"Lewati ke konten utama"</a>
 
@@ -433,7 +592,6 @@ pub fn AurekaApp() -> impl IntoView {
                     unread_count=unread_count
                     on_mark_all_read=Callback::new(move |_| {
                         set_unread_count.set(0);
-                        show_toast("Semua notifikasi ditandai sudah dibaca.");
                     })
                     on_navigate=on_navigate
                     theme=theme
@@ -444,8 +602,7 @@ pub fn AurekaApp() -> impl IntoView {
                 />
 
                 <main id="main" class="canvas aureka-canvas" tabindex="-1">
-                    // Global Per-Unit Context Bar using Custom Native Select
-                    <div class="context-bar" role="region" aria-label="Filter lembar kerja per unit">
+                    <div class="context-bar" role="region" aria-label="Filter unit kerja dan status koneksi Neon">
                         <div class="ctx-chips">
                             <span class="chip info">"Unit Kerja"</span>
                             <NativeSelect
@@ -458,128 +615,158 @@ pub fn AurekaApp() -> impl IntoView {
                             <span class="chip neutral tabular-nums">
                                 {move || format!("{} • {}", selected_unit.get(), selected_year.get())}
                             </span>
-                            <button
-                                type="button"
-                                class="aureka-btn aureka-btn-secondary"
-                                id="importBtn"
-                                on:click=move |_| set_import_open.set(true)
-                            >
-                                "Impor Data"
-                            </button>
-                            <button
-                                type="button"
-                                id="simBtn"
-                                class="aureka-btn aureka-btn-secondary"
-                                aria-haspopup="true"
-                                aria-expanded=move || sim_open.get().to_string()
-                                on:click=move |_| set_sim_open.update(|v| *v = !*v)
-                            >
-                                {move || format!("Sim: {}", sim_state.get())}
-                            </button>
+                            <span class="chip" class:success=move || session.get().is_some()>
+                                {move || neon_status.get()}
+                            </span>
                         </div>
                     </div>
 
                     {move || {
-                        let st = sim_state.get();
-                        if st == "loading" {
+                        let r = route.get();
+                        let sess = session.get();
+
+                        // Settings route is accessible anytime
+                        if r.slug == "settings-system" {
                             return view! {
-                                <div class="empty-state">
-                                    <h3>"Memuat lembar kerja…"</h3>
-                                    <p class="hint">{format!("Menarik data sintetis untuk {} tahun {}.", selected_unit.get(), selected_year.get())}</p>
-                                </div>
-                            }.into_any();
-                        }
-                        if st == "offline" || st == "error" || st == "unauthorized" {
-                            return view! {
-                                <div class="error-state">
-                                    <h3>{format!("Simulasi state: {st}")}</h3>
-                                    <p>"Ini adalah simulasi kontrak UI. Pilih 'Normal' di Simulator untuk kembali."</p>
-                                    <button class="btn btn-primary" on:click=move |_| set_sim_state.set("normal".to_string())>"Kembali ke Normal"</button>
-                                </div>
+                                <section class="card" style="max-width:640px;padding:20px">
+                                    <h2 style="margin:0 0 12px;font-size:17px">"Pengaturan Sistem"</h2>
+                                    <ToggleSwitch
+                                        label="Mode Kerapatan Ringkas"
+                                        description="Mengurangi jarak vertikal pada tabel dan daftar kerja."
+                                        checked=compact_density
+                                        on_toggle=Callback::new(move |v| set_compact_density.set(v))
+                                    />
+                                    <div style="margin-top:16px;font-size:12.5px;color:var(--muted)">
+                                        <div>{format!("Gateway API: {}", api_origin())}</div>
+                                        <div>{move || format!("Status Database: {}", neon_status.get())}</div>
+                                    </div>
+                                </section>
                             }.into_any();
                         }
 
-                        let r = route.get();
-                        let d = data_stored.get_value();
-                        let ic = icons_stored.get_value();
-                        let unit = selected_unit.get();
-                        let year = selected_year.get();
-                        view! {
-                            <div>
-                                {(st != "normal").then(|| view! {
-                                    <div class="banner warning">
-                                        <div class="banner-body">
-                                            <strong>{format!("Simulator aktif: {st}")}</strong>
-                                            " — menampilkan perilaku state UI."
+                        // If not signed in, show real Supabase Auth -> Cloudflare Worker -> Neon login card
+                        let Some(active_sess) = sess else {
+                            return view! {
+                                <section class="card" style="max-width:440px;margin:28px auto;padding:24px">
+                                    <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
+                                        <Icon name="shield" size=20/>
+                                        <div>
+                                            <h2 style="margin:0;font-size:17px">"Masuk ke AUREKA"</h2>
+                                            <p style="margin:2px 0 0;font-size:12.5px;color:var(--muted)">
+                                                "Autentikasi terhubung langsung ke Cloudflare Worker & Neon PostgreSQL."
+                                            </p>
                                         </div>
-                                        <button class="btn btn-sm" on:click=move |_| set_sim_state.set("normal".to_string())>"Reset"</button>
                                     </div>
-                                })}
-                                {render_route(
-                                    &r,
-                                    &d,
-                                    &ic,
-                                    &unit,
-                                    &year,
-                                    theme,
-                                    set_theme,
-                                    mode,
-                                    set_mode,
-                                    selected_unit,
-                                    set_selected_unit,
-                                    selected_year,
-                                    set_selected_year,
-                                    show_toast,
-                                )}
-                            </div>
+                                    <form on:submit=do_login style="display:flex;flex-direction:column;gap:12px">
+                                        <label style="display:flex;flex-direction:column;gap:4px;font-size:13px">
+                                            <span>"Email RSUD SSMA"</span>
+                                            <input
+                                                type="email"
+                                                class="input"
+                                                required=true
+                                                autocomplete="username"
+                                                placeholder="nama@rsudssma.go.id"
+                                                prop:value=move || auth_email.get()
+                                                on:input=move |ev| set_auth_email.set(event_target_value(&ev))
+                                            />
+                                        </label>
+                                        <label style="display:flex;flex-direction:column;gap:4px;font-size:13px">
+                                            <span>"Kata Sandi"</span>
+                                            <input
+                                                type="password"
+                                                class="input"
+                                                required=true
+                                                autocomplete="current-password"
+                                                placeholder="Masukkan kata sandi"
+                                                prop:value=move || auth_password.get()
+                                                on:input=move |ev| set_auth_password.set(event_target_value(&ev))
+                                            />
+                                        </label>
+                                        {move || auth_error.get().map(|err| view! {
+                                            <div class="banner danger" style="margin:0;padding:8px 10px;font-size:12.5px">{err}</div>
+                                        })}
+                                        <button
+                                            type="submit"
+                                            class="aureka-btn aureka-btn-primary"
+                                            disabled=move || auth_busy.get()
+                                            style="height:38px;margin-top:4px"
+                                        >
+                                            {move || if auth_busy.get() { "Menghubungkan ke Neon…" } else { "Masuk" }}
+                                        </button>
+                                    </form>
+                                </section>
+                            }.into_any();
+                        };
+
+                        // Authenticated view: show real Neon PostgreSQL data
+                        let (_, page_title) = breadcrumb_for_slug(&r.slug);
+                        let items = catalog_items.get();
+                        let loading = catalog_loading.get();
+                        view! {
+                            <section class="card" style="padding:20px">
+                                <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px">
+                                    <div>
+                                        <h2 style="margin:0;font-size:17px">{page_title}</h2>
+                                        <p style="margin:4px 0 0;font-size:12.5px;color:var(--muted)">
+                                            {format!("Sesi aktif: {} ({}) • Unit: {} • Tahun: {}", active_sess.email, active_sess.role, selected_unit.get(), selected_year.get())}
+                                        </p>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        class="aureka-btn aureka-btn-secondary"
+                                        on:click=move |_| fetch_neon_catalog(active_sess.token.clone())
+                                    >
+                                        "Muat Ulang Neon"
+                                    </button>
+                                </div>
+
+                                {if loading {
+                                    view! {
+                                        <div class="empty-state">
+                                            <p>"Memuat data langsung dari Neon PostgreSQL…"</p>
+                                        </div>
+                                    }.into_any()
+                                } else if items.is_empty() {
+                                    view! {
+                                        <div class="empty-state">
+                                            <Icon name="file-text" size=20/>
+                                            <h3 style="margin:8px 0 4px;font-size:15px">"Belum ada data pada modul ini"</h3>
+                                            <p class="hint">"Data akan tampil secara langsung setelah tercatat di database Neon PostgreSQL."</p>
+                                        </div>
+                                    }.into_any()
+                                } else {
+                                    view! {
+                                        <div style="overflow-x:auto">
+                                            <table class="table">
+                                                <thead>
+                                                    <tr>
+                                                        <th>"Kode"</th>
+                                                        <th>"Indikator"</th>
+                                                        <th>"Kategori"</th>
+                                                        <th>"Target"</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    {items.into_iter().map(|it| view! {
+                                                        <tr>
+                                                            <td class="mono">{it.code}</td>
+                                                            <td>{it.name}</td>
+                                                            <td>{it.category}</td>
+                                                            <td class="tabular-nums">{it.target}</td>
+                                                        </tr>
+                                                    }).collect_view()}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    }.into_any()
+                                }}
+                            </section>
                         }.into_any()
                     }}
                 </main>
             </div>
         </div>
 
-        // Simulator State Drawer
-        <aside
-            id="simDrawer"
-            class="sim-drawer"
-            class:open=move || sim_open.get()
-            role="dialog"
-            aria-label="Simulator state UI"
-        >
-            <div class="sim-head">
-                <h3>"Simulator state"</h3>
-                <button class="icon-btn" on:click=move |_| set_sim_open.set(false) aria-label="Tutup simulator">
-                    <span inner_html=icons_stored.with_value(|ic| icon_svg(ic, "x"))></span>
-                </button>
-            </div>
-            <div class="sim-body">
-                <div class="sim-list">
-                    {sim_options.iter().map(|opt| {
-                        let id = str_field(opt, "id");
-                        let label = str_field(opt, "label");
-                        let id_click = id.clone();
-                        let id_active = id.clone();
-                        view! {
-                            <button
-                                class="btn btn-sm"
-                                class:btn-primary=move || sim_state.get() == id_active
-                                on:click=move |_| {
-                                    set_sim_state.set(id_click.clone());
-                                    set_sim_open.set(false);
-                                }
-                            >
-                                {label}
-                            </button>
-                        }
-                    }).collect_view()}
-                </div>
-                <div class="sim-note">
-                    "State ini mensimulasikan kontrak UI: loading, stale, offline, quota_degraded, filtered_empty, conflict, error, unauthorized. Data tetap sintetis."
-                </div>
-            </div>
-        </aside>
-
-        // Command Palette (Ctrl+K / Cmd+K)
         <CommandPalette
             open=cmd_open
             query=cmd_query
@@ -597,7 +784,6 @@ pub fn AurekaApp() -> impl IntoView {
             })
         />
 
-        // Context Menu
         <ContextMenu
             state=context_menu
             on_close=Callback::new(move |_| set_context_menu.set(None))
@@ -606,37 +792,6 @@ pub fn AurekaApp() -> impl IntoView {
             })
         />
 
-        // Import Center Modal
-        <div
-            class="modal-backdrop"
-            class:open=move || import_open.get()
-            on:click=move |_| set_import_open.set(false)
-        >
-            <div class="modal" role="dialog" aria-label="Import Center" on:click=move |ev| ev.stop_propagation()>
-                <div class="modal-head">
-                    <h3>"Import Center (Simulasi)"</h3>
-                    <button class="icon-btn" on:click=move |_| set_import_open.set(false) aria-label="Tutup">
-                        <span inner_html=icons_stored.with_value(|ic| icon_svg(ic, "x"))></span>
-                    </button>
-                </div>
-                <div class="modal-body">
-                    <div class="dropzone">
-                        <strong>{move || format!("Target: {} • Tahun {}", selected_unit.get(), selected_year.get())}</strong>
-                        <p class="hint">"Unggah berkas XLSX/CSV untuk validasi struktur indikator mutu, realcost, atau sensus harian."</p>
-                    </div>
-                </div>
-                <div class="modal-foot">
-                    <button class="btn" on:click=move |_| set_import_open.set(false)>"Tutup"</button>
-                    <button class="btn btn-primary" on:click=move |_| {
-                        let msg = format!("Validasi impor untuk {} ({}) selesai: 0 error.", selected_unit.get_untracked(), selected_year.get_untracked());
-                        set_import_open.set(false);
-                        show_toast(&msg);
-                    }>"Jalankan Validasi Contoh"</button>
-                </div>
-            </div>
-        </div>
-
-        // Logout Confirmation Modal (Desktop Modal -> Mobile Bottom Action Sheet)
         <ConfirmModal
             open=logout_confirm_open
             title="Keluar dari Sesi AUREKA?"
@@ -646,880 +801,14 @@ pub fn AurekaApp() -> impl IntoView {
             danger=true
             on_confirm=Callback::new(move |_| {
                 set_logout_confirm_open.set(false);
-                show_toast("Sesi simulasi ditutup.");
+                do_logout();
             })
             on_cancel=Callback::new(move |_| set_logout_confirm_open.set(false))
         />
 
-        // 1-Line Toast with optional Undo
         <Toast
             message=toast
             on_dismiss=Callback::new(move |_| set_toast.set(None))
         />
     }
-}
-
-#[allow(clippy::too_many_arguments)]
-fn render_route(
-    route: &Route,
-    data: &Value,
-    icons: &HashMap<String, String>,
-    unit: &str,
-    year: &str,
-    theme: ReadSignal<String>,
-    set_theme: WriteSignal<String>,
-    mode: ReadSignal<String>,
-    set_mode: WriteSignal<String>,
-    selected_unit: ReadSignal<String>,
-    set_selected_unit: WriteSignal<String>,
-    selected_year: ReadSignal<String>,
-    set_selected_year: WriteSignal<String>,
-    show_toast: impl Fn(&str) + Copy + Send + Sync + 'static,
-) -> AnyView {
-    let slug = route.slug.as_str();
-    let detail_id = route.id.clone();
-
-    match slug {
-        "dashboard" => {
-            let kpis = unwrap_array(&data["KPI_DATA"]);
-            let prios = unwrap_array(&data["PRIO_DETAIL"]);
-            let prios_filtered: Vec<(usize, Value)> = prios
-                .into_iter()
-                .enumerate()
-                .filter(|(_, p)| matches_unit(&format!("{} {}", str_field(p, "title"), str_field(p, "metaShort")), unit))
-                .collect();
-            let selected_prio = detail_id.as_deref().and_then(|id| {
-                id.parse::<usize>().ok().and_then(|idx| {
-                    prios_filtered.iter().find(|(i, _)| *i == idx).map(|(_, v)| v.clone())
-                })
-            });
-
-            view! {
-                <div class="page-head">
-                    <div>
-                        <div class="crumb">"AUREKA / Dashboard"</div>
-                        <h1>"Dashboard Mutu & Keselamatan"</h1>
-                        <p class="subtitle">{format!("Ringkasan lembar kerja {unit} • Tahun {year} (data sintetis)")}</p>
-                    </div>
-                </div>
-
-                <div class="kpis">
-                    {kpis.into_iter().map(|k| {
-                        let ic_name = str_field(&k, "ic");
-                        let svg = icon_svg(icons, &ic_name);
-                        let spark = unwrap_array(&k["spark"]);
-                        let cls = str_field(&k, "cls");
-                        view! {
-                            <div class="kpi">
-                                <div class="kpi-top">
-                                    <span class="kpi-label">{str_field(&k, "label")}</span>
-                                    <span class="kpi-icon" inner_html=svg></span>
-                                </div>
-                                <div class="kpi-value">
-                                    {str_field(&k, "value")}
-                                    <span class="unit">{str_field(&k, "unit")}</span>
-                                </div>
-                                <div class="kpi-foot">
-                                    <span class=format!("delta {cls}")>{str_field(&k, "delta")}</span>
-                                    <span class="note">{str_field(&k, "note")}</span>
-                                </div>
-                                {spark_bars(&spark)}
-                            </div>
-                        }
-                    }).collect_view()}
-                </div>
-
-                <div class="dash-grid" style="margin-top:16px">
-                    <div class="card">
-                        <div class="card-head">
-                            <h3>"Prioritas Tindak Lanjut"</h3>
-                            <span class="chip neutral">{format!("{} item", prios_filtered.len())}</span>
-                        </div>
-                        <div class="cp-list">
-                            {if prios_filtered.is_empty() {
-                                view! {
-                                    <div class="filtered-empty">
-                                        <p>{format!("Tidak ada prioritas khusus untuk unit {unit} ({year}).")}</p>
-                                    </div>
-                                }.into_any()
-                            } else {
-                                prios_filtered.into_iter().map(|(idx, p)| {
-                                    let idx_str = idx.to_string();
-                                    let status = str_field(&p, "status");
-                                    let status_text = str_field(&p, "statusText");
-                                    view! {
-                                        <button type="button" class="cp-item" on:click=move |_| navigate("dashboard", Some(&idx_str))>
-                                            <div class="cp-main">
-                                                <strong>{str_field(&p, "title")}</strong>
-                                                <div class="cp-meta">{str_field(&p, "metaShort")}</div>
-                                            </div>
-                                            {status_pill_html(&status, &status_text)}
-                                        </button>
-                                    }
-                                }).collect_view().into_any()
-                            }}
-                        </div>
-                    </div>
-
-                    <div class="card">
-                        <div class="card-head"><h3>"Ringkasan Lembar Kerja"</h3></div>
-                        <div class="kv-list">
-                            <div class="kv"><span>"Unit aktif"</span><strong>{unit.to_string()}</strong></div>
-                            <div class="kv"><span>"Tahun"</span><strong>{year.to_string()}</strong></div>
-                            <div class="kv"><span>"Status data"</span><span class="chip success">"Sintetis aktif"</span></div>
-                            <div class="kv"><span>"Indikator PMKP"</span><strong>"10 profil"</strong></div>
-                            <div class="kv"><span>"Laporan Insiden"</span><strong>"10 kasus"</strong></div>
-                            <div class="kv"><span>"Program & RTL"</span><strong>"5 program"</strong></div>
-                        </div>
-                    </div>
-                </div>
-
-                {selected_prio.map(|p| render_panel("Detail Prioritas", &p, "dashboard"))}
-            }.into_any()
-        }
-        "quality" => {
-            let (cat, set_cat) = signal("Semua".to_string());
-            let (q, set_q) = signal(String::new());
-            let all_rows = unwrap_array(&data["QUALITY_ROWS"]);
-            let unit_owned = unit.to_string();
-            let year_owned = year.to_string();
-            let selected = detail_id.as_deref().and_then(|id| {
-                all_rows.iter().find(|r| str_field(r, "kode") == id).cloned()
-            });
-
-            view! {
-                <div class="page-head">
-                    <div>
-                        <div class="crumb">"PMKP / Indikator Mutu"</div>
-                        <h1>"Indikator Mutu PMKP"</h1>
-                        <p class="subtitle">{format!("Lembar kerja {unit} • Tahun {year}")}</p>
-                    </div>
-                </div>
-                <div class="action-bar">
-                    <div class="tabs">
-                        {["Semua", "IKP", "INM", "IMP-RS", "Unit"].into_iter().map(|c| {
-                            let c_str = c.to_string();
-                            let c_cmp = c_str.clone();
-                            view! {
-                                <button type="button" class="tab" class:active=move || cat.get() == c_cmp on:click=move |_| set_cat.set(c_str.clone())>{c}</button>
-                            }
-                        }).collect_view()}
-                    </div>
-                    <input
-                        type="search"
-                        class="input"
-                        style="max-width:260px"
-                        placeholder="Cari kode atau indikator…"
-                        prop:value=move || q.get()
-                        on:input=move |ev| set_q.set(event_target_value(&ev))
-                    />
-                </div>
-                <div class="card">
-                    <div class="table-wrap">
-                        <table class="table">
-                            <thead>
-                                <tr><th>"Kode"</th><th>"Indikator"</th><th>"Kategori"</th><th>"N / D"</th><th>"Capaian"</th><th>"Target"</th><th>"Status"</th></tr>
-                            </thead>
-                            <tbody>
-                                {move || {
-                                    let active_cat = cat.get();
-                                    let query = q.get().to_lowercase();
-                                    let filtered: Vec<Value> = all_rows.iter().filter(|r| {
-                                        let ok_cat = active_cat == "Semua" || str_field(r, "kat") == active_cat;
-                                        let hay = format!("{} {} {}", str_field(r, "kode"), str_field(r, "nama"), str_field(r, "pic"));
-                                        let ok_q = query.is_empty() || hay.to_lowercase().contains(&query);
-                                        let ok_u = matches_unit(&hay, &unit_owned);
-                                        ok_cat && ok_q && ok_u
-                                    }).cloned().collect();
-                                    if filtered.is_empty() {
-                                        return view! {
-                                            <tr><td colspan="7"><div class="filtered-empty">{format!("Tidak ada indikator untuk {unit_owned} ({year_owned}).")}</div></td></tr>
-                                        }.into_any();
-                                    }
-                                    filtered.into_iter().map(|r| {
-                                        let kode = str_field(&r, "kode");
-                                        let kode_nav = kode.clone();
-                                        let nd = format!("{} / {}", str_field(&r, "n"), str_field(&r, "d"));
-                                        let st = str_field(&r, "status");
-                                        let st_txt = str_field(&r, "statusText");
-                                        view! {
-                                            <tr class="clickable" on:click=move |_| navigate("quality", Some(&kode_nav))>
-                                                <td class="mono"><strong>{kode}</strong></td>
-                                                <td>{str_field(&r, "nama")}</td>
-                                                <td><span class="chip neutral">{str_field(&r, "kat")}</span></td>
-                                                <td class="num">{nd}</td>
-                                                <td class="num"><strong>{str_field(&r, "cap")}</strong></td>
-                                                <td class="num">{str_field(&r, "target")}</td>
-                                                <td>{status_pill_html(&st, &st_txt)}</td>
-                                            </tr>
-                                        }
-                                    }).collect_view().into_any()
-                                }}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-                {selected.map(|item| render_panel("Profil Indikator", &item, "quality"))}
-            }.into_any()
-        }
-        "safety" => {
-            let stages = unwrap_array(&data["SAFETY_STAGES"]);
-            let stage_labels = &data["SAFETY_STAGE_LABEL"];
-            let all_items = unwrap_array(&data["SAFETY_ITEMS"]);
-            let filtered: Vec<Value> = all_items
-                .iter()
-                .filter(|it| matches_unit(&format!("{} {}", str_field(it, "unit"), str_field(it, "title")), unit))
-                .cloned()
-                .collect();
-            let selected = detail_id.as_deref().and_then(|id| {
-                all_items.iter().find(|it| str_field(it, "id") == id).cloned()
-            });
-
-            view! {
-                <div class="page-head">
-                    <div>
-                        <div class="crumb">"PMKP / Keselamatan Pasien"</div>
-                        <h1>"Keselamatan Pasien"</h1>
-                        <p class="subtitle">{format!("Antrean laporan insiden {unit} • Tahun {year}")}</p>
-                    </div>
-                </div>
-                <div class="board">
-                    {stages.into_iter().map(|st_val| {
-                        let st_key = st_val.as_str().unwrap_or_default().to_string();
-                        let st_label = str_field(stage_labels, &st_key);
-                        let col_items: Vec<Value> = filtered.iter().filter(|it| str_field(it, "stage") == st_key).cloned().collect();
-                        view! {
-                            <div class="col">
-                                <div class="col-head">
-                                    <strong>{if st_label.is_empty() { st_key.clone() } else { st_label }}</strong>
-                                    <span class="count">{col_items.len().to_string()}</span>
-                                </div>
-                                {if col_items.is_empty() {
-                                    view! { <div class="hint" style="padding:12px">"Kosong"</div> }.into_any()
-                                } else {
-                                    col_items.into_iter().map(|it| {
-                                        let id = str_field(&it, "id");
-                                        let id_nav = id.clone();
-                                        let tone = str_field(&it, "tone");
-                                        let tag = str_field(&it, "tag");
-                                        view! {
-                                            <div class="col-card clickable" on:click=move |_| navigate("safety", Some(&id_nav))>
-                                                <div class="mono" style="font-size:12px;opacity:.75">{id}</div>
-                                                <strong>{str_field(&it, "title")}</strong>
-                                                <div class="hint">{format!("{} • {}", str_field(&it, "unit"), str_field(&it, "time"))}</div>
-                                                {status_pill_html(&tone, &tag)}
-                                            </div>
-                                        }
-                                    }).collect_view().into_any()
-                                }}
-                            </div>
-                        }
-                    }).collect_view()}
-                </div>
-                {selected.map(|item| render_panel("Detail Insiden", &item, "safety"))}
-            }.into_any()
-        }
-        "spm" => {
-            let rows: Vec<Value> = unwrap_array(&data["SPM_ROWS"])
-                .into_iter()
-                .filter(|r| matches_unit(&str_field(r, "nama"), unit))
-                .collect();
-            let selected = detail_id.as_deref().and_then(|id| {
-                rows.iter().find(|r| str_field(r, "id") == id).cloned()
-            });
-            view! {
-                <div class="page-head">
-                    <div>
-                        <div class="crumb">"Manajemen Rumah Sakit / SPM & SPO"</div>
-                        <h1>"SPM dan SPO"</h1>
-                        <p class="subtitle">{format!("Standar Pelayanan Minimal {unit} • Tahun {year}")}</p>
-                    </div>
-                </div>
-                <div class="card">
-                    <div class="table-wrap">
-                        <table class="table">
-                            <thead><tr><th>"ID"</th><th>"Standar"</th><th>"Target"</th><th>"Capaian"</th><th>"Bukti"</th><th>"Status"</th></tr></thead>
-                            <tbody>
-                                {if rows.is_empty() {
-                                    view! { <tr><td colspan="6"><div class="filtered-empty">{format!("Tidak ada SPM untuk {unit} ({year}).")}</div></td></tr> }.into_any()
-                                } else {
-                                    rows.into_iter().map(|r| {
-                                        let id = str_field(&r, "id");
-                                        let id_nav = id.clone();
-                                        let st = str_field(&r, "status");
-                                        let st_txt = str_field(&r, "statusText");
-                                        view! {
-                                            <tr class="clickable" on:click=move |_| navigate("spm", Some(&id_nav))>
-                                                <td class="mono"><strong>{id}</strong></td>
-                                                <td>{str_field(&r, "nama")}</td>
-                                                <td class="num">{str_field(&r, "target")}</td>
-                                                <td class="num"><strong>{str_field(&r, "cap")}</strong></td>
-                                                <td>{str_field(&r, "bukti")}</td>
-                                                <td>{status_pill_html(&st, &st_txt)}</td>
-                                            </tr>
-                                        }
-                                    }).collect_view().into_any()
-                                }}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-                {selected.map(|item| render_panel("Detail SPM", &item, "spm"))}
-            }.into_any()
-        }
-        "clinical-pathway" => {
-            let rows = unwrap_array(&data["CP_ROWS"]);
-            let selected = detail_id.as_deref().and_then(|id| {
-                rows.iter().find(|r| str_field(r, "id") == id).cloned()
-            });
-            view! {
-                <div class="page-head">
-                    <div>
-                        <div class="crumb">"Peningkatan Kinerja Klinis / Clinical Pathway"</div>
-                        <h1>"Audit Clinical Pathway"</h1>
-                        <p class="subtitle">{format!("Lembar kerja {unit} • Tahun {year}")}</p>
-                    </div>
-                </div>
-                <div class="card">
-                    <div class="table-wrap">
-                        <table class="table">
-                            <thead><tr><th>"ID"</th><th>"Diagnosis"</th><th>"ICD"</th><th>"Versi"</th><th>"Episode"</th><th>"Capaian"</th><th>"Status"</th></tr></thead>
-                            <tbody>
-                                {rows.into_iter().map(|r| {
-                                    let id = str_field(&r, "id");
-                                    let id_nav = id.clone();
-                                    let st = str_field(&r, "status");
-                                    let st_txt = str_field(&r, "statusText");
-                                    view! {
-                                        <tr class="clickable" on:click=move |_| navigate("clinical-pathway", Some(&id_nav))>
-                                            <td class="mono"><strong>{id}</strong></td>
-                                            <td>{str_field(&r, "diag")}</td>
-                                            <td class="mono">{str_field(&r, "icd")}</td>
-                                            <td>{str_field(&r, "versi")}</td>
-                                            <td class="num">{str_field(&r, "episode")}</td>
-                                            <td class="num"><strong>{str_field(&r, "capaian")}</strong></td>
-                                            <td>{status_pill_html(&st, &st_txt)}</td>
-                                        </tr>
-                                    }
-                                }).collect_view()}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-                {selected.map(|item| render_panel("Detail Clinical Pathway", &item, "clinical-pathway"))}
-            }.into_any()
-        }
-        "patient-directory" => {
-            let rows: Vec<Value> = unwrap_array(&data["PATIENT_ROWS"])
-                .into_iter()
-                .filter(|r| matches_unit(&str_field(r, "unit"), unit))
-                .collect();
-            let selected = detail_id.as_deref().and_then(|id| {
-                rows.iter().find(|r| str_field(r, "id") == id).cloned()
-            });
-            view! {
-                <div class="page-head">
-                    <div>
-                        <div class="crumb">"Operasional Klinis / Direktori Pasien"</div>
-                        <h1>"Direktori Pasien"</h1>
-                        <p class="subtitle">{format!("ID opaque tanpa PHI di URL • {unit} • Tahun {year}")}</p>
-                    </div>
-                </div>
-                <div class="card">
-                    <div class="table-wrap">
-                        <table class="table">
-                            <thead><tr><th>"ID"</th><th>"No. RM"</th><th>"Inisial"</th><th>"Unit"</th><th>"Episode"</th><th>"Terakhir"</th><th>"Status"</th></tr></thead>
-                            <tbody>
-                                {if rows.is_empty() {
-                                    view! { <tr><td colspan="7"><div class="filtered-empty">{format!("Tidak ada pasien untuk unit {unit} ({year}).")}</div></td></tr> }.into_any()
-                                } else {
-                                    rows.into_iter().map(|r| {
-                                        let id = str_field(&r, "id");
-                                        let id_nav = id.clone();
-                                        view! {
-                                            <tr class="clickable" on:click=move |_| navigate("patient-directory", Some(&id_nav))>
-                                                <td class="mono"><strong>{id}</strong></td>
-                                                <td class="mono">{str_field(&r, "rm")}</td>
-                                                <td>{str_field(&r, "inisial")}</td>
-                                                <td>{str_field(&r, "unit")}</td>
-                                                <td class="num">{str_field(&r, "episode")}</td>
-                                                <td>{str_field(&r, "last")}</td>
-                                                <td><span class="chip info">{str_field(&r, "status")}</span></td>
-                                            </tr>
-                                        }
-                                    }).collect_view().into_any()
-                                }}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-                {selected.map(|item| render_panel("Detail Pasien", &item, "patient-directory"))}
-            }.into_any()
-        }
-        "program-rtl" => {
-            let rows: Vec<Value> = unwrap_array(&data["PROGRAM_ROWS"])
-                .into_iter()
-                .filter(|r| matches_unit(&format!("{} {}", str_field(r, "pic"), str_field(r, "nama")), unit))
-                .collect();
-            let selected = detail_id.as_deref().and_then(|id| {
-                rows.iter().find(|r| str_field(r, "id") == id).cloned()
-            });
-            view! {
-                <div class="page-head">
-                    <div>
-                        <div class="crumb">"Tata Kelola / Program & RTL"</div>
-                        <h1>"Program & RTL"</h1>
-                        <p class="subtitle">{format!("Program kerja mutu {unit} • Tahun {year}")}</p>
-                    </div>
-                </div>
-                <div class="card">
-                    <div class="table-wrap">
-                        <table class="table">
-                            <thead><tr><th>"ID"</th><th>"Program"</th><th>"PIC"</th><th>"Tenggat"</th><th>"Progres"</th><th>"Status"</th></tr></thead>
-                            <tbody>
-                                {if rows.is_empty() {
-                                    view! { <tr><td colspan="6"><div class="filtered-empty">{format!("Tidak ada program untuk {unit} ({year}).")}</div></td></tr> }.into_any()
-                                } else {
-                                    rows.into_iter().map(|r| {
-                                        let id = str_field(&r, "id");
-                                        let id_nav = id.clone();
-                                        let pct = r.get("progres").and_then(|v| v.as_f64()).unwrap_or(0.0);
-                                        let tone = str_field(&r, "tone");
-                                        let status = str_field(&r, "status");
-                                        view! {
-                                            <tr class="clickable" on:click=move |_| navigate("program-rtl", Some(&id_nav))>
-                                                <td class="mono"><strong>{id}</strong></td>
-                                                <td>{str_field(&r, "nama")}</td>
-                                                <td>{str_field(&r, "pic")}</td>
-                                                <td>{str_field(&r, "due")}</td>
-                                                <td>
-                                                    <div class="bar"><i style=format!("width:{pct:.0}%")></i></div>
-                                                    <span class="hint">{format!("{pct:.0}%")}</span>
-                                                </td>
-                                                <td>{status_pill_html(&tone, &status)}</td>
-                                            </tr>
-                                        }
-                                    }).collect_view().into_any()
-                                }}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-                {selected.map(|item| render_panel("Detail Program & RTL", &item, "program-rtl"))}
-            }.into_any()
-        }
-        "nara" => {
-            const POSES: &[(&str, &str, &str, &str)] = &[
-                (
-                    "hero",
-                    "Hero",
-                    "./models/nara/nara_hero_fullbody.png",
-                    "Siap membantu analisis mutu & keselamatan pasien",
-                ),
-                (
-                    "happy",
-                    "Ceria",
-                    "./models/nara/nara_happy.png",
-                    "Memantau capaian indikator positif",
-                ),
-                (
-                    "thinking",
-                    "Analisis",
-                    "./models/nara/nara_thinking.png",
-                    "Menganalisis tren unit & tahun secara otomatis",
-                ),
-                (
-                    "headset",
-                    "Dukungan",
-                    "./models/nara/nara_headset_avatar.png",
-                    "Mendampingi laporan insiden & rencana tindak lanjut",
-                ),
-            ];
-
-            let (prompt, set_prompt) = signal(String::new());
-            let (pose_idx, set_pose_idx) = signal(0usize);
-            let (messages, set_messages) = signal(vec![(
-                "ai".to_string(),
-                format!(
-                    "Halo! Saya NARA AI v2. Saya siap menganalisis lembar kerja {unit} tahun {year}. Pilih pertanyaan cepat atau ketik pertanyaan Anda."
-                ),
-            )]);
-
-            // Auto-cycle pose, motion, and gesture every 4.2 seconds without needing clicks
-            Effect::new(move |_| {
-                if let Some(win) = web_sys::window() {
-                    let cb = Closure::<dyn FnMut()>::new(move || {
-                        set_pose_idx.update(|i| *i = (*i + 1) % POSES.len());
-                    });
-                    let _ = win.set_interval_with_callback_and_timeout_and_arguments_0(
-                        cb.as_ref().unchecked_ref(),
-                        4200,
-                    );
-                    cb.forget();
-                }
-            });
-
-            let unit_send = unit.to_string();
-            let year_send = year.to_string();
-            let send_msg = move |q_raw: String| {
-                let q = q_raw.trim().to_string();
-                if q.is_empty() {
-                    return;
-                }
-                set_pose_idx.set(2); // Thinking gesture
-                let reply = format!(
-                    "Ringkasan NARA ({} • {}): berdasarkan pertanyaan \"{q}\", capaian IKP-01 tercatat 77,7% (target ≥ 85%), kepatuhan SPM rawat inap 94%, dan terdapat laporan keselamatan pasien pada tahap verifikasi.",
-                    unit_send, year_send
-                );
-                set_messages.update(|m| {
-                    m.push(("user".to_string(), q));
-                    m.push(("ai".to_string(), reply));
-                });
-                set_prompt.set(String::new());
-                set_pose_idx.set(1); // Happy gesture after responding
-            };
-
-            let quick_prompts = vec![
-                format!("Ringkas indikator {unit} {year}"),
-                "Mana prioritas insiden keselamatan?".to_string(),
-                "Rekomendasi RTL untuk IKP-01".to_string(),
-                "Status kepatuhan SPM terbaru".to_string(),
-            ];
-
-            let send_for_btn = send_msg.clone();
-            let send_for_key = send_msg.clone();
-
-            view! {
-                <div class="page-head">
-                    <div>
-                        <div class="crumb">"Akses Cepat / NARA AI"</div>
-                        <h1>"NARA AI"</h1>
-                        <p class="subtitle">{format!("Asisten analitik mutu & keselamatan pasien • {unit} • {year} (data sintetis)")}</p>
-                    </div>
-                </div>
-
-                <div class="nara-studio">
-                    <section class="nara-stage" aria-label="Panggung animasi NARA AI">
-                        <div class="nara-stage-top">
-                            <span class="nara-brand-pill">
-                                <img src="./models/nara/aureka-app-icon.png" alt="Logo AUREKA"/>
-                                <span>"NARA AI v2"</span>
-                            </span>
-                            <span class="nara-live-badge">
-                                <span class="nara-live-dot" aria-hidden="true"></span>
-                                <span>"Aktif Otomatis"</span>
-                            </span>
-                        </div>
-
-                        <div class="nara-mascot-viewport">
-                            <div class="nara-aura" aria-hidden="true"></div>
-                            <div class="nara-orbit" aria-hidden="true"></div>
-                            <div class=move || format!("nara-avatar-wrap pose-{}", POSES[pose_idx.get()].0)>
-                                <img
-                                    class="nara-avatar-img"
-                                    src=move || POSES[pose_idx.get()].2
-                                    alt=move || format!("NARA AI pose {}", POSES[pose_idx.get()].1)
-                                />
-                            </div>
-                        </div>
-
-                        <div>
-                            <div class="nara-caption">
-                                <strong>{move || format!("Mode Gesture: {}", POSES[pose_idx.get()].1)}</strong>
-                                <span>{move || POSES[pose_idx.get()].3}</span>
-                            </div>
-                            <div class="nara-pose-dots">
-                                {POSES.iter().enumerate().map(|(i, (_, label, _, _))| {
-                                    view! {
-                                        <button
-                                            type="button"
-                                            class="nara-pose-pill"
-                                            class:active=move || pose_idx.get() == i
-                                            on:click=move |_| set_pose_idx.set(i)
-                                        >{*label}</button>
-                                    }
-                                }).collect_view()}
-                            </div>
-                        </div>
-                    </section>
-
-                    <section class="nara-chat-panel" aria-label="Percakapan NARA AI">
-                        <div class="nara-chat-head">
-                            <div class="nara-chat-head-left">
-                                <img class="nara-mini-avatar" src="./models/nara/nara_headset_avatar.png" alt="NARA AI"/>
-                                <div>
-                                    <strong>"NARA Intelligence"</strong>
-                                    <span>{format!("Konteks aktif: {unit} • Tahun {year}")}</span>
-                                </div>
-                            </div>
-                            <span class="chip success">"Siap"</span>
-                        </div>
-
-                        <div class="nara-quick-prompts">
-                            {quick_prompts.into_iter().map(|qp| {
-                                let qp_click = qp.clone();
-                                let send_chip = send_msg.clone();
-                                view! {
-                                    <button
-                                        type="button"
-                                        class="nara-prompt-chip"
-                                        on:click=move |_| send_chip(qp_click.clone())
-                                    >{qp}</button>
-                                }
-                            }).collect_view()}
-                        </div>
-
-                        <div class="nara-chat-stream">
-                            {move || messages.get().into_iter().map(|(role, text)| {
-                                let is_user = role == "user";
-                                view! {
-                                    <div class=if is_user { "nara-msg user" } else { "nara-msg ai" }>
-                                        {(!is_user).then(|| view! {
-                                            <img class="nara-msg-avatar" src="./models/nara/nara_headset_avatar.png" alt="NARA"/>
-                                        })}
-                                        <div class="nara-msg-bubble">{text}</div>
-                                    </div>
-                                }
-                            }).collect_view()}
-                        </div>
-
-                        <div class="nara-chat-compose">
-                            <input
-                                type="text"
-                                class="input"
-                                placeholder="Tulis pertanyaan untuk NARA AI…"
-                                prop:value=move || prompt.get()
-                                on:input=move |ev| set_prompt.set(event_target_value(&ev))
-                                on:keydown=move |ev| {
-                                    if ev.key() == "Enter" {
-                                        send_for_key(prompt.get_untracked());
-                                    }
-                                }
-                            />
-                            <button
-                                type="button"
-                                class="nara-send-btn"
-                                on:click=move |_| send_for_btn(prompt.get_untracked())
-                            >"Kirim"</button>
-                        </div>
-                    </section>
-                </div>
-            }.into_any()
-        }
-        "insights" => view! {
-            <div class="page-head">
-                <div>
-                    <div class="crumb">"Akses Cepat / Analitik"</div>
-                    <h1>"Analitik Rumah Sakit"</h1>
-                    <p class="subtitle">{format!("Perbandingan antar unit & tren • {unit} • {year}")}</p>
-                </div>
-            </div>
-            <div class="kpis">
-                <div class="kpi"><div class="kpi-top"><span class="kpi-label">"Kepatuhan CP Rata-rata"</span></div><div class="kpi-value">"88,4"<span class="unit">"%"</span></div></div>
-                <div class="kpi"><div class="kpi-top"><span class="kpi-label">"Ketepatan Waktu SPM"</span></div><div class="kpi-value">"92,1"<span class="unit">"%"</span></div></div>
-                <div class="kpi"><div class="kpi-top"><span class="kpi-label">"Penyelesaian RTL"</span></div><div class="kpi-value">"79,0"<span class="unit">"%"</span></div></div>
-                <div class="kpi"><div class="kpi-top"><span class="kpi-label">"Indikator Tercapai"</span></div><div class="kpi-value">"78"<span class="unit">"%"</span></div></div>
-            </div>
-            <div class="card" style="margin-top:16px">
-                <div class="card-head"><h3>"Perbandingan Capaian per Unit"</h3></div>
-                <div class="chart">
-                    <div class="bars">
-                        {[("IGD", 84), ("ICU", 62), ("Melati", 79), ("Mawar", 91), ("Bedah", 86), ("Farmasi", 94)].into_iter().map(|(lbl, val)| {
-                            view! {
-                                <div class="bar-col">
-                                    <div class="bar"><i style=format!("height:{val}%")></i></div>
-                                    <span class="bar-label">{lbl}</span>
-                                </div>
-                            }
-                        }).collect_view()}
-                    </div>
-                </div>
-            </div>
-        }.into_any(),
-        "settings-account" | "settings-system" => {
-            let default_tab = if slug == "settings-system" { 3 } else { 0 };
-            let (tab, set_tab) = signal(default_tab);
-            view! {
-                <div class="page-head">
-                    <div>
-                        <div class="crumb">"Pengaturan / Preferensi"</div>
-                        <h1>"Preferensi"</h1>
-                        <p class="subtitle">"Pengaturan akun, notifikasi, tampilan, dan lembar kerja default."</p>
-                    </div>
-                </div>
-                <div class="tabs">
-                    <button type="button" class="tab" class:active=move || tab.get() == 0 on:click=move |_| set_tab.set(0)>"Akun"</button>
-                    <button type="button" class="tab" class:active=move || tab.get() == 1 on:click=move |_| set_tab.set(1)>"Notifikasi"</button>
-                    <button type="button" class="tab" class:active=move || tab.get() == 2 on:click=move |_| set_tab.set(2)>"Tampilan"</button>
-                    <button type="button" class="tab" class:active=move || tab.get() == 3 on:click=move |_| set_tab.set(3)>"Sistem"</button>
-                </div>
-                <div class="card" style="margin-top:12px">
-                    {move || match tab.get() {
-                        0 => view! {
-                            <div class="form-grid">
-                                <div class="field"><label>"Nama Unit Kerja"</label><input class="input" value="Komite Mutu & Keselamatan Pasien" readonly/></div>
-                                <div class="field"><label>"Instansi"</label><input class="input" value="RSUD Sultan Syarif Mohamad Alkadrie" readonly/></div>
-                                <div class="field"><label>"Unit Default"</label>
-                                    <select class="input" on:change=move |ev| { let v = event_target_value(&ev); set_selected_unit.set(v.clone()); storage_set("aureka-unit", &v); }>
-                                        {UNITS.iter().map(|u| { let s = (*u).to_string(); let c = s.clone(); view! { <option value=s selected=move || selected_unit.get() == c>{*u}</option> } }).collect_view()}
-                                    </select>
-                                </div>
-                                <div class="field"><label>"Tahun Default"</label>
-                                    <select class="input" on:change=move |ev| { let v = event_target_value(&ev); set_selected_year.set(v.clone()); storage_set("aureka-year", &v); }>
-                                        {YEARS.iter().map(|y| { let s = (*y).to_string(); let c = s.clone(); view! { <option value=s selected=move || selected_year.get() == c>{*y}</option> } }).collect_view()}
-                                    </select>
-                                </div>
-                            </div>
-                        }.into_any(),
-                        1 => view! {
-                            <div class="check-list">
-                                <label class="row"><input type="checkbox" checked/><span>"Peringatan insiden keselamatan pasien baru"</span></label>
-                                <label class="row"><input type="checkbox" checked/><span>"Pengingat batas waktu pelaporan SPM bulanan"</span></label>
-                                <label class="row"><input type="checkbox" checked/><span>"Notifikasi verifikasi indikator mutu IKP/INM"</span></label>
-                            </div>
-                        }.into_any(),
-                        2 => view! {
-                            <div class="form-grid">
-                                <div class="field">
-                                    <label>"Tema Visual"</label>
-                                    <div class="seg">
-                                        {THEMES.iter().map(|(id, label)| {
-                                            let id_str = (*id).to_string();
-                                            let id_cmp = id_str.clone();
-                                            view! {
-                                                <button type="button" class:active=move || theme.get() == id_cmp on:click=move |_| {
-                                                    set_theme.set(id_str.clone());
-                                                    storage_set("aureka-theme", &id_str);
-                                                    apply_theme_and_mode(&id_str, &mode.get_untracked());
-                                                }>{*label}</button>
-                                            }
-                                        }).collect_view()}
-                                    </div>
-                                </div>
-                                <div class="field">
-                                    <label>"Mode Warna"</label>
-                                    <div class="seg">
-                                        {MODES.iter().map(|(id, label)| {
-                                            let id_str = (*id).to_string();
-                                            let id_cmp = id_str.clone();
-                                            view! {
-                                                <button type="button" class:active=move || mode.get() == id_cmp on:click=move |_| {
-                                                    set_mode.set(id_str.clone());
-                                                    storage_set("aureka-mode", &id_str);
-                                                    apply_theme_and_mode(&theme.get_untracked(), &id_str);
-                                                }>{*label}</button>
-                                            }
-                                        }).collect_view()}
-                                    </div>
-                                </div>
-                            </div>
-                        }.into_any(),
-                        _ => view! {
-                            <div class="kv-list">
-                                <div class="kv"><span>"Mode Workspace"</span><strong>"Sintetis (Local)"</strong></div>
-                                <div class="kv"><span>"Lembar Kerja Aktif"</span><strong>{move || format!("{} • {}", selected_unit.get(), selected_year.get())}</strong></div>
-                                <div class="kv"><span>"Versi Antarmuka"</span><strong class="mono">"AUREKA 2026"</strong></div>
-                                <div style="margin-top:12px">
-                                    <button class="btn btn-primary" on:click=move |_| show_toast("Pengaturan sistem berhasil disimpan.")>"Simpan Perubahan"</button>
-                                </div>
-                            </div>
-                        }.into_any(),
-                    }}
-                </div>
-            }.into_any()
-        }
-        _ => {
-            // Stub modules from data.json
-            let stub = &data["STUBS"][slug];
-            let crumb = str_field(stub, "crumb");
-            let title = {
-                let t = str_field(stub, "title");
-                if t.is_empty() { slug.to_string() } else { t }
-            };
-            let subtitle = str_field(stub, "subtitle");
-            let tabs = unwrap_array(&stub["tabs"]);
-            let (active_tab, set_active_tab) = signal(0usize);
-            let workflow = unwrap_array(&stub["workflow"]);
-            let acceptance = unwrap_array(&stub["acceptance"]);
-
-            view! {
-                <div class="page-head">
-                    <div>
-                        {(!crumb.is_empty()).then(|| view! { <div class="crumb">{crumb}</div> })}
-                        <h1>{title}</h1>
-                        <p class="subtitle">{if subtitle.is_empty() { format!("Lembar kerja {unit} • Tahun {year}") } else { format!("{subtitle} ({unit} • {year})") }}</p>
-                    </div>
-                </div>
-                {(!tabs.is_empty()).then(|| view! {
-                    <div class="tabs">
-                        {tabs.into_iter().enumerate().map(|(i, t)| {
-                            let label = t.as_str().unwrap_or_default().to_string();
-                            view! {
-                                <button type="button" class="tab" class:active=move || active_tab.get() == i on:click=move |_| set_active_tab.set(i)>{label}</button>
-                            }
-                        }).collect_view()}
-                    </div>
-                })}
-                <div class="grid-two" style="margin-top:12px">
-                    <div class="card">
-                        <div class="card-head"><h3>"Alur Kerja"</h3></div>
-                        <ul class="bullet-list">
-                            {workflow.into_iter().map(|w| view! { <li>{w.as_str().unwrap_or_default().to_string()}</li> }).collect_view()}
-                        </ul>
-                    </div>
-                    <div class="card">
-                        <div class="card-head"><h3>"Kriteria Penerimaan"</h3></div>
-                        <ul class="bullet-list">
-                            {acceptance.into_iter().map(|a| view! { <li>{a.as_str().unwrap_or_default().to_string()}</li> }).collect_view()}
-                        </ul>
-                    </div>
-                </div>
-            }.into_any()
-        }
-    }
-}
-
-fn render_panel(title: &str, item: &Value, slug: &'static str) -> AnyView {
-    let entries: Vec<(String, String)> = item
-        .as_object()
-        .map(|obj| {
-            obj.iter()
-                .filter(|(_, v)| !v.is_array() && !v.is_object())
-                .map(|(k, v)| {
-                    let s = match v {
-                        Value::String(s) => s.clone(),
-                        Value::Number(n) => n.to_string(),
-                        Value::Bool(b) => {
-                            if *b {
-                                "Ya".to_string()
-                            } else {
-                                "Tidak".to_string()
-                            }
-                        }
-                        _ => v.to_string(),
-                    };
-                    (k.clone(), s)
-                })
-                .collect()
-        })
-        .unwrap_or_default();
-
-    view! {
-        <aside class="ctx-panel open" role="dialog" aria-label=title.to_string()>
-            <div class="panel-head">
-                <h3>{title.to_string()}</h3>
-                <button class="icon-btn" on:click=move |_| navigate(slug, None) aria-label="Tutup panel">"×"</button>
-            </div>
-            <div class="panel-body">
-                <div class="kv-list">
-                    {entries.into_iter().map(|(k, v)| view! {
-                        <div class="kv">
-                            <span>{k}</span>
-                            <strong>{v}</strong>
-                        </div>
-                    }).collect_view()}
-                </div>
-            </div>
-        </aside>
-    }.into_any()
 }
