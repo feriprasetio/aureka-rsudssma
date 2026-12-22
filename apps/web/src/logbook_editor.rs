@@ -57,6 +57,7 @@ struct Measure {
 
 struct Editor {
     room: u32,
+    profile_year: i32,
     grain: Grain,
     layout: Value,
     measures: Vec<Measure>,
@@ -73,18 +74,25 @@ fn text(v: &Value) -> &str {
 impl Editor {
     fn new(data: Value) -> Option<Self> {
         let room = u32::try_from(data["room_id"].as_u64()?).ok()?;
-        // Refuse unsupported workflows rather than guessing a generic layout.
-        let (grain, identity, date) = match room {
-            6 => (Grain::PatientEpisode, "Nama Pasien", "Waktu Masuk"),
-            2 => (Grain::Activity, "Gangguan IT", "Tanggal Keluhan"),
-            _ => return None,
-        };
+        let grain = aureka_engine::episode::room_grain(room)?;
+        let date = aureka_engine::episode::admission(room)?;
+        let required = aureka_engine::episode::required_fields(room);
+        let identity = required
+            .iter()
+            .copied()
+            .find(|k| *k != date)
+            .unwrap_or(date);
         let layouts: Value = serde_json::from_str(super::logbook::SCHEMA).ok()?;
         let profiles = data["profiles"].as_array()?;
+        let profile_year = data["profile_year"]
+            .as_i64()
+            .or_else(|| profiles.first().and_then(|p| p["profile_year"].as_i64()))
+            .and_then(|y| i32::try_from(y).ok())
+            .filter(|y| aureka_engine::episode::SUPPORTED_YEARS.contains(y))?;
         let mut measures = vec![];
         for p in profiles {
             if p["room_id"] != room
-                || p["profile_year"] != 2026
+                || p["profile_year"].as_i64() != Some(i64::from(profile_year))
                 || p["is_active"] != true
                 || p["status"] != "published"
                 || text(&p["id"]).is_empty()
@@ -112,6 +120,7 @@ impl Editor {
         }
         Some(Self {
             room,
+            profile_year,
             grain,
             layout: layouts[room.to_string()].clone(),
             measures,
@@ -125,13 +134,20 @@ impl Editor {
     fn submission(&self, form: &Value, answers: &Value, id: &Value) -> Option<Value> {
         let date = text(&form[self.date]);
         let day = date.get(..10)?;
+        let year_prefix = format!("{}-", self.profile_year);
         if text(&form[self.identity]).is_empty()
-            || !day.starts_with("2026-")
+            || !day.starts_with(&year_prefix)
             || aureka_engine::encounter_trace::history_iso_day(day).is_none()
         {
             return None;
         }
-        let diagnosis = text(&form["Diagnosa IGD"]);
+        let diagnosis = aureka_engine::episode::DIAGNOSIS
+            .iter()
+            .find_map(|k| {
+                let s = text(&form[*k]);
+                (!s.is_empty()).then_some(s)
+            })
+            .unwrap_or_default();
         let mut values = json!({});
         let mut observations = vec![];
         for m in &self.measures {
@@ -153,12 +169,13 @@ impl Editor {
         }
         let mut core = self.original.clone();
         let name = text(&form[self.identity]);
-        let rm = text(&form["No. Rekam Medis"]);
+        let rm_key = aureka_engine::episode::medical_number(self.room);
+        let rm = text(&form[rm_key]);
         for (key,v) in json!({"room_id":self.room,"form_fields":form,"indicator_values":values,"measurement_grain":self.grain,
             "record_date":date,"admission_at":date,"patient_name":name,"medical_record_no":rm,"diagnosis":diagnosis,
             "dpjp":text(&form["DPJP"]),"status":"Final","workflow_status":"Final"}).as_object()?{core[key]=v.clone();}
         Some(
-            json!({"record_id":id,"payload":{"room_id":self.room,"profile_year":2026,"measurement_grain":self.grain,"record_date":day,
+            json!({"record_id":id,"payload":{"room_id":self.room,"profile_year":self.profile_year,"measurement_grain":self.grain,"record_date":day,
             "subject_key":rm,"core_data":core,"subject_json":core,"status":"ready","review_required":false},"responses":observations}),
         )
     }
@@ -183,15 +200,31 @@ fn Form(editor: Arc<Editor>) -> impl IntoView {
     let id = RwSignal::new(editor.record_id.clone());
     let busy = RwSignal::new(false);
     let message = RwSignal::new("");
+    let room = editor.room;
+    let today_default = format!("{}-01-01", editor.profile_year);
     let inputs=editor.layout["fields"].as_array().unwrap().iter().map(|f|{
         let key=text(&f[0]).to_owned();
         let value=text(&fields.get_untracked()[&key]).to_owned();
         let kind=text(&f[1]).to_owned();
         let label=key.clone();
+        if kind == "computed" {
+            let cname = key.clone();
+            let tref = today_default.clone();
+            return view!{<label>{format!("{label} (Otomatis)")}<input type="text" readonly prop:value=move||fields.with(|d|aureka_engine::logbook_layout::computed_display(room, &cname, d, &tref).unwrap_or_else(||"—".into()))/></label>}.into_any();
+        }
+        if kind == "select" {
+            let opts = aureka_engine::episode::field_options(room, &key);
+            if !opts.is_empty() {
+                return view!{<label>{label}<select on:change=move|ev|{
+                    fields.update(|data|data[&key]=json!(event_target_value(&ev)));
+                    message.set("");
+                }><option value="">"Pilih"</option>{opts.into_iter().map(|o|{let sel=o==value;let o_val=o.clone();view!{<option value=o_val selected=sel>{o}</option>}}).collect_view()}</select></label>}.into_any();
+            }
+        }
         view!{<label>{label}<input type=kind prop:value=value autocomplete="off" on:input=move|ev|{
             fields.update(|data|data[&key]=json!(event_target_value(&ev)));
             message.set("");
-        }/></label>}
+        }/></label>}.into_any()
     }).collect_view();
     let selects=editor.measures.iter().map(|m|{
         let key=text(&m.profile["code"]).to_owned();
@@ -200,7 +233,10 @@ fn Form(editor: Arc<Editor>) -> impl IntoView {
         let selected=logbook_form::selected(&m.choices,&answers.get_untracked()[&key]);
         let choices=m.choices.iter().enumerate().map(|(i,c)|view!{<option value=i.to_string() selected=selected.is_some_and(|index|index==i)>{c.label.clone()}</option>}).collect_view();
         let values=m.choices.iter().map(|c|json!({"answer":c.answer,"code":c.code})).collect::<Vec<_>>();
-        view!{<label hidden=move||!fields.with(|data|logbook_form::applicable(&category,text(&data["Diagnosa IGD"])))>{title}
+        view!{<label hidden=move||!fields.with(|data|{
+            let dx = aureka_engine::episode::DIAGNOSIS.iter().find_map(|k|{let s=text(&data[*k]);(!s.is_empty()).then_some(s)}).unwrap_or_default();
+            logbook_form::applicable(&category,dx)
+        })>{title}
             <select on:change=move|ev|{
                 let value=event_target_value(&ev).parse::<usize>().ok().and_then(|i|values.get(i)).cloned().unwrap_or(Value::Null);
                 answers.update(|data|data[&key]=value);

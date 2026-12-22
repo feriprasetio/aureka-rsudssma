@@ -58,6 +58,107 @@ fn ambiguity_and_missing_codes() {
     assert_eq!(high_alert(Some(f64::INFINITY), Some(2.)), None);
     assert_eq!(aggregate(&[], "5.3", Stream::Inpatient).rate, None);
 }
+
+#[test]
+fn coded_direction_exclusion_and_dbd_audit_medis() {
+    // Positive indicator (= 100%, Code 1) e.g. Room 27 #12 Tidak Diamputasi
+    let pos_eq = json!({
+        "target_operator": "=",
+        "target_value": 100,
+        "schema_json": {"indicator_direction": "positive"},
+        "options_json": [
+            {"code": 1, "label": "Tidak Diamputasi (Code 1)"},
+            {"code": 2, "label": "Dilakukan Amputasi (Indikasi Vital) (Code 2)"},
+            {"code": 3, "label": "Dilakukan Amputasi (Keterlambatan) (Code 3)"},
+            {"code": null, "label": "Tidak dilakukan (Tidak ada intruksi DPJP atau indikasi)"}
+        ]
+    });
+    // Non-coded option is excluded from denominator
+    let ev = evaluate_coded_answers(
+        &pos_eq,
+        &[
+            "Tidak Diamputasi (Code 1)",
+            "Tidak Diamputasi (Code 1)",
+            "Tidak dilakukan (Tidak ada intruksi DPJP atau indikasi)",
+        ],
+    );
+    assert!(!ev.lower_is_better);
+    assert_eq!(ev.numerator, 2);
+    assert_eq!(ev.denominator, 2);
+    assert_eq!(ev.rate, Some(100.0));
+    assert_eq!(ev.status, Some("Terpenuhi"));
+
+    // Positive indicator (>= 80%, Code 1)
+    let pos_gte = json!({
+        "target_operator": ">=",
+        "target_value": 80,
+        "schema_json": {"indicator_direction": "positive"},
+        "options_json": []
+    });
+    let ev2 = evaluate_coded_answers(
+        &pos_gte,
+        &[
+            "Visite Hari Kerja (06.00-14.00) (Code 1)",
+            "Visite Hari Kerja (06.00-14.00) (Code 1)",
+            "Visite Hari Kerja (06.00-14.00) (Code 1)",
+            "Visite Hari Kerja (06.00-14.00) (Code 1)",
+            "Tidak Visite (Code 3)",
+            "Visite Hari Libur",
+            "Divisitekan Spesialis Lain",
+        ],
+    );
+    assert_eq!(ev2.numerator, 4);
+    assert_eq!(ev2.denominator, 5);
+    assert_eq!(ev2.rate, Some(80.0));
+    assert_eq!(ev2.status, Some("Terpenuhi"));
+
+    // Negative indicator (<= 5%, Code 3) and (= 0%, Code 3)
+    let neg_lte = json!({
+        "target_operator": "<=",
+        "target_value": 5,
+        "schema_json": {"indicator_direction": "negative"},
+        "options_json": []
+    });
+    let ev3 = evaluate_coded_answers(
+        &neg_lte,
+        &[
+            "Tepat Waktu (Code 1)",
+            "Alasan Medis (Code 2)",
+            "Kelalaian (Code 3)",
+            "Bukan Sampling Plebotomi",
+        ],
+    );
+    assert!(ev3.lower_is_better);
+    assert_eq!(ev3.numerator, 1);
+    assert_eq!(ev3.denominator, 3);
+    assert_eq!(ev3.rate, Some(33.33));
+    assert_eq!(ev3.status, Some("Tidak"));
+
+    let neg_zero = json!({
+        "target_operator": "=",
+        "target_value": 0,
+        "schema_json": {"indicator_direction": "negative"},
+        "options_json": []
+    });
+    let ev4 = evaluate_coded_answers(
+        &neg_zero,
+        &["Tanpa Kendala (Code 1)", "Kondisi Force Majeure (Code 2)"],
+    );
+    assert_eq!(ev4.numerator, 0);
+    assert_eq!(ev4.denominator, 2);
+    assert_eq!(ev4.rate, Some(0.0));
+    assert_eq!(ev4.status, Some("Terpenuhi"));
+
+    // Audit Medis DBD / DHF (Room 22 Rawat Inap Anak)
+    assert!(applicable("(IMP-Unit) Audit Medis DBD", "DBD grade II"));
+    assert!(applicable("(IMP-Unit) Audit Medis DBD", "DHF anak"));
+    assert!(applicable(
+        "(IMP-Unit) Audit Medis DBD",
+        "Demam Berdarah Dengue"
+    ));
+    assert!(applicable("(IMP-Unit) Audit Medis DBD", "DSS syok"));
+    assert!(!applicable("(IMP-Unit) Audit Medis DBD", "Pneumonia"));
+}
 #[test]
 #[ignore = "Pinned source checkout, run via audit/quality-parity/extract.mjs"]
 fn all_quality_profiles() {
