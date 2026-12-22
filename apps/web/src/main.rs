@@ -32,6 +32,9 @@ mod quality_preview;
 mod spm_advisory;
 
 #[cfg(target_arch = "wasm32")]
+mod incident_form;
+
+#[cfg(target_arch = "wasm32")]
 mod workspace_forms;
 
 #[cfg(target_arch = "wasm32")]
@@ -115,6 +118,8 @@ mod spm_logbook;
 mod episode_drafts;
 #[cfg(any(test, target_arch = "wasm32"))]
 mod logbook;
+#[cfg(target_arch = "wasm32")]
+mod quality_logbook_workspace;
 
 #[cfg(all(target_arch = "wasm32", feature = "quality-ci"))]
 mod logbook_editor;

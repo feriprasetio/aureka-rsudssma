@@ -72,6 +72,7 @@ fn is_known_slug(slug: &str) -> bool {
             | "realcost"
             | "clinical-pathway"
             | "clinical-death"
+            | "clinical-performance"
             | "secretariat"
             | "quality"
             | "safety"
@@ -80,6 +81,11 @@ fn is_known_slug(slug: &str) -> bool {
             | "staff"
             | "training-iht"
             | "training-orientation"
+            | "certificates"
+            | "regulasi-sk"
+            | "regulasi-spo"
+            | "regulasi-profil"
+            | "executive-disposisi"
             | "executive-rtl"
             | "settings-account"
             | "settings-system"
@@ -201,12 +207,22 @@ struct LiveCatalog {
 
 #[derive(Clone, Debug, PartialEq)]
 struct CatalogIndicator {
+    id: String,
     code: String,
     name: String,
     category: String,
     target: String,
+    target_operator: Option<String>,
+    target_value: Option<f64>,
     room_id: Option<i64>,
+    room_name: String,
     profile_year: Option<i64>,
+    measurement_grain: String,
+    numerator_definition: String,
+    denominator_definition: String,
+    options_json: Value,
+    schema_json: Value,
+    imported_summary: Option<crate::quality_logbook_workspace::ImportedSummary>,
 }
 
 fn str_any(item: &Value, keys: &[&str], fallback: &str) -> String {
@@ -233,6 +249,22 @@ fn i64_any(item: &Value, keys: &[&str]) -> Option<i64> {
             }
             if let Some(s) = v.as_str()
                 && let Ok(n) = s.trim().parse::<i64>()
+            {
+                return Some(n);
+            }
+        }
+    }
+    None
+}
+
+fn f64_any(item: &Value, keys: &[&str]) -> Option<f64> {
+    for k in keys {
+        if let Some(v) = item.get(*k) {
+            if let Some(n) = v.as_f64() {
+                return Some(n);
+            }
+            if let Some(s) = v.as_str()
+                && let Ok(n) = s.trim().parse::<f64>()
             {
                 return Some(n);
             }
@@ -271,21 +303,54 @@ fn parse_live_catalog(val: &Value) -> LiveCatalog {
                     let code = str_any(item, &["code", "indicator_code", "id"], "-");
                     let room_id =
                         i64_any(item, &["room_id", "unit_id"]).or_else(|| code_room_id(&code));
+                    let room_name = str_any(item, &["room", "unit_name"], "");
+                    let schema_json = item
+                        .get("schema_json")
+                        .cloned()
+                        .unwrap_or_else(|| json!({}));
+                    let imported_summary =
+                        crate::quality_logbook_workspace::parse_imported_summary(&schema_json);
+                    let target_operator = item
+                        .get("target_operator")
+                        .and_then(Value::as_str)
+                        .map(|s| s.trim().to_string())
+                        .filter(|s| !s.is_empty());
+                    let target_value = f64_any(item, &["target_value"]);
+                    let target = str_any(
+                        item,
+                        &[
+                            "target_text",
+                            "target_label",
+                            "target",
+                            "target_value",
+                            "standard",
+                        ],
+                        "-",
+                    );
                     CatalogIndicator {
+                        id: str_any(item, &["id"], &code),
                         code,
                         name: str_any(item, &["title", "name", "indicator_name", "label"], "-"),
                         category: str_any(
                             item,
-                            &["category", "indicator_type", "group", "kind"],
+                            &["indicator_type", "category", "group", "kind"],
                             "Mutu",
                         ),
-                        target: str_any(
-                            item,
-                            &["target_label", "target", "target_value", "standard"],
-                            "-",
-                        ),
+                        target,
+                        target_operator,
+                        target_value,
                         room_id,
+                        room_name,
                         profile_year: i64_any(item, &["profile_year", "year"]),
+                        measurement_grain: str_any(item, &["measurement_grain"], "patient_episode"),
+                        numerator_definition: str_any(item, &["numerator_definition"], ""),
+                        denominator_definition: str_any(item, &["denominator_definition"], ""),
+                        options_json: item
+                            .get("options_json")
+                            .cloned()
+                            .unwrap_or_else(|| json!([])),
+                        schema_json,
+                        imported_summary,
                     }
                 })
                 .collect::<Vec<_>>()
@@ -302,12 +367,34 @@ fn parse_live_catalog(val: &Value) -> LiveCatalog {
                     let room_id =
                         i64_any(item, &["room_id", "unit_id"]).or_else(|| code_room_id(&code));
                     CatalogIndicator {
+                        id: str_any(item, &["id"], &code),
                         code,
                         name: str_any(item, &["title", "name", "indicator_name", "label"], "-"),
-                        category: str_any(item, &["service_type", "category", "group"], "SPM"),
-                        target: str_any(item, &["target_label", "target", "standard"], "-"),
+                        category: str_any(
+                            item,
+                            &["service_type", "group_name", "category", "group"],
+                            "SPM",
+                        ),
+                        target: str_any(
+                            item,
+                            &["target_text", "target_label", "target", "standard"],
+                            "-",
+                        ),
+                        target_operator: item
+                            .get("target_operator")
+                            .and_then(Value::as_str)
+                            .map(|s| s.trim().to_string())
+                            .filter(|s| !s.is_empty()),
+                        target_value: f64_any(item, &["target_value"]),
                         room_id,
+                        room_name: str_any(item, &["room"], ""),
                         profile_year: i64_any(item, &["profile_year", "year"]),
+                        measurement_grain: "monthly".to_string(),
+                        numerator_definition: str_any(item, &["numerator_definition"], ""),
+                        denominator_definition: str_any(item, &["denominator_definition"], ""),
+                        options_json: json!([]),
+                        schema_json: json!({}),
+                        imported_summary: None,
                     }
                 })
                 .collect::<Vec<_>>()
@@ -346,7 +433,9 @@ pub fn AurekaApp() -> impl IntoView {
     let init_theme = storage_get("aureka-theme").unwrap_or_else(|| "alkadrie".to_string());
     let init_mode = storage_get("aureka-mode").unwrap_or_else(|| "light".to_string());
     let init_unit = storage_get("aureka-unit").unwrap_or_else(|| "Semua Unit".to_string());
-    let init_year = storage_get("aureka-year").unwrap_or_else(|| "2026".to_string());
+    let init_year = storage_get("aureka-year")
+        .filter(|y| y == "2026" || y == "2027")
+        .unwrap_or_else(|| "2027".to_string());
     let init_collapsed = storage_get("aureka-sidebar-collapsed").as_deref() == Some("1");
     apply_theme_and_mode(&init_theme, &init_mode);
 
@@ -976,7 +1065,13 @@ pub fn AurekaApp() -> impl IntoView {
                                                 ),
                                             },
                                             "safety" => view! {
-                                                <crate::safety_workspace::SafetyWorkspace section=tab/>
+                                                <crate::safety_workspace::SafetyWorkspace
+                                                    section=tab
+                                                    is_superadmin=is_sa
+                                                    api_origin=api_origin().to_string()
+                                                    auth_token=active_sess.token.clone()
+                                                    default_unit=selected_unit.get_untracked()
+                                                />
                                             }.into_any(),
                                             "risk" => view! {
                                                 <crate::risk_workspace::RiskWorkspace/>
@@ -1085,6 +1180,68 @@ pub fn AurekaApp() -> impl IntoView {
                                             "dashboard" if tab == "pelaporan-unit" => view! {
                                                 <crate::insights_workspace::InsightsWorkspace/>
                                             }.into_any(),
+                                            "quality" => {
+                                                let rooms_sig = Signal::derive(move || {
+                                                    catalog
+                                                        .get()
+                                                        .rooms
+                                                        .into_iter()
+                                                        .map(|rm| crate::quality_logbook_workspace::RoomEntry {
+                                                            id: rm.id,
+                                                            name: rm.name,
+                                                        })
+                                                        .collect::<Vec<_>>()
+                                                });
+                                                let profiles_sig = Signal::derive(move || {
+                                                    let cat = catalog.get();
+                                                    cat.profiles
+                                                        .into_iter()
+                                                        .map(|p| {
+                                                            let rname = if p.room_name.is_empty() {
+                                                                p.room_id
+                                                                    .and_then(|rid| cat.rooms.iter().find(|r| r.id == rid).map(|r| r.name.clone()))
+                                                                    .unwrap_or_default()
+                                                            } else {
+                                                                p.room_name
+                                                            };
+                                                            crate::quality_logbook_workspace::QualityProfileItem {
+                                                                id: p.id,
+                                                                code: p.code,
+                                                                name: p.name,
+                                                                category: p.category,
+                                                                target: p.target,
+                                                                target_operator: p.target_operator,
+                                                                target_value: p.target_value,
+                                                                room_id: p.room_id,
+                                                                room_name: rname,
+                                                                profile_year: p.profile_year,
+                                                                measurement_grain: p.measurement_grain,
+                                                                numerator_definition: p.numerator_definition,
+                                                                denominator_definition: p.denominator_definition,
+                                                                options_json: p.options_json,
+                                                                schema_json: p.schema_json,
+                                                                imported_summary: p.imported_summary,
+                                                            }
+                                                        })
+                                                        .collect::<Vec<_>>()
+                                                });
+                                                let tok_reload = user_token.clone();
+                                                view! {
+                                                    <crate::quality_logbook_workspace::QualityLogbookWorkspace
+                                                        tab=tab
+                                                        rooms=rooms_sig
+                                                        profiles=profiles_sig
+                                                        selected_year=selected_year
+                                                        on_select_year=on_select_year
+                                                        selected_unit=selected_unit
+                                                        on_select_unit=on_select_unit
+                                                        is_superadmin=is_sa
+                                                        user_room_id=user_room_id
+                                                        catalog_loading=catalog_loading
+                                                        on_reload=Callback::new(move |_| fetch_neon_catalog(tok_reload.clone()))
+                                                    />
+                                                }.into_any()
+                                            }
                                     slug => {
                                         let (_, page_title) = breadcrumb_for_slug(slug);
                                         let cat = catalog.get();
@@ -1212,12 +1369,12 @@ pub fn AurekaApp() -> impl IntoView {
 
                                                 {show_all_units_table.then(|| {
                                                     let rooms_list = cat.rooms.clone();
-                                                    let profs_all = cat.profiles.clone();
-                                                    let spm_all = cat.spm.clone();
-                                                    let maps_all = cat.mappings.clone();
+                                                    let profs_all = scoped_profiles.clone();
+                                                    let spm_all = scoped_spm.clone();
+                                                    let maps_all = scoped_mappings.clone();
                                                     view! {
                                                         <div style="display:flex;flex-direction:column;gap:10px">
-                                                            <h3>{format!("Daftar {} Unit RSUD SSMA & Data Bawaan (Khusus Superadmin)", rooms_list.len())}</h3>
+                                                            <h3>{format!("Daftar {} Unit RSUD SSMA · Tahun {} (Khusus Superadmin)", rooms_list.len(), selected_year.get())}</h3>
                                                             <div class="table-scroll" style="max-height:360px">
                                                                 <table class="portal-table">
                                                                     <thead>
@@ -1236,6 +1393,7 @@ pub fn AurekaApp() -> impl IntoView {
                                                                             let s_cnt = spm_all.iter().filter(|s| s.room_id == Some(rm.id)).count();
                                                                             let m_cnt = maps_all.iter().filter(|m| m.room_id == Some(rm.id)).count();
                                                                             let rname_click = rm.name.clone();
+                                                                            let rname_logbook = rm.name.clone();
                                                                             view! {
                                                                                 <tr>
                                                                                     <td class="mono tabular-nums">{rm.id}</td>
@@ -1243,13 +1401,24 @@ pub fn AurekaApp() -> impl IntoView {
                                                                                     <td class="tabular-nums">{p_cnt}</td>
                                                                                     <td class="tabular-nums">{s_cnt}</td>
                                                                                     <td class="tabular-nums">{m_cnt}</td>
-                                                                                    <td>
+                                                                                    <td style="white-space:nowrap">
                                                                                         <button
                                                                                             type="button"
                                                                                             class="aureka-link-btn"
                                                                                             on:click=move |_| on_select_unit.run(rname_click.clone())
                                                                                         >
-                                                                                            "Buka Unit"
+                                                                                            "Filter Unit"
+                                                                                        </button>
+                                                                                        {" · "}
+                                                                                        <button
+                                                                                            type="button"
+                                                                                            class="aureka-link-btn"
+                                                                                            on:click=move |_| {
+                                                                                                on_select_unit.run(rname_logbook.clone());
+                                                                                                on_navigate.run(("quality".to_string(), None));
+                                                                                            }
+                                                                                        >
+                                                                                            "Buka Logbook"
                                                                                         </button>
                                                                                     </td>
                                                                                 </tr>

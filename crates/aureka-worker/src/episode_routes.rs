@@ -71,10 +71,11 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
             return Err(AuthError::Unavailable)
         }
         let save = input.save.as_ref().map(|d| json!(d).to_string());
+        let year = input.effective_year();
         let row = tx
             .query_one(
-                "SELECT aureka_quality.episode_draft($1,$2,$3::text::jsonb)::text",
-                &[&digest, &i64::from(input.room), &save],
+                "SELECT aureka_quality.episode_draft($1,$2,$3::text::jsonb,$4::integer)::text",
+                &[&digest, &i64::from(input.room), &save, &year],
             )
             .await
             .map_err(|_| AuthError::Unavailable)?;

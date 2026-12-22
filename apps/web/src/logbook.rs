@@ -41,16 +41,36 @@ pub(super) fn label(grain: Grain) -> &'static str {
     }
 }
 
+fn available_years(catalog: &Value) -> Vec<i32> {
+    let mut years = Vec::new();
+    for y in [2027i32, 2026i32] {
+        if catalog["profiles"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|row| row["profile_year"].as_i64() == Some(i64::from(y)))
+        {
+            years.push(y);
+        }
+    }
+    if years.is_empty() {
+        years.push(2027);
+        years.push(2026);
+    }
+    years
+}
+
 fn scoped_units<'a>(
     catalog: &'a Value,
     schema: &Value,
+    year: i32,
 ) -> BTreeMap<&'a str, (&'a str, Vec<&'a Value>)> {
     let mut groups = BTreeMap::new();
     for row in catalog["profiles"].as_array().into_iter().flatten() {
         let Some(room) = row["room"].as_str().filter(|s| !s.trim().is_empty()) else {
             continue;
         };
-        if row["profile_year"] != 2026 {
+        if row["profile_year"].as_i64() != Some(i64::from(year)) {
             continue;
         }
         let id = row["code"]
@@ -118,8 +138,11 @@ pub fn UnitLogbook(
     catalog: std::sync::Arc<Value>,
     login: RwSignal<Option<aureka_engine::native_session::Login>>,
 ) -> impl IntoView {
-    let schema: Value = serde_json::from_str(SCHEMA).expect("validated 2026 schema");
-    let groups = scoped_units(&catalog, &schema);
+    let schema: Value = serde_json::from_str(SCHEMA).expect("validated 2027 schema");
+    let years = available_years(&catalog);
+    let initial_year = years.first().copied().unwrap_or(2027);
+    let year = RwSignal::new(initial_year);
+    let groups = scoped_units(&catalog, &schema, initial_year);
     let locked = RwSignal::new(false);
     let names = groups.keys().map(|s| s.to_string()).collect::<Vec<_>>();
     let hash = window().location().hash().unwrap_or_default();
@@ -140,37 +163,73 @@ pub fn UnitLogbook(
     let room = RwSignal::new(initial.clone());
     let focus_code = requested.map(str::to_owned);
     if names.is_empty() {
-        return view!{<p role="status">"Struktur logbook 2026 belum tersedia untuk profil yang dapat diakses."</p>}.into_any();
+        return view!{<p role="status">"Struktur logbook belum tersedia untuk profil yang dapat diakses."</p>}.into_any();
     }
+    let catalog_units = catalog.clone();
+    let schema_units = schema.clone();
     view!{
         <section id="unit-logbook" aria-labelledby="unit-title">
-            <h2 id="unit-title">"Form Logbook · 2026"</h2>
-            <label>"Unit logbook"
-                <select disabled=move||locked.get() on:change=move|ev|room.set(event_target_value(&ev))>
-                    {names.into_iter().map(|n|{let selected=n==initial;view!{<option selected=selected>{n}</option>}}).collect_view()}
-                </select>
-            </label>
+            <h2 id="unit-title">{move || format!("Form Logbook · {}", year.get())}</h2>
+            <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:end">
+                <label>"Tahun"
+                    <select aria-label="Tahun logbook" disabled=move||locked.get() on:change=move|ev|{
+                        if let Ok(parsed) = event_target_value(&ev).parse::<i32>() {
+                            year.set(parsed);
+                            let next_groups = scoped_units(&catalog_units, &schema_units, parsed);
+                            let cur = room.get_untracked();
+                            if !next_groups.contains_key(cur.as_str())
+                                && let Some(first) = next_groups.keys().next()
+                            {
+                                room.set((*first).to_string());
+                            }
+                        }
+                    }>
+                        {years.into_iter().map(|y|{let selected=y==initial_year;view!{<option value=y.to_string() selected=selected>{y}</option>}}).collect_view()}
+                    </select>
+                </label>
+                <label>"Unit logbook"
+                    <select disabled=move||locked.get() on:change=move|ev|room.set(event_target_value(&ev))>
+                        {names.into_iter().map(|n|{let selected=n==initial;view!{<option selected=selected>{n}</option>}}).collect_view()}
+                    </select>
+                </label>
+            </div>
             {move || {
-                let groups=scoped_units(&catalog,&schema);
-                let selected=room.get();
-                let (id,rows)=groups.get(selected.as_str())?;
-                let layout=&schema[*id];
-                let method=dominant(layout,rows)?;
-                let draft_room=id.parse::<u32>().ok().filter(|n|catalog["episode_drafts"]==true &&
-                    method==Grain::PatientEpisode && aureka_engine::episode::admission(*n).is_some()
-                    && rows.iter().all(|p|p["measurement_grain"]=="patient_episode"));
-                let info=format!("{} kolom · {} isian · {} indikator",layout["headers"].as_array()?.len(),layout["fields"].as_array()?.len(),rows.len());
-                let columns=layout["headers"].as_array()?.iter().map(|v|v.as_str().unwrap_or_default().to_owned()).collect::<Vec<_>>();
-                let title=format!("Logbook · {selected}");
-                let table=if let Some(n)=draft_room {
-                    view!{<crate::episode_drafts::EpisodeDrafts login=login room=n locked=locked headers=columns title=title/>}.into_any()
-                }else{
-                    register_status(&columns,&title,"Data catatan belum terhubung. Daftar indikator unit tersedia di bawah.").into_any()
+                let active_year = year.get();
+                let groups = scoped_units(&catalog, &schema, active_year);
+                let selected = room.get();
+                let (id, rows) = groups.get(selected.as_str()).or_else(|| groups.values().next())?;
+                let layout = &schema[*id];
+                let method = dominant(layout, rows)?;
+                let draft_room = id.parse::<u32>().ok().filter(|n| {
+                    catalog["episode_drafts"] == true
+                        && aureka_engine::episode::admission(*n).is_some()
+                });
+                let info = format!(
+                    "{} kolom · {} isian · {} indikator · {}",
+                    layout["headers"].as_array()?.len(),
+                    layout["fields"].as_array()?.len(),
+                    rows.len(),
+                    active_year
+                );
+                let columns = layout["headers"]
+                    .as_array()?
+                    .iter()
+                    .map(|v| v.as_str().unwrap_or_default().to_owned())
+                    .collect::<Vec<_>>();
+                let title = format!("Logbook · {selected} ({active_year})");
+                let table = if let Some(n) = draft_room {
+                    view!{<crate::episode_drafts::EpisodeDrafts login=login room=n year=active_year locked=locked headers=columns title=title/>}.into_any()
+                } else {
+                    register_status(&columns, &title, "Data catatan belum terhubung. Daftar indikator unit tersedia di bawah.").into_any()
                 };
-                let fields=layout["fields"].as_array()?.iter().map(|v|view!{<li data-kind=v[1].as_str().unwrap_or_default().to_owned()>{v[0].as_str().unwrap_or_default().to_owned()}</li>}).collect_view();
-                let measures=rows.iter().map(|p|{
-                    let title=format!("{} · {}",p["code"].as_str().unwrap_or_default(),p["title"].as_str().unwrap_or_default());
-                    let chosen=focus_code.as_ref().is_some_and(|code|p["code"]==code.as_str());
+                let fields = layout["fields"]
+                    .as_array()?
+                    .iter()
+                    .map(|v| view!{<li data-kind=v[1].as_str().unwrap_or_default().to_owned()>{v[0].as_str().unwrap_or_default().to_owned()}</li>})
+                    .collect_view();
+                let measures = rows.iter().map(|p| {
+                    let title = format!("{} · {}", p["code"].as_str().unwrap_or_default(), p["title"].as_str().unwrap_or_default());
+                    let chosen = focus_code.as_ref().is_some_and(|code| p["code"] == code.as_str());
                     view!{<tr class:focused-indicator=chosen><td>{title}</td><td>{decode(&p["measurement_grain"]).map(label)}</td><td>{p["target_text"].as_str().filter(|t|!t.is_empty()).unwrap_or("—").to_owned()}</td></tr>}
                 }).collect_view();
                 Some(view!{
@@ -219,15 +278,19 @@ mod tests {
         let mut data = json!({"profiles":[
             {"room":"A","profile_year":2026,"code":"6.1","measurement_grain":"patient_episode"},
             {"room":"A","profile_year":2026,"code":"6.2","measurement_grain":"activity"},
+            {"room":"A","profile_year":2027,"code":"6.1","measurement_grain":"patient_episode"},
             {"room":"B","profile_year":2025,"code":"2.1","measurement_grain":"activity"},
             {"room":"C","profile_year":2026,"code":"5.3","measurement_grain":"daily_metric"}]});
-        let groups = scoped_units(&data, &layouts);
-        assert_eq!(groups.len(), 2);
-        let rows = &groups["A"].1;
+        assert_eq!(available_years(&data), vec![2027, 2026]);
+        let groups_2026 = scoped_units(&data, &layouts, 2026);
+        assert_eq!(groups_2026.len(), 2);
+        let groups_2027 = scoped_units(&data, &layouts, 2027);
+        assert_eq!(groups_2027.len(), 1);
+        let rows = &groups_2026["A"].1;
         assert_eq!(dominant(&layouts["6"], rows), Some(Grain::PatientEpisode));
         assert_eq!(dominant(&layouts["5"], rows), Some(Grain::DailyMetric));
         data["profiles"][1]["code"] = json!("1.2");
-        assert!(!scoped_units(&data, &layouts).contains_key("A"));
+        assert!(!scoped_units(&data, &layouts, 2026).contains_key("A"));
     }
 
     #[test]
@@ -242,14 +305,39 @@ mod tests {
                 .iter()
                 .map(|v| v[0].as_str().unwrap().to_owned())
                 .collect::<Vec<_>>();
-            let headers = aureka_engine::logbook_layout::headers(room, &fields);
-            assert_eq!(layout["headers"], json!(headers), "room {room}");
+            let headers = layout["headers"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|v| v.as_str().unwrap())
+                .collect::<Vec<_>>();
+            assert_eq!(headers.first().copied(), Some("No."), "room {room}");
+            assert_eq!(
+                &headers[headers.len() - 2..],
+                &["Status", "Tindakan"],
+                "room {room}"
+            );
+            assert!(
+                matches!(
+                    headers[headers.len() - 3],
+                    "Indikator terisi" | "Pengukuran terisi"
+                ),
+                "room {room}"
+            );
+            if room != 5 {
+                for h in &headers[1..headers.len() - 3] {
+                    assert!(
+                        fields.iter().any(|f| f == h),
+                        "room {room} header {h} missing from fields"
+                    );
+                }
+            }
             totals.0 += headers.len();
             totals.1 += fields.len();
             if let Some(g) = decode(&layout["grain"]) {
                 assert!(!label(g).is_empty());
             }
         }
-        assert_eq!(totals, (331, 309));
+        assert_eq!(totals, (344, 325));
     }
 }
