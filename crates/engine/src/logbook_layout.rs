@@ -29,20 +29,11 @@ pub fn field_kind<'a>(field: &str, layout: &'a Value) -> &'a str {
             | "los"
             | "lamanya tindak lanjut"
             | "kecepatan respon menit"
-            | "waktu tunggu menit"
-            | "selisih waktu igd"
-            | "skor edukasi pkrs"
-            | "kelayakan mmd"
-    ) || (name == "kategori pasien"
+    ) || (matches!(name, "umur" | "usia")
         && layout["fields"].as_array().is_some_and(|a| {
             a.iter()
-                .any(|f| norm(f.as_str().unwrap_or_default()) == "diagnosa tegak")
+                .any(|f| norm(f.as_str().unwrap_or_default()) == "tanggal lahir")
         }))
-        || (matches!(name, "umur" | "usia")
-            && layout["fields"].as_array().is_some_and(|a| {
-                a.iter()
-                    .any(|f| norm(f.as_str().unwrap_or_default()) == "tanggal lahir")
-            }))
     {
         return "computed";
     }
