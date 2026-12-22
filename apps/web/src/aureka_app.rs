@@ -1,8 +1,15 @@
 #![allow(dead_code)]
 
+use crate::shell::{
+    command_palette::{CommandAction, CommandItem, CommandPalette},
+    controls::{NativeSelect, SelectOption},
+    header::Header,
+    overlays::{ConfirmModal, ContextMenu, ContextMenuState, Toast, ToastMessage},
+    sidebar::{Sidebar, breadcrumb_for_slug, shell_nav_groups},
+};
 use leptos::prelude::*;
 use serde_json::Value;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use web_sys::wasm_bindgen::JsCast;
 use web_sys::wasm_bindgen::closure::Closure;
 
@@ -32,11 +39,7 @@ const THEMES: &[(&str, &str)] = &[
     ("modern", "Modern"),
 ];
 
-const MODES: &[(&str, &str)] = &[
-    ("light", "Terang"),
-    ("dark", "Gelap"),
-    ("system", "Sistem"),
-];
+const MODES: &[(&str, &str)] = &[("light", "Terang"), ("dark", "Gelap"), ("system", "Sistem")];
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Route {
@@ -125,7 +128,11 @@ fn str_field(v: &Value, key: &str) -> String {
         .and_then(|x| match x {
             Value::String(s) => Some(s.clone()),
             Value::Number(n) => Some(n.to_string()),
-            Value::Bool(b) => Some(if *b { "Ya".to_string() } else { "Tidak".to_string() }),
+            Value::Bool(b) => Some(if *b {
+                "Ya".to_string()
+            } else {
+                "Tidak".to_string()
+            }),
             _ => None,
         })
         .unwrap_or_default()
@@ -205,10 +212,7 @@ fn status_pill_html(status: &str, text: &str) -> AnyView {
 }
 
 fn spark_bars(values: &[Value]) -> AnyView {
-    let nums: Vec<f64> = values
-        .iter()
-        .filter_map(|v| v.as_f64())
-        .collect();
+    let nums: Vec<f64> = values.iter().filter_map(|v| v.as_f64()).collect();
     let max = nums.iter().copied().fold(1.0_f64, f64::max);
     view! {
         <div class="spark" aria-hidden="true">
@@ -218,7 +222,8 @@ fn spark_bars(values: &[Value]) -> AnyView {
                 view! { <i style=style></i> }
             }).collect_view()}
         </div>
-    }.into_any()
+    }
+    .into_any()
 }
 
 #[component]
@@ -234,12 +239,13 @@ pub fn AurekaApp() -> impl IntoView {
     let init_year = storage_get("aureka-year").unwrap_or_else(|| "2026".to_string());
     apply_theme_and_mode(&init_theme, &init_mode);
 
+    let init_collapsed = storage_get("aureka-sidebar-collapsed").as_deref() == Some("1");
+
     let (route, set_route) = signal(parse_hash(&current_hash()));
     let (sidebar_open, set_sidebar_open) = signal(false);
-    let (collapsed_groups, set_collapsed_groups) = signal(HashSet::<String>::new());
+    let (sidebar_collapsed, set_sidebar_collapsed) = signal(init_collapsed);
     let (sim_open, set_sim_open) = signal(false);
     let (sim_state, set_sim_state) = signal("normal".to_string());
-    let (theme_open, set_theme_open) = signal(false);
     let (theme, set_theme) = signal(init_theme);
     let (mode, set_mode) = signal(init_mode);
     let (selected_unit, set_selected_unit) = signal(init_unit);
@@ -247,11 +253,27 @@ pub fn AurekaApp() -> impl IntoView {
     let (cmd_open, set_cmd_open) = signal(false);
     let (cmd_query, set_cmd_query) = signal(String::new());
     let (import_open, set_import_open) = signal(false);
-    let (notif_open, set_notif_open) = signal(false);
-    let (toast, set_toast) = signal(Option::<String>::None);
+    let (unread_count, set_unread_count) = signal(3usize);
+    let (logout_confirm_open, set_logout_confirm_open) = signal(false);
+    let (context_menu, set_context_menu) = signal(Option::<ContextMenuState>::None);
+    let (toast, set_toast) = signal(Option::<ToastMessage>::None);
 
     let show_toast = move |msg: &str| {
-        set_toast.set(Some(msg.to_string()));
+        set_toast.set(Some(ToastMessage {
+            text: msg.to_string(),
+            undo_label: None,
+        }));
+        set_timeout(
+            move || set_toast.set(None),
+            std::time::Duration::from_secs(4),
+        );
+    };
+
+    let toggle_sidebar_desktop = move || {
+        set_sidebar_collapsed.update(|v| {
+            *v = !*v;
+            storage_set("aureka-sidebar-collapsed", if *v { "1" } else { "0" });
+        });
     };
 
     // Listen to hashchange
@@ -268,7 +290,7 @@ pub fn AurekaApp() -> impl IntoView {
         }
     });
 
-    // Keyboard shortcuts: Ctrl/Cmd+K & Escape
+    // Keyboard shortcuts: Ctrl/Cmd+K (Command Palette), Ctrl/Cmd+B (Sidebar Rail), Escape
     Effect::new(move |_| {
         if let Some(win) = web_sys::window() {
             let cb = Closure::<dyn FnMut(web_sys::KeyboardEvent)>::new(
@@ -276,12 +298,17 @@ pub fn AurekaApp() -> impl IntoView {
                     if (ev.ctrl_key() || ev.meta_key()) && ev.key().eq_ignore_ascii_case("k") {
                         ev.prevent_default();
                         set_cmd_open.update(|v| *v = !*v);
+                    } else if (ev.ctrl_key() || ev.meta_key()) && ev.key().eq_ignore_ascii_case("b")
+                    {
+                        ev.prevent_default();
+                        toggle_sidebar_desktop();
                     } else if ev.key() == "Escape" {
                         set_cmd_open.set(false);
                         set_sim_open.set(false);
-                        set_theme_open.set(false);
                         set_import_open.set(false);
-                        set_notif_open.set(false);
+                        set_logout_confirm_open.set(false);
+                        set_context_menu.set(None);
+                        set_sidebar_open.set(false);
                     }
                 },
             );
@@ -290,331 +317,165 @@ pub fn AurekaApp() -> impl IntoView {
         }
     });
 
-    let nav_groups = data_stored.with_value(|d| unwrap_array(&d["NAV"]));
-    let quick_links = data_stored.with_value(|d| unwrap_array(&d["QUICK"]));
     let sim_options = data_stored.with_value(|d| unwrap_array(&d["SIM_OPTIONS"]));
+
+    // Build Command Palette items (routes + theme/mode + sidebar toggle)
+    let mut cmd_items: Vec<CommandItem> = Vec::new();
+    for group in shell_nav_groups() {
+        for item in group.items {
+            cmd_items.push(CommandItem {
+                id: item.slug.clone(),
+                label: item.label,
+                group: group.label.clone(),
+                meta: format!("#/{}", item.slug),
+                icon: item.icon,
+                action: CommandAction::Navigate(item.slug, None),
+            });
+        }
+    }
+    for (tid, tlabel) in THEMES {
+        cmd_items.push(CommandItem {
+            id: format!("theme-{tid}"),
+            label: format!("Tema: {tlabel}"),
+            group: "Tampilan".to_string(),
+            meta: "Palet".to_string(),
+            icon: "palette".to_string(),
+            action: CommandAction::SetTheme((*tid).to_string()),
+        });
+    }
+    for (mid, mlabel) in MODES {
+        cmd_items.push(CommandItem {
+            id: format!("mode-{mid}"),
+            label: format!("Mode: {mlabel}"),
+            group: "Tampilan".to_string(),
+            meta: "Mode".to_string(),
+            icon: if *mid == "dark" {
+                "moon".to_string()
+            } else if *mid == "light" {
+                "sun".to_string()
+            } else {
+                "monitor".to_string()
+            },
+            action: CommandAction::SetMode((*mid).to_string()),
+        });
+    }
+    cmd_items.push(CommandItem {
+        id: "toggle-sidebar".to_string(),
+        label: "Ciutkan / Perluas Sidebar".to_string(),
+        group: "Navigasi".to_string(),
+        meta: "⌘B".to_string(),
+        icon: "panel-left".to_string(),
+        action: CommandAction::ToggleSidebar,
+    });
+
+    let unit_options: Vec<SelectOption> = UNITS
+        .iter()
+        .map(|u| SelectOption {
+            value: (*u).to_string(),
+            label: (*u).to_string(),
+            dot_class: if *u == "Semua Unit" {
+                Some("info".to_string())
+            } else {
+                Some("success".to_string())
+            },
+        })
+        .collect();
+
+    let active_slug = Signal::derive(move || route.get().slug);
+    let breadcrumb_group = Signal::derive(move || breadcrumb_for_slug(&route.get().slug).0);
+    let breadcrumb_page = Signal::derive(move || breadcrumb_for_slug(&route.get().slug).1);
+
+    let on_navigate = Callback::new(move |(slug, id): (String, Option<String>)| {
+        navigate(&slug, id.as_deref());
+    });
+    let on_select_theme = Callback::new(move |t: String| {
+        set_theme.set(t.clone());
+        storage_set("aureka-theme", &t);
+        apply_theme_and_mode(&t, &mode.get_untracked());
+    });
+    let on_select_mode = Callback::new(move |m: String| {
+        set_mode.set(m.clone());
+        storage_set("aureka-mode", &m);
+        storage_set("aureka-mode-preference", &m);
+        apply_theme_and_mode(&theme.get_untracked(), &m);
+    });
+    let on_select_year = Callback::new(move |y: String| {
+        set_selected_year.set(y.clone());
+        storage_set("aureka-year", &y);
+    });
+    let on_select_unit = Callback::new(move |u: String| {
+        set_selected_unit.set(u.clone());
+        storage_set("aureka-unit", &u);
+    });
 
     view! {
         <a href="#main" class="skip-link">"Lewati ke konten utama"</a>
 
-        // Simulator floating button
-        <button
-            id="simBtn"
-            class="sim-btn"
-            aria-haspopup="true"
-            aria-expanded=move || sim_open.get().to_string()
-            title="Simulator state UI"
-            on:click=move |_| set_sim_open.update(|v| *v = !*v)
-        >
-            <span class="dot" id="simDot"></span>
-            <span class="label">"Sim: " {move || sim_state.get()}</span>
-        </button>
+        <div class="app aureka-shell">
+            <Sidebar
+                active_slug=active_slug
+                collapsed=sidebar_collapsed
+                mobile_open=sidebar_open
+                on_close_mobile=Callback::new(move |_| set_sidebar_open.set(false))
+                on_navigate=on_navigate
+            />
 
-        <aside
-            id="simDrawer"
-            class="sim-drawer"
-            class:open=move || sim_open.get()
-            role="dialog"
-            aria-label="Simulator state UI"
-        >
-            <div class="sim-head">
-                <h3>"Simulator state"</h3>
-                <button class="icon-btn" on:click=move |_| set_sim_open.set(false) aria-label="Tutup simulator">
-                    <span inner_html=icons_stored.with_value(|ic| icon_svg(ic, "x"))></span>
-                </button>
-            </div>
-            <div class="sim-body">
-                <div class="sim-list">
-                    {sim_options.iter().map(|opt| {
-                        let id = str_field(opt, "id");
-                        let label = str_field(opt, "label");
-                        let id_click = id.clone();
-                        let id_active = id.clone();
-                        view! {
-                            <button
-                                class="btn btn-sm"
-                                class:btn-primary=move || sim_state.get() == id_active
-                                on:click=move |_| {
-                                    set_sim_state.set(id_click.clone());
-                                    set_sim_open.set(false);
-                                }
-                            >
-                                {label}
-                            </button>
-                        }
-                    }).collect_view()}
-                </div>
-                <div class="sim-note">
-                    "State ini mensimulasikan kontrak UI: loading, stale, offline, quota_degraded, filtered_empty, conflict, error, unauthorized. Data tetap sintetis."
-                </div>
-            </div>
-        </aside>
+            <div class="main aureka-main-col">
+                <Header
+                    breadcrumb_group=breadcrumb_group
+                    breadcrumb_page=breadcrumb_page
+                    sidebar_collapsed=sidebar_collapsed
+                    on_toggle_sidebar_desktop=Callback::new(move |_| toggle_sidebar_desktop())
+                    on_toggle_sidebar_mobile=Callback::new(move |_| set_sidebar_open.update(|v| *v = !*v))
+                    on_open_cmd=Callback::new(move |_| set_cmd_open.set(true))
+                    selected_year=selected_year
+                    on_select_year=on_select_year
+                    unread_count=unread_count
+                    on_mark_all_read=Callback::new(move |_| {
+                        set_unread_count.set(0);
+                        show_toast("Semua notifikasi ditandai sudah dibaca.");
+                    })
+                    on_navigate=on_navigate
+                    theme=theme
+                    on_select_theme=on_select_theme
+                    mode=mode
+                    on_select_mode=on_select_mode
+                    on_request_logout=Callback::new(move |_| set_logout_confirm_open.set(true))
+                />
 
-        // Mobile sidebar backdrop
-        <div
-            class="sidebar-backdrop"
-            class:open=move || sidebar_open.get()
-            on:click=move |_| set_sidebar_open.set(false)
-        ></div>
-
-        <div class="app">
-            <aside
-                class="sidebar"
-                class:open=move || sidebar_open.get()
-                id="sidebar"
-                aria-label="Navigasi utama"
-            >
-                <div class="brand">
-                    <div class="brand-mark" aria-hidden="true">"A"</div>
-                    <div class="brand-text">
-                        <strong>"AUREKA"</strong>
-                        <span>"RSUD SSMA • Mutu & Keselamatan"</span>
-                    </div>
-                    <button
-                        class="icon-btn sidebar-close"
-                        on:click=move |_| set_sidebar_open.set(false)
-                        aria-label="Tutup navigasi"
-                    >
-                        <span inner_html=icons_stored.with_value(|ic| icon_svg(ic, "x"))></span>
-                    </button>
-                </div>
-
-                <nav class="nav" id="nav">
-                    {nav_groups.iter().map(|grp| {
-                        let gid = str_field(grp, "id");
-                        let glabel = str_field(grp, "label");
-                        let gicon = str_field(grp, "icon");
-                        let items = unwrap_array(&grp["items"]);
-                        let svg = icons_stored.with_value(|ic| icon_svg(ic, &gicon));
-                        let chev = icons_stored.with_value(|ic| icon_svg(ic, "chevronDown"));
-                        let gid_toggle = gid.clone();
-                        let gid_check = gid.clone();
-                        view! {
-                            <div class="nav-group" class:collapsed=move || collapsed_groups.get().contains(&gid_check)>
-                                <button
-                                    type="button"
-                                    class="nav-group-btn"
-                                    on:click=move |_| {
-                                        let id = gid_toggle.clone();
-                                        set_collapsed_groups.update(|set| {
-                                            if !set.remove(&id) {
-                                                set.insert(id);
-                                            }
-                                        });
-                                    }
-                                >
-                                    <span inner_html=svg></span>
-                                    <span>{glabel}</span>
-                                    <span class="chev" inner_html=chev></span>
-                                </button>
-                                <div class="nav-items">
-                                    {items.into_iter().map(|item| {
-                                        let slug = str_field(&item, "id");
-                                        let label = str_field(&item, "label");
-                                        let slug_nav = slug.clone();
-                                        let slug_active = slug.clone();
-                                        view! {
-                                            <a
-                                                class="nav-item"
-                                                class:active=move || route.get().slug == slug_active
-                                                href=format!("#/{slug}")
-                                                on:click=move |ev| {
-                                                    ev.prevent_default();
-                                                    navigate(&slug_nav, None);
-                                                    set_sidebar_open.set(false);
-                                                }
-                                            >
-                                                <span>{label}</span>
-                                            </a>
-                                        }
-                                    }).collect_view()}
-                                </div>
-                            </div>
-                        }
-                    }).collect_view()}
-
-                    <div class="nav-quick">
-                        {quick_links.iter().map(|q| {
-                            let slug = str_field(q, "id");
-                            let label = str_field(q, "label");
-                            let icon_name = str_field(q, "icon");
-                            let slug_nav = slug.clone();
-                            let slug_active = slug.clone();
-                            let svg = icons_stored.with_value(|ic| icon_svg(ic, &icon_name));
-                            view! {
-                                <a
-                                    class="nav-item"
-                                    class:active=move || route.get().slug == slug_active
-                                    href=format!("#/{slug}")
-                                    on:click=move |ev| {
-                                        ev.prevent_default();
-                                        navigate(&slug_nav, None);
-                                        set_sidebar_open.set(false);
-                                    }
-                                >
-                                    <span inner_html=svg></span>
-                                    <span>{label}</span>
-                                </a>
-                            }
-                        }).collect_view()}
-                    </div>
-                </nav>
-
-                <div class="sidebar-foot">
-                    <div class="quota" aria-label="Ringkasan penggunaan provider">
-                        <div class="quota-row"><span>"Neon compute"</span><span>"42%"</span></div>
-                        <div class="quota-bar"><i style="width:42%"></i></div>
-                        <div class="quota-row"><span>"Cloudflare requests"</span><span>"18%"</span></div>
-                        <div class="quota-bar"><i style="width:18%"></i></div>
-                        <div class="quota-note">"Snapshot tertunda • sumber: provider API (simulasi)"</div>
-                    </div>
-                </div>
-            </aside>
-
-            <div class="main">
-                <header class="topbar">
-                    <button
-                        class="icon-btn"
-                        id="menuBtn"
-                        aria-label="Buka navigasi"
-                        on:click=move |_| set_sidebar_open.update(|v| *v = !*v)
-                    >
-                        <span inner_html=icons_stored.with_value(|ic| icon_svg(ic, "menu"))></span>
-                    </button>
-
-                    <div class="search" on:click=move |_| set_cmd_open.set(true)>
-                        <span inner_html=icons_stored.with_value(|ic| icon_svg(ic, "search"))></span>
-                        <input
-                            id="globalSearch"
-                            type="search"
-                            placeholder="Cari halaman, indikator, atau aksi…"
-                            autocomplete="off"
-                            aria-label="Cari halaman"
-                            prop:value=move || cmd_query.get()
-                            on:input=move |ev| {
-                                set_cmd_query.set(event_target_value(&ev));
-                                set_cmd_open.set(true);
-                            }
-                        />
-                        <kbd aria-hidden="true">"⌘K"</kbd>
-                    </div>
-
-                    <div class="topbar-actions">
-                        <button class="btn" id="importBtn" title="Import Center" on:click=move |_| set_import_open.set(true)>
-                            <span inner_html=icons_stored.with_value(|ic| icon_svg(ic, "upload"))></span>
-                            <span class="import-label">"Impor"</span>
-                        </button>
-                        <button
-                            class="icon-btn"
-                            id="bellBtn"
-                            title="Notifikasi"
-                            aria-label="Notifikasi"
-                            on:click=move |_| set_notif_open.update(|v| *v = !*v)
-                        >
-                            <span inner_html=icons_stored.with_value(|ic| icon_svg(ic, "bell"))></span>
-                            <span class="notif-dot" aria-hidden="true"></span>
-                        </button>
-                        <div class="pop-wrap">
-                            <button
-                                class="icon-btn"
-                                id="themeBtn"
-                                title="Tampilan"
-                                aria-label="Tampilan"
-                                aria-expanded=move || theme_open.get().to_string()
-                                on:click=move |_| set_theme_open.update(|v| *v = !*v)
-                            >
-                                <span inner_html=icons_stored.with_value(|ic| icon_svg(ic, "palette"))></span>
-                            </button>
-                            <div class="pop" class:open=move || theme_open.get() id="themePop" role="dialog" aria-label="Pengaturan tampilan">
-                                <div class="pop-title">"Tema visual"</div>
-                                <div class="seg" style="margin-bottom:10px">
-                                    {THEMES.iter().map(|(id, label)| {
-                                        let id_str = (*id).to_string();
-                                        let id_cmp = id_str.clone();
-                                        view! {
-                                            <button
-                                                type="button"
-                                                class:active=move || theme.get() == id_cmp
-                                                on:click=move |_| {
-                                                    set_theme.set(id_str.clone());
-                                                    storage_set("aureka-theme", &id_str);
-                                                    apply_theme_and_mode(&id_str, &mode.get_untracked());
-                                                }
-                                            >{*label}</button>
-                                        }
-                                    }).collect_view()}
-                                </div>
-                                <div class="pop-title">"Mode"</div>
-                                <div class="seg">
-                                    {MODES.iter().map(|(id, label)| {
-                                        let id_str = (*id).to_string();
-                                        let id_cmp = id_str.clone();
-                                        view! {
-                                            <button
-                                                type="button"
-                                                class:active=move || mode.get() == id_cmp
-                                                on:click=move |_| {
-                                                    set_mode.set(id_str.clone());
-                                                    storage_set("aureka-mode", &id_str);
-                                                    apply_theme_and_mode(&theme.get_untracked(), &id_str);
-                                                }
-                                            >{*label}</button>
-                                        }
-                                    }).collect_view()}
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </header>
-
-                <main id="main" class="canvas" tabindex="-1">
-                    // Global Per-Unit & Per-Year Context Bar
-                    <div class="context-bar" role="region" aria-label="Filter lembar kerja per unit dan per tahun">
+                <main id="main" class="canvas aureka-canvas" tabindex="-1">
+                    // Global Per-Unit Context Bar using Custom Native Select
+                    <div class="context-bar" role="region" aria-label="Filter lembar kerja per unit">
                         <div class="ctx-chips">
-                            <span class="chip info">"Lembar Kerja"</span>
-                            <label class="ctx-field">
-                                <span class="hint">"Unit:"</span>
-                                <select
-                                    class="input"
-                                    aria-label="Pilih Unit"
-                                    on:change=move |ev| {
-                                        let v = event_target_value(&ev);
-                                        set_selected_unit.set(v.clone());
-                                        storage_set("aureka-unit", &v);
-                                    }
-                                >
-                                    {UNITS.iter().map(|u| {
-                                        let u_str = (*u).to_string();
-                                        let u_sel = u_str.clone();
-                                        view! {
-                                            <option value=u_str selected=move || selected_unit.get() == u_sel>{*u}</option>
-                                        }
-                                    }).collect_view()}
-                                </select>
-                            </label>
-                            <label class="ctx-field">
-                                <span class="hint">"Tahun:"</span>
-                                <select
-                                    class="input"
-                                    aria-label="Pilih Tahun"
-                                    on:change=move |ev| {
-                                        let v = event_target_value(&ev);
-                                        set_selected_year.set(v.clone());
-                                        storage_set("aureka-year", &v);
-                                    }
-                                >
-                                    {YEARS.iter().map(|y| {
-                                        let y_str = (*y).to_string();
-                                        let y_sel = y_str.clone();
-                                        view! {
-                                            <option value=y_str selected=move || selected_year.get() == y_sel>{*y}</option>
-                                        }
-                                    }).collect_view()}
-                                </select>
-                            </label>
-                            <span class="chip neutral">
+                            <span class="chip info">"Unit Kerja"</span>
+                            <NativeSelect
+                                id="workspace-unit-select"
+                                aria_label="Pilih Unit"
+                                options=unit_options
+                                value=selected_unit
+                                on_change=on_select_unit
+                            />
+                            <span class="chip neutral tabular-nums">
                                 {move || format!("{} • {}", selected_unit.get(), selected_year.get())}
                             </span>
+                            <button
+                                type="button"
+                                class="aureka-btn aureka-btn-secondary"
+                                id="importBtn"
+                                on:click=move |_| set_import_open.set(true)
+                            >
+                                "Impor Data"
+                            </button>
+                            <button
+                                type="button"
+                                id="simBtn"
+                                class="aureka-btn aureka-btn-secondary"
+                                aria-haspopup="true"
+                                aria-expanded=move || sim_open.get().to_string()
+                                on:click=move |_| set_sim_open.update(|v| *v = !*v)
+                            >
+                                {move || format!("Sim: {}", sim_state.get())}
+                            </button>
                         </div>
                     </div>
 
@@ -677,67 +538,73 @@ pub fn AurekaApp() -> impl IntoView {
             </div>
         </div>
 
-        // Command Palette Modal
-        <div
-            class="modal-backdrop"
-            class:open=move || cmd_open.get()
-            on:click=move |_| set_cmd_open.set(false)
+        // Simulator State Drawer
+        <aside
+            id="simDrawer"
+            class="sim-drawer"
+            class:open=move || sim_open.get()
+            role="dialog"
+            aria-label="Simulator state UI"
         >
-            <div class="modal" role="dialog" aria-label="Command palette" on:click=move |ev| ev.stop_propagation()>
-                <div class="modal-head">
-                    <input
-                        type="search"
-                        class="input"
-                        placeholder="Ketik nama halaman (mis. Indikator, Keselamatan, NARA)…"
-                        prop:value=move || cmd_query.get()
-                        on:input=move |ev| set_cmd_query.set(event_target_value(&ev))
-                    />
-                    <button class="icon-btn" on:click=move |_| set_cmd_open.set(false) aria-label="Tutup">
-                        <span inner_html=icons_stored.with_value(|ic| icon_svg(ic, "x"))></span>
-                    </button>
-                </div>
-                <div class="modal-body">
-                    {move || {
-                        let q = cmd_query.get().to_lowercase();
-                        let d = data_stored.get_value();
-                        let mut matches = Vec::new();
-                        for g in unwrap_array(&d["NAV"]) {
-                            for item in unwrap_array(&g["items"]) {
-                                let label = str_field(&item, "label");
-                                let slug = str_field(&item, "id");
-                                if q.is_empty() || label.to_lowercase().contains(&q) || slug.to_lowercase().contains(&q) {
-                                    matches.push((slug, label));
-                                }
-                            }
-                        }
-                        for item in unwrap_array(&d["QUICK"]) {
-                            let label = str_field(&item, "label");
-                            let slug = str_field(&item, "id");
-                            if q.is_empty() || label.to_lowercase().contains(&q) || slug.to_lowercase().contains(&q) {
-                                matches.push((slug, label));
-                            }
-                        }
+            <div class="sim-head">
+                <h3>"Simulator state"</h3>
+                <button class="icon-btn" on:click=move |_| set_sim_open.set(false) aria-label="Tutup simulator">
+                    <span inner_html=icons_stored.with_value(|ic| icon_svg(ic, "x"))></span>
+                </button>
+            </div>
+            <div class="sim-body">
+                <div class="sim-list">
+                    {sim_options.iter().map(|opt| {
+                        let id = str_field(opt, "id");
+                        let label = str_field(opt, "label");
+                        let id_click = id.clone();
+                        let id_active = id.clone();
                         view! {
-                            <div class="cp-list">
-                                {matches.into_iter().take(15).map(|(slug, label)| {
-                                    let s = slug.clone();
-                                    view! {
-                                        <button type="button" class="cp-item" on:click=move |_| {
-                                            navigate(&s, None);
-                                            set_cmd_open.set(false);
-                                            set_cmd_query.set(String::new());
-                                        }>
-                                            <div class="cp-main"><strong>{label}</strong></div>
-                                            <span class="cp-meta mono">{format!("#/{slug}")}</span>
-                                        </button>
-                                    }
-                                }).collect_view()}
-                            </div>
+                            <button
+                                class="btn btn-sm"
+                                class:btn-primary=move || sim_state.get() == id_active
+                                on:click=move |_| {
+                                    set_sim_state.set(id_click.clone());
+                                    set_sim_open.set(false);
+                                }
+                            >
+                                {label}
+                            </button>
                         }
-                    }}
+                    }).collect_view()}
+                </div>
+                <div class="sim-note">
+                    "State ini mensimulasikan kontrak UI: loading, stale, offline, quota_degraded, filtered_empty, conflict, error, unauthorized. Data tetap sintetis."
                 </div>
             </div>
-        </div>
+        </aside>
+
+        // Command Palette (Ctrl+K / Cmd+K)
+        <CommandPalette
+            open=cmd_open
+            query=cmd_query
+            set_query=set_cmd_query
+            items=cmd_items
+            on_close=Callback::new(move |_| {
+                set_cmd_open.set(false);
+                set_cmd_query.set(String::new());
+            })
+            on_execute=Callback::new(move |action: CommandAction| match action {
+                CommandAction::Navigate(slug, id) => navigate(&slug, id.as_deref()),
+                CommandAction::SetTheme(t) => on_select_theme.run(t),
+                CommandAction::SetMode(m) => on_select_mode.run(m),
+                CommandAction::ToggleSidebar => toggle_sidebar_desktop(),
+            })
+        />
+
+        // Context Menu
+        <ContextMenu
+            state=context_menu
+            on_close=Callback::new(move |_| set_context_menu.set(None))
+            on_action=Callback::new(move |act: String| {
+                show_toast(&format!("Aksi dijalankan: {act}"));
+            })
+        />
 
         // Import Center Modal
         <div
@@ -769,43 +636,26 @@ pub fn AurekaApp() -> impl IntoView {
             </div>
         </div>
 
-        // Notifications Modal
-        <div
-            class="modal-backdrop"
-            class:open=move || notif_open.get()
-            on:click=move |_| set_notif_open.set(false)
-        >
-            <div class="modal" role="dialog" aria-label="Notifikasi" on:click=move |ev| ev.stop_propagation()>
-                <div class="modal-head">
-                    <h3>"Notifikasi Workspace"</h3>
-                    <button class="icon-btn" on:click=move |_| set_notif_open.set(false) aria-label="Tutup">
-                        <span inner_html=icons_stored.with_value(|ic| icon_svg(ic, "x"))></span>
-                    </button>
-                </div>
-                <div class="modal-body">
-                    <div class="cp-list">
-                        <button type="button" class="cp-item" on:click=move |_| { navigate("quality", Some("IKP-01")); set_notif_open.set(false); }>
-                            <div class="cp-main"><strong>"IKP-01"</strong>" — Capaian kebersihan tangan ICU di bawah target."</div>
-                            <span class="chip danger">"Perlu tindakan"</span>
-                        </button>
-                        <button type="button" class="cp-item" on:click=move |_| { navigate("safety", Some("INS-2026-041")); set_notif_open.set(false); }>
-                            <div class="cp-main"><strong>"INS-2026-041"</strong>" — Laporan pasien jatuh menunggu verifikasi."</div>
-                            <span class="chip warning">"Verifikasi"</span>
-                        </button>
-                        <button type="button" class="cp-item" on:click=move |_| { navigate("spm", Some("spm-01")); set_notif_open.set(false); }>
-                            <div class="cp-main"><strong>"SPM-01"</strong>" — Pembaruan capaian rawat inap."</div>
-                            <span class="chip info">"Info"</span>
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </div>
+        // Logout Confirmation Modal (Desktop Modal -> Mobile Bottom Action Sheet)
+        <ConfirmModal
+            open=logout_confirm_open
+            title="Keluar dari Sesi AUREKA?"
+            message="Pastikan seluruh perubahan indikator dan catatan mutu telah tersimpan sebelum keluar."
+            confirm_label="Keluar Sesi"
+            cancel_label="Batal"
+            danger=true
+            on_confirm=Callback::new(move |_| {
+                set_logout_confirm_open.set(false);
+                show_toast("Sesi simulasi ditutup.");
+            })
+            on_cancel=Callback::new(move |_| set_logout_confirm_open.set(false))
+        />
 
-        // Toast
-        <div class="toast" class:open=move || toast.get().is_some() role="status">
-            <span>{move || toast.get().unwrap_or_default()}</span>
-            <button class="icon-btn" on:click=move |_| set_toast.set(None) aria-label="Tutup">"×"</button>
-        </div>
+        // 1-Line Toast with optional Undo
+        <Toast
+            message=toast
+            on_dismiss=Callback::new(move |_| set_toast.set(None))
+        />
     }
 }
 
@@ -1639,7 +1489,13 @@ fn render_panel(title: &str, item: &Value, slug: &'static str) -> AnyView {
                     let s = match v {
                         Value::String(s) => s.clone(),
                         Value::Number(n) => n.to_string(),
-                        Value::Bool(b) => if *b { "Ya".to_string() } else { "Tidak".to_string() },
+                        Value::Bool(b) => {
+                            if *b {
+                                "Ya".to_string()
+                            } else {
+                                "Tidak".to_string()
+                            }
+                        }
                         _ => v.to_string(),
                     };
                     (k.clone(), s)

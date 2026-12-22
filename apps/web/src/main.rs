@@ -3,6 +3,9 @@
 #[cfg(target_arch = "wasm32")]
 mod aureka_app;
 
+#[cfg(target_arch = "wasm32")]
+mod shell;
+
 #[cfg(any(test, target_arch = "wasm32"))]
 mod actionable_dashboard;
 
