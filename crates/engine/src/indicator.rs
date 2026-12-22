@@ -183,6 +183,30 @@ pub fn compare_target(p: &Value, actual: Option<f64>, default: &str) -> Option<b
     compare(actual, t.value, t.operator.as_deref().unwrap_or(default))
 }
 
+/// True when lower values are better (e.g., `indicator_direction == "negative"`,
+/// `target_operator` in `<=`/`<`, or exact target `= 0%`).
+pub fn is_lower_is_better(p: &Value) -> bool {
+    let dir = text(&p["schema_json"]["indicator_direction"]).to_lowercase();
+    if dir == "negative" || dir == "lower_is_better" {
+        return true;
+    }
+    if dir == "positive" || dir == "higher_is_better" {
+        return false;
+    }
+    let t = read_target(p);
+    match (t.operator.as_deref(), t.value) {
+        (Some("<=" | "<"), _) => true,
+        (Some("="), Some(v)) if v.abs() < 1e-9 => true,
+        _ => false,
+    }
+}
+
+/// Evaluate `"Terpenuhi"` / `"Tidak"` matching Excel `IF(op="=", val=tgt, IF(op=">=", val>=tgt, val<=tgt))`.
+pub fn target_status(p: &Value, actual: Option<f64>) -> Option<&'static str> {
+    let default = if is_lower_is_better(p) { "<=" } else { ">=" };
+    compare_target(p, actual, default).map(|met| if met { "Terpenuhi" } else { "Tidak" })
+}
+
 pub fn attainment_target(p: &Value) -> bool {
     let s = &p["schema_json"];
     matches!(measurement_kind(p), "door" | "minutes" | "numeric")

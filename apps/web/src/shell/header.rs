@@ -14,7 +14,7 @@ const MODES: &[(&str, &str, &str)] = &[
     ("system", "Sistem", "monitor"),
 ];
 
-const PERIODS: &[&str] = &["2026", "2025", "2024"];
+const PERIODS: &[&str] = &["2027", "2026", "2025", "2024"];
 
 /// 52px Sticky 3-zone Native Header:
 /// Left: sidebar toggle + dynamic breadcrumb (Grup / Halaman aktif)

@@ -35,7 +35,7 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
                 return fail(AuthError::Invalid, true);
             };
             let payload_str = payload.to_string();
-            let mut client = match connect_binding(env, "HYPERDRIVE").await {
+            let client = match connect_binding(env, "HYPERDRIVE").await {
                 Ok(c) => c,
                 Err(e) => return fail(e, true),
             };
@@ -64,7 +64,7 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
                         .map(|(_, v)| v.into_owned())
                 })
                 .unwrap_or_else(|| "2026".to_string());
-            let mut client = match connect_binding(env, "HYPERDRIVE").await {
+            let client = match connect_binding(env, "HYPERDRIVE").await {
                 Ok(c) => c,
                 Err(e) => return fail(e, true),
             };

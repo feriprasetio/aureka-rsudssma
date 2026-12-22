@@ -2,7 +2,6 @@
 use gloo_net::http::Request;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
-use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
 const FIELDS: [(&str, &str, &str); 29] = [
@@ -372,30 +371,61 @@ const SAFETY_GRADE_OPTIONS: [(u8, &str); 5] = [
     (5, "5 · Sangat Baik"),
 ];
 
-#[derive(Clone, Debug, Deserialize, Default)]
+#[derive(Clone, Debug, Default)]
 struct RecapRow {
-    #[serde(default)]
     response_code: String,
-    #[serde(default)]
     submitted_at: String,
-    #[serde(default)]
     unit_name: String,
-    #[serde(default)]
     profession_group: String,
-    #[serde(default)]
     shift_pattern: String,
-    #[serde(default)]
     answered_item_count: usize,
-    #[serde(default)]
     answers: Value,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+impl RecapRow {
+    fn from_value(v: &Value) -> Self {
+        let str_field = |k: &str| {
+            v.get(k)
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_string()
+        };
+        Self {
+            response_code: str_field("response_code"),
+            submitted_at: str_field("submitted_at"),
+            unit_name: str_field("unit_name"),
+            profession_group: str_field("profession_group"),
+            shift_pattern: str_field("shift_pattern"),
+            answered_item_count: v
+                .get("answered_item_count")
+                .and_then(Value::as_u64)
+                .and_then(|n| usize::try_from(n).ok())
+                .unwrap_or(0),
+            answers: v.get("answers").cloned().unwrap_or(Value::Null),
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
 struct RecapResponse {
-    #[serde(default)]
     status: u16,
-    #[serde(default)]
     responses: Vec<RecapRow>,
+}
+
+impl RecapResponse {
+    fn from_value(v: &Value) -> Self {
+        let status = v
+            .get("status")
+            .and_then(Value::as_u64)
+            .and_then(|n| u16::try_from(n).ok())
+            .unwrap_or(0);
+        let responses = v
+            .get("responses")
+            .and_then(Value::as_array)
+            .map(|arr| arr.iter().map(RecapRow::from_value).collect())
+            .unwrap_or_default();
+        Self { status, responses }
+    }
 }
 
 fn answer_u8(row: &RecapRow, key: &str) -> Option<u8> {
@@ -470,16 +500,18 @@ fn SafetyCultureWorkspace(
                     .send()
                     .await
                 {
-                    Ok(resp) if resp.ok() => match resp.json::<RecapResponse>().await {
-                        Ok(data) if data.status == 200 => {
-                            recap_rows.set(data.responses);
-                            recap_error.set(None);
-                        }
-                        Ok(data) => {
-                            recap_error.set(Some(format!(
-                                "Akses rekapan Neon ditolak (status {}).",
-                                data.status
-                            )));
+                    Ok(resp) if resp.ok() => match resp.json::<Value>().await {
+                        Ok(raw) => {
+                            let data = RecapResponse::from_value(&raw);
+                            if data.status == 200 {
+                                recap_rows.set(data.responses);
+                                recap_error.set(None);
+                            } else {
+                                recap_error.set(Some(format!(
+                                    "Akses rekapan Neon ditolak (status {}).",
+                                    data.status
+                                )));
+                            }
                         }
                         Err(_) => {
                             recap_error
@@ -790,8 +822,9 @@ fn SafetyCultureWorkspace(
                                                 on:change=move |ev| recap_unit_filter.set(event_target_value(&ev))
                                             >
                                                 <option value="">"Semua Unit"</option>
-                                                {unit_names.into_iter().map(|u| view! {
-                                                    <option value=u.clone()>{u}</option>
+                                                {unit_names.into_iter().map(|u| {
+                                                    let u_val = u.clone();
+                                                    view! { <option value=u_val>{u}</option> }
                                                 }).collect_view()}
                                             </select>
                                         </div>

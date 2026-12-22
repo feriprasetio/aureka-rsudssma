@@ -1,0 +1,194 @@
+[
+    {
+        "keyword":  "dm",
+        "category":  "Diabetes Mellitus"
+    },
+    {
+        "keyword":  "diabetes",
+        "category":  "Diabetes Mellitus"
+    },
+    {
+        "keyword":  "dmt2",
+        "category":  "Diabetes Mellitus"
+    },
+    {
+        "keyword":  "dmt1",
+        "category":  "Diabetes Mellitus"
+    },
+    {
+        "keyword":  "gula",
+        "category":  "Diabetes Mellitus"
+    },
+    {
+        "keyword":  "skizofrenia",
+        "category":  "Scizofrenia"
+    },
+    {
+        "keyword":  "schizophrenia",
+        "category":  "Scizofrenia"
+    },
+    {
+        "keyword":  "f20",
+        "category":  "Scizofrenia"
+    },
+    {
+        "keyword":  "psikotik",
+        "category":  "Scizofrenia"
+    },
+    {
+        "keyword":  "tb",
+        "category":  "Tuberkulosis"
+    },
+    {
+        "keyword":  "tbc",
+        "category":  "Tuberkulosis"
+    },
+    {
+        "keyword":  "tb paru",
+        "category":  "Tuberkulosis"
+    },
+    {
+        "keyword":  "koch",
+        "category":  "Tuberkulosis"
+    },
+    {
+        "keyword":  "kp",
+        "category":  "Tuberkulosis"
+    },
+    {
+        "keyword":  "tuberkulosis",
+        "category":  "Tuberkulosis"
+    },
+    {
+        "keyword":  "bta positif",
+        "category":  "Tuberkulosis"
+    },
+    {
+        "keyword":  "sectio",
+        "category":  "Sectio Caesarea Elektif"
+    },
+    {
+        "keyword":  "sc",
+        "category":  "Sectio Caesarea Elektif"
+    },
+    {
+        "keyword":  "caesar",
+        "category":  "Sectio Caesarea Elektif"
+    },
+    {
+        "keyword":  "c-section",
+        "category":  "Sectio Caesarea Elektif"
+    },
+    {
+        "keyword":  "ca mammae",
+        "category":  "Carcinoma Mammae"
+    },
+    {
+        "keyword":  "ca. mammae",
+        "category":  "Carcinoma Mammae"
+    },
+    {
+        "keyword":  "kanker payudara",
+        "category":  "Carcinoma Mammae"
+    },
+    {
+        "keyword":  "tumor mammae",
+        "category":  "Carcinoma Mammae"
+    },
+    {
+        "keyword":  "neoplasma mammae",
+        "category":  "Carcinoma Mammae"
+    },
+    {
+        "keyword":  "sirosis",
+        "category":  "Sirosis"
+    },
+    {
+        "keyword":  "cirrhosis",
+        "category":  "Sirosis"
+    },
+    {
+        "keyword":  "hepatitis",
+        "category":  "Sirosis"
+    },
+    {
+        "keyword":  "ckd",
+        "category":  "Gagal Ginjal Kronis"
+    },
+    {
+        "keyword":  "chronic kidney",
+        "category":  "Gagal Ginjal Kronis"
+    },
+    {
+        "keyword":  "gagal ginjal",
+        "category":  "Gagal Ginjal Kronis"
+    },
+    {
+        "keyword":  "esrd",
+        "category":  "Gagal Ginjal Kronis"
+    },
+    {
+        "keyword":  "on hd",
+        "category":  "Gagal Ginjal Kronis"
+    },
+    {
+        "keyword":  "hemodialisa",
+        "category":  "Gagal Ginjal Kronis"
+    },
+    {
+        "keyword":  "pgk",
+        "category":  "Gagal Ginjal Kronis"
+    },
+    {
+        "keyword":  "stroke",
+        "category":  "Stroke Ischemic"
+    },
+    {
+        "keyword":  "snh",
+        "category":  "Stroke Ischemic"
+    },
+    {
+        "keyword":  "infark",
+        "category":  "Stroke Ischemic"
+    },
+    {
+        "keyword":  "iskemik",
+        "category":  "Stroke Ischemic"
+    },
+    {
+        "keyword":  "ischemic",
+        "category":  "Stroke Ischemic"
+    },
+    {
+        "keyword":  "cva",
+        "category":  "Stroke Ischemic"
+    },
+    {
+        "keyword":  "hemiparese",
+        "category":  "Stroke Ischemic"
+    },
+    {
+        "keyword":  "stemi",
+        "category":  "STEMI"
+    },
+    {
+        "keyword":  "st elevation",
+        "category":  "STEMI"
+    },
+    {
+        "keyword":  "st-elevation",
+        "category":  "STEMI"
+    },
+    {
+        "keyword":  "infark miokard",
+        "category":  "STEMI"
+    },
+    {
+        "keyword":  "asfiksia",
+        "category":  "Asfiksia Neonatorum"
+    },
+    {
+        "keyword":  "asphyxia",
+        "category":  "Asfiksia Neonatorum"
+    }
+]

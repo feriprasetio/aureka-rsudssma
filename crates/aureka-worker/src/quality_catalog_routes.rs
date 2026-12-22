@@ -20,8 +20,22 @@ fn enabled(env: &Env, key: &str) -> bool {
 }
 
 pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
+    let url = req.url()?;
+    let requested_year: Option<i32> = match url.query() {
+        None => None,
+        Some(q) => {
+            if let Some(val) = q.strip_prefix("profile_year=") {
+                match val {
+                    "2026" => Some(2026),
+                    "2027" => Some(2027),
+                    _ => return respond(json!({"error":"forbidden"}), 403, false),
+                }
+            } else {
+                return respond(json!({"error":"forbidden"}), 403, false);
+            }
+        }
+    };
     if req.method() != Method::Post
-        || req.url()?.query().is_some()
         || req.headers().get("Origin")?.as_deref() != Some(ORIGIN)
         || req.headers().get("Cookie")?.is_some()
     {
@@ -78,13 +92,22 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
         if !crate::static_check(&tx,"SELECT current_database()='neondb' AND current_user='aureka_worksheet_runtime' AND NOT rolsuper AND NOT rolbypassrls AND NOT rolcreaterole FROM pg_roles WHERE rolname=current_user").await{
             return Err(AuthError::Unavailable)
         }
-        let row = tx
-            .query_one(
-                "SELECT aureka_worksheets.quality_catalog($1::text)::text",
-                &[&digest],
-            )
-            .await
-            .map_err(|_| AuthError::Unavailable)?;
+        let row = match requested_year {
+            Some(year) => tx
+                .query_one(
+                    "SELECT aureka_worksheets.quality_catalog($1::text,$2::integer)::text",
+                    &[&digest, &year],
+                )
+                .await
+                .map_err(|_| AuthError::Unavailable)?,
+            None => tx
+                .query_one(
+                    "SELECT aureka_worksheets.quality_catalog($1::text)::text",
+                    &[&digest],
+                )
+                .await
+                .map_err(|_| AuthError::Unavailable)?,
+        };
         let raw: &str = row.try_get(0).map_err(|_| AuthError::Unavailable)?;
         if raw.len() > LIMIT {
             return Err(AuthError::Unavailable);

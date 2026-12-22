@@ -29,14 +29,19 @@ fn remove_inactive(profiles: &[Value], fields: &Value, answers: &mut Value) {
     }
 }
 
-async fn call(login: Session, room: u32, save: Option<Value>) -> Result<Value, &'static str> {
+async fn call(
+    login: Session,
+    room: u32,
+    year: i32,
+    save: Option<Value>,
+) -> Result<Value, &'static str> {
     let session = login
         .try_get_untracked()
         .flatten()
         .filter(|s| s.valid() && !s.session.must_change_password)
         .ok_or(DENIED)?;
     let origin = crate::native_session_client::managed_google_api().ok_or(UNAVAILABLE)?;
-    let body = json!({"room":room,"save":save});
+    let body = json!({"room":room,"profile_year":year,"save":save});
     if body.to_string().len() > episode::MAX_BODY_BYTES {
         return Err("Draf melebihi 32 KiB. Ringkas isian teks sebelum menyimpan kembali.");
     }
@@ -83,6 +88,7 @@ async fn call(login: Session, room: u32, save: Option<Value>) -> Result<Value, &
 pub fn EpisodeDrafts(
     login: Session,
     room: u32,
+    #[prop(default = 2027)] year: i32,
     locked: RwSignal<bool>,
     headers: Vec<String>,
     title: String,
@@ -101,7 +107,7 @@ pub fn EpisodeDrafts(
         data.set(None);
         selected.set(None);
         leptos::task::spawn_local(async move {
-            let result = call(login, room, None).await;
+            let result = call(login, room, year, None).await;
             if busy.try_set(false).is_some() {
                 return;
             }
@@ -125,7 +131,10 @@ pub fn EpisodeDrafts(
                         && v["profiles"].as_array().is_some_and(|ps| {
                             (1..=64).contains(&ps.len())
                                 && ps.iter().all(|p| {
-                                    p["measurement_grain"] == "patient_episode"
+                                    serde_json::from_value::<logbook_form::Grain>(
+                                        p["measurement_grain"].clone(),
+                                    )
+                                    .is_ok()
                                         && text(&p["code"]).starts_with(&format!("{room}."))
                                         && !logbook_form::choices(p, &[]).is_empty()
                                 })
@@ -143,13 +152,14 @@ pub fn EpisodeDrafts(
             }
         });
     };
-    view! {<section class="episode-drafts" aria-label="Draf episode">
+    let today_fallback = format!("{year}-01-01");
+    view! {<section class="episode-drafts" aria-label="Draf logbook">
         {move||{
             let Some(state)=data.get() else{return view!{
                 {register_status(&headers,&title,"Buka draf untuk membaca catatan Anda di unit ini.")}
-                <button type="button" disabled=move||busy.get() on:click=move|_|load()>"Buka draf episode"</button>}.into_any()};
+                <button type="button" disabled=move||busy.get() on:click=move|_|load()>"Buka draf logbook"</button>}.into_any()};
             if let Some(record)=selected.get(){
-                return view!{<DraftForm login=login room=room state=state record=record close=Callback::new(move|()|load())/>}.into_any()
+                return view!{<DraftForm login=login room=room year=year state=state record=record close=Callback::new(move|()|load())/>}.into_any()
             }
             let new=json!({"id":state["id"],"revision":0,"fields":{},"answers":{}});
             let records=state["drafts"].as_array().unwrap();
@@ -158,6 +168,7 @@ pub fn EpisodeDrafts(
             }else{
                 let drafts=records.iter().enumerate().map(|(i,d)|{
                     let current=d["catalog"]==state["catalog"];
+                    let today_ref = today_fallback.clone();
                     let cells=headers.iter().map(|key|{
                         if key=="Tindakan" {
                             let record=d.clone();
@@ -166,9 +177,16 @@ pub fn EpisodeDrafts(
                         }
                         let value=match key.as_str() {
                             "No."=>(i+1).to_string(),
-                            "Indikator terisi"=>d["answers"].as_object().unwrap().len().to_string(),
+                            "Indikator terisi" | "Pengukuran terisi"=>d["answers"].as_object().unwrap().len().to_string(),
                             "Status"=>if current{"Draf"}else{"Profil berubah"}.to_owned(),
-                            _=>text(&d["fields"][key.as_str()]).to_owned(),
+                            _=>{
+                                let stored = text(&d["fields"][key.as_str()]).to_owned();
+                                if stored.is_empty() {
+                                    aureka_engine::logbook_layout::computed_display(room, key, &d["fields"], &today_ref).unwrap_or_default()
+                                } else {
+                                    stored
+                                }
+                            }
                         };
                         view!{<td>{if value.is_empty(){"—".to_owned()}else{value}}</td>}.into_any()
                     }).collect_view();
@@ -176,8 +194,8 @@ pub fn EpisodeDrafts(
                 }).collect_view();
                 record_table(&headers,&title,drafts).into_any()
             };
-            view!{<button class="episode-primary" type="button" on:click=move|_|{locked.set(true);selected.set(Some(new.clone()));}>"Tambah episode pasien"</button>
-                <p>"Draf saya · 10 terakhir di unit ini"</p>
+            view!{<button class="episode-primary" type="button" on:click=move|_|{locked.set(true);selected.set(Some(new.clone()));}>"Tambah catatan logbook"</button>
+                <p>{format!("Draf saya ({year}) · 10 terakhir di unit ini")}</p>
                 {grid}}.into_any()
         }}
         <span role="status">{move||message.get()}</span>
@@ -188,6 +206,7 @@ pub fn EpisodeDrafts(
 fn DraftForm(
     login: Session,
     room: u32,
+    year: i32,
     state: Arc<Value>,
     record: Value,
     close: Callback<()>,
@@ -207,12 +226,29 @@ fn DraftForm(
         message.set(String::new());
     };
     let schema: Value = serde_json::from_str(episode::LAYOUTS).expect("checked unit layout");
+    let room_fields = schema[room.to_string()]["fields"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    let req_fields = episode::required_fields(room);
     let profiles = state["profiles"].as_array().unwrap();
-    let inputs=schema[room.to_string()]["fields"].as_array().unwrap().iter().filter(|v|v[1]!="computed").map(|v|{
+    let today_default = format!("{year}-01-01");
+    let inputs=room_fields.iter().map(|v|{
         let name=text(&v[0]).to_owned();
         let kind=text(&v[1]).to_owned();
         let value=text(&record["fields"][&name]).to_owned();
-        let required=["Nama Pasien",episode::medical_number(room),episode::admission(room).unwrap()].contains(&name.as_str());
+        let required=req_fields.contains(&name.as_str());
+        if kind == "computed" {
+            let computed_name = name.clone();
+            let today_ref = today_default.clone();
+            let live_val = move || {
+                fields.with(|f| {
+                    aureka_engine::logbook_layout::computed_display(room, &computed_name, f, &today_ref)
+                        .unwrap_or_else(|| "—".to_string())
+                })
+            };
+            return view!{<label><span>{name}{" (Otomatis)"}</span><input type="text" readonly prop:value=live_val/></label>}.into_any();
+        }
         let key=name.clone();
         let check_dx = episode::DIAGNOSIS.contains(&name.as_str());
         let catalog = state.clone();
@@ -232,17 +268,26 @@ fn DraftForm(
         let field = name.clone();
         let has_error = move || invalid.with(|k| *k == field).then_some("true");
         let control=if kind=="select"{
-            view!{<select aria-invalid=has_error on:change=move|ev|update(event_target_value(&ev))>
-                <option value="">"Pilih tindakan"</option>
-                <option selected=value=="Elektif">"Elektif"</option>
-                <option selected=value=="Cyto">"Cyto"</option>
-            </select>}.into_any()
+            let opts = episode::field_options(room, &name);
+            if opts.is_empty() {
+                view!{<input type="text" aria-invalid=has_error prop:value=value required=required autocomplete="off" on:input=move|ev|update(event_target_value(&ev))/>}.into_any()
+            } else {
+                let placeholder = format!("Pilih {name}");
+                view!{<select aria-invalid=has_error required=required on:change=move|ev|update(event_target_value(&ev))>
+                    <option value="">{placeholder}</option>
+                    {opts.into_iter().map(|opt|{
+                        let sel = opt == value;
+                        let opt_val = opt.clone();
+                        view!{<option value=opt_val selected=sel>{opt}</option>}
+                    }).collect_view()}
+                </select>}.into_any()
+            }
         }else if kind=="textarea"{
-            view!{<textarea aria-invalid=has_error prop:value=value autocomplete="off" on:input=move|ev|update(event_target_value(&ev))></textarea>}.into_any()
+            view!{<textarea aria-invalid=has_error prop:value=value required=required autocomplete="off" on:input=move|ev|update(event_target_value(&ev))></textarea>}.into_any()
         }else{
             view!{<input type=kind aria-invalid=has_error prop:value=value required=required autocomplete="off" on:input=move|ev|update(event_target_value(&ev))/>}.into_any()
         };
-        view!{<label><span>{name}{required.then_some(" *")}</span>{control}</label>}
+        view!{<label><span>{name}{required.then_some(" *")}</span>{control}</label>}.into_any()
     }).collect_view();
     let selectors=profiles.iter().map(|p|{
         let code=text(&p["code"]).to_owned();
@@ -291,11 +336,27 @@ fn DraftForm(
             }><option value="">"Belum dinilai"</option>{choices}</select>
         </label>}.into_any()
     }).collect_view();
+    let computed_names: Vec<String> = room_fields
+        .iter()
+        .filter(|v| v[1] == "computed")
+        .map(|v| text(&v[0]).to_owned())
+        .collect();
     let save = move || {
         if busy.get_untracked() || !dirty.get_untracked() {
             return;
         }
-        let values = fields.get_untracked();
+        let mut values = fields.get_untracked();
+        let today_ref = format!("{year}-01-01");
+        if let Some(obj) = values.as_object_mut() {
+            let snapshot = Value::Object(obj.clone());
+            for cname in &computed_names {
+                if let Some(calc) = aureka_engine::logbook_layout::computed_display(
+                    room, cname, &snapshot, &today_ref,
+                ) {
+                    obj.insert(cname.clone(), json!(calc));
+                }
+            }
+        }
         let mut active = answers.get_untracked();
         remove_inactive(state["profiles"].as_array().unwrap(), &values, &mut active);
         if state["profiles"].as_array().unwrap().iter().any(|p| {
@@ -309,20 +370,20 @@ fn DraftForm(
         }
         let version = revision.get_untracked();
         let payload = json!({"id":record["id"],"catalog":state["catalog"],"revision":version,"fields":values,"answers":active});
-        let Ok(request) =
-            serde_json::from_value::<episode::Request>(json!({"room":room,"save":payload}))
-        else {
+        let Ok(request) = serde_json::from_value::<episode::Request>(
+            json!({"room":room,"profile_year":year,"save":payload}),
+        ) else {
             message.set("Periksa isian dan pilihan indikator.".into());
             return;
         };
         if let Err(error) = request.validate() {
             use episode::Invalid;
-            let admission = episode::admission(room).unwrap();
+            let admission = episode::admission(room).unwrap_or("Tanggal");
             let (field, explanation) = match error {
                 Invalid::Required(k) => (k, format!("Isi kolom {k}.")),
                 Invalid::Field(k) => (k, format!("Periksa format atau panjang isian {k}.")),
                 Invalid::AdmissionYear => {
-                    (admission, format!("{admission} harus dalam tahun 2026."))
+                    (admission, format!("{admission} harus dalam tahun {year}."))
                 }
                 Invalid::Chronology("Tanggal Lahir") => (
                     "Tanggal Lahir",
@@ -343,7 +404,7 @@ fn DraftForm(
         message.set("Menyimpan draf…".into());
         let id = record["id"].clone();
         leptos::task::spawn_local(async move {
-            let result = call(login, room, Some(payload)).await;
+            let result = call(login, room, year, Some(payload)).await;
             let _ = busy.try_set(false);
             match result {
                 Ok(v) if v["id"] == id && v["revision"] == version + 1 => {
@@ -364,7 +425,7 @@ fn DraftForm(
     let save = StoredValue::new(save);
     view! {<fieldset disabled=move||busy.get() on:keydown=move|ev|{
         if (ev.ctrl_key()||ev.meta_key())&&ev.key().eq_ignore_ascii_case("s"){ev.prevent_default();save.with_value(|f|f());}
-    }><legend>"Draf episode pasien"</legend>
+    }><legend>{format!("Draf logbook · {year}")}</legend>
         <p>"Kolom bertanda * wajib diisi. Draf hanya tersedia untuk pembuatnya."</p>
         <div class="episode-grid">{inputs}</div>
         <h3>"Penilaian indikator"</h3><div class="episode-grid">{selectors}</div>
