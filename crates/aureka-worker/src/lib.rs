@@ -49,6 +49,8 @@ mod quality_source_queries;
 #[cfg(any(target_arch = "wasm32", test))]
 mod request_body;
 #[cfg(target_arch = "wasm32")]
+mod incident_routes;
+#[cfg(target_arch = "wasm32")]
 mod safety_survey_routes;
 #[cfg(target_arch = "wasm32")]
 mod supabase_identity;
@@ -223,6 +225,9 @@ mod edge {
         }
         if crate::managed_auth_routes::handles(&path) {
             return crate::managed_auth_routes::dispatch(req, &env).await;
+        }
+        if crate::incident_routes::handles(&path) {
+            return crate::incident_routes::dispatch(req, &env).await;
         }
         if crate::safety_survey_routes::handles(&path) {
             return crate::safety_survey_routes::dispatch(req, &env).await;

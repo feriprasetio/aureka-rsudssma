@@ -1206,31 +1206,7 @@ pub fn SafetyWorkspace(
             />
         }
         .into_any(),
-        _ => view! {
-            <section class="panel portal">
-                <h2>"Ringkasan keselamatan pasien"</h2>
-                <p>"Belum ada data yang dapat ditampilkan."</p>
-                <div class="portal-grid">
-                    {[
-                        ("Register IKP", "#/keselamatan-pasien/incidents"),
-                        ("Investigasi", "#/keselamatan-pasien/investigation"),
-                        ("FMEA Reaktif", "#/keselamatan-pasien/fmea-reactive"),
-                        ("Survei budaya keselamatan", "#/keselamatan-pasien/survey"),
-                    ]
-                    .into_iter()
-                    .map(|(label, href)| {
-                        view! {
-                            <article class="portal-card">
-                                <h3>{label}</h3>
-                                <p>"Belum tersedia"</p>
-                                <a href=href>"Buka formulir"</a>
-                            </article>
-                        }
-                    })
-                    .collect_view()}
-                </div>
-            </section>
-        }
-        .into_any(),
+        "incidents" | "" => view! { <crate::incident_form::IncidentForm/> }.into_any(),
+        _ => view! { <crate::incident_form::IncidentForm/> }.into_any(),
     }
 }

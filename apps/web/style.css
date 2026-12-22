@@ -2114,4 +2114,63 @@ html[data-theme="modern"] .gw-brand-canvas{
   .sc-stepper{padding:10px 16px}
   .sc-input,.sc-select{font-size:16px;min-height:48px}
   .sc-pill-opt{min-height:44px}
+/* Modern Formulir Laporan IKP (RSUD SSMA) */
+.ikp-form{display:grid;gap:var(--space-5,20px)}
+.ikp-header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:var(--space-4,16px);padding-bottom:var(--space-4,16px);border-bottom:1px solid var(--border)}
+.ikp-header-copy{flex:1 1 320px;min-width:0}
+.ikp-header-copy h2{margin:8px 0 6px;font-size:clamp(1.15rem,1.4vw,1.35rem);font-weight:700;letter-spacing:-.01em}
+.ikp-badges{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:4px}
+.ikp-badge{display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600;border:1px solid var(--border);background:var(--bg);color:var(--text)}
+.ikp-badge-confidential{border-color:color-mix(in srgb,var(--brand) 45%,var(--border));background:color-mix(in srgb,var(--brand) 10%,var(--surface));color:var(--brand)}
+.ikp-badge-sla{border-color:color-mix(in srgb,#d97706 45%,var(--border));background:color-mix(in srgb,#d97706 10%,var(--surface));color:#b45309}
+.ikp-badge-local{color:var(--muted)}
+.ikp-progress-box{flex:0 1 220px;min-width:180px;padding:12px 14px;border:1px solid var(--border);border-radius:12px;background:var(--bg)}
+.ikp-progress-meta{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;color:var(--muted);margin-bottom:8px;font-variant-numeric:tabular-nums}
+.ikp-progress-meta strong{color:var(--text);font-size:13px}
+.ikp-progress-track{height:6px;border-radius:999px;background:var(--border);overflow:hidden}
+.ikp-progress-fill{height:100%;border-radius:999px;background:var(--brand);transition:width .2s ease}
+.ikp-stepper{display:flex;flex-wrap:wrap;gap:8px}
+.ikp-step{min-height:40px;padding:8px 14px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:13px;font-weight:600;cursor:pointer;transition:background .15s ease,border-color .15s ease,color .15s ease}
+.ikp-step:hover{border-color:color-mix(in srgb,var(--brand) 50%,var(--border))}
+.ikp-step.is-active{background:var(--brand);border-color:var(--brand);color:#fff}
+.ikp-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(270px,330px);gap:var(--space-5,20px);align-items:start}
+.ikp-sections{display:grid;gap:var(--space-4,16px);min-width:0}
+.ikp-section{margin:0;padding:var(--space-4,16px);border:1px solid var(--border);border-radius:12px;background:var(--bg);display:grid;gap:var(--space-3,12px)}
+.ikp-section legend{padding:0 8px;font-size:14px;font-weight:700;color:var(--text);letter-spacing:-.005em}
+.ikp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-3,12px)}
+.ikp-grid>label,.ikp-choice-group{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:var(--text);min-width:0}
+.ikp-field-wide{grid-column:1/-1}
+.ikp-form input,.ikp-form select,.ikp-form textarea{border-radius:10px;padding:10px 12px;min-height:44px;border:1px solid var(--border);background:var(--field,var(--surface));color:var(--text);font:inherit;font-weight:400}
+.ikp-form textarea{min-height:96px;height:auto;resize:vertical}
+.ikp-form input:focus-visible,.ikp-form select:focus-visible,.ikp-form textarea:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
+.ikp-choice-label{font-size:13px;font-weight:600;color:var(--text)}
+.ikp-pill-group{display:flex;flex-wrap:wrap;gap:8px}
+.ikp-pill{min-height:40px;padding:8px 14px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:13px;font-weight:500;cursor:pointer}
+.ikp-pill.is-selected{border-color:var(--brand);background:color-mix(in srgb,var(--brand) 12%,var(--surface));color:var(--brand);font-weight:600}
+.ikp-grading-aside{position:sticky;top:76px;min-width:0}
+.ikp-grading-card{display:grid;gap:14px;padding:var(--space-4,16px);border:1px solid var(--border);border-radius:12px;background:var(--surface)}
+.ikp-grading-card h3{margin:0;font-size:15px;font-weight:700}
+.ikp-grading-controls{display:grid;gap:12px}
+.ikp-grading-controls>label{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600}
+.ikp-grade-result{display:grid;gap:8px;padding:14px;border-radius:12px;border:1px solid var(--border);background:var(--bg)}
+.ikp-band{display:inline-flex;align-items:center;width:fit-content;padding:5px 12px;border-radius:999px;font-size:12px;font-weight:700;letter-spacing:.01em}
+.ikp-band-red{background:#dc2626;color:#fff}
+.ikp-band-yellow{background:#f59e0b;color:#111827}
+.ikp-band-green{background:#16a34a;color:#fff}
+.ikp-band-blue{background:#2563eb;color:#fff}
+.ikp-band-neutral{background:var(--border);color:var(--text)}
+.ikp-grade-action{margin:0;font-size:13px;font-weight:600;color:var(--text)}
+.ikp-grade-deadline{margin:0;font-size:12px;color:var(--muted)}
+.ikp-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:4px}
+.ikp-status{margin:0;font-size:13px;font-weight:500;color:var(--brand);min-height:1.2em}
+.ikp-drafts{display:grid;gap:12px;padding-top:var(--space-4,16px);border-top:1px solid var(--border)}
+.ikp-drafts h3{margin:0;font-size:15px;font-weight:700}
+@media(max-width:960px){
+  .ikp-layout{grid-template-columns:minmax(0,1fr)}
+  .ikp-grading-aside{position:static;order:-1}
+}
+@media(max-width:640px){
+  .ikp-grid{grid-template-columns:minmax(0,1fr)}
+  .ikp-step,.ikp-pill{min-height:48px}
+  .ikp-form input,.ikp-form select,.ikp-form textarea{font-size:16px;min-height:48px}
 }

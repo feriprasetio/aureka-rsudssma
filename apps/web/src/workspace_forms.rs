@@ -1,5 +1,5 @@
 //! Structured, local-only simulation of already migrated business functions.
-use aureka_engine::{clinical_pathway as cp, incident_grading as ig, tabular, workbook};
+use aureka_engine::{clinical_pathway as cp, tabular, workbook};
 use leptos::prelude::*;
 use serde_json::json;
 
@@ -99,26 +99,7 @@ pub fn ClinicalForm() -> impl IntoView {
     }
 }
 
-#[component]
-pub fn IncidentForm() -> impl IntoView {
-    let kind = RwSignal::new("KTD".to_owned());
-    let likelihood = RwSignal::new("jarang".to_owned());
-    let impact = RwSignal::new("moderat".to_owned());
-    view! {
-        <section id="incident-form" class="panel portal workspace-form">
-            <h2>"Keselamatan pasien — grading insiden"</h2><p class="hint">"Data contoh penilaian. Bukan laporan insiden atau keputusan Tim KP."</p>
-            <div class="portal-grid">
-                <label>"Jenis insiden"<select id="incident-kind" prop:value=move||kind.get() on:change=move|ev|kind.set(event_target_value(&ev))>{aureka_engine::public_feed::INCIDENT_TYPES.into_iter().map(|s|view!{<option value=s>{s}</option>}).collect_view()}</select></label>
-                <label>"Probabilitas"<select id="incident-likelihood" prop:value=move||likelihood.get() on:change=move|ev|likelihood.set(event_target_value(&ev))>{["","sangat jarang","jarang","mungkin","sering","sangat sering"].into_iter().map(|s|view!{<option value=s>{if s.is_empty(){"Belum dinilai"}else{s}}</option>}).collect_view()}</select></label>
-                <label>"Dampak"<select id="incident-impact" prop:value=move||impact.get() on:change=move|ev|impact.set(event_target_value(&ev))>{["","tidak signifikan","minor","moderat","mayor","katastropik"].into_iter().map(|s|view!{<option value=s>{if s.is_empty(){"Belum dinilai"}else{s}}</option>}).collect_view()}</select></label>
-            </div>
-            <div id="incident-summary" class="portal-card" aria-live="polite">{move||match ig::grade(&ig::IncidentInput{incident_type:kind.get(),likelihood:likelihood.get(),impact:impact.get()}){
-                Some(g)=>view!{<strong>{format!("{} · {}",g.label,g.level)}</strong><p>{g.action}</p><p>{g.deadline}</p>}.into_any(),
-                None=>view!{<p>"Belum dapat dinilai."</p>}.into_any()
-            }}</div>
-        </section>
-    }
-}
+pub use crate::incident_form::IncidentForm;
 
 #[component]
 pub fn SpmForm() -> impl IntoView {

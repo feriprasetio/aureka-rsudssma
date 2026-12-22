@@ -32,6 +32,9 @@ mod quality_preview;
 mod spm_advisory;
 
 #[cfg(target_arch = "wasm32")]
+mod incident_form;
+
+#[cfg(target_arch = "wasm32")]
 mod workspace_forms;
 
 #[cfg(target_arch = "wasm32")]
