@@ -50,6 +50,10 @@ for file in dist.rglob("*"):
         if not file.is_file() or file.read_bytes() != Path("apps/web/manifest.webmanifest").read_bytes():
             raise SystemExit("Unexpected public PWA manifest content")
         continue
+    if file == dist / "risk-register-2026.json":
+        if not file.is_file() or file.read_bytes() != Path("apps/web/risk-register-2026.json").read_bytes():
+            raise SystemExit("Unexpected risk register dataset content")
+        continue
     if file.is_file() and file.name != "_headers" and file.suffix.lower() not in allowed:
         raise SystemExit(f"Unexpected public artifact file: {file}")
 (dist / "_headers").unlink()

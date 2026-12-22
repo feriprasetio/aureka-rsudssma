@@ -47,6 +47,10 @@ for file in dist.rglob("*"):
         if file.read_bytes() != Path("apps/web/manifest.webmanifest").read_bytes():
             raise SystemExit("Unexpected manifest")
         continue
+    if file == dist / "risk-register-2026.json":
+        if file.read_bytes() != Path("apps/web/risk-register-2026.json").read_bytes():
+            raise SystemExit("Unexpected risk register dataset")
+        continue
     if file.is_file() and file.suffix.lower() not in allowed:
         raise SystemExit(f"Unexpected static asset: {file}")
 (dist / ".nojekyll").touch()
