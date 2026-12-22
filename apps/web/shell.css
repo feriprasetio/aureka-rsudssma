@@ -3,6 +3,11 @@
    Pure CSS, GPU-composited transform/opacity, zero AI slop, WCAG compliant.
    ========================================================================== */
 
+html {
+  background: var(--bg);
+  color: var(--text);
+}
+
 .tabular-nums { font-variant-numeric: tabular-nums; }
 
 /* Unified Lucide Icon Discipline */
