@@ -981,9 +981,13 @@ pub fn AurekaApp() -> impl IntoView {
                                             "risk" => view! {
                                                 <crate::risk_workspace::RiskWorkspace/>
                                             }.into_any(),
-                                            "secretariat" => view! {
-                                                <crate::secretariat_workspace::SecretariatWorkspace invitations=(tab == "surat")/>
-                                            }.into_any(),
+                                            "secretariat" => {
+                                                let is_surat = tab == "surat";
+                                                view! {
+                                                    <crate::secretariat_workspace::SecretariatWorkspace invitations=is_surat/>
+                                                }
+                                                .into_any()
+                                            }
                                             "executive-disposisi" => domain_view(
                                                 "Disposisi Direktur dan Dewan Pengawas",
                                                 "aureka_governance.actions (disposisi)",
