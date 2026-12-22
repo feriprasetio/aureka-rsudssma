@@ -183,6 +183,14 @@ struct LiveSession {
     token: String,
 }
 
+#[derive(Clone, Debug, PartialEq, Default)]
+struct LiveCatalog {
+    rooms: Vec<String>,
+    profiles: Vec<CatalogIndicator>,
+    spm: Vec<CatalogIndicator>,
+    mappings_count: usize,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 struct CatalogIndicator {
     code: String,
@@ -191,42 +199,85 @@ struct CatalogIndicator {
     target: String,
 }
 
-fn parse_catalog_items(val: &Value) -> Vec<CatalogIndicator> {
-    let arr = val
-        .get("indicators")
-        .or_else(|| val.get("items"))
-        .or_else(|| val.get("data"))
+fn str_any(item: &Value, keys: &[&str], fallback: &str) -> String {
+    for k in keys {
+        if let Some(v) = item.get(*k) {
+            if let Some(s) = v.as_str()
+                && !s.trim().is_empty()
+            {
+                return s.trim().to_string();
+            }
+            if let Some(n) = v.as_f64() {
+                return format!("{n}");
+            }
+        }
+    }
+    fallback.to_string()
+}
+
+fn parse_live_catalog(val: &Value) -> LiveCatalog {
+    let rooms = val
+        .get("rooms")
         .and_then(|v| v.as_array())
-        .cloned()
-        .unwrap_or_default();
-    arr.into_iter()
-        .map(|item| CatalogIndicator {
-            code: item
-                .get("code")
-                .or_else(|| item.get("indicator_code"))
-                .and_then(|v| v.as_str())
-                .unwrap_or("-")
-                .to_string(),
-            name: item
-                .get("name")
-                .or_else(|| item.get("title"))
-                .and_then(|v| v.as_str())
-                .unwrap_or("-")
-                .to_string(),
-            category: item
-                .get("category")
-                .or_else(|| item.get("group"))
-                .and_then(|v| v.as_str())
-                .unwrap_or("Mutu")
-                .to_string(),
-            target: item
-                .get("target")
-                .or_else(|| item.get("target_label"))
-                .and_then(|v| v.as_str())
-                .unwrap_or("-")
-                .to_string(),
+        .map(|arr| {
+            arr.iter()
+                .map(|r| str_any(r, &["name", "room_name", "label", "code"], "Unit"))
+                .collect::<Vec<_>>()
         })
-        .collect()
+        .unwrap_or_default();
+
+    let profiles = val
+        .get("profiles")
+        .or_else(|| val.get("indicators"))
+        .or_else(|| val.get("items"))
+        .and_then(|v| v.as_array())
+        .map(|arr| {
+            arr.iter()
+                .map(|item| CatalogIndicator {
+                    code: str_any(item, &["code", "indicator_code", "id"], "-"),
+                    name: str_any(item, &["title", "name", "indicator_name", "label"], "-"),
+                    category: str_any(
+                        item,
+                        &["category", "indicator_type", "group", "kind"],
+                        "Mutu",
+                    ),
+                    target: str_any(
+                        item,
+                        &["target_label", "target", "target_value", "standard"],
+                        "-",
+                    ),
+                })
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+
+    let spm = val
+        .get("spm")
+        .and_then(|v| v.as_array())
+        .map(|arr| {
+            arr.iter()
+                .map(|item| CatalogIndicator {
+                    code: str_any(item, &["code", "spm_code", "id"], "-"),
+                    name: str_any(item, &["title", "name", "indicator_name", "label"], "-"),
+                    category: str_any(item, &["service_type", "category", "group"], "SPM"),
+                    target: str_any(item, &["target_label", "target", "standard"], "-"),
+                })
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+
+    let mappings_count = val
+        .get("mappings")
+        .and_then(|v| v.as_array())
+        .map(|a| a.len())
+        .unwrap_or(0);
+
+    LiveCatalog {
+        rooms,
+        profiles,
+        spm,
+        mappings_count,
+    }
 }
 
 #[component]
@@ -259,10 +310,11 @@ pub fn AurekaApp() -> impl IntoView {
     let (auth_busy, set_auth_busy) = signal(false);
     let (auth_error, set_auth_error) = signal(Option::<String>::None);
     let (auth_notice, set_auth_notice) = signal(Option::<String>::None);
-    let (catalog_items, set_catalog_items) = signal(Vec::<CatalogIndicator>::new());
+    let (catalog, set_catalog) = signal(LiveCatalog::default());
     let (catalog_loading, set_catalog_loading) = signal(false);
     let (neon_status, set_neon_status) = signal("Menunggu autentikasi".to_string());
     let (compact_density, set_compact_density) = signal(false);
+    let clinical_search = RwSignal::new(String::new());
 
     let show_toast = move |msg: &str| {
         set_toast.set(Some(ToastMessage {
@@ -286,8 +338,13 @@ pub fn AurekaApp() -> impl IntoView {
             match resp {
                 Ok(r) if r.ok() => {
                     if let Ok(val) = r.json::<Value>().await {
-                        set_catalog_items.set(parse_catalog_items(&val));
-                        set_neon_status.set("Terhubung ke Neon PostgreSQL".to_string());
+                        let parsed = parse_live_catalog(&val);
+                        set_neon_status.set(format!(
+                            "Neon aktif • {} unit, {} indikator",
+                            parsed.rooms.len(),
+                            parsed.profiles.len()
+                        ));
+                        set_catalog.set(parsed);
                     }
                 }
                 Ok(r) if r.status() == 401 => {
@@ -602,7 +659,7 @@ pub fn AurekaApp() -> impl IntoView {
         let tok = session.get_untracked().map(|s| s.token);
         session_remove("aureka-session-token");
         set_session.set(None);
-        set_catalog_items.set(Vec::new());
+        set_catalog.set(LiveCatalog::default());
         set_neon_status.set("Menunggu autentikasi".to_string());
         if let Some(token) = tok {
             spawn_local(async move {
@@ -695,8 +752,8 @@ pub fn AurekaApp() -> impl IntoView {
 
                             {move || {
                                 let r = route.get();
-                                if r.slug == "settings-system" {
-                                    return view! {
+                                match r.slug.as_str() {
+                                    "settings-system" => view! {
                                         <section class="card" style="max-width:640px;padding:20px">
                                             <h2 style="margin:0 0 12px;font-size:17px">"Pengaturan Sistem"</h2>
                                             <ToggleSwitch
@@ -710,75 +767,139 @@ pub fn AurekaApp() -> impl IntoView {
                                                 <div>{move || format!("Status Database: {}", neon_status.get())}</div>
                                             </div>
                                         </section>
-                                    }.into_any();
-                                }
-
-                                let (_, page_title) = breadcrumb_for_slug(&r.slug);
-                                let items = catalog_items.get();
-                                let loading = catalog_loading.get();
-                                let tok_reload = active_sess.token.clone();
-                                let sess_email = active_sess.email.clone();
-                                let sess_role = active_sess.role.clone();
-                                view! {
-                                    <section class="card" style="padding:20px">
-                                        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px">
-                                            <div>
-                                                <h2 style="margin:0;font-size:17px">{page_title}</h2>
-                                                <p style="margin:4px 0 0;font-size:12.5px;color:var(--muted)">
-                                                    {format!("Sesi aktif: {} ({}) • Unit: {} • Tahun: {}", sess_email, sess_role, selected_unit.get(), selected_year.get())}
-                                                </p>
-                                            </div>
-                                            <button
-                                                type="button"
-                                                class="aureka-btn aureka-btn-secondary"
-                                                on:click=move |_| fetch_neon_catalog(tok_reload.clone())
-                                            >
-                                                "Muat Ulang Neon"
-                                            </button>
-                                        </div>
-
-                                        {if loading {
-                                            view! {
-                                                <div class="empty-state">
-                                                    <p>"Memuat data langsung dari Neon PostgreSQL…"</p>
-                                                </div>
-                                            }.into_any()
-                                        } else if items.is_empty() {
-                                            view! {
-                                                <div class="empty-state">
-                                                    <Icon name="file-text" size=20/>
-                                                    <h3 style="margin:8px 0 4px;font-size:15px">"Belum ada data pada modul ini"</h3>
-                                                    <p class="hint">"Data akan tampil secara langsung setelah tercatat di database Neon PostgreSQL."</p>
-                                                </div>
-                                            }.into_any()
+                                    }.into_any(),
+                                    "patient-directory" | "patient-patterns" => view! {
+                                        <crate::patient_aggregate::PatientAggregate/>
+                                    }.into_any(),
+                                    "clinical-pathway" => view! {
+                                        <crate::clinical_workspace::ClinicalWorkspace slug=r.id.clone() search=clinical_search/>
+                                    }.into_any(),
+                                    "clinical-death" => view! {
+                                        <crate::clinical_audit_workspace::ClinicalAuditWorkspace section="death".to_string()/>
+                                    }.into_any(),
+                                    "safety" => view! {
+                                        <crate::safety_workspace::SafetyWorkspace section="incidents".to_string()/>
+                                    }.into_any(),
+                                    "risk" => view! {
+                                        <crate::risk_workspace::RiskWorkspace/>
+                                    }.into_any(),
+                                    "secretariat" => view! {
+                                        <crate::secretariat_workspace::SecretariatWorkspace invitations=false/>
+                                    }.into_any(),
+                                    "realcost" => view! {
+                                        <crate::realcost_workspace::RealcostWorkspace/>
+                                    }.into_any(),
+                                    "program-rtl" | "executive-rtl" => view! {
+                                        <crate::program_workspace::ProgramWorkspace section="programs".to_string()/>
+                                    }.into_any(),
+                                    "staff" | "training-iht" | "training-orientation" => view! {
+                                        <crate::workforce_workspace::WorkforceWorkspace section="directory".to_string()/>
+                                    }.into_any(),
+                                    "insights" => view! {
+                                        <crate::insights_workspace::InsightsWorkspace/>
+                                    }.into_any(),
+                                    "nara" => view! {
+                                        <crate::nara_workspace::NaraWorkspace/>
+                                    }.into_any(),
+                                    "settings-account" => view! {
+                                        <crate::account_workspace::AccountWorkspace section="profile".to_string()/>
+                                    }.into_any(),
+                                    slug => {
+                                        let (_, page_title) = breadcrumb_for_slug(slug);
+                                        let cat = catalog.get();
+                                        let loading = catalog_loading.get();
+                                        let tok_reload = active_sess.token.clone();
+                                        let sess_email = active_sess.email.clone();
+                                        let sess_role = active_sess.role.clone();
+                                        let rows = if slug == "spm" {
+                                            cat.spm.clone()
                                         } else {
-                                            view! {
-                                                <div style="overflow-x:auto">
-                                                    <table class="table">
-                                                        <thead>
-                                                            <tr>
-                                                                <th>"Kode"</th>
-                                                                <th>"Indikator"</th>
-                                                                <th>"Kategori"</th>
-                                                                <th>"Target"</th>
-                                                            </tr>
-                                                        </thead>
-                                                        <tbody>
-                                                            {items.into_iter().map(|it| view! {
-                                                                <tr>
-                                                                    <td class="mono">{it.code}</td>
-                                                                    <td>{it.name}</td>
-                                                                    <td>{it.category}</td>
-                                                                    <td class="tabular-nums">{it.target}</td>
-                                                                </tr>
-                                                            }).collect_view()}
-                                                        </tbody>
-                                                    </table>
+                                            cat.profiles.clone()
+                                        };
+                                        let show_kpis = slug == "dashboard";
+                                        view! {
+                                            <section class="card" style="padding:20px">
+                                                <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;flex-wrap:wrap">
+                                                    <div>
+                                                        <h2 style="margin:0;font-size:17px">{page_title}</h2>
+                                                        <p style="margin:4px 0 0;font-size:12.5px;color:var(--muted)">
+                                                            {format!("Sesi aktif: {} ({}) • Unit: {} • Tahun: {}", sess_email, sess_role, selected_unit.get(), selected_year.get())}
+                                                        </p>
+                                                    </div>
+                                                    <button
+                                                        type="button"
+                                                        class="aureka-btn aureka-btn-secondary"
+                                                        on:click=move |_| fetch_neon_catalog(tok_reload.clone())
+                                                    >
+                                                        "Muat Ulang Neon"
+                                                    </button>
                                                 </div>
-                                            }.into_any()
-                                        }}
-                                    </section>
-                                }.into_any()
+
+                                                {show_kpis.then(|| view! {
+                                                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:18px">
+                                                        <div class="card" style="padding:14px">
+                                                            <div style="font-size:12px;color:var(--muted)">"Unit / Ruangan (Neon)"</div>
+                                                            <div class="tabular-nums" style="font-size:22px;font-weight:700;margin-top:4px">{cat.rooms.len()}</div>
+                                                        </div>
+                                                        <div class="card" style="padding:14px">
+                                                            <div style="font-size:12px;color:var(--muted)">"Indikator Mutu (Neon)"</div>
+                                                            <div class="tabular-nums" style="font-size:22px;font-weight:700;margin-top:4px">{cat.profiles.len()}</div>
+                                                        </div>
+                                                        <div class="card" style="padding:14px">
+                                                            <div style="font-size:12px;color:var(--muted)">"Indikator SPM (Neon)"</div>
+                                                            <div class="tabular-nums" style="font-size:22px;font-weight:700;margin-top:4px">{cat.spm.len()}</div>
+                                                        </div>
+                                                        <div class="card" style="padding:14px">
+                                                            <div style="font-size:12px;color:var(--muted)">"Pemetaan Unit (Neon)"</div>
+                                                            <div class="tabular-nums" style="font-size:22px;font-weight:700;margin-top:4px">{cat.mappings_count}</div>
+                                                        </div>
+                                                    </div>
+                                                })}
+
+                                                {if loading {
+                                                    view! {
+                                                        <div class="empty-state">
+                                                            <p>"Memuat katalog langsung dari Neon PostgreSQL…"</p>
+                                                        </div>
+                                                    }.into_any()
+                                                } else if rows.is_empty() {
+                                                    view! {
+                                                        <div class="empty-state">
+                                                            <Icon name="file-text" size=20/>
+                                                            <h3 style="margin:8px 0 4px;font-size:15px">"Belum ada data pada modul ini"</h3>
+                                                            <p class="hint">"Klik 'Muat Ulang Neon' atau pastikan indikator telah terdaftar di database Neon PostgreSQL."</p>
+                                                        </div>
+                                                    }.into_any()
+                                                } else {
+                                                    view! {
+                                                        <div style="overflow-x:auto">
+                                                            <table class="table">
+                                                                <thead>
+                                                                    <tr>
+                                                                        <th>"Kode"</th>
+                                                                        <th>"Indikator"</th>
+                                                                        <th>"Kategori"</th>
+                                                                        <th>"Target"</th>
+                                                                    </tr>
+                                                                </thead>
+                                                                <tbody>
+                                                                    {rows.into_iter().map(|it| view! {
+                                                                        <tr>
+                                                                            <td class="mono">{it.code}</td>
+                                                                            <td>{it.name}</td>
+                                                                            <td>{it.category}</td>
+                                                                            <td class="tabular-nums">{it.target}</td>
+                                                                        </tr>
+                                                                    }).collect_view()}
+                                                                </tbody>
+                                                            </table>
+                                                        </div>
+                                                    }.into_any()
+                                                }}
+                                            </section>
+                                        }.into_any()
+                                    }
+                                }
                             }}
                         </main>
                     </div>
