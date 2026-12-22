@@ -10,6 +10,8 @@ pub mod clinical_diagnoses;
 pub mod clinical_pathway;
 pub mod clinical_pathway_audit;
 pub mod clinical_pathway_catalog;
+pub mod clinical_pathway_soap;
+pub mod clinical_pathway_templates;
 pub mod encounter_cohort;
 pub mod encounter_trace;
 pub mod episode;
