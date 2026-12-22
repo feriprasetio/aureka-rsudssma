@@ -182,56 +182,19 @@ pub fn Header(
                     >
                         <div class="aureka-pop-head">
                             <span class="aureka-pop-title">"Notifikasi"</span>
-                            <button
-                                type="button"
-                                class="aureka-link-btn"
-                                on:click=move |_| on_mark_all_read.run(())
-                            >
-                                "Tandai dibaca"
-                            </button>
+                            <Show when=move || { unread_count.get() > 0 }>
+                                <button
+                                    type="button"
+                                    class="aureka-link-btn"
+                                    on:click=move |_| on_mark_all_read.run(())
+                                >
+                                    "Tandai dibaca"
+                                </button>
+                            </Show>
                         </div>
-                        <button
-                            type="button"
-                            class="aureka-pop-item aureka-notif-item"
-                            on:click=move |_| {
-                                on_navigate.run(("quality".to_string(), Some("IKP-01".to_string())));
-                                set_notif_open.set(false);
-                            }
-                        >
-                            <span class="aureka-status-dot danger"></span>
-                            <span class="aureka-notif-copy">
-                                <strong>"IKP-01"</strong>
-                                <span>"Kebersihan tangan ICU di bawah target."</span>
-                            </span>
-                        </button>
-                        <button
-                            type="button"
-                            class="aureka-pop-item aureka-notif-item"
-                            on:click=move |_| {
-                                on_navigate.run(("safety".to_string(), Some("INS-2026-041".to_string())));
-                                set_notif_open.set(false);
-                            }
-                        >
-                            <span class="aureka-status-dot warning"></span>
-                            <span class="aureka-notif-copy">
-                                <strong>"INS-2026-041"</strong>
-                                <span>"Laporan pasien jatuh menunggu verifikasi."</span>
-                            </span>
-                        </button>
-                        <button
-                            type="button"
-                            class="aureka-pop-item aureka-notif-item"
-                            on:click=move |_| {
-                                on_navigate.run(("spm".to_string(), Some("spm-01".to_string())));
-                                set_notif_open.set(false);
-                            }
-                        >
-                            <span class="aureka-status-dot info"></span>
-                            <span class="aureka-notif-copy">
-                                <strong>"SPM-01"</strong>
-                                <span>"Pembaruan capaian rawat inap."</span>
-                            </span>
-                        </button>
+                        <div class="aureka-cmd-empty" style="padding:16px 12px">
+                            <span>"Belum ada notifikasi baru."</span>
+                        </div>
                     </Popover>
                 </div>
 
