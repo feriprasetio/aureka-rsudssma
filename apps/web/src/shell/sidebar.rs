@@ -2,11 +2,18 @@ use crate::shell::icons::Icon;
 use leptos::prelude::*;
 
 #[derive(Clone, Debug, PartialEq)]
+pub struct NavTab {
+    pub id: String,
+    pub label: String,
+}
+
+#[derive(Clone, Debug, PartialEq)]
 pub struct NavItem {
     pub slug: String,
     pub label: String,
     pub icon: String,
     pub count: Option<u32>,
+    pub tabs: Vec<NavTab>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -16,131 +23,243 @@ pub struct NavGroup {
     pub items: Vec<NavItem>,
 }
 
-/// 4-group navigation registry (max 2 levels):
-/// 1. Kerja Harian
-/// 2. Mutu & Keselamatan
-/// 3. Tata Kelola
-/// 4. Sistem (bottom)
+fn nav_tab(id: &str, label: &str) -> NavTab {
+    NavTab {
+        id: id.to_string(),
+        label: label.to_string(),
+    }
+}
+
+fn nav_item(slug: &str, label: &str, icon: &str, tabs: Vec<NavTab>) -> NavItem {
+    NavItem {
+        slug: slug.to_string(),
+        label: label.to_string(),
+        icon: icon.to_string(),
+        count: None,
+        tabs,
+    }
+}
+
+/// 9-category navigation registry:
+/// Kategori -> Modul (-) -> Tab (--)
 pub fn shell_nav_groups() -> Vec<NavGroup> {
     vec![
         NavGroup {
-            id: "kerja-harian".to_string(),
-            label: "Kerja Harian".to_string(),
+            id: "dashboard-cat".to_string(),
+            label: "Dashboard".to_string(),
             items: vec![
-                NavItem {
-                    slug: "dashboard".to_string(),
-                    label: "Beranda".to_string(),
-                    icon: "layout-dashboard".to_string(),
-                    count: None,
-                },
-                NavItem {
-                    slug: "patient-directory".to_string(),
-                    label: "Pelayanan Pasien".to_string(),
-                    icon: "users".to_string(),
-                    count: None,
-                },
-                NavItem {
-                    slug: "clinical-pathway".to_string(),
-                    label: "Clinical Pathway".to_string(),
-                    icon: "stethoscope".to_string(),
-                    count: None,
-                },
-                NavItem {
-                    slug: "nara".to_string(),
-                    label: "NARA Asisten".to_string(),
-                    icon: "sparkles".to_string(),
-                    count: None,
-                },
+                nav_item(
+                    "dashboard",
+                    "Monitoring",
+                    "layout-dashboard",
+                    vec![
+                        nav_tab("capaian-rs", "Capaian Rumah Sakit"),
+                        nav_tab("pelaporan-unit", "Pelaporan dan Kinerja Unit"),
+                    ],
+                ),
+                nav_item("nara", "NARA AI", "sparkles", vec![]),
             ],
         },
         NavGroup {
-            id: "mutu-keselamatan".to_string(),
-            label: "Mutu & Keselamatan".to_string(),
+            id: "register-pasien".to_string(),
+            label: "Register Pasien".to_string(),
             items: vec![
-                NavItem {
-                    slug: "quality".to_string(),
-                    label: "Indikator Mutu".to_string(),
-                    icon: "activity".to_string(),
-                    count: None,
-                },
-                NavItem {
-                    slug: "safety".to_string(),
-                    label: "Keselamatan Pasien".to_string(),
-                    icon: "shield-alert".to_string(),
-                    count: None,
-                },
-                NavItem {
-                    slug: "risk".to_string(),
-                    label: "Manajemen Risiko".to_string(),
-                    icon: "alert-triangle".to_string(),
-                    count: None,
-                },
-                NavItem {
-                    slug: "spm".to_string(),
-                    label: "Standar Pelayanan Minimal".to_string(),
-                    icon: "clipboard-check".to_string(),
-                    count: None,
-                },
-                NavItem {
-                    slug: "clinical-death".to_string(),
-                    label: "Audit Kematian".to_string(),
-                    icon: "file-text".to_string(),
-                    count: None,
-                },
+                nav_item("patient-directory", "Direktori Pasien", "users", vec![]),
+                nav_item(
+                    "patient-patterns",
+                    "Pola Perawatan",
+                    "activity",
+                    vec![
+                        nav_tab("icd10", "ICD-10"),
+                        nav_tab("los", "Length of Stay"),
+                        nav_tab("readmission", "Readmisi"),
+                        nav_tab("visite", "Visite Dokter"),
+                        nav_tab("discharge", "Discharge"),
+                        nav_tab("realcost", "Realcost"),
+                    ],
+                ),
             ],
         },
         NavGroup {
-            id: "tata-kelola".to_string(),
-            label: "Tata Kelola".to_string(),
+            id: "kinerja-klinis".to_string(),
+            label: "Kinerja Klinis".to_string(),
             items: vec![
-                NavItem {
-                    slug: "secretariat".to_string(),
-                    label: "Kesekretariatan".to_string(),
-                    icon: "file-text".to_string(),
-                    count: None,
-                },
-                NavItem {
-                    slug: "realcost".to_string(),
-                    label: "Realcost & Pembiayaan".to_string(),
-                    icon: "coins".to_string(),
-                    count: None,
-                },
-                NavItem {
-                    slug: "program-rtl".to_string(),
-                    label: "Program & RTL".to_string(),
-                    icon: "clipboard-check".to_string(),
-                    count: None,
-                },
-                NavItem {
-                    slug: "staff".to_string(),
-                    label: "SDM & Pelatihan".to_string(),
-                    icon: "book-open".to_string(),
-                    count: None,
-                },
-                NavItem {
-                    slug: "insights".to_string(),
-                    label: "Analitik & Wawasan".to_string(),
-                    icon: "sparkles".to_string(),
-                    count: None,
-                },
+                nav_item(
+                    "clinical-pathway",
+                    "Audit Clinical Pathway",
+                    "stethoscope",
+                    vec![
+                        nav_tab("form-cp", "Form Clinical Pathway"),
+                        nav_tab("ppk", "Panduan Praktek Klinis"),
+                    ],
+                ),
+                nav_item(
+                    "clinical-death",
+                    "Audit Pelayanan Kedokteran",
+                    "file-text",
+                    vec![
+                        nav_tab("medical", "Audit Medis"),
+                        nav_tab("clinical", "Audit Klinis"),
+                        nav_tab("death", "Audit Kematian"),
+                    ],
+                ),
+                nav_item(
+                    "clinical-performance",
+                    "Audit Kinerja Klinis",
+                    "clipboard-check",
+                    vec![
+                        nav_tab("oppe", "Formulir OPPE"),
+                        nav_tab("fppe", "Formulir FPPE"),
+                        nav_tab("directory", "Direktori Kinerja Klinis"),
+                    ],
+                ),
             ],
         },
         NavGroup {
-            id: "sistem".to_string(),
-            label: "Sistem".to_string(),
+            id: "pmkp".to_string(),
+            label: "Peningkatan Mutu dan Keselamatan Pasien".to_string(),
             items: vec![
-                NavItem {
-                    slug: "settings-account".to_string(),
-                    label: "Akun".to_string(),
-                    icon: "user".to_string(),
-                    count: None,
-                },
-                NavItem {
-                    slug: "settings-system".to_string(),
-                    label: "Pengaturan".to_string(),
-                    icon: "settings".to_string(),
-                    count: None,
-                },
+                nav_item(
+                    "secretariat",
+                    "Sekretariat",
+                    "file-text",
+                    vec![
+                        nav_tab("administrasi", "Administrasi Kegiatan"),
+                        nav_tab("surat", "Surat Menyurat"),
+                    ],
+                ),
+                nav_item(
+                    "quality",
+                    "Indikator Mutu",
+                    "activity",
+                    vec![
+                        nav_tab("logbook", "Form Logbook"),
+                        nav_tab("capaian", "Capaian Indikator"),
+                    ],
+                ),
+                nav_item(
+                    "safety",
+                    "Keselamatan Pasien",
+                    "shield-alert",
+                    vec![
+                        nav_tab("incidents", "Formulir Insiden"),
+                        nav_tab("investigation", "Formulir Investigasi"),
+                        nav_tab("culture", "Budaya Keselamatan Pasien"),
+                    ],
+                ),
+                nav_item(
+                    "risk",
+                    "Manajemen Risiko",
+                    "alert-triangle",
+                    vec![
+                        nav_tab("register", "Risk Register"),
+                        nav_tab("connections", "Konektor Risiko"),
+                        nav_tab("mitigation", "Tindak Pengendalian"),
+                    ],
+                ),
+            ],
+        },
+        NavGroup {
+            id: "manajemen-rs".to_string(),
+            label: "Manajemen Rumah Sakit".to_string(),
+            items: vec![
+                nav_item(
+                    "spm",
+                    "Standar Pelayanan Minimal",
+                    "clipboard-check",
+                    vec![],
+                ),
+                nav_item(
+                    "staff",
+                    "Sumber Daya Manusia",
+                    "users",
+                    vec![
+                        nav_tab("directory", "Direktori Tenaga Kerja"),
+                        nav_tab("team", "Tim dan Penugasan"),
+                    ],
+                ),
+            ],
+        },
+        NavGroup {
+            id: "diklat".to_string(),
+            label: "Pendidikan dan Pelatihan".to_string(),
+            items: vec![
+                nav_item(
+                    "training-iht",
+                    "Pengembangan Profesi",
+                    "book-open",
+                    vec![
+                        nav_tab("training", "In House Training"),
+                        nav_tab("other-training", "Pelatihan Lainnya"),
+                    ],
+                ),
+                nav_item(
+                    "training-orientation",
+                    "Mahasiswa",
+                    "users",
+                    vec![
+                        nav_tab("students", "Direktori Mahasiswa"),
+                        nav_tab("orientation", "Orientasi dan Praktikum"),
+                        nav_tab("research", "Pendidikan dan Penelitian"),
+                    ],
+                ),
+                nav_item("certificates", "Direktori Sertifikat", "file-text", vec![]),
+            ],
+        },
+        NavGroup {
+            id: "regulasi".to_string(),
+            label: "Regulasi dan Pembukuan Rumah Sakit".to_string(),
+            items: vec![
+                nav_item(
+                    "regulasi-sk",
+                    "Surat Keputusan Direktur",
+                    "file-text",
+                    vec![
+                        nav_tab("form-sk", "Formulir SK"),
+                        nav_tab("dir-sk", "Direktori SK"),
+                    ],
+                ),
+                nav_item(
+                    "regulasi-spo",
+                    "Standar Prosedur Operasional",
+                    "clipboard-check",
+                    vec![
+                        nav_tab("form-spo", "Formulir SPO"),
+                        nav_tab("dir-spo", "Direktori SPO"),
+                    ],
+                ),
+                nav_item(
+                    "regulasi-profil",
+                    "Profil",
+                    "book-open",
+                    vec![
+                        nav_tab("profil-rs", "Profil Rumah Sakit"),
+                        nav_tab("profil-mutu", "Profil Indikator Mutu"),
+                        nav_tab("profil-risiko", "Profil Risiko"),
+                    ],
+                ),
+            ],
+        },
+        NavGroup {
+            id: "direktur-dewas".to_string(),
+            label: "Direktur dan Dewan Pengawas".to_string(),
+            items: vec![
+                nav_item("executive-disposisi", "Disposisi", "file-text", vec![]),
+                nav_item("program-rtl", "Tindak Lanjut", "clipboard-check", vec![]),
+                nav_item(
+                    "executive-rtl",
+                    "Evaluasi Tindak Lanjut",
+                    "activity",
+                    vec![],
+                ),
+            ],
+        },
+        NavGroup {
+            id: "pengaturan".to_string(),
+            label: "Pengaturan".to_string(),
+            items: vec![
+                nav_item("settings-account", "Preferensi Akun", "user", vec![]),
+                nav_item("settings-system", "Preferensi Sistem", "settings", vec![]),
             ],
         },
     ]
@@ -156,12 +275,27 @@ pub fn breadcrumb_for_slug(slug: &str) -> (String, String) {
         }
     }
     match slug {
-        "patient-patterns" => ("Kerja Harian".to_string(), "Pola Pasien".to_string()),
-        "training-iht" => ("Tata Kelola".to_string(), "Pelatihan IHT".to_string()),
-        "training-orientation" => ("Tata Kelola".to_string(), "Orientasi Pegawai".to_string()),
-        "executive-rtl" => ("Tata Kelola".to_string(), "RTL Eksekutif".to_string()),
-        _ => ("Kerja Harian".to_string(), "Beranda".to_string()),
+        "realcost" => ("Register Pasien".to_string(), "Pola Perawatan".to_string()),
+        "insights" => ("Dashboard".to_string(), "Monitoring".to_string()),
+        _ => ("Dashboard".to_string(), "Monitoring".to_string()),
     }
+}
+
+/// Look up module tabs (`--`) for the navigation bar below the header.
+pub fn tabs_for_slug(slug: &str) -> Vec<NavTab> {
+    let target = match slug {
+        "realcost" => "patient-patterns",
+        "insights" => "dashboard",
+        other => other,
+    };
+    for group in shell_nav_groups() {
+        for item in group.items {
+            if item.slug == target {
+                return item.tabs;
+            }
+        }
+    }
+    Vec::new()
 }
 
 /// Desktop collapsible sidebar (240px <-> 60px icon-rail) + Mobile 58px Bottom Dock & Bottom Sheet.
@@ -176,10 +310,10 @@ pub fn Sidebar(
     let groups = shell_nav_groups();
     let main_groups: Vec<NavGroup> = groups
         .iter()
-        .filter(|g| g.id != "sistem")
+        .filter(|g| g.id != "pengaturan")
         .cloned()
         .collect();
-    let system_group = groups.iter().find(|g| g.id == "sistem").cloned();
+    let system_group = groups.iter().find(|g| g.id == "pengaturan").cloned();
     let (more_sheet_open, set_more_sheet_open) = signal(false);
 
     let dock_routes: &[(&str, &str, &str)] = &[
