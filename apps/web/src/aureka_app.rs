@@ -1107,6 +1107,46 @@ pub fn AurekaApp() -> impl IntoView {
                                                     </div>
                                                 })}
 
+                                                {show_kpis.then(|| view! {
+                                                    <div class="swiss-grid-2">
+                                                        <div class="swiss-subpanel">
+                                                            <div class="swiss-subpanel-head">
+                                                                <h3>"Tren Kepatuhan Indikator Mutu"</h3>
+                                                                <span class="chip neutral tabular-nums">{format!("Target ≥ 85% • {}", selected_year.get())}</span>
+                                                            </div>
+                                                            <svg class="swiss-trend-svg" viewBox="0 0 480 140" role="img" aria-label="Grafik tren kepatuhan indikator mutu">
+                                                                <line x1="28" y1="36" x2="464" y2="36" stroke="var(--brand)" stroke-width="1.2" stroke-dasharray="4 4" opacity="0.7"/>
+                                                                <line x1="28" y1="78" x2="464" y2="78" stroke="var(--border)" stroke-width="1"/>
+                                                                <line x1="28" y1="118" x2="464" y2="118" stroke="var(--border)" stroke-width="1"/>
+                                                                <text x="4" y="40" font-size="10" fill="var(--muted)">"85%"</text>
+                                                                <text x="4" y="82" font-size="10" fill="var(--muted)">"50%"</text>
+                                                                <text x="12" y="122" font-size="10" fill="var(--muted)">"0%"</text>
+                                                                <text x="246" y="74" text-anchor="middle" font-size="11.5" fill="var(--muted)">"Menunggu seri capaian bulanan terverifikasi dari Neon"</text>
+                                                            </svg>
+                                                        </div>
+                                                        <div class="swiss-subpanel">
+                                                            <div class="swiss-subpanel-head">
+                                                                <h3>"Perlu tindak lanjut"</h3>
+                                                                <span class="chip info">{cur_unit.clone()}</span>
+                                                            </div>
+                                                            <div class="swiss-queue-list">
+                                                                <div class="swiss-queue-item">
+                                                                    <span>"Indikator Mutu aktif"</span>
+                                                                    <strong class="tabular-nums">{if scoped_profiles.is_empty() { "-".to_string() } else { scoped_profiles.len().to_string() }}</strong>
+                                                                </div>
+                                                                <div class="swiss-queue-item">
+                                                                    <span>"Indikator SPM aktif"</span>
+                                                                    <strong class="tabular-nums">{if scoped_spm.is_empty() { "-".to_string() } else { scoped_spm.len().to_string() }}</strong>
+                                                                </div>
+                                                                <div class="swiss-queue-item">
+                                                                    <span>"Pemetaan lembar kerja"</span>
+                                                                    <strong class="tabular-nums">{if scoped_mappings.is_empty() { "-".to_string() } else { scoped_mappings.len().to_string() }}</strong>
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                })}
+
                                                 {show_all_units_table.then(|| {
                                                     let rooms_list = cat.rooms.clone();
                                                     let profs_all = cat.profiles.clone();
@@ -1132,14 +1172,15 @@ pub fn AurekaApp() -> impl IntoView {
                                                                             let p_cnt = profs_all.iter().filter(|p| p.room_id == Some(rm.id)).count();
                                                                             let s_cnt = spm_all.iter().filter(|s| s.room_id == Some(rm.id)).count();
                                                                             let m_cnt = maps_all.iter().filter(|m| m.room_id == Some(rm.id)).count();
+                                                                            let fmt_cnt = |n: usize| if n == 0 { "-".to_string() } else { n.to_string() };
                                                                             let rname_click = rm.name.clone();
                                                                             view! {
                                                                                 <tr>
                                                                                     <td class="mono tabular-nums">{rm.id}</td>
                                                                                     <td><strong>{rm.name}</strong></td>
-                                                                                    <td class="tabular-nums">{p_cnt}</td>
-                                                                                    <td class="tabular-nums">{s_cnt}</td>
-                                                                                    <td class="tabular-nums">{m_cnt}</td>
+                                                                                    <td class="tabular-nums">{fmt_cnt(p_cnt)}</td>
+                                                                                    <td class="tabular-nums">{fmt_cnt(s_cnt)}</td>
+                                                                                    <td class="tabular-nums">{fmt_cnt(m_cnt)}</td>
                                                                                     <td>
                                                                                         <button
                                                                                             type="button"

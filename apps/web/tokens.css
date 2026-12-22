@@ -1,122 +1,46 @@
-:root{
-  --radius:12px;
-  --radius-sm:8px;
-  --radius-lg:16px;
-  --sidebar-w:240px;
-  --sidebar-rail-w:60px;
-  --topbar-h:52px;
-  --dock-h:58px;
-  --font-mono:ui-monospace,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
-  --shadow-1:0 1px 2px rgba(15,23,42,.06),0 1px 3px rgba(15,23,42,.04);
-  --shadow-2:0 8px 24px rgba(15,23,42,.12),0 2px 6px rgba(15,23,42,.06);
-  --transition:.18s ease;
-  --panel-w:372px;
+/* ==========================================================================
+   AUREKA Derived Layout, Motion & Semantic Surface Tokens
+   Single source of truth for brand/mode colors lives strictly in palette.css.
+   ========================================================================== */
+:root {
+  --radius: 12px;
+  --radius-sm: 8px;
+  --radius-lg: 16px;
+  --sidebar-w: 240px;
+  --sidebar-rail-w: 60px;
+  --topbar-h: 52px;
+  --dock-h: 58px;
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --shadow-1: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-2: 0 8px 24px rgba(15, 23, 42, 0.10), 0 2px 6px rgba(15, 23, 42, 0.05);
+  --transition: 160ms ease;
 
-  /* Native OS Shell Motion & Concentric Radii */
-  --aureka-spring:cubic-bezier(0.16, 1, 0.3, 1);
-  --aureka-sheet-ease:cubic-bezier(0.32, 0.72, 0, 1);
-  --aureka-pop-radius:11px;
-  --aureka-pop-pad:5px;
-  --aureka-item-radius:6px;
-  --aureka-modal-radius:14px;
-  --aureka-sheet-radius:18px;
-  --aureka-control-radius:7px;
-}
+  /* Motion & Concentric Radii */
+  --aureka-spring: cubic-bezier(0.16, 1, 0.3, 1);
+  --aureka-sheet-ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --aureka-pop-radius: 11px;
+  --aureka-pop-pad: 5px;
+  --aureka-item-radius: 6px;
+  --aureka-modal-radius: 14px;
+  --aureka-sheet-radius: 18px;
+  --aureka-control-radius: 8px;
 
-/* Official Alkadrie / Minimalis / Modern palettes synced with palette.css (never teal) */
-html[data-theme="alkadrie"]{--brand:#15843f;--brand-700:#106631;--brand-2:#1f9d4e;--accent:#ffc400;--on-brand:#ffffff}
-html[data-theme="minimalis"]{--brand:#18181b;--brand-700:#09090b;--brand-2:#52525b;--accent:#71717a;--on-brand:#ffffff}
-html[data-theme="modern"]{--brand:#163c6b;--brand-700:#0f294a;--brand-2:#2d62a3;--accent:#3979c9;--on-brand:#ffffff}
-
-html[data-mode="light"],
-html[data-mode="system"]{
-  --bg:#f7f8fa;
-  --surface:#ffffff;
-  --surface-2:#f0f2f5;
-  --surface-3:#e6e9ef;
-  --border:#dce0e6;
-  --border-strong:#c6cdd6;
-  --text:#191c21;
-  --text-2:#334155;
-  --muted:#505966;
-  --success:#116435;--success-soft:#dcfce7;
-  --warning:#8b4708;--warning-soft:#fef3c7;
-  --danger:#ae2424;--danger-soft:#fee2e2;
-  --info:#135886;--info-soft:#e0f2fe;
-  --brand-soft:color-mix(in srgb,var(--brand) 10%,#ffffff);
-  --brand-ring:color-mix(in srgb,var(--brand) 28%,transparent);
-  --overlay:rgba(15,23,42,.36);
-  --aureka-glass:rgba(255, 255, 255, 0.86);
-  --aureka-glass-fallback:#ffffff;
-  --aureka-rim:inset 0 1px 0 rgba(255, 255, 255, 0.72), 0 0 0 0.5px rgba(0, 0, 0, 0.08);
-  --aureka-pop-shadow:0 12px 32px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(15, 23, 42, 0.06);
-}
-
-html[data-mode="dark"]{
-  --bg:#101216;
-  --surface:#181b20;
-  --surface-2:#20242b;
-  --surface-3:#282d36;
-  --border:#353b45;
-  --border-strong:#464e5b;
-  --text:#f4f5f7;
-  --text-2:#d0d7e2;
-  --muted:#b6bfcc;
-  --success:#73dfa2;--success-soft:rgba(34,197,94,.16);
-  --warning:#ffc36c;--warning-soft:rgba(245,158,11,.16);
-  --danger:#ff9797;--danger-soft:rgba(239,68,68,.16);
-  --info:#82cfff;--info-soft:rgba(14,165,233,.16);
-  --brand-soft:color-mix(in srgb,var(--brand) 18%,transparent);
-  --brand-ring:color-mix(in srgb,var(--brand) 40%,transparent);
-  --overlay:rgba(0,0,0,.58);
-  --aureka-glass:rgba(24, 28, 26, 0.82);
-  --aureka-glass-fallback:#181b20;
-  --aureka-rim:inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 0 0 0.5px rgba(255, 255, 255, 0.08);
-  --aureka-pop-shadow:0 16px 40px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.25);
-}
-
-html[data-theme="alkadrie"][data-mode="dark"]{
-  --brand:#4ade80;--brand-700:#86efac;--brand-2:#15843f;--accent:#ffc400;--on-brand:#052e16;
-  --aureka-glass:rgba(22, 28, 25, 0.84);
-}
-html[data-theme="minimalis"][data-mode="dark"]{
-  --brand:#f4f4f5;--brand-700:#ffffff;--brand-2:#a1a1aa;--accent:#a1a1aa;--on-brand:#09090b;
-  --aureka-glass:rgba(24, 24, 27, 0.84);
-}
-html[data-theme="modern"][data-mode="dark"]{
-  --brand:#93bbff;--brand-700:#bfd7ff;--brand-2:#3979c9;--accent:#60a5fa;--on-brand:#07162a;
-  --aureka-glass:rgba(20, 26, 36, 0.84);
-}
-
-@media (prefers-color-scheme: dark) {
-  html[data-mode="system"]{
-    --bg:#101216;
-    --surface:#181b20;
-    --surface-2:#20242b;
-    --surface-3:#282d36;
-    --border:#353b45;
-    --border-strong:#464e5b;
-    --text:#f4f5f7;
-    --text-2:#d0d7e2;
-    --muted:#b6bfcc;
-    --brand-soft:color-mix(in srgb,var(--brand) 18%,transparent);
-    --brand-ring:color-mix(in srgb,var(--brand) 40%,transparent);
-    --overlay:rgba(0,0,0,.58);
-    --aureka-glass:rgba(24, 28, 26, 0.82);
-    --aureka-glass-fallback:#181b20;
-    --aureka-rim:inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 0 0 0.5px rgba(255, 255, 255, 0.08);
-    --aureka-pop-shadow:0 16px 40px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.25);
-  }
-  html[data-theme="alkadrie"][data-mode="system"]{
-    --brand:#4ade80;--brand-700:#86efac;--brand-2:#15843f;--accent:#ffc400;--on-brand:#052e16;
-    --aureka-glass:rgba(22, 28, 25, 0.84);
-  }
-  html[data-theme="minimalis"][data-mode="system"]{
-    --brand:#f4f4f5;--brand-700:#ffffff;--brand-2:#a1a1aa;--accent:#a1a1aa;--on-brand:#09090b;
-    --aureka-glass:rgba(24, 24, 27, 0.84);
-  }
-  html[data-theme="modern"][data-mode="system"]{
-    --brand:#93bbff;--brand-700:#bfd7ff;--brand-2:#3979c9;--accent:#60a5fa;--on-brand:#07162a;
-    --aureka-glass:rgba(20, 26, 36, 0.84);
-  }
+  /* Derived tokens from palette.css (zero duplicate hex definitions) */
+  --bg: var(--canvas);
+  --surface-2: var(--field);
+  --surface-3: color-mix(in srgb, var(--field) 85%, var(--border));
+  --border-strong: var(--control-border);
+  --text-2: color-mix(in srgb, var(--text) 82%, var(--muted));
+  --brand-soft: color-mix(in srgb, var(--brand) 10%, var(--surface));
+  --brand-ring: color-mix(in srgb, var(--brand) 28%, transparent);
+  --success-soft: color-mix(in srgb, var(--success) 12%, var(--surface));
+  --warning-soft: color-mix(in srgb, var(--warning) 12%, var(--surface));
+  --danger-soft: color-mix(in srgb, var(--danger) 12%, var(--surface));
+  --info-soft: color-mix(in srgb, var(--info) 12%, var(--surface));
+  --overlay: rgba(15, 23, 42, 0.42);
+  --aureka-glass: color-mix(in srgb, var(--surface) 92%, transparent);
+  --aureka-glass-fallback: var(--surface);
+  --aureka-rim: 0 0 0 1px var(--border);
+  --aureka-pop-shadow: var(--shadow-2);
 }
