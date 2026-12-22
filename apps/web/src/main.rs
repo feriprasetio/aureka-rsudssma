@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![allow(dead_code)]
 
 #[cfg(target_arch = "wasm32")]
 mod aureka_app;
