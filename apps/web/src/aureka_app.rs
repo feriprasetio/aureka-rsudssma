@@ -3,6 +3,7 @@
 use crate::shell::{
     command_palette::{CommandAction, CommandItem, CommandPalette},
     controls::{NativeSelect, SelectOption, ToggleSwitch},
+    gateway::GatewayScreen,
     header::Header,
     icons::Icon,
     overlays::{ConfirmModal, ContextMenu, ContextMenuState, Toast, ToastMessage},
@@ -257,6 +258,7 @@ pub fn AurekaApp() -> impl IntoView {
     let (auth_password, set_auth_password) = signal(String::new());
     let (auth_busy, set_auth_busy) = signal(false);
     let (auth_error, set_auth_error) = signal(Option::<String>::None);
+    let (auth_notice, set_auth_notice) = signal(Option::<String>::None);
     let (catalog_items, set_catalog_items) = signal(Vec::<CatalogIndicator>::new());
     let (catalog_loading, set_catalog_loading) = signal(false);
     let (neon_status, set_neon_status) = signal("Menunggu autentikasi".to_string());
@@ -549,6 +551,53 @@ pub fn AurekaApp() -> impl IntoView {
         });
     };
 
+    let do_signup = move |ev: web_sys::SubmitEvent| {
+        ev.prevent_default();
+        let email = auth_email.get_untracked().trim().to_string();
+        let password = auth_password.get_untracked();
+        if email.is_empty() || password.len() < 8 {
+            set_auth_error.set(Some(
+                "Masukkan email yang valid dan kata sandi minimal 8 karakter.".to_string(),
+            ));
+            return;
+        }
+        set_auth_busy.set(true);
+        set_auth_error.set(None);
+        set_auth_notice.set(None);
+        spawn_local(async move {
+            let url = format!("{}/api/v1/managed/supabase-signup", api_origin());
+            let body = json!({ "email": email, "password": password });
+            let req = Request::post(&url)
+                .header("Content-Type", "application/json")
+                .body(body.to_string());
+            match req {
+                Ok(built) => match built.send().await {
+                    Ok(resp) if resp.ok() => {
+                        set_auth_password.set(String::new());
+                        set_auth_notice.set(Some(
+                            "Pendaftaran diterima. Periksa email Anda untuk verifikasi sebelum aktivasi Komite PMKP.".to_string(),
+                        ));
+                    }
+                    Ok(resp) => {
+                        let status = resp.status();
+                        set_auth_error.set(Some(format!(
+                            "Pendaftaran ditolak (HTTP {status}). Pastikan email belum terdaftar atau hubungi Komite PMKP."
+                        )));
+                    }
+                    Err(_) => {
+                        set_auth_error.set(Some(
+                            "Tidak dapat menghubungi gateway Cloudflare Worker / Neon.".to_string(),
+                        ));
+                    }
+                },
+                Err(_) => {
+                    set_auth_error.set(Some("Gagal membentuk permintaan pendaftaran.".to_string()));
+                }
+            }
+            set_auth_busy.set(false);
+        });
+    };
+
     let do_logout = move || {
         let tok = session.get_untracked().map(|s| s.token);
         session_remove("aureka-session-token");
@@ -570,202 +619,172 @@ pub fn AurekaApp() -> impl IntoView {
     view! {
         <a href="#main" class="skip-link">"Lewati ke konten utama"</a>
 
-        <div class="app aureka-shell">
-            <Sidebar
-                active_slug=active_slug
-                collapsed=sidebar_collapsed
-                mobile_open=sidebar_open
-                on_close_mobile=Callback::new(move |_| set_sidebar_open.set(false))
-                on_navigate=on_navigate
-            />
+        {move || {
+            let Some(active_sess) = session.get() else {
+                return view! {
+                    <GatewayScreen
+                        theme=theme
+                        mode=mode
+                        on_select_theme=on_select_theme
+                        on_select_mode=on_select_mode
+                        auth_email=auth_email
+                        set_auth_email=set_auth_email
+                        auth_password=auth_password
+                        set_auth_password=set_auth_password
+                        auth_busy=auth_busy
+                        auth_error=auth_error
+                        auth_notice=auth_notice
+                        on_login=Callback::new(do_login)
+                        on_signup=Callback::new(do_signup)
+                    />
+                }.into_any();
+            };
 
-            <div class="main aureka-main-col">
-                <Header
-                    breadcrumb_group=breadcrumb_group
-                    breadcrumb_page=breadcrumb_page
-                    sidebar_collapsed=sidebar_collapsed
-                    on_toggle_sidebar_desktop=Callback::new(move |_| toggle_sidebar_desktop())
-                    on_toggle_sidebar_mobile=Callback::new(move |_| set_sidebar_open.update(|v| *v = !*v))
-                    on_open_cmd=Callback::new(move |_| set_cmd_open.set(true))
-                    selected_year=selected_year
-                    on_select_year=on_select_year
-                    unread_count=unread_count
-                    on_mark_all_read=Callback::new(move |_| {
-                        set_unread_count.set(0);
-                    })
-                    on_navigate=on_navigate
-                    theme=theme
-                    on_select_theme=on_select_theme
-                    mode=mode
-                    on_select_mode=on_select_mode
-                    on_request_logout=Callback::new(move |_| set_logout_confirm_open.set(true))
-                />
+            let unit_opts = unit_options.clone();
+            view! {
+                <div class="app aureka-shell">
+                    <Sidebar
+                        active_slug=active_slug
+                        collapsed=sidebar_collapsed
+                        mobile_open=sidebar_open
+                        on_close_mobile=Callback::new(move |_| set_sidebar_open.set(false))
+                        on_navigate=on_navigate
+                    />
 
-                <main id="main" class="canvas aureka-canvas" tabindex="-1">
-                    <div class="context-bar" role="region" aria-label="Filter unit kerja dan status koneksi Neon">
-                        <div class="ctx-chips">
-                            <span class="chip info">"Unit Kerja"</span>
-                            <NativeSelect
-                                id="workspace-unit-select"
-                                aria_label="Pilih Unit"
-                                options=unit_options
-                                value=selected_unit
-                                on_change=on_select_unit
-                            />
-                            <span class="chip neutral tabular-nums">
-                                {move || format!("{} • {}", selected_unit.get(), selected_year.get())}
-                            </span>
-                            <span class="chip" class:success=move || session.get().is_some()>
-                                {move || neon_status.get()}
-                            </span>
-                        </div>
-                    </div>
+                    <div class="main aureka-main-col">
+                        <Header
+                            breadcrumb_group=breadcrumb_group
+                            breadcrumb_page=breadcrumb_page
+                            sidebar_collapsed=sidebar_collapsed
+                            on_toggle_sidebar_desktop=Callback::new(move |_| toggle_sidebar_desktop())
+                            on_toggle_sidebar_mobile=Callback::new(move |_| set_sidebar_open.update(|v| *v = !*v))
+                            on_open_cmd=Callback::new(move |_| set_cmd_open.set(true))
+                            selected_year=selected_year
+                            on_select_year=on_select_year
+                            unread_count=unread_count
+                            on_mark_all_read=Callback::new(move |_| {
+                                set_unread_count.set(0);
+                            })
+                            on_navigate=on_navigate
+                            theme=theme
+                            on_select_theme=on_select_theme
+                            mode=mode
+                            on_select_mode=on_select_mode
+                            on_request_logout=Callback::new(move |_| set_logout_confirm_open.set(true))
+                        />
 
-                    {move || {
-                        let r = route.get();
-                        let sess = session.get();
-
-                        // Settings route is accessible anytime
-                        if r.slug == "settings-system" {
-                            return view! {
-                                <section class="card" style="max-width:640px;padding:20px">
-                                    <h2 style="margin:0 0 12px;font-size:17px">"Pengaturan Sistem"</h2>
-                                    <ToggleSwitch
-                                        label="Mode Kerapatan Ringkas"
-                                        description="Mengurangi jarak vertikal pada tabel dan daftar kerja."
-                                        checked=compact_density
-                                        on_toggle=Callback::new(move |v| set_compact_density.set(v))
+                        <main id="main" class="canvas aureka-canvas" tabindex="-1">
+                            <div class="context-bar" role="region" aria-label="Filter unit kerja dan status koneksi Neon">
+                                <div class="ctx-chips">
+                                    <span class="chip info">"Unit Kerja"</span>
+                                    <NativeSelect
+                                        id="workspace-unit-select"
+                                        aria_label="Pilih Unit"
+                                        options=unit_opts
+                                        value=selected_unit
+                                        on_change=on_select_unit
                                     />
-                                    <div style="margin-top:16px;font-size:12.5px;color:var(--muted)">
-                                        <div>{format!("Gateway API: {}", api_origin())}</div>
-                                        <div>{move || format!("Status Database: {}", neon_status.get())}</div>
-                                    </div>
-                                </section>
-                            }.into_any();
-                        }
-
-                        // If not signed in, show real Supabase Auth -> Cloudflare Worker -> Neon login card
-                        let Some(active_sess) = sess else {
-                            return view! {
-                                <section class="card" style="max-width:440px;margin:28px auto;padding:24px">
-                                    <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
-                                        <Icon name="shield" size=20/>
-                                        <div>
-                                            <h2 style="margin:0;font-size:17px">"Masuk ke AUREKA"</h2>
-                                            <p style="margin:2px 0 0;font-size:12.5px;color:var(--muted)">
-                                                "Autentikasi terhubung langsung ke Cloudflare Worker & Neon PostgreSQL."
-                                            </p>
-                                        </div>
-                                    </div>
-                                    <form on:submit=do_login style="display:flex;flex-direction:column;gap:12px">
-                                        <label style="display:flex;flex-direction:column;gap:4px;font-size:13px">
-                                            <span>"Email RSUD SSMA"</span>
-                                            <input
-                                                type="email"
-                                                class="input"
-                                                required=true
-                                                autocomplete="username"
-                                                placeholder="nama@rsudssma.go.id"
-                                                prop:value=move || auth_email.get()
-                                                on:input=move |ev| set_auth_email.set(event_target_value(&ev))
-                                            />
-                                        </label>
-                                        <label style="display:flex;flex-direction:column;gap:4px;font-size:13px">
-                                            <span>"Kata Sandi"</span>
-                                            <input
-                                                type="password"
-                                                class="input"
-                                                required=true
-                                                autocomplete="current-password"
-                                                placeholder="Masukkan kata sandi"
-                                                prop:value=move || auth_password.get()
-                                                on:input=move |ev| set_auth_password.set(event_target_value(&ev))
-                                            />
-                                        </label>
-                                        {move || auth_error.get().map(|err| view! {
-                                            <div class="banner danger" style="margin:0;padding:8px 10px;font-size:12.5px">{err}</div>
-                                        })}
-                                        <button
-                                            type="submit"
-                                            class="aureka-btn aureka-btn-primary"
-                                            disabled=move || auth_busy.get()
-                                            style="height:38px;margin-top:4px"
-                                        >
-                                            {move || if auth_busy.get() { "Menghubungkan ke Neon…" } else { "Masuk" }}
-                                        </button>
-                                    </form>
-                                </section>
-                            }.into_any();
-                        };
-
-                        // Authenticated view: show real Neon PostgreSQL data
-                        let (_, page_title) = breadcrumb_for_slug(&r.slug);
-                        let items = catalog_items.get();
-                        let loading = catalog_loading.get();
-                        view! {
-                            <section class="card" style="padding:20px">
-                                <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px">
-                                    <div>
-                                        <h2 style="margin:0;font-size:17px">{page_title}</h2>
-                                        <p style="margin:4px 0 0;font-size:12.5px;color:var(--muted)">
-                                            {format!("Sesi aktif: {} ({}) • Unit: {} • Tahun: {}", active_sess.email, active_sess.role, selected_unit.get(), selected_year.get())}
-                                        </p>
-                                    </div>
-                                    <button
-                                        type="button"
-                                        class="aureka-btn aureka-btn-secondary"
-                                        on:click=move |_| fetch_neon_catalog(active_sess.token.clone())
-                                    >
-                                        "Muat Ulang Neon"
-                                    </button>
+                                    <span class="chip neutral tabular-nums">
+                                        {move || format!("{} • {}", selected_unit.get(), selected_year.get())}
+                                    </span>
+                                    <span class="chip success">
+                                        {move || neon_status.get()}
+                                    </span>
                                 </div>
+                            </div>
 
-                                {if loading {
-                                    view! {
-                                        <div class="empty-state">
-                                            <p>"Memuat data langsung dari Neon PostgreSQL…"</p>
+                            {move || {
+                                let r = route.get();
+                                if r.slug == "settings-system" {
+                                    return view! {
+                                        <section class="card" style="max-width:640px;padding:20px">
+                                            <h2 style="margin:0 0 12px;font-size:17px">"Pengaturan Sistem"</h2>
+                                            <ToggleSwitch
+                                                label="Mode Kerapatan Ringkas"
+                                                description="Mengurangi jarak vertikal pada tabel dan daftar kerja."
+                                                checked=compact_density
+                                                on_toggle=Callback::new(move |v| set_compact_density.set(v))
+                                            />
+                                            <div style="margin-top:16px;font-size:12.5px;color:var(--muted)">
+                                                <div>{format!("Gateway API: {}", api_origin())}</div>
+                                                <div>{move || format!("Status Database: {}", neon_status.get())}</div>
+                                            </div>
+                                        </section>
+                                    }.into_any();
+                                }
+
+                                let (_, page_title) = breadcrumb_for_slug(&r.slug);
+                                let items = catalog_items.get();
+                                let loading = catalog_loading.get();
+                                let tok_reload = active_sess.token.clone();
+                                let sess_email = active_sess.email.clone();
+                                let sess_role = active_sess.role.clone();
+                                view! {
+                                    <section class="card" style="padding:20px">
+                                        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px">
+                                            <div>
+                                                <h2 style="margin:0;font-size:17px">{page_title}</h2>
+                                                <p style="margin:4px 0 0;font-size:12.5px;color:var(--muted)">
+                                                    {format!("Sesi aktif: {} ({}) • Unit: {} • Tahun: {}", sess_email, sess_role, selected_unit.get(), selected_year.get())}
+                                                </p>
+                                            </div>
+                                            <button
+                                                type="button"
+                                                class="aureka-btn aureka-btn-secondary"
+                                                on:click=move |_| fetch_neon_catalog(tok_reload.clone())
+                                            >
+                                                "Muat Ulang Neon"
+                                            </button>
                                         </div>
-                                    }.into_any()
-                                } else if items.is_empty() {
-                                    view! {
-                                        <div class="empty-state">
-                                            <Icon name="file-text" size=20/>
-                                            <h3 style="margin:8px 0 4px;font-size:15px">"Belum ada data pada modul ini"</h3>
-                                            <p class="hint">"Data akan tampil secara langsung setelah tercatat di database Neon PostgreSQL."</p>
-                                        </div>
-                                    }.into_any()
-                                } else {
-                                    view! {
-                                        <div style="overflow-x:auto">
-                                            <table class="table">
-                                                <thead>
-                                                    <tr>
-                                                        <th>"Kode"</th>
-                                                        <th>"Indikator"</th>
-                                                        <th>"Kategori"</th>
-                                                        <th>"Target"</th>
-                                                    </tr>
-                                                </thead>
-                                                <tbody>
-                                                    {items.into_iter().map(|it| view! {
-                                                        <tr>
-                                                            <td class="mono">{it.code}</td>
-                                                            <td>{it.name}</td>
-                                                            <td>{it.category}</td>
-                                                            <td class="tabular-nums">{it.target}</td>
-                                                        </tr>
-                                                    }).collect_view()}
-                                                </tbody>
-                                            </table>
-                                        </div>
-                                    }.into_any()
-                                }}
-                            </section>
-                        }.into_any()
-                    }}
-                </main>
-            </div>
-        </div>
+
+                                        {if loading {
+                                            view! {
+                                                <div class="empty-state">
+                                                    <p>"Memuat data langsung dari Neon PostgreSQL…"</p>
+                                                </div>
+                                            }.into_any()
+                                        } else if items.is_empty() {
+                                            view! {
+                                                <div class="empty-state">
+                                                    <Icon name="file-text" size=20/>
+                                                    <h3 style="margin:8px 0 4px;font-size:15px">"Belum ada data pada modul ini"</h3>
+                                                    <p class="hint">"Data akan tampil secara langsung setelah tercatat di database Neon PostgreSQL."</p>
+                                                </div>
+                                            }.into_any()
+                                        } else {
+                                            view! {
+                                                <div style="overflow-x:auto">
+                                                    <table class="table">
+                                                        <thead>
+                                                            <tr>
+                                                                <th>"Kode"</th>
+                                                                <th>"Indikator"</th>
+                                                                <th>"Kategori"</th>
+                                                                <th>"Target"</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                            {items.into_iter().map(|it| view! {
+                                                                <tr>
+                                                                    <td class="mono">{it.code}</td>
+                                                                    <td>{it.name}</td>
+                                                                    <td>{it.category}</td>
+                                                                    <td class="tabular-nums">{it.target}</td>
+                                                                </tr>
+                                                            }).collect_view()}
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                            }.into_any()
+                                        }}
+                                    </section>
+                                }.into_any()
+                            }}
+                        </main>
+                    </div>
+                </div>
+            }.into_any()
+        }}
 
         <CommandPalette
             open=cmd_open
