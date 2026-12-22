@@ -25,21 +25,6 @@ fn api_origin() -> &'static str {
     }
 }
 
-const UNITS: &[&str] = &[
-    "Semua Unit",
-    "IGD",
-    "ICU",
-    "Melati",
-    "Mawar",
-    "KSM Bedah",
-    "Rawat Inap",
-    "Rawat Jalan",
-    "Farmasi",
-    "Laboratorium",
-    "Komite PPI",
-    "Komite Mutu",
-];
-
 const THEMES: &[(&str, &str)] = &[
     ("alkadrie", "Alkadrie"),
     ("minimalis", "Minimalis"),
@@ -180,15 +165,38 @@ fn apply_theme_and_mode(theme: &str, mode: &str) {
 struct LiveSession {
     email: String,
     role: String,
+    primary_room_id: Option<i64>,
     token: String,
+}
+
+impl LiveSession {
+    fn is_superadmin(&self) -> bool {
+        matches!(
+            self.role.trim().to_uppercase().as_str(),
+            "SUPER_ADMIN" | "SUPERADMIN" | "ADMIN"
+        )
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+struct NeonRoom {
+    id: i64,
+    name: String,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+struct NeonMapping {
+    room_id: Option<i64>,
+    profile_year: Option<i64>,
+    source_header: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Default)]
 struct LiveCatalog {
-    rooms: Vec<String>,
+    rooms: Vec<NeonRoom>,
     profiles: Vec<CatalogIndicator>,
     spm: Vec<CatalogIndicator>,
-    mappings_count: usize,
+    mappings: Vec<NeonMapping>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -197,6 +205,8 @@ struct CatalogIndicator {
     name: String,
     category: String,
     target: String,
+    room_id: Option<i64>,
+    profile_year: Option<i64>,
 }
 
 fn str_any(item: &Value, keys: &[&str], fallback: &str) -> String {
@@ -215,13 +225,33 @@ fn str_any(item: &Value, keys: &[&str], fallback: &str) -> String {
     fallback.to_string()
 }
 
+fn i64_any(item: &Value, keys: &[&str]) -> Option<i64> {
+    for k in keys {
+        if let Some(v) = item.get(*k) {
+            if let Some(n) = v.as_i64() {
+                return Some(n);
+            }
+            if let Some(s) = v.as_str()
+                && let Ok(n) = s.trim().parse::<i64>()
+            {
+                return Some(n);
+            }
+        }
+    }
+    None
+}
+
 fn parse_live_catalog(val: &Value) -> LiveCatalog {
     let rooms = val
         .get("rooms")
         .and_then(|v| v.as_array())
         .map(|arr| {
             arr.iter()
-                .map(|r| str_any(r, &["name", "room_name", "label", "code"], "Unit"))
+                .enumerate()
+                .map(|(idx, r)| NeonRoom {
+                    id: i64_any(r, &["id", "room_id"]).unwrap_or((idx + 1) as i64),
+                    name: str_any(r, &["name", "room_name", "label", "code"], "Unit"),
+                })
                 .collect::<Vec<_>>()
         })
         .unwrap_or_default();
@@ -246,6 +276,8 @@ fn parse_live_catalog(val: &Value) -> LiveCatalog {
                         &["target_label", "target", "target_value", "standard"],
                         "-",
                     ),
+                    room_id: i64_any(item, &["room_id", "unit_id"]),
+                    profile_year: i64_any(item, &["profile_year", "year"]),
                 })
                 .collect::<Vec<_>>()
         })
@@ -261,22 +293,32 @@ fn parse_live_catalog(val: &Value) -> LiveCatalog {
                     name: str_any(item, &["title", "name", "indicator_name", "label"], "-"),
                     category: str_any(item, &["service_type", "category", "group"], "SPM"),
                     target: str_any(item, &["target_label", "target", "standard"], "-"),
+                    room_id: i64_any(item, &["room_id", "unit_id"]),
+                    profile_year: i64_any(item, &["profile_year", "year"]),
                 })
                 .collect::<Vec<_>>()
         })
         .unwrap_or_default();
 
-    let mappings_count = val
+    let mappings = val
         .get("mappings")
         .and_then(|v| v.as_array())
-        .map(|a| a.len())
-        .unwrap_or(0);
+        .map(|arr| {
+            arr.iter()
+                .map(|m| NeonMapping {
+                    room_id: i64_any(m, &["room_id", "unit_id"]),
+                    profile_year: i64_any(m, &["profile_year", "year"]),
+                    source_header: str_any(m, &["source_header", "label", "name"], "-"),
+                })
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
 
     LiveCatalog {
         rooms,
         profiles,
         spm,
-        mappings_count,
+        mappings,
     }
 }
 
@@ -385,12 +427,19 @@ pub fn AurekaApp() -> impl IntoView {
                     let role = val
                         .get("role_code")
                         .or_else(|| val.get("role"))
+                        .or_else(|| val.get("session").and_then(|s| s.get("role_code")))
                         .and_then(|v| v.as_str())
                         .unwrap_or("STAFF")
                         .to_string();
+                    let primary_room_id =
+                        i64_any(&val, &["primary_room_id", "room_id"]).or_else(|| {
+                            val.get("session")
+                                .and_then(|s| i64_any(s, &["primary_room_id", "room_id"]))
+                        });
                     set_session.set(Some(LiveSession {
                         email,
                         role,
+                        primary_room_id,
                         token: token.clone(),
                     }));
                     set_neon_status.set("Terhubung ke Neon PostgreSQL".to_string());
@@ -498,19 +547,6 @@ pub fn AurekaApp() -> impl IntoView {
         action: CommandAction::ToggleSidebar,
     });
 
-    let unit_options: Vec<SelectOption> = UNITS
-        .iter()
-        .map(|u| SelectOption {
-            value: (*u).to_string(),
-            label: (*u).to_string(),
-            dot_class: if *u == "Semua Unit" {
-                Some("info".to_string())
-            } else {
-                Some("success".to_string())
-            },
-        })
-        .collect();
-
     let active_slug = Signal::derive(move || route.get().slug);
     let breadcrumb_group = Signal::derive(move || breadcrumb_for_slug(&route.get().slug).0);
     let breadcrumb_page = Signal::derive(move || breadcrumb_for_slug(&route.get().slug).1);
@@ -567,14 +603,20 @@ pub fn AurekaApp() -> impl IntoView {
                             let role = val
                                 .get("session")
                                 .and_then(|s| s.get("role_code"))
+                                .or_else(|| val.get("role_code"))
                                 .and_then(|v| v.as_str())
                                 .unwrap_or("STAFF")
                                 .to_string();
+                            let primary_room_id = val
+                                .get("session")
+                                .and_then(|s| i64_any(s, &["primary_room_id", "room_id"]))
+                                .or_else(|| i64_any(&val, &["primary_room_id", "room_id"]));
                             if !token.is_empty() {
                                 session_set("aureka-session-token", &token);
                                 set_session.set(Some(LiveSession {
                                     email: email.clone(),
                                     role,
+                                    primary_room_id,
                                     token: token.clone(),
                                 }));
                                 set_auth_password.set(String::new());
@@ -697,7 +739,12 @@ pub fn AurekaApp() -> impl IntoView {
                 }.into_any();
             };
 
-            let unit_opts = unit_options.clone();
+            let is_sa = active_sess.is_superadmin();
+            let user_room_id = active_sess.primary_room_id;
+            let user_role = active_sess.role.clone();
+            let user_email = active_sess.email.clone();
+            let user_token = active_sess.token.clone();
+
             view! {
                 <div class="app aureka-shell">
                     <Sidebar
@@ -731,18 +778,57 @@ pub fn AurekaApp() -> impl IntoView {
                         />
 
                         <main id="main" class="canvas aureka-canvas" tabindex="-1">
-                            <div class="context-bar" role="region" aria-label="Filter unit kerja dan status koneksi Neon">
+                            <div class="context-bar" role="region" aria-label="Filter unit kerja, role pengguna, dan status koneksi Neon">
                                 <div class="ctx-chips">
-                                    <span class="chip info">"Unit Kerja"</span>
-                                    <NativeSelect
-                                        id="workspace-unit-select"
-                                        aria_label="Pilih Unit"
-                                        options=unit_opts
-                                        value=selected_unit
-                                        on_change=on_select_unit
-                                    />
+                                    <span class="chip info">{format!("Role: {user_role}")}</span>
+                                    {move || {
+                                        let cat = catalog.get();
+                                        let mut opts: Vec<SelectOption> = Vec::new();
+                                        if is_sa {
+                                            opts.push(SelectOption {
+                                                value: "Semua Unit".to_string(),
+                                                label: format!("Semua Unit ({} unit)", cat.rooms.len()),
+                                                dot_class: Some("info".to_string()),
+                                            });
+                                            for rm in &cat.rooms {
+                                                opts.push(SelectOption {
+                                                    value: rm.name.clone(),
+                                                    label: rm.name.clone(),
+                                                    dot_class: Some("success".to_string()),
+                                                });
+                                            }
+                                        } else {
+                                            let assigned = user_room_id
+                                                .and_then(|rid| cat.rooms.iter().find(|r| r.id == rid))
+                                                .map(|r| r.name.clone())
+                                                .unwrap_or_else(|| "Unit Terdaftar".to_string());
+                                            if selected_unit.get_untracked() != assigned {
+                                                set_selected_unit.set(assigned.clone());
+                                            }
+                                            opts.push(SelectOption {
+                                                value: assigned.clone(),
+                                                label: assigned,
+                                                dot_class: Some("success".to_string()),
+                                            });
+                                        }
+                                        view! {
+                                            <NativeSelect
+                                                id="workspace-unit-select"
+                                                aria_label="Pilih Unit"
+                                                options=opts
+                                                value=selected_unit
+                                                on_change=on_select_unit
+                                            />
+                                        }
+                                    }}
                                     <span class="chip neutral tabular-nums">
-                                        {move || format!("{} • {}", selected_unit.get(), selected_year.get())}
+                                        {move || {
+                                            if is_sa {
+                                                format!("Superadmin • {} • {}", selected_unit.get(), selected_year.get())
+                                            } else {
+                                                format!("Lingkup Unit • {} • {}", selected_unit.get(), selected_year.get())
+                                            }
+                                        }}
                                     </span>
                                     <span class="chip success">
                                         {move || neon_status.get()}
@@ -764,6 +850,7 @@ pub fn AurekaApp() -> impl IntoView {
                                             />
                                             <div style="margin-top:16px;font-size:12.5px;color:var(--muted)">
                                                 <div>{format!("Gateway API: {}", api_origin())}</div>
+                                                <div>{format!("Role Aktif: {user_role}")}</div>
                                                 <div>{move || format!("Status Database: {}", neon_status.get())}</div>
                                             </div>
                                         </section>
@@ -808,22 +895,76 @@ pub fn AurekaApp() -> impl IntoView {
                                         let (_, page_title) = breadcrumb_for_slug(slug);
                                         let cat = catalog.get();
                                         let loading = catalog_loading.get();
-                                        let tok_reload = active_sess.token.clone();
-                                        let sess_email = active_sess.email.clone();
-                                        let sess_role = active_sess.role.clone();
-                                        let rows = if slug == "spm" {
-                                            cat.spm.clone()
+                                        let tok_reload = user_token.clone();
+                                        let sess_email = user_email.clone();
+                                        let sess_role = user_role.clone();
+                                        let yr_num = selected_year.get().parse::<i64>().ok();
+                                        let cur_unit = selected_unit.get();
+
+                                        // Determine active room_id scope:
+                                        // Superadmin can view all ("Semua Unit") or any chosen room.
+                                        // Non-superadmin is strictly scoped to primary_room_id.
+                                        let active_room_id: Option<i64> = if is_sa {
+                                            if cur_unit == "Semua Unit" {
+                                                None
+                                            } else {
+                                                cat.rooms.iter().find(|rm| rm.name == cur_unit).map(|rm| rm.id)
+                                            }
                                         } else {
-                                            cat.profiles.clone()
+                                            user_room_id
+                                        };
+
+                                        let filter_ind = |list: &[CatalogIndicator]| -> Vec<CatalogIndicator> {
+                                            list.iter()
+                                                .filter(|it| {
+                                                    let year_ok = match (yr_num, it.profile_year) {
+                                                        (Some(y), Some(py)) => y == py,
+                                                        _ => true,
+                                                    };
+                                                    let room_ok = match active_room_id {
+                                                        None => true,
+                                                        Some(rid) => it.room_id.is_none() || it.room_id == Some(rid),
+                                                    };
+                                                    year_ok && room_ok
+                                                })
+                                                .cloned()
+                                                .collect()
+                                        };
+
+                                        let scoped_profiles = filter_ind(&cat.profiles);
+                                        let scoped_spm = filter_ind(&cat.spm);
+                                        let scoped_mappings: Vec<NeonMapping> = cat
+                                            .mappings
+                                            .iter()
+                                            .filter(|m| {
+                                                let year_ok = match (yr_num, m.profile_year) {
+                                                    (Some(y), Some(py)) => y == py,
+                                                    _ => true,
+                                                };
+                                                let room_ok = match active_room_id {
+                                                    None => true,
+                                                    Some(rid) => m.room_id.is_none() || m.room_id == Some(rid),
+                                                };
+                                                year_ok && room_ok
+                                            })
+                                            .cloned()
+                                            .collect();
+
+                                        let rows = if slug == "spm" {
+                                            scoped_spm.clone()
+                                        } else {
+                                            scoped_profiles.clone()
                                         };
                                         let show_kpis = slug == "dashboard";
+                                        let show_all_units_table = is_sa && slug == "dashboard" && active_room_id.is_none();
+
                                         view! {
                                             <section class="card" style="padding:20px">
                                                 <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;flex-wrap:wrap">
                                                     <div>
                                                         <h2 style="margin:0;font-size:17px">{page_title}</h2>
                                                         <p style="margin:4px 0 0;font-size:12.5px;color:var(--muted)">
-                                                            {format!("Sesi aktif: {} ({}) • Unit: {} • Tahun: {}", sess_email, sess_role, selected_unit.get(), selected_year.get())}
+                                                            {format!("Sesi aktif: {} ({}) • Unit: {} • Tahun: {}", sess_email, sess_role, cur_unit, selected_year.get())}
                                                         </p>
                                                     </div>
                                                     <button
@@ -838,22 +979,74 @@ pub fn AurekaApp() -> impl IntoView {
                                                 {show_kpis.then(|| view! {
                                                     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:18px">
                                                         <div class="card" style="padding:14px">
-                                                            <div style="font-size:12px;color:var(--muted)">"Unit / Ruangan (Neon)"</div>
-                                                            <div class="tabular-nums" style="font-size:22px;font-weight:700;margin-top:4px">{cat.rooms.len()}</div>
+                                                            <div style="font-size:12px;color:var(--muted)">{if is_sa { "Total Unit (Neon)" } else { "Unit Anda" }}</div>
+                                                            <div class="tabular-nums" style="font-size:22px;font-weight:700;margin-top:4px">{if is_sa { cat.rooms.len() } else { 1 }}</div>
                                                         </div>
                                                         <div class="card" style="padding:14px">
-                                                            <div style="font-size:12px;color:var(--muted)">"Indikator Mutu (Neon)"</div>
-                                                            <div class="tabular-nums" style="font-size:22px;font-weight:700;margin-top:4px">{cat.profiles.len()}</div>
+                                                            <div style="font-size:12px;color:var(--muted)">"Indikator Mutu"</div>
+                                                            <div class="tabular-nums" style="font-size:22px;font-weight:700;margin-top:4px">{scoped_profiles.len()}</div>
                                                         </div>
                                                         <div class="card" style="padding:14px">
-                                                            <div style="font-size:12px;color:var(--muted)">"Indikator SPM (Neon)"</div>
-                                                            <div class="tabular-nums" style="font-size:22px;font-weight:700;margin-top:4px">{cat.spm.len()}</div>
+                                                            <div style="font-size:12px;color:var(--muted)">"Indikator SPM"</div>
+                                                            <div class="tabular-nums" style="font-size:22px;font-weight:700;margin-top:4px">{scoped_spm.len()}</div>
                                                         </div>
                                                         <div class="card" style="padding:14px">
-                                                            <div style="font-size:12px;color:var(--muted)">"Pemetaan Unit (Neon)"</div>
-                                                            <div class="tabular-nums" style="font-size:22px;font-weight:700;margin-top:4px">{cat.mappings_count}</div>
+                                                            <div style="font-size:12px;color:var(--muted)">"Pemetaan Kolom"</div>
+                                                            <div class="tabular-nums" style="font-size:22px;font-weight:700;margin-top:4px">{scoped_mappings.len()}</div>
                                                         </div>
                                                     </div>
+                                                })}
+
+                                                {show_all_units_table.then(|| {
+                                                    let rooms_list = cat.rooms.clone();
+                                                    let profs_all = cat.profiles.clone();
+                                                    let spm_all = cat.spm.clone();
+                                                    let maps_all = cat.mappings.clone();
+                                                    view! {
+                                                        <div style="margin-bottom:22px">
+                                                            <h3 style="margin:0 0 10px;font-size:14.5px">{format!("Daftar {} Unit RSUD SSMA & Data Bawaan (Khusus Superadmin)", rooms_list.len())}</h3>
+                                                            <div style="overflow-x:auto;max-height:360px">
+                                                                <table class="table">
+                                                                    <thead>
+                                                                        <tr>
+                                                                            <th>"ID"</th>
+                                                                            <th>"Nama Unit"</th>
+                                                                            <th>"Indikator Mutu"</th>
+                                                                            <th>"SPM"</th>
+                                                                            <th>"Pemetaan"</th>
+                                                                            <th>"Aksi"</th>
+                                                                        </tr>
+                                                                    </thead>
+                                                                    <tbody>
+                                                                        {rooms_list.into_iter().map(|rm| {
+                                                                            let p_cnt = profs_all.iter().filter(|p| p.room_id == Some(rm.id)).count();
+                                                                            let s_cnt = spm_all.iter().filter(|s| s.room_id == Some(rm.id)).count();
+                                                                            let m_cnt = maps_all.iter().filter(|m| m.room_id == Some(rm.id)).count();
+                                                                            let rname_click = rm.name.clone();
+                                                                            view! {
+                                                                                <tr>
+                                                                                    <td class="mono tabular-nums">{rm.id}</td>
+                                                                                    <td><strong>{rm.name}</strong></td>
+                                                                                    <td class="tabular-nums">{p_cnt}</td>
+                                                                                    <td class="tabular-nums">{s_cnt}</td>
+                                                                                    <td class="tabular-nums">{m_cnt}</td>
+                                                                                    <td>
+                                                                                        <button
+                                                                                            type="button"
+                                                                                            class="aureka-link-btn"
+                                                                                            on:click=move |_| on_select_unit.run(rname_click.clone())
+                                                                                        >
+                                                                                            "Buka Unit"
+                                                                                        </button>
+                                                                                    </td>
+                                                                                </tr>
+                                                                            }
+                                                                        }).collect_view()}
+                                                                    </tbody>
+                                                                </table>
+                                                            </div>
+                                                        </div>
+                                                    }
                                                 })}
 
                                                 {if loading {
@@ -866,8 +1059,8 @@ pub fn AurekaApp() -> impl IntoView {
                                                     view! {
                                                         <div class="empty-state">
                                                             <Icon name="file-text" size=20/>
-                                                            <h3 style="margin:8px 0 4px;font-size:15px">"Belum ada data pada modul ini"</h3>
-                                                            <p class="hint">"Klik 'Muat Ulang Neon' atau pastikan indikator telah terdaftar di database Neon PostgreSQL."</p>
+                                                            <h3 style="margin:8px 0 4px;font-size:15px">"Belum ada indikator untuk unit & tahun ini"</h3>
+                                                            <p class="hint">"Pilih unit/tahun lain atau klik 'Muat Ulang Neon'."</p>
                                                         </div>
                                                     }.into_any()
                                                 } else {
