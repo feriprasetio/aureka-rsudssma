@@ -7,7 +7,7 @@ use crate::shell::{
     header::Header,
     icons::Icon,
     overlays::{ConfirmModal, ContextMenu, ContextMenuState, Toast, ToastMessage},
-    sidebar::{Sidebar, breadcrumb_for_slug, shell_nav_groups},
+    sidebar::{Sidebar, breadcrumb_for_slug, shell_nav_groups, tabs_for_slug},
 };
 use gloo_net::http::Request;
 use leptos::prelude::*;
@@ -797,191 +797,290 @@ pub fn AurekaApp() -> impl IntoView {
                             on_request_logout=Callback::new(move |_| set_logout_confirm_open.set(true))
                         />
 
-                        <main id="main" class="canvas aureka-canvas" tabindex="-1">
-                            <div class="context-bar" role="region" aria-label="Filter unit kerja, role pengguna, dan status koneksi Neon">
-                                <div class="ctx-chips">
-                                    <span class="chip info">{format!("Role: {user_role}")}</span>
-                                    {move || {
-                                        let cat = catalog.get();
-                                        let mut opts: Vec<SelectOption> = Vec::new();
-                                        if is_sa {
-                                            opts.push(SelectOption {
-                                                value: "Semua Unit".to_string(),
-                                                label: format!("Semua Unit ({} unit)", cat.rooms.len()),
-                                                dot_class: Some("info".to_string()),
-                                            });
-                                            for rm in &cat.rooms {
-                                                opts.push(SelectOption {
-                                                    value: rm.name.clone(),
-                                                    label: rm.name.clone(),
-                                                    dot_class: Some("success".to_string()),
-                                                });
-                                            }
-                                        } else {
-                                            let assigned = user_room_id
-                                                .and_then(|rid| cat.rooms.iter().find(|r| r.id == rid))
-                                                .map(|r| r.name.clone())
-                                                .unwrap_or_else(|| "Unit Terdaftar".to_string());
-                                            if selected_unit.get_untracked() != assigned {
-                                                set_selected_unit.set(assigned.clone());
-                                            }
-                                            opts.push(SelectOption {
-                                                value: assigned.clone(),
-                                                label: assigned,
-                                                dot_class: Some("success".to_string()),
-                                            });
-                                        }
-                                        view! {
-                                            <NativeSelect
-                                                id="workspace-unit-select"
-                                                aria_label="Pilih Unit"
-                                                options=opts
-                                                value=selected_unit
-                                                on_change=on_select_unit
-                                            />
-                                        }
-                                    }}
-                                    <span class="chip neutral tabular-nums">
-                                        {move || {
-                                            if is_sa {
-                                                format!("Superadmin • {} • {}", selected_unit.get(), selected_year.get())
-                                            } else {
-                                                format!("Lingkup Unit • {} • {}", selected_unit.get(), selected_year.get())
-                                            }
-                                        }}
-                                    </span>
-                                    <span class="chip success">
-                                        {move || neon_status.get()}
-                                    </span>
-                                </div>
-                            </div>
+                        {
+                            let (active_tab, set_active_tab) = signal(String::new());
+                            let current_tabs = Signal::derive(move || tabs_for_slug(&route.get().slug));
+                            let resolved_tab = Signal::derive(move || {
+                                let tabs = current_tabs.get();
+                                let cur = active_tab.get();
+                                if tabs.iter().any(|t| t.id == cur) {
+                                    cur
+                                } else if route.get().slug == "realcost"
+                                    && tabs.iter().any(|t| t.id == "realcost")
+                                {
+                                    "realcost".to_string()
+                                } else {
+                                    tabs.first().map(|t| t.id.clone()).unwrap_or_default()
+                                }
+                            });
 
-                            {move || {
-                                let r = route.get();
-                                match r.slug.as_str() {
-                                    "settings-system" => view! {
-                                        <section class="card" style="max-width:640px;padding:20px">
-                                            <h2 style="margin:0 0 12px;font-size:17px">"Pengaturan Sistem"</h2>
-                                            <ToggleSwitch
-                                                label="Mode Kerapatan Ringkas"
-                                                description="Mengurangi jarak vertikal pada tabel dan daftar kerja."
-                                                checked=compact_density
-                                                on_toggle=Callback::new(move |v| set_compact_density.set(v))
-                                            />
-                                            <div style="margin-top:16px;font-size:12.5px;color:var(--muted)">
-                                                <div>{format!("Gateway API: {}", api_origin())}</div>
-                                                <div>{format!("Role Aktif: {user_role}")}</div>
-                                                <div>{move || format!("Status Database: {}", neon_status.get())}</div>
-                                            </div>
-                                        </section>
-                                    }.into_any(),
-                                    "patient-directory" | "patient-patterns" => {
-                                        let is_patterns = r.slug == "patient-patterns";
-                                        let (pat_sub, set_pat_sub) = signal("icd10".to_string());
-                                        view! {
-                                            <div style="display:flex;flex-direction:column;gap:14px">
-                                                <div class="aureka-subtab-bar" role="tablist" aria-label="Pelayanan Pasien">
-                                                    <button type="button" class="aureka-subtab" class:active=!is_patterns on:click=move |_| navigate("patient-directory", None)>"Direktori Pasien"</button>
-                                                    <button type="button" class="aureka-subtab" class:active=is_patterns on:click=move |_| navigate("patient-patterns", None)>"Pola Perawatan"</button>
-                                                </div>
-                                                {if is_patterns {
-                                                    view! {
-                                                        <div style="display:flex;flex-direction:column;gap:12px">
-                                                            <div class="aureka-subtab-bar" role="tablist" aria-label="Sub-tab Pola Perawatan">
-                                                                <button type="button" class="aureka-subtab" class:active=move || pat_sub.get() == "icd10" on:click=move |_| set_pat_sub.set("icd10".to_string())>"ICD-10"</button>
-                                                                <button type="button" class="aureka-subtab" class:active=move || pat_sub.get() == "readmission" on:click=move |_| set_pat_sub.set("readmission".to_string())>"Readmisi"</button>
-                                                                <button type="button" class="aureka-subtab" class:active=move || pat_sub.get() == "los" on:click=move |_| set_pat_sub.set("los".to_string())>"Lama Rawat (LOS)"</button>
-                                                            </div>
-                                                            {move || view! { <crate::patient_patterns::PatientPatterns section=pat_sub.get()/> }}
-                                                        </div>
-                                                    }.into_any()
+                            let domain_view = |title: &'static str,
+                                               neon_table: &'static str,
+                                               scope_note: &'static str| {
+                                view! {
+                                    <section class="card" style="padding:20px;display:flex;flex-direction:column;gap:10px">
+                                        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+                                            <h2 style="margin:0;font-size:17px">{title}</h2>
+                                            <span class="chip info">{neon_table}</span>
+                                        </div>
+                                        <p style="margin:0;font-size:13.5px;color:var(--muted)">{scope_note}</p>
+                                    </section>
+                                }
+                                .into_any()
+                            };
+
+                            view! {
+                                <Show when=move || !current_tabs.get().is_empty()>
+                                    <nav
+                                        class="aureka-subtab-bar"
+                                        role="tablist"
+                                        aria-label="Navigasi tab modul"
+                                        style="padding:8px 20px;border-bottom:1px solid var(--border);background:var(--surface)"
+                                    >
+                                        {move || {
+                                            current_tabs.get().into_iter().map(|tab| {
+                                                let tab_id_active = tab.id.clone();
+                                                let tab_id_click = tab.id.clone();
+                                                view! {
+                                                    <button
+                                                        type="button"
+                                                        role="tab"
+                                                        class="aureka-subtab"
+                                                        class:active=move || resolved_tab.get() == tab_id_active
+                                                        on:click=move |_| set_active_tab.set(tab_id_click.clone())
+                                                    >
+                                                        {tab.label}
+                                                    </button>
+                                                }
+                                            }).collect_view()
+                                        }}
+                                    </nav>
+                                </Show>
+
+                                <main id="main" class="canvas aureka-canvas" tabindex="-1">
+                                    <div class="context-bar" role="region" aria-label="Filter unit kerja, role pengguna, dan status koneksi Neon">
+                                        <div class="ctx-chips">
+                                            <span class="chip info">{format!("Role: {user_role}")}</span>
+                                            {move || {
+                                                let cat = catalog.get();
+                                                let mut opts: Vec<SelectOption> = Vec::new();
+                                                if is_sa {
+                                                    opts.push(SelectOption {
+                                                        value: "Semua Unit".to_string(),
+                                                        label: format!("Semua Unit ({} unit)", cat.rooms.len()),
+                                                        dot_class: Some("info".to_string()),
+                                                    });
+                                                    for rm in &cat.rooms {
+                                                        opts.push(SelectOption {
+                                                            value: rm.name.clone(),
+                                                            label: rm.name.clone(),
+                                                            dot_class: Some("success".to_string()),
+                                                        });
+                                                    }
                                                 } else {
-                                                    view! { <crate::patient_aggregate::PatientAggregate/> }.into_any()
+                                                    let assigned = user_room_id
+                                                        .and_then(|rid| cat.rooms.iter().find(|r| r.id == rid))
+                                                        .map(|r| r.name.clone())
+                                                        .unwrap_or_else(|| "Unit Terdaftar".to_string());
+                                                    if selected_unit.get_untracked() != assigned {
+                                                        set_selected_unit.set(assigned.clone());
+                                                    }
+                                                    opts.push(SelectOption {
+                                                        value: assigned.clone(),
+                                                        label: assigned,
+                                                        dot_class: Some("success".to_string()),
+                                                    });
+                                                }
+                                                view! {
+                                                    <NativeSelect
+                                                        id="workspace-unit-select"
+                                                        aria_label="Pilih Unit"
+                                                        options=opts
+                                                        value=selected_unit
+                                                        on_change=on_select_unit
+                                                    />
+                                                }
+                                            }}
+                                            <span class="chip neutral tabular-nums">
+                                                {move || {
+                                                    if is_sa {
+                                                        format!("Superadmin • {} • {}", selected_unit.get(), selected_year.get())
+                                                    } else {
+                                                        format!("Lingkup Unit • {} • {}", selected_unit.get(), selected_year.get())
+                                                    }
                                                 }}
-                                            </div>
-                                        }.into_any()
-                                    }
-                                    "clinical-pathway" => view! {
-                                        <crate::clinical_workspace::ClinicalWorkspace slug=r.id.clone() search=clinical_search/>
-                                    }.into_any(),
-                                    "clinical-death" => {
-                                        let (audit_sub, set_audit_sub) = signal("death".to_string());
-                                        view! {
-                                            <div style="display:flex;flex-direction:column;gap:14px">
-                                                <div class="aureka-subtab-bar" role="tablist" aria-label="Audit Klinis">
-                                                    <button type="button" class="aureka-subtab" class:active=move || audit_sub.get() == "death" on:click=move |_| set_audit_sub.set("death".to_string())>"Audit Kematian"</button>
-                                                    <button type="button" class="aureka-subtab" class:active=move || audit_sub.get() == "medical" on:click=move |_| set_audit_sub.set("medical".to_string())>"Audit Medis"</button>
-                                                </div>
-                                                {move || view! { <crate::clinical_audit_workspace::ClinicalAuditWorkspace section=audit_sub.get()/> }}
-                                            </div>
-                                        }.into_any()
-                                    }
-                                    "safety" => {
-                                        let (saf_sub, set_saf_sub) = signal("incidents".to_string());
-                                        view! {
-                                            <div style="display:flex;flex-direction:column;gap:14px">
-                                                <div class="aureka-subtab-bar" role="tablist" aria-label="Keselamatan Pasien">
-                                                    <button type="button" class="aureka-subtab" class:active=move || saf_sub.get() == "incidents" on:click=move |_| set_saf_sub.set("incidents".to_string())>"Insiden Keselamatan"</button>
-                                                    <button type="button" class="aureka-subtab" class:active=move || saf_sub.get() == "culture" on:click=move |_| set_saf_sub.set("culture".to_string())>"Budaya Keselamatan"</button>
-                                                    <button type="button" class="aureka-subtab" class:active=move || saf_sub.get() == "investigation" on:click=move |_| set_saf_sub.set("investigation".to_string())>"Investigasi & RCA"</button>
-                                                </div>
-                                                {move || view! { <crate::safety_workspace::SafetyWorkspace section=saf_sub.get()/> }}
-                                            </div>
-                                        }.into_any()
-                                    }
-                                    "risk" => view! {
-                                        <crate::risk_workspace::RiskWorkspace/>
-                                    }.into_any(),
-                                    "secretariat" => {
-                                        let (inv, set_inv) = signal(false);
-                                        view! {
-                                            <div style="display:flex;flex-direction:column;gap:14px">
-                                                <div class="aureka-subtab-bar" role="tablist" aria-label="Kesekretariatan">
-                                                    <button type="button" class="aureka-subtab" class:active=move || !inv.get() on:click=move |_| set_inv.set(false)>"Dokumen & Regulasi"</button>
-                                                    <button type="button" class="aureka-subtab" class:active=move || inv.get() on:click=move |_| set_inv.set(true)>"Undangan & Rapat"</button>
-                                                </div>
-                                                {move || view! { <crate::secretariat_workspace::SecretariatWorkspace invitations=inv.get()/> }}
-                                            </div>
-                                        }.into_any()
-                                    }
-                                    "realcost" => view! {
-                                        <crate::realcost_workspace::RealcostWorkspace/>
-                                    }.into_any(),
-                                    "program-rtl" | "executive-rtl" => {
-                                        let (prog_sub, set_prog_sub) = signal("programs".to_string());
-                                        view! {
-                                            <div style="display:flex;flex-direction:column;gap:14px">
-                                                <div class="aureka-subtab-bar" role="tablist" aria-label="Program & RTL">
-                                                    <button type="button" class="aureka-subtab" class:active=move || prog_sub.get() == "programs" on:click=move |_| set_prog_sub.set("programs".to_string())>"Program Mutu"</button>
-                                                    <button type="button" class="aureka-subtab" class:active=move || prog_sub.get() == "rtl" on:click=move |_| set_prog_sub.set("rtl".to_string())>"RTL Eksekutif"</button>
-                                                </div>
-                                                {move || view! { <crate::program_workspace::ProgramWorkspace section=prog_sub.get()/> }}
-                                            </div>
-                                        }.into_any()
-                                    }
-                                    "staff" | "training-iht" | "training-orientation" => {
-                                        let (wf_sub, set_wf_sub) = signal("directory".to_string());
-                                        view! {
-                                            <div style="display:flex;flex-direction:column;gap:14px">
-                                                <div class="aureka-subtab-bar" role="tablist" aria-label="SDM & Pelatihan">
-                                                    <button type="button" class="aureka-subtab" class:active=move || wf_sub.get() == "directory" on:click=move |_| set_wf_sub.set("directory".to_string())>"Direktori SDM"</button>
-                                                    <button type="button" class="aureka-subtab" class:active=move || wf_sub.get() == "training" on:click=move |_| set_wf_sub.set("training".to_string())>"Pelatihan IHT"</button>
-                                                    <button type="button" class="aureka-subtab" class:active=move || wf_sub.get() == "orientation" on:click=move |_| set_wf_sub.set("orientation".to_string())>"Orientasi"</button>
-                                                    <button type="button" class="aureka-subtab" class:active=move || wf_sub.get() == "fppe" on:click=move |_| set_wf_sub.set("fppe".to_string())>"FPPE"</button>
-                                                </div>
-                                                {move || view! { <crate::workforce_workspace::WorkforceWorkspace section=wf_sub.get()/> }}
-                                            </div>
-                                        }.into_any()
-                                    }
-                                    "insights" => view! {
-                                        <crate::insights_workspace::InsightsWorkspace/>
-                                    }.into_any(),
-                                    "nara" => view! {
-                                        <crate::nara_workspace::NaraWorkspace/>
-                                    }.into_any(),
-                                    "settings-account" => view! {
-                                        <crate::account_workspace::AccountWorkspace section="profile".to_string()/>
-                                    }.into_any(),
+                                            </span>
+                                            <span class="chip success">
+                                                {move || neon_status.get()}
+                                            </span>
+                                        </div>
+                                    </div>
+
+                                    {move || {
+                                        let r = route.get();
+                                        let tab = resolved_tab.get();
+                                        match r.slug.as_str() {
+                                            "settings-system" => view! {
+                                                <section class="card" style="max-width:640px;padding:20px">
+                                                    <h2 style="margin:0 0 12px;font-size:17px">"Preferensi Sistem"</h2>
+                                                    <ToggleSwitch
+                                                        label="Mode Kerapatan Ringkas"
+                                                        description="Mengurangi jarak vertikal pada tabel dan daftar kerja."
+                                                        checked=compact_density
+                                                        on_toggle=Callback::new(move |v| set_compact_density.set(v))
+                                                    />
+                                                    <div style="margin-top:16px;font-size:12.5px;color:var(--muted)">
+                                                        <div>{format!("Gateway API: {}", api_origin())}</div>
+                                                        <div>{format!("Role Aktif: {user_role}")}</div>
+                                                        <div>{move || format!("Status Database: {}", neon_status.get())}</div>
+                                                    </div>
+                                                </section>
+                                            }.into_any(),
+                                            "patient-directory" => view! {
+                                                <crate::patient_aggregate::PatientAggregate/>
+                                            }.into_any(),
+                                            "patient-patterns" | "realcost" => {
+                                                if tab == "realcost" {
+                                                    view! { <crate::realcost_workspace::RealcostWorkspace/> }.into_any()
+                                                } else {
+                                                    view! { <crate::patient_patterns::PatientPatterns section=tab/> }.into_any()
+                                                }
+                                            }
+                                            "clinical-pathway" => {
+                                                if tab == "ppk" {
+                                                    domain_view(
+                                                        "Panduan Praktek Klinis",
+                                                        "aureka_system.controlled_documents (doc_type = PPK)",
+                                                        "Modul permanen Panduan Praktek Klinis siap dihubungkan ke tabel dokumen terkendali Neon tanpa tumpang tindih dengan Sekretariat.",
+                                                    )
+                                                } else {
+                                                    view! { <crate::clinical_workspace::ClinicalWorkspace slug=r.id.clone() search=clinical_search/> }.into_any()
+                                                }
+                                            }
+                                            "clinical-death" => view! {
+                                                <crate::clinical_audit_workspace::ClinicalAuditWorkspace section=tab/>
+                                            }.into_any(),
+                                            "clinical-performance" => match tab.as_str() {
+                                                "oppe" => domain_view(
+                                                    "Formulir OPPE",
+                                                    "aureka_quality.oppe_assessments",
+                                                    "Modul permanen Formulir OPPE siap dihubungkan ke skema aureka_quality.oppe_assessments dan oppe_indicator_rules.",
+                                                ),
+                                                "fppe" => view! {
+                                                    <crate::workforce_workspace::WorkforceWorkspace section="fppe".to_string()/>
+                                                }.into_any(),
+                                                _ => domain_view(
+                                                    "Direktori Kinerja Klinis",
+                                                    "aureka_quality.oppe_assessments & oppe_fppe_evaluations",
+                                                    "Modul permanen Direktori Kinerja Klinis siap dihubungkan ke rekap OPPE dan FPPE di Neon.",
+                                                ),
+                                            },
+                                            "safety" => view! {
+                                                <crate::safety_workspace::SafetyWorkspace section=tab/>
+                                            }.into_any(),
+                                            "risk" => view! {
+                                                <crate::risk_workspace::RiskWorkspace/>
+                                            }.into_any(),
+                                            "secretariat" => view! {
+                                                <crate::secretariat_workspace::SecretariatWorkspace invitations=(tab == "surat")/>
+                                            }.into_any(),
+                                            "executive-disposisi" => domain_view(
+                                                "Disposisi Direktur dan Dewan Pengawas",
+                                                "aureka_governance.actions (disposisi)",
+                                                "Modul permanen Disposisi siap dihubungkan ke tabel disposisi pada skema aureka_governance.",
+                                            ),
+                                            "program-rtl" => view! {
+                                                <crate::program_workspace::ProgramWorkspace section="programs".to_string()/>
+                                            }.into_any(),
+                                            "executive-rtl" => view! {
+                                                <crate::program_workspace::ProgramWorkspace section="rtl".to_string()/>
+                                            }.into_any(),
+                                            "staff" => view! {
+                                                <crate::workforce_workspace::WorkforceWorkspace section=tab/>
+                                            }.into_any(),
+                                            "training-iht" => match tab.as_str() {
+                                                "training" => view! {
+                                                    <crate::workforce_workspace::WorkforceWorkspace section="training".to_string()/>
+                                                }.into_any(),
+                                                _ => domain_view(
+                                                    "Pelatihan Lainnya",
+                                                    "aureka_system.education_events (non-IHT)",
+                                                    "Modul permanen Pelatihan Lainnya siap dihubungkan ke tabel aureka_system.education_events.",
+                                                ),
+                                            },
+                                            "training-orientation" => match tab.as_str() {
+                                                "orientation" => view! {
+                                                    <crate::workforce_workspace::WorkforceWorkspace section="orientation".to_string()/>
+                                                }.into_any(),
+                                                "students" => domain_view(
+                                                    "Direktori Mahasiswa",
+                                                    "aureka_system.education_participants",
+                                                    "Modul permanen Direktori Mahasiswa siap dihubungkan ke tabel aureka_system.education_participants.",
+                                                ),
+                                                _ => domain_view(
+                                                    "Pendidikan dan Penelitian",
+                                                    "aureka_system.education_events & education_assessments",
+                                                    "Modul permanen Pendidikan dan Penelitian siap dihubungkan ke skema pendidikan Neon.",
+                                                ),
+                                            },
+                                            "certificates" => domain_view(
+                                                "Direktori Sertifikat",
+                                                "aureka_system.education_certificates",
+                                                "Modul permanen Direktori Sertifikat siap dihubungkan ke tabel aureka_system.education_certificates.",
+                                            ),
+                                            "regulasi-sk" => match tab.as_str() {
+                                                "form-sk" => domain_view(
+                                                    "Formulir SK Direktur",
+                                                    "aureka_system.controlled_documents (doc_type = SK)",
+                                                    "Modul permanen Formulir SK siap dihubungkan ke tabel dokumen terkendali Neon.",
+                                                ),
+                                                _ => domain_view(
+                                                    "Direktori SK Direktur",
+                                                    "aureka_system.controlled_documents (doc_type = SK)",
+                                                    "Modul permanen Direktori SK siap dihubungkan ke tabel dokumen terkendali Neon.",
+                                                ),
+                                            },
+                                            "regulasi-spo" => match tab.as_str() {
+                                                "form-spo" => domain_view(
+                                                    "Formulir SPO",
+                                                    "aureka_system.controlled_documents (doc_type = SPO)",
+                                                    "Modul permanen Formulir SPO siap dihubungkan ke tabel dokumen terkendali Neon.",
+                                                ),
+                                                _ => domain_view(
+                                                    "Direktori SPO",
+                                                    "aureka_system.controlled_documents (doc_type = SPO)",
+                                                    "Modul permanen Direktori SPO siap dihubungkan ke tabel dokumen terkendali Neon.",
+                                                ),
+                                            },
+                                            "regulasi-profil" => match tab.as_str() {
+                                                "profil-rs" => domain_view(
+                                                    "Profil Rumah Sakit",
+                                                    "aureka_system.app_settings & public.master_rooms",
+                                                    "Modul permanen Profil Rumah Sakit siap dihubungkan ke metadata rumah sakit dan unit di Neon.",
+                                                ),
+                                                "profil-mutu" => domain_view(
+                                                    "Profil Indikator Mutu",
+                                                    "aureka_quality.indicator_profiles",
+                                                    "Modul permanen Profil Indikator Mutu siap dihubungkan ke tabel aureka_quality.indicator_profiles.",
+                                                ),
+                                                _ => domain_view(
+                                                    "Profil Risiko",
+                                                    "aureka_risk.risk_register",
+                                                    "Modul permanen Profil Risiko siap dihubungkan ke tabel aureka_risk.risk_register.",
+                                                ),
+                                            },
+                                            "insights" => view! {
+                                                <crate::insights_workspace::InsightsWorkspace/>
+                                            }.into_any(),
+                                            "nara" => view! {
+                                                <crate::nara_workspace::NaraWorkspace/>
+                                            }.into_any(),
+                                            "settings-account" => view! {
+                                                <crate::account_workspace::AccountWorkspace section="profile".to_string()/>
+                                            }.into_any(),
+                                            "dashboard" if tab == "pelaporan-unit" => view! {
+                                                <crate::insights_workspace::InsightsWorkspace/>
+                                            }.into_any(),
                                     slug => {
                                         let (_, page_title) = breadcrumb_for_slug(slug);
                                         let cat = catalog.get();
@@ -1204,7 +1303,9 @@ pub fn AurekaApp() -> impl IntoView {
                                     }
                                 }
                             }}
-                        </main>
+                                </main>
+                            }
+                        }
                     </div>
                 </div>
             }.into_any()
