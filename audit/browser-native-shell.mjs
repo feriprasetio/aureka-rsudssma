@@ -72,10 +72,10 @@ try {
   page.on('pageerror', (err) => errors.push(err.message || String(err)));
 
   await page.goto(baseUrl, { waitUntil: 'networkidle' });
-  await page.locator('#dashboard-title').waitFor({ timeout: 20000 });
-  await page.locator('#dashboard-period').waitFor();
-  await page.locator('#sidebar').waitFor();
-  await page.locator('#header-appearance-trigger').waitFor();
+  await page.locator('#aureka-gateway').waitFor({ timeout: 20000 });
+  await page.locator('#staff-login-title').waitFor();
+  await page.locator('#loginEmail').waitFor();
+  await page.locator('#loginPassword').waitFor();
 
   // Verify 3 themes x 2 modes and ensure old teal #0f766e is never used
   const paletteCheck = await page.evaluate(() => {
@@ -91,7 +91,6 @@ try {
           theme,
           mode,
           brand: style.getPropertyValue('--brand').trim().toLowerCase(),
-          bg: style.backgroundColor,
         });
       }
     }
@@ -104,29 +103,21 @@ try {
     assert.notEqual(row.brand, '#0f766e', `Old teal detected in ${row.theme}/${row.mode}`);
   }
 
-  // Desktop: Ctrl+B collapses and expands sidebar rail
-  await page.keyboard.press('Control+b');
-  await page.waitForFunction(() => document.getElementById('sidebar')?.classList.contains('collapsed'));
-  await page.keyboard.press('Control+b');
-  await page.waitForFunction(() => !document.getElementById('sidebar')?.classList.contains('collapsed'));
+  // Test Masuk / Daftar akun tab switch
+  await page.locator('#tabSignup').click();
+  await page.locator('#signupEmail').waitFor();
+  await page.locator('#tabLogin').click();
+  await page.locator('#loginEmail').waitFor();
 
-  // Desktop: Ctrl+K opens Command Palette and Esc closes it
-  await page.keyboard.press('Control+k');
-  await page.locator('#workspace-search-panel').waitFor();
-  await page.locator('#workspace-global-query').fill('Mutu');
-  await page.keyboard.press('Escape');
-  await page.locator('#workspace-search-panel').waitFor({ state: 'hidden' });
-
-  // Mobile 390x844: bottom dock visible & no horizontal overflow
+  // Mobile 390x844: no horizontal overflow
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.locator('.aureka-bottom-dock').waitFor({ state: 'visible' });
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth > window.innerWidth + 2
   );
-  assert.equal(overflow, false, 'Mobile viewport should not overflow horizontally');
+  assert.equal(overflow, false, 'Mobile gateway viewport should not overflow horizontally');
 
   assert.deepEqual(errors, [], `Unexpected page errors: ${JSON.stringify(errors)}`);
-  console.log('AUREKA native shell browser regression PASSED:', baseUrl);
+  console.log('AUREKA unified gateway browser regression PASSED:', baseUrl);
 } finally {
   await browser.close();
   if (server) server.close();
