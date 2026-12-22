@@ -356,6 +356,7 @@ pub fn AurekaApp() -> impl IntoView {
     let (catalog_loading, set_catalog_loading) = signal(false);
     let (neon_status, set_neon_status) = signal("Menunggu autentikasi".to_string());
     let (compact_density, set_compact_density) = signal(false);
+    let (ws_query, set_ws_query) = signal(String::new());
     let clinical_search = RwSignal::new(String::new());
 
     let show_toast = move |msg: &str| {
@@ -950,49 +951,68 @@ pub fn AurekaApp() -> impl IntoView {
                                             .cloned()
                                             .collect();
 
-                                        let rows = if slug == "spm" {
+                                        let q_text = ws_query.get().trim().to_lowercase();
+                                        let rows: Vec<CatalogIndicator> = (if slug == "spm" {
                                             scoped_spm.clone()
                                         } else {
                                             scoped_profiles.clone()
-                                        };
+                                        })
+                                        .into_iter()
+                                        .filter(|it| {
+                                            q_text.is_empty()
+                                                || it.code.to_lowercase().contains(&q_text)
+                                                || it.name.to_lowercase().contains(&q_text)
+                                                || it.category.to_lowercase().contains(&q_text)
+                                        })
+                                        .collect();
                                         let show_kpis = slug == "dashboard";
                                         let show_all_units_table = is_sa && slug == "dashboard" && active_room_id.is_none();
 
                                         view! {
-                                            <section class="card" style="padding:20px">
-                                                <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;flex-wrap:wrap">
+                                            <section class="card">
+                                                <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
                                                     <div>
-                                                        <h2 style="margin:0;font-size:17px">{page_title}</h2>
-                                                        <p style="margin:4px 0 0;font-size:12.5px;color:var(--muted)">
-                                                            {format!("Sesi aktif: {} ({}) • Unit: {} • Tahun: {}", sess_email, sess_role, cur_unit, selected_year.get())}
+                                                        <h2>{page_title}</h2>
+                                                        <p class="hint" style="margin-top:4px">
+                                                            {format!("{} ({}) • Unit: {} • Tahun: {}", sess_email, sess_role, cur_unit, selected_year.get())}
                                                         </p>
                                                     </div>
-                                                    <button
-                                                        type="button"
-                                                        class="aureka-btn aureka-btn-secondary"
-                                                        on:click=move |_| fetch_neon_catalog(tok_reload.clone())
-                                                    >
-                                                        "Muat Ulang Neon"
-                                                    </button>
+                                                    <div class="actions">
+                                                        <input
+                                                            type="search"
+                                                            class="aureka-ws-search"
+                                                            placeholder="Filter kode atau indikator…"
+                                                            aria-label="Filter indikator"
+                                                            prop:value=move || ws_query.get()
+                                                            on:input=move |ev| set_ws_query.set(event_target_value(&ev))
+                                                        />
+                                                        <button
+                                                            type="button"
+                                                            class="aureka-btn aureka-btn-secondary"
+                                                            on:click=move |_| fetch_neon_catalog(tok_reload.clone())
+                                                        >
+                                                            "Muat Ulang Neon"
+                                                        </button>
+                                                    </div>
                                                 </div>
 
                                                 {show_kpis.then(|| view! {
-                                                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:18px">
-                                                        <div class="card" style="padding:14px">
-                                                            <div style="font-size:12px;color:var(--muted)">{if is_sa { "Total Unit (Neon)" } else { "Unit Anda" }}</div>
-                                                            <div class="tabular-nums" style="font-size:22px;font-weight:700;margin-top:4px">{if is_sa { cat.rooms.len() } else { 1 }}</div>
+                                                    <div class="portal-grid">
+                                                        <div class="portal-card">
+                                                            <strong>{if is_sa { "Total Unit (Neon)" } else { "Unit Anda" }}</strong>
+                                                            <div class="portal-value">{if is_sa { cat.rooms.len() } else { 1 }}</div>
                                                         </div>
-                                                        <div class="card" style="padding:14px">
-                                                            <div style="font-size:12px;color:var(--muted)">"Indikator Mutu"</div>
-                                                            <div class="tabular-nums" style="font-size:22px;font-weight:700;margin-top:4px">{scoped_profiles.len()}</div>
+                                                        <div class="portal-card">
+                                                            <strong>"Indikator Mutu"</strong>
+                                                            <div class="portal-value">{scoped_profiles.len()}</div>
                                                         </div>
-                                                        <div class="card" style="padding:14px">
-                                                            <div style="font-size:12px;color:var(--muted)">"Indikator SPM"</div>
-                                                            <div class="tabular-nums" style="font-size:22px;font-weight:700;margin-top:4px">{scoped_spm.len()}</div>
+                                                        <div class="portal-card">
+                                                            <strong>"Indikator SPM"</strong>
+                                                            <div class="portal-value">{scoped_spm.len()}</div>
                                                         </div>
-                                                        <div class="card" style="padding:14px">
-                                                            <div style="font-size:12px;color:var(--muted)">"Pemetaan Kolom"</div>
-                                                            <div class="tabular-nums" style="font-size:22px;font-weight:700;margin-top:4px">{scoped_mappings.len()}</div>
+                                                        <div class="portal-card">
+                                                            <strong>"Pemetaan Kolom"</strong>
+                                                            <div class="portal-value">{scoped_mappings.len()}</div>
                                                         </div>
                                                     </div>
                                                 })}
@@ -1003,10 +1023,10 @@ pub fn AurekaApp() -> impl IntoView {
                                                     let spm_all = cat.spm.clone();
                                                     let maps_all = cat.mappings.clone();
                                                     view! {
-                                                        <div style="margin-bottom:22px">
-                                                            <h3 style="margin:0 0 10px;font-size:14.5px">{format!("Daftar {} Unit RSUD SSMA & Data Bawaan (Khusus Superadmin)", rooms_list.len())}</h3>
-                                                            <div style="overflow-x:auto;max-height:360px">
-                                                                <table class="table">
+                                                        <div style="display:flex;flex-direction:column;gap:10px">
+                                                            <h3>{format!("Daftar {} Unit RSUD SSMA & Data Bawaan (Khusus Superadmin)", rooms_list.len())}</h3>
+                                                            <div class="table-scroll" style="max-height:360px">
+                                                                <table class="portal-table">
                                                                     <thead>
                                                                         <tr>
                                                                             <th>"ID"</th>
@@ -1065,8 +1085,8 @@ pub fn AurekaApp() -> impl IntoView {
                                                     }.into_any()
                                                 } else {
                                                     view! {
-                                                        <div style="overflow-x:auto">
-                                                            <table class="table">
+                                                        <div class="table-scroll">
+                                                            <table class="portal-table">
                                                                 <thead>
                                                                     <tr>
                                                                         <th>"Kode"</th>
