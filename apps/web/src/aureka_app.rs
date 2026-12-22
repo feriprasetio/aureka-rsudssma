@@ -6,8 +6,12 @@ use crate::shell::{
     gateway::GatewayScreen,
     header::Header,
     icons::Icon,
+    modal_host::FormModalHost,
     overlays::{ConfirmModal, ContextMenu, ContextMenuState, Toast, ToastMessage},
-    sidebar::{Sidebar, breadcrumb_for_slug, shell_nav_groups, tabs_for_slug},
+    sidebar::{
+        Sidebar, breadcrumb_for_slug, modal_for_route, shell_nav_groups, subtabs_for_route,
+        tabs_for_slug,
+    },
 };
 use gloo_net::http::Request;
 use leptos::prelude::*;
@@ -888,6 +892,8 @@ pub fn AurekaApp() -> impl IntoView {
 
                         {
                             let (active_tab, set_active_tab) = signal(String::new());
+                            let (active_subtab, set_active_subtab) = signal("inm".to_string());
+                            let (form_modal_open, set_form_modal_open) = signal(false);
                             let current_tabs = Signal::derive(move || tabs_for_slug(&route.get().slug));
                             let resolved_tab = Signal::derive(move || {
                                 let tabs = current_tabs.get();
@@ -902,11 +908,31 @@ pub fn AurekaApp() -> impl IntoView {
                                     tabs.first().map(|t| t.id.clone()).unwrap_or_default()
                                 }
                             });
+                            let current_subtabs = Signal::derive(move || {
+                                subtabs_for_route(&route.get().slug, &resolved_tab.get())
+                            });
+                            let active_modal_spec = Signal::derive(move || {
+                                modal_for_route(&route.get().slug, &resolved_tab.get())
+                            });
 
-                            let domain_view = |title: &'static str,
-                                               neon_table: &'static str,
-                                               scope_note: &'static str| {
+                            let domain_view = move |title: &'static str,
+                                                    neon_table: &'static str,
+                                                    scope_note: &'static str| {
                                 view! {
+                                    <div class="aureka-kpi-strip" role="region" aria-label="Ringkasan KPI">
+                                        <div class="aureka-kpi-card">
+                                            <span class="aureka-kpi-label">"Status Sinkronisasi"</span>
+                                            <span class="aureka-kpi-value">"Aktif"</span>
+                                        </div>
+                                        <div class="aureka-kpi-card">
+                                            <span class="aureka-kpi-label">"Sumber Data Neon"</span>
+                                            <span style="font-size:13px;font-weight:600;word-break:break-word">{neon_table}</span>
+                                        </div>
+                                        <div class="aureka-kpi-card">
+                                            <span class="aureka-kpi-label">"Periode Aktif"</span>
+                                            <span class="aureka-kpi-value tabular-nums">{move || selected_year.get()}</span>
+                                        </div>
+                                    </div>
                                     <section class="card" style="padding:20px;display:flex;flex-direction:column;gap:10px">
                                         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
                                             <h2 style="margin:0;font-size:17px">{title}</h2>
@@ -946,10 +972,43 @@ pub fn AurekaApp() -> impl IntoView {
                                     </nav>
                                 </Show>
 
+                                <Show when=move || !current_subtabs.get().is_empty()>
+                                    <nav
+                                        class="aureka-subtab-secondary"
+                                        role="tablist"
+                                        aria-label="Sub-tab capaian indikator"
+                                    >
+                                        {move || {
+                                            current_subtabs.get().into_iter().map(|st| {
+                                                let st_active = st.id.clone();
+                                                let st_click = st.id.clone();
+                                                view! {
+                                                    <button
+                                                        type="button"
+                                                        role="tab"
+                                                        class="aureka-subtab-pill"
+                                                        class:active=move || active_subtab.get() == st_active
+                                                        on:click=move |_| set_active_subtab.set(st_click.clone())
+                                                    >
+                                                        {st.label}
+                                                    </button>
+                                                }
+                                            }).collect_view()
+                                        }}
+                                    </nav>
+                                </Show>
+
+                                <FormModalHost
+                                    spec=active_modal_spec
+                                    open=form_modal_open
+                                    on_close=Callback::new(move |_| set_form_modal_open.set(false))
+                                />
+
                                 <main id="main" class="canvas aureka-canvas" tabindex="-1">
-                                    <div class="context-bar" role="region" aria-label="Filter unit kerja, role pengguna, dan status koneksi Neon">
-                                        <div class="ctx-chips">
-                                            <span class="chip info">{format!("Role: {user_role}")}</span>
+                                    <div class="aureka-page-action-bar">
+                                        <div class="context-bar" role="region" aria-label="Filter unit kerja, role pengguna, dan status koneksi Neon" style="flex:1;margin:0">
+                                            <div class="ctx-chips">
+                                                <span class="chip info">{format!("Role: {user_role}")}</span>
                                             {move || {
                                                 let cat = catalog.get();
                                                 let mut opts: Vec<SelectOption> = Vec::new();
@@ -1003,12 +1062,62 @@ pub fn AurekaApp() -> impl IntoView {
                                                 {move || neon_status.get()}
                                             </span>
                                         </div>
+                                        </div>
+                                        <Show when=move || active_modal_spec.get().is_some()>
+                                            <button
+                                                type="button"
+                                                class="btn primary"
+                                                on:click=move |_| set_form_modal_open.set(true)
+                                            >
+                                                {move || active_modal_spec.get().map(|m| m.action_label).unwrap_or_default()}
+                                            </button>
+                                        </Show>
                                     </div>
 
                                     {move || {
                                         let r = route.get();
                                         let tab = resolved_tab.get();
                                         match r.slug.as_str() {
+                                            "dashboard-exec" => domain_view(
+                                                "Ringkasan Eksekutif",
+                                                "aureka_quality.quality_records & aureka_automation.daily_reports",
+                                                "Ringkasan eksekutif capaian mutu, keselamatan pasien, dan kinerja rumah sakit periode berjalan.",
+                                            ),
+                                            "patients-overview" => domain_view(
+                                                "Ikhtisar Register Pasien",
+                                                "aureka_quality.v_register_pasien_index (READ-ONLY VIEW)",
+                                                "Ikhtisar episode pasien yang diturunkan langsung (read-only) dari Logbook Indikator tanpa duplikasi tabel.",
+                                            ),
+                                            "clinical-overview" => domain_view(
+                                                "Ikhtisar Kinerja Klinis",
+                                                "aureka_quality.clinical_pathway_audits, audit_medis, oppe_assessments",
+                                                "Ringkasan kepatuhan Clinical Pathway, audit pelayanan kedokteran, dan evaluasi kinerja klinis (OPPE/FPPE).",
+                                            ),
+                                            "pmkp-overview" => domain_view(
+                                                "Ikhtisar Mutu & Keselamatan (PMKP)",
+                                                "aureka_quality.quality_records, aureka_patient_safety.incidents, aureka_risk.risk_register",
+                                                "Ikhtisar terpadu indikator mutu (INM, IMPRS, IMPU), insiden keselamatan pasien, dan profil risiko.",
+                                            ),
+                                            "ops-overview" => domain_view(
+                                                "Ikhtisar Operasional & SDM",
+                                                "aureka_quality.spm_indicators & aureka_quality.staff_directory",
+                                                "Ringkasan capaian Standar Pelayanan Minimal (SPM) dan sebaran sumber daya manusia.",
+                                            ),
+                                            "diklat-overview" => domain_view(
+                                                "Ikhtisar Diklat & Kompetensi",
+                                                "aureka_system.education_events & education_certificates",
+                                                "Ringkasan pengembangan profesi, peserta didik, dan register sertifikat otomatis AUREKA.",
+                                            ),
+                                            "gov-overview" => domain_view(
+                                                "Ikhtisar Tata Kelola & Regulasi",
+                                                "aureka_system.controlled_documents & standard_operating_procedures",
+                                                "Ringkasan status Surat Keputusan (SK), Prosedur Operasional (SPO), dan profil rumah sakit.",
+                                            ),
+                                            "exec-overview" => domain_view(
+                                                "Ikhtisar Direksi & Dewas",
+                                                "aureka_governance.recommendations, actions, action_evaluations",
+                                                "Ringkasan disposisi pimpinan, progres tindak lanjut, dan hasil evaluasi tindak lanjut.",
+                                            ),
                                             "settings-system" => view! {
                                                 <section class="card" style="max-width:640px;padding:20px">
                                                     <h2 style="margin:0 0 12px;font-size:17px">"Preferensi Sistem"</h2>

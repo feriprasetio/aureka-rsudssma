@@ -5,5 +5,6 @@ pub mod controls;
 pub mod gateway;
 pub mod header;
 pub mod icons;
+pub mod modal_host;
 pub mod overlays;
 pub mod sidebar;

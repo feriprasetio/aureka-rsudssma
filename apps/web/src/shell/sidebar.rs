@@ -1,10 +1,37 @@
 use crate::shell::icons::Icon;
 use leptos::prelude::*;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ModalTier {
+    /// Centered Modal (max-w-lg / max-w-2xl)
+    Tier1Centered,
+    /// Slide-over Drawer (50%–65% viewport width) + unsaved guard + auto-save draft
+    Tier2Drawer,
+    /// Wide / Full-screen Modal with Stepper (85%–95% viewport) + unsaved guard + auto-save draft
+    Tier3Stepper,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct ModalSpec {
+    pub action_label: String,
+    pub modal_title: String,
+    pub tier: ModalTier,
+    pub draft_key: String,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct NavSubTab {
+    pub id: String,
+    pub label: String,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct NavTab {
     pub id: String,
     pub label: String,
+    pub header_title: String,
+    pub sub_tabs: Vec<NavSubTab>,
+    pub modal: Option<ModalSpec>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -14,6 +41,7 @@ pub struct NavItem {
     pub icon: String,
     pub count: Option<u32>,
     pub tabs: Vec<NavTab>,
+    pub modal: Option<ModalSpec>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -23,10 +51,61 @@ pub struct NavGroup {
     pub items: Vec<NavItem>,
 }
 
+fn modal_spec(
+    action_label: &str,
+    modal_title: &str,
+    tier: ModalTier,
+    draft_key: &str,
+) -> ModalSpec {
+    ModalSpec {
+        action_label: action_label.to_string(),
+        modal_title: modal_title.to_string(),
+        tier,
+        draft_key: draft_key.to_string(),
+    }
+}
+
+fn nav_subtab(id: &str, label: &str) -> NavSubTab {
+    NavSubTab {
+        id: id.to_string(),
+        label: label.to_string(),
+    }
+}
+
 fn nav_tab(id: &str, label: &str) -> NavTab {
     NavTab {
         id: id.to_string(),
         label: label.to_string(),
+        header_title: label.to_string(),
+        sub_tabs: Vec::new(),
+        modal: None,
+    }
+}
+
+fn nav_tab_modal(
+    id: &str,
+    label: &str,
+    header_title: &str,
+    action_label: &str,
+    tier: ModalTier,
+    draft_key: &str,
+) -> NavTab {
+    NavTab {
+        id: id.to_string(),
+        label: label.to_string(),
+        header_title: header_title.to_string(),
+        sub_tabs: Vec::new(),
+        modal: Some(modal_spec(action_label, header_title, tier, draft_key)),
+    }
+}
+
+fn nav_tab_with_subtabs(id: &str, label: &str, sub_tabs: Vec<NavSubTab>) -> NavTab {
+    NavTab {
+        id: id.to_string(),
+        label: label.to_string(),
+        header_title: label.to_string(),
+        sub_tabs,
+        modal: None,
     }
 }
 
@@ -37,11 +116,31 @@ fn nav_item(slug: &str, label: &str, icon: &str, tabs: Vec<NavTab>) -> NavItem {
         icon: icon.to_string(),
         count: None,
         tabs,
+        modal: None,
     }
 }
 
-/// 9-category navigation registry:
-/// Kategori -> Modul (-) -> Tab (--)
+fn nav_item_modal(
+    slug: &str,
+    label: &str,
+    icon: &str,
+    action_label: &str,
+    tier: ModalTier,
+) -> NavItem {
+    NavItem {
+        slug: slug.to_string(),
+        label: label.to_string(),
+        icon: icon.to_string(),
+        count: None,
+        tabs: Vec::new(),
+        modal: Some(modal_spec(action_label, label, tier, slug)),
+    }
+}
+
+/// Single Source of Truth: 9-category AUREKA navigation registry.
+/// Sidebar: Kategori (Group) -> Modul (Item).
+/// Top Tab Bar: only rendered when a module has >= 2 tabs.
+/// Sub-Tab Bar: only used under PMKP -> Indikator Mutu -> Capaian Indikator (INM | IMPRS | IMPU).
 pub fn shell_nav_groups() -> Vec<NavGroup> {
     vec![
         NavGroup {
@@ -49,12 +148,19 @@ pub fn shell_nav_groups() -> Vec<NavGroup> {
             label: "Dashboard".to_string(),
             items: vec![
                 nav_item(
+                    "dashboard-exec",
+                    "Ringkasan Eksekutif",
+                    "layout-dashboard",
+                    vec![],
+                ),
+                nav_item(
                     "dashboard",
                     "Monitoring",
-                    "layout-dashboard",
+                    "activity",
                     vec![
                         nav_tab("capaian-rs", "Capaian Rumah Sakit"),
-                        nav_tab("pelaporan-unit", "Pelaporan dan Kinerja Unit"),
+                        nav_tab("laporan-presentasi", "Laporan & Presentasi"),
+                        nav_tab("kinerja-unit", "Kinerja Unit"),
                     ],
                 ),
                 nav_item("nara", "NARA AI", "sparkles", vec![]),
@@ -64,18 +170,21 @@ pub fn shell_nav_groups() -> Vec<NavGroup> {
             id: "register-pasien".to_string(),
             label: "Register Pasien".to_string(),
             items: vec![
-                nav_item("patient-directory", "Direktori Pasien", "users", vec![]),
+                nav_item("patients-overview", "Ikhtisar", "layout-dashboard", vec![]),
+                // READ-ONLY — tanpa tombol Tambah Pasien
+                nav_item("patient-directory", "Indeks Pasien", "users", vec![]),
+                // READ-ONLY — derived dari Logbook Indikator
                 nav_item(
                     "patient-patterns",
                     "Pola Perawatan",
                     "activity",
                     vec![
-                        nav_tab("icd10", "ICD-10"),
+                        nav_tab("icd10", "Diagnosis (ICD-10)"),
                         nav_tab("los", "Length of Stay"),
                         nav_tab("readmission", "Readmisi"),
                         nav_tab("visite", "Visite Dokter"),
                         nav_tab("discharge", "Discharge"),
-                        nav_tab("realcost", "Realcost"),
+                        nav_tab("realcost", "Biaya Riil"),
                     ],
                 ),
             ],
@@ -84,13 +193,28 @@ pub fn shell_nav_groups() -> Vec<NavGroup> {
             id: "kinerja-klinis".to_string(),
             label: "Kinerja Klinis".to_string(),
             items: vec![
+                nav_item("clinical-overview", "Ikhtisar", "layout-dashboard", vec![]),
                 nav_item(
                     "clinical-pathway",
-                    "Audit Clinical Pathway",
+                    "Standar Klinis",
                     "stethoscope",
                     vec![
-                        nav_tab("form-cp", "Form Clinical Pathway"),
-                        nav_tab("ppk", "Panduan Praktek Klinis"),
+                        nav_tab_modal(
+                            "form-cp",
+                            "Clinical Pathway",
+                            "Evaluasi Clinical Pathway",
+                            "+ Input Evaluasi",
+                            ModalTier::Tier3Stepper,
+                            "clinical-pathway",
+                        ),
+                        nav_tab_modal(
+                            "ppk",
+                            "Panduan Praktik Klinis (PPK)",
+                            "Pustaka PPK",
+                            "+ Input PPK",
+                            ModalTier::Tier2Drawer,
+                            "ppk",
+                        ),
                     ],
                 ),
                 nav_item(
@@ -98,34 +222,83 @@ pub fn shell_nav_groups() -> Vec<NavGroup> {
                     "Audit Pelayanan Kedokteran",
                     "file-text",
                     vec![
-                        nav_tab("medical", "Audit Medis"),
-                        nav_tab("clinical", "Audit Klinis"),
-                        nav_tab("death", "Audit Kematian"),
+                        nav_tab_modal(
+                            "medical",
+                            "Audit Medis",
+                            "Telaah Audit Medis",
+                            "+ Kelola Audit",
+                            ModalTier::Tier2Drawer,
+                            "audit-medis",
+                        ),
+                        nav_tab_modal(
+                            "clinical",
+                            "Audit Klinis",
+                            "Register Audit Klinis",
+                            "+ Audit Klinis",
+                            ModalTier::Tier3Stepper,
+                            "audit-klinis",
+                        ),
+                        nav_tab_modal(
+                            "death",
+                            "Audit Mortalitas",
+                            "Telaah Mortalitas",
+                            "+ Input Telaah",
+                            ModalTier::Tier3Stepper,
+                            "audit-mortalitas",
+                        ),
                     ],
                 ),
                 nav_item(
                     "clinical-performance",
-                    "Audit Kinerja Klinis",
+                    "Evaluasi Kinerja Klinis",
                     "clipboard-check",
                     vec![
-                        nav_tab("oppe", "Formulir OPPE"),
-                        nav_tab("fppe", "Formulir FPPE"),
-                        nav_tab("directory", "Direktori Kinerja Klinis"),
+                        nav_tab_modal(
+                            "oppe",
+                            "OPPE",
+                            "Evaluasi Kinerja Klinis (OPPE)",
+                            "+ Input OPPE",
+                            ModalTier::Tier3Stepper,
+                            "oppe",
+                        ),
+                        nav_tab_modal(
+                            "fppe",
+                            "FPPE",
+                            "Evaluasi Kinerja Klinis (FPPE)",
+                            "+ Input FPPE",
+                            ModalTier::Tier3Stepper,
+                            "fppe",
+                        ),
                     ],
                 ),
             ],
         },
         NavGroup {
             id: "pmkp".to_string(),
-            label: "Peningkatan Mutu dan Keselamatan Pasien".to_string(),
+            label: "Mutu & Keselamatan (PMKP)".to_string(),
             items: vec![
+                nav_item("pmkp-overview", "Ikhtisar", "layout-dashboard", vec![]),
                 nav_item(
                     "secretariat",
                     "Sekretariat",
                     "file-text",
                     vec![
-                        nav_tab("administrasi", "Administrasi Kegiatan"),
-                        nav_tab("surat", "Surat Menyurat"),
+                        nav_tab_modal(
+                            "administrasi",
+                            "Agenda & Kegiatan",
+                            "Agenda & Kegiatan",
+                            "+ Tambah Agenda",
+                            ModalTier::Tier1Centered,
+                            "secretariat-agenda",
+                        ),
+                        nav_tab_modal(
+                            "surat",
+                            "Korespondensi",
+                            "Korespondensi",
+                            "+ Tambah Surat",
+                            ModalTier::Tier1Centered,
+                            "secretariat-surat",
+                        ),
                     ],
                 ),
                 nav_item(
@@ -133,8 +306,16 @@ pub fn shell_nav_groups() -> Vec<NavGroup> {
                     "Indikator Mutu",
                     "activity",
                     vec![
-                        nav_tab("logbook", "Form Logbook"),
-                        nav_tab("capaian", "Capaian Indikator"),
+                        nav_tab("logbook", "Logbook Indikator"),
+                        nav_tab_with_subtabs(
+                            "capaian",
+                            "Capaian Indikator",
+                            vec![
+                                nav_subtab("inm", "INM"),
+                                nav_subtab("imprs", "IMPRS"),
+                                nav_subtab("impu", "IMPU"),
+                            ],
+                        ),
                     ],
                 ),
                 nav_item(
@@ -142,9 +323,30 @@ pub fn shell_nav_groups() -> Vec<NavGroup> {
                     "Keselamatan Pasien",
                     "shield-alert",
                     vec![
-                        nav_tab("incidents", "Formulir Insiden"),
-                        nav_tab("investigation", "Formulir Investigasi"),
-                        nav_tab("culture", "Budaya Keselamatan Pasien"),
+                        nav_tab_modal(
+                            "incidents",
+                            "Insiden (IKP)",
+                            "Register Insiden Keselamatan",
+                            "+ Lapor IKP",
+                            ModalTier::Tier2Drawer,
+                            "safety-ikp",
+                        ),
+                        nav_tab_modal(
+                            "investigation",
+                            "Investigasi (RCA)",
+                            "Tindak Lanjut & Investigasi (RCA)",
+                            "+ Buat Investigasi",
+                            ModalTier::Tier3Stepper,
+                            "safety-rca",
+                        ),
+                        nav_tab_modal(
+                            "culture",
+                            "Budaya Keselamatan (SBK)",
+                            "Survei Budaya Keselamatan",
+                            "+ Input Survei",
+                            ModalTier::Tier2Drawer,
+                            "safety-sbk",
+                        ),
                     ],
                 ),
                 nav_item(
@@ -152,81 +354,145 @@ pub fn shell_nav_groups() -> Vec<NavGroup> {
                     "Manajemen Risiko",
                     "alert-triangle",
                     vec![
-                        nav_tab("register", "Risk Register"),
+                        nav_tab_modal(
+                            "register",
+                            "Risk Register",
+                            "Risk Register",
+                            "+ Tambah Risiko",
+                            ModalTier::Tier1Centered,
+                            "risk-register",
+                        ),
                         nav_tab("connections", "Konektor Risiko"),
-                        nav_tab("mitigation", "Tindak Pengendalian"),
+                        nav_tab_modal(
+                            "mitigation",
+                            "Mitigasi Risiko",
+                            "Mitigasi Risiko",
+                            "+ Tambah Mitigasi",
+                            ModalTier::Tier2Drawer,
+                            "risk-mitigation",
+                        ),
                     ],
                 ),
             ],
         },
         NavGroup {
             id: "manajemen-rs".to_string(),
-            label: "Manajemen Rumah Sakit".to_string(),
+            label: "Operasional & SDM".to_string(),
             items: vec![
-                nav_item(
+                nav_item("ops-overview", "Ikhtisar", "layout-dashboard", vec![]),
+                nav_item_modal(
                     "spm",
-                    "Standar Pelayanan Minimal",
+                    "SPM",
                     "clipboard-check",
-                    vec![],
+                    "+ Input SPM",
+                    ModalTier::Tier1Centered,
                 ),
                 nav_item(
                     "staff",
                     "Sumber Daya Manusia",
                     "users",
                     vec![
-                        nav_tab("directory", "Direktori Tenaga Kerja"),
-                        nav_tab("team", "Tim dan Penugasan"),
+                        nav_tab_modal(
+                            "directory",
+                            "Direktori SDM",
+                            "Direktori SDM",
+                            "+ Tambah SDM",
+                            ModalTier::Tier1Centered,
+                            "staff-directory",
+                        ),
+                        nav_tab_modal(
+                            "team",
+                            "Tim & Penugasan",
+                            "Tim & Penugasan",
+                            "+ Tambah Penugasan",
+                            ModalTier::Tier1Centered,
+                            "staff-team",
+                        ),
                     ],
                 ),
             ],
         },
         NavGroup {
             id: "diklat".to_string(),
-            label: "Pendidikan dan Pelatihan".to_string(),
+            label: "Diklat & Kompetensi".to_string(),
             items: vec![
+                nav_item("diklat-overview", "Ikhtisar", "layout-dashboard", vec![]),
                 nav_item(
                     "training-iht",
                     "Pengembangan Profesi",
                     "book-open",
                     vec![
-                        nav_tab("training", "In House Training"),
-                        nav_tab("other-training", "Pelatihan Lainnya"),
+                        nav_tab_modal(
+                            "training",
+                            "In-House Training",
+                            "In-House Training",
+                            "+ Tambah IHT",
+                            ModalTier::Tier1Centered,
+                            "diklat-iht",
+                        ),
+                        nav_tab_modal(
+                            "other-training",
+                            "Pelatihan Eksternal",
+                            "Pelatihan Eksternal",
+                            "+ Tambah Pelatihan",
+                            ModalTier::Tier1Centered,
+                            "diklat-eksternal",
+                        ),
                     ],
                 ),
                 nav_item(
                     "training-orientation",
-                    "Mahasiswa",
+                    "Peserta Didik",
                     "users",
                     vec![
-                        nav_tab("students", "Direktori Mahasiswa"),
-                        nav_tab("orientation", "Orientasi dan Praktikum"),
-                        nav_tab("research", "Pendidikan dan Penelitian"),
+                        nav_tab_modal(
+                            "students",
+                            "Direktori Peserta Didik",
+                            "Direktori Peserta Didik",
+                            "+ Tambah Peserta",
+                            ModalTier::Tier1Centered,
+                            "diklat-students",
+                        ),
+                        nav_tab_modal(
+                            "orientation",
+                            "Orientasi & Praktikum",
+                            "Orientasi & Praktikum",
+                            "+ Tambah Orientasi",
+                            ModalTier::Tier1Centered,
+                            "diklat-orientation",
+                        ),
+                        nav_tab_modal(
+                            "research",
+                            "Pendidikan & Penelitian",
+                            "Pendidikan & Penelitian",
+                            "+ Tambah Kegiatan",
+                            ModalTier::Tier1Centered,
+                            "diklat-research",
+                        ),
                     ],
                 ),
-                nav_item("certificates", "Direktori Sertifikat", "file-text", vec![]),
+                // AUTO-GENERATED REGISTRY — tanpa tombol upload
+                nav_item("certificates", "Register Sertifikat", "file-text", vec![]),
             ],
         },
         NavGroup {
             id: "regulasi".to_string(),
-            label: "Regulasi dan Pembukuan Rumah Sakit".to_string(),
+            label: "Tata Kelola & Regulasi".to_string(),
             items: vec![
-                nav_item(
+                nav_item("gov-overview", "Ikhtisar", "layout-dashboard", vec![]),
+                nav_item_modal(
                     "regulasi-sk",
-                    "Surat Keputusan Direktur",
+                    "Surat Keputusan (SK)",
                     "file-text",
-                    vec![
-                        nav_tab("form-sk", "Formulir SK"),
-                        nav_tab("dir-sk", "Direktori SK"),
-                    ],
+                    "+ Tambah SK",
+                    ModalTier::Tier1Centered,
                 ),
-                nav_item(
+                nav_item_modal(
                     "regulasi-spo",
-                    "Standar Prosedur Operasional",
+                    "Prosedur Operasional (SPO)",
                     "clipboard-check",
-                    vec![
-                        nav_tab("form-spo", "Formulir SPO"),
-                        nav_tab("dir-spo", "Direktori SPO"),
-                    ],
+                    "+ Tambah SPO",
+                    ModalTier::Tier1Centered,
                 ),
                 nav_item(
                     "regulasi-profil",
@@ -242,15 +508,29 @@ pub fn shell_nav_groups() -> Vec<NavGroup> {
         },
         NavGroup {
             id: "direktur-dewas".to_string(),
-            label: "Direktur dan Dewan Pengawas".to_string(),
+            label: "Direksi & Dewas".to_string(),
             items: vec![
-                nav_item("executive-disposisi", "Disposisi", "file-text", vec![]),
-                nav_item("program-rtl", "Tindak Lanjut", "clipboard-check", vec![]),
-                nav_item(
+                nav_item("exec-overview", "Ikhtisar", "layout-dashboard", vec![]),
+                nav_item_modal(
+                    "executive-disposisi",
+                    "Disposisi",
+                    "file-text",
+                    "+ Tambah Disposisi",
+                    ModalTier::Tier1Centered,
+                ),
+                nav_item_modal(
+                    "program-rtl",
+                    "Tindak Lanjut",
+                    "clipboard-check",
+                    "+ Tambah Tindak Lanjut",
+                    ModalTier::Tier1Centered,
+                ),
+                nav_item_modal(
                     "executive-rtl",
                     "Evaluasi Tindak Lanjut",
                     "activity",
-                    vec![],
+                    "+ Input Evaluasi",
+                    ModalTier::Tier1Centered,
                 ),
             ],
         },
@@ -258,8 +538,8 @@ pub fn shell_nav_groups() -> Vec<NavGroup> {
             id: "pengaturan".to_string(),
             label: "Pengaturan".to_string(),
             items: vec![
-                nav_item("settings-account", "Preferensi Akun", "user", vec![]),
-                nav_item("settings-system", "Preferensi Sistem", "settings", vec![]),
+                nav_item("settings-account", "Akun Saya", "user", vec![]),
+                nav_item("settings-system", "Konfigurasi Sistem", "settings", vec![]),
             ],
         },
     ]
@@ -277,11 +557,12 @@ pub fn breadcrumb_for_slug(slug: &str) -> (String, String) {
     match slug {
         "realcost" => ("Register Pasien".to_string(), "Pola Perawatan".to_string()),
         "insights" => ("Dashboard".to_string(), "Monitoring".to_string()),
-        _ => ("Dashboard".to_string(), "Monitoring".to_string()),
+        _ => ("Dashboard".to_string(), "Ringkasan Eksekutif".to_string()),
     }
 }
 
-/// Look up module tabs (`--`) for the navigation bar below the header.
+/// Look up module tabs for the top navigation bar.
+/// Rule: only returned if module has >= 2 tabs.
 pub fn tabs_for_slug(slug: &str) -> Vec<NavTab> {
     let target = match slug {
         "realcost" => "patient-patterns",
@@ -291,7 +572,47 @@ pub fn tabs_for_slug(slug: &str) -> Vec<NavTab> {
     for group in shell_nav_groups() {
         for item in group.items {
             if item.slug == target {
-                return item.tabs;
+                return if item.tabs.len() >= 2 {
+                    item.tabs
+                } else {
+                    Vec::new()
+                };
+            }
+        }
+    }
+    Vec::new()
+}
+
+/// Look up active modal spec for the current (slug, tab) pair.
+pub fn modal_for_route(slug: &str, tab: &str) -> Option<ModalSpec> {
+    let target = match slug {
+        "realcost" => "patient-patterns",
+        "insights" => "dashboard",
+        other => other,
+    };
+    for group in shell_nav_groups() {
+        for item in group.items {
+            if item.slug == target {
+                if let Some(t) = item.tabs.iter().find(|t| t.id == tab)
+                    && t.modal.is_some()
+                {
+                    return t.modal.clone();
+                }
+                return item.modal;
+            }
+        }
+    }
+    None
+}
+
+/// Look up sub-tabs for the active (slug, tab) pair (only PMKP -> Indikator Mutu -> Capaian Indikator).
+pub fn subtabs_for_route(slug: &str, tab: &str) -> Vec<NavSubTab> {
+    for group in shell_nav_groups() {
+        for item in group.items {
+            if item.slug == slug
+                && let Some(t) = item.tabs.iter().find(|t| t.id == tab)
+            {
+                return t.sub_tabs.clone();
             }
         }
     }
