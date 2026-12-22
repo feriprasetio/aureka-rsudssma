@@ -23,26 +23,34 @@ const mimeTypes = {
 
 let server = null;
 let baseUrl = 'http://127.0.0.1:8765/';
+const useGitHubOrigin = Boolean(distDir && subpath === '/aureka-rsudssma/');
 
-if (distDir) {
+function resolveDistFile(reqUrl) {
+  const cleanUrl = (reqUrl || '/').split('?')[0];
+  let rel = cleanUrl;
+  if (subpath !== '/' && rel.startsWith(subpath)) {
+    rel = rel.slice(subpath.length);
+  }
+  rel = rel.replace(/^\/+/, '');
+  let filePath = path.join(distDir, rel || 'index.html');
+  if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+    filePath = path.join(distDir, 'index.html');
+  }
+  const ext = path.extname(filePath).toLowerCase();
+  return { filePath, contentType: mimeTypes[ext] || 'application/octet-stream' };
+}
+
+if (distDir && !useGitHubOrigin) {
   server = http.createServer((req, res) => {
-    const cleanUrl = (req.url || '/').split('?')[0];
-    let rel = cleanUrl;
-    if (subpath !== '/' && rel.startsWith(subpath)) {
-      rel = rel.slice(subpath.length);
-    }
-    rel = rel.replace(/^\/+/, '');
-    let filePath = path.join(distDir, rel || 'index.html');
-    if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
-      filePath = path.join(distDir, 'index.html');
-    }
-    const ext = path.extname(filePath).toLowerCase();
-    res.writeHead(200, { 'Content-Type': mimeTypes[ext] || 'application/octet-stream' });
+    const { filePath, contentType } = resolveDistFile(req.url);
+    res.writeHead(200, { 'Content-Type': contentType });
     fs.createReadStream(filePath).pipe(res);
   });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address();
   baseUrl = `http://127.0.0.1:${port}${subpath.endsWith('/') ? subpath : `${subpath}/`}`;
+} else if (useGitHubOrigin) {
+  baseUrl = 'https://feriprasetio.github.io/aureka-rsudssma/';
 }
 
 const browser = await chromium.launch({
@@ -53,6 +61,13 @@ const browser = await chromium.launch({
 const errors = [];
 try {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  if (useGitHubOrigin) {
+    await context.route('https://feriprasetio.github.io/aureka-rsudssma/**', async (route) => {
+      const url = new URL(route.request().url());
+      const { filePath, contentType } = resolveDistFile(url.pathname);
+      await route.fulfill({ status: 200, contentType, body: fs.readFileSync(filePath) });
+    });
+  }
   const page = await context.newPage();
   page.on('pageerror', (err) => errors.push(err.message || String(err)));
 
