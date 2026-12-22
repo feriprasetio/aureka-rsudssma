@@ -976,7 +976,13 @@ pub fn AurekaApp() -> impl IntoView {
                                                 ),
                                             },
                                             "safety" => view! {
-                                                <crate::safety_workspace::SafetyWorkspace section=tab/>
+                                                <crate::safety_workspace::SafetyWorkspace
+                                                    section=tab
+                                                    is_superadmin=is_sa
+                                                    api_origin=api_origin().to_string()
+                                                    auth_token=active_sess.token.clone()
+                                                    default_unit=selected_unit.get_untracked()
+                                                />
                                             }.into_any(),
                                             "risk" => view! {
                                                 <crate::risk_workspace::RiskWorkspace/>
