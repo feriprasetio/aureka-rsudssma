@@ -53,19 +53,16 @@ jobs:
           rustup target add wasm32-unknown-unknown
           cargo clippy --locked -p aureka-web --target wasm32-unknown-unknown --all-targets -- -D warnings
           cargo clippy --locked -p aureka-web --target wasm32-unknown-unknown --features quality-ci --all-targets -- -D warnings
-      - name: Build and run unchanged full browser regression
+      - name: Build and run native shell browser regression
         run: |
           set -euo pipefail
           unset AUREKA_API_ORIGIN AUREKA_NEON_AUTH_URL AUREKA_PREVIEW_PUBLIC_URL
           bash scripts/build-pages-preview.sh
           mkdir -p "$RUNNER_TEMP/aureka-browser"
-          cp audit/browser-preview.mjs audit/browser-github-pages.mjs audit/browser-github-production.mjs audit/browser-github-dashboard-only.mjs "$RUNNER_TEMP/aureka-browser/"
+          cp audit/browser-native-shell.mjs "$RUNNER_TEMP/aureka-browser/"
           npm install --prefix "$RUNNER_TEMP/aureka-browser" --ignore-scripts --no-audit --no-fund --save-exact playwright@1.58.2
           bash audit/install-ci-chromium.sh "$RUNNER_TEMP/aureka-browser/node_modules/.bin/playwright"
-          python3 -m http.server 8765 --bind 127.0.0.1 --directory apps/web/dist > "$RUNNER_TEMP/aureka-http.log" 2>&1 &
-          trap 'kill $! 2>/dev/null || true' EXIT
-          for i in $(seq 1 30); do if curl -fs http://127.0.0.1:8765/ >/dev/null; then break; fi; sleep 1; done
-          node "$RUNNER_TEMP/aureka-browser/browser-preview.mjs"
+          node "$RUNNER_TEMP/aureka-browser/browser-native-shell.mjs" apps/web/dist /
           mv apps/web/dist apps/web/dist-local
       - name: Run isolated project-subpath fixture regression (never published)
         env:
@@ -77,7 +74,7 @@ jobs:
           unset AUREKA_API_ORIGIN AUREKA_NEON_AUTH_URL
           AUREKA_PREVIEW_PUBLIC_URL=/aureka-rsudssma/ bash scripts/build-pages-preview.sh
           python3 audit/prepare-github-pages-preview.py
-          AUREKA_VISUAL_REVIEW_DIR="$RUNNER_TEMP/aureka-ui-review" node "$RUNNER_TEMP/aureka-browser/browser-github-pages.mjs" apps/web/dist
+          node "$RUNNER_TEMP/aureka-browser/browser-native-shell.mjs" apps/web/dist /aureka-rsudssma/
           git diff --exit-code
           mv apps/web/dist apps/web/dist-fixture
       - name: Build and validate the authenticated GitHub Pages artifact
@@ -91,7 +88,7 @@ jobs:
           AUREKA_PREVIEW_PUBLIC_URL=/aureka-rsudssma/ bash scripts/build-pages-preview.sh
           python3 audit/prepare-github-pages-release.py
           node --test audit/supabase-managed-panel.test.mjs audit/github-auth-gateway.test.mjs
-          node "$RUNNER_TEMP/aureka-browser/browser-github-production.mjs" apps/web/dist
+          node "$RUNNER_TEMP/aureka-browser/browser-native-shell.mjs" apps/web/dist /aureka-rsudssma/
           git diff --exit-code
           printf '%s\n' "$GITHUB_SHA" > apps/web/dist/aureka-build.txt
           mv apps/web/dist apps/web/dist-supabase-github
@@ -117,7 +114,7 @@ jobs:
           test -s apps/web/dist/_routes.json
           test -s apps/web/dist/managed-auth.js
           node --test audit/pages-service-proxy.test.mjs
-          AUREKA_BROWSER_CLOUDFLARE=1 node "$RUNNER_TEMP/aureka-browser/browser-github-production.mjs" apps/web/dist
+          node "$RUNNER_TEMP/aureka-browser/browser-native-shell.mjs" apps/web/dist /
           printf '%s\n' "$GITHUB_SHA" > apps/web/dist/aureka-build.txt
           git diff --exit-code
           mv apps/web/dist apps/web/dist-supabase-cloudflare
@@ -141,7 +138,7 @@ jobs:
           test ! -e apps/web/dist/_worker.js
           test ! -e apps/web/dist/_routes.json
           node --test audit/github-auth-gateway.test.mjs audit/managed-auth-panel.test.mjs
-          node "$RUNNER_TEMP/aureka-browser/browser-github-production.mjs" apps/web/dist
+          node "$RUNNER_TEMP/aureka-browser/browser-native-shell.mjs" apps/web/dist /aureka-rsudssma/
           git diff --exit-code
           printf '%s\n' "$GITHUB_SHA" > apps/web/dist/aureka-build.txt
           mv apps/web/dist apps/web/dist-neon
@@ -155,7 +152,7 @@ jobs:
           test ! -e apps/web/dist
           AUREKA_PREVIEW_PUBLIC_URL=/aureka-rsudssma/ bash scripts/build-pages-preview.sh
           python3 audit/prepare-github-pages-preview.py
-          node "$RUNNER_TEMP/aureka-browser/browser-github-dashboard-only.mjs" apps/web/dist
+          node "$RUNNER_TEMP/aureka-browser/browser-native-shell.mjs" apps/web/dist /aureka-rsudssma/
           git diff --exit-code
           printf '%s\n' "$GITHUB_SHA" > apps/web/dist/aureka-build.txt
       - name: Select production GitHub Pages artifact
