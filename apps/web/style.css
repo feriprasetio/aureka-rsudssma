@@ -1752,6 +1752,75 @@ html[data-theme="modern"] .gw-brand-canvas{
   .gw-pillar-item:first-child{display:block;position:static;opacity:1;transform:none}
 }
 
+/* Clinical Pathway Modern Workspace & SOAP Auto-Fill Studio */
+.cp-library-section,.cp-detail-workspace{display:flex;flex-direction:column;gap:var(--space-4)}
+.cp-section-head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:var(--space-3)}
+.cp-badge-count,.cp-code-chip,.cp-icd-chip,.cp-los-chip,.cp-items-chip{display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600;border:1px solid var(--border);background:var(--surface-2,var(--surface));color:var(--text)}
+.cp-code-chip{border-color:var(--brand);color:var(--brand)}
+.cp-search-bar{display:flex;flex-wrap:wrap;align-items:flex-end;gap:var(--space-2)}
+.cp-search-field{flex:1 1 260px;display:flex;flex-direction:column;gap:6px}
+.cp-diagnosis-card{display:flex;flex-direction:column;gap:8px;padding:var(--space-4);border:1px solid var(--border);border-radius:var(--radius-lg,12px);background:var(--surface);transition:border-color .15s ease,transform .15s ease}
+.cp-diagnosis-card:hover{border-color:var(--brand);transform:translateY(-1px)}
+.cp-card-top{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.cp-card-title{font-weight:700;font-size:15px}
+.cp-card-meta{font-size:13px;color:var(--muted);margin:0}
+.cp-quick-detect,.cp-soap-studio{display:flex;flex-direction:column;gap:var(--space-3);padding:var(--space-4);border:1px solid var(--border);border-radius:var(--radius-lg,12px);background:var(--surface)}
+.cp-quick-detect textarea,.cp-soap-studio textarea{width:100%;min-height:96px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--canvas,var(--surface));color:var(--text);font:inherit;font-size:14px;resize:vertical}
+.cp-detect-results,.cp-date-strip,.cp-alt-strip{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.cp-detect-chip{display:inline-flex;flex-direction:column;gap:2px;padding:8px 12px;border:1px solid var(--brand);border-radius:10px;text-decoration:none;color:var(--text);background:var(--surface-2,var(--surface))}
+.cp-detect-chip span{font-size:12px;color:var(--muted)}
+.cp-hero-header{display:flex;flex-direction:column;gap:8px;padding:var(--space-4);border:1px solid var(--border);border-radius:var(--radius-lg,12px);background:var(--surface)}
+.cp-hero-header h2{margin:0}
+.cp-hero-badges{display:flex;flex-wrap:wrap;gap:6px}
+.cp-special-note{margin:0;padding:8px 12px;border-left:3px solid var(--brand);background:var(--surface-2,var(--surface));border-radius:6px;font-size:13px}
+.cp-kpi-grid{font-variant-numeric:tabular-nums}
+.cp-kpi-card{display:flex;flex-direction:column;gap:4px}
+.cp-kpi-sub{font-size:13px;font-weight:600;color:var(--brand);margin:0}
+.cp-kpi-meta{font-size:12px;color:var(--muted);margin:0}
+.cp-soap-head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:var(--space-3)}
+.cp-soap-head h3,.cp-soap-head p{margin:0}
+.cp-soap-head p{font-size:13px;color:var(--muted);margin-top:4px;max-width:68ch}
+.cp-soap-actions,.cp-soap-buttons{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.cp-upload-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--border);cursor:pointer;font-size:14px;font-weight:600}
+.cp-soap-footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2)}
+.cp-upload-status{font-size:13px;color:var(--brand);font-weight:600;margin:0}
+.cp-soap-insights{display:flex;flex-direction:column;gap:8px;padding-top:8px;border-top:1px solid var(--border)}
+.cp-insight-label{font-size:12px;font-weight:600;color:var(--muted)}
+.cp-day-pill,.cp-alt-link{font-size:12px;padding:3px 9px;border-radius:999px;border:1px solid var(--border);background:var(--surface-2,var(--surface));text-decoration:none;color:var(--text)}
+.cp-alt-link{border-color:var(--brand);color:var(--brand);font-weight:600}
+.cp-matrix-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-3)}
+.cp-filter-group{display:flex;flex-wrap:wrap;gap:6px}
+.cp-tab-btn{min-height:40px;padding:6px 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:13px;font-weight:600;cursor:pointer}
+.cp-tab-btn.is-active{border-color:var(--brand);background:var(--brand);color:#fff}
+.cp-filter-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.cp-item-search{min-width:220px;min-height:40px;padding:6px 10px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--text);font-size:14px}
+.cp-matrix-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:var(--radius-lg,12px);background:var(--surface)}
+.cp-matrix-table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.cp-matrix-table th,.cp-matrix-table td{padding:10px 12px;border-bottom:1px solid var(--border);vertical-align:top;text-align:left}
+.cp-matrix-table thead th{position:sticky;top:0;background:var(--surface-2,var(--surface));font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);z-index:1}
+.cp-day-col,.cp-day-cell{text-align:center!important;width:48px}
+.cp-col-ppa{min-width:170px}
+.cp-role-badge{display:inline-block;font-size:11px;font-weight:700;color:var(--brand);margin-bottom:3px}
+.cp-group-label{display:block;font-size:12px;color:var(--muted)}
+.cp-col-item{min-width:260px}
+.cp-item-title-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.cp-item-name{font-weight:600;color:var(--text)}
+.cp-req-tag{font-size:11px;padding:2px 7px;border-radius:999px;border:1px solid var(--border);color:var(--muted)}
+.cp-req-tag.is-req{border-color:var(--brand);color:var(--brand);font-weight:600}
+.cp-item-note{margin:4px 0 0;font-size:12px;color:var(--muted)}
+.cp-evidence-row{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;align-items:center}
+.cp-conf-badge{font-size:11px;font-weight:700;padding:2px 6px;border-radius:6px;background:var(--brand);color:#fff}
+.cp-term-chip{font-size:11px;padding:2px 6px;border-radius:6px;border:1px solid var(--border);background:var(--surface-2,var(--surface));color:var(--text)}
+.cp-variance-note{margin:4px 0 0;font-size:12px;color:#b45309;font-weight:600}
+.cp-day-toggle{min-width:36px;min-height:36px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--muted);font-weight:700;cursor:pointer;transition:background-color .12s ease,border-color .12s ease}
+.cp-day-toggle.is-checked{background:var(--brand);border-color:var(--brand);color:#fff}
+.cp-status-pill{min-height:36px;padding:4px 10px;border-radius:999px;border:1px solid var(--border);font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}
+.cp-status-pill.is-compliant{background:#dcfce7;border-color:#16a34a;color:#14532d}
+.cp-status-pill.is-noncompliant{background:#fee2e2;border-color:#dc2626;color:#7f1d1d}
+.cp-status-pill.is-pending{background:var(--surface-2,var(--surface));border-color:var(--border);color:var(--muted)}
+.cp-status-pill.is-excluded{background:#fef3c7;border-color:#d97706;color:#78350f}
+@media(max-width:768px){
+  .cp-day-toggle,.cp-status-pill,.cp-tab-btn{min-height:44px}
 /* Budaya Keselamatan Pasien & Kesejahteraan Staf (Survey + Superadmin Recap) */
 .sc-shell{
   display:flex;
