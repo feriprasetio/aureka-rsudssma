@@ -35,7 +35,7 @@ pub fn shell_nav_groups() -> Vec<NavGroup> {
                 },
                 NavItem {
                     slug: "patient-directory".to_string(),
-                    label: "Direktori Pasien".to_string(),
+                    label: "Pelayanan Pasien".to_string(),
                     icon: "users".to_string(),
                     count: None,
                 },

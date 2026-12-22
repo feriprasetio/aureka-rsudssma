@@ -241,6 +241,10 @@ fn i64_any(item: &Value, keys: &[&str]) -> Option<i64> {
     None
 }
 
+fn code_room_id(code: &str) -> Option<i64> {
+    code.split('.').next()?.trim().parse::<i64>().ok()
+}
+
 fn parse_live_catalog(val: &Value) -> LiveCatalog {
     let rooms = val
         .get("rooms")
@@ -263,21 +267,26 @@ fn parse_live_catalog(val: &Value) -> LiveCatalog {
         .and_then(|v| v.as_array())
         .map(|arr| {
             arr.iter()
-                .map(|item| CatalogIndicator {
-                    code: str_any(item, &["code", "indicator_code", "id"], "-"),
-                    name: str_any(item, &["title", "name", "indicator_name", "label"], "-"),
-                    category: str_any(
-                        item,
-                        &["category", "indicator_type", "group", "kind"],
-                        "Mutu",
-                    ),
-                    target: str_any(
-                        item,
-                        &["target_label", "target", "target_value", "standard"],
-                        "-",
-                    ),
-                    room_id: i64_any(item, &["room_id", "unit_id"]),
-                    profile_year: i64_any(item, &["profile_year", "year"]),
+                .map(|item| {
+                    let code = str_any(item, &["code", "indicator_code", "id"], "-");
+                    let room_id =
+                        i64_any(item, &["room_id", "unit_id"]).or_else(|| code_room_id(&code));
+                    CatalogIndicator {
+                        code,
+                        name: str_any(item, &["title", "name", "indicator_name", "label"], "-"),
+                        category: str_any(
+                            item,
+                            &["category", "indicator_type", "group", "kind"],
+                            "Mutu",
+                        ),
+                        target: str_any(
+                            item,
+                            &["target_label", "target", "target_value", "standard"],
+                            "-",
+                        ),
+                        room_id,
+                        profile_year: i64_any(item, &["profile_year", "year"]),
+                    }
                 })
                 .collect::<Vec<_>>()
         })
@@ -288,13 +297,18 @@ fn parse_live_catalog(val: &Value) -> LiveCatalog {
         .and_then(|v| v.as_array())
         .map(|arr| {
             arr.iter()
-                .map(|item| CatalogIndicator {
-                    code: str_any(item, &["code", "spm_code", "id"], "-"),
-                    name: str_any(item, &["title", "name", "indicator_name", "label"], "-"),
-                    category: str_any(item, &["service_type", "category", "group"], "SPM"),
-                    target: str_any(item, &["target_label", "target", "standard"], "-"),
-                    room_id: i64_any(item, &["room_id", "unit_id"]),
-                    profile_year: i64_any(item, &["profile_year", "year"]),
+                .map(|item| {
+                    let code = str_any(item, &["code", "spm_code", "id"], "-");
+                    let room_id =
+                        i64_any(item, &["room_id", "unit_id"]).or_else(|| code_room_id(&code));
+                    CatalogIndicator {
+                        code,
+                        name: str_any(item, &["title", "name", "indicator_name", "label"], "-"),
+                        category: str_any(item, &["service_type", "category", "group"], "SPM"),
+                        target: str_any(item, &["target_label", "target", "standard"], "-"),
+                        room_id,
+                        profile_year: i64_any(item, &["profile_year", "year"]),
+                    }
                 })
                 .collect::<Vec<_>>()
         })
@@ -305,10 +319,15 @@ fn parse_live_catalog(val: &Value) -> LiveCatalog {
         .and_then(|v| v.as_array())
         .map(|arr| {
             arr.iter()
-                .map(|m| NeonMapping {
-                    room_id: i64_any(m, &["room_id", "unit_id"]),
-                    profile_year: i64_any(m, &["profile_year", "year"]),
-                    source_header: str_any(m, &["source_header", "label", "name"], "-"),
+                .map(|m| {
+                    let source_header = str_any(m, &["source_header", "label", "name"], "-");
+                    let room_id = i64_any(m, &["room_id", "unit_id"])
+                        .or_else(|| code_room_id(&str_any(m, &["code", "indicator_code"], "")));
+                    NeonMapping {
+                        room_id,
+                        profile_year: i64_any(m, &["profile_year", "year"]),
+                        source_header,
+                    }
                 })
                 .collect::<Vec<_>>()
         })
@@ -856,33 +875,104 @@ pub fn AurekaApp() -> impl IntoView {
                                             </div>
                                         </section>
                                     }.into_any(),
-                                    "patient-directory" | "patient-patterns" => view! {
-                                        <crate::patient_aggregate::PatientAggregate/>
-                                    }.into_any(),
+                                    "patient-directory" | "patient-patterns" => {
+                                        let is_patterns = r.slug == "patient-patterns";
+                                        let (pat_sub, set_pat_sub) = signal("icd10".to_string());
+                                        view! {
+                                            <div style="display:flex;flex-direction:column;gap:14px">
+                                                <div class="aureka-subtab-bar" role="tablist" aria-label="Pelayanan Pasien">
+                                                    <button type="button" class="aureka-subtab" class:active=!is_patterns on:click=move |_| navigate("patient-directory", None)>"Direktori Pasien"</button>
+                                                    <button type="button" class="aureka-subtab" class:active=is_patterns on:click=move |_| navigate("patient-patterns", None)>"Pola Perawatan"</button>
+                                                </div>
+                                                {if is_patterns {
+                                                    view! {
+                                                        <div style="display:flex;flex-direction:column;gap:12px">
+                                                            <div class="aureka-subtab-bar" role="tablist" aria-label="Sub-tab Pola Perawatan">
+                                                                <button type="button" class="aureka-subtab" class:active=move || pat_sub.get() == "icd10" on:click=move |_| set_pat_sub.set("icd10".to_string())>"ICD-10"</button>
+                                                                <button type="button" class="aureka-subtab" class:active=move || pat_sub.get() == "readmission" on:click=move |_| set_pat_sub.set("readmission".to_string())>"Readmisi"</button>
+                                                                <button type="button" class="aureka-subtab" class:active=move || pat_sub.get() == "los" on:click=move |_| set_pat_sub.set("los".to_string())>"Lama Rawat (LOS)"</button>
+                                                            </div>
+                                                            {move || view! { <crate::patient_patterns::PatientPatterns section=pat_sub.get()/> }}
+                                                        </div>
+                                                    }.into_any()
+                                                } else {
+                                                    view! { <crate::patient_aggregate::PatientAggregate/> }.into_any()
+                                                }}
+                                            </div>
+                                        }.into_any()
+                                    }
                                     "clinical-pathway" => view! {
                                         <crate::clinical_workspace::ClinicalWorkspace slug=r.id.clone() search=clinical_search/>
                                     }.into_any(),
-                                    "clinical-death" => view! {
-                                        <crate::clinical_audit_workspace::ClinicalAuditWorkspace section="death".to_string()/>
-                                    }.into_any(),
-                                    "safety" => view! {
-                                        <crate::safety_workspace::SafetyWorkspace section="incidents".to_string()/>
-                                    }.into_any(),
+                                    "clinical-death" => {
+                                        let (audit_sub, set_audit_sub) = signal("death".to_string());
+                                        view! {
+                                            <div style="display:flex;flex-direction:column;gap:14px">
+                                                <div class="aureka-subtab-bar" role="tablist" aria-label="Audit Klinis">
+                                                    <button type="button" class="aureka-subtab" class:active=move || audit_sub.get() == "death" on:click=move |_| set_audit_sub.set("death".to_string())>"Audit Kematian"</button>
+                                                    <button type="button" class="aureka-subtab" class:active=move || audit_sub.get() == "medical" on:click=move |_| set_audit_sub.set("medical".to_string())>"Audit Medis"</button>
+                                                </div>
+                                                {move || view! { <crate::clinical_audit_workspace::ClinicalAuditWorkspace section=audit_sub.get()/> }}
+                                            </div>
+                                        }.into_any()
+                                    }
+                                    "safety" => {
+                                        let (saf_sub, set_saf_sub) = signal("incidents".to_string());
+                                        view! {
+                                            <div style="display:flex;flex-direction:column;gap:14px">
+                                                <div class="aureka-subtab-bar" role="tablist" aria-label="Keselamatan Pasien">
+                                                    <button type="button" class="aureka-subtab" class:active=move || saf_sub.get() == "incidents" on:click=move |_| set_saf_sub.set("incidents".to_string())>"Insiden Keselamatan"</button>
+                                                    <button type="button" class="aureka-subtab" class:active=move || saf_sub.get() == "culture" on:click=move |_| set_saf_sub.set("culture".to_string())>"Budaya Keselamatan"</button>
+                                                    <button type="button" class="aureka-subtab" class:active=move || saf_sub.get() == "investigation" on:click=move |_| set_saf_sub.set("investigation".to_string())>"Investigasi & RCA"</button>
+                                                </div>
+                                                {move || view! { <crate::safety_workspace::SafetyWorkspace section=saf_sub.get()/> }}
+                                            </div>
+                                        }.into_any()
+                                    }
                                     "risk" => view! {
                                         <crate::risk_workspace::RiskWorkspace/>
                                     }.into_any(),
-                                    "secretariat" => view! {
-                                        <crate::secretariat_workspace::SecretariatWorkspace invitations=false/>
-                                    }.into_any(),
+                                    "secretariat" => {
+                                        let (inv, set_inv) = signal(false);
+                                        view! {
+                                            <div style="display:flex;flex-direction:column;gap:14px">
+                                                <div class="aureka-subtab-bar" role="tablist" aria-label="Kesekretariatan">
+                                                    <button type="button" class="aureka-subtab" class:active=move || !inv.get() on:click=move |_| set_inv.set(false)>"Dokumen & Regulasi"</button>
+                                                    <button type="button" class="aureka-subtab" class:active=move || inv.get() on:click=move |_| set_inv.set(true)>"Undangan & Rapat"</button>
+                                                </div>
+                                                {move || view! { <crate::secretariat_workspace::SecretariatWorkspace invitations=inv.get()/> }}
+                                            </div>
+                                        }.into_any()
+                                    }
                                     "realcost" => view! {
                                         <crate::realcost_workspace::RealcostWorkspace/>
                                     }.into_any(),
-                                    "program-rtl" | "executive-rtl" => view! {
-                                        <crate::program_workspace::ProgramWorkspace section="programs".to_string()/>
-                                    }.into_any(),
-                                    "staff" | "training-iht" | "training-orientation" => view! {
-                                        <crate::workforce_workspace::WorkforceWorkspace section="directory".to_string()/>
-                                    }.into_any(),
+                                    "program-rtl" | "executive-rtl" => {
+                                        let (prog_sub, set_prog_sub) = signal("programs".to_string());
+                                        view! {
+                                            <div style="display:flex;flex-direction:column;gap:14px">
+                                                <div class="aureka-subtab-bar" role="tablist" aria-label="Program & RTL">
+                                                    <button type="button" class="aureka-subtab" class:active=move || prog_sub.get() == "programs" on:click=move |_| set_prog_sub.set("programs".to_string())>"Program Mutu"</button>
+                                                    <button type="button" class="aureka-subtab" class:active=move || prog_sub.get() == "rtl" on:click=move |_| set_prog_sub.set("rtl".to_string())>"RTL Eksekutif"</button>
+                                                </div>
+                                                {move || view! { <crate::program_workspace::ProgramWorkspace section=prog_sub.get()/> }}
+                                            </div>
+                                        }.into_any()
+                                    }
+                                    "staff" | "training-iht" | "training-orientation" => {
+                                        let (wf_sub, set_wf_sub) = signal("directory".to_string());
+                                        view! {
+                                            <div style="display:flex;flex-direction:column;gap:14px">
+                                                <div class="aureka-subtab-bar" role="tablist" aria-label="SDM & Pelatihan">
+                                                    <button type="button" class="aureka-subtab" class:active=move || wf_sub.get() == "directory" on:click=move |_| set_wf_sub.set("directory".to_string())>"Direktori SDM"</button>
+                                                    <button type="button" class="aureka-subtab" class:active=move || wf_sub.get() == "training" on:click=move |_| set_wf_sub.set("training".to_string())>"Pelatihan IHT"</button>
+                                                    <button type="button" class="aureka-subtab" class:active=move || wf_sub.get() == "orientation" on:click=move |_| set_wf_sub.set("orientation".to_string())>"Orientasi"</button>
+                                                    <button type="button" class="aureka-subtab" class:active=move || wf_sub.get() == "fppe" on:click=move |_| set_wf_sub.set("fppe".to_string())>"FPPE"</button>
+                                                </div>
+                                                {move || view! { <crate::workforce_workspace::WorkforceWorkspace section=wf_sub.get()/> }}
+                                            </div>
+                                        }.into_any()
+                                    }
                                     "insights" => view! {
                                         <crate::insights_workspace::InsightsWorkspace/>
                                     }.into_any(),
