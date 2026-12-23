@@ -614,17 +614,212 @@ fn PathwayFormDetail(template: &'static CpTemplate, search: RwSignal<String>) ->
 
 #[component]
 pub fn ClinicalWorkspace(slug: Option<String>, search: RwSignal<String>) -> impl IntoView {
-    let template = slug.as_deref().and_then(find_template);
-    match (slug, template) {
-        (None, _) => view! { <DiagnosisLibrary search=search/> }.into_any(),
-        (Some(_), None) => view! {
-            <section id="cp-diagnosis-missing" class="workspace-form">
-                <h2>"Diagnosis Clinical Pathway tidak ditemukan"</h2>
-                <p>"Tidak ada template Clinical Pathway yang cocok untuk rute ini."</p>
-                <a class="workspace-shortcut" href=LIST>"Kembali ke daftar diagnosis"</a>
-            </section>
-        }
-        .into_any(),
-        (_, Some(tpl)) => view! { <PathwayFormDetail template=tpl search=search/> }.into_any(),
+    use crate::split_pane_ui::{
+        KpiItem, KpiStrip, SplitPaneLayout, ThreeTierModal, WorkspaceCommandHeader,
+    };
+
+    let initial_tpl = slug.as_deref().and_then(find_template);
+    let (modal_open, set_modal_open) = signal(initial_tpl.is_some());
+    let (active_tpl_slug, set_active_tpl_slug) = signal(
+        initial_tpl
+            .map(|t| t.slug.to_string())
+            .unwrap_or_else(|| CP_TEMPLATES[0].slug.to_string()),
+    );
+    let (right_tab, set_right_tab) = signal("live".to_string());
+    let (local_search, set_local_search) = signal(String::new());
+
+    let filtered_templates = Memo::new(move |_| {
+        let q = local_search.get().trim().to_lowercase();
+        CP_TEMPLATES
+            .iter()
+            .filter(|t| {
+                q.is_empty()
+                    || t.title.to_lowercase().contains(&q)
+                    || t.icd10.to_lowercase().contains(&q)
+                    || t.slug.to_lowercase().contains(&q)
+            })
+            .collect::<Vec<&'static CpTemplate>>()
+    });
+
+    let kpis = Signal::derive(move || {
+        let total = CP_TEMPLATES.len();
+        let total_items: usize = CP_TEMPLATES.iter().map(|t| t.items.len()).sum();
+        vec![
+            KpiItem::new(
+                "Template CP Aktif",
+                total.to_string(),
+                "8 PPK / CP RSUD SSMA",
+                "default",
+            ),
+            KpiItem::new(
+                "Target Kepatuhan INM",
+                "≥ 80%".to_string(),
+                "PPA Medis, Perawat, Farmasi, Gizi",
+                "ok",
+            ),
+            KpiItem::new(
+                "Total Komponen Audit",
+                total_items.to_string(),
+                "Lintas 8 template diagnosis",
+                "default",
+            ),
+            KpiItem::new(
+                "Mode Pengisian",
+                "Modal 3-Tier".to_string(),
+                "Auto-fill SOAP & ceklis harian",
+                "ok",
+            ),
+        ]
+    });
+
+    let sync_meta = Signal::derive(move || {
+        format!(
+            "Audit Clinical Pathway · {} template aktif · Target INM PPA ≥ 80%",
+            CP_TEMPLATES.len()
+        )
+    });
+
+    view! {
+        <div class="qlw-root">
+            <WorkspaceCommandHeader
+                title="Audit Clinical Pathway (CP)".to_string()
+                sync_meta=sync_meta
+                cta_label="+ Audit CP Baru".to_string()
+                on_cta=Callback::new(move |_| set_modal_open.set(true))
+            />
+
+            <KpiStrip items=kpis />
+
+            <SplitPaneLayout
+                right_tab=right_tab
+                set_right_tab=set_right_tab
+                live_tab_label="Live Kepatuhan INM".to_string()
+                detail_tab_label="Detail Template".to_string()
+                left=Box::new(move || view! {
+                    <div class="qlw-toolbar">
+                        <div class="qlw-search-wrap">
+                            <svg class="qlw-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                <circle cx="11" cy="11" r="8" />
+                                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                            </svg>
+                            <input
+                                type="search"
+                                class="qlw-search-input"
+                                placeholder="Cari Diagnosis Clinical Pathway atau Kode ICD-10..."
+                                prop:value=move || local_search.get()
+                                on:input=move |ev| set_local_search.set(event_target_value(&ev))
+                            />
+                        </div>
+                        <span class="qlw-row-counter">
+                            {move || format!("{} template CP", filtered_templates.get().len())}
+                        </span>
+                    </div>
+
+                    <div class="qlw-table-wrap">
+                        <table class="qlw-table">
+                            <thead>
+                                <tr>
+                                    <th>"Diagnosis Clinical Pathway"</th>
+                                    <th>"ICD-10"</th>
+                                    <th>"Target LOS"</th>
+                                    <th>"Item Wajib"</th>
+                                    <th class="qlw-col-actions">"Aksi"</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {move || filtered_templates.get().into_iter().map(|tpl| {
+                                    let slug_row = tpl.slug.to_string();
+                                    let slug_click = tpl.slug.to_string();
+                                    let slug_btn = tpl.slug.to_string();
+                                    view! {
+                                        <tr
+                                            class=move || if active_tpl_slug.get() == slug_row { "qlw-row selected-row" } else { "qlw-row" }
+                                            on:click=move |_| {
+                                                set_active_tpl_slug.set(slug_click.clone());
+                                                set_right_tab.set("detail".to_string());
+                                            }
+                                        >
+                                            <td><div class="qlw-cell-main">{tpl.title}</div></td>
+                                            <td class="qlw-num">{tpl.icd10}</td>
+                                            <td class="qlw-num">{format!("{} hari", tpl.expected_los_days)}</td>
+                                            <td class="qlw-num"><span class="qlw-badge is-info">{format!("{} item", tpl.items.len())}</span></td>
+                                            <td class="qlw-col-actions" on:click=move |ev| ev.stop_propagation()>
+                                                <button
+                                                    type="button"
+                                                    class="qlw-btn-ghost"
+                                                    on:click=move |_| {
+                                                        set_active_tpl_slug.set(slug_btn.clone());
+                                                        set_modal_open.set(true);
+                                                    }
+                                                >"Audit"</button>
+                                            </td>
+                                        </tr>
+                                    }
+                                }).collect_view()}
+                            </tbody>
+                        </table>
+                    </div>
+                }.into_any())
+                right_live=std::sync::Arc::new(move || view! {
+                    <div class="qlw-live-list">
+                        {[
+                            ("Bagian A · Medis (DPJP)", "Target ≥ 80%", "ok"),
+                            ("Bagian B · Keperawatan", "Target ≥ 80%", "ok"),
+                            ("Bagian C · Farmasi & Gizi", "Target ≥ 80%", "ok"),
+                            ("Bagian D · Penunjang", "Target ≥ 80%", "info"),
+                        ].into_iter().map(|(label, target, tone)| {
+                            let cls = format!("qlw-badge is-{tone}");
+                            view! {
+                                <article class="qlw-ind-card">
+                                    <div class="qlw-ind-top">
+                                        <span class="qlw-ind-code">{label}</span>
+                                        <span class=cls>{target}</span>
+                                    </div>
+                                    <div class="qlw-ind-name">"Evaluasi kepatuhan komponen wajib & episode CP"</div>
+                                </article>
+                            }
+                        }).collect_view()}
+                    </div>
+                }.into_any())
+                right_detail=std::sync::Arc::new(move || {
+                    let tpl = find_template(&active_tpl_slug.get()).unwrap_or(&CP_TEMPLATES[0]);
+                    view! {
+                        <div class="qlw-detail-body">
+                            <div class="qlw-detail-head">
+                                <strong>{tpl.title}</strong>
+                                <span class="qlw-badge is-info">{tpl.icd10}</span>
+                            </div>
+                            <div class="qlw-calc-strip">
+                                <span class="qlw-calc-pill"><small>"Target LOS"</small><strong>{format!("{} hari", tpl.expected_los_days)}</strong></span>
+                                <span class="qlw-calc-pill"><small>"Jumlah Item"</small><strong>{format!("{} komponen", tpl.items.len())}</strong></span>
+                            </div>
+                            <button
+                                type="button"
+                                class="qlw-btn qlw-btn-primary qlw-btn-block"
+                                on:click=move |_| set_modal_open.set(true)
+                            >"Buka Form Audit CP"</button>
+                        </div>
+                    }.into_any()
+                })
+            />
+
+            <ThreeTierModal
+                open=modal_open
+                title=Signal::derive(move || {
+                    let tpl = find_template(&active_tpl_slug.get()).unwrap_or(&CP_TEMPLATES[0]);
+                    format!("Audit Clinical Pathway · {}", tpl.title)
+                })
+                subtitle=Signal::derive(move || {
+                    let tpl = find_template(&active_tpl_slug.get()).unwrap_or(&CP_TEMPLATES[0]);
+                    format!("ICD-10 {} · Target LOS {} hari · Auto-Fill SOAP & Ceklis Harian", tpl.icd10, tpl.expected_los_days)
+                })
+                on_close=Callback::new(move |_| set_modal_open.set(false))
+            >
+                {move || {
+                    let tpl = find_template(&active_tpl_slug.get()).unwrap_or(&CP_TEMPLATES[0]);
+                    view! { <PathwayFormDetail template=tpl search=search/> }
+                }}
+            </ThreeTierModal>
+        </div>
     }
 }

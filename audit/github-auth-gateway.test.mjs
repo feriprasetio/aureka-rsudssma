@@ -299,3 +299,30 @@ test("logbook-records supports OPTIONS 204, optional month filter, and aggregate
   }
 });
 
+test("safety routes allow OPTIONS 204, ?period=YYYY on recap, and bounded JSON on submit",async()=>{
+  for(const [path,method] of [
+    ["/api/safety/survey/recap","GET"],
+    ["/api/safety/survey/submit","POST"],
+    ["/api/safety/incidents/submit","POST"]
+  ]){
+    const pre=await gateway.fetch(req(path,"OPTIONS",{"Access-Control-Request-Method":method,"Access-Control-Request-Headers":"authorization, content-type"}),{});
+    assert.equal(pre.status,204);
+    assert.equal(pre.headers.get("Access-Control-Allow-Methods"),method);
+  }
+  let seen=[];
+  const env={AUREKA_API:{fetch:async r=>{seen.push({url:r.url,method:r.method});return Response.json({ok:true});}}};
+  const auth="Bearer "+"a".repeat(64);
+  assert.equal((await gateway.fetch(req("/api/safety/survey/recap?period=2026","GET",{Authorization:auth}),env)).status,200);
+  assert.equal((await gateway.fetch(req("/api/safety/survey/recap?period=evil","GET",{Authorization:auth}),env)).status,403);
+  for(const path of ["/api/safety/survey/submit","/api/safety/incidents/submit"]){
+    const r=await gateway.fetch(new Request(host+path,{
+      method:"POST",body:JSON.stringify({unit:"IGD"}),
+      headers:{Origin:origin,"CF-Connecting-IP":"192.0.2.1","Content-Type":"application/json",Authorization:auth}
+    }),env);
+    assert.equal(r.status,200);
+  }
+  assert.equal(seen.length,3);
+  assert.equal(seen[0].url,"https://aureka-rsudssma.pages.dev/api/safety/survey/recap?period=2026");
+});
+
+

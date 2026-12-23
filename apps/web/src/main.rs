@@ -7,6 +7,9 @@ mod aureka_app;
 #[cfg(target_arch = "wasm32")]
 mod shell;
 
+#[cfg(target_arch = "wasm32")]
+mod split_pane_ui;
+
 #[cfg(any(test, target_arch = "wasm32"))]
 mod actionable_dashboard;
 
