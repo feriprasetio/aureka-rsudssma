@@ -149,8 +149,10 @@ async function logbookRecords(request, env, auth) {
   const search = typeof value?.search === "string" ? value.search : "";
   const limit = Number.isSafeInteger(value?.limit) ? Math.min(Math.max(value.limit, 1), 200) : 100;
   const offset = Number.isSafeInteger(value?.offset) ? Math.max(value.offset, 0) : 0;
+  const month = value?.month === undefined || value?.month === null ? null : value.month;
   if (!Number.isSafeInteger(roomId) || roomId < 1 || roomId > 38 ||
-      (year !== 2026 && year !== 2027) || search.length > 200 || search.includes("\0")) {
+      (year !== 2026 && year !== 2027) || search.length > 200 || search.includes("\0") ||
+      (month !== null && (!Number.isSafeInteger(month) || month < 1 || month > 12))) {
     return fail(400, true);
   }
   const uri = env.WORKSHEET_DATABASE_URL;
@@ -169,8 +171,8 @@ async function logbookRecords(request, env, auth) {
       headers: {"Content-Type": "application/json", "Neon-Connection-String": uri,
         "Neon-Array-Mode": "true", "Neon-Raw-Text-Output": "true"},
       body: JSON.stringify({
-        query: "SELECT aureka_worksheets.list_logbook_records($1::text,$2::bigint,$3::integer,$4::text,$5::integer,$6::integer)",
-        params: [hash, String(roomId), String(year), search, String(limit), String(offset)]
+        query: "SELECT aureka_worksheets.list_logbook_records($1::text,$2::bigint,$3::integer,$4::text,$5::integer,$6::integer,$7::integer)",
+        params: [hash, String(roomId), String(year), search, String(limit), String(offset), month === null ? null : String(month)]
       })
     });
     if (!reply.ok) return fail(503, true);

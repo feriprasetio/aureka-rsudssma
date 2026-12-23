@@ -11,5 +11,6 @@ service = "aureka-rsudssma"
 [vars]
 # Independent gate: requires approved backend read transport and acceptance.
 AUREKA_QUALITY_GATEWAY_ENABLED = "0"
+AUREKA_EPISODE_DRAFTS_ENABLED = "1"
 
 # Secret WORKSHEET_DATABASE_URL is provisioned only on the Worker, never in Pages.

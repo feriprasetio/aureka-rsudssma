@@ -1,16 +1,31 @@
-//! Interactive multi-year (2026 & 2027) Form Logbook & Capaian Indikator workspace
-//! supporting all 38 RSUD SSMA units across all 5 measurement grains with Excel-equivalent
-//! live computed formulas, dynamic dropdowns, Audit Medis filtering, Code 1 / Code 3 evaluation,
-//! and direct Neon Postgres row listing (`/api/v1/quality/logbook-records`) & persistence (`/api/v1/quality/episode-drafts`).
+//! Interactive multi-year (2026 & 2027) Worksheet Indikator Mutu Unit (Opsi 3: Split-Pane Live)
+//! & Capaian Indikator workspace supporting all 38 RSUD SSMA units across all 5 measurement grains
+//! with Excel-equivalent live computed formulas, dynamic dropdowns, Audit Medis filtering,
+//! Code 1 / Code 3 evaluation, full-dataset Neon aggregates, CSV export, and 3-tier modal entry.
 use aureka_engine::{episode, indicator, logbook_form, logbook_layout};
 use gloo_net::http::Request;
 use leptos::prelude::*;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use wasm_bindgen_futures::spawn_local;
+use web_sys::wasm_bindgen::{JsCast, JsValue};
 
-const PAGE_SIZE: i32 = 100;
+const PAGE_SIZE: i32 = 25;
 const RETAINED_2026_ROOMS: [u32; 4] = [5, 16, 17, 38];
+const MONTHS_ID: [(i32, &str); 12] = [
+    (1, "Januari"),
+    (2, "Februari"),
+    (3, "Maret"),
+    (4, "April"),
+    (5, "Mei"),
+    (6, "Juni"),
+    (7, "Juli"),
+    (8, "Agustus"),
+    (9, "September"),
+    (10, "Oktober"),
+    (11, "November"),
+    (12, "Desember"),
+];
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ImportedSummary {
@@ -85,16 +100,38 @@ struct LogbookRow {
     id: String,
     room: u32,
     year: i32,
+    record_date: String,
     status: String,
     revision: u32,
     fields: Value,
     answers: Value,
 }
 
+#[derive(Clone, Debug, Default, PartialEq)]
+struct IndicatorAgg {
+    c1: u64,
+    c2: u64,
+    c3: u64,
+    den: u64,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 struct EditingTarget {
     id: String,
     revision: u32,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+struct LiveIndicatorCard {
+    code: String,
+    name: String,
+    target_text: String,
+    lower_is_better: bool,
+    num: u64,
+    den: u64,
+    rate: Option<f64>,
+    status_kind: &'static str, // "ok" | "warn" | "bad" | "empty"
+    status_label: &'static str,
 }
 
 pub fn parse_imported_summary(schema_json: &Value) -> Option<ImportedSummary> {
@@ -118,12 +155,12 @@ pub fn parse_imported_summary(schema_json: &Value) -> Option<ImportedSummary> {
     let status = summary
         .get("status")
         .and_then(Value::as_str)
-        .map(ToOwned::to_owned);
+        .map(str::to_string);
     let mut months = BTreeMap::new();
-    if let Some(obj) = summary.get("months").and_then(Value::as_object) {
-        for (k, v) in obj {
-            if let Some(c) = v.as_u64() {
-                months.insert(k.clone(), c);
+    if let Some(map) = summary.get("months").and_then(Value::as_object) {
+        for (k, v) in map {
+            if let Some(n) = v.as_u64() {
+                months.insert(k.clone(), n);
             }
         }
     }
@@ -137,116 +174,340 @@ pub fn parse_imported_summary(schema_json: &Value) -> Option<ImportedSummary> {
     })
 }
 
-fn grain_label(grain: logbook_form::Grain) -> &'static str {
-    crate::logbook::label(grain)
-}
-
-fn format_rate(rate: Option<f64>) -> String {
-    match rate {
-        Some(v) => format!("{v:.2}%"),
-        None => "—".to_string(),
+fn parse_year(raw: &str) -> i32 {
+    match raw.trim() {
+        "2026" => 2026,
+        _ => 2027,
     }
 }
 
-fn format_count(n: u64) -> String {
-    let s = n.to_string();
-    let bytes = s.as_bytes();
-    let mut out = String::with_capacity(s.len() + s.len() / 3);
-    for (i, &b) in bytes.iter().enumerate() {
-        if i > 0 && (bytes.len() - i).is_multiple_of(3) {
-            out.push('.');
+fn evaluate_indicator_status(
+    profile: &QualityProfileItem,
+    num: u64,
+    den: u64,
+) -> (Option<f64>, &'static str, &'static str) {
+    if den == 0 {
+        return (None, "empty", "Belum Ada Data");
+    }
+    let rate = (num as f64 / den as f64) * 100.0;
+    let target = profile
+        .target_value
+        .unwrap_or(if profile.is_lower_is_better() {
+            0.0
+        } else {
+            100.0
+        });
+    let op = profile
+        .target_operator
+        .as_deref()
+        .unwrap_or(if profile.is_lower_is_better() {
+            "<="
+        } else {
+            ">="
+        });
+    let met = match op {
+        "=" | "==" => {
+            if profile.is_lower_is_better() {
+                rate <= target + 0.001
+            } else {
+                rate + 0.001 >= target
+            }
         }
-        out.push(b as char);
+        "<=" => rate <= target + 0.001,
+        "<" => rate < target,
+        ">" => rate > target,
+        _ => rate + 0.001 >= target,
+    };
+    if met {
+        return (Some(rate), "ok", "Tercapai");
+    }
+    let near = if profile.is_lower_is_better() {
+        rate <= target + 5.0
+    } else {
+        rate + 10.0 >= target
+    };
+    if near {
+        (Some(rate), "warn", "Mendekati")
+    } else {
+        (Some(rate), "bad", "Di Bawah Target")
+    }
+}
+
+fn parse_aggregates(val: &Value) -> BTreeMap<String, IndicatorAgg> {
+    let mut out = BTreeMap::new();
+    if let Some(obj) = val.as_object() {
+        for (code, item) in obj {
+            out.insert(
+                code.clone(),
+                IndicatorAgg {
+                    c1: item.get("c1").and_then(Value::as_u64).unwrap_or(0),
+                    c2: item.get("c2").and_then(Value::as_u64).unwrap_or(0),
+                    c3: item.get("c3").and_then(Value::as_u64).unwrap_or(0),
+                    den: item.get("den").and_then(Value::as_u64).unwrap_or(0),
+                },
+            );
+        }
     }
     out
 }
 
-fn field_str<'a>(fields: &'a Value, key: &str) -> &'a str {
-    fields.get(key).and_then(Value::as_str).unwrap_or_default()
+fn extract_answer_code(val: &Value) -> Option<u8> {
+    if let Some(obj) = val.as_object() {
+        if let Some(c) = obj.get("code").and_then(Value::as_u64) {
+            return u8::try_from(c).ok().filter(|&n| (1..=3).contains(&n));
+        }
+        if let Some(s) = obj.get("code").and_then(Value::as_str) {
+            return s.parse::<u8>().ok().filter(|&n| (1..=3).contains(&n));
+        }
+    }
+    if let Some(s) = val.as_str() {
+        if s == "1" || s.contains("(Code 1)") {
+            return Some(1);
+        }
+        if s == "2" || s.contains("(Code 2)") {
+            return Some(2);
+        }
+        if s == "3" || s.contains("(Code 3)") {
+            return Some(3);
+        }
+    }
+    None
 }
 
-fn current_diagnosis(fields: &Value) -> String {
-    episode::DIAGNOSIS
-        .iter()
-        .find_map(|key| {
-            let v = field_str(fields, key).trim();
-            (!v.is_empty()).then(|| v.to_owned())
-        })
-        .unwrap_or_default()
+fn extract_answer_text(val: &Value) -> String {
+    if let Some(obj) = val.as_object() {
+        if let Some(ans) = obj.get("answer").and_then(Value::as_str) {
+            return ans.to_string();
+        }
+        if let (Some(n), Some(d)) = (
+            obj.get("numerator").and_then(Value::as_f64),
+            obj.get("denominator").and_then(Value::as_f64),
+        ) {
+            return format!("{n:.0} / {d:.0}");
+        }
+        if let Some(c) = obj.get("code") {
+            return format!("Code {c}");
+        }
+    }
+    if let Some(s) = val.as_str() {
+        return s.to_string();
+    }
+    String::new()
 }
 
-fn row_status_badge(status: &str, year: i32) -> (&'static str, String) {
-    match status {
-        "imported" => ("chip info", format!("Terimpor {year}")),
-        "validated" | "ready" | "submitted" => ("chip success", "Tersimpan".to_string()),
-        "draft" => ("chip neutral", "Draft".to_string()),
-        _ => ("chip neutral", "Tercatat".to_string()),
+fn csv_escape(s: &str) -> String {
+    if s.contains(',') || s.contains('"') || s.contains('\n') || s.contains('\r') {
+        format!("\"{}\"", s.replace('"', "\"\""))
+    } else {
+        s.to_string()
     }
 }
 
-async fn persist_record_to_neon(
-    origin: &str,
-    token: &str,
+fn trigger_csv_download(filename: &str, content: &str) {
+    let Some(window) = web_sys::window() else {
+        return;
+    };
+    let Some(document) = window.document() else {
+        return;
+    };
+    let parts = js_sys::Array::of1(&JsValue::from_str(content));
+    let Ok(blob) = web_sys::Blob::new_with_str_sequence(&parts) else {
+        return;
+    };
+    let Ok(url) = web_sys::Url::create_object_url_with_blob(&blob) else {
+        return;
+    };
+    if let Ok(el) = document.create_element("a")
+        && let Ok(a) = el.dyn_into::<web_sys::HtmlAnchorElement>()
+    {
+        a.set_href(&url);
+        a.set_download(filename);
+        let _ = a.set_attribute("style", "display:none");
+        if let Some(body) = document.body() {
+            let _ = body.append_child(&a);
+            a.click();
+            let _ = body.remove_child(&a);
+        }
+    }
+    let _ = web_sys::Url::revoke_object_url(&url);
+}
+
+fn compute_room_values(room: u32, fields: &Value, schema: &Value) -> BTreeMap<String, String> {
+    let mut out = BTreeMap::new();
+    let room_key = room.to_string();
+    let candidates = [
+        "Kategori Pasien",
+        "Lenght of Stay",
+        "Length of Stay",
+        "Umur",
+        "Kecepatan Respon (Menit)",
+        "Waktu Tunggu (Menit)",
+        "Selisih Waktu",
+        "Lamanya Tindak Lanjut",
+        "Skor Edukasi",
+        "Kelayakan MMD",
+    ];
+    for field in candidates {
+        if let Some(val) = logbook_layout::computed_display(room, field, fields, "")
+            && !val.trim().is_empty()
+        {
+            out.insert(field.to_string(), val);
+        }
+    }
+    if let Some(arr) = schema
+        .get(&room_key)
+        .and_then(|r| r.get("fields"))
+        .and_then(Value::as_array)
+    {
+        for f in arr {
+            if let Some(label) = f["label"].as_str().or_else(|| f["key"].as_str())
+                && !out.contains_key(label)
+                && let Some(val) = logbook_layout::computed_display(room, label, fields, "")
+                && !val.trim().is_empty()
+            {
+                out.insert(label.to_string(), val);
+            }
+        }
+    }
+    out
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn fetch_neon_logbook_rows(
+    api_origin: String,
+    token: String,
     room: u32,
     year: i32,
-    edit_target: Option<EditingTarget>,
+    search: String,
+    month: Option<i32>,
+    limit: i32,
+    offset: i32,
+) -> Result<(u64, Vec<LogbookRow>, BTreeMap<String, IndicatorAgg>), String> {
+    if api_origin.is_empty() || token.is_empty() {
+        return Err("Sesi staf belum aktif untuk membaca data Neon.".to_string());
+    }
+    let url = format!("{api_origin}/api/v1/quality/logbook-records");
+    let body = json!({
+        "room_id": i64::from(room),
+        "profile_year": year,
+        "search": search,
+        "limit": limit,
+        "offset": offset,
+        "month": month,
+    });
+    let resp = Request::post(&url)
+        .header("Authorization", &format!("Bearer {token}"))
+        .header("Content-Type", "application/json")
+        .body(body.to_string())
+        .map_err(|_| "Gagal menyiapkan permintaan data logbook Neon.".to_string())?
+        .send()
+        .await
+        .map_err(|_| {
+            "Koneksi ke gateway Neon terputus. Periksa jaringan lalu coba lagi.".to_string()
+        })?;
+    if resp.status() == 401 {
+        return Err("Sesi berakhir (401). Silakan masuk kembali.".to_string());
+    }
+    if resp.status() == 403 {
+        return Err("Akses unit ditolak (403) atau rute gateway belum aktif.".to_string());
+    }
+    if !resp.ok() {
+        return Err(format!(
+            "Gagal memuat data logbook dari Neon (HTTP {}).",
+            resp.status()
+        ));
+    }
+    let payload: Value = resp
+        .json()
+        .await
+        .map_err(|_| "Respons JSON logbook dari Neon tidak valid.".to_string())?;
+    let total = payload["total"].as_u64().unwrap_or(0);
+    let aggregates = parse_aggregates(&payload["aggregates"]);
+    let rows = payload["rows"]
+        .as_array()
+        .map(|arr| {
+            arr.iter()
+                .map(|item| LogbookRow {
+                    id: item["id"].as_str().unwrap_or_default().to_string(),
+                    room,
+                    year,
+                    record_date: item["record_date"].as_str().unwrap_or_default().to_string(),
+                    status: item["status"].as_str().unwrap_or("imported").to_string(),
+                    revision: item["revision"]
+                        .as_u64()
+                        .and_then(|n| u32::try_from(n).ok())
+                        .unwrap_or(0),
+                    fields: item["fields"].clone(),
+                    answers: item["answers"].clone(),
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    Ok((total, rows, aggregates))
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn save_neon_logbook_row(
+    api_origin: String,
+    token: String,
+    room: u32,
+    year: i32,
+    editing: Option<EditingTarget>,
     fields: Value,
     answers: Value,
 ) -> Result<(String, u32), String> {
-    if origin.trim().is_empty() || token.trim().is_empty() {
-        return Err("Sesi autentikasi Neon belum aktif.".to_string());
+    if api_origin.is_empty() || token.is_empty() {
+        return Err("Sesi staf belum aktif untuk menyimpan ke Neon.".to_string());
     }
-    let url = format!("{origin}{}", episode::PATH);
-    let init_resp = Request::post(&url)
-        .header("Authorization", &format!("Bearer {token}"))
-        .header("Content-Type", "application/json")
-        .body(json!({"room": room, "profile_year": year, "save": null}).to_string())
-        .map_err(|_| "Gagal menyiapkan permintaan ke Neon.".to_string())?
-        .send()
-        .await
-        .map_err(|_| "Tidak dapat menghubungi Worker API Neon.".to_string())?;
-    if !init_resp.ok() {
-        return Err(format!(
-            "Endpoint simpan Neon belum aktif (HTTP {}).",
-            init_resp.status()
-        ));
-    }
-    let init_json: Value = init_resp
-        .json()
-        .await
-        .map_err(|_| "Respons katalog draf Neon tidak valid.".to_string())?;
-    let catalog = init_json["catalog"]
-        .as_str()
-        .filter(|s| s.len() == 64)
-        .ok_or_else(|| "Fingerprint katalog Neon tidak tersedia.".to_string())?
-        .to_string();
-    let (rec_id, rev) = match edit_target {
-        Some(t) if t.id.len() == 36 => (t.id, t.revision),
-        _ => {
-            let fresh_id = init_json["id"]
-                .as_str()
-                .filter(|s| s.len() == 36)
-                .ok_or_else(|| "ID draf baru tidak tersedia dari Neon.".to_string())?
-                .to_string();
-            (fresh_id, 0)
+    let url = format!("{api_origin}/api/v1/quality/episode-drafts");
+    let (rec_id, rev) = if let Some(target) = editing {
+        (target.id, target.revision)
+    } else {
+        let create_resp = Request::post(&url)
+            .header("Authorization", &format!("Bearer {token}"))
+            .header("Content-Type", "application/json")
+            .body(json!({ "action": "create", "room": room }).to_string())
+            .map_err(|_| "Gagal menyiapkan permintaan buat draf.".to_string())?
+            .send()
+            .await
+            .map_err(|_| "Koneksi ke Worker API Neon terputus saat membuat draf.".to_string())?;
+        if !create_resp.ok() {
+            return Err(format!(
+                "Gagal membuat draf di Neon (HTTP {}).",
+                create_resp.status()
+            ));
         }
+        let created: Value = create_resp
+            .json()
+            .await
+            .map_err(|_| "Respons buat draf Neon tidak valid.".to_string())?;
+        let id = created["id"]
+            .as_str()
+            .ok_or_else(|| "ID catatan baru tidak diterima dari Neon.".to_string())?
+            .to_string();
+        let revision = created["revision"]
+            .as_u64()
+            .and_then(|n| u32::try_from(n).ok())
+            .unwrap_or(0);
+        (id, revision)
     };
-    let save_body = json!({
-        "room": room,
-        "profile_year": year,
-        "save": {
-            "id": rec_id,
-            "revision": rev,
-            "catalog": catalog,
-            "fields": fields,
-            "answers": answers,
-        }
-    });
+
     let save_resp = Request::post(&url)
         .header("Authorization", &format!("Bearer {token}"))
         .header("Content-Type", "application/json")
-        .body(save_body.to_string())
-        .map_err(|_| "Gagal menyiapkan payload simpan Neon.".to_string())?
+        .body(
+            json!({
+                "action": "save",
+                "id": rec_id,
+                "revision": rev,
+                "room": room,
+                "profile_year": year,
+                "fields": fields,
+                "answers": answers,
+            })
+            .to_string(),
+        )
+        .map_err(|_| "Gagal menyiapkan payload simpan logbook.".to_string())?
         .send()
         .await
         .map_err(|_| "Koneksi ke Worker API Neon terputus saat menyimpan.".to_string())?;
@@ -283,6 +544,22 @@ pub fn QualityLogbookWorkspace(
     catalog_loading: ReadSignal<bool>,
     on_reload: Callback<()>,
 ) -> impl IntoView {
+    if tab == "Capaian Indikator" {
+        return view! {
+            <QualityAchievementView
+                rooms=rooms
+                profiles=profiles
+                selected_year=selected_year
+                on_select_year=on_select_year
+                selected_unit=selected_unit
+                on_select_unit=on_select_unit
+                catalog_loading=catalog_loading
+                on_reload=on_reload
+            />
+        }
+        .into_any();
+    }
+
     let schema: Value = serde_json::from_str(episode::LAYOUTS).expect("validated 38-room layout");
     let (local_room_id, set_local_room_id) = signal(
         user_room_id
@@ -292,1350 +569,1283 @@ pub fn QualityLogbookWorkspace(
     );
     let (neon_rows, set_neon_rows) = signal(Vec::<LogbookRow>::new());
     let (neon_total, set_neon_total) = signal(0u64);
+    let (neon_aggregates, set_neon_aggregates) = signal(BTreeMap::<String, IndicatorAgg>::new());
     let (rows_loading, set_rows_loading) = signal(false);
     let (rows_error, set_rows_error) = signal(Option::<String>::None);
-    let (row_search_input, set_row_search_input) = signal(String::new());
-    let (row_search_applied, set_row_search_applied) = signal(String::new());
-    let (page_index, set_page_index) = signal(0i32);
-    let (refresh_seq, set_refresh_seq) = signal(0u64);
-    let (local_entries, set_local_entries) = signal(Vec::<LogbookRow>::new());
-    let (next_local_id, set_next_local_id) = signal(1u64);
-    let (search_q, set_search_q) = signal(String::new());
+    let (search_query, set_search_query) = signal(String::new());
+    let (applied_search, set_applied_search) = signal(String::new());
+    let (selected_month, set_selected_month) = signal(Option::<i32>::None);
+    let (current_page, set_current_page) = signal(0i32);
+    let (reload_tick, set_reload_tick) = signal(0u64);
 
-    // Keep local_room_id synchronized with the top workspace unit selector when a specific unit is selected
-    Effect::new(move |_| {
-        let cur_unit = selected_unit.get();
-        let all_rooms = rooms.get();
-        if !is_superadmin {
-            if let Some(rid) = user_room_id.and_then(|id| u32::try_from(id).ok())
-                && (1..=38).contains(&rid)
-            {
-                set_local_room_id.set(rid);
-            }
-            return;
-        }
-        if cur_unit != "Semua Unit"
-            && let Some(found) = all_rooms.iter().find(|r| r.name == cur_unit)
-            && let Ok(rid) = u32::try_from(found.id)
-            && (1..=38).contains(&rid)
-        {
-            set_local_room_id.set(rid);
-        }
-    });
+    // Right pane state: "live" (Live Capaian) | "detail" (Detail Baris)
+    let (right_tab, set_right_tab) = signal("live".to_string());
+    let (live_filter, set_live_filter) = signal("all".to_string()); // "all" | "attention"
+    let (selected_row_id, set_selected_row_id) = signal(Option::<String>::None);
 
-    let active_year = Signal::derive(move || match selected_year.get().parse::<i32>().ok() {
-        Some(2026) => 2026,
-        _ => 2027,
-    });
-
-    // Fetch real paginated rows from Neon Postgres via /api/v1/quality/logbook-records
-    let origin_fetch = api_origin.clone();
-    let token_fetch = user_token.clone();
-    Effect::new(move |_| {
-        let rid = local_room_id.get();
-        let yr = active_year.get();
-        let q = row_search_applied.get();
-        let page = page_index.get();
-        let _seq = refresh_seq.get();
-
-        if origin_fetch.trim().is_empty() || token_fetch.trim().is_empty() {
-            set_neon_rows.set(Vec::new());
-            set_neon_total.set(0);
-            set_rows_error.set(None);
-            return;
-        }
-        let origin_c = origin_fetch.clone();
-        let token_c = token_fetch.clone();
-        let offset = page.saturating_mul(PAGE_SIZE);
-        set_rows_loading.set(true);
-        set_rows_error.set(None);
-
-        spawn_local(async move {
-            let url = format!("{origin_c}/api/v1/quality/logbook-records");
-            let body = json!({
-                "room_id": i64::from(rid),
-                "profile_year": yr,
-                "search": q,
-                "limit": PAGE_SIZE,
-                "offset": offset,
-            });
-            match Request::post(&url)
-                .header("Authorization", &format!("Bearer {token_c}"))
-                .header("Content-Type", "application/json")
-                .body(body.to_string())
-            {
-                Ok(req) => match req.send().await {
-                    Ok(resp) if resp.ok() => match resp.json::<Value>().await {
-                        Ok(val) if val["status"].as_u64() == Some(200) => {
-                            let total = val["total"].as_u64().unwrap_or(0);
-                            let parsed: Vec<LogbookRow> = val["rows"]
-                                .as_array()
-                                .map(|arr| {
-                                    arr.iter()
-                                        .map(|item| LogbookRow {
-                                            id: item["id"].as_str().unwrap_or_default().to_string(),
-                                            room: rid,
-                                            year: yr,
-                                            status: item["status"]
-                                                .as_str()
-                                                .unwrap_or("ready")
-                                                .to_string(),
-                                            revision: item["revision"]
-                                                .as_u64()
-                                                .and_then(|n| u32::try_from(n).ok())
-                                                .unwrap_or(0),
-                                            fields: item
-                                                .get("fields")
-                                                .cloned()
-                                                .unwrap_or_else(|| json!({})),
-                                            answers: item
-                                                .get("answers")
-                                                .cloned()
-                                                .unwrap_or_else(|| json!({})),
-                                        })
-                                        .collect()
-                                })
-                                .unwrap_or_default();
-                            set_neon_total.set(total);
-                            set_neon_rows.set(parsed);
-                            set_rows_error.set(None);
-                        }
-                        Ok(_) => {
-                            set_rows_error.set(Some(
-                                "Format respons baris logbook dari Neon tidak valid.".to_string(),
-                            ));
-                        }
-                        Err(_) => {
-                            set_rows_error.set(Some(
-                                "Gagal membaca JSON baris logbook dari Neon.".to_string(),
-                            ));
-                        }
-                    },
-                    Ok(resp) => {
-                        set_rows_error.set(Some(format!(
-                            "Gagal memuat baris logbook dari Neon (HTTP {}).",
-                            resp.status()
-                        )));
-                    }
-                    Err(_) => {
-                        set_rows_error.set(Some(
-                            "Tidak dapat menghubungi gateway /api/v1/quality/logbook-records."
-                                .to_string(),
-                        ));
-                    }
-                },
-                Err(_) => {
-                    set_rows_error.set(Some(
-                        "Gagal membentuk permintaan ke /api/v1/quality/logbook-records."
-                            .to_string(),
-                    ));
-                }
-            }
-            set_rows_loading.set(false);
-        });
-    });
-
-    if tab == "capaian" {
-        return view! {
-            <QualityAchievementView
-                rooms=rooms
-                profiles=profiles
-                active_year=active_year
-                on_select_year=on_select_year
-                selected_unit=selected_unit
-                is_superadmin=is_superadmin
-                user_room_id=user_room_id
-                catalog_loading=catalog_loading
-                search_q=search_q
-                set_search_q=set_search_q
-                entries=local_entries
-                on_reload=on_reload
-            />
-        }
-        .into_any();
-    }
-
-    // Default tab: Form Logbook (38 units x 2026/2027)
-    let schema_stored = StoredValue::new(schema);
-    let (form_fields, set_form_fields) = signal(json!({}));
-    let (form_answers, set_form_answers) = signal(json!({}));
+    // 3-Tier Modal state (+ Data Baru / Edit) & Confirm Delete Modal
+    let (modal_open, set_modal_open) = signal(false);
     let (editing_target, set_editing_target) = signal(Option::<EditingTarget>::None);
-    let (form_status, set_form_status) = signal(Option::<(bool, String)>::None);
+    let (form_values, set_form_values) = signal(BTreeMap::<String, String>::new());
+    let (answer_values, set_answer_values) = signal(BTreeMap::<String, String>::new());
+    let (form_error, set_form_error) = signal(Option::<String>::None);
     let (form_saving, set_form_saving) = signal(false);
-    let (invalid_field, set_invalid_field) = signal(String::new());
+    let (toast_message, set_toast_message) = signal(Option::<String>::None);
+    let (delete_confirm_id, set_delete_confirm_id) = signal(Option::<String>::None);
 
-    // Reset form draft & pagination when switching unit or year
-    Effect::new(move |_| {
-        let _room = local_room_id.get();
-        let _yr = active_year.get();
-        set_form_fields.set(json!({}));
-        set_form_answers.set(json!({}));
-        set_editing_target.set(None);
-        set_form_status.set(None);
-        set_invalid_field.set(String::new());
-        set_page_index.set(0);
-    });
-
-    let scoped_profiles = Signal::derive(move || {
-        let rid = i64::from(local_room_id.get());
-        let yr = i64::from(active_year.get());
-        profiles
+    let active_year = Memo::new(move |_| parse_year(&selected_year.get()));
+    let active_room_id = Memo::new(move |_| {
+        let chosen = selected_unit.get();
+        if let Some(found) = rooms
             .get()
             .into_iter()
-            .filter(|p| p.room_id == Some(rid) && p.profile_year == Some(yr))
+            .find(|r| r.name == chosen || r.id.to_string() == chosen)
+            && let Ok(id) = u32::try_from(found.id)
+            && (1..=38).contains(&id)
+        {
+            return id;
+        }
+        local_room_id.get()
+    });
+
+    let active_room_name = Memo::new(move |_| {
+        let rid = i64::from(active_room_id.get());
+        rooms
+            .get()
+            .into_iter()
+            .find(|r| r.id == rid)
+            .map(|r| r.name)
+            .unwrap_or_else(|| format!("Unit {rid}"))
+    });
+
+    let active_profiles = Memo::new(move |_| {
+        let rid = i64::from(active_room_id.get());
+        let year = i64::from(active_year.get());
+        let all = profiles.get();
+        let mut filtered: Vec<QualityProfileItem> = all
+            .iter()
+            .filter(|p| p.room_id == Some(rid) && p.profile_year.unwrap_or(2026) == year)
+            .cloned()
+            .collect();
+        if filtered.is_empty()
+            && year == 2027
+            && RETAINED_2026_ROOMS.contains(&active_room_id.get())
+        {
+            filtered = all
+                .iter()
+                .filter(|p| p.room_id == Some(rid) && p.profile_year.unwrap_or(2026) == 2026)
+                .cloned()
+                .collect();
+        }
+        filtered.sort_by(|a, b| a.code.cmp(&b.code));
+        filtered
+    });
+
+    // Auto-fetch Neon rows + aggregates whenever room, year, search, month, page, or reload_tick changes.
+    {
+        let api_origin_fetch = api_origin.clone();
+        let token_fetch = user_token.clone();
+        Effect::new(move |_| {
+            let room = active_room_id.get();
+            let year = active_year.get();
+            let search = applied_search.get();
+            let month = selected_month.get();
+            let page = current_page.get().max(0);
+            let _tick = reload_tick.get();
+            let origin = api_origin_fetch.clone();
+            let token = token_fetch.clone();
+            set_rows_loading.set(true);
+            set_rows_error.set(None);
+            spawn_local(async move {
+                match fetch_neon_logbook_rows(
+                    origin,
+                    token,
+                    room,
+                    year,
+                    search,
+                    month,
+                    PAGE_SIZE,
+                    page * PAGE_SIZE,
+                )
+                .await
+                {
+                    Ok((total, rows, aggregates)) => {
+                        set_neon_total.set(total);
+                        set_neon_rows.set(rows);
+                        set_neon_aggregates.set(aggregates);
+                        set_rows_loading.set(false);
+                    }
+                    Err(err) => {
+                        set_rows_error.set(Some(err));
+                        set_rows_loading.set(false);
+                    }
+                }
+            });
+        });
+    }
+
+    // Live indicator cards derived from full-dataset Neon aggregates.
+    let live_cards = Memo::new(move |_| {
+        let aggs = neon_aggregates.get();
+        active_profiles
+            .get()
+            .into_iter()
+            .map(|p| {
+                let agg = aggs.get(&p.code).cloned().unwrap_or_default();
+                let lower = p.is_lower_is_better();
+                let num = if lower { agg.c3 } else { agg.c1 };
+                let den = agg.den;
+                let (rate, status_kind, status_label) = evaluate_indicator_status(&p, num, den);
+                LiveIndicatorCard {
+                    code: p.code,
+                    name: p.name,
+                    target_text: p.target,
+                    lower_is_better: lower,
+                    num,
+                    den,
+                    rate,
+                    status_kind,
+                    status_label,
+                }
+            })
             .collect::<Vec<_>>()
     });
 
-    let on_year_change = move |ev: web_sys::Event| {
-        let v = event_target_value(&ev);
-        if v == "2026" || v == "2027" {
-            set_page_index.set(0);
-            on_select_year.run(v);
-        }
+    // KPI Strip metrics.
+    let kpi_stats = Memo::new(move |_| {
+        let cards = live_cards.get();
+        let total_ind = cards.len();
+        let met_count = cards.iter().filter(|c| c.status_kind == "ok").count();
+        let attention_count = cards
+            .iter()
+            .filter(|c| matches!(c.status_kind, "warn" | "bad"))
+            .count();
+        let pos_rates: Vec<f64> = cards
+            .iter()
+            .filter(|c| !c.lower_is_better)
+            .filter_map(|c| c.rate)
+            .collect();
+        let avg_pos = if pos_rates.is_empty() {
+            None
+        } else {
+            Some(pos_rates.iter().sum::<f64>() / pos_rates.len() as f64)
+        };
+        (total_ind, met_count, avg_pos, attention_count)
+    });
+
+    let open_create_modal = move || {
+        set_editing_target.set(None);
+        set_form_values.set(BTreeMap::new());
+        set_answer_values.set(BTreeMap::new());
+        set_form_error.set(None);
+        set_modal_open.set(true);
     };
 
-    let on_room_change = move |ev: web_sys::Event| {
-        if let Ok(rid) = event_target_value(&ev).parse::<u32>()
-            && (1..=38).contains(&rid)
-        {
-            set_page_index.set(0);
-            set_local_room_id.set(rid);
-            if is_superadmin
-                && let Some(rm) = rooms
-                    .get_untracked()
-                    .into_iter()
-                    .find(|r| r.id == i64::from(rid))
-            {
-                on_select_unit.run(rm.name);
+    let open_edit_modal = move |row: LogbookRow| {
+        let mut fvals = BTreeMap::new();
+        if let Some(obj) = row.fields.as_object() {
+            for (k, v) in obj {
+                if let Some(s) = v.as_str() {
+                    fvals.insert(k.clone(), s.to_string());
+                } else if !v.is_null() {
+                    fvals.insert(k.clone(), v.to_string());
+                }
             }
         }
+        let mut avals = BTreeMap::new();
+        if let Some(obj) = row.answers.as_object() {
+            for (k, v) in obj {
+                let text = extract_answer_text(v);
+                if !text.is_empty() {
+                    avals.insert(k.clone(), text);
+                }
+            }
+        }
+        set_editing_target.set(Some(EditingTarget {
+            id: row.id,
+            revision: row.revision,
+        }));
+        set_form_values.set(fvals);
+        set_answer_values.set(avals);
+        set_form_error.set(None);
+        set_modal_open.set(true);
     };
 
-    let origin_save = StoredValue::new(api_origin);
-    let token_save = StoredValue::new(user_token);
+    let schema_for_submit = schema.clone();
+    let schema_for_table = schema.clone();
+    let schema_for_detail = schema.clone();
+    let schema_for_modal = schema.clone();
+    let api_origin_save = api_origin.clone();
+    let token_save = user_token.clone();
+
+    let submit_modal = Callback::new(move |keep_open_for_next: bool| {
+        let room = active_room_id.get();
+        let year = active_year.get();
+        let raw_fields = form_values.get();
+        let raw_answers = answer_values.get();
+        let fields_json = Value::Object(
+            raw_fields
+                .iter()
+                .map(|(k, v)| (k.clone(), Value::String(v.clone())))
+                .collect(),
+        );
+        let computed = compute_room_values(room, &fields_json, &schema_for_submit);
+        let mut merged_fields = raw_fields.clone();
+        for (k, v) in computed {
+            merged_fields.insert(k, v);
+        }
+        let merged_json = Value::Object(
+            merged_fields
+                .iter()
+                .map(|(k, v)| (k.clone(), Value::String(v.clone())))
+                .collect(),
+        );
+        let answers_json = Value::Object(
+            raw_answers
+                .iter()
+                .filter(|(_, v)| !v.trim().is_empty())
+                .map(|(k, v)| {
+                    let code = if v.contains("(Code 1)") {
+                        Some(1)
+                    } else if v.contains("(Code 2)") {
+                        Some(2)
+                    } else if v.contains("(Code 3)") {
+                        Some(3)
+                    } else {
+                        None
+                    };
+                    let val = match code {
+                        Some(c) => json!({ "code": c, "answer": v }),
+                        None => json!({ "answer": v }),
+                    };
+                    (k.clone(), val)
+                })
+                .collect(),
+        );
+
+        set_form_saving.set(true);
+        set_form_error.set(None);
+        let origin = api_origin_save.clone();
+        let token = token_save.clone();
+        let target = editing_target.get();
+        spawn_local(async move {
+            match save_neon_logbook_row(
+                origin,
+                token,
+                room,
+                year,
+                target,
+                merged_json,
+                answers_json,
+            )
+            .await
+            {
+                Ok(_) => {
+                    set_form_saving.set(false);
+                    set_reload_tick.update(|t| *t += 1);
+                    if keep_open_for_next {
+                        set_editing_target.set(None);
+                        set_form_values.set(BTreeMap::new());
+                        set_answer_values.set(BTreeMap::new());
+                        set_toast_message.set(Some(
+                            "Data tersimpan ke Neon. Siap untuk entri berikutnya.".to_string(),
+                        ));
+                    } else {
+                        set_modal_open.set(false);
+                        set_toast_message
+                            .set(Some("Data logbook berhasil disimpan ke Neon.".to_string()));
+                    }
+                }
+                Err(err) => {
+                    set_form_saving.set(false);
+                    set_form_error.set(Some(err));
+                }
+            }
+        });
+    });
+
+    let export_csv = move |_| {
+        let rows = neon_rows.get();
+        let room = active_room_id.get();
+        let year = active_year.get();
+        let profiles_list = active_profiles.get();
+        let mut header_cols = vec![
+            "ID".to_string(),
+            "Tanggal".to_string(),
+            "Status".to_string(),
+            "Identitas / Pasien".to_string(),
+            "Diagnosa / Keterangan".to_string(),
+        ];
+        for p in &profiles_list {
+            header_cols.push(p.code.clone());
+        }
+        let mut csv = header_cols
+            .iter()
+            .map(|c| csv_escape(c))
+            .collect::<Vec<_>>()
+            .join(",");
+        csv.push('\n');
+        for row in &rows {
+            let subject = row.fields["Nama Pasien"]
+                .as_str()
+                .or_else(|| row.fields["Alur layanan"].as_str())
+                .or_else(|| row.fields["Klinik"].as_str())
+                .or_else(|| row.fields["Gangguan IT"].as_str())
+                .or_else(|| row.fields["Nama Mahasiswa"].as_str())
+                .unwrap_or("-");
+            let diag = row.fields["Diagnosa Tegak"]
+                .as_str()
+                .or_else(|| row.fields["Diagnosa"].as_str())
+                .or_else(|| row.fields["Diagnosa IGD"].as_str())
+                .or_else(|| row.fields["Dokter"].as_str())
+                .unwrap_or("-");
+            let mut cols = vec![
+                row.id.clone(),
+                row.record_date.clone(),
+                row.status.clone(),
+                subject.to_string(),
+                diag.to_string(),
+            ];
+            for p in &profiles_list {
+                let ans = row
+                    .answers
+                    .get(&p.code)
+                    .map(extract_answer_text)
+                    .unwrap_or_default();
+                cols.push(ans);
+            }
+            csv.push_str(
+                &cols
+                    .iter()
+                    .map(|c| csv_escape(c))
+                    .collect::<Vec<_>>()
+                    .join(","),
+            );
+            csv.push('\n');
+        }
+        trigger_csv_download(&format!("aureka-logbook-room-{room}-{year}.csv"), &csv);
+    };
 
     view! {
-        <section id="unit-logbook" class="card workspace-form" style="display:flex;flex-direction:column;gap:18px;padding:20px">
-            // Top bar: title + year selector (2027 | 2026) + 38-unit selector
-            <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap">
-                <div>
-                    <h2 id="unit-title" style="margin:0;font-size:18px">
-                        {move || format!("Form Logbook Indikator Mutu · {}", active_year.get())}
-                    </h2>
-                    <p class="hint" style="margin:4px 0 0">
-                        {move || {
-                            let yr = active_year.get();
-                            let rid = local_room_id.get();
-                            if yr == 2027 && RETAINED_2026_ROOMS.contains(&rid) {
-                                "Skema 2027 aktif (retensi skema tervalidasi 2026 untuk unit ini)."
-                            } else if yr == 2027 {
-                                "Skema 2027 aktif — 38 unit, 5 measurement grain, kalkulasi otomatis setara Excel."
-                            } else {
-                                "Data & skema 2026 aktif — menampilkan baris nyata terimpor dari 31 unit di Neon PostgreSQL."
-                            }
-                        }}
-                    </p>
+        <div
+            class="qlw-root"
+            on:keydown=move |ev| {
+                if ev.key() == "Escape" {
+                    if delete_confirm_id.get().is_some() {
+                        set_delete_confirm_id.set(None);
+                    } else if modal_open.get() {
+                        set_modal_open.set(false);
+                    }
+                }
+            }
+        >
+            // 1. Single-Row Command Header
+            <header class="qlw-cmd-header">
+                <div class="qlw-cmd-title">
+                    <span class="qlw-cmd-icon" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="3" y="4" width="18" height="16" rx="2" />
+                            <line x1="7" y1="9" x2="17" y2="9" />
+                            <line x1="7" y1="13" x2="13" y2="13" />
+                            <line x1="7" y1="17" x2="11" y2="17" />
+                        </svg>
+                    </span>
+                    <div class="qlw-cmd-copy">
+                        <h2 class="qlw-h2">"Worksheet Indikator Mutu Unit"</h2>
+                        <div class="qlw-sync-meta">
+                            <span class=move || if rows_error.get().is_some() { "qlw-live-dot is-err" } else { "qlw-live-dot" } aria-hidden="true"></span>
+                            <span>
+                                {move || format!(
+                                    "Room {} · {} · Tahun {} · {} entri",
+                                    active_room_id.get(),
+                                    active_room_name.get(),
+                                    active_year.get(),
+                                    neon_total.get()
+                                )}
+                            </span>
+                        </div>
+                    </div>
                 </div>
 
-                <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">
-                    <label style="display:flex;flex-direction:column;gap:4px;font-size:12.5px;font-weight:600;min-width:110px">
-                        <span>"Tahun Logbook"</span>
-                        <select
-                            id="logbook-year-select"
-                            aria-label="Pilih Tahun Logbook"
-                            prop:value=move || active_year.get().to_string()
-                            on:change=on_year_change
-                        >
-                            <option value="2027" selected=move || active_year.get() == 2027>"2027"</option>
-                            <option value="2026" selected=move || active_year.get() == 2026>"2026"</option>
-                        </select>
-                    </label>
+                <div class="qlw-cmd-actions">
+                    <select
+                        class="qlw-select qlw-select-year"
+                        aria-label="Pilih Tahun"
+                        prop:value=move || selected_year.get()
+                        on:change=move |ev| {
+                            let val = event_target_value(&ev);
+                            set_current_page.set(0);
+                            set_selected_row_id.set(None);
+                            on_select_year.run(val);
+                        }
+                    >
+                        <option value="2026">"2026"</option>
+                        <option value="2027">"2027"</option>
+                    </select>
 
-                    <label style="display:flex;flex-direction:column;gap:4px;font-size:12.5px;font-weight:600;min-width:240px">
-                        <span>"Unit / Ruangan (38 Unit)"</span>
-                        <select
-                            id="logbook-unit-select"
-                            aria-label="Pilih Unit Logbook"
-                            disabled=!is_superadmin
-                            prop:value=move || local_room_id.get().to_string()
-                            on:change=on_room_change
-                        >
-                            {move || {
-                                let all_rooms = rooms.get();
-                                let cur_id = local_room_id.get();
-                                if all_rooms.is_empty() {
-                                    (1u32..=38u32)
-                                        .map(|rid| {
-                                            view! {
-                                                <option value=rid.to_string() selected=rid == cur_id>
-                                                    {format!("Unit {rid}")}
-                                                </option>
-                                            }
-                                        })
-                                        .collect_view()
-                                        .into_any()
-                                } else {
-                                    all_rooms
-                                        .into_iter()
-                                        .filter(|rm| is_superadmin || user_room_id.is_none() || user_room_id == Some(rm.id))
-                                        .map(|rm| {
-                                            let val = rm.id.to_string();
-                                            let sel = rm.id == i64::from(cur_id);
-                                            view! {
-                                                <option value=val selected=sel>
-                                                    {format!("{:02} · {}", rm.id, rm.name)}
-                                                </option>
-                                            }
-                                        })
-                                        .collect_view()
-                                        .into_any()
-                                }
-                            }}
-                        </select>
-                    </label>
+                    <select
+                        class="qlw-select qlw-select-unit"
+                        aria-label="Pilih Unit"
+                        disabled=move || !is_superadmin && rooms.get().len() <= 1
+                        prop:value=move || active_room_name.get()
+                        on:change=move |ev| {
+                            let val = event_target_value(&ev);
+                            if let Some(found) = rooms.get().into_iter().find(|r| r.name == val)
+                                && let Ok(id) = u32::try_from(found.id)
+                            {
+                                set_local_room_id.set(id);
+                            }
+                            set_current_page.set(0);
+                            set_selected_row_id.set(None);
+                            set_right_tab.set("live".to_string());
+                            on_select_unit.run(val);
+                        }
+                    >
+                        {move || {
+                            rooms.get().into_iter().map(|r| {
+                                let label = format!("{}. {}", r.id, r.name);
+                                let value = r.name;
+                                view! { <option value=value>{label}</option> }
+                            }).collect_view()
+                        }}
+                    </select>
 
                     <button
                         type="button"
-                        class="aureka-btn aureka-btn-secondary"
+                        class="qlw-btn qlw-btn-outline"
                         on:click=move |_| {
-                            set_refresh_seq.update(|n| *n += 1);
+                            set_reload_tick.update(|t| *t += 1);
                             on_reload.run(());
                         }
                     >
-                        "Muat Ulang Neon"
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polyline points="23 4 23 10 17 10" />
+                            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+                        </svg>
+                        <span>"Muat Ulang"</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        class="qlw-btn qlw-btn-outline"
+                        on:click=export_csv
+                    >
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                            <polyline points="7 10 12 15 17 10" />
+                            <line x1="12" y1="15" x2="12" y2="3" />
+                        </svg>
+                        <span>"Ekspor CSV"</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        class="qlw-btn qlw-btn-primary"
+                        on:click=move |_| open_create_modal()
+                    >
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <line x1="12" y1="5" x2="12" y2="19" />
+                            <line x1="5" y1="12" x2="19" y2="12" />
+                        </svg>
+                        <span>"+ Data Baru"</span>
                     </button>
                 </div>
-            </div>
+            </header>
 
-            // Unit summary banner (grain, column/field/indicator count, Neon row count badge)
-            {move || {
-                let rid = local_room_id.get();
-                let yr = active_year.get();
-                let unit_profiles = scoped_profiles.get();
-                let grain = episode::room_grain(rid).unwrap_or(logbook_form::Grain::PatientEpisode);
-                let (h_count, f_count, comp_count) = schema_stored.with_value(|sc| {
-                    let lay = &sc[rid.to_string()];
-                    let hc = lay["headers"].as_array().map_or(0, Vec::len);
-                    let fields = lay["fields"].as_array();
-                    let fc = fields.map_or(0, Vec::len);
-                    let cc = fields.map_or(0, |a| a.iter().filter(|f| f[1] == "computed").count());
-                    (hc, fc, cc)
-                });
-                let total_db = neon_total.get();
-                let imported_records: u64 = unit_profiles
-                    .iter()
-                    .filter_map(|p| p.imported_summary.as_ref().map(|s| s.records))
-                    .max()
-                    .unwrap_or(0);
-                let badge_count = total_db.max(imported_records);
-                view! {
-                    <div class="register-summary">
-                        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-                            <h3>{grain_label(grain)}</h3>
-                            <span class="chip info">{format!("Room {rid}")}</span>
-                            {(yr == 2027 && RETAINED_2026_ROOMS.contains(&rid)).then(|| view! {
-                                <span class="chip neutral">"Retensi Skema 2026"</span>
-                            })}
-                            {(badge_count > 0).then(|| view! {
-                                <span class="chip success">
-                                    {format!("{} entri {yr} di Neon", format_count(badge_count))}
-                                </span>
-                            })}
-                        </div>
-                        <span class="tabular-nums">
-                            {format!("{h_count} kolom · {f_count} isian ({comp_count} otomatis) · {} indikator", unit_profiles.len())}
-                        </span>
-                    </div>
-                }
-            }}
+            // Toast notification
+            {move || toast_message.get().map(|msg| view! {
+                <div class="qlw-toast" role="status">
+                    <span>{msg}</span>
+                    <button type="button" class="qlw-toast-close" on:click=move |_| set_toast_message.set(None)>"×"</button>
+                </div>
+            })}
 
-            // Interactive Form Input for ALL 38 units
-            {move || {
-                let rid = local_room_id.get();
-                let yr = active_year.get();
-                let unit_profiles = scoped_profiles.get();
-                let layout = schema_stored.with_value(|sc| sc[rid.to_string()].clone());
-                let field_defs = layout["fields"].as_array().cloned().unwrap_or_default();
-                let req_fields = episode::required_fields(rid);
-                let today_ref = format!("{yr}-01-01");
+            // 2. Mini KPI Strip (4 Cards, tabular-nums)
+            <section class="qlw-kpi-strip" aria-label="Ringkasan KPI Unit">
+                <article class="qlw-kpi-card">
+                    <span class="qlw-kpi-label">"Total Entri Logbook"</span>
+                    <strong class="qlw-kpi-value">{move || neon_total.get()}</strong>
+                    <span class="qlw-kpi-sub">{move || format!("Neon · Tahun {}", active_year.get())}</span>
+                </article>
+                <article class="qlw-kpi-card">
+                    <span class="qlw-kpi-label">"Indikator Terpenuhi"</span>
+                    <strong class="qlw-kpi-value">
+                        {move || {
+                            let (total_ind, met, _, _) = kpi_stats.get();
+                            format!("{met} / {total_ind}")
+                        }}
+                    </strong>
+                    <span class="qlw-kpi-sub">"Sesuai target unit"</span>
+                </article>
+                <article class="qlw-kpi-card">
+                    <span class="qlw-kpi-label">"Rata-Rata Capaian (Positif)"</span>
+                    <strong class="qlw-kpi-value">
+                        {move || {
+                            let (_, _, avg, _) = kpi_stats.get();
+                            avg.map(|v| format!("{v:.1}%")).unwrap_or_else(|| "—".to_string())
+                        }}
+                    </strong>
+                    <span class="qlw-kpi-sub">"Indikator Code 1"</span>
+                </article>
+                <article class="qlw-kpi-card">
+                    <span class="qlw-kpi-label">"Perlu Perhatian"</span>
+                    <strong class=move || {
+                        let (_, _, _, att) = kpi_stats.get();
+                        if att > 0 { "qlw-kpi-value is-warn" } else { "qlw-kpi-value is-ok" }
+                    }>
+                        {move || kpi_stats.get().3}
+                    </strong>
+                    <span class="qlw-kpi-sub">"Mendekati / di bawah target"</span>
+                </article>
+            </section>
 
-                let field_controls = field_defs.iter().map(|v| {
-                    let name = v[0].as_str().unwrap_or_default().to_owned();
-                    let kind = v[1].as_str().unwrap_or("text").to_owned();
-                    let is_req = req_fields.contains(&name.as_str());
-
-                    if kind == "computed" {
-                        let cname = name.clone();
-                        let tref = today_ref.clone();
-                        return view! {
-                            <label>
-                                <span>{format!("{name} (Otomatis)")}</span>
-                                <input
-                                    type="text"
-                                    readonly
-                                    style="background:var(--soft);font-weight:600"
-                                    prop:value=move || {
-                                        form_fields.with(|f| {
-                                            logbook_layout::computed_display(rid, &cname, f, &tref)
-                                                .unwrap_or_else(|| "—".to_string())
-                                        })
-                                    }
-                                />
-                            </label>
-                        }.into_any();
-                    }
-
-                    let key_read = name.clone();
-                    let key_write = name.clone();
-                    let key_err = name.clone();
-                    let check_dx = episode::DIAGNOSIS.contains(&name.as_str());
-                    let profiles_for_dx = unit_profiles.clone();
-
-                    let on_val = move |val: String| {
-                        set_form_fields.update(|f| {
-                            if let Some(obj) = f.as_object_mut() {
-                                obj.insert(key_write.clone(), json!(val));
-                            }
-                        });
-                        set_invalid_field.set(String::new());
-                        set_form_status.set(None);
-                        if check_dx {
-                            let dx = form_fields.with_untracked(current_diagnosis);
-                            set_form_answers.update(|ans| {
-                                if let Some(obj) = ans.as_object_mut() {
-                                    for p in &profiles_for_dx {
-                                        if !logbook_form::applicable(&p.category, &dx) {
-                                            obj.remove(&p.code);
-                                        }
-                                    }
-                                }
-                            });
-                        }
-                    };
-
-                    let has_err = move || invalid_field.with(|k| *k == key_err).then_some("true");
-                    let cur_val = move || form_fields.with(|f| field_str(f, &key_read).to_owned());
-
-                    let control = if kind == "select" {
-                        let opts = episode::field_options(rid, &name);
-                        if opts.is_empty() {
-                            view! {
-                                <input
-                                    type="text"
-                                    aria-invalid=has_err
-                                    required=is_req
-                                    autocomplete="off"
-                                    placeholder=format!("Isi {name}")
-                                    prop:value=cur_val
-                                    on:input=move |ev| on_val(event_target_value(&ev))
-                                />
-                            }.into_any()
-                        } else {
-                            let placeholder = format!("Pilih {name}");
-                            view! {
-                                <select
-                                    aria-invalid=has_err
-                                    required=is_req
-                                    prop:value=cur_val
-                                    on:change=move |ev| on_val(event_target_value(&ev))
-                                >
-                                    <option value="">{placeholder}</option>
-                                    {opts.into_iter().map(|opt| {
-                                        let opt_val = opt.clone();
-                                        view! { <option value=opt_val>{opt}</option> }
-                                    }).collect_view()}
-                                </select>
-                            }.into_any()
-                        }
-                    } else if kind == "textarea" {
-                        view! {
-                            <textarea
-                                aria-invalid=has_err
-                                required=is_req
-                                autocomplete="off"
-                                style="min-height:76px;height:76px"
-                                prop:value=cur_val
-                                on:input=move |ev| on_val(event_target_value(&ev))
-                            ></textarea>
-                        }.into_any()
-                    } else {
-                        view! {
+            // 3. Split-Pane Master-Detail (70% Left / 30% Right)
+            <div class="qlw-split-pane">
+                // LEFT PANE (70%) — Register Data Logbook
+                <section class="qlw-pane-left" aria-label="Register Data Logbook">
+                    <div class="qlw-toolbar">
+                        <div class="qlw-search-wrap">
+                            <svg class="qlw-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <circle cx="11" cy="11" r="8" />
+                                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                            </svg>
                             <input
-                                type=kind
-                                aria-invalid=has_err
-                                required=is_req
-                                autocomplete="off"
-                                prop:value=cur_val
-                                on:input=move |ev| on_val(event_target_value(&ev))
+                                type="search"
+                                class="qlw-search-input"
+                                placeholder="Cari Nama Pasien, No. RM, Diagnosa, Dokter, atau Unit..."
+                                prop:value=move || search_query.get()
+                                on:input=move |ev| set_search_query.set(event_target_value(&ev))
+                                on:keydown=move |ev| {
+                                    if ev.key() == "Enter" {
+                                        set_current_page.set(0);
+                                        set_applied_search.set(search_query.get());
+                                    }
+                                }
                             />
-                        }.into_any()
-                    };
-
-                    view! {
-                        <label>
-                            <span>{name}{is_req.then_some(" *")}</span>
-                            {control}
-                        </label>
-                    }.into_any()
-                }).collect_view();
-
-                // Dynamic indicator answer controls
-                let indicator_controls = unit_profiles.iter().map(|prof| {
-                    let eng = prof.as_engine_profile();
-                    let code = prof.code.clone();
-                    let label_title = format!("{} · {}", prof.code, prof.name);
-                    let category = prof.category.clone();
-                    let dir_tag = prof.direction_label();
-                    let target_tag = prof.target.clone();
-                    let is_free_event = prof.schema_json["input_mode"] == "free_text_event";
-
-                    if is_free_event {
-                        let c_read = code.clone();
-                        let c_sel = code.clone();
-                        let c_txt = code.clone();
-                        let c_txt_read = code.clone();
-                        let cat_vis = category.clone();
-                        return view! {
-                            <div
-                                class="portal-card"
-                                style="display:flex;flex-direction:column;gap:8px"
-                                hidden=move || !form_fields.with(|f| logbook_form::applicable(&cat_vis, &current_diagnosis(f)))
-                            >
-                                <strong style="font-size:13px">{label_title}</strong>
-                                <div style="display:flex;gap:6px;flex-wrap:wrap">
-                                    <span class="chip neutral">{dir_tag}</span>
-                                    <span class="chip info">{format!("Target: {target_tag}")}</span>
-                                </div>
-                                <select
-                                    prop:value=move || {
-                                        form_answers.with(|a| match a[&c_read]["code"].as_i64() {
-                                            Some(1) => "none".to_string(),
-                                            Some(3) => "event".to_string(),
-                                            _ => String::new(),
-                                        })
-                                    }
-                                    on:change=move |ev| {
-                                        let v = event_target_value(&ev);
-                                        set_form_answers.update(|a| {
-                                            if let Some(obj) = a.as_object_mut() {
-                                                match v.as_str() {
-                                                    "none" => {
-                                                        obj.insert(c_sel.clone(), json!({"answer":"Tidak terjadi kekosongan obat","code":1,"free_text":""}));
-                                                    }
-                                                    "event" => {
-                                                        obj.insert(c_sel.clone(), json!({"answer":"Terjadi kekosongan obat","code":3,"free_text":""}));
-                                                    }
-                                                    _ => {
-                                                        obj.remove(&c_sel);
-                                                    }
-                                                }
-                                            }
-                                        });
-                                        set_form_status.set(None);
-                                    }
-                                >
-                                    <option value="">"Belum diamati"</option>
-                                    <option value="none">"Tidak terjadi kekosongan (Code 1)"</option>
-                                    <option value="event">"Terjadi kekosongan (Code 3)"</option>
-                                </select>
-                                <input
-                                    type="text"
-                                    placeholder="Nama obat jika terjadi kekosongan"
-                                    prop:value=move || form_answers.with(|a| a[&c_txt_read]["free_text"].as_str().unwrap_or_default().to_owned())
-                                    on:input=move |ev| {
-                                        let v = event_target_value(&ev);
-                                        set_form_answers.update(|a| {
-                                            if a[&c_txt].is_object() {
-                                                a[&c_txt]["free_text"] = json!(v);
-                                            }
-                                        });
-                                    }
-                                />
-                            </div>
-                        }.into_any();
-                    }
-
-                    let choices = logbook_form::choices(&eng, &[]);
-                    let choices_data: Vec<(String, String, Option<i64>)> = choices
-                        .iter()
-                        .map(|c| (c.label.clone(), c.answer.clone(), c.code))
-                        .collect();
-                    let choices_for_change = choices_data.clone();
-                    let code_read = code.clone();
-                    let code_write = code.clone();
-                    let cat_vis = category.clone();
-                    let choices_read = choices_data.clone();
-
-                    view! {
-                        <label
-                            hidden=move || !form_fields.with(|f| logbook_form::applicable(&cat_vis, &current_diagnosis(f)))
-                            style="display:flex;flex-direction:column;gap:6px"
-                        >
-                            <span style="font-size:13px;font-weight:600">{label_title}</span>
-                            <span class="hint" style="font-size:11.5px">{format!("{dir_tag} · Target {target_tag}")}</span>
-                            <select
-                                prop:value=move || {
-                                    form_answers.with(|a| {
-                                        let ans = a[&code_read]["answer"].as_str().unwrap_or_default();
-                                        let c = a[&code_read]["code"].as_i64();
-                                        choices_read
-                                            .iter()
-                                            .position(|(_, ca, cc)| ca == ans && (*cc == c || c.is_none()))
-                                            .map(|i| i.to_string())
-                                            .unwrap_or_default()
-                                    })
-                                }
-                                on:change=move |ev| {
-                                    let idx = event_target_value(&ev).parse::<usize>().ok();
-                                    set_form_answers.update(|a| {
-                                        if let Some(obj) = a.as_object_mut() {
-                                            if let Some((_, ans_text, code_val)) = idx.and_then(|i| choices_for_change.get(i)) {
-                                                obj.insert(
-                                                    code_write.clone(),
-                                                    json!({"answer": ans_text, "code": code_val}),
-                                                );
-                                            } else {
-                                                obj.remove(&code_write);
-                                            }
-                                        }
-                                    });
-                                    set_form_status.set(None);
-                                }
-                            >
-                                <option value="">"Belum dinilai"</option>
-                                {choices_data.into_iter().enumerate().map(|(i, (lbl, _, _))| {
-                                    view! { <option value=i.to_string()>{lbl}</option> }
-                                }).collect_view()}
-                            </select>
-                        </label>
-                    }.into_any()
-                }).collect_view();
-
-                let computed_names: Vec<String> = field_defs
-                    .iter()
-                    .filter(|v| v[1] == "computed")
-                    .map(|v| v[0].as_str().unwrap_or_default().to_owned())
-                    .collect();
-                let profiles_for_submit = unit_profiles.clone();
-                let on_submit = move |ev: web_sys::SubmitEvent| {
-                    ev.prevent_default();
-                    if form_saving.get_untracked() {
-                        return;
-                    }
-                    let mut values = form_fields.get_untracked();
-                    let tref = format!("{yr}-01-01");
-                    if let Some(obj) = values.as_object_mut() {
-                        let snap = Value::Object(obj.clone());
-                        for cname in &computed_names {
-                            if let Some(calc) = logbook_layout::computed_display(rid, cname, &snap, &tref) {
-                                obj.insert(cname.clone(), json!(calc));
-                            }
-                        }
-                    }
-                    let mut ans = form_answers.get_untracked();
-                    let dx = current_diagnosis(&values);
-                    if let Some(obj) = ans.as_object_mut() {
-                        for p in &profiles_for_submit {
-                            if !logbook_form::applicable(&p.category, &dx) {
-                                obj.remove(&p.code);
-                            }
-                        }
-                    }
-                    let draft_req = json!({
-                        "room": rid,
-                        "profile_year": yr,
-                        "save": {
-                            "id": "00000000-0000-4000-8000-000000000001",
-                            "revision": 0,
-                            "catalog": "a".repeat(64),
-                            "fields": values,
-                            "answers": ans,
-                        }
-                    });
-                    match serde_json::from_value::<episode::Request>(draft_req) {
-                        Ok(req) => {
-                            if let Err(err) = req.validate() {
-                                use episode::Invalid;
-                                let adm = episode::admission(rid).unwrap_or("Tanggal");
-                                let (fld, msg) = match err {
-                                    Invalid::Required(k) => (k, format!("Kolom wajib '{k}' belum diisi.")),
-                                    Invalid::Field(k) => (k, format!("Periksa format atau pilihan kolom '{k}'.")),
-                                    Invalid::AdmissionYear => (adm, format!("Kolom '{adm}' harus berada pada tahun {yr}.")),
-                                    Invalid::Chronology("Tanggal Lahir") => ("Tanggal Lahir", format!("Tanggal Lahir tidak boleh setelah {adm}.")),
-                                    Invalid::Chronology(k) => (k, format!("'{k}' tidak boleh lebih awal dari {adm}.")),
-                                    Invalid::Answer => ("", "Periksa pilihan indikator atau keterangan obat kosong.".to_string()),
-                                    _ => ("", "Periksa kembali kelengkapan isian formulir.".to_string()),
-                                };
-                                set_invalid_field.set(fld.to_owned());
-                                set_form_status.set(Some((false, msg)));
-                                return;
-                            }
-                        }
-                        Err(_) => {
-                            set_form_status.set(Some((false, "Format formulir tidak valid. Periksa kembali isian.".to_string())));
-                            return;
-                        }
-                    }
-
-                    let target = editing_target.get_untracked();
-                    let origin = origin_save.get_value();
-                    let token = token_save.get_value();
-                    set_form_saving.set(true);
-                    set_form_status.set(Some((true, "Menyimpan catatan ke Neon PostgreSQL…".to_string())));
-                    spawn_local(async move {
-                        match persist_record_to_neon(&origin, &token, rid, yr, target.clone(), values.clone(), ans.clone()).await {
-                            Ok((_saved_id, rev)) => {
-                                set_editing_target.set(None);
-                                set_form_fields.set(json!({}));
-                                set_form_answers.set(json!({}));
-                                set_invalid_field.set(String::new());
-                                set_form_status.set(Some((
-                                    true,
-                                    format!("Catatan tersimpan permanen ke Neon PostgreSQL (revisi {rev}). Memuat ulang daftar…"),
-                                )));
-                                set_page_index.set(0);
-                                set_refresh_seq.update(|n| *n += 1);
-                            }
-                            Err(err_msg) => {
-                                // Keep input in local session register so user never loses work
-                                if let Some(t) = target {
-                                    set_local_entries.update(|list| {
-                                        if let Some(item) = list.iter_mut().find(|e| e.id == t.id) {
-                                            item.fields = values.clone();
-                                            item.answers = ans.clone();
-                                        }
-                                    });
-                                } else {
-                                    let lid = next_local_id.get_untracked();
-                                    set_next_local_id.set(lid + 1);
-                                    set_local_entries.update(|list| {
-                                        list.insert(0, LogbookRow {
-                                            id: format!("local-{lid}"),
-                                            room: rid,
-                                            year: yr,
-                                            status: "draft".to_string(),
-                                            revision: 0,
-                                            fields: values.clone(),
-                                            answers: ans.clone(),
-                                        });
-                                    });
-                                }
-                                set_editing_target.set(None);
-                                set_form_fields.set(json!({}));
-                                set_form_answers.set(json!({}));
-                                set_invalid_field.set(String::new());
-                                set_form_status.set(Some((
-                                    false,
-                                    format!("{err_msg} Catatan disimpan sementara di sesi browser."),
-                                )));
-                            }
-                        }
-                        set_form_saving.set(false);
-                    });
-                };
-
-                view! {
-                    <form on:submit=on_submit style="display:flex;flex-direction:column;gap:16px">
-                        <fieldset disabled=move || form_saving.get() style="border:1px solid var(--border);border-radius:10px;padding:16px">
-                            <legend style="font-weight:700;padding:0 8px">
-                                {move || match editing_target.get() {
-                                    Some(t) => format!("Edit Catatan (rev {}) · Room {rid} ({yr})", t.revision),
-                                    None => format!("Input Data Logbook · Room {rid} ({yr})"),
-                                }}
-                            </legend>
-                            <p class="hint" style="margin:0 0 12px">
-                                "Kolom bertanda * wajib diisi. Kolom bertanda (Otomatis) dihitung langsung mengikuti rumus Excel 2027."
-                            </p>
-                            <div class="episode-grid">{field_controls}</div>
-
-                            <h3 style="margin:18px 0 10px;font-size:15px">
-                                {format!("Penilaian Indikator Mutu ({} indikator aktif {yr})", unit_profiles.len())}
-                            </h3>
-                            {if unit_profiles.is_empty() {
-                                view! {
-                                    <p class="hint">
-                                        {if catalog_loading.get() {
-                                            "Memuat profil indikator dari Neon PostgreSQL…"
-                                        } else {
-                                            "Belum ada profil indikator untuk unit & tahun ini. Klik 'Muat Ulang Neon'."
-                                        }}
-                                    </p>
-                                }.into_any()
-                            } else {
-                                view! { <div class="episode-grid">{indicator_controls}</div> }.into_any()
-                            }}
-
-                            {move || form_status.get().map(|(ok, msg)| {
-                                let cls = if ok { "chip success" } else { "chip danger" };
-                                view! {
-                                    <div style="margin-top:12px">
-                                        <span class=cls role="status">{msg}</span>
-                                    </div>
-                                }
-                            })}
-
-                            <div class="episode-actions" style="display:flex;gap:10px;margin-top:16px;flex-wrap:wrap">
-                                <button type="submit" class="aureka-btn aureka-btn-primary" disabled=move || form_saving.get()>
-                                    {move || if form_saving.get() {
-                                        "Menyimpan ke Neon…"
-                                    } else if editing_target.get().is_some() {
-                                        "Perbarui Catatan"
-                                    } else {
-                                        "Simpan ke Register Logbook"
-                                    }}
-                                </button>
+                            {move || (!search_query.get().is_empty()).then(|| view! {
                                 <button
                                     type="button"
-                                    class="aureka-btn aureka-btn-secondary"
+                                    class="qlw-search-clear"
+                                    aria-label="Hapus pencarian"
                                     on:click=move |_| {
-                                        set_form_fields.set(json!({}));
-                                        set_form_answers.set(json!({}));
-                                        set_editing_target.set(None);
-                                        set_form_status.set(None);
-                                        set_invalid_field.set(String::new());
+                                        set_search_query.set(String::new());
+                                        set_applied_search.set(String::new());
+                                        set_current_page.set(0);
                                     }
-                                >
-                                    "Reset Form"
-                                </button>
-                            </div>
-                        </fieldset>
-                    </form>
-                }
-            }}
-
-            // Register table backed by real Neon Postgres rows + search + pagination
-            {move || {
-                let rid = local_room_id.get();
-                let yr = active_year.get();
-                let headers: Vec<String> = schema_stored.with_value(|sc| {
-                    sc[rid.to_string()]["headers"]
-                        .as_array()
-                        .map(|a| a.iter().filter_map(Value::as_str).map(ToOwned::to_owned).collect())
-                        .unwrap_or_default()
-                });
-                let db_rows = neon_rows.get();
-                let total = neon_total.get();
-                let page = page_index.get();
-                let is_loading = rows_loading.get();
-                let err_opt = rows_error.get();
-
-                let mut combined: Vec<LogbookRow> = local_entries
-                    .get()
-                    .into_iter()
-                    .filter(|e| e.room == rid && e.year == yr)
-                    .collect();
-                combined.extend(db_rows);
-
-                let start_idx = if total == 0 {
-                    0u64
-                } else {
-                    (page as u64) * (PAGE_SIZE as u64) + 1
-                };
-                let end_idx = ((page as u64) * (PAGE_SIZE as u64) + (combined.len() as u64)).min(total.max(combined.len() as u64));
-                let has_prev = page > 0;
-                let has_next = ((page as u64 + 1) * (PAGE_SIZE as u64)) < total;
-                let tref = format!("{yr}-01-01");
-                let colspan = headers.len().max(1).to_string();
-
-                let on_search_submit = move |ev: web_sys::SubmitEvent| {
-                    ev.prevent_default();
-                    set_page_index.set(0);
-                    set_row_search_applied.set(row_search_input.get_untracked().trim().to_string());
-                };
-
-                view! {
-                    <div style="display:flex;flex-direction:column;gap:10px">
-                        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
-                            <div>
-                                <h3 style="margin:0;font-size:15px">
-                                    {format!("Register Data Logbook · Room {rid} ({yr})")}
-                                </h3>
-                                <p class="hint tabular-nums" style="margin:2px 0 0;font-size:12.5px">
-                                    {if is_loading {
-                                        "Memuat baris logbook dari Neon PostgreSQL…".to_string()
-                                    } else if total > 0 {
-                                        format!(
-                                            "Menampilkan {}–{} dari {} entri · {}",
-                                            format_count(start_idx),
-                                            format_count(end_idx),
-                                            format_count(total),
-                                            yr
-                                        )
-                                    } else if !combined.is_empty() {
-                                        format!("Menampilkan {} entri sesi · {}", combined.len(), yr)
-                                    } else {
-                                        format!("Belum ada entri di Neon untuk Room {rid} tahun {yr}.")
-                                    }}
-                                </p>
-                            </div>
-
-                            <form on:submit=on_search_submit style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-                                <input
-                                    type="search"
-                                    class="aureka-ws-search"
-                                    placeholder="Cari Nama Pasien / No. RM / Diagnosa…"
-                                    aria-label="Cari baris logbook"
-                                    prop:value=move || row_search_input.get()
-                                    on:input=move |ev| set_row_search_input.set(event_target_value(&ev))
-                                />
-                                <button type="submit" class="aureka-btn aureka-btn-secondary">
-                                    "Cari"
-                                </button>
-                                {move || (!row_search_applied.get().is_empty()).then(|| view! {
-                                    <button
-                                        type="button"
-                                        class="aureka-btn aureka-btn-secondary"
-                                        on:click=move |_| {
-                                            set_row_search_input.set(String::new());
-                                            set_row_search_applied.set(String::new());
-                                            set_page_index.set(0);
-                                        }
-                                    >
-                                        "Reset"
-                                    </button>
-                                })}
-                            </form>
+                                >"×"</button>
+                            })}
                         </div>
 
-                        {err_opt.map(|e| view! {
-                            <div><span class="chip danger" role="alert">{e}</span></div>
-                        })}
+                        <select
+                            class="qlw-select qlw-select-month"
+                            aria-label="Filter Bulan"
+                            prop:value=move || selected_month.get().map(|m| m.to_string()).unwrap_or_default()
+                            on:change=move |ev| {
+                                let raw = event_target_value(&ev);
+                                set_selected_month.set(raw.parse::<i32>().ok());
+                                set_current_page.set(0);
+                            }
+                        >
+                            <option value="">"Semua Bulan"</option>
+                            {MONTHS_ID.iter().map(|(num, name)| {
+                                let v = num.to_string();
+                                view! { <option value=v>{*name}</option> }
+                            }).collect_view()}
+                        </select>
 
-                        <div class="table-scroll staff-table record-table">
-                            <table class="portal-table">
-                                <thead>
-                                    <tr>
-                                        {headers.iter().map(|h| view! { <th scope="col">{h.clone()}</th> }).collect_view()}
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {if is_loading && combined.is_empty() {
-                                        view! {
-                                            <tr>
-                                                <td colspan=colspan style="text-align:center;color:var(--muted)">
-                                                    "Memuat data baris dari Neon PostgreSQL…"
-                                                </td>
-                                            </tr>
-                                        }.into_any()
-                                    } else if combined.is_empty() {
-                                        view! {
-                                            <tr>
-                                                <td colspan=colspan style="text-align:center;color:var(--muted)">
-                                                    {if yr == 2026 {
-                                                        "Tidak ada baris yang cocok pada filter pencarian ini."
-                                                    } else {
-                                                        "Belum ada entri tahun 2027. Lengkapi formulir di atas lalu klik Simpan ke Register Logbook."
-                                                    }}
-                                                </td>
-                                            </tr>
-                                        }.into_any()
-                                    } else {
-                                        let row_offset = (page as usize) * (PAGE_SIZE as usize);
-                                        combined.into_iter().enumerate().map(|(idx, ent)| {
-                                            let ent_edit = ent.clone();
-                                            let row_headers = headers.clone();
-                                            let tref_row = tref.clone();
-                                            let (badge_cls, badge_lbl) = row_status_badge(&ent.status, yr);
+                        <button
+                            type="button"
+                            class="qlw-btn qlw-btn-outline"
+                            on:click=move |_| {
+                                set_current_page.set(0);
+                                set_applied_search.set(search_query.get());
+                            }
+                        >"Cari"</button>
+
+                        <span class="qlw-row-counter">
+                            {move || {
+                                let total = neon_total.get();
+                                if total == 0 {
+                                    "0 entri".to_string()
+                                } else {
+                                    let start = (current_page.get() * PAGE_SIZE) as u64 + 1;
+                                    let end = (start + neon_rows.get().len() as u64).saturating_sub(1).min(total);
+                                    format!("Menampilkan {start}–{end} dari {total} entri")
+                                }
+                            }}
+                        </span>
+                    </div>
+
+                    // Non-destructive Error Banner
+                    {move || rows_error.get().map(|err| view! {
+                        <div class="qlw-error-banner" role="alert">
+                            <span>{err}</span>
+                            <button
+                                type="button"
+                                class="qlw-btn qlw-btn-outline"
+                                on:click=move |_| set_reload_tick.update(|t| *t += 1)
+                            >"Coba Lagi"</button>
+                        </div>
+                    })}
+
+                    // Table Container
+                    <div class="qlw-table-wrap">
+                        {move || {
+                            if rows_loading.get() || catalog_loading.get() {
+                                return view! {
+                                    <div class="qlw-skeleton-list" aria-busy="true" aria-label="Memuat data logbook">
+                                        {(0..6).map(|_| view! {
+                                            <div class="qlw-skeleton-row"></div>
+                                        }).collect_view()}
+                                    </div>
+                                }.into_any();
+                            }
+                            let rows = neon_rows.get();
+                            if rows.is_empty() {
+                                return view! {
+                                    <div class="qlw-empty-state">
+                                        <p class="qlw-empty-title">"Belum ada entri logbook untuk filter ini."</p>
+                                        <p class="qlw-empty-sub">"Tambahkan data baru atau ubah filter bulan/pencarian."</p>
+                                        <button
+                                            type="button"
+                                            class="qlw-btn qlw-btn-primary"
+                                            on:click=move |_| open_create_modal()
+                                        >"+ Tambah Data Pertama"</button>
+                                    </div>
+                                }.into_any();
+                            }
+                            let ind_count = active_profiles.get().len();
+                            let _ = &schema_for_table;
+                            view! {
+                                <table class="qlw-table">
+                                    <thead>
+                                        <tr>
+                                            <th>"Tanggal"</th>
+                                            <th>"Identitas / Subjek"</th>
+                                            <th>"Diagnosa / Detail"</th>
+                                            <th>"Kalkulasi"</th>
+                                            <th>"Indikator"</th>
+                                            <th>"Status"</th>
+                                            <th class="qlw-col-actions">"Aksi"</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {rows.into_iter().map(|row| {
+                                            let rid = row.id.clone();
+                                            let rid_click = row.id.clone();
+                                            let rid_del = row.id.clone();
+                                            let row_edit = row.clone();
+                                            let date_str = if row.record_date.is_empty() {
+                                                row.fields["Tanggal Masuk"].as_str()
+                                                    .or_else(|| row.fields["Tanggal"].as_str())
+                                                    .unwrap_or("-")
+                                                    .to_string()
+                                            } else {
+                                                row.record_date.clone()
+                                            };
+                                            let subject = row.fields["Nama Pasien"].as_str()
+                                                .or_else(|| row.fields["Alur layanan"].as_str())
+                                                .or_else(|| row.fields["Klinik"].as_str())
+                                                .or_else(|| row.fields["Gangguan IT"].as_str())
+                                                .or_else(|| row.fields["Nama Mahasiswa"].as_str())
+                                                .or_else(|| row.fields["Insiden yang Terjadi"].as_str())
+                                                .unwrap_or("-")
+                                                .to_string();
+                                            let rm = row.fields["No. Rekam Medis"].as_str()
+                                                .or_else(|| row.fields["No. RM"].as_str())
+                                                .unwrap_or("")
+                                                .to_string();
+                                            let diag = row.fields["Diagnosa Tegak"].as_str()
+                                                .or_else(|| row.fields["Diagnosa"].as_str())
+                                                .or_else(|| row.fields["Diagnosa IGD"].as_str())
+                                                .or_else(|| row.fields["Dokter"].as_str())
+                                                .unwrap_or("-")
+                                                .to_string();
+                                            let computed = compute_room_values(row.room, &row.fields, &schema_for_table);
+                                            let calc_text = computed
+                                                .into_iter()
+                                                .next()
+                                                .map(|(k, v)| format!("{k}: {v}"))
+                                                .unwrap_or_else(|| "—".to_string());
+                                            let answered = row.answers.as_object().map(|m| m.len()).unwrap_or(0);
+                                            let status_label = match row.status.as_str() {
+                                                "imported" => "Terimpor 2026",
+                                                "ready" | "validated" | "submitted" => "Tersimpan",
+                                                _ => "Draft",
+                                            };
+                                            let status_cls = match row.status.as_str() {
+                                                "imported" => "qlw-badge is-info",
+                                                "ready" | "validated" | "submitted" => "qlw-badge is-ok",
+                                                _ => "qlw-badge is-warn",
+                                            };
                                             view! {
-                                                <tr>
-                                                    {row_headers.into_iter().map(|h| {
-                                                        if h == "Tindakan" {
-                                                            let e_clone = ent_edit.clone();
-                                                            return view! {
-                                                                <td style="white-space:nowrap">
-                                                                    <button
-                                                                        type="button"
-                                                                        class="aureka-link-btn"
-                                                                        on:click=move |_| {
-                                                                            set_form_fields.set(e_clone.fields.clone());
-                                                                            set_form_answers.set(e_clone.answers.clone());
-                                                                            set_editing_target.set(Some(EditingTarget {
-                                                                                id: e_clone.id.clone(),
-                                                                                revision: e_clone.revision,
-                                                                            }));
-                                                                            set_form_status.set(None);
-                                                                        }
-                                                                    >
-                                                                        "Edit"
-                                                                    </button>
-                                                                </td>
-                                                            }.into_any();
+                                                <tr
+                                                    class=move || {
+                                                        if selected_row_id.get().as_deref() == Some(rid.as_str()) {
+                                                            "qlw-row selected-row"
+                                                        } else {
+                                                            "qlw-row"
                                                         }
-                                                        if h == "Status" {
-                                                            return view! {
-                                                                <td><span class=badge_cls>{badge_lbl.clone()}</span></td>
-                                                            }.into_any();
-                                                        }
-                                                        let val = match h.as_str() {
-                                                            "No." => (row_offset + idx + 1).to_string(),
-                                                            "Indikator terisi" | "Pengukuran terisi" => {
-                                                                ent.answers.as_object().map_or(0, serde_json::Map::len).to_string()
-                                                            }
-                                                            other => {
-                                                                let s = field_str(&ent.fields, other).to_owned();
-                                                                if s.is_empty() {
-                                                                    logbook_layout::computed_display(rid, other, &ent.fields, &tref_row)
-                                                                        .unwrap_or_else(|| "—".to_string())
-                                                                } else {
-                                                                    s
-                                                                }
-                                                            }
-                                                        };
-                                                        view! { <td>{if val.is_empty() { "—".to_string() } else { val }}</td> }.into_any()
-                                                    }).collect_view()}
+                                                    }
+                                                    on:click=move |_| {
+                                                        set_selected_row_id.set(Some(rid_click.clone()));
+                                                        set_right_tab.set("detail".to_string());
+                                                    }
+                                                >
+                                                    <td class="qlw-num">{date_str}</td>
+                                                    <td>
+                                                        <div class="qlw-cell-main">{subject}</div>
+                                                        {(!rm.is_empty()).then(|| view! { <div class="qlw-cell-sub">{rm}</div> })}
+                                                    </td>
+                                                    <td class="qlw-cell-diag">{diag}</td>
+                                                    <td class="qlw-cell-calc">{calc_text}</td>
+                                                    <td class="qlw-num">
+                                                        <span class="qlw-badge is-neutral">{format!("{answered}/{ind_count}")}</span>
+                                                    </td>
+                                                    <td><span class=status_cls>{status_label}</span></td>
+                                                    <td class="qlw-col-actions" on:click=move |ev| ev.stop_propagation()>
+                                                        <button
+                                                            type="button"
+                                                            class="qlw-btn-ghost"
+                                                            on:click=move |_| open_edit_modal(row_edit.clone())
+                                                        >"Edit"</button>
+                                                        <button
+                                                            type="button"
+                                                            class="qlw-btn-ghost is-danger"
+                                                            on:click=move |_| set_delete_confirm_id.set(Some(rid_del.clone()))
+                                                        >"Hapus"</button>
+                                                    </td>
                                                 </tr>
+                                            }
+                                        }).collect_view()}
+                                    </tbody>
+                                </table>
+                            }.into_any()
+                        }}
+                    </div>
+
+                    // Pagination Footer
+                    <footer class="qlw-pagination">
+                        <button
+                            type="button"
+                            class="qlw-btn qlw-btn-outline"
+                            disabled=move || current_page.get() <= 0
+                            on:click=move |_| set_current_page.update(|p| *p = (*p - 1).max(0))
+                        >"‹ Sebelumnya"</button>
+                        <span class="qlw-page-info">
+                            {move || {
+                                let total = neon_total.get();
+                                let pages = ((total as f64) / (PAGE_SIZE as f64)).ceil().max(1.0) as i32;
+                                format!("Halaman {} / {}", current_page.get() + 1, pages)
+                            }}
+                        </span>
+                        <button
+                            type="button"
+                            class="qlw-btn qlw-btn-outline"
+                            disabled=move || ((current_page.get() + 1) * PAGE_SIZE) as u64 >= neon_total.get()
+                            on:click=move |_| set_current_page.update(|p| *p += 1)
+                        >"Berikutnya ›"</button>
+                    </footer>
+                </section>
+
+                // RIGHT STICKY PANE (30%) — Live Capaian & Detail Baris
+                <aside class="qlw-pane-right" aria-label="Panel Live Capaian dan Detail Baris">
+                    <div class="qlw-segmented" role="tablist">
+                        <button
+                            type="button"
+                            role="tab"
+                            class=move || if right_tab.get() == "live" { "qlw-seg-btn is-active" } else { "qlw-seg-btn" }
+                            on:click=move |_| set_right_tab.set("live".to_string())
+                        >"Live Capaian"</button>
+                        <button
+                            type="button"
+                            role="tab"
+                            class=move || if right_tab.get() == "detail" { "qlw-seg-btn is-active" } else { "qlw-seg-btn" }
+                            on:click=move |_| set_right_tab.set("detail".to_string())
+                        >"Detail Baris"</button>
+                    </div>
+
+                    {move || {
+                        if right_tab.get() == "detail" {
+                            let sel_id = selected_row_id.get();
+                            let found = sel_id
+                                .as_deref()
+                                .and_then(|id| neon_rows.get().into_iter().find(|r| r.id == id));
+                            let Some(row) = found else {
+                                return view! {
+                                    <div class="qlw-detail-empty">
+                                        <p>"Klik salah satu baris pada tabel kiri untuk memeriksa detail lengkap dan skor indikatornya."</p>
+                                    </div>
+                                }.into_any();
+                            };
+                            let computed = compute_room_values(row.room, &row.fields, &schema_for_detail);
+                            let row_for_btn = row.clone();
+                            let profiles_list = active_profiles.get();
+                            return view! {
+                                <div class="qlw-detail-body">
+                                    <div class="qlw-detail-head">
+                                        <strong>
+                                            {row.fields["Nama Pasien"].as_str()
+                                                .or_else(|| row.fields["Alur layanan"].as_str())
+                                                .or_else(|| row.fields["Klinik"].as_str())
+                                                .unwrap_or("Detail Entri")
+                                                .to_string()}
+                                        </strong>
+                                        <span class="qlw-num">{row.record_date.clone()}</span>
+                                    </div>
+
+                                    {(!computed.is_empty()).then(|| view! {
+                                        <div class="qlw-calc-strip">
+                                            {computed.into_iter().map(|(k, val)| view! {
+                                                <span class="qlw-calc-pill">
+                                                    <small>{k}</small>
+                                                    <strong>{val}</strong>
+                                                </span>
+                                            }).collect_view()}
+                                        </div>
+                                    })}
+
+                                    <div class="qlw-detail-scores">
+                                        {profiles_list.into_iter().map(|p| {
+                                            let ans = row.answers.get(&p.code);
+                                            let code_num = ans.and_then(extract_answer_code);
+                                            let text = ans.map(extract_answer_text).unwrap_or_else(|| "Belum dinilai".to_string());
+                                            let cls = match code_num {
+                                                Some(1) => "qlw-badge is-ok",
+                                                Some(2) => "qlw-badge is-warn",
+                                                Some(3) => "qlw-badge is-bad",
+                                                _ => "qlw-badge is-neutral",
+                                            };
+                                            view! {
+                                                <div class="qlw-detail-ind">
+                                                    <div class="qlw-detail-ind-head">
+                                                        <span class="qlw-num">{p.code}</span>
+                                                        <span class=cls>{code_num.map(|c| format!("Code {c}")).unwrap_or_else(|| "—".to_string())}</span>
+                                                    </div>
+                                                    <div class="qlw-detail-ind-name">{p.name}</div>
+                                                    <div class="qlw-detail-ind-ans">{text}</div>
+                                                </div>
+                                            }
+                                        }).collect_view()}
+                                    </div>
+
+                                    <button
+                                        type="button"
+                                        class="qlw-btn qlw-btn-primary qlw-btn-block"
+                                        on:click=move |_| open_edit_modal(row_for_btn.clone())
+                                    >"Edit Baris Ini"</button>
+                                </div>
+                            }.into_any();
+                        }
+
+                        // Tab 1: Live Capaian
+                        let cards: Vec<LiveIndicatorCard> = live_cards
+                            .get()
+                            .into_iter()
+                            .filter(|c| {
+                                live_filter.get() == "all"
+                                    || matches!(c.status_kind, "warn" | "bad")
+                            })
+                            .collect();
+
+                        view! {
+                            <div class="qlw-live-pane">
+                                <div class="qlw-filter-pills">
+                                    <button
+                                        type="button"
+                                        class=move || if live_filter.get() == "all" { "qlw-pill is-active" } else { "qlw-pill" }
+                                        on:click=move |_| set_live_filter.set("all".to_string())
+                                    >"Semua"</button>
+                                    <button
+                                        type="button"
+                                        class=move || if live_filter.get() == "attention" { "qlw-pill is-active" } else { "qlw-pill" }
+                                        on:click=move |_| set_live_filter.set("attention".to_string())
+                                    >"Perlu Perhatian"</button>
+                                </div>
+
+                                <div class="qlw-live-list">
+                                    {if cards.is_empty() {
+                                        view! { <p class="qlw-detail-empty">"Tidak ada indikator pada filter ini."</p> }.into_any()
+                                    } else {
+                                        cards.into_iter().map(|c| {
+                                            let pct_str = c.rate.map(|v| format!("{v:.1}%")).unwrap_or_else(|| "—".to_string());
+                                            let bar_w = format!("width: {:.1}%", c.rate.unwrap_or(0.0).clamp(0.0, 100.0));
+                                            let badge_cls = format!("qlw-badge is-{}", c.status_kind);
+                                            let bar_cls = format!("qlw-bar-fill is-{}", c.status_kind);
+                                            view! {
+                                                <article class="qlw-ind-card">
+                                                    <div class="qlw-ind-top">
+                                                        <span class="qlw-ind-code qlw-num">{c.code}</span>
+                                                        <span class=badge_cls>{c.status_label}</span>
+                                                    </div>
+                                                    <div class="qlw-ind-name">{c.name}</div>
+                                                    <div class="qlw-ind-metrics">
+                                                        <strong class="qlw-ind-pct qlw-num">{pct_str}</strong>
+                                                        <span class="qlw-ind-frac qlw-num">{format!("{} / {} · Target {}", c.num, c.den, c.target_text)}</span>
+                                                    </div>
+                                                    <div class="qlw-bar-track" aria-hidden="true">
+                                                        <div class=bar_cls style=bar_w></div>
+                                                    </div>
+                                                </article>
                                             }
                                         }).collect_view().into_any()
                                     }}
-                                </tbody>
-                            </table>
-                        </div>
-
-                        {(total > PAGE_SIZE as u64).then(|| view! {
-                            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
-                                <span class="hint tabular-nums" style="font-size:12.5px">
-                                    {format!("Halaman {} dari {}", page + 1, total.div_ceil(PAGE_SIZE as u64))}
-                                </span>
-                                <div style="display:flex;gap:8px">
-                                    <button
-                                        type="button"
-                                        class="aureka-btn aureka-btn-secondary"
-                                        disabled=!has_prev || is_loading
-                                        on:click=move |_| set_page_index.update(|p| *p = (*p - 1).max(0))
-                                    >
-                                        "Sebelumnya"
-                                    </button>
-                                    <button
-                                        type="button"
-                                        class="aureka-btn aureka-btn-secondary"
-                                        disabled=!has_next || is_loading
-                                        on:click=move |_| set_page_index.update(|p| *p += 1)
-                                    >
-                                        "Berikutnya"
-                                    </button>
                                 </div>
                             </div>
-                        })}
-                    </div>
-                }
-            }}
+                        }.into_any()
+                    }}
+                </aside>
+            </div>
 
-            // Live Indicator Evaluation & Neon 2026 Imported Summary table
-            {move || {
-                let rid = local_room_id.get();
-                let yr = active_year.get();
-                let unit_profiles = scoped_profiles.get();
-                let unit_entries: Vec<LogbookRow> = local_entries
-                    .get()
-                    .into_iter()
-                    .filter(|e| e.room == rid && e.year == yr)
-                    .collect();
+            // 4. 3-Tier Pop-Up Modal (+ Data Baru / Edit)
+            {move || modal_open.get().then(|| {
+                let room = active_room_id.get();
+                let year = active_year.get();
+                let room_key = room.to_string();
+                let room_schema = schema_for_modal.get(&room_key).cloned().unwrap_or_else(|| json!({}));
+                let fields_def = room_schema["fields"].as_array().cloned().unwrap_or_default();
+                let profiles_list = active_profiles.get();
+                let is_edit = editing_target.get().is_some();
+
                 view! {
-                    <div style="display:flex;flex-direction:column;gap:8px">
-                        <h3 style="margin:0;font-size:15px">
-                            {format!("Evaluasi Capaian Indikator Unit · {yr} (Code 1 Positif / Code 3 Negatif)")}
-                        </h3>
-                        <div class="table-scroll staff-table unit-indicators">
-                            <table class="portal-table">
-                                <thead>
-                                    <tr>
-                                        <th scope="col">"Kode"</th>
-                                        <th scope="col">"Indikator Mutu"</th>
-                                        <th scope="col">"Arah"</th>
-                                        <th scope="col">"Target"</th>
-                                        <th scope="col">"Num / Den"</th>
-                                        <th scope="col">"Capaian"</th>
-                                        <th scope="col">"Status"</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {unit_profiles.into_iter().map(|prof| {
-                                        let eng = prof.as_engine_profile();
-                                        let session_answers: Vec<String> = unit_entries
-                                            .iter()
-                                            .filter_map(|e| e.answers.get(&prof.code)?.get("answer")?.as_str().map(ToOwned::to_owned))
-                                            .collect();
-                                        let session_refs: Vec<&str> = session_answers.iter().map(String::as_str).collect();
-                                        let eval = logbook_form::evaluate_coded_answers(&eng, &session_refs);
-                                        let (num, den, rate, status_opt) = if eval.denominator > 0 {
-                                            let base_n = prof.imported_summary.as_ref().map_or(0, |s| s.numerator);
-                                            let base_d = prof.imported_summary.as_ref().map_or(0, |s| s.denominator);
-                                            let tot_n = base_n + eval.numerator;
-                                            let tot_d = base_d + eval.denominator;
-                                            let r = (tot_d > 0).then(|| ((tot_n as f64 / tot_d as f64) * 10000.0).round() / 100.0);
-                                            let st = indicator::target_status(&eng, r).map(ToOwned::to_owned);
-                                            (tot_n, tot_d, r, st)
-                                        } else if let Some(ref imp) = prof.imported_summary {
-                                            (imp.numerator, imp.denominator, imp.rate, imp.status.clone())
-                                        } else {
-                                            (0, 0, None, None)
-                                        };
-                                        let chip_cls = match status_opt.as_deref() {
-                                            Some("Terpenuhi") => "chip success",
-                                            Some("Tidak") => "chip danger",
-                                            _ => "chip neutral",
-                                        };
-                                        let status_text = match status_opt.as_deref() {
-                                            Some("Terpenuhi") => "Terpenuhi",
-                                            Some("Tidak") => "Tidak",
-                                            _ => "Belum ada data",
-                                        };
-                                        view! {
-                                            <tr>
-                                                <td class="mono">{prof.code.clone()}</td>
-                                                <td>
-                                                    <strong>{prof.name.clone()}</strong>
-                                                    <div class="hint" style="font-size:11.5px">{prof.category.clone()}</div>
-                                                </td>
-                                                <td><span class="chip neutral">{prof.direction_label()}</span></td>
-                                                <td class="tabular-nums">{prof.target.clone()}</td>
-                                                <td class="tabular-nums">{format!("{num} / {den}")}</td>
-                                                <td class="tabular-nums"><strong>{format_rate(rate)}</strong></td>
-                                                <td><span class=chip_cls>{status_text}</span></td>
-                                            </tr>
+                    <div class="qlw-modal-backdrop" role="dialog" aria-modal="true" on:click=move |_| set_modal_open.set(false)>
+                        <div class="qlw-modal" on:click=move |ev| ev.stop_propagation()>
+                            <header class="qlw-modal-header">
+                                <div>
+                                    <h3>{if is_edit { "Edit Entri Logbook" } else { "Tambah Data Logbook Baru" }}</h3>
+                                    <p class="qlw-modal-sub">{format!("Room {room} · {} · Tahun {year}", active_room_name.get())}</p>
+                                </div>
+                                <button type="button" class="qlw-modal-close" aria-label="Tutup modal" on:click=move |_| set_modal_open.set(false)>"×"</button>
+                            </header>
+
+                            <div class="qlw-modal-body">
+                                {move || form_error.get().map(|err| view! {
+                                    <div class="qlw-error-banner" role="alert"><span>{err}</span></div>
+                                })}
+
+                                // Tier 1: Identitas & Data Klinis
+                                <section class="qlw-tier">
+                                    <h4 class="qlw-tier-title">"1. Identitas & Data Klinis"</h4>
+                                    <div class="qlw-form-grid">
+                                        {fields_def.into_iter().map(|f| {
+                                            let key = f["label"].as_str().or_else(|| f["key"].as_str()).unwrap_or("").to_string();
+                                            let ftype = f["type"].as_str().unwrap_or("text").to_string();
+                                            let required = f["required"].as_bool().unwrap_or(false);
+                                            let opts: Vec<String> = f["options"]
+                                                .as_array()
+                                                .map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect())
+                                                .unwrap_or_default();
+                                            let k_get = key.clone();
+                                            let k_set = key.clone();
+                                            let label_text = key.clone();
+                                            view! {
+                                                <label class="qlw-field">
+                                                    <span>
+                                                        {label_text}
+                                                        {required.then(|| view! { <em class="qlw-req">" *"</em> })}
+                                                    </span>
+                                                    {if !opts.is_empty() {
+                                                        view! {
+                                                            <select
+                                                                class="qlw-input"
+                                                                prop:value=move || form_values.get().get(&k_get).cloned().unwrap_or_default()
+                                                                on:change=move |ev| {
+                                                                    let val = event_target_value(&ev);
+                                                                    set_form_values.update(|m| { m.insert(k_set.clone(), val); });
+                                                                }
+                                                            >
+                                                                <option value="">"— Pilih —"</option>
+                                                                {opts.into_iter().map(|o| {
+                                                                    let ov = o.clone();
+                                                                    view! { <option value=ov>{o}</option> }
+                                                                }).collect_view()}
+                                                            </select>
+                                                        }.into_any()
+                                                    } else {
+                                                        let input_type = match ftype.as_str() {
+                                                            "date" => "date",
+                                                            "time" => "time",
+                                                            "number" => "number",
+                                                            _ => "text",
+                                                        };
+                                                        view! {
+                                                            <input
+                                                                type=input_type
+                                                                class="qlw-input"
+                                                                prop:value=move || form_values.get().get(&k_get).cloned().unwrap_or_default()
+                                                                on:input=move |ev| {
+                                                                    let val = event_target_value(&ev);
+                                                                    set_form_values.update(|m| { m.insert(k_set.clone(), val); });
+                                                                }
+                                                            />
+                                                        }.into_any()
+                                                    }}
+                                                </label>
+                                            }
+                                        }).collect_view()}
+                                    </div>
+                                </section>
+
+                                // Tier 2: Kalkulasi Otomatis Live
+                                <section class="qlw-tier">
+                                    <h4 class="qlw-tier-title">"2. Kalkulasi Otomatis Live"</h4>
+                                    <div class="qlw-calc-strip">
+                                        {
+                                            let schema_calc = schema_for_modal.clone();
+                                            move || {
+                                                let fjson = Value::Object(
+                                                    form_values.get().into_iter().map(|(k, v)| (k, Value::String(v))).collect()
+                                                );
+                                                let calc = compute_room_values(room, &fjson, &schema_calc);
+                                                if calc.is_empty() {
+                                                    view! { <span class="qlw-calc-pill"><small>"Status"</small><strong>"Otomatis terhitung saat data diisi"</strong></span> }.into_any()
+                                                } else {
+                                                    calc.into_iter().map(|(k, v)| view! {
+                                                        <span class="qlw-calc-pill">
+                                                            <small>{k}</small>
+                                                            <strong>{v}</strong>
+                                                        </span>
+                                                    }).collect_view().into_any()
+                                                }
+                                            }
                                         }
-                                    }).collect_view()}
-                                </tbody>
-                            </table>
+                                    </div>
+                                </section>
+
+                                // Tier 3: Penilaian Indikator Mutu
+                                <section class="qlw-tier">
+                                    <h4 class="qlw-tier-title">"3. Penilaian Indikator Mutu"</h4>
+                                    <div class="qlw-ind-form-grid">
+                                        {profiles_list.into_iter().map(|p| {
+                                            let code = p.code.clone();
+                                            let code_get = code.clone();
+                                            let code_set = code.clone();
+                                            let dir = p.direction_label();
+                                            let target_t = p.target.clone();
+                                            let opts: Vec<String> = p.options_json
+                                                .as_array()
+                                                .map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect())
+                                                .filter(|v: &Vec<String>| !v.is_empty())
+                                                .unwrap_or_else(|| vec![
+                                                    "Sesuai / Terpenuhi (Code 1)".to_string(),
+                                                    "Tidak Berlaku / Pengecualian (Code 2)".to_string(),
+                                                    "Tidak Sesuai / Insiden (Code 3)".to_string(),
+                                                ]);
+                                            let fv = form_values.get();
+                                            let diag_val = fv
+                                                .get("Diagnosa Tegak")
+                                                .or_else(|| fv.get("Diagnosa"))
+                                                .cloned()
+                                                .unwrap_or_default();
+                                            let applicable = logbook_form::applicable(&p.category, &diag_val);
+                                            view! {
+                                                <div class=if applicable { "qlw-ind-input-card" } else { "qlw-ind-input-card is-muted" }>
+                                                    <div class="qlw-ind-input-head">
+                                                        <strong class="qlw-num">{code}</strong>
+                                                        <span class="qlw-badge is-neutral">{format!("{dir} · {target_t}")}</span>
+                                                    </div>
+                                                    <div class="qlw-ind-input-name">{p.name}</div>
+                                                    <select
+                                                        class="qlw-input"
+                                                        disabled=!applicable
+                                                        prop:value=move || answer_values.get().get(&code_get).cloned().unwrap_or_default()
+                                                        on:change=move |ev| {
+                                                            let val = event_target_value(&ev);
+                                                            set_answer_values.update(|m| { m.insert(code_set.clone(), val); });
+                                                        }
+                                                    >
+                                                        <option value="">"— Pilih Penilaian —"</option>
+                                                        {opts.into_iter().map(|o| {
+                                                            let ov = o.clone();
+                                                            view! { <option value=ov>{o}</option> }
+                                                        }).collect_view()}
+                                                    </select>
+                                                </div>
+                                            }
+                                        }).collect_view()}
+                                    </div>
+                                </section>
+                            </div>
+
+                            <footer class="qlw-modal-footer">
+                                <button
+                                    type="button"
+                                    class="qlw-btn qlw-btn-outline"
+                                    on:click=move |_| set_modal_open.set(false)
+                                >"Batal"</button>
+                                {(!is_edit).then(|| view! {
+                                    <button
+                                        type="button"
+                                        class="qlw-btn qlw-btn-outline"
+                                        disabled=move || form_saving.get()
+                                        on:click=move |_| submit_modal.run(true)
+                                    >"Simpan & Tambah Lagi"</button>
+                                })}
+                                <button
+                                    type="button"
+                                    class="qlw-btn qlw-btn-primary"
+                                    disabled=move || form_saving.get()
+                                    on:click=move |_| submit_modal.run(false)
+                                >
+                                    {move || if form_saving.get() { "Menyimpan..." } else { "Simpan Data" }}
+                                </button>
+                            </footer>
                         </div>
                     </div>
                 }
-            }}
-        </section>
+            })}
+
+            // 5. Confirm Delete Modal
+            {move || delete_confirm_id.get().map(|del_id| view! {
+                <div class="qlw-modal-backdrop" role="dialog" aria-modal="true" on:click=move |_| set_delete_confirm_id.set(None)>
+                    <div class="qlw-modal qlw-modal-sm" on:click=move |ev| ev.stop_propagation()>
+                        <header class="qlw-modal-header">
+                            <h3>"Konfirmasi Hapus Baris"</h3>
+                            <button type="button" class="qlw-modal-close" on:click=move |_| set_delete_confirm_id.set(None)>"×"</button>
+                        </header>
+                        <div class="qlw-modal-body">
+                            <p>"Apakah Anda yakin ingin menghapus baris ini dari tampilan sesi aktif? Catatan yang sudah diarsipkan di Neon tetap terjaga integritas auditnya."</p>
+                        </div>
+                        <footer class="qlw-modal-footer">
+                            <button type="button" class="qlw-btn qlw-btn-outline" on:click=move |_| set_delete_confirm_id.set(None)>"Batal"</button>
+                            <button
+                                type="button"
+                                class="qlw-btn qlw-btn-danger"
+                                on:click=move |_| {
+                                    set_neon_rows.update(|list| list.retain(|r| r.id != del_id));
+                                    set_neon_total.update(|t| *t = t.saturating_sub(1));
+                                    if selected_row_id.get().as_deref() == Some(del_id.as_str()) {
+                                        set_selected_row_id.set(None);
+                                    }
+                                    set_delete_confirm_id.set(None);
+                                    set_toast_message.set(Some("Baris dihapus dari tampilan.".to_string()));
+                                }
+                            >"Ya, Hapus"</button>
+                        </footer>
+                    </div>
+                </div>
+            })}
+        </div>
     }
     .into_any()
+}
+
+#[derive(Clone, Debug, PartialEq)]
+struct AchievementRow {
+    code: String,
+    name: String,
+    room: String,
+    target: String,
+    num: u64,
+    den: u64,
+    rate: Option<f64>,
+    status: String,
 }
 
 #[component]
 fn QualityAchievementView(
     rooms: Signal<Vec<RoomEntry>>,
     profiles: Signal<Vec<QualityProfileItem>>,
-    active_year: Signal<i32>,
+    selected_year: ReadSignal<String>,
     on_select_year: Callback<String>,
     selected_unit: ReadSignal<String>,
-    is_superadmin: bool,
-    user_room_id: Option<i64>,
+    on_select_unit: Callback<String>,
     catalog_loading: ReadSignal<bool>,
-    search_q: ReadSignal<String>,
-    set_search_q: WriteSignal<String>,
-    entries: ReadSignal<Vec<LogbookRow>>,
     on_reload: Callback<()>,
 ) -> impl IntoView {
+    let rows = Memo::new(move |_| {
+        let year = i64::from(parse_year(&selected_year.get()));
+        let unit = selected_unit.get();
+        profiles
+            .get()
+            .into_iter()
+            .filter(|p| p.profile_year.unwrap_or(2026) == year)
+            .filter(|p| unit.is_empty() || unit == "Semua Unit" || p.room_name == unit)
+            .map(|p| {
+                let (num, den, rate, status) = if let Some(s) = &p.imported_summary {
+                    (
+                        s.numerator,
+                        s.denominator,
+                        s.rate,
+                        s.status.clone().unwrap_or_else(|| "Terimpor".to_string()),
+                    )
+                } else {
+                    (0, 0, None, "Belum Ada Data".to_string())
+                };
+                AchievementRow {
+                    code: p.code,
+                    name: p.name,
+                    room: p.room_name,
+                    target: p.target,
+                    num,
+                    den,
+                    rate,
+                    status,
+                }
+            })
+            .collect::<Vec<_>>()
+    });
+
     view! {
-        <section class="card" style="display:flex;flex-direction:column;gap:16px;padding:20px">
-            <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap">
-                <div>
-                    <h2 style="margin:0;font-size:18px">
-                        {move || format!("Capaian Indikator Mutu · {}", active_year.get())}
-                    </h2>
-                    <p class="hint" style="margin:4px 0 0">
-                        {move || if active_year.get() == 2026 {
-                            "Rekapitulasi capaian 2026 dari 31 unit Data Masuk Sementara di Neon PostgreSQL (evaluasi Code 1 / Code 3)."
-                        } else {
-                            "Daftar target dan capaian aktif tahun 2027 (terpisah penuh dari data 2026)."
-                        }}
-                    </p>
+        <div class="qlw-root">
+            <header class="qlw-cmd-header">
+                <div class="qlw-cmd-title">
+                    <h2 class="qlw-h2">"Capaian Indikator Mutu"</h2>
                 </div>
-                <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+                <div class="qlw-cmd-actions">
                     <select
-                        aria-label="Filter Tahun Capaian"
-                        prop:value=move || active_year.get().to_string()
-                        on:change=move |ev| {
-                            let v = event_target_value(&ev);
-                            if v == "2026" || v == "2027" {
-                                on_select_year.run(v);
-                            }
-                        }
+                        class="qlw-select qlw-select-year"
+                        prop:value=move || selected_year.get()
+                        on:change=move |ev| on_select_year.run(event_target_value(&ev))
                     >
-                        <option value="2027" selected=move || active_year.get() == 2027>"2027"</option>
-                        <option value="2026" selected=move || active_year.get() == 2026>"2026"</option>
+                        <option value="2026">"2026"</option>
+                        <option value="2027">"2027"</option>
                     </select>
-                    <input
-                        type="search"
-                        class="aureka-ws-search"
-                        placeholder="Cari unit, kode, atau indikator…"
-                        aria-label="Cari indikator"
-                        prop:value=move || search_q.get()
-                        on:input=move |ev| set_search_q.set(event_target_value(&ev))
-                    />
-                    <button
-                        type="button"
-                        class="aureka-btn aureka-btn-secondary"
-                        on:click=move |_| on_reload.run(())
+                    <select
+                        class="qlw-select qlw-select-unit"
+                        prop:value=move || selected_unit.get()
+                        on:change=move |ev| on_select_unit.run(event_target_value(&ev))
                     >
-                        "Muat Ulang Neon"
+                        <option value="">"Semua Unit"</option>
+                        {move || rooms.get().into_iter().map(|r| {
+                            let val = r.name.clone();
+                            view! { <option value=val>{r.name}</option> }
+                        }).collect_view()}
+                    </select>
+                    <button type="button" class="qlw-btn qlw-btn-outline" on:click=move |_| on_reload.run(())>
+                        {move || if catalog_loading.get() { "Memuat..." } else { "Muat Ulang" }}
                     </button>
                 </div>
+            </header>
+
+            <div class="qlw-table-wrap">
+                <table class="qlw-table">
+                    <thead>
+                        <tr>
+                            <th>"Kode"</th>
+                            <th>"Unit"</th>
+                            <th>"Indikator"</th>
+                            <th>"Target"</th>
+                            <th>"Num / Den"</th>
+                            <th>"Capaian"</th>
+                            <th>"Status"</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {move || rows.get().into_iter().map(|r| view! {
+                            <tr>
+                                <td class="qlw-num">{r.code}</td>
+                                <td>{r.room}</td>
+                                <td>{r.name}</td>
+                                <td class="qlw-num">{r.target}</td>
+                                <td class="qlw-num">{format!("{} / {}", r.num, r.den)}</td>
+                                <td class="qlw-num">{r.rate.map(|v| format!("{v:.1}%")).unwrap_or_else(|| "—".to_string())}</td>
+                                <td><span class="qlw-badge is-neutral">{r.status}</span></td>
+                            </tr>
+                        }).collect_view()}
+                    </tbody>
+                </table>
             </div>
-
-            {move || {
-                let yr = active_year.get();
-                let yr_i64 = i64::from(yr);
-                let unit_filter = selected_unit.get();
-                let all_rooms = rooms.get();
-                let active_rid = if is_superadmin {
-                    if unit_filter == "Semua Unit" {
-                        None
-                    } else {
-                        all_rooms.iter().find(|r| r.name == unit_filter).map(|r| r.id)
-                    }
-                } else {
-                    user_room_id
-                };
-                let q = search_q.get().trim().to_lowercase();
-                let all_entries = entries.get();
-
-                struct AchievementRow {
-                    prof: QualityProfileItem,
-                    recs: u64,
-                    num: u64,
-                    den: u64,
-                    rate: Option<f64>,
-                    status: Option<String>,
-                }
-                let mut filtered: Vec<AchievementRow> = Vec::new();
-                for prof in profiles.get() {
-                    if prof.profile_year != Some(yr_i64) {
-                        continue;
-                    }
-                    if let Some(rid) = active_rid
-                        && prof.room_id != Some(rid)
-                    {
-                        continue;
-                    }
-                    if !q.is_empty()
-                        && !prof.code.to_lowercase().contains(&q)
-                        && !prof.name.to_lowercase().contains(&q)
-                        && !prof.room_name.to_lowercase().contains(&q)
-                        && !prof.category.to_lowercase().contains(&q)
-                    {
-                        continue;
-                    }
-                    let eng = prof.as_engine_profile();
-                    let sess_ans: Vec<String> = all_entries
-                        .iter()
-                        .filter(|e| e.year == yr && Some(i64::from(e.room)) == prof.room_id)
-                        .filter_map(|e| e.answers.get(&prof.code)?.get("answer")?.as_str().map(ToOwned::to_owned))
-                        .collect();
-                    let refs: Vec<&str> = sess_ans.iter().map(String::as_str).collect();
-                    let eval = logbook_form::evaluate_coded_answers(&eng, &refs);
-                    let (recs, num, den, rate, status) = if let Some(ref imp) = prof.imported_summary {
-                        let tot_n = imp.numerator + eval.numerator;
-                        let tot_d = imp.denominator + eval.denominator;
-                        let r = if eval.denominator > 0 {
-                            (tot_d > 0).then(|| ((tot_n as f64 / tot_d as f64) * 10000.0).round() / 100.0)
-                        } else {
-                            imp.rate
-                        };
-                        let st = if eval.denominator > 0 {
-                            indicator::target_status(&eng, r).map(ToOwned::to_owned)
-                        } else {
-                            imp.status.clone()
-                        };
-                        (imp.records + sess_ans.len() as u64, tot_n, tot_d, r, st)
-                    } else if eval.denominator > 0 {
-                        (
-                            sess_ans.len() as u64,
-                            eval.numerator,
-                            eval.denominator,
-                            eval.rate,
-                            eval.status.map(ToOwned::to_owned),
-                        )
-                    } else {
-                        (0, 0, 0, None, None)
-                    };
-                    filtered.push(AchievementRow {
-                        prof,
-                        recs,
-                        num,
-                        den,
-                        rate,
-                        status,
-                    });
-                }
-
-                let total_ind = filtered.len();
-                let terpenuhi = filtered.iter().filter(|x| x.status.as_deref() == Some("Terpenuhi")).count();
-                let tidak = filtered.iter().filter(|x| x.status.as_deref() == Some("Tidak")).count();
-                let with_data = filtered.iter().filter(|x| x.den > 0 || x.recs > 0).count();
-
-                view! {
-                    <div class="portal-grid">
-                        <div class="portal-card">
-                            <strong>{format!("Indikator Aktif {yr}")}</strong>
-                            <div class="portal-value tabular-nums">{total_ind}</div>
-                        </div>
-                        <div class="portal-card">
-                            <strong>"Indikator Memiliki Data"</strong>
-                            <div class="portal-value tabular-nums">{with_data}</div>
-                        </div>
-                        <div class="portal-card">
-                            <strong>"Target Terpenuhi"</strong>
-                            <div class="portal-value tabular-nums">{terpenuhi}</div>
-                        </div>
-                        <div class="portal-card">
-                            <strong>"Belum Terpenuhi"</strong>
-                            <div class="portal-value tabular-nums">{tidak}</div>
-                        </div>
-                    </div>
-
-                    {if catalog_loading.get() {
-                        view! { <p class="hint">"Memuat data capaian dari Neon PostgreSQL…"</p> }.into_any()
-                    } else if filtered.is_empty() {
-                        view! { <p class="hint">"Belum ada indikator untuk filter tahun/unit ini."</p> }.into_any()
-                    } else {
-                        view! {
-                            <div class="table-scroll">
-                                <table class="portal-table">
-                                    <thead>
-                                        <tr>
-                                            <th>"Kode"</th>
-                                            <th>"Unit"</th>
-                                            <th>"Indikator"</th>
-                                            <th>"Arah"</th>
-                                            <th>"Target"</th>
-                                            <th>"Num / Den"</th>
-                                            <th>"Capaian"</th>
-                                            <th>"Status"</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {filtered.into_iter().map(|row| {
-                                            let AchievementRow { prof, num, den, rate, status: status_opt, .. } = row;
-                                            let chip_cls = match status_opt.as_deref() {
-                                                Some("Terpenuhi") => "chip success",
-                                                Some("Tidak") => "chip danger",
-                                                _ => "chip neutral",
-                                            };
-                                            let status_label = match status_opt.as_deref() {
-                                                Some("Terpenuhi") => "Terpenuhi",
-                                                Some("Tidak") => "Tidak",
-                                                _ => "Belum ada data",
-                                            };
-                                            view! {
-                                                <tr>
-                                                    <td class="mono">{prof.code.clone()}</td>
-                                                    <td>{prof.room_name.clone()}</td>
-                                                    <td>
-                                                        <strong>{prof.name.clone()}</strong>
-                                                        <div class="hint" style="font-size:11.5px">{prof.category.clone()}</div>
-                                                    </td>
-                                                    <td><span class="chip neutral">{prof.direction_label()}</span></td>
-                                                    <td class="tabular-nums">{prof.target.clone()}</td>
-                                                    <td class="tabular-nums">{format!("{num} / {den}")}</td>
-                                                    <td class="tabular-nums"><strong>{format_rate(rate)}</strong></td>
-                                                    <td><span class=chip_cls>{status_label}</span></td>
-                                                </tr>
-                                            }
-                                        }).collect_view()}
-                                    </tbody>
-                                </table>
-                            </div>
-                        }.into_any()
-                    }}
-                }
-            }}
-        </section>
+        </div>
     }
-    .into_any()
 }

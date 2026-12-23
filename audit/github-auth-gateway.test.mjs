@@ -257,3 +257,45 @@ test("episode gateway measures the 32 KiB envelope in UTF-8 bytes",async()=>{
   assert.equal((await post(multibyte)).status,400);
   assert.equal(calls,1);
 });
+
+test("logbook-records supports OPTIONS 204, optional month filter, and aggregates payload",async()=>{
+  const path="/api/v1/quality/logbook-records";
+  const preflight=await gateway.fetch(req(path,"OPTIONS",{"Access-Control-Request-Method":"POST","Access-Control-Request-Headers":"authorization, content-type"}),{});
+  assert.equal(preflight.status,204);
+  assert.equal(preflight.headers.get("Access-Control-Allow-Origin"),origin);
+  assert.equal(preflight.headers.get("Access-Control-Allow-Methods"),"POST");
+  assert.equal(preflight.headers.get("Access-Control-Allow-Headers"),"authorization, content-type");
+
+  const origFetch=globalThis.fetch;
+  let captured=null;
+  globalThis.fetch=async(url,init)=>{
+    captured={url,body:JSON.parse(init.body)};
+    return Response.json({
+      rows:[[JSON.stringify({
+        status:200,room_id:27,profile_year:2026,month:5,total:120,limit:25,offset:0,
+        aggregates:{"27.1":{c1:110,c2:5,c3:5,den:120}},
+        rows:[{id:"r1",record_date:"2026-05-10",status:"imported",fields:{"Nama Pasien":"A"},answers:{"27.1":{code:1}},revision:0}]
+      })]]
+    });
+  };
+  try{
+    const env={WORKSHEET_DATABASE_URL:"postgresql://aureka_worksheet_runtime:secret@ep-test-1.c-5.ap-southeast-1.aws.neon.tech/neondb"};
+    const post=body=>gateway.fetch(new Request(host+path,{
+      method:"POST",body:JSON.stringify(body),
+      headers:{Origin:origin,"Content-Type":"application/json","CF-Connecting-IP":"192.0.2.1",Authorization:"Bearer "+"a".repeat(64)}
+    }),env);
+    assert.equal((await post({room_id:27,profile_year:2026,month:13})).status,400);
+    assert.equal((await post({room_id:27,profile_year:2026,month:0})).status,400);
+    const ok=await post({room_id:27,profile_year:2026,search:"A",limit:25,offset:0,month:5});
+    assert.equal(ok.status,200);
+    const data=await ok.json();
+    assert.equal(data.total,120);
+    assert.equal(data.month,5);
+    assert.deepEqual(data.aggregates["27.1"],{c1:110,c2:5,c3:5,den:120});
+    assert.equal(data.rows.length,1);
+    assert.equal(captured.body.params[6],"5");
+  }finally{
+    globalThis.fetch=origFetch;
+  }
+});
+
