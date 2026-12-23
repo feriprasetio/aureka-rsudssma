@@ -75,16 +75,158 @@ const FIELDS: [(&str, &str, &str); 29] = [
     ("18", "Metode dan bukti verifikasi efektivitas", "textarea"),
     ("19", "Tanggal verifikasi efektivitas (YYYY-MM-DD)", "text"),
 ];
+#[derive(Clone, Debug)]
+struct NeonIncidentOption {
+    incident_code: String,
+    incident_date: String,
+    unit_name: String,
+    incident_type: String,
+    summary: String,
+}
+
+impl NeonIncidentOption {
+    fn from_value(v: &Value) -> Self {
+        let s = |k: &str| {
+            v.get(k)
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_string()
+        };
+        Self {
+            incident_code: s("incident_code"),
+            incident_date: s("incident_date"),
+            unit_name: s("unit_name"),
+            incident_type: s("incident_type"),
+            summary: s("summary"),
+        }
+    }
+
+    fn label(&self) -> String {
+        let date = if self.incident_date.is_empty() {
+            "—"
+        } else {
+            self.incident_date.as_str()
+        };
+        let kind = if self.incident_type.is_empty() {
+            "IKP"
+        } else {
+            self.incident_type.as_str()
+        };
+        format!(
+            "{} · {} · {} [{}] — {}",
+            self.incident_code, date, self.unit_name, kind, self.summary
+        )
+    }
+}
+
+fn incident_api_origin() -> &'static str {
+    match option_env!("AUREKA_API_ORIGIN") {
+        Some(v) if !v.is_empty() => v,
+        _ => "https://aureka-github-auth.feri-prasetio.workers.dev",
+    }
+}
+
+fn incident_session_token() -> Option<String> {
+    web_sys::window()
+        .and_then(|w| w.session_storage().ok().flatten())
+        .and_then(|s| s.get_item("aureka-session-token").ok().flatten())
+        .filter(|t| !t.trim().is_empty())
+}
+
 #[component]
 fn Investigation() -> impl IntoView {
     let values: [RwSignal<String>; 29] = std::array::from_fn(|_| RwSignal::new(String::new()));
-    let incident = RwSignal::new("SYN-IKP-01".to_owned());
+    let incidents = RwSignal::new(Vec::<NeonIncidentOption>::new());
+    let loading = RwSignal::new(true);
+    let load_error = RwSignal::new(Option::<String>::None);
+    let incident = RwSignal::new(String::new());
     let message = RwSignal::new(String::new());
+
+    Effect::new(move |_| {
+        let Some(token) = incident_session_token() else {
+            loading.set(false);
+            load_error.set(Some(
+                "Sesi login aktif diperlukan untuk memuat daftar IKP dari Neon.".into(),
+            ));
+            return;
+        };
+        loading.set(true);
+        spawn_local(async move {
+            let url = format!("{}/api/safety/incidents/list", incident_api_origin());
+            match Request::get(&url)
+                .header("Authorization", &format!("Bearer {token}"))
+                .send()
+                .await
+            {
+                Ok(resp) if resp.ok() => match resp.json::<Value>().await {
+                    Ok(raw) if raw["status"].as_u64() == Some(200) => {
+                        let list: Vec<NeonIncidentOption> = raw["incidents"]
+                            .as_array()
+                            .map(|arr| arr.iter().map(NeonIncidentOption::from_value).collect())
+                            .unwrap_or_default();
+                        if let Some(first) = list.first() {
+                            incident.set(first.incident_code.clone());
+                        }
+                        incidents.set(list);
+                        load_error.set(None);
+                    }
+                    _ => {
+                        load_error.set(Some("Gagal memuat daftar IKP dari database Neon.".into()));
+                    }
+                },
+                _ => {
+                    load_error.set(Some(
+                        "Tidak dapat terhubung ke server untuk memuat daftar IKP.".into(),
+                    ));
+                }
+            }
+            loading.set(false);
+        });
+    });
+
     view! {
         <section class="panel portal workspace-form" id="investigation-workspace">
             <h2>"Investigasi IKP · Telaah akar masalah"</h2>
-            <p class="hint">"Gunakan data contoh tanpa identitas pasien. Draf tidak tersimpan."</p>
-            <label>"Insiden contoh"<select prop:value=move||incident.get() on:change=move|ev|{incident.set(event_target_value(&ev));for v in values{v.set(String::new());}message.set(String::new());}><option value="SYN-IKP-01">"SYN-IKP-01"</option><option value="SYN-IKP-02">"SYN-IKP-02"</option></select></label>
+            <p class="hint">
+                {move || {
+                    if loading.get() {
+                        "Memuat daftar insiden dari database Neon…".to_string()
+                    } else if let Some(err) = load_error.get() {
+                        err
+                    } else {
+                        format!(
+                            "{} laporan IKP tersedia dari database Neon.",
+                            incidents.get().len()
+                        )
+                    }
+                }}
+            </p>
+            <label>
+                "Pilih insiden IKP (Neon)"
+                <select
+                    prop:value=move || incident.get()
+                    on:change=move |ev| {
+                        incident.set(event_target_value(&ev));
+                        for v in values {
+                            v.set(String::new());
+                        }
+                        message.set(String::new());
+                    }
+                >
+                    <option value="">"Pilih laporan IKP…"</option>
+                    {move || {
+                        incidents
+                            .get()
+                            .into_iter()
+                            .map(|item| {
+                                let code = item.incident_code.clone();
+                                let label = item.label();
+                                view! { <option value=code>{label}</option> }
+                            })
+                            .collect_view()
+                    }}
+                </select>
+            </label>
             <div class="portal-grid">
                 {FIELDS.into_iter().enumerate().map(|(i,(code,label,kind))|{
                     let value=values[i];
@@ -97,7 +239,7 @@ fn Investigation() -> impl IntoView {
                 }).collect_view()}
             </div>
             <p role="status">{move||format!("{}/{} bidang terisi · {}",values.iter().filter(|v|!v.get().trim().is_empty()).count(),FIELDS.len(),message.get())}</p>
-            <div class="actions"><button type="button" on:click=move|_|message.set("Draf contoh hanya berada dalam sesi ini.".into())>"Tandai draf contoh"</button><button type="button" class="secondary" on:click=move|_|{for v in values{v.set(String::new());}message.set(String::new());}>"Reset"</button></div>
+            <div class="actions"><button type="button" on:click=move|_|message.set("Draf investigasi ditandai dalam sesi ini.".into())>"Simpan draf investigasi"</button><button type="button" class="secondary" on:click=move|_|{for v in values{v.set(String::new());}message.set(String::new());}>"Reset"</button></div>
         </section>
     }
 }

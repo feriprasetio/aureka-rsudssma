@@ -95,6 +95,56 @@ BEGIN
 END;
 $$;
 
+CREATE OR REPLACE FUNCTION aureka_patient_safety.list_incidents(
+    p_session_digest text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, aureka_patient_safety, aureka_system
+AS $$
+DECLARE
+    v_user_id uuid;
+    v_rows jsonb;
+BEGIN
+    SELECT s.user_id
+    INTO v_user_id
+    FROM aureka_system.native_auth_sessions s
+    WHERE s.token_digest = p_session_digest
+      AND s.revoked_at IS NULL
+      AND s.expires_at > now()
+    LIMIT 1;
+
+    IF v_user_id IS NULL THEN
+        RETURN jsonb_build_object('status', 401, 'error', 'unauthorized');
+    END IF;
+
+    SELECT coalesce(
+        jsonb_agg(
+            jsonb_build_object(
+                'id', i.id,
+                'incident_code', i.incident_code,
+                'incident_date', coalesce(to_char(i.incident_date, 'YYYY-MM-DD'), ''),
+                'unit_name', i.unit_name,
+                'incident_type', i.incident_type,
+                'summary', i.summary,
+                'status', i.status
+            )
+            ORDER BY i.incident_date DESC NULLS LAST, i.submitted_at DESC NULLS LAST, i.created_at DESC
+        ),
+        '[]'::jsonb
+    )
+    INTO v_rows
+    FROM aureka_patient_safety.incidents i;
+
+    RETURN jsonb_build_object(
+        'status', 200,
+        'incidents', v_rows
+    );
+END;
+$$;
+
 REVOKE ALL ON FUNCTION aureka_patient_safety.submit_incident_report(text, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION aureka_patient_safety.list_incidents(text) FROM PUBLIC;
 
 COMMIT;
