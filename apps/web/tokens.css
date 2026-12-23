@@ -1,145 +1,350 @@
-:root{
-  --radius-sm:6px;
-  --radius-md:10px;
-  --radius:10px;
-  --radius-lg:14px;
-  --sidebar-w:240px;
-  --sidebar-rail-w:60px;
-  --topbar-h:54px;
-  --dock-h:58px;
-  --font-mono:ui-monospace,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
-  --shadow-xs:0 1px 2px rgba(15,23,42,.04);
-  --shadow-sm:0 1px 3px rgba(15,23,42,.06),0 1px 2px rgba(15,23,42,.04);
-  --shadow-md:0 6px 18px rgba(15,23,42,.09),0 2px 6px rgba(15,23,42,.05);
-  --shadow-modal:0 24px 60px rgba(15,23,42,.18),0 8px 20px rgba(15,23,42,.08);
-  --shadow-1:var(--shadow-sm);
-  --shadow-2:var(--shadow-md);
-  --transition:.16s cubic-bezier(0.16, 1, 0.3, 1);
-  --panel-w:372px;
+/* =========================================================================
+   AUREKA DESIGN SYSTEM — OPSI C: CALM MINIMALIST (Apple macOS + Elation Health)
+   Single Source of Truth: aureka_opsi_c_calm_minimalist.html
+   ========================================================================= */
+:root {
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-pill: 999px;
+  --sidebar-w: 240px;
+  --sidebar-rail-w: 68px;
+  --topbar-h: 56px;
+  --dock-h: 58px;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+
+  /* Opsi C Light Tokens (default) */
+  --bg-canvas: #F5F5F7;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #F2F2F5;
+  --bg-topbar: rgba(245, 245, 247, 0.84);
+  --bg-topbar-solid: #F5F5F7;
+  --border-hairline: rgba(0, 0, 0, 0.07);
+  --border-strong: rgba(0, 0, 0, 0.13);
+  --text-primary: #1D1D1F;
+  --text-secondary: #515156;
+  --text-tertiary: #6E6E73;
+  --accent: #1E6B63;
+  --accent-hover: #16524B;
+  --accent-tint: #EAF3F2;
+  --warn: #B45309;
+  --warn-bg: #FFF8EB;
+  --warn-border: #FDE68A;
+  --shadow-whisper: 0 2px 16px rgba(0, 0, 0, 0.03);
+  --shadow-sheet: 0 18px 48px rgba(0, 0, 0, 0.12), 0 2px 10px rgba(0, 0, 0, 0.04);
+  --shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.10), 0 1px 4px rgba(0, 0, 0, 0.04);
+
+  /* Legacy alias mapping */
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.03);
+  --shadow-sm: var(--shadow-whisper);
+  --shadow-md: var(--shadow-pop);
+  --shadow-modal: var(--shadow-sheet);
+  --shadow-1: var(--shadow-whisper);
+  --shadow-2: var(--shadow-pop);
+  --transition: 0.2s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  --panel-w: 440px;
 
   /* Native OS Shell Motion & Concentric Radii */
-  --aureka-spring:cubic-bezier(0.16, 1, 0.3, 1);
-  --aureka-sheet-ease:cubic-bezier(0.32, 0.72, 0, 1);
-  --aureka-pop-radius:10px;
-  --aureka-pop-pad:5px;
-  --aureka-item-radius:6px;
-  --aureka-modal-radius:14px;
-  --aureka-sheet-radius:16px;
-  --aureka-control-radius:6px;
+  --aureka-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --aureka-sheet-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --aureka-pop-radius: 14px;
+  --aureka-pop-pad: 6px;
+  --aureka-item-radius: 9px;
+  --aureka-modal-radius: 18px;
+  --aureka-sheet-radius: 18px;
+  --aureka-control-radius: 10px;
+
+  /* Table density defaults (Lega / Comfortable) */
+  --row-py: 14px;
+  --row-px: 14px;
+  --cell-font-size: 13.5px;
 }
 
-/* Official Alkadrie / Minimalis / Modern palettes synced with palette.css (never teal) */
-html[data-theme="alkadrie"]{--brand:#15843f;--brand-700:#106631;--brand-2:#1f9d4e;--accent:#ffc400;--on-brand:#ffffff}
-html[data-theme="minimalis"]{--brand:#18181b;--brand-700:#09090b;--brand-2:#52525b;--accent:#71717a;--on-brand:#ffffff}
-html[data-theme="modern"]{--brand:#163c6b;--brand-700:#0f294a;--brand-2:#2d62a3;--accent:#3979c9;--on-brand:#ffffff}
+/* Single disciplined accent across themes (Opsi C Sage default; Minimalis & Modern preserved) */
+html[data-theme="alkadrie"] {
+  --brand: var(--accent);
+  --brand-700: var(--accent-hover);
+  --brand-2: #2A857B;
+  --on-brand: #FFFFFF;
+}
+html[data-theme="minimalis"] {
+  --accent: #1D1D1F;
+  --accent-hover: #000000;
+  --accent-tint: #EBEBEF;
+  --brand: #1D1D1F;
+  --brand-700: #000000;
+  --brand-2: #515156;
+  --on-brand: #FFFFFF;
+}
+html[data-theme="modern"] {
+  --accent: #1E56A0;
+  --accent-hover: #16407A;
+  --accent-tint: #EAF1FB;
+  --brand: #1E56A0;
+  --brand-700: #16407A;
+  --brand-2: #3470C2;
+  --on-brand: #FFFFFF;
+}
 
 html[data-mode="light"],
-html[data-mode="system"]{
-  --bg:#f4f5f6;
-  --surface:#ffffff;
-  --surface-2:#f8f9fa;
-  --surface-3:#efefef;
-  --border:#e2e5e9;
-  --border-strong:#cbd1d8;
-  --inner-hi:inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  --text:#191c21;
-  --text-2:#334155;
-  --muted:#4b5563;
-  --success:#116435;--success-soft:#dcfce7;
-  --warning:#8b4708;--warning-soft:#fef3c7;
-  --danger:#ae2424;--danger-soft:#fee2e2;
-  --info:#135886;--info-soft:#e0f2fe;
-  --brand-soft:color-mix(in srgb,var(--brand) 10%,#ffffff);
-  --brand-ring:color-mix(in srgb,var(--brand) 28%,transparent);
-  --overlay:rgba(15,23,42,.38);
-  --aureka-glass:#ffffff;
-  --aureka-glass-fallback:#ffffff;
-  --aureka-rim:var(--inner-hi), 0 0 0 1px var(--border);
-  --aureka-pop-shadow:var(--shadow-md);
+html[data-mode="system"] {
+  --bg: var(--bg-canvas);
+  --surface: var(--bg-surface);
+  --surface-2: var(--bg-subtle);
+  --surface-3: #E8E8ED;
+  --border: var(--border-hairline);
+  --border-strong: rgba(0, 0, 0, 0.13);
+  --inner-hi: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --text: var(--text-primary);
+  --text-2: var(--text-secondary);
+  --muted: var(--text-tertiary);
+  --success: #157A4A;
+  --success-soft: #EBF7F0;
+  --warning: var(--warn);
+  --warning-soft: var(--warn-bg);
+  --danger: #B91C1C;
+  --danger-soft: #FEF2F2;
+  --info: #1D5E8C;
+  --info-soft: #EFF6FC;
+  --brand-soft: var(--accent-tint);
+  --brand-ring: color-mix(in srgb, var(--accent) 24%, transparent);
+  --overlay: rgba(15, 23, 42, 0.28);
+  --aureka-glass: rgba(255, 255, 255, 0.88);
+  --aureka-glass-fallback: #FFFFFF;
+  --aureka-rim: var(--inner-hi), 0 0 0 1px var(--border-hairline);
+  --aureka-pop-shadow: var(--shadow-pop);
 }
 
-html[data-mode="dark"]{
-  --bg:#0a0c0f;
-  --surface:#111418;
-  --surface-2:#171b21;
-  --surface-3:#1e232b;
-  --border:#232932;
-  --border-strong:#323a46;
-  --inner-hi:inset 0 1px 0 rgba(255, 255, 255, 0.04);
-  --text:#f4f5f7;
-  --text-2:#d0d7e2;
-  --muted:#a8b3c2;
-  --success:#73dfa2;--success-soft:rgba(34,197,94,.16);
-  --warning:#ffc36c;--warning-soft:rgba(245,158,11,.16);
-  --danger:#ff9797;--danger-soft:rgba(239,68,68,.16);
-  --info:#82cfff;--info-soft:rgba(14,165,233,.16);
-  --brand-soft:color-mix(in srgb,var(--brand) 16%,transparent);
-  --brand-ring:color-mix(in srgb,var(--brand) 38%,transparent);
-  --overlay:rgba(0,0,0,.62);
-  --shadow-xs:0 1px 2px rgba(0,0,0,.28);
-  --shadow-sm:0 2px 6px rgba(0,0,0,.36);
-  --shadow-md:0 10px 26px rgba(0,0,0,.48);
-  --shadow-modal:0 24px 64px rgba(0,0,0,.68),0 8px 20px rgba(0,0,0,.44);
-  --aureka-glass:#111418;
-  --aureka-glass-fallback:#111418;
-  --aureka-rim:var(--inner-hi), 0 0 0 1px var(--border);
-  --aureka-pop-shadow:var(--shadow-md);
+html[data-mode="dark"],
+html.dark {
+  --bg-canvas: #0D0F12;
+  --bg-surface: #181B20;
+  --bg-subtle: #20242B;
+  --bg-topbar: rgba(13, 15, 18, 0.84);
+  --bg-topbar-solid: #0D0F12;
+  --border-hairline: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.15);
+  --text-primary: #F5F5F7;
+  --text-secondary: #A1A1A6;
+  --text-tertiary: #8E8E93;
+  --accent: #48B0A5;
+  --accent-hover: #3B9C92;
+  --accent-tint: rgba(72, 176, 165, 0.14);
+  --warn: #F59E0B;
+  --warn-bg: rgba(245, 158, 11, 0.14);
+  --warn-border: rgba(245, 158, 11, 0.30);
+  --shadow-whisper: 0 2px 16px rgba(0, 0, 0, 0.25);
+  --shadow-sheet: 0 24px 60px rgba(0, 0, 0, 0.55);
+  --shadow-pop: 0 16px 40px rgba(0, 0, 0, 0.5);
+
+  --bg: var(--bg-canvas);
+  --surface: var(--bg-surface);
+  --surface-2: var(--bg-subtle);
+  --surface-3: #282D36;
+  --border: var(--border-hairline);
+  --inner-hi: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --text: var(--text-primary);
+  --text-2: var(--text-secondary);
+  --muted: var(--text-tertiary);
+  --success: #5EEAD4;
+  --success-soft: rgba(45, 212, 191, 0.14);
+  --warning: var(--warn);
+  --warning-soft: var(--warn-bg);
+  --danger: #F87171;
+  --danger-soft: rgba(248, 113, 113, 0.14);
+  --info: #7DD3FC;
+  --info-soft: rgba(56, 189, 248, 0.14);
+  --brand-soft: var(--accent-tint);
+  --brand-ring: color-mix(in srgb, var(--accent) 36%, transparent);
+  --overlay: rgba(0, 0, 0, 0.58);
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --shadow-sm: var(--shadow-whisper);
+  --shadow-md: var(--shadow-pop);
+  --shadow-modal: var(--shadow-sheet);
+  --aureka-glass: rgba(24, 27, 32, 0.90);
+  --aureka-glass-fallback: #181B20;
+  --aureka-rim: var(--inner-hi), 0 0 0 1px var(--border-hairline);
+  --aureka-pop-shadow: var(--shadow-pop);
 }
 
-html[data-theme="alkadrie"][data-mode="dark"]{
-  --brand:#4ade80;--brand-700:#86efac;--brand-2:#15843f;--accent:#ffc400;--on-brand:#052e16;
+html[data-theme="alkadrie"][data-mode="dark"] {
+  --brand: #48B0A5;
+  --brand-700: #5EC7BC;
+  --brand-2: #2A857B;
+  --on-brand: #0B1F1D;
 }
-html[data-theme="minimalis"][data-mode="dark"]{
-  --brand:#f4f4f5;--brand-700:#ffffff;--brand-2:#a1a1aa;--accent:#a1a1aa;--on-brand:#09090b;
+html[data-theme="minimalis"][data-mode="dark"] {
+  --accent: #F5F5F7;
+  --accent-hover: #FFFFFF;
+  --accent-tint: rgba(255, 255, 255, 0.12);
+  --brand: #F5F5F7;
+  --brand-700: #FFFFFF;
+  --brand-2: #A1A1A6;
+  --on-brand: #0D0F12;
 }
-html[data-theme="modern"][data-mode="dark"]{
-  --brand:#93bbff;--brand-700:#bfd7ff;--brand-2:#3979c9;--accent:#60a5fa;--on-brand:#07162a;
+html[data-theme="modern"][data-mode="dark"] {
+  --accent: #6BA3EE;
+  --accent-hover: #8BB8F4;
+  --accent-tint: rgba(107, 163, 238, 0.16);
+  --brand: #6BA3EE;
+  --brand-700: #8BB8F4;
+  --brand-2: #3470C2;
+  --on-brand: #07162A;
 }
 
 @media (prefers-color-scheme: dark) {
-  html[data-mode="system"]{
-    --bg:#0a0c0f;
-    --surface:#111418;
-    --surface-2:#171b21;
-    --surface-3:#1e232b;
-    --border:#232932;
-    --border-strong:#323a46;
-    --inner-hi:inset 0 1px 0 rgba(255, 255, 255, 0.04);
-    --text:#f4f5f7;
-    --text-2:#d0d7e2;
-    --muted:#a8b3c2;
-    --brand-soft:color-mix(in srgb,var(--brand) 16%,transparent);
-    --brand-ring:color-mix(in srgb,var(--brand) 38%,transparent);
-    --overlay:rgba(0,0,0,.62);
-    --shadow-xs:0 1px 2px rgba(0,0,0,.28);
-    --shadow-sm:0 2px 6px rgba(0,0,0,.36);
-    --shadow-md:0 10px 26px rgba(0,0,0,.48);
-    --shadow-modal:0 24px 64px rgba(0,0,0,.68),0 8px 20px rgba(0,0,0,.44);
-    --aureka-glass:#111418;
-    --aureka-glass-fallback:#111418;
-    --aureka-rim:var(--inner-hi), 0 0 0 1px var(--border);
-    --aureka-pop-shadow:var(--shadow-md);
+  html[data-mode="system"] {
+    --bg-canvas: #0D0F12;
+    --bg-surface: #181B20;
+    --bg-subtle: #20242B;
+    --bg-topbar: rgba(13, 15, 18, 0.84);
+    --bg-topbar-solid: #0D0F12;
+    --border-hairline: rgba(255, 255, 255, 0.08);
+    --border-strong: rgba(255, 255, 255, 0.15);
+    --text-primary: #F5F5F7;
+    --text-secondary: #A1A1A6;
+    --text-tertiary: #8E8E93;
+    --accent: #48B0A5;
+    --accent-hover: #3B9C92;
+    --accent-tint: rgba(72, 176, 165, 0.14);
+    --warn: #F59E0B;
+    --warn-bg: rgba(245, 158, 11, 0.14);
+    --warn-border: rgba(245, 158, 11, 0.30);
+    --bg: var(--bg-canvas);
+    --surface: var(--bg-surface);
+    --surface-2: var(--bg-subtle);
+    --surface-3: #282D36;
+    --border: var(--border-hairline);
+    --text: var(--text-primary);
+    --text-2: var(--text-secondary);
+    --muted: var(--text-tertiary);
+    --brand-soft: var(--accent-tint);
+    --aureka-glass: rgba(24, 27, 32, 0.90);
+    --aureka-glass-fallback: #181B20;
   }
-  html[data-theme="alkadrie"][data-mode="system"]{
-    --brand:#4ade80;--brand-700:#86efac;--brand-2:#15843f;--accent:#ffc400;--on-brand:#052e16;
+  html[data-theme="alkadrie"][data-mode="system"] {
+    --brand: #48B0A5;
+    --brand-700: #5EC7BC;
+    --brand-2: #2A857B;
+    --on-brand: #0B1F1D;
   }
-  html[data-theme="minimalis"][data-mode="system"]{
-    --brand:#f4f4f5;--brand-700:#ffffff;--brand-2:#a1a1aa;--accent:#a1a1aa;--on-brand:#09090b;
+  html[data-theme="minimalis"][data-mode="system"] {
+    --accent: #F5F5F7;
+    --accent-hover: #FFFFFF;
+    --accent-tint: rgba(255, 255, 255, 0.12);
+    --brand: #F5F5F7;
+    --brand-700: #FFFFFF;
+    --brand-2: #A1A1A6;
+    --on-brand: #0D0F12;
   }
-  html[data-theme="modern"][data-mode="system"]{
-    --brand:#93bbff;--brand-700:#bfd7ff;--brand-2:#3979c9;--accent:#60a5fa;--on-brand:#07162a;
+  html[data-theme="modern"][data-mode="system"] {
+    --accent: #6BA3EE;
+    --accent-hover: #8BB8F4;
+    --accent-tint: rgba(107, 163, 238, 0.16);
+    --brand: #6BA3EE;
+    --brand-700: #8BB8F4;
+    --brand-2: #3470C2;
+    --on-brand: #07162A;
   }
 }
 
+/* =========================================================================
+   DISPLAY MODES (Controlled from KM Profile Popover)
+   ========================================================================= */
+
+/* Table Density: Lega (comfortable) vs Rapat (compact) */
+html[data-density="compact"],
+body.density-compact {
+  --row-py: 8px;
+  --row-px: 12px;
+  --cell-font-size: 12.5px;
+}
+
+/* Privacy Mode: Mask patient names and MRN on screen/screenshots */
+html[data-privacy="on"] .privacy-mask,
+body.privacy-mode .privacy-mask {
+  filter: blur(5px);
+  user-select: none;
+  transition: filter 0.16s ease;
+}
+html[data-privacy="on"] .privacy-mask:hover,
+body.privacy-mode .privacy-mask:hover {
+  filter: blur(5px);
+}
+
+/* Presentation Mode (Direksi): Clean projector canvas */
+html[data-presentation="on"] .aureka-sidebar,
+html[data-presentation="on"] .sidebar,
+html[data-presentation="on"] .edit-only,
+html[data-presentation="on"] .qlw-edit-only,
+body.presentation-mode .aureka-sidebar,
+body.presentation-mode .sidebar,
+body.presentation-mode .edit-only,
+body.presentation-mode .qlw-edit-only {
+  display: none !important;
+}
+html[data-presentation="on"] .aureka-shell,
+body.presentation-mode .aureka-shell {
+  grid-template-columns: 1fr !important;
+}
+
 /* Tabular figures for all clinical KPIs, codes, risk scores, MRNs, dates, and percentages */
+.tabular,
 .tabular-nums,
 .kpi-val,
 .aureka-kpi-val,
 .qlw-kpi-val,
+.qlw-metric-val,
 .cp-kpi-val,
 .rr-kpi-val,
 .sc-pill-val,
 td,
 time {
   font-variant-numeric: tabular-nums;
+}
+
+/* Respect reduced motion on hospital PCs */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Clean Print Layout (A4 / F4 executive reports) */
+@media print {
+  .aureka-sidebar,
+  .sidebar,
+  .aureka-header,
+  .topbar,
+  .no-print,
+  .qlw-toolbar,
+  .qlw-pagination,
+  .qlw-detail-sheet,
+  .qlw-detail-scrim,
+  .aureka-modal-backdrop,
+  .aureka-cmd-backdrop,
+  .aureka-toast-stack {
+    display: none !important;
+  }
+  html, body {
+    background: #FFFFFF !important;
+    color: #1D1D1F !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+  .aureka-shell,
+  .aureka-main,
+  .content {
+    display: block !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: 100% !important;
+    overflow: visible !important;
+  }
 }

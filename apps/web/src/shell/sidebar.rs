@@ -170,7 +170,12 @@ pub fn shell_nav_groups() -> Vec<NavGroup> {
             id: "register-pasien".to_string(),
             label: "Register Pasien".to_string(),
             items: vec![
-                nav_item("patients-overview", "Ikhtisar", "layout-dashboard", vec![]),
+                nav_item(
+                    "patients-overview",
+                    "Register Pasien",
+                    "layout-dashboard",
+                    vec![],
+                ),
                 // READ-ONLY — tanpa tombol Tambah Pasien
                 nav_item("patient-directory", "Indeks Pasien", "users", vec![]),
                 // READ-ONLY — derived dari Logbook Indikator
@@ -193,7 +198,12 @@ pub fn shell_nav_groups() -> Vec<NavGroup> {
             id: "kinerja-klinis".to_string(),
             label: "Kinerja Klinis".to_string(),
             items: vec![
-                nav_item("clinical-overview", "Ikhtisar", "layout-dashboard", vec![]),
+                nav_item(
+                    "clinical-overview",
+                    "Ringkasan Klinis",
+                    "layout-dashboard",
+                    vec![],
+                ),
                 nav_item(
                     "clinical-pathway",
                     "Standar Klinis",
@@ -277,7 +287,12 @@ pub fn shell_nav_groups() -> Vec<NavGroup> {
             id: "pmkp".to_string(),
             label: "Mutu & Keselamatan (PMKP)".to_string(),
             items: vec![
-                nav_item("pmkp-overview", "Ikhtisar", "layout-dashboard", vec![]),
+                nav_item(
+                    "pmkp-overview",
+                    "Ringkasan PMKP",
+                    "layout-dashboard",
+                    vec![],
+                ),
                 nav_item(
                     "secretariat",
                     "Sekretariat",
@@ -379,7 +394,12 @@ pub fn shell_nav_groups() -> Vec<NavGroup> {
             id: "manajemen-rs".to_string(),
             label: "Operasional & SDM".to_string(),
             items: vec![
-                nav_item("ops-overview", "Ikhtisar", "layout-dashboard", vec![]),
+                nav_item(
+                    "ops-overview",
+                    "Ringkasan Operasional",
+                    "layout-dashboard",
+                    vec![],
+                ),
                 nav_item_modal(
                     "spm",
                     "SPM",
@@ -416,7 +436,12 @@ pub fn shell_nav_groups() -> Vec<NavGroup> {
             id: "diklat".to_string(),
             label: "Diklat & Kompetensi".to_string(),
             items: vec![
-                nav_item("diklat-overview", "Ikhtisar", "layout-dashboard", vec![]),
+                nav_item(
+                    "diklat-overview",
+                    "Ringkasan Diklat",
+                    "layout-dashboard",
+                    vec![],
+                ),
                 nav_item(
                     "training-iht",
                     "Pengembangan Profesi",
@@ -479,7 +504,12 @@ pub fn shell_nav_groups() -> Vec<NavGroup> {
             id: "regulasi".to_string(),
             label: "Tata Kelola & Regulasi".to_string(),
             items: vec![
-                nav_item("gov-overview", "Ikhtisar", "layout-dashboard", vec![]),
+                nav_item(
+                    "gov-overview",
+                    "Ringkasan Tata Kelola",
+                    "layout-dashboard",
+                    vec![],
+                ),
                 nav_item_modal(
                     "regulasi-sk",
                     "Surat Keputusan (SK)",
@@ -510,7 +540,12 @@ pub fn shell_nav_groups() -> Vec<NavGroup> {
             id: "direktur-dewas".to_string(),
             label: "Direksi & Dewas".to_string(),
             items: vec![
-                nav_item("exec-overview", "Ikhtisar", "layout-dashboard", vec![]),
+                nav_item(
+                    "exec-overview",
+                    "Ringkasan Direksi",
+                    "layout-dashboard",
+                    vec![],
+                ),
                 nav_item_modal(
                     "executive-disposisi",
                     "Disposisi",
@@ -720,37 +755,17 @@ pub fn Sidebar(
                 }).collect_view()}
             </nav>
 
-            // Bottom Group: Sistem
-            {system_group.map(|group| {
+            // Subtle Bottom Footnote (Akun Saya & Konfigurasi Sistem moved to KM Profile Popover)
+            {let _ = system_group;
                 view! {
                     <div class="aureka-sidebar-foot">
-                        <div class="aureka-nav-group-label">{group.label}</div>
-                        <div class="aureka-nav-items">
-                            {group.items.into_iter().map(|item| {
-                                let slug_nav = item.slug.clone();
-                                let slug_active = item.slug.clone();
-                                let tooltip = item.label.clone();
-                                view! {
-                                    <a
-                                        href=format!("#/{}", item.slug)
-                                        class="aureka-nav-item"
-                                        class:active=move || active_slug.get() == slug_active
-                                        data-tooltip=tooltip
-                                        on:click=move |ev| {
-                                            ev.prevent_default();
-                                            on_navigate.run((slug_nav.clone(), None));
-                                            on_close_mobile.run(());
-                                        }
-                                    >
-                                        <Icon name=item.icon size=16/>
-                                        <span class="aureka-nav-label">{item.label}</span>
-                                    </a>
-                                }
-                            }).collect_view()}
+                        <div class="aureka-sidebar-caption">
+                            <span class="aureka-sys-dot" aria-hidden="true"></span>
+                            <span class="aureka-nav-label">"RSUD SSMA · Mutu Klinis"</span>
                         </div>
                     </div>
                 }
-            })}
+            }
         </aside>
 
         // Mobile Bottom Dock (<= 768px, height 58px): 4 primary routes + Lainnya

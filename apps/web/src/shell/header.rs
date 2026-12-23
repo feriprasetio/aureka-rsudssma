@@ -1,11 +1,12 @@
+use crate::shell::controls::ToggleSwitch;
 use crate::shell::icons::Icon;
 use crate::shell::overlays::Popover;
 use leptos::prelude::*;
 
 const THEMES: &[(&str, &str, &str)] = &[
-    ("alkadrie", "Alkadrie", "#15843f"),
-    ("minimalis", "Minimalis", "#18181b"),
-    ("modern", "Modern", "#163c6b"),
+    ("alkadrie", "Sage", "#1E6B63"),
+    ("minimalis", "Mono", "#1D1D1F"),
+    ("modern", "Biru", "#1E56A0"),
 ];
 
 const MODES: &[(&str, &str, &str)] = &[
@@ -14,12 +15,32 @@ const MODES: &[(&str, &str, &str)] = &[
     ("system", "Sistem", "monitor"),
 ];
 
+const DENSITIES: &[(&str, &str)] = &[("comfortable", "Lega"), ("compact", "Rapat")];
+
 const PERIODS: &[&str] = &["2027", "2026", "2025", "2024"];
 
-/// 52px Sticky 3-zone Native Header:
-/// Left: sidebar toggle + dynamic breadcrumb (Grup / Halaman aktif)
-/// Center: compact Command Palette trigger ("Cari atau lompat..." + ⌘K)
-/// Right: #dashboard-period popover, notifications (6px unread dot), theme/palette popover, divider, profile avatar menu.
+fn detect_shortcut_label() -> &'static str {
+    let is_apple = web_sys::window()
+        .and_then(|w| {
+            js_sys::Reflect::get(&w, &web_sys::wasm_bindgen::JsValue::from_str("navigator")).ok()
+        })
+        .and_then(|nav| {
+            js_sys::Reflect::get(&nav, &web_sys::wasm_bindgen::JsValue::from_str("userAgent")).ok()
+        })
+        .and_then(|ua| ua.as_string())
+        .is_some_and(|ua| {
+            let lower = ua.to_lowercase();
+            lower.contains("mac os")
+                || lower.contains("macintosh")
+                || lower.contains("iphone")
+                || lower.contains("ipad")
+        });
+    if is_apple { "⌘K" } else { "Ctrl+K" }
+}
+
+/// 56px Sticky Translucent Single-Row Header (Opsi C: Calm Minimalist)
+/// Left: sidebar toggle + compact breadcrumb (Grup / Halaman Aktif) + global Unit/Year pill
+/// Center/Right: Spotlight trigger (OS-aware Ctrl+K / ⌘K), Notifications, KM Profile Popover
 #[component]
 #[allow(clippy::too_many_arguments)]
 pub fn Header(
@@ -38,29 +59,36 @@ pub fn Header(
     on_select_theme: Callback<String>,
     mode: ReadSignal<String>,
     on_select_mode: Callback<String>,
+    density: ReadSignal<String>,
+    on_select_density: Callback<String>,
+    privacy_mode: ReadSignal<bool>,
+    on_toggle_privacy: Callback<bool>,
+    presentation_mode: ReadSignal<bool>,
+    on_toggle_presentation: Callback<bool>,
+    user_role: Signal<String>,
+    unit_label: Signal<String>,
     on_request_logout: Callback<()>,
 ) -> impl IntoView {
     let (period_open, set_period_open) = signal(false);
     let (notif_open, set_notif_open) = signal(false);
-    let (theme_open, set_theme_open) = signal(false);
     let (profile_open, set_profile_open) = signal(false);
+    let shortcut_label = detect_shortcut_label();
 
     let close_all = move || {
         set_period_open.set(false);
         set_notif_open.set(false);
-        set_theme_open.set(false);
         set_profile_open.set(false);
     };
 
     view! {
         <header class="aureka-header topbar">
-            // Left Zone: Sidebar Toggle + Dynamic Breadcrumb
+            // Left Zone: Sidebar Toggle + Compact Breadcrumb + Unit/Year Pill
             <div class="aureka-header-left">
                 <button
                     type="button"
                     id="desktop-sidebar-toggle"
                     class="aureka-icon-btn aureka-desktop-only"
-                    title="Ciutkan atau perluas navigasi (⌘B)"
+                    title="Ciutkan atau perluas navigasi"
                     aria-label="Ciutkan atau perluas navigasi"
                     on:click=move |_| on_toggle_sidebar_desktop.run(())
                 >
@@ -86,73 +114,92 @@ pub fn Header(
                     <span class="aureka-crumb-sep" aria-hidden="true">"/"</span>
                     <span class="aureka-crumb-page" id="dashboard-title">{move || breadcrumb_page.get()}</span>
                 </nav>
+
+                <span class="aureka-header-divider aureka-desktop-only" aria-hidden="true"></span>
+
+                // Combined Global Context Pill: Unit + Year
+                <div class="aureka-context-pill">
+                    <span class="aureka-context-unit" title=move || unit_label.get()>
+                        <span class="aureka-context-dot" aria-hidden="true"></span>
+                        <span class="aureka-context-unit-name">{move || unit_label.get()}</span>
+                    </span>
+                    <span class="aureka-context-sep" aria-hidden="true"></span>
+                    <div class="aureka-pop-anchor">
+                        <button
+                            type="button"
+                            id="dashboard-period"
+                            class="aureka-period-btn"
+                            aria-haspopup="listbox"
+                            aria-expanded=move || period_open.get().to_string()
+                            title="Pilih tahun aktif"
+                            on:click=move |ev| {
+                                ev.stop_propagation();
+                                let next = !period_open.get_untracked();
+                                close_all();
+                                set_period_open.set(next);
+                            }
+                        >
+                            <span class="tabular-nums">{move || selected_year.get()}</span>
+                            <Icon name="chevron-down" size=13/>
+                        </button>
+                        <Popover
+                            open=period_open
+                            on_close=Callback::new(move |_| set_period_open.set(false))
+                            aria_label="Pilih tahun aktif"
+                        >
+                            <div class="aureka-pop-title">"Tahun Aktif"</div>
+                            {PERIODS.iter().map(|yr| {
+                                let y_click = (*yr).to_string();
+                                let y_active = (*yr).to_string();
+                                view! {
+                                    <button
+                                        type="button"
+                                        class="aureka-pop-item"
+                                        class:active=move || selected_year.get() == y_active
+                                        on:click=move |_| {
+                                            on_select_year.run(y_click.clone());
+                                            set_period_open.set(false);
+                                        }
+                                    >
+                                        <span class="aureka-pop-item-main tabular-nums">{format!("Tahun {yr}")}</span>
+                                        <span class="aureka-pop-check"><Icon name="check" size=15/></span>
+                                    </button>
+                                }
+                            }).collect_view()}
+                        </Popover>
+                    </div>
+                </div>
             </div>
 
-            // Center Zone: Compact Command Palette Trigger
-            <div class="aureka-header-center">
+            // Right Zone: Spotlight Search + Presentation Exit + Notifications + KM Profile
+            <div class="aureka-header-right preferences">
+                <Show when=move || presentation_mode.get()>
+                    <button
+                        type="button"
+                        class="aureka-pres-pill"
+                        title="Keluar dari Mode Presentasi Direksi"
+                        on:click=move |_| on_toggle_presentation.run(false)
+                    >
+                        <span>"Mode Presentasi"</span>
+                        <Icon name="x" size=13/>
+                    </button>
+                </Show>
+
+                // Spotlight Trigger (OS-aware Ctrl+K / ⌘K)
                 <button
                     type="button"
                     class="aureka-cmd-trigger header-search-trigger"
-                    aria-label="Cari atau lompat ke halaman (Ctrl+K)"
+                    aria-label=format!("Cari cepat ({shortcut_label})")
+                    title=format!("Cari cepat ({shortcut_label})")
                     on:click=move |_| {
                         close_all();
                         on_open_cmd.run(());
                     }
                 >
-                    <Icon name="search" size=16/>
-                    <span class="aureka-cmd-placeholder">"Cari atau lompat…"</span>
-                    <kbd class="aureka-kbd aureka-desktop-only">"⌘K"</kbd>
+                    <Icon name="search" size=15/>
+                    <span class="aureka-cmd-placeholder">"Cari halaman, unit, aksi…"</span>
+                    <kbd class="aureka-kbd aureka-desktop-only">{shortcut_label}</kbd>
                 </button>
-            </div>
-
-            // Right Zone: Period, Notifications, Theme, Divider, Profile
-            <div class="aureka-header-right preferences">
-                // Period Popover (#dashboard-period)
-                <div class="aureka-pop-anchor">
-                    <button
-                        type="button"
-                        id="dashboard-period"
-                        class="aureka-period-btn"
-                        aria-haspopup="listbox"
-                        aria-expanded=move || period_open.get().to_string()
-                        title="Pilih periode aktif"
-                        on:click=move |ev| {
-                            ev.stop_propagation();
-                            let next = !period_open.get_untracked();
-                            close_all();
-                            set_period_open.set(next);
-                        }
-                    >
-                        <Icon name="calendar" size=16/>
-                        <span class="tabular-nums">{move || selected_year.get()}</span>
-                        <Icon name="chevron-down" size=14/>
-                    </button>
-                    <Popover
-                        open=period_open
-                        on_close=Callback::new(move |_| set_period_open.set(false))
-                        aria_label="Pilih periode aktif"
-                    >
-                        <div class="aureka-pop-title">"Periode Aktif"</div>
-                        {PERIODS.iter().map(|yr| {
-                            let y_click = (*yr).to_string();
-                            let y_active = (*yr).to_string();
-                            view! {
-                                <button
-                                    type="button"
-                                    class="aureka-pop-item"
-                                    class:active=move || selected_year.get() == y_active
-                                    on:click=move |_| {
-                                        on_select_year.run(y_click.clone());
-                                        set_period_open.set(false);
-                                    }
-                                >
-                                    <span class="aureka-pop-item-main tabular-nums">{format!("Tahun {yr}")}</span>
-                                    <span class="aureka-pop-check"><Icon name="check" size=15/></span>
-                                </button>
-                            }
-                        }).collect_view()}
-                    </Popover>
-                </div>
 
                 // Notifications Popover (6px dot only when unread > 0)
                 <div class="aureka-pop-anchor">
@@ -170,7 +217,7 @@ pub fn Header(
                             set_notif_open.set(next);
                         }
                     >
-                        <Icon name="bell" size=18/>
+                        <Icon name="bell" size=17/>
                         <Show when=move || { unread_count.get() > 0 }>
                             <span class="aureka-unread-dot" aria-hidden="true"></span>
                         </Show>
@@ -198,32 +245,60 @@ pub fn Header(
                     </Popover>
                 </div>
 
-                // Theme / Palette Popover
+                // Unified KM Profile Popover
                 <div class="aureka-pop-anchor">
                     <button
                         type="button"
-                        id="header-appearance-trigger"
-                        class="aureka-icon-btn"
-                        aria-label="Tampilan"
-                        aria-expanded=move || theme_open.get().to_string()
-                        title="Tema & Mode Tampilan"
+                        id="profile-menu-trigger"
+                        class="aureka-avatar-btn"
+                        aria-label="Menu profil KM"
+                        aria-expanded=move || profile_open.get().to_string()
+                        title="Profil, Tampilan & Pengaturan"
                         on:click=move |ev| {
                             ev.stop_propagation();
-                            let next = !theme_open.get_untracked();
+                            let next = !profile_open.get_untracked();
                             close_all();
-                            set_theme_open.set(next);
+                            set_profile_open.set(next);
                         }
                     >
-                        <Icon name="palette" size=18/>
+                        <span class="aureka-avatar-initials">"KM"</span>
                     </button>
                     <Popover
-                        open=theme_open
-                        on_close=Callback::new(move |_| set_theme_open.set(false))
-                        id="themePop"
-                        aria_label="Pengaturan tampilan"
+                        open=profile_open
+                        on_close=Callback::new(move |_| set_profile_open.set(false))
+                        id="profilePop"
+                        aria_label="Menu profil dan tampilan"
                     >
-                        <div class="workspace-header-preferences">
-                            <div class="aureka-pop-title">"Palet Tema"</div>
+                        <div class="aureka-profile-head">
+                            <strong>"Komite Mutu"</strong>
+                            <span>{move || format!("{} · {}", user_role.get(), unit_label.get())}</span>
+                        </div>
+
+                        <div class="aureka-pop-sep"></div>
+
+                        // Theme & Mode
+                        <div class="aureka-pop-section">
+                            <div class="aureka-pop-title">"Tema"</div>
+                            <div class="aureka-seg-group">
+                                {MODES.iter().map(|(id, label, icon_name)| {
+                                    let id_click = (*id).to_string();
+                                    let id_active = (*id).to_string();
+                                    let ic = (*icon_name).to_string();
+                                    view! {
+                                        <button
+                                            type="button"
+                                            class="aureka-seg-btn"
+                                            class:active=move || mode.get() == id_active
+                                            on:click=move |_| on_select_mode.run(id_click.clone())
+                                        >
+                                            <Icon name=ic size=13/>
+                                            <span>{*label}</span>
+                                        </button>
+                                    }
+                                }).collect_view()}
+                            </div>
+
+                            <div class="aureka-pop-title" style="margin-top:8px">"Aksen"</div>
                             <div class="aureka-seg-group">
                                 {THEMES.iter().map(|(id, label, swatch)| {
                                     let id_click = (*id).to_string();
@@ -242,59 +317,47 @@ pub fn Header(
                                     }
                                 }).collect_view()}
                             </div>
-                            <div class="aureka-pop-title" style="margin-top:8px">"Mode"</div>
+
+                            <div class="aureka-pop-title" style="margin-top:8px">"Kepadatan Tabel"</div>
                             <div class="aureka-seg-group">
-                                {MODES.iter().map(|(id, label, icon_name)| {
+                                {DENSITIES.iter().map(|(id, label)| {
                                     let id_click = (*id).to_string();
                                     let id_active = (*id).to_string();
-                                    let ic = (*icon_name).to_string();
                                     view! {
                                         <button
                                             type="button"
                                             class="aureka-seg-btn"
-                                            class:active=move || mode.get() == id_active
-                                            on:click=move |_| on_select_mode.run(id_click.clone())
+                                            class:active=move || density.get() == id_active
+                                            on:click=move |_| on_select_density.run(id_click.clone())
                                         >
-                                            <Icon name=ic size=14/>
                                             <span>{*label}</span>
                                         </button>
                                     }
                                 }).collect_view()}
                             </div>
                         </div>
-                    </Popover>
-                </div>
 
-                <span class="aureka-header-divider" aria-hidden="true"></span>
-
-                // Profile Avatar Menu
-                <div class="aureka-pop-anchor">
-                    <button
-                        type="button"
-                        id="profile-menu-trigger"
-                        class="aureka-avatar-btn"
-                        aria-label="Menu akun"
-                        aria-expanded=move || profile_open.get().to_string()
-                        title="Akun & Pengaturan"
-                        on:click=move |ev| {
-                            ev.stop_propagation();
-                            let next = !profile_open.get_untracked();
-                            close_all();
-                            set_profile_open.set(next);
-                        }
-                    >
-                        <span class="aureka-avatar-initials">"KM"</span>
-                    </button>
-                    <Popover
-                        open=profile_open
-                        on_close=Callback::new(move |_| set_profile_open.set(false))
-                        aria_label="Menu profil"
-                    >
-                        <div class="aureka-profile-head">
-                            <strong>"Komite Mutu"</strong>
-                            <span>"RSUD Sultan Syarif Mohamad Alkadrie"</span>
-                        </div>
                         <div class="aureka-pop-sep"></div>
+
+                        // Privacy & Presentation toggles
+                        <div class="aureka-pop-section">
+                            <ToggleSwitch
+                                label="Mode Privasi Identitas"
+                                description="Samarkan nama pasien & No. RM"
+                                checked=privacy_mode
+                                on_toggle=on_toggle_privacy
+                            />
+                            <ToggleSwitch
+                                label="Mode Presentasi Direksi"
+                                description="Sembunyikan sidebar & tombol edit"
+                                checked=presentation_mode
+                                on_toggle=on_toggle_presentation
+                            />
+                        </div>
+
+                        <div class="aureka-pop-sep"></div>
+
+                        // Account & System Settings links
                         <button
                             type="button"
                             class="aureka-pop-item"
@@ -304,8 +367,8 @@ pub fn Header(
                             }
                         >
                             <span class="aureka-pop-item-main">
-                                <Icon name="user" size=16/>
-                                <span>"Profil & Akun"</span>
+                                <Icon name="user" size=15/>
+                                <span>"Akun Saya"</span>
                             </span>
                         </button>
                         <button
@@ -317,11 +380,21 @@ pub fn Header(
                             }
                         >
                             <span class="aureka-pop-item-main">
-                                <Icon name="settings" size=16/>
-                                <span>"Pengaturan Sistem"</span>
+                                <Icon name="settings" size=15/>
+                                <span>"Konfigurasi Sistem"</span>
                             </span>
                         </button>
+
                         <div class="aureka-pop-sep"></div>
+
+                        // Quiet System Status (moved out of main workspace)
+                        <div class="aureka-sys-status">
+                            <span class="aureka-sys-dot" aria-hidden="true"></span>
+                            <span>"Neon aktif · 38 unit · 380 indikator"</span>
+                        </div>
+
+                        <div class="aureka-pop-sep"></div>
+
                         <button
                             type="button"
                             class="aureka-pop-item danger"
@@ -331,7 +404,7 @@ pub fn Header(
                             }
                         >
                             <span class="aureka-pop-item-main">
-                                <Icon name="log-out" size=16/>
+                                <Icon name="log-out" size=15/>
                                 <span>"Keluar Sesi"</span>
                             </span>
                         </button>

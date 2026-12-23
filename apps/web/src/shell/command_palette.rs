@@ -1,12 +1,16 @@
 use crate::shell::icons::Icon;
 use leptos::prelude::*;
-use wasm_bindgen::JsCast;
+use web_sys::wasm_bindgen::JsCast;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum CommandAction {
     Navigate(String, Option<String>),
     SetTheme(String),
     SetMode(String),
+    SetYear(String),
+    SetDensity(String),
+    TogglePrivacy,
+    TogglePresentation,
     ToggleSidebar,
 }
 
@@ -55,15 +59,13 @@ pub fn CommandPalette(
     });
 
     Effect::new(move |_| {
-        if open.get() {
-            if let Some(el) = web_sys::window()
+        if open.get()
+            && let Some(el) = web_sys::window()
                 .and_then(|w| w.document())
                 .and_then(|d| d.get_element_by_id("workspace-global-query"))
-            {
-                if let Ok(input) = el.dyn_into::<web_sys::HtmlElement>() {
-                    let _ = input.focus();
-                }
-            }
+            && let Ok(input) = el.dyn_into::<web_sys::HtmlElement>()
+        {
+            let _ = input.focus();
         }
     });
 

@@ -82,11 +82,70 @@ impl QualityProfileItem {
 
     pub fn direction_label(&self) -> &'static str {
         if self.is_lower_is_better() {
-            "Negatif (Code 3)"
+            "Target Minimal"
         } else {
-            "Positif (Code 1)"
+            "Target Optimal"
         }
     }
+}
+
+fn normalize_display_mrn(raw: &str) -> String {
+    let trimmed = raw.trim();
+    trimmed.strip_suffix(".0").unwrap_or(trimmed).to_string()
+}
+
+fn normalize_display_name(raw: &str) -> String {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return String::new();
+    }
+    trimmed
+        .split_whitespace()
+        .map(|word| {
+            let mut chars = word.chars();
+            match chars.next() {
+                None => String::new(),
+                Some(first) => {
+                    let mut out = first.to_uppercase().to_string();
+                    out.push_str(&chars.as_str().to_lowercase());
+                    out
+                }
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn normalize_field_label(raw: &str) -> String {
+    if raw.eq_ignore_ascii_case("Lenght of Stay") {
+        "Length of Stay".to_string()
+    } else {
+        raw.to_string()
+    }
+}
+
+fn compact_status_label(raw: &str) -> &'static str {
+    let lower = raw.trim().to_lowercase();
+    if lower.starts_with("terimpor") || lower.contains("import") {
+        "Terimpor"
+    } else if lower.starts_with("verif") || lower.contains("valid") {
+        "Verifikasi"
+    } else if lower.starts_with("draft") {
+        "Draft"
+    } else {
+        "Manual"
+    }
+}
+
+fn human_indicator_label(raw: &str) -> String {
+    raw.replace(" (Code 1)", "")
+        .replace(" (Code 2)", "")
+        .replace(" (Code 3)", "")
+        .replace("(Code 1)", "")
+        .replace("(Code 2)", "")
+        .replace("(Code 3)", "")
+        .trim()
+        .to_string()
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -999,14 +1058,14 @@ pub fn QualityLogbookWorkspace(
 
                     <button
                         type="button"
-                        class="qlw-btn qlw-btn-primary"
+                        class="qlw-btn qlw-btn-primary qlw-edit-only"
                         on:click=move |_| open_create_modal()
                     >
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <line x1="12" y1="5" x2="12" y2="19" />
                             <line x1="5" y1="12" x2="19" y2="12" />
                         </svg>
-                        <span>"+ Data Baru"</span>
+                        <span>"Data Baru"</span>
                     </button>
                 </div>
             </header>
@@ -1019,16 +1078,16 @@ pub fn QualityLogbookWorkspace(
                 </div>
             })}
 
-            // 2. Mini KPI Strip (4 Cards, tabular-nums)
+            // 2. Flat Metric Strip (Opsi C: 4 aligned tabular-nums KPIs)
             <section class="qlw-kpi-strip" aria-label="Ringkasan KPI Unit">
                 <article class="qlw-kpi-card">
-                    <span class="qlw-kpi-label">"Total Entri Logbook"</span>
-                    <strong class="qlw-kpi-value">{move || neon_total.get()}</strong>
+                    <span class="qlw-kpi-label">"Total Entri"</span>
+                    <strong class="qlw-kpi-value tabular-nums">{move || neon_total.get()}</strong>
                     <span class="qlw-kpi-sub">{move || format!("Tahun {}", active_year.get())}</span>
                 </article>
                 <article class="qlw-kpi-card">
                     <span class="qlw-kpi-label">"Indikator Terpenuhi"</span>
-                    <strong class="qlw-kpi-value">
+                    <strong class="qlw-kpi-value tabular-nums">
                         {move || {
                             let (total_ind, met, _, _) = kpi_stats.get();
                             format!("{met} / {total_ind}")
@@ -1037,20 +1096,20 @@ pub fn QualityLogbookWorkspace(
                     <span class="qlw-kpi-sub">"Sesuai target unit"</span>
                 </article>
                 <article class="qlw-kpi-card">
-                    <span class="qlw-kpi-label">"Rata-Rata Capaian (Positif)"</span>
-                    <strong class="qlw-kpi-value">
+                    <span class="qlw-kpi-label">"Rata-Rata Capaian"</span>
+                    <strong class="qlw-kpi-value tabular-nums">
                         {move || {
                             let (_, _, avg, _) = kpi_stats.get();
                             avg.map(|v| format!("{v:.1}%")).unwrap_or_else(|| "—".to_string())
                         }}
                     </strong>
-                    <span class="qlw-kpi-sub">"Indikator Code 1"</span>
+                    <span class="qlw-kpi-sub">"Capaian indikator unit"</span>
                 </article>
                 <article class="qlw-kpi-card">
                     <span class="qlw-kpi-label">"Perlu Perhatian"</span>
                     <strong class=move || {
                         let (_, _, _, att) = kpi_stats.get();
-                        if att > 0 { "qlw-kpi-value is-warn" } else { "qlw-kpi-value is-ok" }
+                        if att > 0 { "qlw-kpi-value tabular-nums is-warn" } else { "qlw-kpi-value tabular-nums is-ok" }
                     }>
                         {move || kpi_stats.get().3}
                     </strong>
@@ -1180,10 +1239,10 @@ pub fn QualityLogbookWorkspace(
                                     <thead>
                                         <tr>
                                             <th>"Tanggal"</th>
-                                            <th>"Identitas / Subjek"</th>
+                                            <th>"Pasien / No. RM"</th>
                                             <th>"Diagnosa / Detail"</th>
-                                            <th>"Kalkulasi"</th>
-                                            <th>"Indikator"</th>
+                                            <th>"Kategori"</th>
+                                            <th>"Capaian"</th>
                                             <th>"Status"</th>
                                             <th class="qlw-col-actions">"Aksi"</th>
                                         </tr>
@@ -1202,18 +1261,18 @@ pub fn QualityLogbookWorkspace(
                                             } else {
                                                 row.record_date.clone()
                                             };
-                                            let subject = row.fields["Nama Pasien"].as_str()
+                                            let subject_raw = row.fields["Nama Pasien"].as_str()
                                                 .or_else(|| row.fields["Alur layanan"].as_str())
                                                 .or_else(|| row.fields["Klinik"].as_str())
                                                 .or_else(|| row.fields["Gangguan IT"].as_str())
                                                 .or_else(|| row.fields["Nama Mahasiswa"].as_str())
                                                 .or_else(|| row.fields["Insiden yang Terjadi"].as_str())
-                                                .unwrap_or("-")
-                                                .to_string();
-                                            let rm = row.fields["No. Rekam Medis"].as_str()
+                                                .unwrap_or("-");
+                                            let subject = normalize_display_name(subject_raw);
+                                            let rm_raw = row.fields["No. Rekam Medis"].as_str()
                                                 .or_else(|| row.fields["No. RM"].as_str())
-                                                .unwrap_or("")
-                                                .to_string();
+                                                .unwrap_or("");
+                                            let rm = normalize_display_mrn(rm_raw);
                                             let diag = row.fields["Diagnosa Tegak"].as_str()
                                                 .or_else(|| row.fields["Diagnosa"].as_str())
                                                 .or_else(|| row.fields["Diagnosa IGD"].as_str())
@@ -1224,14 +1283,13 @@ pub fn QualityLogbookWorkspace(
                                             let calc_text = computed
                                                 .into_iter()
                                                 .next()
-                                                .map(|(k, v)| format!("{k}: {v}"))
+                                                .map(|(k, v)| {
+                                                    let _ = normalize_field_label(&k);
+                                                    v
+                                                })
                                                 .unwrap_or_else(|| "—".to_string());
                                             let answered = row.answers.as_object().map(|m| m.len()).unwrap_or(0);
-                                            let status_label = match row.status.as_str() {
-                                                "imported" => "Terimpor 2026",
-                                                "ready" | "validated" | "submitted" => "Tersimpan",
-                                                _ => "Draft",
-                                            };
+                                            let status_label = compact_status_label(&row.status);
                                             let status_cls = match row.status.as_str() {
                                                 "imported" => "qlw-badge is-info",
                                                 "ready" | "validated" | "submitted" => "qlw-badge is-ok",
@@ -1640,7 +1698,8 @@ pub fn QualityLogbookWorkspace(
                                                         <option value="">"— Pilih Penilaian —"</option>
                                                         {opts.into_iter().map(|o| {
                                                             let ov = o.clone();
-                                                            view! { <option value=ov>{o}</option> }
+                                                            let label = human_indicator_label(&o);
+                                                            view! { <option value=ov>{label}</option> }
                                                         }).collect_view()}
                                                     </select>
                                                 </div>
