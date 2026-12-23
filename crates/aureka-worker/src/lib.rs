@@ -19,6 +19,8 @@ mod firebase_password;
 #[cfg(target_arch = "wasm32")]
 mod firebase_workspace_session;
 #[cfg(target_arch = "wasm32")]
+mod incident_routes;
+#[cfg(target_arch = "wasm32")]
 mod logbook_records_routes;
 #[cfg(target_arch = "wasm32")]
 mod managed_auth_routes;
@@ -50,8 +52,6 @@ mod quality_read_routes;
 mod quality_source_queries;
 #[cfg(any(target_arch = "wasm32", test))]
 mod request_body;
-#[cfg(target_arch = "wasm32")]
-mod incident_routes;
 #[cfg(target_arch = "wasm32")]
 mod safety_survey_routes;
 #[cfg(target_arch = "wasm32")]
