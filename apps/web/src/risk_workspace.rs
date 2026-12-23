@@ -137,31 +137,32 @@ mod ui {
 
     #[component]
     pub fn RiskWorkspace() -> impl IntoView {
-        let active_tab = RwSignal::new("register".to_owned());
+        use crate::split_pane_ui::{
+            KpiItem, KpiStrip, SplitPaneLayout, ThreeTierModal, WorkspaceCommandHeader,
+        };
+
+        const PAGE_SIZE: usize = 25;
         let items = RwSignal::new(Vec::<RiskRegisterItem>::new());
         let loading = RwSignal::new(true);
         let error_msg = RwSignal::new(Option::<String>::None);
-
-        // Register filters & UI state
         let search_query = RwSignal::new(String::new());
         let unit_filter = RwSignal::new(String::new());
-        let category_filter = RwSignal::new(String::new());
         let grading_filter = RwSignal::new(String::new());
-        let cell_filter = RwSignal::new(Option::<(u8, u8)>::None);
-        let sort_by = RwSignal::new("score_desc".to_owned());
         let page = RwSignal::new(1_usize);
         let selected_no = RwSignal::new(Option::<u32>::None);
-        let show_heatmap = RwSignal::new(true);
+        let (right_tab, set_right_tab) = signal("live".to_string());
 
-        // Calculator signals (preserved from source risk matrix)
-        let likelihood = RwSignal::new(3_u8);
-        let impact = RwSignal::new(3_u8);
-        let residual_likelihood = RwSignal::new(0_u8);
-        let residual_impact = RwSignal::new(0_u8);
-        let inherent = move || score(likelihood.get(), impact.get());
-        let residual = move || score(residual_likelihood.get(), residual_impact.get());
+        let (modal_open, set_modal_open) = signal(false);
+        let editing_no = RwSignal::new(Option::<u32>::None);
+        let form_title = RwSignal::new(String::new());
+        let form_unit = RwSignal::new(String::new());
+        let form_category = RwSignal::new("Risiko Keselamatan Pasien (Klinis)".to_string());
+        let form_impact_desc = RwSignal::new(String::new());
+        let form_prob = RwSignal::new(3_u8);
+        let form_impact = RwSignal::new(3_u8);
+        let form_mitigation = RwSignal::new(String::new());
+        let form_pic = RwSignal::new(String::new());
 
-        // Fetch risk-register-2026.json on mount
         Effect::new(move |_| {
             wasm_bindgen_futures::spawn_local(async move {
                 match gloo_net::http::Request::get("./risk-register-2026.json")
@@ -202,24 +203,10 @@ mod ui {
             set.into_iter().collect::<Vec<_>>()
         });
 
-        let categories = Memo::new(move |_| {
-            let set: BTreeSet<String> = items
-                .get()
-                .into_iter()
-                .filter(|r| !r.category.is_empty())
-                .map(|r| r.category)
-                .collect();
-            set.into_iter().collect::<Vec<_>>()
-        });
-
         let filtered_items = Memo::new(move |_| {
             let q = search_query.get().trim().to_lowercase();
             let u = unit_filter.get();
-            let c = category_filter.get();
             let g = grading_filter.get();
-            let cell = cell_filter.get();
-            let sort = sort_by.get();
-
             let mut list: Vec<RiskRegisterItem> = items
                 .get()
                 .into_iter()
@@ -227,588 +214,443 @@ mod ui {
                     if !u.is_empty() && item.unit != u {
                         return false;
                     }
-                    if !c.is_empty() && item.category != c {
-                        return false;
-                    }
                     if !g.is_empty() && item.grading != g {
                         return false;
                     }
-                    if let Some((fp, fi)) = cell
-                        && (item.probability != fp || item.impact != fi)
-                    {
-                        return false;
-                    }
                     if !q.is_empty() {
-                        let hay_no = item.no.to_string();
-                        if !item.title.to_lowercase().contains(&q)
-                            && !item.impact_desc.to_lowercase().contains(&q)
-                            && !item.unit.to_lowercase().contains(&q)
-                            && !item.category.to_lowercase().contains(&q)
-                            && !hay_no.contains(&q)
-                        {
+                        let hay = format!(
+                            "{} {} {} {} {}",
+                            item.no, item.title, item.unit, item.category, item.impact_desc
+                        )
+                        .to_lowercase();
+                        if !hay.contains(&q) {
                             return false;
                         }
                     }
                     true
                 })
                 .collect();
-
-            match sort.as_str() {
-                "score_asc" => list.sort_by(|a, b| a.score.cmp(&b.score).then(a.no.cmp(&b.no))),
-                "no_asc" => list.sort_by_key(|a| a.no),
-                "unit_asc" => list.sort_by(|a, b| {
-                    a.unit
-                        .cmp(&b.unit)
-                        .then(b.score.cmp(&a.score))
-                        .then(a.no.cmp(&b.no))
-                }),
-                _ => list.sort_by(|a, b| b.score.cmp(&a.score).then(a.no.cmp(&b.no))),
-            }
+            list.sort_by(|a, b| b.score.cmp(&a.score).then_with(|| a.no.cmp(&b.no)));
             list
         });
 
-        let summary_counts = Memo::new(move |_| {
+        let kpis = Signal::derive(move || {
             let all = items.get();
-            let mut vh = 0_usize;
-            let mut h = 0_usize;
-            let mut m = 0_usize;
-            let mut l = 0_usize;
-            let mut unit_set = BTreeSet::new();
-            for item in &all {
-                match item.grading.as_str() {
-                    "Sangat Tinggi" => vh += 1,
-                    "Tinggi" => h += 1,
-                    "Sedang" => m += 1,
-                    _ => l += 1,
-                }
-                if !item.unit.is_empty() {
-                    unit_set.insert(item.unit.as_str());
-                }
-            }
-            (all.len(), vh, h, m, l, unit_set.len())
+            let extreme = all.iter().filter(|r| r.grading == "Sangat Tinggi").count();
+            let high = all.iter().filter(|r| r.grading == "Tinggi").count();
+            let med = all.iter().filter(|r| r.grading == "Sedang").count();
+            vec![
+                KpiItem::new(
+                    "Total Risk Register",
+                    all.len().to_string(),
+                    "Register RSUD SSMA",
+                    "default",
+                ),
+                KpiItem::new(
+                    "Sangat Tinggi / Ekstrem",
+                    extreme.to_string(),
+                    "Prioritas mitigasi segera",
+                    if extreme > 0 { "bad" } else { "ok" },
+                ),
+                KpiItem::new(
+                    "Risiko Tinggi",
+                    high.to_string(),
+                    "Pemantauan intensif unit",
+                    if high > 0 { "warn" } else { "ok" },
+                ),
+                KpiItem::new(
+                    "Risiko Sedang",
+                    med.to_string(),
+                    "Kontrol rutin berkala",
+                    "default",
+                ),
+            ]
         });
 
-        let matrix_counts = Memo::new(move |_| {
-            let mut grid = [[0_usize; 5]; 5];
-            let u = unit_filter.get();
-            let c = category_filter.get();
-            for item in items.get() {
-                if !u.is_empty() && item.unit != u {
-                    continue;
-                }
-                if !c.is_empty() && item.category != c {
-                    continue;
-                }
-                if (1..=5).contains(&item.probability) && (1..=5).contains(&item.impact) {
-                    grid[(item.probability - 1) as usize][(item.impact - 1) as usize] += 1;
-                }
-            }
-            grid
+        let sync_meta = Signal::derive(move || {
+            format!(
+                "Risk Register 2026 · {} total risiko · {} tampil",
+                items.get().len(),
+                filtered_items.get().len()
+            )
         });
+        let has_err = Signal::derive(move || error_msg.get().is_some());
 
-        let has_active_filters = move || {
-            !search_query.get().trim().is_empty()
-                || !unit_filter.get().is_empty()
-                || !category_filter.get().is_empty()
-                || !grading_filter.get().is_empty()
-                || cell_filter.get().is_some()
+        let open_create = move || {
+            editing_no.set(None);
+            form_title.set(String::new());
+            form_unit.set(String::new());
+            form_category.set("Risiko Keselamatan Pasien (Klinis)".to_string());
+            form_impact_desc.set(String::new());
+            form_prob.set(3);
+            form_impact.set(3);
+            form_mitigation.set(String::new());
+            form_pic.set(String::new());
+            set_modal_open.set(true);
         };
 
-        let reset_filters = move |_| {
-            search_query.set(String::new());
-            unit_filter.set(String::new());
-            category_filter.set(String::new());
-            grading_filter.set(String::new());
-            cell_filter.set(None);
-            page.set(1);
+        let open_edit = move |item: RiskRegisterItem| {
+            editing_no.set(Some(item.no));
+            form_title.set(item.title);
+            form_unit.set(item.unit);
+            form_category.set(item.category);
+            form_impact_desc.set(item.impact_desc);
+            form_prob.set(item.probability.clamp(1, 5));
+            form_impact.set(item.impact.clamp(1, 5));
+            form_mitigation.set(item.rtp_activity);
+            form_pic.set(item.rtp_owner);
+            set_modal_open.set(true);
         };
 
-        let selected_item = Memo::new(move |_| {
-            let target = selected_no.get()?;
-            items.get().into_iter().find(|it| it.no == target)
+        let save_risk = Callback::new(move |_| {
+            let t = form_title.get().trim().to_string();
+            if t.is_empty() {
+                return;
+            }
+            let p = form_prob.get().clamp(1, 5);
+            let i = form_impact.get().clamp(1, 5);
+            let sc = score(p, i).unwrap_or(9);
+            let gr = level(sc).to_string();
+            if let Some(eno) = editing_no.get() {
+                items.update(|list| {
+                    if let Some(row) = list.iter_mut().find(|r| r.no == eno) {
+                        row.title = t;
+                        row.unit = form_unit.get().trim().to_string();
+                        row.category = form_category.get().trim().to_string();
+                        row.impact_desc = form_impact_desc.get().trim().to_string();
+                        row.probability = p;
+                        row.impact = i;
+                        row.score = sc;
+                        row.grading = gr;
+                        row.rtp_activity = form_mitigation.get().trim().to_string();
+                        row.rtp_owner = form_pic.get().trim().to_string();
+                    }
+                });
+            } else {
+                let next_no = items.get().iter().map(|r| r.no).max().unwrap_or(0) + 1;
+                items.update(|list| {
+                    list.push(RiskRegisterItem {
+                        no: next_no,
+                        title: t,
+                        impact_desc: form_impact_desc.get().trim().to_string(),
+                        unit: form_unit.get().trim().to_string(),
+                        probability: p,
+                        impact: i,
+                        score: sc,
+                        grading: gr,
+                        category: form_category.get().trim().to_string(),
+                        rtp_activity: form_mitigation.get().trim().to_string(),
+                        rtp_target_time: String::new(),
+                        rtp_owner: form_pic.get().trim().to_string(),
+                        rtp_target_score: String::new(),
+                    });
+                });
+            }
+            set_modal_open.set(false);
         });
 
         view! {
-            <section id="risk-workspace" class="rr-workspace" aria-label="Risk Register 2026">
-                <header class="rr-header">
-                    <div class="rr-header-copy">
-                        <p class="rr-eyebrow">"PMKP • MANAJEMEN RISIKO 2026"</p>
-                        <h2>"Risk Register RSUD Sultan Syarif Mohamad Alkadrie"</h2>
-                        <p class="rr-subtitle">
-                            "Inventarisasi risiko klinis, fasilitas, K3, dan operasional lintas unit beserta pemetaan matriks 5×5 dan rencana tindak pengendalian (RTP)."
-                        </p>
-                    </div>
-                    <div class="rr-tabs" role="tablist" aria-label="Tampilan Risk Register">
-                        <button
-                            type="button"
-                            role="tab"
-                            class=move || if active_tab.get() == "register" { "rr-tab is-active" } else { "rr-tab" }
-                            aria-selected=move || if active_tab.get() == "register" { "true" } else { "false" }
-                            on:click=move |_| active_tab.set("register".to_owned())
-                        >
-                            "Daftar Risiko"
-                        </button>
-                        <button
-                            type="button"
-                            role="tab"
-                            class=move || if active_tab.get() == "calculator" { "rr-tab is-active" } else { "rr-tab" }
-                            aria-selected=move || if active_tab.get() == "calculator" { "true" } else { "false" }
-                            on:click=move |_| active_tab.set("calculator".to_owned())
-                        >
-                            "Kalkulator Matriks"
-                        </button>
-                    </div>
-                </header>
+            <div class="qlw-root">
+                <WorkspaceCommandHeader
+                    title="Manajemen Risiko · Risk Register".to_string()
+                    sync_meta=sync_meta
+                    has_error=has_err
+                    cta_label="+ Risiko Baru".to_string()
+                    on_cta=Callback::new(move |_| open_create())
+                />
 
-                {move || {
-                    if active_tab.get() == "calculator" {
-                        view! {
-                            <div class="rr-calc-panel">
-                                <div class="portal-grid">
-                                    <article class="portal-card">
-                                        <h4>"Risiko inheren"</h4>
-                                        <label for="risk-likelihood">"Kemungkinan"</label>
-                                        <select id="risk-likelihood" prop:value=move || likelihood.get().to_string()
-                                            on:change=move |ev| likelihood.set(event_target_value(&ev).parse().unwrap_or(0))>
-                                            {LIKELIHOOD.into_iter().enumerate().map(|(i, text)| view! {
-                                                <option value=(i+1).to_string()>{format!("{} — {text}",i+1)}</option>
-                                            }).collect_view()}
-                                        </select>
-                                        <label for="risk-impact">"Dampak"</label>
-                                        <select id="risk-impact" prop:value=move || impact.get().to_string()
-                                            on:change=move |ev| impact.set(event_target_value(&ev).parse().unwrap_or(0))>
-                                            {IMPACT.into_iter().enumerate().map(|(i, text)| view! {
-                                                <option value=(i+1).to_string()>{format!("{} — {text}",i+1)}</option>
-                                            }).collect_view()}
-                                        </select>
-                                        <p id="risk-inherent" role="status" class="rr-calc-status">{move || inherent().map_or_else(
-                                            || "Belum dinilai".to_owned(), |value| format!("{value} — {}",level(value)))}</p>
-                                    </article>
-                                    <article class="portal-card">
-                                        <h4>"Risiko residual"</h4>
-                                        <label for="risk-residual-likelihood">"Kemungkinan residual"</label>
-                                        <select id="risk-residual-likelihood" prop:value=move || residual_likelihood.get().to_string()
-                                            on:change=move |ev| residual_likelihood.set(event_target_value(&ev).parse().unwrap_or(0))>
-                                            <option value="0">"Belum dinilai"</option>
-                                            {LIKELIHOOD.into_iter().enumerate().map(|(i, text)| view! {
-                                                <option value=(i+1).to_string()>{format!("{} — {text}",i+1)}</option>
-                                            }).collect_view()}
-                                        </select>
-                                        <label for="risk-residual-impact">"Dampak residual"</label>
-                                        <select id="risk-residual-impact" prop:value=move || residual_impact.get().to_string()
-                                            on:change=move |ev| residual_impact.set(event_target_value(&ev).parse().unwrap_or(0))>
-                                            <option value="0">"Belum dinilai"</option>
-                                            {IMPACT.into_iter().enumerate().map(|(i, text)| view! {
-                                                <option value=(i+1).to_string()>{format!("{} — {text}",i+1)}</option>
-                                            }).collect_view()}
-                                        </select>
-                                        <p id="risk-residual" role="status" class="rr-calc-status">{move || residual().map_or_else(
-                                            || "Belum dinilai".to_owned(), |value| format!("{value} — {}",level(value)))}</p>
-                                    </article>
-                                </div>
-                                <div class="table-scroll">
-                                    <table class="portal-table">
-                                        <caption>"Skor sumber: baris kemungkinan, kolom dampak"</caption>
-                                        <thead><tr><th scope="col">"Kemungkinan"</th>{(1..=5).map(|i|view!{<th scope="col">{i}</th>}).collect_view()}</tr></thead>
-                                        <tbody>{(1_u8..=5).rev().map(|row|view!{
-                                            <tr><th scope="row">{row}</th>{(1_u8..=5).map(|col|view!{
-                                                <td title=level(score(row,col).unwrap_or(0))>{score(row,col)}</td>
-                                            }).collect_view()}</tr>
-                                        }).collect_view()}</tbody>
-                                    </table>
-                                </div>
-                            </div>
-                        }.into_any()
-                    } else {
-                        view! {
-                            <div class="rr-kpi-grid" role="region" aria-label="Ringkasan Risk Register">
-                                <button
-                                    type="button"
-                                    class=move || if grading_filter.get().is_empty() && cell_filter.get().is_none() { "rr-kpi-card is-selected" } else { "rr-kpi-card" }
-                                    on:click=move |_| {
-                                        grading_filter.set(String::new());
-                                        cell_filter.set(None);
-                                        page.set(1);
-                                    }
-                                >
-                                    <span class="rr-kpi-label">"Total Risiko"</span>
-                                    <strong class="rr-kpi-value">{move || summary_counts.get().0}</strong>
-                                    <span class="rr-kpi-meta">{move || format!("{} unit terkait", summary_counts.get().5)}</span>
-                                </button>
-                                <button
-                                    type="button"
-                                    class=move || if grading_filter.get() == "Sangat Tinggi" { "rr-kpi-card rr-kpi-vh is-selected" } else { "rr-kpi-card rr-kpi-vh" }
-                                    on:click=move |_| {
-                                        grading_filter.set("Sangat Tinggi".to_owned());
-                                        cell_filter.set(None);
-                                        page.set(1);
-                                    }
-                                >
-                                    <span class="rr-kpi-label">"Sangat Tinggi"</span>
-                                    <strong class="rr-kpi-value">{move || summary_counts.get().1}</strong>
-                                    <span class="rr-kpi-meta">"Skor 20–25"</span>
-                                </button>
-                                <button
-                                    type="button"
-                                    class=move || if grading_filter.get() == "Tinggi" { "rr-kpi-card rr-kpi-h is-selected" } else { "rr-kpi-card rr-kpi-h" }
-                                    on:click=move |_| {
-                                        grading_filter.set("Tinggi".to_owned());
-                                        cell_filter.set(None);
-                                        page.set(1);
-                                    }
-                                >
-                                    <span class="rr-kpi-label">"Tinggi"</span>
-                                    <strong class="rr-kpi-value">{move || summary_counts.get().2}</strong>
-                                    <span class="rr-kpi-meta">"Skor 15–19"</span>
-                                </button>
-                                <button
-                                    type="button"
-                                    class=move || if grading_filter.get() == "Sedang" { "rr-kpi-card rr-kpi-m is-selected" } else { "rr-kpi-card rr-kpi-m" }
-                                    on:click=move |_| {
-                                        grading_filter.set("Sedang".to_owned());
-                                        cell_filter.set(None);
-                                        page.set(1);
-                                    }
-                                >
-                                    <span class="rr-kpi-label">"Sedang"</span>
-                                    <strong class="rr-kpi-value">{move || summary_counts.get().3}</strong>
-                                    <span class="rr-kpi-meta">"Skor 10–14"</span>
-                                </button>
-                                <button
-                                    type="button"
-                                    class=move || if grading_filter.get() == "Rendah" { "rr-kpi-card rr-kpi-l is-selected" } else { "rr-kpi-card rr-kpi-l" }
-                                    on:click=move |_| {
-                                        grading_filter.set("Rendah".to_owned());
-                                        cell_filter.set(None);
-                                        page.set(1);
-                                    }
-                                >
-                                    <span class="rr-kpi-label">"Rendah"</span>
-                                    <strong class="rr-kpi-value">{move || summary_counts.get().4}</strong>
-                                    <span class="rr-kpi-meta">"Skor 1–9"</span>
-                                </button>
-                            </div>
+                <KpiStrip items=kpis />
 
-                            <div class="rr-heatmap-shell">
-                                <div class="rr-heatmap-head">
-                                    <div>
-                                        <h3>"Peta Panas Matriks Risiko 5×5"</h3>
-                                        <p class="rr-heatmap-sub">"Klik sel matriks untuk menyaring daftar risiko berdasarkan Kemungkinan (P) × Dampak (I)."</p>
-                                    </div>
-                                    <button
-                                        type="button"
-                                        class="rr-ghost-btn"
-                                        on:click=move |_| show_heatmap.update(|v| *v = !*v)
-                                    >
-                                        {move || if show_heatmap.get() { "Sembunyikan peta" } else { "Tampilkan peta" }}
-                                    </button>
-                                </div>
-                                {move || show_heatmap.get().then(|| view! {
-                                    <div class="rr-matrix-wrap">
-                                        <table class="rr-matrix" aria-label="Peta panas matriks risiko 5 kali 5">
-                                            <thead>
-                                                <tr>
-                                                    <th scope="col" class="rr-matrix-corner">"P \\ I"</th>
-                                                    <th scope="col">"1 • Tidak Signifikan"</th>
-                                                    <th scope="col">"2 • Kecil"</th>
-                                                    <th scope="col">"3 • Sedang"</th>
-                                                    <th scope="col">"4 • Besar"</th>
-                                                    <th scope="col">"5 • Katastropik"</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                {(1_u8..=5).rev().map(|p| {
-                                                    let p_label = LIKELIHOOD[(p - 1) as usize];
-                                                    view! {
-                                                        <tr>
-                                                            <th scope="row" class="rr-matrix-rowhead">{format!("{p} • {p_label}")}</th>
-                                                            {(1_u8..=5).map(|i| {
-                                                                let s = score(p, i).unwrap_or(0);
-                                                                let tone = cell_tone_class(s);
-                                                                let is_active = move || cell_filter.get() == Some((p, i));
-                                                                let count = move || matrix_counts.get()[(p - 1) as usize][(i - 1) as usize];
-                                                                view! {
-                                                                    <td>
-                                                                        <button
-                                                                            type="button"
-                                                                            class=move || if is_active() { format!("rr-cell {tone} is-active") } else { format!("rr-cell {tone}") }
-                                                                            title=format!("P={p}, I={i} • Skor {s} ({})", level(s))
-                                                                            on:click=move |_| {
-                                                                                if cell_filter.get() == Some((p, i)) {
-                                                                                    cell_filter.set(None);
-                                                                                } else {
-                                                                                    cell_filter.set(Some((p, i)));
-                                                                                    grading_filter.set(String::new());
-                                                                                }
-                                                                                page.set(1);
-                                                                            }
-                                                                        >
-                                                                            <span class="rr-cell-count">{count}</span>
-                                                                            <span class="rr-cell-score">{format!("Skor {s}")}</span>
-                                                                        </button>
-                                                                    </td>
-                                                                }
-                                                            }).collect_view()}
-                                                        </tr>
-                                                    }
-                                                }).collect_view()}
-                                            </tbody>
-                                        </table>
-                                    </div>
-                                })}
+                <SplitPaneLayout
+                    right_tab=right_tab
+                    set_right_tab=set_right_tab
+                    live_tab_label="Live Matriks".to_string()
+                    detail_tab_label="Detail Baris".to_string()
+                    left=Box::new(move || view! {
+                        <div class="qlw-toolbar">
+                            <div class="qlw-search-wrap">
+                                <svg class="qlw-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                    <circle cx="11" cy="11" r="8" />
+                                    <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                                </svg>
+                                <input
+                                    type="search"
+                                    class="qlw-search-input"
+                                    placeholder="Cari Judul Risiko, Unit, Kategori, atau Dampak..."
+                                    prop:value=move || search_query.get()
+                                    on:input=move |ev| {
+                                        search_query.set(event_target_value(&ev));
+                                        page.set(1);
+                                    }
+                                />
                             </div>
+                            <select
+                                class="qlw-select qlw-select-unit"
+                                aria-label="Filter Unit"
+                                prop:value=move || unit_filter.get()
+                                on:change=move |ev| {
+                                    unit_filter.set(event_target_value(&ev));
+                                    page.set(1);
+                                }
+                            >
+                                <option value="">"Semua Unit"</option>
+                                {move || units.get().into_iter().map(|u| {
+                                    let uv = u.clone();
+                                    view! { <option value=uv>{u}</option> }
+                                }).collect_view()}
+                            </select>
+                            <select
+                                class="qlw-select qlw-select-month"
+                                aria-label="Filter Level Risiko"
+                                prop:value=move || grading_filter.get()
+                                on:change=move |ev| {
+                                    grading_filter.set(event_target_value(&ev));
+                                    page.set(1);
+                                }
+                            >
+                                <option value="">"Semua Level"</option>
+                                <option value="Sangat Tinggi">"Sangat Tinggi"</option>
+                                <option value="Tinggi">"Tinggi"</option>
+                                <option value="Sedang">"Sedang"</option>
+                                <option value="Rendah">"Rendah"</option>
+                                <option value="Sangat Rendah">"Sangat Rendah"</option>
+                            </select>
+                        </div>
 
-                            <div class="rr-toolbar" role="search" aria-label="Filter Risk Register">
-                                <div class="rr-search-box">
-                                    <label for="rr-search" class="rr-sr-only">"Cari risiko"</label>
-                                    <input
-                                        id="rr-search"
-                                        type="search"
-                                        placeholder="Cari risiko, dampak pasien, unit, atau nomor..."
-                                        prop:value=move || search_query.get()
-                                        on:input=move |ev| {
-                                            search_query.set(event_target_value(&ev));
-                                            page.set(1);
-                                        }
-                                    />
-                                </div>
-                                <div class="rr-filter-row">
-                                    <select
-                                        aria-label="Filter unit terkait"
-                                        prop:value=move || unit_filter.get()
-                                        on:change=move |ev| {
-                                            unit_filter.set(event_target_value(&ev));
-                                            page.set(1);
-                                        }
-                                    >
-                                        <option value="">"Semua unit (54)"</option>
-                                        {move || units.get().into_iter().map(|u| {
-                                            let label = u.clone();
-                                            view! { <option value=u>{label}</option> }
-                                        }).collect_view()}
-                                    </select>
-                                    <select
-                                        aria-label="Filter kategori risiko"
-                                        prop:value=move || category_filter.get()
-                                        on:change=move |ev| {
-                                            category_filter.set(event_target_value(&ev));
-                                            page.set(1);
-                                        }
-                                    >
-                                        <option value="">"Semua kategori (13)"</option>
-                                        {move || categories.get().into_iter().map(|c| {
-                                            let label = c.clone();
-                                            view! { <option value=c>{label}</option> }
-                                        }).collect_view()}
-                                    </select>
-                                    <select
-                                        aria-label="Filter grading risiko"
-                                        prop:value=move || grading_filter.get()
-                                        on:change=move |ev| {
-                                            grading_filter.set(event_target_value(&ev));
-                                            cell_filter.set(None);
-                                            page.set(1);
-                                        }
-                                    >
-                                        <option value="">"Semua grading"</option>
-                                        <option value="Sangat Tinggi">"Sangat Tinggi"</option>
-                                        <option value="Tinggi">"Tinggi"</option>
-                                        <option value="Sedang">"Sedang"</option>
-                                        <option value="Rendah">"Rendah"</option>
-                                    </select>
-                                    <select
-                                        aria-label="Urutkan risiko"
-                                        prop:value=move || sort_by.get()
-                                        on:change=move |ev| {
-                                            sort_by.set(event_target_value(&ev));
-                                            page.set(1);
-                                        }
-                                    >
-                                        <option value="score_desc">"Skor tertinggi"</option>
-                                        <option value="score_asc">"Skor terendah"</option>
-                                        <option value="unit_asc">"Unit (A–Z)"</option>
-                                        <option value="no_asc">"Nomor urut"</option>
-                                    </select>
-                                    {move || has_active_filters().then(|| view! {
-                                        <button type="button" class="rr-reset-btn" on:click=reset_filters>
-                                            "Reset filter"
-                                        </button>
-                                    })}
-                                </div>
-                            </div>
+                        {move || error_msg.get().map(|err| view! {
+                            <div class="qlw-error-banner" role="alert"><span>{err}</span></div>
+                        })}
 
+                        <div class="qlw-table-wrap">
                             {move || {
                                 if loading.get() {
                                     return view! {
-                                        <div class="rr-state-box" role="status">"Memuat data Risk Register 2026..."</div>
-                                    }.into_any();
-                                }
-                                if let Some(err) = error_msg.get() {
-                                    return view! {
-                                        <div class="rr-state-box rr-state-error" role="alert">{err}</div>
-                                    }.into_any();
-                                }
-
-                                let list = filtered_items.get();
-                                let total = list.len();
-                                if total == 0 {
-                                    return view! {
-                                        <div class="rr-state-box" role="status">
-                                            "Tidak ada risiko yang cocok dengan filter saat ini."
+                                        <div class="qlw-skeleton-list">
+                                            {(0..6).map(|_| view! { <div class="qlw-skeleton-row"></div> }).collect_view()}
                                         </div>
                                     }.into_any();
                                 }
-
-                                let total_pages = total.div_ceil(PAGE_SIZE).max(1);
-                                let cur_page = page.get().clamp(1, total_pages);
-                                let start = (cur_page - 1) * PAGE_SIZE;
-                                let end = (start + PAGE_SIZE).min(total);
-                                let slice = list[start..end].to_vec();
-
+                                let all = filtered_items.get();
+                                let cur = page.get().max(1);
+                                let start = (cur - 1) * PAGE_SIZE;
+                                let slice: Vec<RiskRegisterItem> = all.into_iter().skip(start).take(PAGE_SIZE).collect();
                                 view! {
-                                    <div class="rr-results-meta">
-                                        <span>{format!("Menampilkan {}–{} dari {} risiko", start + 1, end, total)}</span>
-                                        {move || cell_filter.get().map(|(fp, fi)| view! {
-                                            <span class="rr-active-chip">
-                                                {format!("Sel Matriks P={fp} × I={fi}")}
-                                            </span>
-                                        })}
-                                    </div>
-
-                                    {move || selected_item.get().map(|detail| view! {
-                                        <aside class="rr-detail-card" aria-label="Detail Risiko Terpilih">
-                                            <div class="rr-detail-head">
-                                                <div>
-                                                    <span class="rr-detail-no">{format!("Risiko #{}", detail.no)}</span>
-                                                    <h3>{detail.title.clone()}</h3>
-                                                </div>
-                                                <button
-                                                    type="button"
-                                                    class="rr-ghost-btn"
-                                                    on:click=move |_| selected_no.set(None)
-                                                >
-                                                    "Tutup"
-                                                </button>
-                                            </div>
-                                            <p class="rr-detail-desc">{dash_if_empty(&detail.impact_desc).to_owned()}</p>
-                                            <div class="rr-detail-meta-grid">
-                                                <div>
-                                                    <span class="rr-detail-k">"Unit Terkait"</span>
-                                                    <strong>{dash_if_empty(&detail.unit).to_owned()}</strong>
-                                                </div>
-                                                <div>
-                                                    <span class="rr-detail-k">"Kategori Risiko"</span>
-                                                    <strong>{dash_if_empty(&detail.category).to_owned()}</strong>
-                                                </div>
-                                                <div>
-                                                    <span class="rr-detail-k">"Penilaian (P × I)"</span>
-                                                    <strong>{format!("P={} × I={} • Skor {}", detail.probability, detail.impact, detail.score)}</strong>
-                                                </div>
-                                                <div>
-                                                    <span class="rr-detail-k">"Risk Grading"</span>
-                                                    <span class=grading_class(&detail.grading)>{detail.grading.clone()}</span>
-                                                </div>
-                                            </div>
-                                            <div class="rr-rtp-box">
-                                                <h4>"Rencana Tindak Pengendalian (RTP)"</h4>
-                                                <div class="rr-rtp-grid">
-                                                    <div>
-                                                        <span class="rr-detail-k">"Aktivitas Pengendalian"</span>
-                                                        <p>{dash_if_empty(&detail.rtp_activity).to_owned()}</p>
-                                                    </div>
-                                                    <div>
-                                                        <span class="rr-detail-k">"Target Waktu"</span>
-                                                        <p>{dash_if_empty(&detail.rtp_target_time).to_owned()}</p>
-                                                    </div>
-                                                    <div>
-                                                        <span class="rr-detail-k">"Penanggung Jawab"</span>
-                                                        <p>{dash_if_empty(&detail.rtp_owner).to_owned()}</p>
-                                                    </div>
-                                                    <div>
-                                                        <span class="rr-detail-k">"Target Penurunan Scoring"</span>
-                                                        <p>{dash_if_empty(&detail.rtp_target_score).to_owned()}</p>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </aside>
-                                    })}
-
-                                    <div class="rr-table-wrap">
-                                        <table class="rr-table">
-                                            <thead>
-                                                <tr>
-                                                    <th scope="col" class="rr-col-no">"No"</th>
-                                                    <th scope="col">"Risiko Teridentifikasi & Dampak Pasien"</th>
-                                                    <th scope="col">"Unit Terkait"</th>
-                                                    <th scope="col">"Kategori"</th>
-                                                    <th scope="col" class="rr-col-num">"P×I"</th>
-                                                    <th scope="col" class="rr-col-score">"Skor & Grading"</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                {slice.into_iter().map(|item| {
-                                                    let row_no = item.no;
-                                                    let is_sel = move || selected_no.get() == Some(row_no);
-                                                    let badge_cls = grading_class(&item.grading);
-                                                    view! {
-                                                        <tr
-                                                            class=move || if is_sel() { "rr-row is-selected" } else { "rr-row" }
-                                                            on:click=move |_| {
-                                                                if selected_no.get() == Some(row_no) {
-                                                                    selected_no.set(None);
-                                                                } else {
-                                                                    selected_no.set(Some(row_no));
-                                                                }
-                                                            }
-                                                        >
-                                                            <td class="rr-col-no">{item.no}</td>
-                                                            <td class="rr-col-title">
-                                                                <strong class="rr-risk-title">{item.title}</strong>
-                                                                <p class="rr-risk-desc">{dash_if_empty(&item.impact_desc).to_owned()}</p>
-                                                            </td>
-                                                            <td>
-                                                                <span class="rr-unit-chip">{dash_if_empty(&item.unit).to_owned()}</span>
-                                                            </td>
-                                                            <td class="rr-col-cat">{dash_if_empty(&item.category).to_owned()}</td>
-                                                            <td class="rr-col-num">{format!("{}×{}", item.probability, item.impact)}</td>
-                                                            <td class="rr-col-score">
-                                                                <div class="rr-score-stack">
-                                                                    <span class="rr-score-num">{item.score}</span>
-                                                                    <span class=badge_cls>{item.grading}</span>
-                                                                </div>
-                                                            </td>
-                                                        </tr>
-                                                    }
-                                                }).collect_view()}
-                                            </tbody>
-                                        </table>
-                                    </div>
-
-                                    <nav class="rr-pagination" aria-label="Navigasi halaman Risk Register">
-                                        <button
-                                            type="button"
-                                            class="rr-page-btn"
-                                            disabled=move || cur_page <= 1
-                                            on:click=move |_| page.set(cur_page.saturating_sub(1).max(1))
-                                        >
-                                            "Sebelumnya"
-                                        </button>
-                                        <span class="rr-page-info">{format!("Halaman {cur_page} dari {total_pages}")}</span>
-                                        <button
-                                            type="button"
-                                            class="rr-page-btn"
-                                            disabled=move || cur_page >= total_pages
-                                            on:click=move |_| page.set((cur_page + 1).min(total_pages))
-                                        >
-                                            "Berikutnya"
-                                        </button>
-                                    </nav>
+                                    <table class="qlw-table">
+                                        <thead>
+                                            <tr>
+                                                <th>"No"</th>
+                                                <th>"Risiko & Unit"</th>
+                                                <th>"P × D"</th>
+                                                <th>"Skor"</th>
+                                                <th>"Level"</th>
+                                                <th class="qlw-col-actions">"Aksi"</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {slice.into_iter().map(|row| {
+                                                let rno = row.no;
+                                                let row_edit = row.clone();
+                                                let badge_cls = match row.grading.as_str() {
+                                                    "Sangat Tinggi" => "qlw-badge is-bad",
+                                                    "Tinggi" => "qlw-badge is-warn",
+                                                    "Sedang" => "qlw-badge is-info",
+                                                    _ => "qlw-badge is-ok",
+                                                };
+                                                view! {
+                                                    <tr
+                                                        class=move || if selected_no.get() == Some(rno) { "qlw-row selected-row" } else { "qlw-row" }
+                                                        on:click=move |_| {
+                                                            selected_no.set(Some(rno));
+                                                            set_right_tab.set("detail".to_string());
+                                                        }
+                                                    >
+                                                        <td class="qlw-num">{row.no}</td>
+                                                        <td>
+                                                            <div class="qlw-cell-main">{row.title}</div>
+                                                            <div class="qlw-cell-sub">{row.unit}</div>
+                                                        </td>
+                                                        <td class="qlw-num">{format!("{} × {}", row.probability, row.impact)}</td>
+                                                        <td class="qlw-num"><strong>{row.score}</strong></td>
+                                                        <td><span class=badge_cls>{row.grading}</span></td>
+                                                        <td class="qlw-col-actions" on:click=move |ev| ev.stop_propagation()>
+                                                            <button type="button" class="qlw-btn-ghost" on:click=move |_| open_edit(row_edit.clone())>"Edit"</button>
+                                                        </td>
+                                                    </tr>
+                                                }
+                                            }).collect_view()}
+                                        </tbody>
+                                    </table>
                                 }.into_any()
                             }}
+                        </div>
+
+                        <footer class="qlw-pagination">
+                            <button
+                                type="button"
+                                class="qlw-btn qlw-btn-outline"
+                                disabled=move || page.get() <= 1
+                                on:click=move |_| page.update(|p| *p = p.saturating_sub(1).max(1))
+                            >"‹ Sebelumnya"</button>
+                            <span class="qlw-page-info">
+                                {move || {
+                                    let total = filtered_items.get().len();
+                                    let pages = total.div_ceil(PAGE_SIZE).max(1);
+                                    format!("Halaman {} / {} ({} risiko)", page.get(), pages, total)
+                                }}
+                            </span>
+                            <button
+                                type="button"
+                                class="qlw-btn qlw-btn-outline"
+                                disabled=move || page.get() * PAGE_SIZE >= filtered_items.get().len()
+                                on:click=move |_| page.update(|p| *p += 1)
+                            >"Berikutnya ›"</button>
+                        </footer>
+                    }.into_any())
+                    right_live=std::sync::Arc::new(move || {
+                        let all = items.get();
+                        let total = all.len().max(1) as f64;
+                        view! {
+                            <div class="qlw-live-list">
+                                {[
+                                    ("Sangat Tinggi", "bad"),
+                                    ("Tinggi", "warn"),
+                                    ("Sedang", "info"),
+                                    ("Rendah", "ok"),
+                                    ("Sangat Rendah", "neutral"),
+                                ].into_iter().map(|(lvl, tone)| {
+                                    let cnt = all.iter().filter(|r| r.grading == lvl).count();
+                                    let pct = (cnt as f64 / total) * 100.0;
+                                    let bar_w = format!("width: {:.1}%", pct.clamp(0.0, 100.0));
+                                    let badge_cls = format!("qlw-badge is-{tone}");
+                                    let bar_cls = format!("qlw-bar-fill is-{tone}");
+                                    view! {
+                                        <article
+                                            class="qlw-ind-card"
+                                            style="cursor:pointer"
+                                            on:click=move |_| {
+                                                grading_filter.set(if grading_filter.get() == lvl { String::new() } else { lvl.to_string() });
+                                                page.set(1);
+                                            }
+                                        >
+                                            <div class="qlw-ind-top">
+                                                <span class="qlw-ind-code">{lvl}</span>
+                                                <span class=badge_cls>{format!("{cnt} ({pct:.1}%)")}</span>
+                                            </div>
+                                            <div class="qlw-bar-track"><div class=bar_cls style=bar_w></div></div>
+                                        </article>
+                                    }
+                                }).collect_view()}
+                            </div>
                         }.into_any()
-                    }
-                }}
-            </section>
+                    })
+                    right_detail=std::sync::Arc::new(move || {
+                        let found = selected_no.get().and_then(|no| items.get().into_iter().find(|r| r.no == no));
+                        match found {
+                            Some(row) => {
+                                let row_btn = row.clone();
+                                view! {
+                                    <div class="qlw-detail-body">
+                                        <div class="qlw-detail-head">
+                                            <strong>{format!("Risiko #{}", row.no)}</strong>
+                                            <span class="qlw-badge is-info">{row.grading.clone()}</span>
+                                        </div>
+                                        <p class="qlw-detail-ind-name">{row.title.clone()}</p>
+                                        <div class="qlw-calc-strip">
+                                            <span class="qlw-calc-pill"><small>"Unit"</small><strong>{row.unit.clone()}</strong></span>
+                                            <span class="qlw-calc-pill"><small>"Skor (P×D)"</small><strong>{format!("{} ({}×{})", row.score, row.probability, row.impact)}</strong></span>
+                                        </div>
+                                        <p class="qlw-detail-ind-ans">{format!("Dampak: {}", if row.impact_desc.is_empty() { "—" } else { &row.impact_desc })}</p>
+                                        <p class="qlw-detail-ind-ans">{format!("Mitigasi: {}", if row.rtp_activity.is_empty() { "—" } else { &row.rtp_activity })}</p>
+                                        <p class="qlw-detail-ind-ans">{format!("PIC: {}", if row.rtp_owner.is_empty() { "—" } else { &row.rtp_owner })}</p>
+                                        <button type="button" class="qlw-btn qlw-btn-primary qlw-btn-block" on:click=move |_| open_edit(row_btn.clone())>"Edit Risiko Ini"</button>
+                                    </div>
+                                }.into_any()
+                            }
+                            None => view! {
+                                <div class="qlw-detail-empty">
+                                    <p>"Klik salah satu baris risiko di tabel kiri untuk melihat skor P×D, dampak, dan rencana mitigasi."</p>
+                                </div>
+                            }.into_any(),
+                        }
+                    })
+                />
+
+                <ThreeTierModal
+                    open=modal_open
+                    title=Signal::derive(move || if editing_no.get().is_some() { "Edit Data Risiko".to_string() } else { "Tambah Risiko Baru".to_string() })
+                    subtitle=Signal::derive(|| "Matriks Risiko 5×5 RSUD SSMA · Perhitungan skor otomatis".to_string())
+                    on_close=Callback::new(move |_| set_modal_open.set(false))
+                >
+                    <section class="qlw-tier">
+                        <h4 class="qlw-tier-title">"1. Identitas Risiko"</h4>
+                        <div class="qlw-form-grid">
+                            <label class="qlw-field">
+                                <span>"Judul Risiko" <em class="qlw-req">" *"</em></span>
+                                <input type="text" class="qlw-input" prop:value=move || form_title.get() on:input=move |ev| form_title.set(event_target_value(&ev)) />
+                            </label>
+                            <label class="qlw-field">
+                                <span>"Unit Kerja"</span>
+                                <input type="text" class="qlw-input" prop:value=move || form_unit.get() on:input=move |ev| form_unit.set(event_target_value(&ev)) />
+                            </label>
+                            <label class="qlw-field">
+                                <span>"Kategori Risiko"</span>
+                                <input type="text" class="qlw-input" prop:value=move || form_category.get() on:input=move |ev| form_category.set(event_target_value(&ev)) />
+                            </label>
+                            <label class="qlw-field">
+                                <span>"Deskripsi Dampak"</span>
+                                <input type="text" class="qlw-input" prop:value=move || form_impact_desc.get() on:input=move |ev| form_impact_desc.set(event_target_value(&ev)) />
+                            </label>
+                        </div>
+                    </section>
+
+                    <section class="qlw-tier">
+                        <h4 class="qlw-tier-title">"2. Penilaian Matriks 5×5 (Kalkulasi Otomatis Live)"</h4>
+                        <div class="qlw-form-grid">
+                            <label class="qlw-field">
+                                <span>"Probabilitas (1–5)"</span>
+                                <select class="qlw-input" prop:value=move || form_prob.get().to_string() on:change=move |ev| { if let Ok(v) = event_target_value(&ev).parse::<u8>() { form_prob.set(v); } }>
+                                    {(1..=5u8).map(|n| view! { <option value=n.to_string()>{format!("{n} · {}", LIKELIHOOD[(n - 1) as usize])}</option> }).collect_view()}
+                                </select>
+                            </label>
+                            <label class="qlw-field">
+                                <span>"Dampak (1–5)"</span>
+                                <select class="qlw-input" prop:value=move || form_impact.get().to_string() on:change=move |ev| { if let Ok(v) = event_target_value(&ev).parse::<u8>() { form_impact.set(v); } }>
+                                    {(1..=5u8).map(|n| view! { <option value=n.to_string()>{format!("{n} · {}", IMPACT[(n - 1) as usize])}</option> }).collect_view()}
+                                </select>
+                            </label>
+                        </div>
+                        <div class="qlw-calc-strip">
+                            <span class="qlw-calc-pill">
+                                <small>"Skor Risiko"</small>
+                                <strong class="qlw-num">{move || score(form_prob.get(), form_impact.get()).unwrap_or(0)}</strong>
+                            </span>
+                            <span class="qlw-calc-pill">
+                                <small>"Level Risiko"</small>
+                                <strong>{move || level(score(form_prob.get(), form_impact.get()).unwrap_or(1))}</strong>
+                            </span>
+                        </div>
+                    </section>
+
+                    <section class="qlw-tier">
+                        <h4 class="qlw-tier-title">"3. Rencana Mitigasi & Penanggung Jawab"</h4>
+                        <div class="qlw-form-grid">
+                            <label class="qlw-field">
+                                <span>"Rencana Mitigasi"</span>
+                                <input type="text" class="qlw-input" prop:value=move || form_mitigation.get() on:input=move |ev| form_mitigation.set(event_target_value(&ev)) />
+                            </label>
+                            <label class="qlw-field">
+                                <span>"PIC / Penanggung Jawab"</span>
+                                <input type="text" class="qlw-input" prop:value=move || form_pic.get() on:input=move |ev| form_pic.set(event_target_value(&ev)) />
+                            </label>
+                        </div>
+                    </section>
+
+                    <footer class="qlw-modal-footer">
+                        <button type="button" class="qlw-btn qlw-btn-outline" on:click=move |_| set_modal_open.set(false)>"Batal"</button>
+                        <button type="button" class="qlw-btn qlw-btn-primary" on:click=move |_| save_risk.run(())>"Simpan Data"</button>
+                    </footer>
+                </ThreeTierModal>
+            </div>
         }
     }
 }

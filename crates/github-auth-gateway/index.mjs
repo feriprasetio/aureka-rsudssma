@@ -197,8 +197,15 @@ export default {
     const sheet = url.pathname === "/api/v1/worksheets";
     const catalog = url.pathname === "/api/v1/quality/catalog";
     const logbook = url.pathname === "/api/v1/quality/logbook-records";
-    const method = episode || quality || sheet || catalog || logbook ? "POST" : routes.get(url.pathname);
-    if (!method || url.search || request.headers.has("Cookie")) return fail(403,true);
+    const safetyRecap = url.pathname === "/api/safety/survey/recap";
+    const safetyPost = ["/api/safety/survey/submit", "/api/safety/incidents/submit"].includes(url.pathname);
+    const method = safetyRecap
+      ? "GET"
+      : episode || quality || sheet || catalog || logbook || safetyPost
+        ? "POST"
+        : routes.get(url.pathname);
+    const searchAllowed = safetyRecap && (url.search === "" || /^\?period=20[2-3][0-9]$/.test(url.search));
+    if (!method || (url.search && !searchAllowed) || request.headers.has("Cookie")) return fail(403,true);
     if (request.method === "OPTIONS") {
       const asked = request.headers.get("Access-Control-Request-Method");
       const hs = (request.headers.get("Access-Control-Request-Headers") || "").toLowerCase().split(",").map(v=>v.trim()).filter(Boolean);
@@ -214,7 +221,7 @@ export default {
     const registration = url.pathname.endsWith("/registration");
     const usernameLogin = url.pathname.endsWith("/username-login");
     const supabaseLogin = ["/api/v1/managed/supabase-login","/api/v1/managed/supabase-signup"].includes(url.pathname);
-    const jsonRequest = registration || usernameLogin || supabaseLogin || quality || episode;
+    const jsonRequest = registration || usernameLogin || supabaseLogin || quality || episode || safetyPost;
     const auth = request.headers.get("Authorization") || "";
     const pattern = registration || url.pathname.endsWith("/session") ? /^Bearer [A-Za-z0-9_-]+[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]+$/ : /^Bearer [0-9a-f]{64}$/;
     if ((publicRooms || usernameLogin || supabaseLogin) ? Boolean(auth) : auth.length > 8200 || !pattern.test(auth)) return fail(401,true);
@@ -233,8 +240,8 @@ export default {
       catch{return fail(503,true);}
     }
     let body;
-    if (quality || episode) {
-      try { body = await boundedBody(request,episode ? 32768 : MAX_QUALITY_BODY); } catch { return fail(503,true); }
+    if (quality || episode || safetyPost) {
+      try { body = await boundedBody(request,(episode || safetyPost) ? 32768 : MAX_QUALITY_BODY); } catch { return fail(503,true); }
       if (body === null) return new Response('{"error":"invalid_request"}',{status:400,headers:headers(true)});
     } else if (jsonRequest) {
       if (request.headers.get("Content-Type")?.split(";")[0] !== "application/json" || request.headers.has("Content-Encoding")) return fail(403,true);
@@ -252,7 +259,8 @@ export default {
       const forwarded = new Headers({Origin:BACKEND_ORIGIN,Accept:"application/json","CF-Connecting-IP":ip});
       if (!publicRooms && !usernameLogin && !supabaseLogin) forwarded.set("Authorization",auth);
       if (jsonRequest) forwarded.set("Content-Type","application/json");
-      const upstream = await env.AUREKA_API.fetch(new Request(BACKEND_ORIGIN + url.pathname,{method,headers:forwarded,redirect:"manual",...(jsonRequest?{body}: {})}));
+      const targetUrl = BACKEND_ORIGIN + url.pathname + (safetyRecap ? url.search : "");
+      const upstream = await env.AUREKA_API.fetch(new Request(targetUrl,{method,headers:forwarded,redirect:"manual",...(jsonRequest?{body}: {})}));
       if (!(episode && upstream.status === 409) && ![200,400,401,403,429,503].includes(upstream.status)) return fail(503,true);
       if (upstream.status === 200 &&
           upstream.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
