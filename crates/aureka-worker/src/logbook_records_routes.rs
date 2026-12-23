@@ -27,6 +27,8 @@ struct ListInput {
     limit: i32,
     #[serde(default)]
     offset: i32,
+    #[serde(default)]
+    month: Option<i32>,
 }
 
 fn default_limit() -> i32 {
@@ -57,6 +59,7 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
         || input.search.len() > 200
         || input.search.contains('\0')
         || input.offset < 0
+        || !input.month.is_none_or(|m| (1..=12).contains(&m))
     {
         return fail(AuthError::Invalid, true);
     }
@@ -88,7 +91,7 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
         }
         let row = tx
             .query_one(
-                "SELECT aureka_worksheets.list_logbook_records($1::text,$2::bigint,$3::integer,$4::text,$5::integer,$6::integer)::text",
+                "SELECT aureka_worksheets.list_logbook_records($1::text,$2::bigint,$3::integer,$4::text,$5::integer,$6::integer,$7::integer)::text",
                 &[
                     &digest,
                     &input.room_id,
@@ -96,6 +99,7 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
                     &input.search,
                     &limit,
                     &offset,
+                    &input.month,
                 ],
             )
             .await
