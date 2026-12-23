@@ -4,6 +4,11 @@ dist = "dist"
 public_url = "/"
 
 [[hooks]]
+stage = "pre_build"
+command = "python3"
+command_arguments = ["../../scripts/check_aureka_ui.py"]
+
+[[hooks]]
 stage = "post_build"
 command = "python3"
 command_arguments = ["generate-mobile-icons.py"]

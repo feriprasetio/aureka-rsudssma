@@ -567,6 +567,7 @@ pub fn QualityLogbookWorkspace(
             .filter(|id| (1..=38).contains(id))
             .unwrap_or(1u32),
     );
+    let _ = (is_superadmin, set_local_room_id);
     let (neon_rows, set_neon_rows) = signal(Vec::<LogbookRow>::new());
     let (neon_total, set_neon_total) = signal(0u64);
     let (neon_aggregates, set_neon_aggregates) = signal(BTreeMap::<String, IndicatorAgg>::new());
@@ -968,48 +969,6 @@ pub fn QualityLogbookWorkspace(
                 </div>
 
                 <div class="qlw-cmd-actions">
-                    <select
-                        class="qlw-select qlw-select-year"
-                        aria-label="Pilih Tahun"
-                        prop:value=move || selected_year.get()
-                        on:change=move |ev| {
-                            let val = event_target_value(&ev);
-                            set_current_page.set(0);
-                            set_selected_row_id.set(None);
-                            on_select_year.run(val);
-                        }
-                    >
-                        <option value="2026">"2026"</option>
-                        <option value="2027">"2027"</option>
-                    </select>
-
-                    <select
-                        class="qlw-select qlw-select-unit"
-                        aria-label="Pilih Unit"
-                        disabled=move || !is_superadmin && rooms.get().len() <= 1
-                        prop:value=move || active_room_name.get()
-                        on:change=move |ev| {
-                            let val = event_target_value(&ev);
-                            if let Some(found) = rooms.get().into_iter().find(|r| r.name == val)
-                                && let Ok(id) = u32::try_from(found.id)
-                            {
-                                set_local_room_id.set(id);
-                            }
-                            set_current_page.set(0);
-                            set_selected_row_id.set(None);
-                            set_right_tab.set("live".to_string());
-                            on_select_unit.run(val);
-                        }
-                    >
-                        {move || {
-                            rooms.get().into_iter().map(|r| {
-                                let label = format!("{}. {}", r.id, r.name);
-                                let value = r.name;
-                                view! { <option value=value>{label}</option> }
-                            }).collect_view()
-                        }}
-                    </select>
-
                     <button
                         type="button"
                         class="qlw-btn qlw-btn-outline"
@@ -1329,7 +1288,7 @@ pub fn QualityLogbookWorkspace(
                         <button
                             type="button"
                             class="qlw-btn qlw-btn-outline"
-                            disabled=move || current_page.get() <= 0
+                            disabled=move || { current_page.get() <= 0 }
                             on:click=move |_| set_current_page.update(|p| *p = (*p - 1).max(0))
                         >"‹ Sebelumnya"</button>
                         <span class="qlw-page-info">
@@ -1342,7 +1301,7 @@ pub fn QualityLogbookWorkspace(
                         <button
                             type="button"
                             class="qlw-btn qlw-btn-outline"
-                            disabled=move || ((current_page.get() + 1) * PAGE_SIZE) as u64 >= neon_total.get()
+                            disabled=move || { ((current_page.get() + 1) * PAGE_SIZE) as u64 >= neon_total.get() }
                             on:click=move |_| set_current_page.update(|p| *p += 1)
                         >"Berikutnya ›"</button>
                     </footer>

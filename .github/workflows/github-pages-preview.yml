@@ -59,6 +59,7 @@ jobs:
           persist-credentials: false
       - name: Validate locked Rust and WASM
         run: |
+          python3 scripts/check_aureka_ui.py
           cargo fmt --all --check
           rustup target add wasm32-unknown-unknown
           cargo clippy --locked -p aureka-web --target wasm32-unknown-unknown --all-targets -- -D warnings

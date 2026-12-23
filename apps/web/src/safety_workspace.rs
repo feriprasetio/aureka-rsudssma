@@ -1155,7 +1155,7 @@ fn SafetyCultureWorkspace(
                                             <button
                                                 type="button"
                                                 class="sc-btn sc-btn--secondary"
-                                                disabled=move || active_step.get() >= 3
+                                                disabled=move || { active_step.get() >= 3 }
                                                 on:click=move |_| active_step.update(|s| if *s < 3 { *s += 1 })
                                             >
                                                 "Bagian Berikutnya"

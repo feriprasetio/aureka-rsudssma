@@ -488,7 +488,7 @@ mod ui {
                             <button
                                 type="button"
                                 class="qlw-btn qlw-btn-outline"
-                                disabled=move || page.get() <= 1
+                                disabled=move || { page.get() <= 1 }
                                 on:click=move |_| page.update(|p| *p = p.saturating_sub(1).max(1))
                             >"‹ Sebelumnya"</button>
                             <span class="qlw-page-info">
@@ -501,7 +501,7 @@ mod ui {
                             <button
                                 type="button"
                                 class="qlw-btn qlw-btn-outline"
-                                disabled=move || page.get() * PAGE_SIZE >= filtered_items.get().len()
+                                disabled=move || { page.get() * PAGE_SIZE >= filtered_items.get().len() }
                                 on:click=move |_| page.update(|p| *p += 1)
                             >"Berikutnya ›"</button>
                         </footer>
