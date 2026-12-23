@@ -176,8 +176,8 @@ pub fn parse_imported_summary(schema_json: &Value) -> Option<ImportedSummary> {
 
 fn parse_year(raw: &str) -> i32 {
     match raw.trim() {
-        "2026" => 2026,
-        _ => 2027,
+        "2027" => 2027,
+        _ => 2026,
     }
 }
 
@@ -1486,18 +1486,30 @@ pub fn QualityLogbookWorkspace(
                                 <section class="qlw-tier">
                                     <h4 class="qlw-tier-title">"1. Identitas & Data Klinis"</h4>
                                     <div class="qlw-form-grid">
-                                        {fields_def.into_iter().map(|f| {
-                                            let key = f["label"].as_str().or_else(|| f["key"].as_str()).unwrap_or("").to_string();
-                                            let ftype = f["type"].as_str().unwrap_or("text").to_string();
+                                        {fields_def.into_iter().filter_map(|f| {
+                                            let key = f.get(0).and_then(Value::as_str)
+                                                .or_else(|| f["label"].as_str())
+                                                .or_else(|| f["key"].as_str())
+                                                .unwrap_or("")
+                                                .to_string();
+                                            let ftype = f.get(1).and_then(Value::as_str)
+                                                .or_else(|| f["type"].as_str())
+                                                .unwrap_or("text")
+                                                .to_string();
+                                            if key.is_empty() || ftype == "computed" {
+                                                return None;
+                                            }
                                             let required = f["required"].as_bool().unwrap_or(false);
-                                            let opts: Vec<String> = f["options"]
-                                                .as_array()
+                                            let opts: Vec<String> = room_schema["fieldOptions"]
+                                                .get(&key)
+                                                .and_then(Value::as_array)
+                                                .or_else(|| f["options"].as_array())
                                                 .map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect())
                                                 .unwrap_or_default();
                                             let k_get = key.clone();
                                             let k_set = key.clone();
                                             let label_text = key.clone();
-                                            view! {
+                                            Some(view! {
                                                 <label class="qlw-field">
                                                     <span>
                                                         {label_text}
@@ -1520,6 +1532,18 @@ pub fn QualityLogbookWorkspace(
                                                                 }).collect_view()}
                                                             </select>
                                                         }.into_any()
+                                                    } else if ftype == "textarea" {
+                                                        view! {
+                                                            <textarea
+                                                                class="qlw-input"
+                                                                rows="2"
+                                                                prop:value=move || form_values.get().get(&k_get).cloned().unwrap_or_default()
+                                                                on:input=move |ev| {
+                                                                    let val = event_target_value(&ev);
+                                                                    set_form_values.update(|m| { m.insert(k_set.clone(), val); });
+                                                                }
+                                                            />
+                                                        }.into_any()
                                                     } else {
                                                         let input_type = match ftype.as_str() {
                                                             "date" => "date",
@@ -1540,7 +1564,7 @@ pub fn QualityLogbookWorkspace(
                                                         }.into_any()
                                                     }}
                                                 </label>
-                                            }
+                                            })
                                         }).collect_view()}
                                     </div>
                                 </section>

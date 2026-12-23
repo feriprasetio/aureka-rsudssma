@@ -439,7 +439,7 @@ pub fn AurekaApp() -> impl IntoView {
     let init_unit = storage_get("aureka-unit").unwrap_or_else(|| "Semua Unit".to_string());
     let init_year = storage_get("aureka-year")
         .filter(|y| y == "2026" || y == "2027")
-        .unwrap_or_else(|| "2027".to_string());
+        .unwrap_or_else(|| "2026".to_string());
     let init_collapsed = storage_get("aureka-sidebar-collapsed").as_deref() == Some("1");
     apply_theme_and_mode(&init_theme, &init_mode);
 
