@@ -19,5 +19,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - run: python3 scripts/check_aureka_ui.py
       - run: node --check audit/browser-quality-ci.mjs
       - run: cargo clippy --locked -p aureka-web --target wasm32-unknown-unknown --features quality-ci --all-targets -- -D warnings

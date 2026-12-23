@@ -1465,7 +1465,7 @@ html[data-motion=off] :is(*,dialog)::backdrop,html[data-motion=off] details::det
 aureka-managed-auth form[hidden]{display:none}
 
 /* =====================================================================
-   Split Architectural Gateway v1 (Landing Page & Auth — zero data)
+   Split Architectural Gateway v1 (Landing Page & Auth â€” zero data)
    ===================================================================== */
 .shell .main:has(#public-landing.gw-shell),
 .shell .main:has(#native-session.gw-shell){
@@ -1821,6 +1821,7 @@ html[data-theme="modern"] .gw-brand-canvas{
 .cp-status-pill.is-excluded{background:#fef3c7;border-color:#d97706;color:#78350f}
 @media(max-width:768px){
   .cp-day-toggle,.cp-status-pill,.cp-tab-btn{min-height:44px}
+}
 /* Budaya Keselamatan Pasien & Kesejahteraan Staf (Survey + Superadmin Recap) */
 .sc-shell{
   display:flex;
@@ -2183,6 +2184,7 @@ html[data-theme="modern"] .gw-brand-canvas{
   .sc-stepper{padding:10px 16px}
   .sc-input,.sc-select{font-size:16px;min-height:48px}
   .sc-pill-opt{min-height:44px}
+}
 /* Modern Formulir Laporan IKP (RSUD SSMA) */
 .ikp-form{display:grid;gap:var(--space-5,20px)}
 .ikp-header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:var(--space-4,16px);padding-bottom:var(--space-4,16px);border-bottom:1px solid var(--border)}
@@ -2376,3 +2378,22 @@ html[data-theme="modern"] .gw-brand-canvas{
 @media(prefers-reduced-motion:reduce){
   .qlw-btn,.qlw-row,.qlw-bar-fill{transition:none}
 }
+
+/* === MISSING MODULE CLASSES (DEFINED FOR 0-ORPHAN GUARD) === */
+.qlw-live-pane{display:flex;flex-direction:column;gap:10px}
+.sc-pill-lbl{font-size:.76rem;font-weight:600;color:var(--muted)}
+.cp-col-status{white-space:nowrap;text-align:center}
+.cp-diagnosis-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.cp-result-count{font-size:.82rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.aureka-avatar-initials{font-size:.78rem;font-weight:700;letter-spacing:.02em}
+.aureka-cmd-search-icon{color:var(--muted);flex:none}
+.aureka-gw-pane{display:flex;flex-direction:column;gap:12px}
+.aureka-nav-group,.aureka-sheet-group{display:flex;flex-direction:column;gap:4px}
+.aureka-select-label{font-size:.8rem;font-weight:600;color:var(--muted)}
+.cell-editor{width:100%;min-width:64px;padding:4px 6px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text)}
+.dashboard-action{display:inline-flex;align-items:center;gap:6px}
+.entry-secondary{font-size:.82rem;color:var(--muted)}
+.mobile-menu-toggle{display:inline-flex;align-items:center;justify-content:center}
+.primary{background:var(--brand);color:var(--on-brand,#fff);border-color:var(--brand)}
+.qc-mapping{font-size:.82rem;color:var(--muted)}
+.stock-observation{font-size:.82rem;color:var(--muted)}
