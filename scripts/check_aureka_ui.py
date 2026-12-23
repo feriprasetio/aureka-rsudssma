@@ -55,6 +55,10 @@ def check_css_files():
         errors.append("No <link data-trunk rel=\"css\"> found in apps/web/index.html")
         return errors, defined_classes
 
+    for required_css in ("modules.css", "motion.css"):
+        if required_css not in css_hrefs:
+            errors.append(f"Required modular stylesheet missing from apps/web/index.html: {required_css}")
+
     for href in css_hrefs:
         css_path = WEB_DIR / href
         if not css_path.exists():
@@ -104,6 +108,14 @@ def check_css_files():
         for cls in re.findall(r"\.([a-zA-Z_-][a-zA-Z0-9_-]*)", stripped):
             defined_classes.add(cls)
 
+        # Forbid backdrop-filter on dense table rows/cells (tr, td)
+        for rule_m in re.finditer(r"([^{}]+)\{([^{}]*backdrop-filter[^{}]*)\}", stripped):
+            selector = rule_m.group(1)
+            if re.search(r"(?:^|[\s,+~>])(?:tr|td)(?:$|[\s.:#\[,+~>])", selector):
+                errors.append(
+                    f"Forbidden backdrop-filter on dense table row/cell in {href}: {selector.strip()}"
+                )
+
     return errors, defined_classes
 
 
@@ -124,8 +136,8 @@ def check_orphan_classes(defined_classes):
 
 def check_leptos_view_gt_bugs():
     errors = []
-    # Detect `attr=move || <expr with bare >= or > outside () or {}>`
-    pat = re.compile(r'=\s*move\s*\|\|\s*(?!\{)[^\n{}<>"]+?(?:>=|\s>\s)')
+    # Detect `attr=move || <expr with bare >=, <=, or > outside () or {}>`
+    pat = re.compile(r'=\s*move\s*\|\|\s*(?!\{)[^\n{}<>"]+?(?:>=|<=|\s>\s)')
     for rs_file in sorted(SRC_DIR.rglob("*.rs")):
         lines = rs_file.read_text(encoding="utf-8").splitlines()
         for lineno, line in enumerate(lines, 1):

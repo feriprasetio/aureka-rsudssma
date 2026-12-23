@@ -156,15 +156,9 @@ a:focus-visible .aureka-icon {
   align-items: center;
   gap: 12px;
   padding: 0 16px;
-  background: var(--aureka-glass-fallback);
+  background: var(--surface);
   border-bottom: 1px solid var(--border);
-}
-@supports (backdrop-filter: blur(20px)) {
-  .aureka-header {
-    background: var(--aureka-glass);
-    backdrop-filter: blur(22px) saturate(185%);
-    -webkit-backdrop-filter: blur(22px) saturate(185%);
-  }
+  box-shadow: var(--inner-hi);
 }
 
 .aureka-header-left {
@@ -490,18 +484,12 @@ a:focus-visible .aureka-icon {
   min-width: 210px;
   padding: var(--aureka-pop-pad);
   border-radius: var(--aureka-pop-radius);
-  background: var(--aureka-glass-fallback);
-  box-shadow: var(--aureka-pop-shadow), var(--aureka-rim);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--inner-hi), var(--shadow-md);
   z-index: 60;
   transform-origin: top right;
   animation: aurekaPopIn 160ms var(--aureka-spring) both;
-}
-@supports (backdrop-filter: blur(22px)) {
-  .aureka-popover {
-    background: var(--aureka-glass);
-    backdrop-filter: blur(24px) saturate(185%);
-    -webkit-backdrop-filter: blur(24px) saturate(185%);
-  }
 }
 .aureka-popover-right { right: 0; }
 .aureka-popover-left { left: 0; transform-origin: top left; }

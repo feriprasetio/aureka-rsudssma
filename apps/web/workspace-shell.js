@@ -260,5 +260,11 @@
     const previous = document.activeElement;
     requestAnimationFrame(() => routeChanged(document.activeElement === previous || document.activeElement === document.body));
   });
+  const syncHeaderElevation = () => {
+    const h = header || find('.aureka-header, .topbar');
+    if (h) h.classList.toggle('scrolled', window.scrollY > 4);
+  };
+  window.addEventListener('scroll', syncHeaderElevation, { passive: true });
+  syncHeaderElevation();
   document.fonts.ready.then(updateArrows);
 })();
