@@ -1,10 +1,16 @@
 //! Interactive multi-year (2026 & 2027) Form Logbook & Capaian Indikator workspace
 //! supporting all 38 RSUD SSMA units across all 5 measurement grains with Excel-equivalent
-//! live computed formulas, dynamic dropdowns, Audit Medis filtering, and Code 1 / Code 3 evaluation.
+//! live computed formulas, dynamic dropdowns, Audit Medis filtering, Code 1 / Code 3 evaluation,
+//! and direct Neon Postgres row listing (`/api/v1/quality/logbook-records`) & persistence (`/api/v1/quality/episode-drafts`).
 use aureka_engine::{episode, indicator, logbook_form, logbook_layout};
+use gloo_net::http::Request;
 use leptos::prelude::*;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
+use wasm_bindgen_futures::spawn_local;
+
+const PAGE_SIZE: i32 = 100;
+const RETAINED_2026_ROOMS: [u32; 4] = [5, 16, 17, 38];
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ImportedSummary {
@@ -75,12 +81,20 @@ pub struct RoomEntry {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-struct SessionEntry {
-    id: u64,
+struct LogbookRow {
+    id: String,
     room: u32,
     year: i32,
+    status: String,
+    revision: u32,
     fields: Value,
     answers: Value,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+struct EditingTarget {
+    id: String,
+    revision: u32,
 }
 
 pub fn parse_imported_summary(schema_json: &Value) -> Option<ImportedSummary> {
@@ -134,6 +148,19 @@ fn format_rate(rate: Option<f64>) -> String {
     }
 }
 
+fn format_count(n: u64) -> String {
+    let s = n.to_string();
+    let bytes = s.as_bytes();
+    let mut out = String::with_capacity(s.len() + s.len() / 3);
+    for (i, &b) in bytes.iter().enumerate() {
+        if i > 0 && (bytes.len() - i).is_multiple_of(3) {
+            out.push('.');
+        }
+        out.push(b as char);
+    }
+    out
+}
+
 fn field_str<'a>(fields: &'a Value, key: &str) -> &'a str {
     fields.get(key).and_then(Value::as_str).unwrap_or_default()
 }
@@ -148,7 +175,97 @@ fn current_diagnosis(fields: &Value) -> String {
         .unwrap_or_default()
 }
 
-const RETAINED_2026_ROOMS: [u32; 4] = [5, 16, 17, 38];
+fn row_status_badge(status: &str, year: i32) -> (&'static str, String) {
+    match status {
+        "imported" => ("chip info", format!("Terimpor {year}")),
+        "validated" | "ready" | "submitted" => ("chip success", "Tersimpan".to_string()),
+        "draft" => ("chip neutral", "Draft".to_string()),
+        _ => ("chip neutral", "Tercatat".to_string()),
+    }
+}
+
+async fn persist_record_to_neon(
+    origin: &str,
+    token: &str,
+    room: u32,
+    year: i32,
+    edit_target: Option<EditingTarget>,
+    fields: Value,
+    answers: Value,
+) -> Result<(String, u32), String> {
+    if origin.trim().is_empty() || token.trim().is_empty() {
+        return Err("Sesi autentikasi Neon belum aktif.".to_string());
+    }
+    let url = format!("{origin}{}", episode::PATH);
+    let init_resp = Request::post(&url)
+        .header("Authorization", &format!("Bearer {token}"))
+        .header("Content-Type", "application/json")
+        .body(json!({"room": room, "profile_year": year, "save": null}).to_string())
+        .map_err(|_| "Gagal menyiapkan permintaan ke Neon.".to_string())?
+        .send()
+        .await
+        .map_err(|_| "Tidak dapat menghubungi Worker API Neon.".to_string())?;
+    if !init_resp.ok() {
+        return Err(format!(
+            "Endpoint simpan Neon belum aktif (HTTP {}).",
+            init_resp.status()
+        ));
+    }
+    let init_json: Value = init_resp
+        .json()
+        .await
+        .map_err(|_| "Respons katalog draf Neon tidak valid.".to_string())?;
+    let catalog = init_json["catalog"]
+        .as_str()
+        .filter(|s| s.len() == 64)
+        .ok_or_else(|| "Fingerprint katalog Neon tidak tersedia.".to_string())?
+        .to_string();
+    let (rec_id, rev) = match edit_target {
+        Some(t) if t.id.len() == 36 => (t.id, t.revision),
+        _ => {
+            let fresh_id = init_json["id"]
+                .as_str()
+                .filter(|s| s.len() == 36)
+                .ok_or_else(|| "ID draf baru tidak tersedia dari Neon.".to_string())?
+                .to_string();
+            (fresh_id, 0)
+        }
+    };
+    let save_body = json!({
+        "room": room,
+        "profile_year": year,
+        "save": {
+            "id": rec_id,
+            "revision": rev,
+            "catalog": catalog,
+            "fields": fields,
+            "answers": answers,
+        }
+    });
+    let save_resp = Request::post(&url)
+        .header("Authorization", &format!("Bearer {token}"))
+        .header("Content-Type", "application/json")
+        .body(save_body.to_string())
+        .map_err(|_| "Gagal menyiapkan payload simpan Neon.".to_string())?
+        .send()
+        .await
+        .map_err(|_| "Koneksi ke Worker API Neon terputus saat menyimpan.".to_string())?;
+    if !save_resp.ok() {
+        return Err(format!(
+            "Gagal menyimpan ke Neon (HTTP {}).",
+            save_resp.status()
+        ));
+    }
+    let saved: Value = save_resp
+        .json()
+        .await
+        .map_err(|_| "Respons simpan Neon tidak valid.".to_string())?;
+    let next_rev = saved["revision"]
+        .as_u64()
+        .and_then(|n| u32::try_from(n).ok())
+        .unwrap_or(rev + 1);
+    Ok((rec_id, next_rev))
+}
 
 #[component]
 pub fn QualityLogbookWorkspace(
@@ -161,6 +278,8 @@ pub fn QualityLogbookWorkspace(
     on_select_unit: Callback<String>,
     is_superadmin: bool,
     user_room_id: Option<i64>,
+    api_origin: String,
+    user_token: String,
     catalog_loading: ReadSignal<bool>,
     on_reload: Callback<()>,
 ) -> impl IntoView {
@@ -171,8 +290,16 @@ pub fn QualityLogbookWorkspace(
             .filter(|id| (1..=38).contains(id))
             .unwrap_or(1u32),
     );
-    let (entries, set_entries) = signal(Vec::<SessionEntry>::new());
-    let (next_entry_id, set_next_entry_id) = signal(1u64);
+    let (neon_rows, set_neon_rows) = signal(Vec::<LogbookRow>::new());
+    let (neon_total, set_neon_total) = signal(0u64);
+    let (rows_loading, set_rows_loading) = signal(false);
+    let (rows_error, set_rows_error) = signal(Option::<String>::None);
+    let (row_search_input, set_row_search_input) = signal(String::new());
+    let (row_search_applied, set_row_search_applied) = signal(String::new());
+    let (page_index, set_page_index) = signal(0i32);
+    let (refresh_seq, set_refresh_seq) = signal(0u64);
+    let (local_entries, set_local_entries) = signal(Vec::<LogbookRow>::new());
+    let (next_local_id, set_next_local_id) = signal(1u64);
     let (search_q, set_search_q) = signal(String::new());
 
     // Keep local_room_id synchronized with the top workspace unit selector when a specific unit is selected
@@ -201,6 +328,113 @@ pub fn QualityLogbookWorkspace(
         _ => 2027,
     });
 
+    // Fetch real paginated rows from Neon Postgres via /api/v1/quality/logbook-records
+    let origin_fetch = api_origin.clone();
+    let token_fetch = user_token.clone();
+    Effect::new(move |_| {
+        let rid = local_room_id.get();
+        let yr = active_year.get();
+        let q = row_search_applied.get();
+        let page = page_index.get();
+        let _seq = refresh_seq.get();
+
+        if origin_fetch.trim().is_empty() || token_fetch.trim().is_empty() {
+            set_neon_rows.set(Vec::new());
+            set_neon_total.set(0);
+            set_rows_error.set(None);
+            return;
+        }
+        let origin_c = origin_fetch.clone();
+        let token_c = token_fetch.clone();
+        let offset = page.saturating_mul(PAGE_SIZE);
+        set_rows_loading.set(true);
+        set_rows_error.set(None);
+
+        spawn_local(async move {
+            let url = format!("{origin_c}/api/v1/quality/logbook-records");
+            let body = json!({
+                "room_id": i64::from(rid),
+                "profile_year": yr,
+                "search": q,
+                "limit": PAGE_SIZE,
+                "offset": offset,
+            });
+            match Request::post(&url)
+                .header("Authorization", &format!("Bearer {token_c}"))
+                .header("Content-Type", "application/json")
+                .body(body.to_string())
+            {
+                Ok(req) => match req.send().await {
+                    Ok(resp) if resp.ok() => match resp.json::<Value>().await {
+                        Ok(val) if val["status"].as_u64() == Some(200) => {
+                            let total = val["total"].as_u64().unwrap_or(0);
+                            let parsed: Vec<LogbookRow> = val["rows"]
+                                .as_array()
+                                .map(|arr| {
+                                    arr.iter()
+                                        .map(|item| LogbookRow {
+                                            id: item["id"].as_str().unwrap_or_default().to_string(),
+                                            room: rid,
+                                            year: yr,
+                                            status: item["status"]
+                                                .as_str()
+                                                .unwrap_or("ready")
+                                                .to_string(),
+                                            revision: item["revision"]
+                                                .as_u64()
+                                                .and_then(|n| u32::try_from(n).ok())
+                                                .unwrap_or(0),
+                                            fields: item
+                                                .get("fields")
+                                                .cloned()
+                                                .unwrap_or_else(|| json!({})),
+                                            answers: item
+                                                .get("answers")
+                                                .cloned()
+                                                .unwrap_or_else(|| json!({})),
+                                        })
+                                        .collect()
+                                })
+                                .unwrap_or_default();
+                            set_neon_total.set(total);
+                            set_neon_rows.set(parsed);
+                            set_rows_error.set(None);
+                        }
+                        Ok(_) => {
+                            set_rows_error.set(Some(
+                                "Format respons baris logbook dari Neon tidak valid.".to_string(),
+                            ));
+                        }
+                        Err(_) => {
+                            set_rows_error.set(Some(
+                                "Gagal membaca JSON baris logbook dari Neon.".to_string(),
+                            ));
+                        }
+                    },
+                    Ok(resp) => {
+                        set_rows_error.set(Some(format!(
+                            "Gagal memuat baris logbook dari Neon (HTTP {}).",
+                            resp.status()
+                        )));
+                    }
+                    Err(_) => {
+                        set_rows_error.set(Some(
+                            "Tidak dapat menghubungi gateway /api/v1/quality/logbook-records."
+                                .to_string(),
+                        ));
+                    }
+                },
+                Err(_) => {
+                    set_rows_error.set(Some(
+                        "Gagal membentuk permintaan ke /api/v1/quality/logbook-records."
+                            .to_string(),
+                    ));
+                }
+            }
+            set_rows_loading.set(false);
+        });
+    });
+
     if tab == "capaian" {
         return view! {
             <QualityAchievementView
@@ -214,7 +448,7 @@ pub fn QualityLogbookWorkspace(
                 catalog_loading=catalog_loading
                 search_q=search_q
                 set_search_q=set_search_q
-                entries=entries
+                entries=local_entries
                 on_reload=on_reload
             />
         }
@@ -225,19 +459,21 @@ pub fn QualityLogbookWorkspace(
     let schema_stored = StoredValue::new(schema);
     let (form_fields, set_form_fields) = signal(json!({}));
     let (form_answers, set_form_answers) = signal(json!({}));
-    let (editing_id, set_editing_id) = signal(Option::<u64>::None);
+    let (editing_target, set_editing_target) = signal(Option::<EditingTarget>::None);
     let (form_status, set_form_status) = signal(Option::<(bool, String)>::None);
+    let (form_saving, set_form_saving) = signal(false);
     let (invalid_field, set_invalid_field) = signal(String::new());
 
-    // Reset form draft when switching unit or year
+    // Reset form draft & pagination when switching unit or year
     Effect::new(move |_| {
         let _room = local_room_id.get();
         let _yr = active_year.get();
         set_form_fields.set(json!({}));
         set_form_answers.set(json!({}));
-        set_editing_id.set(None);
+        set_editing_target.set(None);
         set_form_status.set(None);
         set_invalid_field.set(String::new());
+        set_page_index.set(0);
     });
 
     let scoped_profiles = Signal::derive(move || {
@@ -253,6 +489,7 @@ pub fn QualityLogbookWorkspace(
     let on_year_change = move |ev: web_sys::Event| {
         let v = event_target_value(&ev);
         if v == "2026" || v == "2027" {
+            set_page_index.set(0);
             on_select_year.run(v);
         }
     };
@@ -261,6 +498,7 @@ pub fn QualityLogbookWorkspace(
         if let Ok(rid) = event_target_value(&ev).parse::<u32>()
             && (1..=38).contains(&rid)
         {
+            set_page_index.set(0);
             set_local_room_id.set(rid);
             if is_superadmin
                 && let Some(rm) = rooms
@@ -272,6 +510,9 @@ pub fn QualityLogbookWorkspace(
             }
         }
     };
+
+    let origin_save = StoredValue::new(api_origin);
+    let token_save = StoredValue::new(user_token);
 
     view! {
         <section id="unit-logbook" class="card workspace-form" style="display:flex;flex-direction:column;gap:18px;padding:20px">
@@ -290,7 +531,7 @@ pub fn QualityLogbookWorkspace(
                             } else if yr == 2027 {
                                 "Skema 2027 aktif — 38 unit, 5 measurement grain, kalkulasi otomatis setara Excel."
                             } else {
-                                "Data & skema 2026 aktif — menampilkan rekam terimpor dari 31 unit Data Masuk Sementara."
+                                "Data & skema 2026 aktif — menampilkan baris nyata terimpor dari 31 unit di Neon PostgreSQL."
                             }
                         }}
                     </p>
@@ -356,14 +597,17 @@ pub fn QualityLogbookWorkspace(
                     <button
                         type="button"
                         class="aureka-btn aureka-btn-secondary"
-                        on:click=move |_| on_reload.run(())
+                        on:click=move |_| {
+                            set_refresh_seq.update(|n| *n += 1);
+                            on_reload.run(());
+                        }
                     >
                         "Muat Ulang Neon"
                     </button>
                 </div>
             </div>
 
-            // Unit summary banner (grain, column/field/indicator count, imported 2026 badge)
+            // Unit summary banner (grain, column/field/indicator count, Neon row count badge)
             {move || {
                 let rid = local_room_id.get();
                 let yr = active_year.get();
@@ -377,16 +621,13 @@ pub fn QualityLogbookWorkspace(
                     let cc = fields.map_or(0, |a| a.iter().filter(|f| f[1] == "computed").count());
                     (hc, fc, cc)
                 });
+                let total_db = neon_total.get();
                 let imported_records: u64 = unit_profiles
                     .iter()
                     .filter_map(|p| p.imported_summary.as_ref().map(|s| s.records))
                     .max()
                     .unwrap_or(0);
-                let session_count = entries
-                    .get()
-                    .iter()
-                    .filter(|e| e.room == rid && e.year == yr)
-                    .count();
+                let badge_count = total_db.max(imported_records);
                 view! {
                     <div class="register-summary">
                         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
@@ -395,12 +636,14 @@ pub fn QualityLogbookWorkspace(
                             {(yr == 2027 && RETAINED_2026_ROOMS.contains(&rid)).then(|| view! {
                                 <span class="chip neutral">"Retensi Skema 2026"</span>
                             })}
-                            {(yr == 2026 && imported_records > 0).then(|| view! {
-                                <span class="chip success">{format!("{imported_records} rekam 2026 terimpor di Neon")}</span>
+                            {(badge_count > 0).then(|| view! {
+                                <span class="chip success">
+                                    {format!("{} entri {yr} di Neon", format_count(badge_count))}
+                                </span>
                             })}
                         </div>
                         <span class="tabular-nums">
-                            {format!("{h_count} kolom · {f_count} isian ({comp_count} otomatis) · {} indikator · {session_count} input sesi", unit_profiles.len())}
+                            {format!("{h_count} kolom · {f_count} isian ({comp_count} otomatis) · {} indikator", unit_profiles.len())}
                         </span>
                     </div>
                 }
@@ -676,6 +919,9 @@ pub fn QualityLogbookWorkspace(
                 let profiles_for_submit = unit_profiles.clone();
                 let on_submit = move |ev: web_sys::SubmitEvent| {
                     ev.prevent_default();
+                    if form_saving.get_untracked() {
+                        return;
+                    }
                     let mut values = form_fields.get_untracked();
                     let tref = format!("{yr}-01-01");
                     if let Some(obj) = values.as_object_mut() {
@@ -730,40 +976,70 @@ pub fn QualityLogbookWorkspace(
                             return;
                         }
                     }
-                    if let Some(edit_id) = editing_id.get_untracked() {
-                        set_entries.update(|list| {
-                            if let Some(item) = list.iter_mut().find(|e| e.id == edit_id) {
-                                item.fields = values.clone();
-                                item.answers = ans.clone();
+
+                    let target = editing_target.get_untracked();
+                    let origin = origin_save.get_value();
+                    let token = token_save.get_value();
+                    set_form_saving.set(true);
+                    set_form_status.set(Some((true, "Menyimpan catatan ke Neon PostgreSQL…".to_string())));
+                    spawn_local(async move {
+                        match persist_record_to_neon(&origin, &token, rid, yr, target.clone(), values.clone(), ans.clone()).await {
+                            Ok((_saved_id, rev)) => {
+                                set_editing_target.set(None);
+                                set_form_fields.set(json!({}));
+                                set_form_answers.set(json!({}));
+                                set_invalid_field.set(String::new());
+                                set_form_status.set(Some((
+                                    true,
+                                    format!("Catatan tersimpan permanen ke Neon PostgreSQL (revisi {rev}). Memuat ulang daftar…"),
+                                )));
+                                set_page_index.set(0);
+                                set_refresh_seq.update(|n| *n += 1);
                             }
-                        });
-                        set_editing_id.set(None);
-                        set_form_status.set(Some((true, format!("Catatan #{edit_id} berhasil diperbarui (kalkulasi otomatis tersimpan)."))));
-                    } else {
-                        let new_id = next_entry_id.get_untracked();
-                        set_next_entry_id.set(new_id + 1);
-                        set_entries.update(|list| {
-                            list.insert(0, SessionEntry {
-                                id: new_id,
-                                room: rid,
-                                year: yr,
-                                fields: values.clone(),
-                                answers: ans.clone(),
-                            });
-                        });
-                        set_form_status.set(Some((true, format!("Catatan #{new_id} disimpan ke register logbook {yr} dengan kalkulasi otomatis."))));
-                    }
-                    set_form_fields.set(json!({}));
-                    set_form_answers.set(json!({}));
-                    set_invalid_field.set(String::new());
+                            Err(err_msg) => {
+                                // Keep input in local session register so user never loses work
+                                if let Some(t) = target {
+                                    set_local_entries.update(|list| {
+                                        if let Some(item) = list.iter_mut().find(|e| e.id == t.id) {
+                                            item.fields = values.clone();
+                                            item.answers = ans.clone();
+                                        }
+                                    });
+                                } else {
+                                    let lid = next_local_id.get_untracked();
+                                    set_next_local_id.set(lid + 1);
+                                    set_local_entries.update(|list| {
+                                        list.insert(0, LogbookRow {
+                                            id: format!("local-{lid}"),
+                                            room: rid,
+                                            year: yr,
+                                            status: "draft".to_string(),
+                                            revision: 0,
+                                            fields: values.clone(),
+                                            answers: ans.clone(),
+                                        });
+                                    });
+                                }
+                                set_editing_target.set(None);
+                                set_form_fields.set(json!({}));
+                                set_form_answers.set(json!({}));
+                                set_invalid_field.set(String::new());
+                                set_form_status.set(Some((
+                                    false,
+                                    format!("{err_msg} Catatan disimpan sementara di sesi browser."),
+                                )));
+                            }
+                        }
+                        set_form_saving.set(false);
+                    });
                 };
 
                 view! {
                     <form on:submit=on_submit style="display:flex;flex-direction:column;gap:16px">
-                        <fieldset style="border:1px solid var(--border);border-radius:10px;padding:16px">
+                        <fieldset disabled=move || form_saving.get() style="border:1px solid var(--border);border-radius:10px;padding:16px">
                             <legend style="font-weight:700;padding:0 8px">
-                                {move || match editing_id.get() {
-                                    Some(id) => format!("Edit Catatan #{id} · Room {rid} ({yr})"),
+                                {move || match editing_target.get() {
+                                    Some(t) => format!("Edit Catatan (rev {}) · Room {rid} ({yr})", t.revision),
                                     None => format!("Input Data Logbook · Room {rid} ({yr})"),
                                 }}
                             </legend>
@@ -799,8 +1075,14 @@ pub fn QualityLogbookWorkspace(
                             })}
 
                             <div class="episode-actions" style="display:flex;gap:10px;margin-top:16px;flex-wrap:wrap">
-                                <button type="submit" class="aureka-btn aureka-btn-primary">
-                                    {move || if editing_id.get().is_some() { "Perbarui Catatan" } else { "Simpan ke Register Logbook" }}
+                                <button type="submit" class="aureka-btn aureka-btn-primary" disabled=move || form_saving.get()>
+                                    {move || if form_saving.get() {
+                                        "Menyimpan ke Neon…"
+                                    } else if editing_target.get().is_some() {
+                                        "Perbarui Catatan"
+                                    } else {
+                                        "Simpan ke Register Logbook"
+                                    }}
                                 </button>
                                 <button
                                     type="button"
@@ -808,7 +1090,7 @@ pub fn QualityLogbookWorkspace(
                                     on:click=move |_| {
                                         set_form_fields.set(json!({}));
                                         set_form_answers.set(json!({}));
-                                        set_editing_id.set(None);
+                                        set_editing_target.set(None);
                                         set_form_status.set(None);
                                         set_invalid_field.set(String::new());
                                     }
@@ -821,7 +1103,7 @@ pub fn QualityLogbookWorkspace(
                 }
             }}
 
-            // Register table for session entries
+            // Register table backed by real Neon Postgres rows + search + pagination
             {move || {
                 let rid = local_room_id.get();
                 let yr = active_year.get();
@@ -831,18 +1113,94 @@ pub fn QualityLogbookWorkspace(
                         .map(|a| a.iter().filter_map(Value::as_str).map(ToOwned::to_owned).collect())
                         .unwrap_or_default()
                 });
-                let unit_entries: Vec<SessionEntry> = entries
+                let db_rows = neon_rows.get();
+                let total = neon_total.get();
+                let page = page_index.get();
+                let is_loading = rows_loading.get();
+                let err_opt = rows_error.get();
+
+                let mut combined: Vec<LogbookRow> = local_entries
                     .get()
                     .into_iter()
                     .filter(|e| e.room == rid && e.year == yr)
                     .collect();
+                combined.extend(db_rows);
+
+                let start_idx = if total == 0 {
+                    0u64
+                } else {
+                    (page as u64) * (PAGE_SIZE as u64) + 1
+                };
+                let end_idx = ((page as u64) * (PAGE_SIZE as u64) + (combined.len() as u64)).min(total.max(combined.len() as u64));
+                let has_prev = page > 0;
+                let has_next = ((page as u64 + 1) * (PAGE_SIZE as u64)) < total;
                 let tref = format!("{yr}-01-01");
                 let colspan = headers.len().max(1).to_string();
+
+                let on_search_submit = move |ev: web_sys::SubmitEvent| {
+                    ev.prevent_default();
+                    set_page_index.set(0);
+                    set_row_search_applied.set(row_search_input.get_untracked().trim().to_string());
+                };
+
                 view! {
-                    <div style="display:flex;flex-direction:column;gap:8px">
-                        <h3 style="margin:0;font-size:15px">
-                            {format!("Register Entri Sesi · Room {rid} ({yr})")}
-                        </h3>
+                    <div style="display:flex;flex-direction:column;gap:10px">
+                        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+                            <div>
+                                <h3 style="margin:0;font-size:15px">
+                                    {format!("Register Data Logbook · Room {rid} ({yr})")}
+                                </h3>
+                                <p class="hint tabular-nums" style="margin:2px 0 0;font-size:12.5px">
+                                    {if is_loading {
+                                        "Memuat baris logbook dari Neon PostgreSQL…".to_string()
+                                    } else if total > 0 {
+                                        format!(
+                                            "Menampilkan {}–{} dari {} entri · {}",
+                                            format_count(start_idx),
+                                            format_count(end_idx),
+                                            format_count(total),
+                                            yr
+                                        )
+                                    } else if !combined.is_empty() {
+                                        format!("Menampilkan {} entri sesi · {}", combined.len(), yr)
+                                    } else {
+                                        format!("Belum ada entri di Neon untuk Room {rid} tahun {yr}.")
+                                    }}
+                                </p>
+                            </div>
+
+                            <form on:submit=on_search_submit style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+                                <input
+                                    type="search"
+                                    class="aureka-ws-search"
+                                    placeholder="Cari Nama Pasien / No. RM / Diagnosa…"
+                                    aria-label="Cari baris logbook"
+                                    prop:value=move || row_search_input.get()
+                                    on:input=move |ev| set_row_search_input.set(event_target_value(&ev))
+                                />
+                                <button type="submit" class="aureka-btn aureka-btn-secondary">
+                                    "Cari"
+                                </button>
+                                {move || (!row_search_applied.get().is_empty()).then(|| view! {
+                                    <button
+                                        type="button"
+                                        class="aureka-btn aureka-btn-secondary"
+                                        on:click=move |_| {
+                                            set_row_search_input.set(String::new());
+                                            set_row_search_applied.set(String::new());
+                                            set_page_index.set(0);
+                                        }
+                                    >
+                                        "Reset"
+                                    </button>
+                                })}
+                            </form>
+                        </div>
+
+                        {err_opt.map(|e| view! {
+                            <div><span class="chip danger" role="alert">{e}</span></div>
+                        })}
+
                         <div class="table-scroll staff-table record-table">
                             <table class="portal-table">
                                 <thead>
@@ -851,24 +1209,33 @@ pub fn QualityLogbookWorkspace(
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {if unit_entries.is_empty() {
+                                    {if is_loading && combined.is_empty() {
+                                        view! {
+                                            <tr>
+                                                <td colspan=colspan style="text-align:center;color:var(--muted)">
+                                                    "Memuat data baris dari Neon PostgreSQL…"
+                                                </td>
+                                            </tr>
+                                        }.into_any()
+                                    } else if combined.is_empty() {
                                         view! {
                                             <tr>
                                                 <td colspan=colspan style="text-align:center;color:var(--muted)">
                                                     {if yr == 2026 {
-                                                        "Tambahkan catatan baru di atas, atau lihat rekap data 2026 terimpor dari Neon pada tabel Evaluasi Indikator di bawah."
+                                                        "Tidak ada baris yang cocok pada filter pencarian ini."
                                                     } else {
-                                                        "Belum ada entri pada sesi ini. Lengkapi formulir di atas lalu klik Simpan ke Register Logbook."
+                                                        "Belum ada entri tahun 2027. Lengkapi formulir di atas lalu klik Simpan ke Register Logbook."
                                                     }}
                                                 </td>
                                             </tr>
                                         }.into_any()
                                     } else {
-                                        unit_entries.into_iter().enumerate().map(|(idx, ent)| {
+                                        let row_offset = (page as usize) * (PAGE_SIZE as usize);
+                                        combined.into_iter().enumerate().map(|(idx, ent)| {
                                             let ent_edit = ent.clone();
-                                            let ent_id = ent.id;
                                             let row_headers = headers.clone();
                                             let tref_row = tref.clone();
+                                            let (badge_cls, badge_lbl) = row_status_badge(&ent.status, yr);
                                             view! {
                                                 <tr>
                                                     {row_headers.into_iter().map(|h| {
@@ -882,31 +1249,28 @@ pub fn QualityLogbookWorkspace(
                                                                         on:click=move |_| {
                                                                             set_form_fields.set(e_clone.fields.clone());
                                                                             set_form_answers.set(e_clone.answers.clone());
-                                                                            set_editing_id.set(Some(e_clone.id));
+                                                                            set_editing_target.set(Some(EditingTarget {
+                                                                                id: e_clone.id.clone(),
+                                                                                revision: e_clone.revision,
+                                                                            }));
                                                                             set_form_status.set(None);
                                                                         }
                                                                     >
                                                                         "Edit"
                                                                     </button>
-                                                                    {" · "}
-                                                                    <button
-                                                                        type="button"
-                                                                        class="aureka-link-btn"
-                                                                        on:click=move |_| {
-                                                                            set_entries.update(|list| list.retain(|x| x.id != ent_id));
-                                                                        }
-                                                                    >
-                                                                        "Hapus"
-                                                                    </button>
                                                                 </td>
                                                             }.into_any();
                                                         }
+                                                        if h == "Status" {
+                                                            return view! {
+                                                                <td><span class=badge_cls>{badge_lbl.clone()}</span></td>
+                                                            }.into_any();
+                                                        }
                                                         let val = match h.as_str() {
-                                                            "No." => (idx + 1).to_string(),
+                                                            "No." => (row_offset + idx + 1).to_string(),
                                                             "Indikator terisi" | "Pengukuran terisi" => {
                                                                 ent.answers.as_object().map_or(0, serde_json::Map::len).to_string()
                                                             }
-                                                            "Status" => "Tercatat".to_string(),
                                                             other => {
                                                                 let s = field_str(&ent.fields, other).to_owned();
                                                                 if s.is_empty() {
@@ -926,6 +1290,32 @@ pub fn QualityLogbookWorkspace(
                                 </tbody>
                             </table>
                         </div>
+
+                        {(total > PAGE_SIZE as u64).then(|| view! {
+                            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+                                <span class="hint tabular-nums" style="font-size:12.5px">
+                                    {format!("Halaman {} dari {}", page + 1, total.div_ceil(PAGE_SIZE as u64))}
+                                </span>
+                                <div style="display:flex;gap:8px">
+                                    <button
+                                        type="button"
+                                        class="aureka-btn aureka-btn-secondary"
+                                        disabled=!has_prev || is_loading
+                                        on:click=move |_| set_page_index.update(|p| *p = (*p - 1).max(0))
+                                    >
+                                        "Sebelumnya"
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="aureka-btn aureka-btn-secondary"
+                                        disabled=!has_next || is_loading
+                                        on:click=move |_| set_page_index.update(|p| *p += 1)
+                                    >
+                                        "Berikutnya"
+                                    </button>
+                                </div>
+                            </div>
+                        })}
                     </div>
                 }
             }}
@@ -935,7 +1325,7 @@ pub fn QualityLogbookWorkspace(
                 let rid = local_room_id.get();
                 let yr = active_year.get();
                 let unit_profiles = scoped_profiles.get();
-                let unit_entries: Vec<SessionEntry> = entries
+                let unit_entries: Vec<LogbookRow> = local_entries
                     .get()
                     .into_iter()
                     .filter(|e| e.room == rid && e.year == yr)
@@ -1028,7 +1418,7 @@ fn QualityAchievementView(
     catalog_loading: ReadSignal<bool>,
     search_q: ReadSignal<String>,
     set_search_q: WriteSignal<String>,
-    entries: ReadSignal<Vec<SessionEntry>>,
+    entries: ReadSignal<Vec<LogbookRow>>,
     on_reload: Callback<()>,
 ) -> impl IntoView {
     view! {

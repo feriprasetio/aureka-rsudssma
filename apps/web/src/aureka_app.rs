@@ -1335,6 +1335,8 @@ pub fn AurekaApp() -> impl IntoView {
                                                         .collect::<Vec<_>>()
                                                 });
                                                 let tok_reload = user_token.clone();
+                                                let tok_ws = user_token.clone();
+                                                let origin_ws = api_origin().to_string();
                                                 view! {
                                                     <crate::quality_logbook_workspace::QualityLogbookWorkspace
                                                         tab=tab
@@ -1346,6 +1348,8 @@ pub fn AurekaApp() -> impl IntoView {
                                                         on_select_unit=on_select_unit
                                                         is_superadmin=is_sa
                                                         user_room_id=user_room_id
+                                                        api_origin=origin_ws
+                                                        user_token=tok_ws
                                                         catalog_loading=catalog_loading
                                                         on_reload=Callback::new(move |_| fetch_neon_catalog(tok_reload.clone()))
                                                     />

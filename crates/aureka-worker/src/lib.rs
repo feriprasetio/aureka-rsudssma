@@ -19,6 +19,8 @@ mod firebase_password;
 #[cfg(target_arch = "wasm32")]
 mod firebase_workspace_session;
 #[cfg(target_arch = "wasm32")]
+mod logbook_records_routes;
+#[cfg(target_arch = "wasm32")]
 mod managed_auth_routes;
 #[cfg(target_arch = "wasm32")]
 mod nara_provider;
@@ -207,6 +209,9 @@ mod edge {
         }
         if path == crate::quality_catalog_routes::PATH {
             return crate::quality_catalog_routes::dispatch(req, &env).await;
+        }
+        if path == crate::logbook_records_routes::PATH {
+            return crate::logbook_records_routes::dispatch(req, &env).await;
         }
         if path == aureka_engine::episode::PATH {
             return crate::episode_routes::dispatch(req, &env).await;
