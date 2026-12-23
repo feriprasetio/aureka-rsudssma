@@ -11,8 +11,6 @@ const routes = new Map([
   ["/api/v1/managed/rooms", "GET"],
   ["/api/v1/managed/registration", "POST"],
   ["/api/v1/managed/username-login", "POST"],
-  ["/api/v1/managed/supabase-login", "POST"],
-  ["/api/v1/managed/supabase-signup", "POST"],
 ]);
 function headers(cors) {
   const h = new Headers({"Cache-Control":"no-store, max-age=0","Vary":"Origin","X-Content-Type-Options":"nosniff","Content-Type":"application/json"});
@@ -220,11 +218,10 @@ export default {
     const publicRooms = url.pathname.endsWith("/rooms");
     const registration = url.pathname.endsWith("/registration");
     const usernameLogin = url.pathname.endsWith("/username-login");
-    const supabaseLogin = ["/api/v1/managed/supabase-login","/api/v1/managed/supabase-signup"].includes(url.pathname);
-    const jsonRequest = registration || usernameLogin || supabaseLogin || quality || episode || safetyPost;
+    const jsonRequest = registration || usernameLogin || quality || episode || safetyPost;
     const auth = request.headers.get("Authorization") || "";
     const pattern = registration || url.pathname.endsWith("/session") ? /^Bearer [A-Za-z0-9_-]+[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]+$/ : /^Bearer [0-9a-f]{64}$/;
-    if ((publicRooms || usernameLogin || supabaseLogin) ? Boolean(auth) : auth.length > 8200 || !pattern.test(auth)) return fail(401,true);
+    if ((publicRooms || usernameLogin) ? Boolean(auth) : auth.length > 8200 || !pattern.test(auth)) return fail(401,true);
     if(catalog){
       try{
         if(!(await bodyIsEmpty(request))) return fail(400,true);
@@ -257,7 +254,7 @@ export default {
     if (!ip || !env.AUREKA_API || typeof env.AUREKA_API.fetch !== "function") return fail(503,true);
     try {
       const forwarded = new Headers({Origin:BACKEND_ORIGIN,Accept:"application/json","CF-Connecting-IP":ip});
-      if (!publicRooms && !usernameLogin && !supabaseLogin) forwarded.set("Authorization",auth);
+      if (!publicRooms && !usernameLogin) forwarded.set("Authorization",auth);
       if (jsonRequest) forwarded.set("Content-Type","application/json");
       const targetUrl = BACKEND_ORIGIN + url.pathname + (safetyRecap ? url.search : "");
       const upstream = await env.AUREKA_API.fetch(new Request(targetUrl,{method,headers:forwarded,redirect:"manual",...(jsonRequest?{body}: {})}));

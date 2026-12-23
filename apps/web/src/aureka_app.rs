@@ -457,7 +457,7 @@ pub fn AurekaApp() -> impl IntoView {
     let (context_menu, set_context_menu) = signal(Option::<ContextMenuState>::None);
     let (toast, set_toast) = signal(Option::<ToastMessage>::None);
 
-    // Live Neon & Supabase Auth State
+    // Live Neon Better Auth State
     let (session, set_session) = signal(Option::<LiveSession>::None);
     let (auth_email, set_auth_email) = signal(String::new());
     let (auth_password, set_auth_password) = signal(String::new());
@@ -741,8 +741,8 @@ pub fn AurekaApp() -> impl IntoView {
         set_auth_busy.set(true);
         set_auth_error.set(None);
         spawn_local(async move {
-            let url = format!("{}/api/v1/managed/supabase-login", api_origin());
-            let body = json!({ "email": email, "password": password });
+            let url = format!("{}/api/v1/managed/username-login", api_origin());
+            let body = json!({ "username": email, "password": password });
             let req = Request::post(&url)
                 .header("Content-Type", "application/json")
                 .body(body.to_string());
@@ -820,7 +820,7 @@ pub fn AurekaApp() -> impl IntoView {
         set_auth_error.set(None);
         set_auth_notice.set(None);
         spawn_local(async move {
-            let url = format!("{}/api/v1/managed/supabase-signup", api_origin());
+            let url = format!("{}/api/v1/managed/registration", api_origin());
             let body = json!({ "email": email, "password": password });
             let req = Request::post(&url)
                 .header("Content-Type", "application/json")

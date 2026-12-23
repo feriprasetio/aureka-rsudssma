@@ -11,14 +11,6 @@ mod document_ingest_routes;
 #[cfg(target_arch = "wasm32")]
 mod episode_routes;
 #[cfg(target_arch = "wasm32")]
-mod firebase_auth_routes;
-#[cfg(target_arch = "wasm32")]
-mod firebase_identity;
-#[cfg(target_arch = "wasm32")]
-mod firebase_password;
-#[cfg(target_arch = "wasm32")]
-mod firebase_workspace_session;
-#[cfg(target_arch = "wasm32")]
 mod incident_routes;
 #[cfg(target_arch = "wasm32")]
 mod logbook_records_routes;
@@ -54,8 +46,6 @@ mod quality_source_queries;
 mod request_body;
 #[cfg(target_arch = "wasm32")]
 mod safety_survey_routes;
-#[cfg(target_arch = "wasm32")]
-mod supabase_identity;
 
 #[cfg(any(target_arch = "wasm32", test))]
 pub mod identity;
@@ -224,9 +214,6 @@ mod edge {
         }
         if crate::nara_routes::handles(&path) {
             return crate::nara_routes::dispatch(req, &env).await;
-        }
-        if crate::firebase_auth_routes::handles(&path) {
-            return crate::firebase_auth_routes::dispatch(req, &env).await;
         }
         if crate::managed_auth_routes::handles(&path) {
             return crate::managed_auth_routes::dispatch(req, &env).await;

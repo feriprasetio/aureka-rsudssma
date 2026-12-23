@@ -89,7 +89,7 @@ if find dist -type f -size +25M -print -quit | grep -q .; then
   exit 1
 fi
 printf '%s\n' "Static output: apps/web/dist (not deployed)"
-if [[ -n ${AUREKA_NEON_AUTH_URL:-} || ${AUREKA_AUTH_PROVIDER:-neon} == supabase ]]; then
+if [[ -n ${AUREKA_NEON_AUTH_URL:-} ]]; then
   test -s dist/managed-auth.js
   grep -Fq '<script type="module" src="./managed-auth.js"></script>' dist/index.html
 fi

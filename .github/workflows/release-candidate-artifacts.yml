@@ -10,7 +10,6 @@ on:
       - 'audit/prepare-github-pages-preview.py'
       - 'audit/test-package-release-candidate.py'
       - 'audit/pages-service-proxy.test.mjs'
-      - 'audit/staff-password-portal.test.mjs'
       - 'scripts/build-pages-preview.sh'
       - 'apps/web/**'
       - 'crates/**'
@@ -26,7 +25,6 @@ on:
       - 'audit/prepare-github-pages-preview.py'
       - 'audit/test-package-release-candidate.py'
       - 'audit/pages-service-proxy.test.mjs'
-      - 'audit/staff-password-portal.test.mjs'
       - 'scripts/build-pages-preview.sh'
       - 'apps/web/**'
       - 'crates/**'
@@ -61,7 +59,7 @@ jobs:
       - name: Test candidate packager
         run: |
           python3 -B audit/test-package-release-candidate.py
-          node --test audit/pages-service-proxy.test.mjs audit/staff-password-portal.test.mjs
+          node --test audit/pages-service-proxy.test.mjs
       - name: Build exact frontend candidate (not published)
         run: |
           set -euo pipefail

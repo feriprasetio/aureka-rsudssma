@@ -22,16 +22,13 @@ check_route() {
   fi
 }
 
-check_route /api/v1/managed/supabase-login POST content-type
+check_route /api/v1/managed/session POST authorization
 check_route /api/v1/managed/active GET authorization
 check_route /api/v1/managed/logout POST authorization
 check_route /api/v1/quality/catalog POST authorization
 if [[ ${1:-connected} == staff ]]; then
-  check_route /api/v1/managed/supabase-signup POST content-type
-  for action in supabase-login supabase-signup; do
-    status="$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' -H "Origin: $frontend" -H 'Content-Type: application/json' --data '{}' "$gateway/api/v1/managed/$action")"
-    [[ "$status" == 400 ]] || { echo "$action validation returned $status" >&2; exit 1; }
-  done
+  check_route /api/v1/managed/username-login POST content-type
+  check_route /api/v1/managed/registration POST authorization,content-type
 else
   check_route /api/v1/quality/read-bundle POST authorization,content-type
 fi
