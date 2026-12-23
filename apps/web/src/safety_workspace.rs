@@ -653,20 +653,13 @@ fn SafetyCultureWorkspace(
         <section class="sc-shell" id="safety-survey" aria-labelledby="sc-heading">
             <header class="sc-hero">
                 <div class="sc-hero-copy">
-                    <span class="sc-eyebrow">"Survei Independen Neon · RSUD Sultan Syarif Mohamad Alkadrie"</span>
+                    <span class="sc-eyebrow">"Survei Budaya Keselamatan · RSUD Sultan Syarif Mohamad Alkadrie"</span>
                     <h2 id="sc-heading" class="sc-title">"Budaya Keselamatan Pasien & Kesejahteraan Staf 2026"</h2>
                     <p class="sc-subtitle">
-                        "Instrumen survei terintegrasi penuh pada database Neon AUREKA tanpa ketergantungan pihak ketiga. Seluruh jawaban tersimpan aman pada skema aureka_patient_safety."
+                        "Instrumen survei resmi RSUD Sultan Syarif Mohamad Alkadrie. Seluruh jawaban tersimpan secara aman dan anonim."
                     </p>
                 </div>
                 <div class="sc-hero-meta">
-                    <span class=if is_superadmin { "sc-role-pill sc-role-pill--admin" } else { "sc-role-pill" }>
-                        {if is_superadmin {
-                            "Akses Superadmin · Formulir & Rekapan Neon"
-                        } else {
-                            "Akses Staf · Pengisian Survei Anonim"
-                        }}
-                    </span>
                     <div class="sc-progress-pill" aria-live="polite">
                         {move || format!("Progres: {}/{} item terjawab", answered_count(), total_items)}
                     </div>
@@ -674,7 +667,7 @@ fn SafetyCultureWorkspace(
             </header>
 
             {is_superadmin.then(|| view! {
-                <div class="sc-toolbar" role="tablist" aria-label="Mode tampilan survei dan rekapan Neon">
+                <div class="sc-toolbar" role="tablist" aria-label="Mode tampilan survei dan rekapan">
                     <button
                         type="button"
                         role="tab"
@@ -766,9 +759,9 @@ fn SafetyCultureWorkspace(
                                 <article class="sc-card sc-card--recap" aria-labelledby="sc-recap-title">
                                     <div class="sc-card-head">
                                         <div class="sc-card-head-text">
-                                            <span class="sc-badge sc-badge--admin">"Khusus Superadmin · Database Neon"</span>
+                                            <span class="sc-badge sc-badge--admin">"Rekapan Survei"</span>
                                             <h3 id="sc-recap-title">"Rekapan Budaya Keselamatan Pasien 2026"</h3>
-                                            <p>"Data langsung dari tabel aureka_patient_safety.culture_responses di Neon PostgreSQL."</p>
+                                            <p>"Ringkasan respons survei budaya keselamatan pasien yang telah terkumpul."</p>
                                         </div>
                                         <button
                                             type="button"
@@ -776,7 +769,7 @@ fn SafetyCultureWorkspace(
                                             disabled=move || recap_loading.get()
                                             on:click=move |_| refresh()
                                         >
-                                            {move || if recap_loading.get() { "Memuat..." } else { "Muat Ulang Neon" }}
+                                            {move || if recap_loading.get() { "Memuat..." } else { "Muat Ulang" }}
                                         </button>
                                     </div>
 

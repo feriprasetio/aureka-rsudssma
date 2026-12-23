@@ -495,7 +495,7 @@ pub fn AurekaApp() -> impl IntoView {
                     if let Ok(val) = r.json::<Value>().await {
                         let parsed = parse_live_catalog(&val);
                         set_neon_status.set(format!(
-                            "Neon aktif • {} unit, {} indikator",
+                            "{} unit · {} indikator",
                             parsed.rooms.len(),
                             parsed.profiles.len()
                         ));
@@ -508,7 +508,7 @@ pub fn AurekaApp() -> impl IntoView {
                     set_neon_status.set("Sesi berakhir — silakan masuk kembali".to_string());
                 }
                 _ => {
-                    set_neon_status.set("Gagal memuat katalog dari Neon".to_string());
+                    set_neon_status.set("Gagal memuat katalog indikator".to_string());
                 }
             }
             set_catalog_loading.set(false);
@@ -1006,9 +1006,8 @@ pub fn AurekaApp() -> impl IntoView {
 
                                 <main id="main" class="canvas aureka-canvas" tabindex="-1">
                                     <div class="aureka-page-action-bar">
-                                        <div class="context-bar" role="region" aria-label="Filter unit kerja, role pengguna, dan status koneksi Neon" style="flex:1;margin:0">
+                                        <div class="context-bar" role="region" aria-label="Filter unit kerja dan periode" style="flex:1;margin:0">
                                             <div class="ctx-chips">
-                                                <span class="chip info">{format!("Role: {user_role}")}</span>
                                             {move || {
                                                 let cat = catalog.get();
                                                 let mut opts: Vec<SelectOption> = Vec::new();
@@ -1050,16 +1049,7 @@ pub fn AurekaApp() -> impl IntoView {
                                                 }
                                             }}
                                             <span class="chip neutral tabular-nums">
-                                                {move || {
-                                                    if is_sa {
-                                                        format!("Superadmin • {} • {}", selected_unit.get(), selected_year.get())
-                                                    } else {
-                                                        format!("Lingkup Unit • {} • {}", selected_unit.get(), selected_year.get())
-                                                    }
-                                                }}
-                                            </span>
-                                            <span class="chip success">
-                                                {move || neon_status.get()}
+                                                {move || format!("{} • {}", selected_unit.get(), selected_year.get())}
                                             </span>
                                         </div>
                                         </div>
@@ -1487,7 +1477,7 @@ pub fn AurekaApp() -> impl IntoView {
                                                     let maps_all = scoped_mappings.clone();
                                                     view! {
                                                         <div style="display:flex;flex-direction:column;gap:10px">
-                                                            <h3>{format!("Daftar {} Unit RSUD SSMA · Tahun {} (Khusus Superadmin)", rooms_list.len(), selected_year.get())}</h3>
+                                                            <h3>{format!("Daftar {} Unit RSUD SSMA · Tahun {}", rooms_list.len(), selected_year.get())}</h3>
                                                             <div class="table-scroll" style="max-height:360px">
                                                                 <table class="portal-table">
                                                                     <thead>
@@ -1547,7 +1537,7 @@ pub fn AurekaApp() -> impl IntoView {
                                                 {if loading {
                                                     view! {
                                                         <div class="empty-state">
-                                                            <p>"Memuat katalog langsung dari Neon PostgreSQL…"</p>
+                                                            <p>"Memuat katalog indikator…"</p>
                                                         </div>
                                                     }.into_any()
                                                 } else if rows.is_empty() {

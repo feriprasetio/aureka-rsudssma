@@ -1024,7 +1024,7 @@ pub fn QualityLogbookWorkspace(
                 <article class="qlw-kpi-card">
                     <span class="qlw-kpi-label">"Total Entri Logbook"</span>
                     <strong class="qlw-kpi-value">{move || neon_total.get()}</strong>
-                    <span class="qlw-kpi-sub">{move || format!("Neon · Tahun {}", active_year.get())}</span>
+                    <span class="qlw-kpi-sub">{move || format!("Tahun {}", active_year.get())}</span>
                 </article>
                 <article class="qlw-kpi-card">
                     <span class="qlw-kpi-label">"Indikator Terpenuhi"</span>
@@ -1663,7 +1663,7 @@ pub fn QualityLogbookWorkspace(
                             <button type="button" class="qlw-modal-close" on:click=move |_| set_delete_confirm_id.set(None)>"×"</button>
                         </header>
                         <div class="qlw-modal-body">
-                            <p>"Apakah Anda yakin ingin menghapus baris ini dari tampilan sesi aktif? Catatan yang sudah diarsipkan di Neon tetap terjaga integritas auditnya."</p>
+                            <p>"Apakah Anda yakin ingin menghapus baris ini dari tampilan sesi aktif? Catatan yang sudah diarsipkan tetap terjaga integritas auditnya."</p>
                         </div>
                         <footer class="qlw-modal-footer">
                             <button type="button" class="qlw-btn qlw-btn-outline" on:click=move |_| set_delete_confirm_id.set(None)>"Batal"</button>
