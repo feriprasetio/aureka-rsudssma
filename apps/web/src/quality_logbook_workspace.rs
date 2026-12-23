@@ -1401,21 +1401,22 @@ pub fn QualityLogbookWorkspace(
                             return view! {
                                 <div class="qlw-detail-body">
                                     <div class="qlw-detail-head">
-                                        <strong>
-                                            {row.fields["Nama Pasien"].as_str()
-                                                .or_else(|| row.fields["Alur layanan"].as_str())
-                                                .or_else(|| row.fields["Klinik"].as_str())
-                                                .unwrap_or("Detail Entri")
-                                                .to_string()}
+                                        <strong class="privacy-mask">
+                                            {normalize_display_name(
+                                                row.fields["Nama Pasien"].as_str()
+                                                    .or_else(|| row.fields["Alur layanan"].as_str())
+                                                    .or_else(|| row.fields["Klinik"].as_str())
+                                                    .unwrap_or("Detail Entri"),
+                                            )}
                                         </strong>
-                                        <span class="qlw-num">{row.record_date.clone()}</span>
+                                        <span class="qlw-num tabular-nums">{row.record_date.clone()}</span>
                                     </div>
 
                                     {(!computed.is_empty()).then(|| view! {
                                         <div class="qlw-calc-strip">
                                             {computed.into_iter().map(|(k, val)| view! {
                                                 <span class="qlw-calc-pill">
-                                                    <small>{k}</small>
+                                                    <small>{normalize_field_label(&k)}</small>
                                                     <strong>{val}</strong>
                                                 </span>
                                             }).collect_view()}

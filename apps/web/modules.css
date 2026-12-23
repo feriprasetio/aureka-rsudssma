@@ -2519,3 +2519,25 @@ button.primary:hover {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+
+/* =========================================================================
+   OPSI C: FULL-WIDTH TABLE & ZERO DOUBLE-SCROLL LAYOUT
+   ========================================================================= */
+.qlw-split-pane {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: 16px !important;
+}
+
+.qlw-pane-master,
+.qlw-pane-detail {
+  max-height: none !important;
+  overflow: visible !important;
+}
+
+.qlw-table-wrap {
+  max-height: none !important;
+  overflow-x: auto !important;
+  overflow-y: visible !important;
+}
