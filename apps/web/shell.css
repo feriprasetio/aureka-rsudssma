@@ -2521,3 +2521,59 @@ html[data-theme="modern"] .aureka-gw-canvas {
   font-size: 11.5px;
   color: var(--text-tertiary);
 }
+
+
+/* =========================================================================
+   OPSI C: CALM MINIMALIST — CANVAS, TYPOGRAPHY & MACOS SEGMENTED TABS
+   ========================================================================= */
+html, body {
+  font-family: var(--font-sans) !important;
+  background-color: var(--bg-canvas) !important;
+  color: var(--text-primary) !important;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.aureka-shell,
+.aureka-main-col,
+main.content {
+  background-color: var(--bg-canvas) !important;
+}
+
+/* macOS Segmented Pill Sub-Tab Bar */
+.aureka-subtab-bar {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 3px;
+  background: var(--bg-subtle) !important;
+  border: 1px solid var(--border-hairline) !important;
+  border-radius: 12px !important;
+  padding: 4px !important;
+  margin: 14px 24px 0 24px !important;
+  width: fit-content !important;
+  max-width: calc(100% - 48px);
+  overflow-x: auto;
+}
+
+.aureka-subtab {
+  border-radius: 9px !important;
+  padding: 6px 14px !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  color: var(--text-secondary) !important;
+  background: transparent !important;
+  border: none !important;
+  transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+  white-space: nowrap;
+}
+
+.aureka-subtab:hover {
+  color: var(--text-primary) !important;
+}
+
+.aureka-subtab.active {
+  background: var(--bg-surface) !important;
+  color: var(--text-primary) !important;
+  font-weight: 600 !important;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08) !important;
+}
