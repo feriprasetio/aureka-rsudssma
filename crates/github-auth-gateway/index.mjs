@@ -138,6 +138,51 @@ async function staffRpc(env,auth,value) {
   } finally { clearTimeout(timer); }
 }
 
+async function logbookRecords(request, env, auth) {
+  const raw = await boundedBody(request, 2048);
+  if (!raw) return fail(400, true);
+  let value;
+  try { value = JSON.parse(new TextDecoder("utf-8", {fatal: true}).decode(raw)); }
+  catch { return fail(400, true); }
+  const roomId = value?.room_id;
+  const year = value?.profile_year;
+  const search = typeof value?.search === "string" ? value.search : "";
+  const limit = Number.isSafeInteger(value?.limit) ? Math.min(Math.max(value.limit, 1), 200) : 100;
+  const offset = Number.isSafeInteger(value?.offset) ? Math.max(value.offset, 0) : 0;
+  if (!Number.isSafeInteger(roomId) || roomId < 1 || roomId > 38 ||
+      (year !== 2026 && year !== 2027) || search.length > 200 || search.includes("\0")) {
+    return fail(400, true);
+  }
+  const uri = env.WORKSHEET_DATABASE_URL;
+  if (!uri) return fail(503, true);
+  const url = new URL(uri);
+  if (url.protocol !== "postgresql:" || url.username !== "aureka_worksheet_runtime" ||
+      !/^ep-[a-z0-9-]+[.]c-5[.]ap-southeast-1[.]aws[.]neon[.]tech$/.test(url.hostname) ||
+      !url.password || url.pathname !== "/neondb") return fail(503, true);
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(auth.slice(7)));
+  const hash = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
+  try {
+    const reply = await fetch("https://api.c-5.ap-southeast-1.aws.neon.tech/sql", {
+      method: "POST", redirect: "manual", signal: controller.signal,
+      headers: {"Content-Type": "application/json", "Neon-Connection-String": uri,
+        "Neon-Array-Mode": "true", "Neon-Raw-Text-Output": "true"},
+      body: JSON.stringify({
+        query: "SELECT aureka_worksheets.list_logbook_records($1::text,$2::bigint,$3::integer,$4::text,$5::integer,$6::integer)",
+        params: [hash, String(roomId), String(year), search, String(limit), String(offset)]
+      })
+    });
+    if (!reply.ok) return fail(503, true);
+    const payload = JSON.parse((await reply.json()).rows[0][0]);
+    if (payload.status === 401 || payload.status === 403 || payload.status === 400) return fail(payload.status, true);
+    if (payload.status !== 200 || !Array.isArray(payload.rows)) return fail(503, true);
+    const json = JSON.stringify(payload);
+    if (new TextEncoder().encode(json).length > 2097152) return fail(503, true);
+    return new Response(json, {status: 200, headers: headers(true)});
+  } finally { clearTimeout(timer); }
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -149,7 +194,8 @@ export default {
     const episode = url.pathname === "/api/v1/quality/episode-drafts" && env.AUREKA_EPISODE_DRAFTS_ENABLED === "1";
     const sheet = url.pathname === "/api/v1/worksheets";
     const catalog = url.pathname === "/api/v1/quality/catalog";
-    const method = episode || quality || sheet || catalog ? "POST" : routes.get(url.pathname);
+    const logbook = url.pathname === "/api/v1/quality/logbook-records";
+    const method = episode || quality || sheet || catalog || logbook ? "POST" : routes.get(url.pathname);
     if (!method || url.search || request.headers.has("Cookie")) return fail(403,true);
     if (request.method === "OPTIONS") {
       const asked = request.headers.get("Access-Control-Request-Method");
@@ -175,6 +221,10 @@ export default {
         if(!(await bodyIsEmpty(request))) return fail(400,true);
         return await staffRpc(env,auth,null);
       }catch{return fail(503,true);}
+    }
+    if(logbook){
+      try{return await logbookRecords(request,env,auth);}
+      catch{return fail(503,true);}
     }
     if(sheet){
       try{return await worksheet(request,env,auth);}
