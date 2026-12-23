@@ -7,6 +7,10 @@ pub enum CommandAction {
     Navigate(String, Option<String>),
     SetTheme(String),
     SetMode(String),
+    SetYear(String),
+    SetDensity(String),
+    TogglePrivacy,
+    TogglePresentation,
     ToggleSidebar,
 }
 

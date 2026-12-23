@@ -572,6 +572,49 @@ pub fn AurekaApp() -> impl IntoView {
         });
     };
 
+    let (density, set_density) =
+        signal(storage_get("aureka-density").unwrap_or_else(|| "comfortable".to_string()));
+    let (privacy_mode, set_privacy_mode) =
+        signal(storage_get("aureka-privacy-mode").as_deref() == Some("1"));
+    let (presentation_mode, set_presentation_mode) = signal(false);
+
+    let set_root_attr = |attr: &str, val: &str| {
+        if let Some(el) = web_sys::window()
+            .and_then(|w| w.document())
+            .and_then(|d| d.document_element())
+        {
+            let _ = el.set_attribute(attr, val);
+        }
+    };
+
+    Effect::new(move |_| {
+        set_root_attr("data-density", &density.get());
+    });
+    Effect::new(move |_| {
+        set_root_attr(
+            "data-privacy",
+            if privacy_mode.get() { "on" } else { "off" },
+        );
+    });
+    Effect::new(move |_| {
+        set_root_attr(
+            "data-presentation",
+            if presentation_mode.get() { "on" } else { "off" },
+        );
+    });
+
+    let on_select_density = Callback::new(move |next: String| {
+        storage_set("aureka-density", &next);
+        set_density.set(next);
+    });
+    let on_toggle_privacy = Callback::new(move |next: bool| {
+        storage_set("aureka-privacy-mode", if next { "1" } else { "0" });
+        set_privacy_mode.set(next);
+    });
+    let on_toggle_presentation = Callback::new(move |next: bool| {
+        set_presentation_mode.set(next);
+    });
+
     // Listen to hashchange
     Effect::new(move |_| {
         if let Some(win) = web_sys::window() {
@@ -887,6 +930,29 @@ pub fn AurekaApp() -> impl IntoView {
                             on_select_theme=on_select_theme
                             mode=mode
                             on_select_mode=on_select_mode
+                            density=density
+                            on_select_density=on_select_density
+                            privacy_mode=privacy_mode
+                            on_toggle_privacy=on_toggle_privacy
+                            presentation_mode=presentation_mode
+                            on_toggle_presentation=on_toggle_presentation
+                            user_role=Signal::derive({
+                                let role_label = user_role.clone();
+                                move || role_label.clone()
+                            })
+                            unit_label=Signal::derive(move || {
+                                if let Some(rid) = user_room_id {
+                                    catalog
+                                        .get()
+                                        .rooms
+                                        .into_iter()
+                                        .find(|r| r.id == rid)
+                                        .map(|r| r.name)
+                                        .unwrap_or_else(|| format!("Ruang {rid}"))
+                                } else {
+                                    "Semua Unit (38)".to_string()
+                                }
+                            })
                             on_request_logout=Callback::new(move |_| set_logout_confirm_open.set(true))
                         />
 
@@ -1600,6 +1666,14 @@ pub fn AurekaApp() -> impl IntoView {
                 CommandAction::Navigate(slug, id) => navigate(&slug, id.as_deref()),
                 CommandAction::SetTheme(t) => on_select_theme.run(t),
                 CommandAction::SetMode(m) => on_select_mode.run(m),
+                CommandAction::SetYear(y) => on_select_year.run(y),
+                CommandAction::SetDensity(d) => on_select_density.run(d),
+                CommandAction::TogglePrivacy => {
+                    on_toggle_privacy.run(!privacy_mode.get_untracked());
+                }
+                CommandAction::TogglePresentation => {
+                    on_toggle_presentation.run(!presentation_mode.get_untracked());
+                }
                 CommandAction::ToggleSidebar => toggle_sidebar_desktop(),
             })
         />

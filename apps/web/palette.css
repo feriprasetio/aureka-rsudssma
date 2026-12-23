@@ -1,55 +1,55 @@
 html[data-mode="light"]{
   color-scheme:light;
-  --canvas:#f4f5f6;--bg:#f4f5f6;--surface:#ffffff;--surface-2:#f8f9fa;--surface-3:#efefef;--elevated:#ffffff;--field:#f8f9fa;--text:#191c21;--muted:#4b5563;--border:#e2e5e9;--border-strong:#cbd1d8;--control-border:#757e89;--success:#116435;--warning:#8b4708;--danger:#ae2424;--info:#135886;--header-bg:#ffffff;--header-text:#191c21;--header-muted:#4b5563;--header-border:#e2e5e9;--nav:#ffffff;--nav-text:#191c21;--nav-muted:#4b5563;--error:#ae2424;--inner-hi:inset 0 1px 0 rgba(255,255,255,.9);--elevation-highlight:var(--inner-hi);--shadow-3:0 24px 64px rgba(15,23,42,.18), 0 8px 20px rgba(15,23,42,.08);
+  --canvas:#F5F5F7;--bg:#F5F5F7;--surface:#FFFFFF;--surface-2:#F2F2F5;--surface-3:#E8E8ED;--elevated:#FFFFFF;--field:#F2F2F5;--text:#1D1D1F;--muted:#6E6E73;--border:rgba(0,0,0,0.07);--border-strong:rgba(0,0,0,0.13);--control-border:rgba(0,0,0,0.18);--success:#157A4A;--warning:#B45309;--danger:#B91C1C;--info:#1D5E8C;--header-bg:rgba(245,245,247,0.84);--header-text:#1D1D1F;--header-muted:#6E6E73;--header-border:rgba(0,0,0,0.07);--nav:#FFFFFF;--nav-text:#1D1D1F;--nav-muted:#6E6E73;--error:#B91C1C;--inner-hi:inset 0 1px 0 rgba(255,255,255,.9);--elevation-highlight:var(--inner-hi);--shadow-3:0 18px 48px rgba(0,0,0,.12), 0 2px 10px rgba(0,0,0,.04);
 }
 html[data-theme="alkadrie"][data-mode="light"]{
-  --brand:#15843f;--brand-700:#106631;--brand-2:#1f9d4e;--accent:#ffc400;--on-brand:#ffffff;
+  --brand:#1E6B63;--brand-700:#16524B;--brand-2:#2A857B;--accent:#1E6B63;--on-brand:#FFFFFF;
 }
 html[data-theme="minimalis"][data-mode="light"]{
-  --brand:#18181b;--brand-700:#09090b;--brand-2:#52525b;--accent:#71717a;--on-brand:#ffffff;
+  --brand:#1D1D1F;--brand-700:#000000;--brand-2:#515156;--accent:#1D1D1F;--on-brand:#FFFFFF;
 }
 html[data-theme="modern"][data-mode="light"]{
-  --brand:#163c6b;--brand-700:#0f294a;--brand-2:#2d62a3;--accent:#3979c9;--on-brand:#ffffff;
+  --brand:#1E56A0;--brand-700:#16407A;--brand-2:#3470C2;--accent:#1E56A0;--on-brand:#FFFFFF;
 }
 html[data-mode="system"]{
   color-scheme:light;
-  --canvas:#f4f5f6;--bg:#f4f5f6;--surface:#ffffff;--surface-2:#f8f9fa;--surface-3:#efefef;--elevated:#ffffff;--field:#f8f9fa;--text:#191c21;--muted:#4b5563;--border:#e2e5e9;--border-strong:#cbd1d8;--control-border:#757e89;--success:#116435;--warning:#8b4708;--danger:#ae2424;--info:#135886;--header-bg:#ffffff;--header-text:#191c21;--header-muted:#4b5563;--header-border:#e2e5e9;--nav:#ffffff;--nav-text:#191c21;--nav-muted:#4b5563;--error:#ae2424;--inner-hi:inset 0 1px 0 rgba(255,255,255,.9);--elevation-highlight:var(--inner-hi);--shadow-3:0 24px 64px rgba(15,23,42,.18), 0 8px 20px rgba(15,23,42,.08);
+  --canvas:#F5F5F7;--bg:#F5F5F7;--surface:#FFFFFF;--surface-2:#F2F2F5;--surface-3:#E8E8ED;--elevated:#FFFFFF;--field:#F2F2F5;--text:#1D1D1F;--muted:#6E6E73;--border:rgba(0,0,0,0.07);--border-strong:rgba(0,0,0,0.13);--control-border:rgba(0,0,0,0.18);--success:#157A4A;--warning:#B45309;--danger:#B91C1C;--info:#1D5E8C;--header-bg:rgba(245,245,247,0.84);--header-text:#1D1D1F;--header-muted:#6E6E73;--header-border:rgba(0,0,0,0.07);--nav:#FFFFFF;--nav-text:#1D1D1F;--nav-muted:#6E6E73;--error:#B91C1C;--inner-hi:inset 0 1px 0 rgba(255,255,255,.9);--elevation-highlight:var(--inner-hi);--shadow-3:0 18px 48px rgba(0,0,0,.12), 0 2px 10px rgba(0,0,0,.04);
 }
 html[data-theme="alkadrie"][data-mode="system"]{
-  --brand:#15843f;--brand-700:#106631;--brand-2:#1f9d4e;--accent:#ffc400;--on-brand:#ffffff;
+  --brand:#1E6B63;--brand-700:#16524B;--brand-2:#2A857B;--accent:#1E6B63;--on-brand:#FFFFFF;
 }
 html[data-theme="minimalis"][data-mode="system"]{
-  --brand:#18181b;--brand-700:#09090b;--brand-2:#52525b;--accent:#71717a;--on-brand:#ffffff;
+  --brand:#1D1D1F;--brand-700:#000000;--brand-2:#515156;--accent:#1D1D1F;--on-brand:#FFFFFF;
 }
 html[data-theme="modern"][data-mode="system"]{
-  --brand:#163c6b;--brand-700:#0f294a;--brand-2:#2d62a3;--accent:#3979c9;--on-brand:#ffffff;
+  --brand:#1E56A0;--brand-700:#16407A;--brand-2:#3470C2;--accent:#1E56A0;--on-brand:#FFFFFF;
 }
 html[data-mode="dark"]{
   color-scheme:dark;
-  --canvas:#0a0c0f;--bg:#0a0c0f;--surface:#111418;--surface-2:#171b21;--surface-3:#1e232b;--elevated:#171b21;--field:#171b21;--text:#f4f5f7;--muted:#a8b3c2;--border:#232932;--border-strong:#323a46;--control-border:#64748b;--success:#73dfa2;--warning:#ffc36c;--danger:#ff9797;--info:#82cfff;--header-bg:#111418;--header-text:#f4f5f7;--header-muted:#a8b3c2;--header-border:#232932;--nav:#111418;--nav-text:#f4f5f7;--nav-muted:#a8b3c2;--error:#ff9797;--inner-hi:inset 0 1px 0 rgba(255,255,255,.04);--elevation-highlight:var(--inner-hi);--shadow-3:0 24px 64px rgba(0,0,0,.64), 0 8px 20px rgba(0,0,0,.44);
+  --canvas:#0D0F12;--bg:#0D0F12;--surface:#181B20;--surface-2:#20242B;--surface-3:#282D36;--elevated:#20242B;--field:#20242B;--text:#F5F5F7;--muted:#8E8E93;--border:rgba(255,255,255,0.08);--border-strong:rgba(255,255,255,0.15);--control-border:rgba(255,255,255,0.22);--success:#5EEAD4;--warning:#F59E0B;--danger:#F87171;--info:#7DD3FC;--header-bg:rgba(13,15,18,0.84);--header-text:#F5F5F7;--header-muted:#A1A1A6;--header-border:rgba(255,255,255,0.08);--nav:#181B20;--nav-text:#F5F5F7;--nav-muted:#A1A1A6;--error:#F87171;--inner-hi:inset 0 1px 0 rgba(255,255,255,.04);--elevation-highlight:var(--inner-hi);--shadow-3:0 24px 60px rgba(0,0,0,.55);
 }
 html[data-theme="alkadrie"][data-mode="dark"]{
-  --brand:#4ade80;--brand-700:#86efac;--brand-2:#15843f;--accent:#ffc400;--on-brand:#052e16;
+  --brand:#48B0A5;--brand-700:#5EC7BC;--brand-2:#2A857B;--accent:#48B0A5;--on-brand:#0B1F1D;
 }
 html[data-theme="minimalis"][data-mode="dark"]{
-  --brand:#f4f4f5;--brand-700:#ffffff;--brand-2:#a1a1aa;--accent:#a1a1aa;--on-brand:#09090b;
+  --brand:#F5F5F7;--brand-700:#FFFFFF;--brand-2:#A1A1A6;--accent:#F5F5F7;--on-brand:#0D0F12;
 }
 html[data-theme="modern"][data-mode="dark"]{
-  --brand:#93bbff;--brand-700:#bfd7ff;--brand-2:#3979c9;--accent:#60a5fa;--on-brand:#07162a;
+  --brand:#6BA3EE;--brand-700:#8BB8F4;--brand-2:#3470C2;--accent:#6BA3EE;--on-brand:#07162A;
 }
 @media(prefers-color-scheme:dark){
 html[data-mode="system"]{
   color-scheme:dark;
-  --canvas:#0a0c0f;--bg:#0a0c0f;--surface:#111418;--surface-2:#171b21;--surface-3:#1e232b;--elevated:#171b21;--field:#171b21;--text:#f4f5f7;--muted:#a8b3c2;--border:#232932;--border-strong:#323a46;--control-border:#64748b;--success:#73dfa2;--warning:#ffc36c;--danger:#ff9797;--info:#82cfff;--header-bg:#111418;--header-text:#f4f5f7;--header-muted:#a8b3c2;--header-border:#232932;--nav:#111418;--nav-text:#f4f5f7;--nav-muted:#a8b3c2;--error:#ff9797;--inner-hi:inset 0 1px 0 rgba(255,255,255,.04);--elevation-highlight:var(--inner-hi);--shadow-3:0 24px 64px rgba(0,0,0,.64), 0 8px 20px rgba(0,0,0,.44);
+  --canvas:#0D0F12;--bg:#0D0F12;--surface:#181B20;--surface-2:#20242B;--surface-3:#282D36;--elevated:#20242B;--field:#20242B;--text:#F5F5F7;--muted:#8E8E93;--border:rgba(255,255,255,0.08);--border-strong:rgba(255,255,255,0.15);--control-border:rgba(255,255,255,0.22);--success:#5EEAD4;--warning:#F59E0B;--danger:#F87171;--info:#7DD3FC;--header-bg:rgba(13,15,18,0.84);--header-text:#F5F5F7;--header-muted:#A1A1A6;--header-border:rgba(255,255,255,0.08);--nav:#181B20;--nav-text:#F5F5F7;--nav-muted:#A1A1A6;--error:#F87171;--inner-hi:inset 0 1px 0 rgba(255,255,255,.04);--elevation-highlight:var(--inner-hi);--shadow-3:0 24px 60px rgba(0,0,0,.55);
 }
 html[data-theme="alkadrie"][data-mode="system"]{
-  --brand:#4ade80;--brand-700:#86efac;--brand-2:#15843f;--accent:#ffc400;--on-brand:#052e16;
+  --brand:#48B0A5;--brand-700:#5EC7BC;--brand-2:#2A857B;--accent:#48B0A5;--on-brand:#0B1F1D;
 }
 html[data-theme="minimalis"][data-mode="system"]{
-  --brand:#f4f4f5;--brand-700:#ffffff;--brand-2:#a1a1aa;--accent:#a1a1aa;--on-brand:#09090b;
+  --brand:#F5F5F7;--brand-700:#FFFFFF;--brand-2:#A1A1A6;--accent:#F5F5F7;--on-brand:#0D0F12;
 }
 html[data-theme="modern"][data-mode="system"]{
-  --brand:#93bbff;--brand-700:#bfd7ff;--brand-2:#3979c9;--accent:#60a5fa;--on-brand:#07162a;
+  --brand:#6BA3EE;--brand-700:#8BB8F4;--brand-2:#3470C2;--accent:#6BA3EE;--on-brand:#07162A;
 }
 }
 html{--on-accent:var(--on-brand);--gold:var(--accent)}
