@@ -109,12 +109,18 @@ try {
   await page.locator('#tabLogin').click();
   await page.locator('#loginEmail').waitFor();
 
-  // Mobile 390x844: no horizontal overflow
-  await page.setViewportSize({ width: 390, height: 844 });
-  const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth > window.innerWidth + 2
-  );
-  assert.equal(overflow, false, 'Mobile gateway viewport should not overflow horizontally');
+  // Desktop 1440x900, Tablet 820x1180, Mobile iOS 390x844: zero horizontal overflow
+  for (const vp of [
+    { name: 'desktop', width: 1440, height: 900 },
+    { name: 'tablet', width: 820, height: 1180 },
+    { name: 'mobile-ios', width: 390, height: 844 },
+  ]) {
+    await page.setViewportSize({ width: vp.width, height: vp.height });
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth + 2
+    );
+    assert.equal(overflow, false, `${vp.name} (${vp.width}x${vp.height}) should not overflow horizontally`);
+  }
 
   assert.deepEqual(errors, [], `Unexpected page errors: ${JSON.stringify(errors)}`);
   console.log('AUREKA unified gateway browser regression PASSED:', baseUrl);
