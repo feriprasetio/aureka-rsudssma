@@ -461,12 +461,9 @@ pub fn AurekaApp() -> impl IntoView {
                 </nav>
 
                 <div class="sidebar-foot">
-                    <div class="quota" aria-label="Ringkasan penggunaan provider">
-                        <div class="quota-row"><span>"Neon compute"</span><span>"42%"</span></div>
-                        <div class="quota-bar"><i style="width:42%"></i></div>
-                        <div class="quota-row"><span>"Cloudflare requests"</span><span>"18%"</span></div>
-                        <div class="quota-bar"><i style="width:18%"></i></div>
-                        <div class="quota-note">"Snapshot tertunda • sumber: provider API (simulasi)"</div>
+                    <div class="quota" aria-label="Status lembar kerja">
+                        <div class="quota-row"><span>"Status layanan"</span><span>"Siap"</span></div>
+                        <div class="quota-note">"RSUD Sultan Syarif Mohamad Alkadrie"</div>
                     </div>
                 </div>
             </aside>
@@ -628,12 +625,12 @@ pub fn AurekaApp() -> impl IntoView {
                                 </div>
                             }.into_any();
                         }
-                        if st == "offline" || st == "error" || st == "unauthorized" {
+                        if st == "error" || st == "unauthorized" {
                             return view! {
                                 <div class="error-state">
-                                    <h3>{format!("Simulasi state: {st}")}</h3>
-                                    <p>"Ini adalah simulasi kontrak UI. Pilih 'Normal' di Simulator untuk kembali."</p>
-                                    <button class="btn btn-primary" on:click=move |_| set_sim_state.set("normal".to_string())>"Kembali ke Normal"</button>
+                                    <h3>{if st == "unauthorized" { "Sesi perlu diperiksa" } else { "Terjadi kendala sementara" }}</h3>
+                                    <p>"Koneksi ke server terputus. Periksa jaringan lalu coba lagi."</p>
+                                    <button class="btn btn-primary" on:click=move |_| set_sim_state.set("normal".to_string())>"Muat ulang data"</button>
                                 </div>
                             }.into_any();
                         }
@@ -645,13 +642,18 @@ pub fn AurekaApp() -> impl IntoView {
                         let year = selected_year.get();
                         view! {
                             <div>
-                                {(st != "normal").then(|| view! {
+                                {(st == "offline").then(|| view! {
+                                    <div class="reconnect-banner" role="status">
+                                        <span><strong>"Koneksi terganggu."</strong>" Perubahan lokal Anda tetap aman di layar ini."</span>
+                                        <button class="btn btn-sm" on:click=move |_| set_sim_state.set("normal".to_string())>"Coba Hubungkan Ulang"</button>
+                                    </div>
+                                })}
+                                {(st != "normal" && st != "offline").then(|| view! {
                                     <div class="banner warning">
                                         <div class="banner-body">
-                                            <strong>{format!("Simulator aktif: {st}")}</strong>
-                                            " — menampilkan perilaku state UI."
+                                            <strong>{format!("Status tampilan: {st}")}</strong>
                                         </div>
-                                        <button class="btn btn-sm" on:click=move |_| set_sim_state.set("normal".to_string())>"Reset"</button>
+                                        <button class="btn btn-sm" on:click=move |_| set_sim_state.set("normal".to_string())>"Muat ulang data"</button>
                                     </div>
                                 })}
                                 {render_route(

@@ -1,52 +1,195 @@
-:root{
-  --radius:12px;
-  --radius-sm:8px;
-  --radius-lg:16px;
-  --sidebar-w:272px;
-  --topbar-h:60px;
-  --font-mono:ui-monospace,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
-  --shadow-1:0 1px 2px rgba(15,23,42,.06),0 1px 3px rgba(15,23,42,.04);
-  --shadow-2:0 8px 24px rgba(15,23,42,.16),0 2px 6px rgba(15,23,42,.08);
-  --transition:.18s ease;
-  --panel-w:372px;
-}
-html[data-theme="alkadrie"]{--brand:#0f766e;--brand-700:#115e59;--brand-2:#14b8a6;--accent:#b45309}
-html[data-theme="minimalis"]{--brand:#2563eb;--brand-700:#1d4ed8;--brand-2:#60a5fa;--accent:#475569}
-html[data-theme="modern"]{--brand:#4f46e5;--brand-700:#4338ca;--brand-2:#818cf8;--accent:#db2777}
+:root {
+  /* Concentric Radii */
+  --radius-control: 10px;
+  --radius: 12px;
+  --radius-sm: 10px;
+  --radius-lg: 18px;
+  --radius-pop: 14px;
+  --radius-pill: 999px;
 
-html[data-mode="light"]{
-  --bg:#f4f6f8;
-  --surface:#ffffff;
-  --surface-2:#f1f4f7;
-  --surface-3:#e9eef3;
-  --border:#e1e7ee;
-  --border-strong:#cfd8e3;
-  --text:#0f1b2d;
-  --text-2:#334155;
-  --muted:#6b7a90;
-  --success:#15803d;--success-soft:#dcfce7;
-  --warning:#b45309;--warning-soft:#fef3c7;
-  --danger:#b91c1c;--danger-soft:#fee2e2;
-  --info:#0369a1;--info-soft:#e0f2fe;
-  --brand-soft:color-mix(in srgb,var(--brand) 12%,#ffffff);
-  --brand-ring:color-mix(in srgb,var(--brand) 30%,transparent);
-  --overlay:rgba(6,12,24,.5);
+  /* Shell Dimensions */
+  --sidebar-w: 240px;
+  --sidebar-rail-w: 68px;
+  --topbar-h: 56px;
+  --panel-w: 440px;
+  --dock-h: 58px;
+
+  /* Typography */
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+
+  /* Whisper Shadows */
+  --shadow-1: 0 2px 16px rgba(0, 0, 0, 0.03);
+  --shadow-2: 0 12px 32px rgba(0, 0, 0, 0.10);
+  --shadow-sheet: 0 18px 48px rgba(0, 0, 0, 0.12);
+  --transition: 0.18s ease;
+
+  /* Explicit Layering Hierarchy (Paket 7) */
+  --z-base: 1;
+  --z-chrome: 20;
+  --z-popover: 40;
+  --z-overlay: 60;
+  --z-command: 80;
+  --z-toast: 100;
+  --z-a11y: 120;
 }
-html[data-mode="dark"]{
-  --bg:#0a1120;
-  --surface:#0f1829;
-  --surface-2:#152036;
-  --surface-3:#1c2a44;
-  --border:#22314c;
-  --border-strong:#2f4263;
-  --text:#e8eef8;
-  --text-2:#c2cfe2;
-  --muted:#8fa1ba;
-  --success:#4ade80;--success-soft:rgba(34,197,94,.18);
-  --warning:#fbbf24;--warning-soft:rgba(245,158,11,.18);
-  --danger:#f87171;--danger-soft:rgba(239,68,68,.18);
-  --info:#38bdf8;--info-soft:rgba(14,165,233,.18);
-  --brand-soft:color-mix(in srgb,var(--brand) 28%,transparent);
-  --brand-ring:color-mix(in srgb,var(--brand) 45%,transparent);
-  --overlay:rgba(0,0,0,.7);
+
+/* 3 Official AUREKA Palettes */
+html[data-theme="alkadrie"] {
+  --brand: #1E6B63;
+  --brand-700: #16524B;
+  --brand-2: #2A857B;
+  --accent: #1E6B63;
+  --brand-tint: #EAF3F2;
+}
+html[data-theme="minimalis"] {
+  --brand: #1D1D1F;
+  --brand-700: #000000;
+  --brand-2: #515156;
+  --accent: #1D1D1F;
+  --brand-tint: #EBEBEF;
+}
+html[data-theme="modern"] {
+  --brand: #1E56A0;
+  --brand-700: #16407A;
+  --brand-2: #3470C2;
+  --accent: #1E56A0;
+  --brand-tint: #EAF1FB;
+}
+
+/* Light Mode — Default (Calm Minimalist) */
+html[data-mode="light"] {
+  --bg: #F5F5F7;
+  --surface: #FFFFFF;
+  --surface-2: #F2F2F5;
+  --surface-3: #E8E8ED;
+  --bg-topbar: rgba(245, 245, 247, 0.84);
+  --border: rgba(0, 0, 0, 0.07);
+  --border-strong: rgba(0, 0, 0, 0.13);
+  --text: #1D1D1F;
+  --text-2: #515156;
+  --muted: #6E6E73;
+  --success: #15803D;
+  --success-soft: #ECFDF3;
+  --warning: #B45309;
+  --warning-soft: #FFF8EB;
+  --warning-border: #FDE68A;
+  --danger: #B91C1C;
+  --danger-soft: #FEF2F2;
+  --info: #0369A1;
+  --info-soft: #F0F9FF;
+  --brand-soft: var(--brand-tint);
+  --brand-ring: color-mix(in srgb, var(--brand) 25%, transparent);
+  --overlay: rgba(0, 0, 0, 0.28);
+}
+
+/* Dark Mode */
+html[data-mode="dark"] {
+  --bg: #111114;
+  --surface: #1A1A1F;
+  --surface-2: #232329;
+  --surface-3: #2C2C34;
+  --bg-topbar: rgba(26, 26, 31, 0.84);
+  --border: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --text: #F5F5F7;
+  --text-2: #C7C7CC;
+  --muted: #8E8E93;
+  --success: #4ADE80;
+  --success-soft: rgba(34, 197, 94, 0.16);
+  --warning: #FBBF24;
+  --warning-soft: rgba(245, 158, 11, 0.16);
+  --warning-border: rgba(251, 191, 36, 0.35);
+  --danger: #F87171;
+  --danger-soft: rgba(239, 68, 68, 0.16);
+  --info: #38BDF8;
+  --info-soft: rgba(14, 165, 233, 0.16);
+  --brand-soft: color-mix(in srgb, var(--brand) 28%, transparent);
+  --brand-ring: color-mix(in srgb, var(--brand) 42%, transparent);
+  --overlay: rgba(0, 0, 0, 0.62);
+}
+
+/* Option C Polish Overrides */
+body {
+  font-family: var(--font-sans);
+  background: var(--bg);
+  color: var(--text);
+}
+
+.topbar {
+  height: var(--topbar-h);
+  background: var(--bg-topbar);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--border);
+  z-index: var(--z-chrome);
+}
+
+.kpi-value,
+.num,
+.table td.num,
+.mono {
+  font-variant-numeric: tabular-nums;
+}
+
+.kpi,
+.card {
+  box-shadow: var(--shadow-1);
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+}
+
+.pop {
+  border-radius: var(--radius-pop);
+  box-shadow: var(--shadow-2);
+  z-index: var(--z-popover);
+}
+
+.modal-backdrop {
+  z-index: var(--z-overlay);
+}
+
+.modal,
+.ctx-panel {
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sheet);
+}
+
+.toast {
+  z-index: var(--z-toast) !important;
+}
+
+.skip-link:focus {
+  z-index: var(--z-a11y);
+}
+
+/* Slim Non-Destructive Reconnect Banner (Paket 4) */
+.reconnect-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  margin-bottom: 14px;
+  border-radius: var(--radius);
+  background: var(--warning-soft);
+  border: 1px solid var(--warning-border);
+  color: var(--warning);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.reconnect-banner strong {
+  font-weight: 600;
+}
+
+@media (max-width: 768px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+  .kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
 }
