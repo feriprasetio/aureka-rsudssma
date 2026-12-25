@@ -38,7 +38,6 @@ class FakeAPI:
             "compatibility_flags": [] if fault == "compatibility" else [u.REQUIRED_COMPATIBILITY_FLAG],
             "bindings": [{"name": n, "type": t, **({"id": n} if t == "hyperdrive" else {})}
                          for n, t in u.REQUIRED.items()] + [
-                             {"name": "AUREKA_STAFF_AUTH_PROVIDER", "type": "plain_text", "text": "supabase"},
                              {"name": "AUREKA_MANAGED_USERNAME_ENABLED", "type": "plain_text", "text": "1"},
                              {"name": "AUREKA_QUALITY_READ_ENABLED", "type": "plain_text", "text": "1"},
                          ],
@@ -84,7 +83,6 @@ class UploaderTests(unittest.TestCase):
                          ["/workers/" + u.NAME + "/versions?deploy=false"])
         values = {b["name"]: b.get("text") for b in fake.new["bindings"]}
         self.assertTrue(all(values[k] == "0" for k in u.DISABLED))
-        self.assertEqual(values["AUREKA_STAFF_AUTH_PROVIDER"], "supabase")
 
     def test_both_reviewed_targets(self):
         for target, origin, neon in u.APPROVED_TARGETS:
@@ -94,22 +92,10 @@ class UploaderTests(unittest.TestCase):
             u.verify_provenance(m, SHA)
             for bad in ({"api_origin": "https://evil.invalid"}, {"synthetic_origin": True},
                         {"release_authorization": True}, {"candidate_sha": "f"*40},
-                        {"neon_auth_url": "https://other.neon.tech/auth"}, {"frontend_target": []}):
+                        {"neon_auth_url": "https://other.neon.tech/auth"}, {"frontend_target": []},
+                        {"auth_provider": "supabase"}):
                 with self.assertRaises(SystemExit):
                     u.verify_provenance({**m, **bad}, SHA)
-
-    def test_supabase_candidate_provenance(self):
-        manifest = {"candidate_sha": SHA, "release_authorization": False,
-                    "synthetic_origin": False, "frontend_target": "cloudflare-pages",
-                    "api_origin": u.PAGES_ORIGIN, "neon_auth_url": None,
-                    "auth_provider": "supabase"}
-        u.verify_provenance(manifest, SHA)
-        for changes in ({"auth_provider": "neon"}, {"auth_provider": None},
-                        {"api_origin": "https://wrong.invalid"},
-                        {"neon_auth_url": u.NEON_ORIGIN},
-                        {"frontend_target": "github-pages"}):
-            with self.assertRaises(SystemExit):
-                u.verify_provenance({**manifest, **changes}, SHA)
 
     def test_reject_missing_runtime_compatibility(self):
         with self.assertRaisesRegex(SystemExit, "Runtime redirect compatibility flag missing"):

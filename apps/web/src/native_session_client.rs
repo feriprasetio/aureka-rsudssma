@@ -17,15 +17,6 @@ const TIMEOUT: &str = "Waktu permintaan habis.";
 const UNAVAILABLE: &str = "Layanan autentikasi belum tersedia. Hubungi Super Admin.";
 const LIMITED: &str = "Batas percobaan tercapai.";
 const AUTH_REQUEST_TIMEOUT: Duration = Duration::from_secs(20);
-const FIREBASE_PORTAL_URL: &str =
-    "https://aureka-rsudssma-staff.feri-prasetio.workers.dev/staff-login";
-
-fn firebase_portal_available() -> bool {
-    option_env!("AUREKA_PUBLIC_STAFF_PORTAL_AVAILABLE") == Some("1")
-        && web_sys::window()
-            .and_then(|window| window.location().origin().ok())
-            .is_some_and(|origin| origin == "https://feriprasetio.github.io")
-}
 
 fn api_origin() -> Option<&'static str> {
     let window = web_sys::window()?;
@@ -153,7 +144,6 @@ fn google_release_configured() -> bool {
         return false;
     };
     let provider_configured = match option_env!("AUREKA_AUTH_PROVIDER") {
-        Some("supabase") => true,
         None | Some("neon") => {
             option_env!("AUREKA_NEON_AUTH_URL").is_some_and(|url| !url.is_empty())
         }
@@ -302,8 +292,7 @@ pub fn install_managed_session_listener(
                     notice.set("Sesi AUREKA terverifikasi.".into());
                     // Refresh only the matching, still-active token. Do not navigate away
                     // from the user's current workspace on successful rotation.
-                    if remaining > 45_000 && option_env!("AUREKA_AUTH_PROVIDER") != Some("supabase")
-                    {
+                    if remaining > 45_000 {
                         let renewal_token = token.clone();
                         leptos::leptos_dom::helpers::set_timeout(
                             move || {
@@ -497,12 +486,7 @@ pub fn HeaderAccount(
     notice: RwSignal<String>,
     busy: RwSignal<bool>,
 ) -> impl IntoView {
-    let entry_href = if !managed_google_configured() && !configured() && firebase_portal_available()
-    {
-        FIREBASE_PORTAL_URL
-    } else {
-        "#native-session"
-    };
+    let entry_href = "#native-session";
     view! {
         <div id="header-account" class="header-account">
             {move || match login.with(|v| v.as_ref().map(|item| item.session.clone())) {
@@ -593,16 +577,7 @@ pub fn NativeSessionPanel(
             {(!enabled && !managed_google).then(|| view! {
                 <div class="entry-unavailable" role="status">
                     <strong>"Portal masuk staf"</strong>
-                    {if firebase_portal_available() {
-                        view! {
-                            <p>"Masuk melalui akun AUREKA yang telah disetujui."</p>
-                            <a id="official-staff-login" class="entry-primary" href=FIREBASE_PORTAL_URL rel="noreferrer">"Masuk / Daftar akun"</a>
-                        }.into_any()
-                    } else {
-                        view! {
-                            <p id="staff-portal-unavailable">"Layanan login produksi belum tersedia melalui halaman ini. Jangan memasukkan kredensial pada situs informasi publik."</p>
-                        }.into_any()
-                    }}
+                    <p id="staff-portal-unavailable">"Layanan login produksi belum tersedia melalui halaman ini. Jangan memasukkan kredensial pada situs informasi publik."</p>
                 </div>
             })}
             {enabled.then(|| view! {

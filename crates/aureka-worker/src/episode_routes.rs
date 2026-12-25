@@ -16,9 +16,14 @@ use worker::{Delay, Env, Method, Request, Response, Result};
 pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
     if req.headers().get("Origin")?.as_deref() != Some(ORIGIN)
         || req.headers().get("Cookie")?.is_some()
-        || req.method() != Method::Post
         || req.url()?.query().is_some()
     {
+        return respond(json!({"error":"forbidden"}), 403, false);
+    }
+    if req.method() == Method::Options {
+        return crate::native_auth_routes::preflight(true);
+    }
+    if req.method() != Method::Post {
         return respond(json!({"error":"forbidden"}), 403, false);
     }
     if env

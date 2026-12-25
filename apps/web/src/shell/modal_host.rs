@@ -1,23 +1,71 @@
 use crate::shell::icons::Icon;
 use crate::shell::sidebar::{ModalSpec, ModalTier};
 use leptos::prelude::*;
+use serde_json::{Value, json};
 
-fn load_draft(key: &str) -> String {
-    web_sys::window()
-        .and_then(|w| w.local_storage().ok().flatten())
-        .and_then(|s| s.get_item(&format!("aureka_draft:{key}")).ok().flatten())
-        .unwrap_or_default()
+#[derive(Default, Clone)]
+struct ModalDraft {
+    title: String,
+    unit: String,
+    notes: String,
 }
 
-fn save_draft(key: &str, value: &str) {
-    if let Some(storage) = web_sys::window().and_then(|w| w.local_storage().ok().flatten()) {
-        let _ = storage.set_item(&format!("aureka_draft:{key}"), value);
+fn load_draft(key: &str) -> Option<ModalDraft> {
+    let raw = web_sys::window()
+        .and_then(|w| w.session_storage().ok().flatten())
+        .and_then(|s| s.get_item(&format!("aureka_draft:{key}")).ok().flatten())?;
+    let val = serde_json::from_str::<Value>(&raw).ok()?;
+    Some(ModalDraft {
+        title: val
+            .get("title")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_string(),
+        unit: val
+            .get("unit")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_string(),
+        notes: val
+            .get("notes")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_string(),
+    })
+}
+
+fn save_draft(key: &str, draft: &ModalDraft) {
+    if let Some(storage) = web_sys::window().and_then(|w| w.session_storage().ok().flatten()) {
+        let json = json!({
+            "title": draft.title,
+            "unit": draft.unit,
+            "notes": draft.notes,
+        })
+        .to_string();
+        let _ = storage.set_item(&format!("aureka_draft:{key}"), &json);
     }
 }
 
 fn clear_draft(key: &str) {
-    if let Some(storage) = web_sys::window().and_then(|w| w.local_storage().ok().flatten()) {
+    if let Some(storage) = web_sys::window().and_then(|w| w.session_storage().ok().flatten()) {
         let _ = storage.remove_item(&format!("aureka_draft:{key}"));
+    }
+}
+
+pub fn clear_all_drafts() {
+    if let Some(storage) = web_sys::window().and_then(|w| w.session_storage().ok().flatten()) {
+        let len = storage.length().unwrap_or(0);
+        let mut keys = Vec::new();
+        for idx in 0..len {
+            if let Ok(Some(k)) = storage.key(idx)
+                && k.starts_with("aureka_draft:")
+            {
+                keys.push(k);
+            }
+        }
+        for k in keys {
+            let _ = storage.remove_item(&k);
+        }
     }
 }
 
@@ -46,9 +94,10 @@ pub fn FormModalHost(
             set_status_msg.set(None);
             set_step.set(1);
             if let Some(s) = spec.get() {
-                let saved = load_draft(&s.draft_key);
-                if !saved.is_empty() {
-                    set_notes_input.set(saved);
+                if let Some(saved) = load_draft(&s.draft_key) {
+                    set_title_input.set(saved.title);
+                    set_unit_input.set(saved.unit);
+                    set_notes_input.set(saved.notes);
                     set_dirty.set(true);
                 } else {
                     set_title_input.set(String::new());
@@ -74,11 +123,12 @@ pub fn FormModalHost(
     view! {
         <Show when=move || open.get() && spec.get().is_some()>
             {move || {
-                let s = spec.get().unwrap();
+                let Some(s) = spec.get() else {
+                    return ().into_any();
+                };
                 let tier = s.tier;
                 let draft_key = s.draft_key.clone();
                 let draft_key_save = draft_key.clone();
-                let draft_key_submit = draft_key.clone();
                 let tier_class = match tier {
                     ModalTier::Tier1Centered => "aureka-modal-panel aureka-modal-tier1",
                     ModalTier::Tier2Drawer => "aureka-modal-panel aureka-modal-tier2",
@@ -226,7 +276,14 @@ pub fn FormModalHost(
                                                 set_notes_input.set(v.clone());
                                                 set_dirty.set(true);
                                                 if matches!(tier, ModalTier::Tier2Drawer | ModalTier::Tier3Stepper) {
-                                                    save_draft(&draft_key_save, &v);
+                                                    save_draft(
+                                                        &draft_key_save,
+                                                        &ModalDraft {
+                                                            title: title_input.get_untracked(),
+                                                            unit: unit_input.get_untracked(),
+                                                            notes: v,
+                                                        },
+                                                    );
                                                 }
                                             }
                                         />
@@ -236,7 +293,7 @@ pub fn FormModalHost(
 
                             <footer class="aureka-modal-footer">
                                 <div style="font-size:12px;color:var(--muted)">
-                                    {move || if dirty.get() { "Draft tersimpan otomatis" } else { "Siap diisi" }}
+                                    {move || if dirty.get() { "Draft sesi tersimpan otomatis" } else { "Siap diisi" }}
                                 </div>
                                 <div style="display:flex;gap:8px">
                                     <button
@@ -249,20 +306,17 @@ pub fn FormModalHost(
                                     <button
                                         type="button"
                                         class="btn primary"
-                                        on:click=move |_| {
-                                            clear_draft(&draft_key_submit);
-                                            set_dirty.set(false);
-                                            set_status_msg.set(Some("Data tersimpan (status DRAFT/tersinkron).".to_string()));
-                                            on_close.run(());
-                                        }
+                                        disabled=true
+                                        title="Endpoint penyimpanan modul ini belum diaktifkan"
                                     >
-                                        "Simpan"
+                                        "Segera tersedia"
                                     </button>
                                 </div>
                             </footer>
                         </div>
                     </div>
                 }
+                .into_any()
             }}
         </Show>
     }

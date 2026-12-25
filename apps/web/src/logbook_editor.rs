@@ -202,7 +202,7 @@ fn Form(editor: Arc<Editor>) -> impl IntoView {
     let message = RwSignal::new("");
     let room = editor.room;
     let today_default = format!("{}-01-01", editor.profile_year);
-    let inputs=editor.layout["fields"].as_array().unwrap().iter().map(|f|{
+    let inputs=editor.layout["fields"].as_array().map(Vec::as_slice).unwrap_or(&[]).iter().map(|f|{
         let key=text(&f[0]).to_owned();
         let value=text(&fields.get_untracked()[&key]).to_owned();
         let kind=text(&f[1]).to_owned();

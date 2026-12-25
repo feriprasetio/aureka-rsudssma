@@ -51,8 +51,6 @@ const fixtureSession={user_id:"00000000-0000-4000-8000-000000000001",role_code:"
 let fixtureToken="a".repeat(64), fixtureLifetime=240, readFailure=0;
 let sessionReadbacks=0;
 let sessionRevocations=0;
-let supabaseLogins=0;
-const supabase=process.env.AUREKA_AUTH_PROVIDER==="supabase";
 let qualityMode="valid";
 let qualityReads=0;
 let catalogReads=0;
@@ -79,7 +77,7 @@ const previouslyCovered=new Set(["patterns","visite","pemulangan","readmisi","qu
 const mime={".html":"text/html; charset=utf-8",".js":"text/javascript",".css":"text/css",".wasm":"application/wasm",".svg":"image/svg+xml",".png":"image/png",".webp":"image/webp",".glb":"model/gltf-binary",".webmanifest":"application/manifest+json"};
 const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
 try {
-  const context=await browser.newContext({serviceWorkers:supabase?"allow":"block",viewport:{width:390,height:844}});
+  const context=await browser.newContext({serviceWorkers:"block",viewport:{width:390,height:844}});
   await context.route("**/*",async route=>{
     const url=new URL(route.request().url());
     if(draftPort && url.origin===api && url.pathname==="/api/v1/quality/episode-drafts"){
@@ -121,16 +119,6 @@ try {
         json:{rooms,profiles,spm,mappings:[{profile_year:2026,room:"Unit A",source_header:"Waktu",target_label:"Jam",occurrence:1}],reports_enabled:reportsEnabled}});
     }
     assert.notEqual(url.pathname,"/api/v1/worksheets","generic worksheet call");
-    if(url.origin===api && url.pathname==="/api/v1/managed/supabase-login") {
-      const cors={"access-control-allow-origin":base.origin,"access-control-allow-methods":"POST","access-control-allow-headers":"content-type","cache-control":"no-store"};
-      if(route.request().method()==="OPTIONS") return fulfillApi(route,{status:204,headers:cors});
-      const request=route.request();
-      assert.equal(request.method(),"POST");
-      assert.equal(request.headers().authorization,undefined);
-      assert.deepEqual(request.postDataJSON(),{email:"synthetic@example.invalid",password:"fixture-only-password"});
-      supabaseLogins++;
-      return fulfillApi(route,{status:200,headers:cors,contentType:"application/json",body:JSON.stringify({access_token:fixtureToken,expires_in:fixtureLifetime,session:fixtureSession})});
-    }
     if(url.origin===api && url.pathname==="/api/v1/managed/active") {
       const cors={"access-control-allow-origin":base.origin,"access-control-allow-methods":"GET","access-control-allow-headers":"authorization","cache-control":"no-store"};
       if(route.request().method()==="OPTIONS") return fulfillApi(route,{status:204,headers:cors});
@@ -186,7 +174,7 @@ try {
   page.on("pageerror",error=>errors.push(error.message));
   await page.goto(base.href+"#/dashboard");
   await page.locator("#native-session").waitFor();
-  await page.getByRole("button",{name:supabase?"Masuk":"Login with Google",exact:true}).waitFor();
+  await page.getByRole("button",{name:"Login with Google",exact:true}).waitFor();
   assert.equal(await page.locator("#workspace-nav,#actionable-dashboard,#native-password,#login-visual-review,#staff-portal-unavailable").count(),0);
   assert.equal(await page.locator('a[href*="login-review.html"]').count(),0);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
@@ -197,25 +185,12 @@ try {
   await assertInternal(page);
   await page.locator('#landing-verifikasi').getByText(/Hubungi unit penerbit/).waitFor();
   await page.locator("#gateway-access").click();
-  await page.getByRole("button",{name:supabase?"Masuk":"Login with Google",exact:true}).waitFor();
+  await page.getByRole("button",{name:"Login with Google",exact:true}).waitFor();
   // Inject only a synthetic exchange response; the real Rust listener must
   // independently read it back from the mock gateway before opening dashboard.
-  if(supabase && !process.env.AUREKA_BROWSER_CLOUDFLARE){
-    const panel=page.locator("aureka-managed-auth");
-    await panel.getByRole("button",{name:"Buat akun",exact:true}).click();
-    await panel.locator('input[autocomplete="new-password"]').waitFor();
-    await panel.getByRole("button",{name:"Kembali ke halaman masuk"}).click();
-  }
-  if(supabase){
-    await page.locator('aureka-managed-auth input[name="email"]').fill("synthetic@example.invalid");
-    await page.locator('aureka-managed-auth input[name="password"]').fill("fixture-only-password");
-    await page.locator('aureka-managed-auth').getByRole("button",{name:"Masuk",exact:true}).click();
-  }else{
-    await page.evaluate(application=>window.dispatchEvent(new CustomEvent("aureka-managed-session",{detail:JSON.stringify(application)})),{access_token:fixtureToken,expires_in:fixtureLifetime,session:fixtureSession});
-  }
+  await page.evaluate(application=>window.dispatchEvent(new CustomEvent("aureka-managed-session",{detail:JSON.stringify(application)})),{access_token:fixtureToken,expires_in:fixtureLifetime,session:fixtureSession});
   await page.waitForURL(url=>url.hash==="#/dashboard");
   assert.equal(sessionReadbacks,1);
-  if(supabase)assert.equal(supabaseLogins,1);
   const period=page.locator("#dashboard-period");
   await period.waitFor();
   assert.equal(await period.locator("option").count(),12);
@@ -767,100 +742,12 @@ try {
   assert.equal(await workbook.locator('input[type=file]').inputValue(),"");
   await page.keyboard.press("Escape");
   await page.evaluate(()=>{window.location.hash="#/pengaturan/security";});
-  if (supabase) {
-    const refresh=page.locator("#verified-account-refresh");
-    await refresh.waitFor();
-    const before=sessionReadbacks;
-    const logins=supabaseLogins;
-    const activeHash=new URL(page.url()).hash;
-    await page.waitForFunction(async()=>!!(await navigator.serviceWorker.getRegistration())?.active);
-    for (const width of [1366,390,1024,320]) {
-      await page.setViewportSize({width,height:850});
-      await refresh.waitFor();
-      assert.equal(new URL(page.url()).hash,activeHash);
-    }
-    assert.equal(sessionReadbacks,before);
-    for (const width of [1366,390]) {
-      await page.setViewportSize({width,height:850});
-      await page.reload();
-      await refresh.waitFor();
-      assert.equal(new URL(page.url()).hash,activeHash);
-      assert.equal(await page.locator("#native-session").count(),0);
-      assert.equal(await page.evaluate(t=>JSON.stringify([sessionStorage,localStorage,document.cookie,location.href]).includes(t),fixtureToken),false);
-    }
-    assert.equal(sessionReadbacks,before+2);
-    readFailure=503;
-    await page.reload();
-    await refresh.waitFor();
-    assert.equal(sessionReadbacks,before+4);
-    assert.equal(sessionRevocations,0);
-    assert.equal(supabaseLogins,logins);
-    const other=await context.newPage();
-    await other.goto(page.url());
-    await other.locator('aureka-managed-auth input[name="email"]').waitFor();
-    assert.equal(await other.locator("#verified-account-workspace").count(),0);
-    await other.close();
-    readFailure=503;
-    await refresh.click();
-    await page.getByText(/Pemeriksaan tertunda/).waitFor();
-    await refresh.waitFor();
-    readFailure=0;
-    console.log("AUREKA_SESSION_SWITCH=4 viewport changes, 3 reloads, isolated tab and transient failure passed");
-  }
   await page.locator("#verified-account-workspace").getByRole("button",{name:"Keluar dari AUREKA"}).click();
   await page.locator("#native-session").getByText("Anda telah keluar.").waitFor();
   assert.equal(sessionRevocations,1);
   await page.evaluate(()=>{window.location.hash="#/dashboard";});
   await page.locator("#native-session").waitFor();
   assert.equal(await page.locator("#actionable-dashboard").count(),0);
-  if(supabase){
-    const enter=async(panel)=>{
-      await panel.locator('input[name="email"]').fill("synthetic@example.invalid");
-      await panel.locator('input[name="password"]').fill("fixture-only-password");
-      await panel.locator('button[type="submit"]').click();
-    };
-    const panel=page.locator("#native-session aureka-managed-auth");
-    await page.reload();
-    await panel.locator('input[name="email"]').waitFor();
-    assert.equal(await page.locator("#actionable-dashboard").count(),0);
-    fixtureLifetime=60;
-    await enter(panel);
-    await page.locator("#dashboard-period").waitFor();
-    await page.evaluate(()=>{location.hash="#/pengaturan/security";});
-    await page.locator("#verified-account-refresh").waitFor();
-    const continueSession=page.getByRole("button",{name:"Lanjutkan sesi"});
-    await continueSession.click();
-    const renewal=page.locator("dialog.session-renewal");
-    await renewal.waitFor();
-    assert.equal(await renewal.getAttribute("aria-modal"),"true");
-    await page.keyboard.press("Escape");
-    await renewal.waitFor({state:"detached"});
-    assert.ok(await continueSession.evaluate(el=>el===document.activeElement));
-    await continueSession.click();
-    fixtureLifetime=240;
-    fixtureToken="b".repeat(64);
-    const revoked=()=>page.waitForResponse(response=>response.url()===api+"/api/v1/managed/logout" && response.request().method()==="POST");
-    const previousRetired=revoked();
-    await enter(page.locator("dialog.session-renewal aureka-managed-auth"));
-    await previousRetired;
-    await page.locator(".session-warning").waitFor({state:"detached"});
-    assert.equal(new URL(page.url()).hash,"#/pengaturan/security");
-    await page.locator("#verified-account-refresh").waitFor();
-    await page.waitForFunction(async()=>!!(await navigator.serviceWorker.getRegistration())?.active);
-    readFailure=401;
-    const denial=revoked();
-    await page.reload();
-    await panel.locator('input[name="email"]').waitFor();
-    assert.equal(await page.locator("#verified-account-workspace").count(),0);
-    await denial;
-    assert.equal(sessionRevocations,3);
-    readFailure=0;
-    fixtureLifetime=7;
-    await enter(panel);
-    await page.locator("#dashboard-period").waitFor();
-    await page.locator("#native-session").getByText("Sesi berakhir. Silakan masuk kembali.").waitFor();
-    console.log("AUREKA_SESSION_ROTATION=manual logout, same-account renewal, server denial and expiry passed");
-  }
   assert.deepEqual(errors,[]);
 }finally{await browser.close();}
 

@@ -619,7 +619,7 @@ pub fn QualityLogbookWorkspace(
         .into_any();
     }
 
-    let schema: Value = serde_json::from_str(episode::LAYOUTS).expect("validated 38-room layout");
+    let schema: Value = serde_json::from_str(episode::LAYOUTS).unwrap_or_default();
     let (local_room_id, set_local_room_id) = signal(
         user_room_id
             .and_then(|id| u32::try_from(id).ok())

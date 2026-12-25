@@ -43,7 +43,7 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
         return respond(json!({"error":"forbidden"}), 403, false);
     }
     if req.method() == Method::Options {
-        return respond(json!({"ok":true}), 204, true);
+        return crate::native_auth_routes::preflight(true);
     }
     if req.method() != Method::Post {
         return respond(json!({"error":"forbidden"}), 403, false);

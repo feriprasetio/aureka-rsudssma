@@ -119,23 +119,12 @@ test("quality transport denies oversized, encoded or malformed transport and JWT
 });
 
 
-for (const path of ["/api/v1/managed/supabase-login","/api/v1/managed/supabase-signup"]) test(path+" forwards bounded JSON without caller credentials", async () => {
-  const body = JSON.stringify({email:"synthetic@example.invalid",password:"test-only-password"});
-  let calls = 0;
-  const env = {AUREKA_API:{fetch:async r=>{
-    calls++;
-    assert.equal(r.headers.get("Authorization"),null);
-    assert.equal(r.headers.get("Cookie"),null);
-    assert.equal(await r.text(),body);
-    return new Response('{"error":"unauthorized"}',{status:401});
-  }}};
-  const make=(b,headers={})=>new Request(host+path,{method:"POST",body:b,headers:{Origin:origin,"CF-Connecting-IP":"192.0.2.1","Content-Type":"application/json",...headers}});
-  assert.equal((await gateway.fetch(make(body),env)).status,401);
-  assert.equal((await gateway.fetch(make(body,{Cookie:"s=1"}),env)).status,403);
-  assert.equal((await gateway.fetch(make(body,{Authorization:"Bearer aaa.bbb.ccc"}),env)).status,401);
-  assert.equal((await gateway.fetch(make("x".repeat(1025)),env)).status,403);
-  assert.equal((await gateway.fetch(make(body,{Origin:"https://evil.invalid"}),env)).status,403);
-  assert.equal(calls,1);
+test("retired supabase managed routes are rejected", async () => {
+  const env = {AUREKA_API:{fetch:async () => assert.fail("retired route must not forward")}};
+  for (const path of ["/api/v1/managed/supabase-login", "/api/v1/managed/supabase-signup"]) {
+    const req = new Request(host + path, {method:"POST", body:"{}", headers:{Origin:origin,"CF-Connecting-IP":"192.0.2.1","Content-Type":"application/json"}});
+    assert.equal((await gateway.fetch(req, env)).status, 403);
+  }
 });
 
 test("managed authentication and quality reads reject upstream HTML success", async () => {
@@ -324,5 +313,44 @@ test("safety routes allow OPTIONS 204, ?period=YYYY on recap, and bounded JSON o
   assert.equal(seen.length,3);
   assert.equal(seen[0].url,"https://aureka-rsudssma.pages.dev/api/safety/survey/recap?period=2026");
 });
+
+test("safety incidents list allows OPTIONS 204 for approved origin, rejects others, and requires valid bearer token",async()=>{
+  const listPath="/api/safety/incidents/list";
+  const preOk=await gateway.fetch(req(listPath,"OPTIONS",{"Access-Control-Request-Method":"GET","Access-Control-Request-Headers":"authorization"}),{});
+  assert.equal(preOk.status,204);
+  assert.equal(preOk.headers.get("Access-Control-Allow-Origin"),origin);
+  assert.equal(preOk.headers.get("Access-Control-Allow-Methods"),"GET");
+  assert.equal(preOk.headers.get("Referrer-Policy"),"no-referrer");
+
+  const preBadOrigin=await gateway.fetch(req(listPath,"OPTIONS",{Origin:"https://evil.invalid","Access-Control-Request-Method":"GET"}),{});
+  assert.equal(preBadOrigin.status,403);
+
+  const seen=[];
+  const env={AUREKA_API:{fetch:async r=>{seen.push({url:r.url,method:r.method,auth:r.headers.get("Authorization")});return Response.json({status:200,incidents:[]});}}};
+
+  const noAuth=await gateway.fetch(req(listPath,"GET"),env);
+  assert.equal(noAuth.status,401);
+  assert.equal(noAuth.headers.get("Referrer-Policy"),"no-referrer");
+  assert.equal(seen.length,0);
+
+  const auth="Bearer "+"b".repeat(64);
+  const ok=await gateway.fetch(req(listPath,"GET",{Authorization:auth}),env);
+  assert.equal(ok.status,200);
+  assert.equal(ok.headers.get("Referrer-Policy"),"no-referrer");
+  assert.equal(seen.length,1);
+  assert.equal(seen[0].url,"https://aureka-rsudssma.pages.dev/api/safety/incidents/list");
+  assert.equal(seen[0].method,"GET");
+  assert.equal(seen[0].auth,auth);
+});
+
+test("quality catalog allows strict profile_year query and rejects invalid query strings",async()=>{
+  const auth="Bearer "+"c".repeat(64);
+  const badQuery=await gateway.fetch(req("/api/v1/quality/catalog?profile_year=evil","POST",{Authorization:auth}),{});
+  assert.equal(badQuery.status,403);
+  const validQueryMissingDb=await gateway.fetch(req("/api/v1/quality/catalog?profile_year=2026","POST",{Authorization:auth}),{});
+  assert.equal(validQueryMissingDb.status,503);
+  assert.equal(validQueryMissingDb.headers.get("Referrer-Policy"),"no-referrer");
+});
+
 
 
