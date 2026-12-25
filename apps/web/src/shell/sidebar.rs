@@ -680,12 +680,12 @@ pub fn Sidebar(
     ];
 
     view! {
-        // Mobile sidebar drawer backdrop
+        // Mobile & Tablet sidebar drawer backdrop (z-index 70, strictly below open sidebar at z-index 75)
         <Show when=move || mobile_open.get()>
-            <div class="aureka-sheet-backdrop" on:click=move |_| on_close_mobile.run(())></div>
+            <div class="aureka-sidebar-backdrop" on:click=move |_| on_close_mobile.run(())></div>
         </Show>
 
-        // Desktop Sidebar (240px / 60px rail)
+        // Adaptive Sidebar (Desktop: 240px / 68px rail, Tablet & Mobile: 280px slide-over drawer)
         <aside
             id="sidebar"
             class="aureka-sidebar sidebar"
@@ -703,7 +703,9 @@ pub fn Sidebar(
                         on_close_mobile.run(());
                     }
                 >
-                    <img src="./logo-aureka-v2.svg" alt="" class="aureka-brand-logo" width="24" height="24"/>
+                    <span class="aureka-brand-mark" aria-hidden="true">
+                        <img src="./logo-aureka-v2.svg" alt="" class="aureka-brand-logo" width="20" height="20"/>
+                    </span>
                     <span class="aureka-brand-copy">
                         <strong>"AUREKA"</strong>
                         <span>"RSUD SSMA"</span>
@@ -711,11 +713,11 @@ pub fn Sidebar(
                 </a>
                 <button
                     type="button"
-                    class="aureka-icon-btn aureka-mobile-only"
+                    class="aureka-icon-btn aureka-drawer-close"
                     aria-label="Tutup navigasi"
                     on:click=move |_| on_close_mobile.run(())
                 >
-                    <Icon name="x" size=16/>
+                    <Icon name="x" size=17/>
                 </button>
             </div>
 
@@ -729,19 +731,21 @@ pub fn Sidebar(
                                     let slug_nav = item.slug.clone();
                                     let slug_active = item.slug.clone();
                                     let tooltip = item.label.clone();
+                                    let title_attr = item.label.clone();
                                     view! {
                                         <a
                                             href=format!("#/{}", item.slug)
                                             class="aureka-nav-item"
                                             class:active=move || active_slug.get() == slug_active
                                             data-tooltip=tooltip
+                                            title=title_attr
                                             on:click=move |ev| {
                                                 ev.prevent_default();
                                                 on_navigate.run((slug_nav.clone(), None));
                                                 on_close_mobile.run(());
                                             }
                                         >
-                                            <Icon name=item.icon size=16/>
+                                            <Icon name=item.icon size=17/>
                                             <span class="aureka-nav-label">{item.label}</span>
                                             {item.count.map(|c| view! {
                                                 <span class="aureka-nav-count tabular-nums">{c}</span>
@@ -755,7 +759,7 @@ pub fn Sidebar(
                 }).collect_view()}
             </nav>
 
-            // Subtle Bottom Footnote (Akun Saya & Konfigurasi Sistem moved to KM Profile Popover)
+            // Subtle Bottom Footnote (Akun Saya & Konfigurasi Sistem live in KM Profile Popover)
             {let _ = system_group;
                 view! {
                     <div class="aureka-sidebar-foot">
@@ -768,7 +772,7 @@ pub fn Sidebar(
             }
         </aside>
 
-        // Mobile Bottom Dock (<= 768px, height 58px): 4 primary routes + Lainnya
+        // Mobile Native iOS Bottom Tab Bar (<= 768px): 4 primary routes + Lainnya
         <nav class="aureka-bottom-dock legacy-mobile-dock" aria-label="Navigasi cepat mobile">
             {dock_routes.iter().map(|(slug, label, icon)| {
                 let slug_nav = (*slug).to_string();
@@ -785,8 +789,10 @@ pub fn Sidebar(
                             on_navigate.run((slug_nav.clone(), None));
                         }
                     >
-                        <Icon name=ic size=18/>
-                        <span>{*label}</span>
+                        <span class="aureka-dock-icon">
+                            <Icon name=ic size=20/>
+                        </span>
+                        <span class="aureka-dock-label">{*label}</span>
                     </a>
                 }
             }).collect_view()}
@@ -797,8 +803,10 @@ pub fn Sidebar(
                 aria-expanded=move || more_sheet_open.get().to_string()
                 on:click=move |_| set_more_sheet_open.update(|v| *v = !*v)
             >
-                <Icon name="more-horizontal" size=18/>
-                <span>"Lainnya"</span>
+                <span class="aureka-dock-icon">
+                    <Icon name="more-horizontal" size=20/>
+                </span>
+                <span class="aureka-dock-label">"Lainnya"</span>
             </button>
         </nav>
 

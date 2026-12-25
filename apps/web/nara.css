@@ -446,3 +446,36 @@ html[data-mode="dark"] .nara-chat-panel {
     animation: none !important;
   }
 }
+
+
+/* =========================================================================
+   OPSI C: CALM MINIMALIST — NARA AI HARMONIZATION
+   ========================================================================= */
+.nara-stage,
+.nara-chat-panel,
+.nara-card {
+  background: var(--bg-surface) !important;
+  border: 1px solid var(--border-hairline) !important;
+  border-radius: 16px !important;
+  box-shadow: var(--shadow-whisper) !important;
+}
+
+.nara-brand-pill,
+.nara-live-badge {
+  background: var(--accent-tint) !important;
+  border-color: color-mix(in srgb, var(--accent) 24%, transparent) !important;
+  color: var(--accent) !important;
+}
+
+.nara-live-dot {
+  background: var(--accent) !important;
+}
+
+@media (max-width: 768px) {
+  .nara-studio {
+    gap: 12px;
+  }
+  .nara-mascot-viewport {
+    height: 220px;
+  }
+}

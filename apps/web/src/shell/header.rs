@@ -145,8 +145,10 @@ pub fn Header(
                         <Popover
                             open=period_open
                             on_close=Callback::new(move |_| set_period_open.set(false))
+                            align="left"
                             aria_label="Pilih tahun aktif"
                         >
+                            <div class="aureka-sheet-handle aureka-mobile-only" aria-hidden="true"></div>
                             <div class="aureka-pop-title">"Tahun Aktif"</div>
                             {PERIODS.iter().map(|yr| {
                                 let y_click = (*yr).to_string();
@@ -180,7 +182,7 @@ pub fn Header(
                         title="Keluar dari Mode Presentasi Direksi"
                         on:click=move |_| on_toggle_presentation.run(false)
                     >
-                        <span>"Mode Presentasi"</span>
+                        <span>"Presentasi"</span>
                         <Icon name="x" size=13/>
                     </button>
                 </Show>
@@ -196,8 +198,8 @@ pub fn Header(
                         on_open_cmd.run(());
                     }
                 >
-                    <Icon name="search" size=15/>
-                    <span class="aureka-cmd-placeholder">"Cari halaman, unit, aksi…"</span>
+                    <Icon name="search" size=16/>
+                    <span class="aureka-cmd-placeholder">"Cari cepat…"</span>
                     <kbd class="aureka-kbd aureka-desktop-only">{shortcut_label}</kbd>
                 </button>
 
@@ -217,7 +219,7 @@ pub fn Header(
                             set_notif_open.set(next);
                         }
                     >
-                        <Icon name="bell" size=17/>
+                        <Icon name="bell" size=18/>
                         <Show when=move || { unread_count.get() > 0 }>
                             <span class="aureka-unread-dot" aria-hidden="true"></span>
                         </Show>
@@ -227,6 +229,7 @@ pub fn Header(
                         on_close=Callback::new(move |_| set_notif_open.set(false))
                         aria_label="Notifikasi workspace"
                     >
+                        <div class="aureka-sheet-handle aureka-mobile-only" aria-hidden="true"></div>
                         <div class="aureka-pop-head">
                             <span class="aureka-pop-title">"Notifikasi"</span>
                             <Show when=move || { unread_count.get() > 0 }>
@@ -239,7 +242,7 @@ pub fn Header(
                                 </button>
                             </Show>
                         </div>
-                        <div class="aureka-cmd-empty" style="padding:16px 12px">
+                        <div class="aureka-cmd-empty" style="padding:18px 12px">
                             <span>"Belum ada notifikasi baru."</span>
                         </div>
                     </Popover>
@@ -269,6 +272,7 @@ pub fn Header(
                         id="profilePop"
                         aria_label="Menu profil dan tampilan"
                     >
+                        <div class="aureka-sheet-handle aureka-mobile-only" aria-hidden="true"></div>
                         <div class="aureka-profile-head">
                             <strong>"Komite Mutu"</strong>
                             <span>{move || format!("{} · {}", user_role.get(), unit_label.get())}</span>
