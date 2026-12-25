@@ -2400,88 +2400,212 @@ html[data-theme="modern"] .gw-brand-canvas{
 
 
 /* =========================================================================
-   OPSI C: CALM MINIMALIST — GLOBAL MODULE STANDARDIZATION
-   Applies to Indikator Mutu, Dashboard, NARA AI, Pasien, Klinis, PMKP, SDM, Settings
+   OPSI C: CALM MINIMALIST — GLOBAL MODULE WORKSHEET & RESPONSIVE SYSTEM
+   Zero overlap, zero double-scroll, density-aware, Desktop + Tablet + iOS Mobile
    ========================================================================= */
 
-/* Calm tonal surface cards (no heavy borders or card-inside-card stacks) */
-.panel,
-.card,
-.qlw-pane,
-.aureka-kpi-card,
-.qlw-kpi-card {
+/* Unified Calm Tonal Surfaces (No heavy shadows or card-inside-card clutter) */
+.aureka-canvas .panel,
+.aureka-canvas .portal,
+.aureka-canvas section.card,
+.qlw-cmd-header,
+.qlw-pane-left,
+.qlw-pane-right,
+.rr-header,
+.rr-heatmap-shell,
+.rr-toolbar,
+.rr-table-wrap,
+.rr-detail-card {
   background: var(--bg-surface);
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-lg, 16px);
   box-shadow: var(--shadow-whisper);
 }
 
-/* Flat Metric Strip for Indikator Mutu & Executive Dashboards */
+.aureka-canvas .panel,
+.aureka-canvas .portal {
+  padding: 20px;
+}
+
+.aureka-canvas .portal-card {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  border-radius: 12px;
+  box-shadow: none;
+}
+
+/* Mathematically Clean Flat Metric Strip (1px hairline grid, works for 2/3/4/5 cards) */
 .qlw-kpi-strip,
 .aureka-kpi-strip {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  background: var(--bg-surface);
+  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+  gap: 1px;
+  background: var(--border-hairline);
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-lg, 16px);
   box-shadow: var(--shadow-whisper);
   overflow: hidden;
-  gap: 0;
 }
 
 .qlw-kpi-strip .qlw-kpi-card,
 .aureka-kpi-strip .aureka-kpi-card {
+  background: var(--bg-surface);
   border: none;
   border-radius: 0;
   box-shadow: none;
-  border-right: 1px solid var(--border-hairline);
   padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
 }
 
-.qlw-kpi-strip .qlw-kpi-card:last-child,
-.aureka-kpi-strip .aureka-kpi-card:last-child {
-  border-right: none;
+.qlw-kpi-label,
+.aureka-kpi-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-tertiary);
 }
 
-/* Density-aware full-width tables across all modules */
-.qlw-table td,
-.portal-table td,
-table.data-table td {
-  padding-top: var(--row-py, 14px);
-  padding-bottom: var(--row-py, 14px);
-  padding-left: var(--row-px, 14px);
-  padding-right: var(--row-px, 14px);
-  font-size: var(--cell-font-size, 13.5px);
-  border-bottom: 1px solid var(--border-hairline);
-  border-left: none;
-  border-right: none;
+.qlw-kpi-value,
+.aureka-kpi-value {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+.qlw-kpi-value.is-warn {
+  color: var(--warn);
+}
+.qlw-kpi-value.is-ok {
+  color: var(--success);
 }
 
-.qlw-table th,
-.portal-table th,
-table.data-table th {
+/* Eliminate Permanent Double-Scroll & Broken Sticky Right Pane Across ALL Modules */
+.qlw-split-pane {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.qlw-pane-left,
+.qlw-pane-right {
+  position: static !important;
+  top: auto !important;
+  max-height: none !important;
+  overflow: visible !important;
+  min-width: 0;
+  padding: 16px 18px;
+}
+
+.qlw-segmented {
+  display: inline-grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px;
+  padding: 3px;
+  border-radius: 11px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  width: min(320px, 100%);
+}
+.qlw-seg-btn {
+  height: 32px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+.qlw-seg-btn.is-active {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-weight: 600;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+
+/* Density-Aware, Horizontal-Swipeable Full-Width Tables Across All Modules */
+.qlw-table-wrap,
+.aureka-canvas .table-scroll,
+.rr-table-wrap {
+  max-height: none !important;
+  overflow-x: auto !important;
+  overflow-y: visible !important;
+  -webkit-overflow-scrolling: touch;
+  border: 1px solid var(--border-hairline);
+  border-radius: 12px;
+  background: var(--bg-surface);
+}
+
+.qlw-table,
+.aureka-canvas .portal-table,
+.aureka-canvas .table,
+.rr-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.qlw-table thead th,
+.aureka-canvas .portal-table thead th,
+.aureka-canvas .table thead th,
+.rr-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 5;
   background: var(--bg-subtle);
   color: var(--text-tertiary);
   font-weight: 600;
   font-size: 11.5px;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.025em;
   text-transform: uppercase;
+  padding: 11px var(--row-px, 14px);
   border-bottom: 1px solid var(--border-hairline);
-  position: sticky;
-  top: 0;
-  z-index: 2;
+  white-space: nowrap;
+  text-align: left;
 }
 
-.qlw-row:hover {
+.qlw-table tbody td,
+.aureka-canvas .portal-table tbody td,
+.aureka-canvas .table tbody td,
+.rr-table tbody td {
+  padding: var(--row-py, 14px) var(--row-px, 14px);
+  font-size: var(--cell-font-size, 13.5px);
+  line-height: 1.45;
+  color: var(--text-primary);
+  border-bottom: 1px solid var(--border-hairline);
+  border-left: none;
+  border-right: none;
+  vertical-align: middle;
+}
+
+.qlw-table tbody tr:last-child td,
+.aureka-canvas .portal-table tbody tr:last-child td,
+.aureka-canvas .table tbody tr:last-child td,
+.rr-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.qlw-row:hover td,
+.aureka-canvas .portal-table tbody tr:hover td,
+.aureka-canvas .table tbody tr:hover td,
+.rr-row:hover td {
   background: var(--bg-subtle);
 }
 
-.qlw-row.selected-row {
+.qlw-row.selected-row td {
   background: var(--accent-tint);
+}
+.qlw-row.selected-row td:first-child {
   box-shadow: inset 3px 0 0 var(--accent);
 }
 
-/* Calm semantic badges (no neon rainbow) */
+/* Calm Semantic Badges & Disciplined Primary Buttons */
 .qlw-badge.is-ok {
   background: var(--success-soft);
   color: var(--success);
@@ -2490,6 +2614,7 @@ table.data-table th {
   background: var(--warn-bg);
   color: var(--warn);
 }
+.qlw-badge.is-bad,
 .qlw-badge.is-danger {
   background: var(--danger-soft);
   color: var(--danger);
@@ -2499,45 +2624,212 @@ table.data-table th {
   color: var(--accent);
 }
 
-/* Primary action button disciplined to single Opsi C accent */
 .qlw-btn-primary,
+.btn.primary,
 button.primary {
   background: var(--accent);
   color: var(--on-brand, #FFFFFF);
   border: 1px solid transparent;
-  border-radius: var(--aureka-control-radius, 10px);
+  border-radius: 10px;
   font-weight: 600;
 }
 .qlw-btn-primary:hover,
+.btn.primary:hover,
 button.primary:hover {
   background: var(--accent-hover);
 }
 
-@media (max-width: 900px) {
+.qlw-btn-outline {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+}
+.qlw-btn-outline:hover {
+  background: var(--bg-subtle);
+}
+
+.qlw-search-input,
+.qlw-select,
+.qlw-input {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  color: var(--text-primary);
+}
+.qlw-search-input:focus,
+.qlw-select:focus,
+.qlw-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--brand-ring);
+  outline: none;
+}
+
+/* Unified QLW Modal (matches Opsi C z-index 120 & iOS Mobile Bottom Sheet) */
+.qlw-modal-backdrop {
+  z-index: 120;
+  background: var(--overlay);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.qlw-modal {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-radius: 18px;
+  box-shadow: var(--shadow-sheet);
+}
+.qlw-modal-header,
+.qlw-modal-footer {
+  background: var(--bg-surface);
+  border-color: var(--border-hairline);
+}
+
+/* Live Indicators Grid in Full-Width Mode (clean 2-3 col grid on desktop!) */
+.qlw-live-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
+}
+.qlw-detail-scores {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 10px;
+}
+
+/* ---- TABLET WORKSHEET BREAKPOINT (<= 1024px) ---- */
+@media (max-width: 1024px) {
   .qlw-kpi-strip,
   .aureka-kpi-strip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .qlw-form-grid,
+  .qlw-ind-form-grid,
+  .cp-adaptive-layout {
+    grid-template-columns: 1fr;
+  }
 }
 
+/* ---- MOBILE iOS WORKSHEET BREAKPOINT (<= 768px) ---- */
+@media (max-width: 768px) {
+  .aureka-canvas .panel,
+  .aureka-canvas .portal,
+  .qlw-cmd-header,
+  .qlw-pane-left,
+  .qlw-pane-right {
+    padding: 14px;
+    border-radius: 14px;
+  }
 
-/* =========================================================================
-   OPSI C: FULL-WIDTH TABLE & ZERO DOUBLE-SCROLL LAYOUT
-   ========================================================================= */
-.qlw-split-pane {
-  display: grid !important;
-  grid-template-columns: minmax(0, 1fr) !important;
-  gap: 16px !important;
+  .qlw-cmd-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+  .qlw-cmd-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+  }
+  .qlw-cmd-actions .qlw-btn-primary {
+    grid-column: 1 / -1;
+    height: 44px;
+    font-size: 14.5px;
+  }
+  .qlw-cmd-actions .qlw-btn {
+    height: 42px;
+  }
+
+  .qlw-kpi-strip,
+  .aureka-kpi-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-radius: 14px;
+  }
+  .qlw-kpi-strip .qlw-kpi-card,
+  .aureka-kpi-strip .aureka-kpi-card {
+    padding: 12px 14px;
+  }
+  .qlw-kpi-value,
+  .aureka-kpi-value {
+    font-size: 20px;
+  }
+
+  .qlw-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .qlw-search-wrap {
+    min-width: 0;
+    width: 100%;
+  }
+  .qlw-search-input,
+  .qlw-select,
+  .qlw-input {
+    font-size: 16px;
+    height: 44px;
+    width: 100%;
+    max-width: none;
+  }
+  .qlw-row-counter {
+    margin-left: 0;
+    font-size: 12px;
+  }
+
+  .qlw-segmented {
+    width: 100%;
+  }
+  .qlw-seg-btn {
+    height: 36px;
+  }
+
+  .qlw-live-list,
+  .qlw-detail-scores {
+    grid-template-columns: 1fr;
+  }
+
+  .qlw-pagination {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .qlw-pagination .qlw-btn {
+    height: 42px;
+    padding: 0 12px;
+  }
+
+  /* Native iOS Full-Width Bottom Sheet for QLW Create/Edit/Delete Modals */
+  .qlw-modal-backdrop {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding: 0;
+  }
+  .qlw-modal,
+  .qlw-modal-sm {
+    width: 100%;
+    max-width: 100%;
+    max-height: 92dvh;
+    border-radius: 22px 22px 0 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    animation: aurekaSlideUp 240ms var(--aureka-sheet-ease) both;
+  }
+  .qlw-modal-header {
+    padding: 14px 16px;
+  }
+  .qlw-modal-body {
+    padding: 14px 16px;
+  }
+  .qlw-modal-footer {
+    padding: 12px 16px;
+  }
+  .qlw-modal-footer .qlw-btn {
+    height: 44px;
+    flex: 1;
+  }
+
+  .portal-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
-.qlw-pane-master,
-.qlw-pane-detail {
-  max-height: none !important;
-  overflow: visible !important;
-}
-
-.qlw-table-wrap {
-  max-height: none !important;
-  overflow-x: auto !important;
-  overflow-y: visible !important;
-}
