@@ -138,7 +138,7 @@ pub fn UnitLogbook(
     catalog: std::sync::Arc<Value>,
     login: RwSignal<Option<aureka_engine::native_session::Login>>,
 ) -> impl IntoView {
-    let schema: Value = serde_json::from_str(SCHEMA).expect("validated 2027 schema");
+    let schema: Value = serde_json::from_str(SCHEMA).unwrap_or_default();
     let years = available_years(&catalog);
     let initial_year = years.first().copied().unwrap_or(2027);
     let year = RwSignal::new(initial_year);

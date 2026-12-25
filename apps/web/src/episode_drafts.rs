@@ -162,7 +162,7 @@ pub fn EpisodeDrafts(
                 return view!{<DraftForm login=login room=room year=year state=state record=record close=Callback::new(move|()|load())/>}.into_any()
             }
             let new=json!({"id":state["id"],"revision":0,"fields":{},"answers":{}});
-            let records=state["drafts"].as_array().unwrap();
+            let records = state["drafts"].as_array().map(Vec::as_slice).unwrap_or(&[]);
             let grid=if records.is_empty(){
                 register_status(&headers,&title,"Belum ada draf.").into_any()
             }else{
@@ -177,7 +177,7 @@ pub fn EpisodeDrafts(
                         }
                         let value=match key.as_str() {
                             "No."=>(i+1).to_string(),
-                            "Indikator terisi" | "Pengukuran terisi"=>d["answers"].as_object().unwrap().len().to_string(),
+                            "Indikator terisi" | "Pengukuran terisi"=>d["answers"].as_object().map_or(0, |o| o.len()).to_string(),
                             "Status"=>if current{"Draf"}else{"Profil berubah"}.to_owned(),
                             _=>{
                                 let stored = text(&d["fields"][key.as_str()]).to_owned();
@@ -225,13 +225,16 @@ fn DraftForm(
         invalid.set(String::new());
         message.set(String::new());
     };
-    let schema: Value = serde_json::from_str(episode::LAYOUTS).expect("checked unit layout");
+    let schema: Value = serde_json::from_str(episode::LAYOUTS).unwrap_or_default();
     let room_fields = schema[room.to_string()]["fields"]
         .as_array()
         .cloned()
         .unwrap_or_default();
     let req_fields = episode::required_fields(room);
-    let profiles = state["profiles"].as_array().unwrap();
+    let profiles = state["profiles"]
+        .as_array()
+        .map(Vec::as_slice)
+        .unwrap_or(&[]);
     let today_default = format!("{year}-01-01");
     let inputs=room_fields.iter().map(|v|{
         let name=text(&v[0]).to_owned();
@@ -257,9 +260,11 @@ fn DraftForm(
             changed();
             if check_dx {
                 fields.with_untracked(|f|answers.update(|a| {
-                    let before = a.as_object().unwrap().len();
-                    remove_inactive(catalog["profiles"].as_array().unwrap(), f, a);
-                    if a.as_object().unwrap().len() < before {
+                    let before = a.as_object().map_or(0, |o| o.len());
+                    if let Some(profs) = catalog["profiles"].as_array() {
+                        remove_inactive(profs, f, a);
+                    }
+                    if a.as_object().map_or(0, |o| o.len()) < before {
                         message.set("Jawaban yang tidak berlaku untuk diagnosis ini telah dihapus.".into());
                     }
                 }));
@@ -307,7 +312,7 @@ fn DraftForm(
                     answers.update(|a|match stock.as_str(){
                         "none"=>a[&key]=json!({"answer":"Tidak terjadi kekosongan obat","code":1,"free_text":""}),
                         "event"=>a[&key]=json!({"answer":"Terjadi kekosongan obat","code":3,"free_text":""}),
-                        _=>{a.as_object_mut().unwrap().remove(&key);}
+                        _=>{if let Some(obj) = a.as_object_mut() { obj.remove(&key); }}
                     });changed();
                 }>
                     <option value="">"Belum diamati"</option>
@@ -331,7 +336,7 @@ fn DraftForm(
             {title}
             <select prop:value=selection on:change=move|ev|{
                 let value=event_target_value(&ev).parse::<usize>().ok().and_then(|i|options.get(i));
-                answers.update(|a|{if let Some(c)=value{a[&code]=json!({"answer":c.answer,"code":c.code})}else{a.as_object_mut().unwrap().remove(&code);}});
+                answers.update(|a|{if let Some(c)=value{a[&code]=json!({"answer":c.answer,"code":c.code})}else if let Some(obj)=a.as_object_mut(){obj.remove(&code);}});
                 changed();
             }><option value="">"Belum dinilai"</option>{choices}</select>
         </label>}.into_any()
@@ -358,8 +363,12 @@ fn DraftForm(
             }
         }
         let mut active = answers.get_untracked();
-        remove_inactive(state["profiles"].as_array().unwrap(), &values, &mut active);
-        if state["profiles"].as_array().unwrap().iter().any(|p| {
+        let profs = state["profiles"]
+            .as_array()
+            .map(Vec::as_slice)
+            .unwrap_or(&[]);
+        remove_inactive(profs, &values, &mut active);
+        if profs.iter().any(|p| {
             let answer = &active[text(&p["code"])];
             p["input_mode"] == "free_text_event"
                 && answer["code"] == 3
