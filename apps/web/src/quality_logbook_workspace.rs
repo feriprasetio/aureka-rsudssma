@@ -1132,11 +1132,17 @@ pub fn QualityLogbookWorkspace(
                                 class="qlw-search-input"
                                 placeholder="Cari Nama Pasien, No. RM, Diagnosa, Dokter, atau Unit..."
                                 prop:value=move || search_query.get()
-                                on:input=move |ev| set_search_query.set(event_target_value(&ev))
+                                on:input=move |ev| {
+                                    let val = event_target_value(&ev);
+                                    set_search_query.set(val.clone());
+                                    set_current_page.set(0);
+                                    set_applied_search.set(val);
+                                }
                                 on:keydown=move |ev| {
-                                    if ev.key() == "Enter" {
+                                    if ev.key() == "Escape" {
+                                        set_search_query.set(String::new());
+                                        set_applied_search.set(String::new());
                                         set_current_page.set(0);
-                                        set_applied_search.set(search_query.get());
                                     }
                                 }
                             />
@@ -1170,15 +1176,6 @@ pub fn QualityLogbookWorkspace(
                                 view! { <option value=v>{*name}</option> }
                             }).collect_view()}
                         </select>
-
-                        <button
-                            type="button"
-                            class="qlw-btn qlw-btn-outline"
-                            on:click=move |_| {
-                                set_current_page.set(0);
-                                set_applied_search.set(search_query.get());
-                            }
-                        >"Cari"</button>
 
                         <span class="qlw-row-counter">
                             {move || {
@@ -1279,6 +1276,7 @@ pub fn QualityLogbookWorkspace(
                                                 .or_else(|| row.fields["Dokter"].as_str())
                                                 .unwrap_or("-")
                                                 .to_string();
+                                            let diag_title = diag.clone();
                                             let computed = compute_room_values(row.room, &row.fields, &schema_for_table);
                                             let calc_text = computed
                                                 .into_iter()
@@ -1290,6 +1288,7 @@ pub fn QualityLogbookWorkspace(
                                                 .unwrap_or_else(|| "—".to_string());
                                             let answered = row.answers.as_object().map(|m| m.len()).unwrap_or(0);
                                             let status_label = compact_status_label(&row.status);
+                                            let status_title = row.status.clone();
                                             let status_cls = match row.status.as_str() {
                                                 "imported" => "qlw-badge is-info",
                                                 "ready" | "validated" | "submitted" => "qlw-badge is-ok",
@@ -1311,16 +1310,16 @@ pub fn QualityLogbookWorkspace(
                                                 >
                                                     <td class="qlw-num">{date_str}</td>
                                                     <td>
-                                                        <div class="qlw-cell-main">{subject}</div>
-                                                        {(!rm.is_empty()).then(|| view! { <div class="qlw-cell-sub">{rm}</div> })}
+                                                        <div class="qlw-cell-main privacy-mask">{subject}</div>
+                                                        {(!rm.is_empty()).then(|| view! { <div class="qlw-cell-sub privacy-mask">{rm}</div> })}
                                                     </td>
-                                                    <td class="qlw-cell-diag">{diag}</td>
+                                                    <td class="qlw-cell-diag" title=diag_title>{diag}</td>
                                                     <td class="qlw-cell-calc">{calc_text}</td>
                                                     <td class="qlw-num">
                                                         <span class="qlw-badge is-neutral">{format!("{answered}/{ind_count}")}</span>
                                                     </td>
-                                                    <td><span class=status_cls>{status_label}</span></td>
-                                                    <td class="qlw-col-actions" on:click=move |ev| ev.stop_propagation()>
+                                                    <td><span class=status_cls title=status_title>{status_label}</span></td>
+                                                    <td class="qlw-col-actions qlw-edit-only" on:click=move |ev| ev.stop_propagation()>
                                                         <button
                                                             type="button"
                                                             class="qlw-btn-ghost"

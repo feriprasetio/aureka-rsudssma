@@ -916,7 +916,10 @@ pub fn AurekaApp() -> impl IntoView {
                                 move || role_label.clone()
                             })
                             unit_label=Signal::derive(move || {
-                                if let Some(rid) = user_room_id {
+                                let cur = selected_unit.get();
+                                if !cur.is_empty() {
+                                    cur
+                                } else if let Some(rid) = user_room_id {
                                     catalog
                                         .get()
                                         .rooms
@@ -925,7 +928,7 @@ pub fn AurekaApp() -> impl IntoView {
                                         .map(|r| r.name)
                                         .unwrap_or_else(|| format!("Ruang {rid}"))
                                 } else {
-                                    "Semua Unit (38)".to_string()
+                                    "Semua Unit".to_string()
                                 }
                             })
                             on_request_logout=Callback::new(move |_| set_logout_confirm_open.set(true))
@@ -966,20 +969,20 @@ pub fn AurekaApp() -> impl IntoView {
                                             <span class="aureka-kpi-value">"Aktif"</span>
                                         </div>
                                         <div class="aureka-kpi-card">
-                                            <span class="aureka-kpi-label">"Sumber Data Neon"</span>
-                                            <span style="font-size:13px;font-weight:600;word-break:break-word">{neon_table}</span>
+                                            <span class="aureka-kpi-label">"Sumber Data"</span>
+                                            <span class="aureka-kpi-meta-code">{neon_table}</span>
                                         </div>
                                         <div class="aureka-kpi-card">
                                             <span class="aureka-kpi-label">"Periode Aktif"</span>
                                             <span class="aureka-kpi-value tabular-nums">{move || selected_year.get()}</span>
                                         </div>
                                     </div>
-                                    <section class="card" style="padding:20px;display:flex;flex-direction:column;gap:10px">
-                                        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
-                                            <h2 style="margin:0;font-size:17px">{title}</h2>
+                                    <section class="card aureka-domain-card">
+                                        <div class="aureka-domain-card-head">
+                                            <h2>{title}</h2>
                                             <span class="chip info">{neon_table}</span>
                                         </div>
-                                        <p style="margin:0;font-size:13.5px;color:var(--muted)">{scope_note}</p>
+                                        <p class="aureka-domain-card-desc">{scope_note}</p>
                                     </section>
                                 }
                                 .into_any()
@@ -987,12 +990,12 @@ pub fn AurekaApp() -> impl IntoView {
 
                             view! {
                                 <Show when=move || !current_tabs.get().is_empty()>
-                                    <nav
-                                        class="aureka-subtab-bar"
-                                        role="tablist"
-                                        aria-label="Navigasi tab modul"
-                                        style="padding:8px 20px;border-bottom:1px solid var(--border);background:var(--surface)"
-                                    >
+                                    <div class="aureka-subtab-wrap">
+                                        <nav
+                                            class="aureka-subtab-bar"
+                                            role="tablist"
+                                            aria-label="Navigasi tab modul"
+                                        >
                                         {move || {
                                             current_tabs.get().into_iter().map(|tab| {
                                                 let tab_id_active = tab.id.clone();
@@ -1010,7 +1013,8 @@ pub fn AurekaApp() -> impl IntoView {
                                                 }
                                             }).collect_view()
                                         }}
-                                    </nav>
+                                        </nav>
+                                    </div>
                                 </Show>
 
                                 <Show when=move || !current_subtabs.get().is_empty()>
