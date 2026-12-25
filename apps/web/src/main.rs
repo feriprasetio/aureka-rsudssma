@@ -19,11 +19,8 @@ mod risk_workspace;
 #[cfg(target_arch = "wasm32")]
 mod safety_workspace;
 
-#[cfg(any(test, target_arch = "wasm32"))]
-mod patient_aggregate;
-
 #[cfg(target_arch = "wasm32")]
-mod patient_patterns;
+mod patient_register_workspace;
 
 #[cfg(target_arch = "wasm32")]
 mod public_preview;
@@ -104,9 +101,6 @@ mod clinical_pathway_advisory;
 mod clinical_audit_workspace;
 
 #[cfg(target_arch = "wasm32")]
-mod realcost_workspace;
-
-#[cfg(target_arch = "wasm32")]
 mod extended_quality_workspace;
 
 #[cfg(target_arch = "wasm32")]
@@ -152,7 +146,6 @@ mod quality_review_workspace;
 mod preview {
     use crate::actionable_dashboard::ActionableDashboard;
     use crate::clinical_workspace::{ClinicalWorkspace, diagnosis_slug};
-    use crate::patient_aggregate::PatientAggregate;
     use crate::quality_aggregate::QualityAggregate;
     use crate::risk_workspace::RiskWorkspace;
     use crate::workspace_navigation::{
@@ -828,7 +821,7 @@ mod preview {
                                     {(destination.module == Module::Settings && !matches!(destination.section.as_str(), "appearance" | "legal"))
                                         .then(|| view! { <crate::account_workspace::AccountWorkspace section=destination.section.clone()/> })}
                                     {(destination.module == Module::Clinical && destination.section == "realcost")
-                                        .then(|| view! { <crate::realcost_workspace::RealcostWorkspace/> })}
+                                        .then(|| view! { <crate::patient_register_workspace::PatientPatternsLive section="realcost".to_string() api_origin=String::new() auth_token=String::new() rooms=Vec::new() is_superadmin=false default_room_id=None/> })}
                                     {(destination.module == Module::Clinical && matches!(destination.section.as_str(), "audit-clinical" | "audit-death" | "result-clinical-death"))
                                         .then(|| view! { <crate::clinical_audit_workspace::ClinicalAuditWorkspace section=destination.section.clone()/> })}
                                     {(destination.module == Module::Safety && matches!(destination.section.as_str(), "overview" | "investigation" | "fmea-reactive" | "survey" | "responses"))
@@ -839,8 +832,10 @@ mod preview {
                                         .then(|| view! { <crate::program_workspace::ProgramWorkspace section=destination.section.clone()/> })}
                                     {(destination.module == Module::Staff && matches!(destination.section.as_str(), "" | "directory" | "team" | "training" | "student-orientation" | "fppe"))
                                         .then(|| view! { <crate::workforce_workspace::WorkforceWorkspace section=destination.section.clone()/> })}
-                                    {(destination.module == Module::Patients && matches!(destination.section.as_str(), "directory" | "patterns" | "readmisi" | "visite" | "pemulangan" | "case-mix"))
-                                        .then(|| view! { <crate::patient_patterns::PatientPatterns section=destination.section.clone()/> })}
+                                    {(destination.module == Module::Patients && destination.section == "directory")
+                                        .then(|| view! { <crate::patient_register_workspace::PatientDirectoryLive api_origin=String::new() auth_token=String::new() rooms=Vec::new() is_superadmin=false default_room_id=None/> })}
+                                    {(destination.module == Module::Patients && matches!(destination.section.as_str(), "patterns" | "readmisi" | "visite" | "pemulangan" | "case-mix" | "icd" | "los"))
+                                        .then(|| view! { <crate::patient_register_workspace::PatientPatternsLive section=destination.section.clone() api_origin=String::new() auth_token=String::new() rooms=Vec::new() is_superadmin=false default_room_id=None/> })}
                                     {(destination.module == Module::Settings && destination.section == "legal")
                                         .then(|| view! { <crate::legal_workspace::LegalWorkspace/> })}
                                     {(destination.module == Module::Quality && matches!(destination.section.as_str(), "profile-indicators" | "quality-reconciliation" | "audit-indicators"))
@@ -854,8 +849,6 @@ mod preview {
                                     {(destination.module == Module::Insights).then(|| view! { <crate::document_preview::ReportStudio/> })}
                                     {(destination.module == Module::Staff && matches!(destination.section.as_str(),"training"|"student-orientation")).then(|| view! { <crate::document_preview::CertificateLayoutEditor orientation=destination.section=="student-orientation"/> })}
                                     {show_quality.then(|| view! { <QualityAggregate/> })}
-                                    {(destination.module == Module::Patients && matches!(destination.section.as_str(), "icd" | "los"))
-                                        .then(|| view! { <PatientAggregate/> })}
                                     {(destination.module == Module::Quality && destination.section == "spm")
                                         .then(|| view! { <crate::workspace_forms::SpmForm/> })}
                                     {(destination.module == Module::Safety && destination.section == "incidents")

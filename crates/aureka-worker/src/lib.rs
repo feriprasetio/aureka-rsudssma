@@ -26,6 +26,8 @@ mod native_auth;
 mod native_auth_routes;
 #[cfg(any(target_arch = "wasm32", test))]
 mod neon_token;
+#[cfg(target_arch = "wasm32")]
+mod patient_register_routes;
 #[cfg(any(target_arch = "wasm32", test))]
 mod pmkp_report;
 #[cfg(target_arch = "wasm32")]
@@ -202,6 +204,9 @@ mod edge {
         }
         if path == crate::logbook_records_routes::PATH {
             return crate::logbook_records_routes::dispatch(req, &env).await;
+        }
+        if crate::patient_register_routes::handles(&path) {
+            return crate::patient_register_routes::dispatch(req, &env).await;
         }
         if path == aureka_engine::episode::PATH {
             return crate::episode_routes::dispatch(req, &env).await;

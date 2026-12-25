@@ -1114,11 +1114,24 @@ pub fn AurekaApp() -> impl IntoView {
                                                 "aureka_quality.quality_records & aureka_automation.daily_reports",
                                                 "Ringkasan eksekutif capaian mutu, keselamatan pasien, dan kinerja rumah sakit periode berjalan.",
                                             ),
-                                            "patients-overview" => domain_view(
-                                                "Ikhtisar Register Pasien",
-                                                "aureka_quality.v_register_pasien_index (READ-ONLY VIEW)",
-                                                "Ikhtisar episode pasien yang diturunkan langsung (read-only) dari Logbook Indikator tanpa duplikasi tabel.",
-                                            ),
+                                            "patients-overview" => {
+                                                let rooms_vec: Vec<(i64, String)> = catalog
+                                                    .get()
+                                                    .rooms
+                                                    .into_iter()
+                                                    .map(|rm| (rm.id, rm.name))
+                                                    .collect();
+                                                view! {
+                                                    <crate::patient_register_workspace::PatientRegisterOverview
+                                                        api_origin=api_origin().to_string()
+                                                        auth_token=user_token.clone()
+                                                        rooms=rooms_vec
+                                                        is_superadmin=is_sa
+                                                        default_room_id=user_room_id
+                                                    />
+                                                }
+                                                .into_any()
+                                            }
                                             "clinical-overview" => domain_view(
                                                 "Ikhtisar Kinerja Klinis",
                                                 "aureka_quality.clinical_pathway_audits, audit_medis, oppe_assessments",
@@ -1165,15 +1178,47 @@ pub fn AurekaApp() -> impl IntoView {
                                                     </div>
                                                 </section>
                                             }.into_any(),
-                                            "patient-directory" => view! {
-                                                <crate::patient_aggregate::PatientAggregate/>
-                                            }.into_any(),
-                                            "patient-patterns" | "realcost" => {
-                                                if tab == "realcost" {
-                                                    view! { <crate::realcost_workspace::RealcostWorkspace/> }.into_any()
-                                                } else {
-                                                    view! { <crate::patient_patterns::PatientPatterns section=tab/> }.into_any()
+                                            "patient-directory" => {
+                                                let rooms_vec: Vec<(i64, String)> = catalog
+                                                    .get()
+                                                    .rooms
+                                                    .into_iter()
+                                                    .map(|rm| (rm.id, rm.name))
+                                                    .collect();
+                                                view! {
+                                                    <crate::patient_register_workspace::PatientDirectoryLive
+                                                        api_origin=api_origin().to_string()
+                                                        auth_token=user_token.clone()
+                                                        rooms=rooms_vec
+                                                        is_superadmin=is_sa
+                                                        default_room_id=user_room_id
+                                                    />
                                                 }
+                                                .into_any()
+                                            }
+                                            "patient-patterns" | "realcost" => {
+                                                let rooms_vec: Vec<(i64, String)> = catalog
+                                                    .get()
+                                                    .rooms
+                                                    .into_iter()
+                                                    .map(|rm| (rm.id, rm.name))
+                                                    .collect();
+                                                let section = if r.slug == "realcost" && tab.is_empty() {
+                                                    "realcost".to_string()
+                                                } else {
+                                                    tab
+                                                };
+                                                view! {
+                                                    <crate::patient_register_workspace::PatientPatternsLive
+                                                        section=section
+                                                        api_origin=api_origin().to_string()
+                                                        auth_token=user_token.clone()
+                                                        rooms=rooms_vec
+                                                        is_superadmin=is_sa
+                                                        default_room_id=user_room_id
+                                                    />
+                                                }
+                                                .into_any()
                                             }
                                             "clinical-pathway" => {
                                                 if tab == "ppk" {

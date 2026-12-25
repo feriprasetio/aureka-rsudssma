@@ -288,6 +288,70 @@ test("logbook-records supports OPTIONS 204, optional month filter, and aggregate
   }
 });
 
+test("patients/summary and patients/directory support OPTIONS 204, validation, and Neon RPC forwarding",async()=>{
+  const summaryPath="/api/v1/patients/summary";
+  const dirPath="/api/v1/patients/directory";
+  for(const path of [summaryPath,dirPath]){
+    const pre=await gateway.fetch(req(path,"OPTIONS",{"Access-Control-Request-Method":"POST","Access-Control-Request-Headers":"authorization, content-type"}),{});
+    assert.equal(pre.status,204);
+    assert.equal(pre.headers.get("Access-Control-Allow-Origin"),origin);
+    assert.equal(pre.headers.get("Access-Control-Allow-Methods"),"POST");
+  }
+  const origFetch=globalThis.fetch;
+  const calls=[];
+  globalThis.fetch=async(url,init)=>{
+    const body=JSON.parse(init.body);
+    calls.push({url,body});
+    if(body.query.includes("patient_register_summary")){
+      return Response.json({
+        rows:[[JSON.stringify({
+          status:200,profile_year:2026,room_id:null,month:5,
+          overview:{total_episodes:42,unique_patients:30,units_with_data:4,valid_mrn:38,diagnosis_available:40,icd10_coded:25,los_count:20,los_mean:3.2,los_median:3.0,monthly:[],by_unit:[]},
+          icd10:[],los:{count:20,mean:3.2,median:3.0,p25:2.0,p75:4.0,bands:[]},
+          readmission:{eligible_episodes:38,repeat_30d:2,rate_pct:5.26,same_day_or_overlap:1},
+          visite:{total_observations:20,dpjp_count:5,by_unit:[]},
+          discharge:{total_observations:15,time_observations:0,mean_minutes:null,median_minutes:null,distribution:[]},
+          realcost:{matched_episodes:10,total_tarif_rs:1000000,total_tariff_inacbg:1200000,total_selisih:200000,by_unit:[],top_inacbg:[]}
+        })]]
+      });
+    }
+    return Response.json({
+      rows:[[JSON.stringify({
+        status:200,profile_year:2026,room_id:27,month:null,total:1,limit:50,offset:0,
+        rows:[{patient_key:"RM001",mrn:"001",patient_name:"Pasien Uji",episode_count:2,unit_count:1,units:["IGD"],first_date:"2026-01-10",last_date:"2026-02-01",latest_diagnosis:"Demam",latest_icd10:"R50",latest_dpjp:"dr. A",avg_los:2.5,has_readmission_30d:true,recent_episodes:[]}]
+      })]]
+    });
+  };
+  try{
+    const env={WORKSHEET_DATABASE_URL:"postgresql://aureka_worksheet_runtime:secret@ep-test-1.c-5.ap-southeast-1.aws.neon.tech/neondb"};
+    const post=(path,body)=>gateway.fetch(new Request(host+path,{
+      method:"POST",body:JSON.stringify(body),
+      headers:{Origin:origin,"Content-Type":"application/json","CF-Connecting-IP":"192.0.2.1",Authorization:"Bearer "+"a".repeat(64)}
+    }),env);
+    assert.equal((await post(summaryPath,{profile_year:2025})).status,400);
+    assert.equal((await post(summaryPath,{profile_year:2026,room_id:99})).status,400);
+    assert.equal((await post(summaryPath,{profile_year:2026,month:13})).status,400);
+    const sumOk=await post(summaryPath,{profile_year:2026,room_id:null,month:5});
+    assert.equal(sumOk.status,200);
+    const sumData=await sumOk.json();
+    assert.equal(sumData.overview.total_episodes,42);
+    assert.equal(calls[0].body.params[1],"2026");
+    assert.equal(calls[0].body.params[2],null);
+    assert.equal(calls[0].body.params[3],"5");
+
+    assert.equal((await post(dirPath,{profile_year:2026,offset:-1})).status,400);
+    const dirOk=await post(dirPath,{profile_year:2026,room_id:27,search:"Pasien",limit:50,offset:0});
+    assert.equal(dirOk.status,200);
+    const dirData=await dirOk.json();
+    assert.equal(dirData.total,1);
+    assert.equal(dirData.rows[0].patient_key,"RM001");
+    assert.equal(calls[1].body.params[2],"27");
+    assert.equal(calls[1].body.params[4],"Pasien");
+  }finally{
+    globalThis.fetch=origFetch;
+  }
+});
+
 test("safety routes allow OPTIONS 204, ?period=YYYY on recap, and bounded JSON on submit",async()=>{
   for(const [path,method] of [
     ["/api/safety/survey/recap","GET"],
