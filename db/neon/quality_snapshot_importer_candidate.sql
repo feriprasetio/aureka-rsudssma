@@ -49,7 +49,7 @@ REVOKE CREATE ON SCHEMA aureka_quality_v1 FROM aureka_quality_snapshot_executor;
 ALTER FUNCTION aureka_quality_v1.apply_aggregate_manifest(uuid,bigint,integer,bigint,text,timestamptz,boolean,jsonb)
     SECURITY DEFINER;
 ALTER FUNCTION aureka_quality_v1.apply_aggregate_manifest(uuid,bigint,integer,bigint,text,timestamptz,boolean,jsonb)
-    SET search_path = pg_catalog, pg_temp;
+    SET search_path = pg_catalog;
 ALTER FUNCTION aureka_quality_v1.apply_aggregate_manifest(uuid,bigint,integer,bigint,text,timestamptz,boolean,jsonb)
     SET row_security = on;
 REVOKE ALL ON FUNCTION aureka_quality_v1.apply_aggregate_manifest(uuid,bigint,integer,bigint,text,timestamptz,boolean,jsonb) FROM PUBLIC;
