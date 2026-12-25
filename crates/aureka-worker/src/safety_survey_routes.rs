@@ -82,17 +82,13 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
     let digest = session_digest(&bearer);
     let path = req.path();
 
-    let limit_ok = env
-        .rate_limiter("SAFETY_RATE_LIMITER")
-        .ok()
-        .map(|rl| rl.limit(format!("safety:survey:{digest}")));
-    match limit_ok {
-        Some(fut) => match fut.await {
-            Ok(outcome) if outcome.success => {}
-            Ok(_) => return fail(AuthError::Limited, true),
-            Err(_) => return fail(AuthError::Unavailable, true),
-        },
-        None => return fail(AuthError::Unavailable, true),
+    let Ok(rl) = env.rate_limiter("SAFETY_RATE_LIMITER") else {
+        return fail(AuthError::Unavailable, true);
+    };
+    match rl.limit(format!("safety:survey:{digest}")).await {
+        Ok(outcome) if outcome.success => {}
+        Ok(_) => return fail(AuthError::Limited, true),
+        Err(_) => return fail(AuthError::Unavailable, true),
     }
 
     match (req.method(), path.as_str()) {
@@ -121,12 +117,13 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
                 Ok(c) => c,
                 Err(e) => return fail(e, true),
             };
-            if crate::static_check(&client, SAFETY_ROLE).await.is_err() {
+            if !crate::static_check(&client, SAFETY_ROLE).await {
                 return fail(AuthError::Unavailable, true);
             }
+            let params: [&(dyn tokio_postgres::types::ToSql + Sync); 2] = [&digest, &payload_str];
             let query = pin!(client.query_one(
                 "SELECT aureka_patient_safety.submit_culture_response($1, $2::text::jsonb)::text",
-                &[&digest, &payload_str],
+                &params,
             ));
             let timeout = pin!(Delay::from(Duration::from_secs(SAFETY_TIMEOUT_SECS)));
             let row = match select(query, timeout).await {
@@ -155,12 +152,13 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
                 Ok(c) => c,
                 Err(e) => return fail(e, true),
             };
-            if crate::static_check(&client, SAFETY_ROLE).await.is_err() {
+            if !crate::static_check(&client, SAFETY_ROLE).await {
                 return fail(AuthError::Unavailable, true);
             }
+            let params: [&(dyn tokio_postgres::types::ToSql + Sync); 2] = [&digest, &period];
             let query = pin!(client.query_one(
                 "SELECT aureka_patient_safety.list_culture_recap($1, $2)::text",
-                &[&digest, &period],
+                &params,
             ));
             let timeout = pin!(Delay::from(Duration::from_secs(SAFETY_TIMEOUT_SECS)));
             let row = match select(query, timeout).await {
