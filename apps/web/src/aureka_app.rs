@@ -68,35 +68,48 @@ fn parse_hash(hash: &str) -> Route {
 }
 
 fn is_known_slug(slug: &str) -> bool {
-    matches!(
-        slug,
-        "dashboard"
-            | "patient-directory"
-            | "patient-patterns"
-            | "realcost"
-            | "clinical-pathway"
-            | "clinical-death"
-            | "clinical-performance"
-            | "secretariat"
-            | "quality"
-            | "safety"
-            | "risk"
-            | "spm"
-            | "staff"
-            | "training-iht"
-            | "training-orientation"
-            | "certificates"
-            | "regulasi-sk"
-            | "regulasi-spo"
-            | "regulasi-profil"
-            | "executive-disposisi"
-            | "executive-rtl"
-            | "settings-account"
-            | "settings-system"
-            | "nara"
-            | "insights"
-            | "program-rtl"
-    )
+    let in_sidebar = crate::shell::sidebar::shell_nav_groups()
+        .iter()
+        .flat_map(|g| g.items.iter())
+        .any(|item| item.slug == slug);
+    in_sidebar
+        || matches!(
+            slug,
+            "dashboard"
+                | "dashboard-exec"
+                | "patients-overview"
+                | "clinical-overview"
+                | "pmkp-overview"
+                | "ops-overview"
+                | "diklat-overview"
+                | "gov-overview"
+                | "exec-overview"
+                | "patient-directory"
+                | "patient-patterns"
+                | "realcost"
+                | "clinical-pathway"
+                | "clinical-death"
+                | "clinical-performance"
+                | "secretariat"
+                | "quality"
+                | "safety"
+                | "risk"
+                | "spm"
+                | "staff"
+                | "training-iht"
+                | "training-orientation"
+                | "certificates"
+                | "regulasi-sk"
+                | "regulasi-spo"
+                | "regulasi-profil"
+                | "executive-disposisi"
+                | "executive-rtl"
+                | "settings-account"
+                | "settings-system"
+                | "nara"
+                | "insights"
+                | "program-rtl"
+        )
 }
 
 fn current_hash() -> String {
@@ -438,7 +451,7 @@ pub fn AurekaApp() -> impl IntoView {
     let init_mode = storage_get("aureka-mode").unwrap_or_else(|| "light".to_string());
     let init_unit = storage_get("aureka-unit").unwrap_or_else(|| "Semua Unit".to_string());
     let init_year = storage_get("aureka-year")
-        .filter(|y| y == "2026" || y == "2027")
+        .filter(|y| y.len() == 4 && y.starts_with("20") && y.bytes().all(|b| b.is_ascii_digit()))
         .unwrap_or_else(|| "2026".to_string());
     let init_collapsed = storage_get("aureka-sidebar-collapsed").as_deref() == Some("1");
     apply_theme_and_mode(&init_theme, &init_mode);
@@ -500,70 +513,28 @@ pub fn AurekaApp() -> impl IntoView {
                             parsed.profiles.len()
                         ));
                         set_catalog.set(parsed);
+                    } else {
+                        set_neon_status.set(
+                            "Respons katalog tidak dapat diproses — coba muat ulang".to_string(),
+                        );
                     }
                 }
-                Ok(r) if r.status() == 401 => {
-                    session_remove("aureka-session-token");
+                Ok(r) if matches!(r.status(), 401 | 403) => {
                     set_session.set(None);
                     set_neon_status.set("Sesi berakhir — silakan masuk kembali".to_string());
                 }
                 _ => {
-                    set_neon_status.set("Gagal memuat katalog indikator".to_string());
+                    set_neon_status.set(
+                        "Koneksi terganggu saat memuat katalog — sesi tetap aktif".to_string(),
+                    );
                 }
             }
             set_catalog_loading.set(false);
         });
     };
 
-    // Restore active session from sessionStorage and validate against Neon
-    Effect::new(move |_| {
-        if let Some(token) = session_get("aureka-session-token")
-            && !token.is_empty()
-        {
-            set_neon_status.set("Memverifikasi sesi Neon…".to_string());
-            spawn_local(async move {
-                let url = format!("{}/api/v1/managed/active", api_origin());
-                let resp = Request::get(&url)
-                    .header("Authorization", &format!("Bearer {token}"))
-                    .send()
-                    .await;
-                if let Ok(r) = resp
-                    && r.ok()
-                    && let Ok(val) = r.json::<Value>().await
-                {
-                    let email = val
-                        .get("email")
-                        .or_else(|| val.get("user").and_then(|u| u.get("email")))
-                        .and_then(|v| v.as_str())
-                        .unwrap_or("Pengguna AUREKA")
-                        .to_string();
-                    let role = val
-                        .get("role_code")
-                        .or_else(|| val.get("role"))
-                        .or_else(|| val.get("session").and_then(|s| s.get("role_code")))
-                        .and_then(|v| v.as_str())
-                        .unwrap_or("STAFF")
-                        .to_string();
-                    let primary_room_id =
-                        i64_any(&val, &["primary_room_id", "room_id"]).or_else(|| {
-                            val.get("session")
-                                .and_then(|s| i64_any(s, &["primary_room_id", "room_id"]))
-                        });
-                    set_session.set(Some(LiveSession {
-                        email,
-                        role,
-                        primary_room_id,
-                        token: token.clone(),
-                    }));
-                    set_neon_status.set("Terhubung ke Neon PostgreSQL".to_string());
-                    fetch_neon_catalog(token);
-                } else {
-                    session_remove("aureka-session-token");
-                    set_neon_status.set("Menunggu autentikasi".to_string());
-                }
-            });
-        }
-    });
+    // Scrub any legacy bearer token left in sessionStorage from older builds.
+    session_remove("aureka-session-token");
 
     let toggle_sidebar_desktop = move || {
         set_sidebar_collapsed.update(|v| {
@@ -768,7 +739,6 @@ pub fn AurekaApp() -> impl IntoView {
                                 .and_then(|s| i64_any(s, &["primary_room_id", "room_id"]))
                                 .or_else(|| i64_any(&val, &["primary_room_id", "room_id"]));
                             if !token.is_empty() {
-                                session_set("aureka-session-token", &token);
                                 set_session.set(Some(LiveSession {
                                     email: email.clone(),
                                     role,
@@ -776,7 +746,7 @@ pub fn AurekaApp() -> impl IntoView {
                                     token: token.clone(),
                                 }));
                                 set_auth_password.set(String::new());
-                                set_neon_status.set("Terhubung ke Neon PostgreSQL".to_string());
+                                set_neon_status.set("Sesi aktif".to_string());
                                 fetch_neon_catalog(token);
                                 show_toast("Berhasil masuk ke AUREKA.");
                             } else {
@@ -784,6 +754,10 @@ pub fn AurekaApp() -> impl IntoView {
                                     "Token sesi tidak diterima dari server.".to_string(),
                                 ));
                             }
+                        } else {
+                            set_auth_error.set(Some(
+                                "Respons autentikasi tidak dapat diproses.".to_string(),
+                            ));
                         }
                     }
                     Ok(resp) => {
@@ -856,6 +830,7 @@ pub fn AurekaApp() -> impl IntoView {
     let do_logout = move || {
         let tok = session.get_untracked().map(|s| s.token);
         session_remove("aureka-session-token");
+        crate::shell::modal_host::clear_all_drafts();
         set_session.set(None);
         set_catalog.set(LiveCatalog::default());
         set_neon_status.set("Menunggu autentikasi".to_string());

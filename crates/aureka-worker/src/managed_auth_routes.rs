@@ -104,9 +104,7 @@ fn provider_base(env: &Env) -> std::result::Result<(String, String), AuthError> 
         || parsed.password().is_some()
         || parsed.query().is_some()
         || parsed.fragment().is_some()
-        || !parsed
-            .host_str()
-            .is_some_and(|host| host.ends_with(".neon.tech"))
+        || !parsed.host_str().is_some_and(is_allowed_neon_auth_host)
         || !matches!(parsed.path(), "/neondb/auth" | "/aureka_identity/auth")
         || parsed.as_str() != base
     {
@@ -114,6 +112,23 @@ fn provider_base(env: &Env) -> std::result::Result<(String, String), AuthError> 
     }
     let issuer = parsed.origin().ascii_serialization();
     Ok((base, issuer))
+}
+
+fn is_allowed_neon_auth_host(host: &str) -> bool {
+    const SUFFIXES: [&str; 2] = [
+        ".neonauth.c-5.ap-southeast-1.aws.neon.tech",
+        ".c-5.ap-southeast-1.aws.neon.tech",
+    ];
+    for suffix in SUFFIXES {
+        if let Some(prefix) = host.strip_suffix(suffix) {
+            return prefix.starts_with("ep-")
+                && prefix.len() > 3
+                && prefix[3..]
+                    .bytes()
+                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-');
+        }
+    }
+    false
 }
 
 fn provider_cookie(headers: &Headers) -> std::result::Result<String, AuthError> {
