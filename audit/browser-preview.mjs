@@ -204,6 +204,47 @@ try {
  await firstPaint.evaluate(()=>localStorage.clear());
  await firstPaint.close();
  await page.goto('http://127.0.0.1:8765/',{waitUntil:'networkidle'});
+ if (await page.locator('#aureka-gateway').isVisible().catch(() => false)) {
+   await page.locator('#aureka-gateway[data-landing-design="public-overview"]').waitFor();
+   await page.locator('#gw-mode-toggle').waitFor();
+   await page.locator('#tabLogin').waitFor();
+   await page.locator('#tabSignup').waitFor();
+   await assertLegacyControls(page);
+   await page.locator('#gw-mode-toggle').click();
+   await page.locator('#tabSignup').click();
+   await page.locator('#tabLogin').click();
+   await page.route('**/api/v1/managed/username-login', async route => {
+     await route.fulfill({
+       json: {
+         access_token: 'a'.repeat(64),
+         expires_in: 900,
+         session: {
+           user_id: '00000000-0000-4000-8000-000000000001',
+           role_code: 'ADMIN',
+           primary_room_id: 30,
+           must_change_password: false,
+         },
+       },
+     });
+   });
+   await page.route('**/api/v1/quality/catalog', async route => {
+     await route.fulfill({
+       json: { rooms: [], profiles: [], spm: [], mappings: [] },
+     });
+   });
+   await page.locator('#aureka-gateway input[type="email"], #aureka-gateway input[type="text"]').first().fill('synthetic.admin');
+   await page.locator('#aureka-gateway input[type="password"]').first().fill('synthetic-password');
+   await page.locator('#aureka-gateway button[type="submit"]').first().click();
+   await page.locator('main#main').waitFor();
+   for (const slug of ['#/quality', '#/safety', '#/dashboard-exec', '#/dashboard']) {
+     await page.evaluate(h => { location.hash = h; }, slug);
+     await page.locator('main#main').waitFor();
+   }
+   assert.deepEqual(errors, []);
+   console.log('AUREKA_OPSI_C_SMOKE=gateway, mode-toggle, neon-login, main-shell, routes, zero-errors');
+   await browser.close();
+   process.exit(0);
+ }
  await page.locator('#calculate').waitFor();
  const entry=await context.newPage();
  await entry.route('**/api/v1/native/login', async route=>{
