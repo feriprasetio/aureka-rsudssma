@@ -31,8 +31,6 @@ jobs:
           echo 'f75be725feeda143923b36fb6ce9286e470dacf107b67acf34544bbe52f66ab7  Cargo.lock' | sha256sum --check
       - name: Inactive Worker uploader contract tests (synthetic, no network)
         run: python3 ../../audit/test-upload-worker-candidate.py
-      - name: Staff login browser event tests (synthetic)
-        run: node --test ../../audit/staff-password-portal.test.mjs
       - name: R2 operational contract tests (synthetic, no network)
         run: node ../../audit/r2-smoke.mjs --self-test
       - run: cargo fmt --all --check

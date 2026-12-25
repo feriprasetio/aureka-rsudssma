@@ -1,4 +1,4 @@
-"""Gated deployment of the exact paired Supabase candidate; no rebuilds or DB writes."""
+"""Gated deployment of the exact paired Neon Auth candidate; no rebuilds or DB writes."""
 import argparse
 import base64
 import importlib.util
@@ -27,14 +27,9 @@ APPROVED_DB_HOST = "ep-bold-mode-bip987bx.c-5.ap-southeast-1.aws.neon.tech"
 HYPERDRIVES = {
     "HYPERDRIVE": ("daf8982267164f98a6d87b4d0d2b1cf1", "aureka_readiness_runtime"),
     "MANAGED_AUTH_HYPERDRIVE": ("bb159f591b2642d9a800e7f6e759701c", "aureka_managed_auth_runtime"),
-    "FIREBASE_AUTH_HYPERDRIVE": ("bb159f591b2642d9a800e7f6e759701c", "aureka_managed_auth_runtime"),
 }
 FLAGS = {
-    "AUREKA_STAFF_AUTH_PROVIDER": "supabase",
     "AUREKA_MANAGED_AUTH_ENABLED": "1",
-    "AUREKA_SUPABASE_MANAGED_LOGIN_ENABLED": "1",
-    "AUREKA_SUPABASE_USERNAME_ENABLED": "0",
-    "AUREKA_SUPABASE_RECOVERY_ENABLED": "0",
 }
 REPO = Path(__file__).resolve().parents[1]
 
@@ -62,8 +57,8 @@ def unpack_pages(data, target, sha):
     check({"index.html", "_worker.js", "_routes.json", "_headers", "managed-auth.js",
            "aureka-build.txt"} <= seen, "Incomplete Pages candidate")
     check((target / "aureka-build.txt").read_text().strip() == sha, "Pages build marker mismatch")
-    check("/api/v1/managed/supabase-login" in (target / "managed-auth.js").read_text(),
-          "Supabase form missing from exact Pages candidate")
+    check("/api/v1/managed/session" in (target / "managed-auth.js").read_text(),
+          "Neon Auth form missing from exact Pages candidate")
 
 
 def bindings(version):
@@ -82,9 +77,7 @@ def metadata(old, payload, baseline, sha):
     check(old.get("compatibility_date") == "2026-12-10"
           and u.REQUIRED_COMPATIBILITY_FLAG in (old.get("compatibility_flags") or []),
           "Unexpected runtime compatibility")
-    check(old_bindings.get("AUREKA_STAFF_AUTH_PROVIDER", {}).get("text") == "supabase",
-          "Existing provider is not Supabase; separate approval needed")
-    # Only these five reviewed flags change; everything else including secrets
+    # Only the reviewed flags change; everything else including secrets
     # inherits from the *active* production version, not the latest upload.
     result = {
         "main_module": "index.js",
@@ -93,7 +86,7 @@ def metadata(old, payload, baseline, sha):
                     + [{"name": k, "type": "plain_text", "text": v}
                        for k, v in sorted(FLAGS.items())],
         "annotations": {"workers/commit_sha": sha,
-                        "workers/message": "Approved paired Supabase release"},
+                        "workers/message": "Approved paired Neon Auth release"},
         "modules": [{"name": name, "content_type": kind,
                      "content_base64": base64.b64encode(payload[name]).decode("ascii")}
                     for name, kind in u.MODULES.items()],
@@ -306,7 +299,8 @@ def main():
     p.add_argument("--apply", action="store_true")
     a = p.parse_args()
     manifest, payload = u.candidate(a.artifact, a.sha, a.zip_sha256)
-    check(manifest.get("auth_provider") == "supabase", "Not the paired Supabase candidate")
+    check(manifest.get("auth_provider") is None and manifest.get("neon_auth_url") == u.NEON_ORIGIN,
+          "Not the paired Neon Auth candidate")
     with tempfile.TemporaryDirectory() as temp:
         root = Path(temp)
         with zipfile.ZipFile(a.artifact) as z:

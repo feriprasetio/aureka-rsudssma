@@ -119,23 +119,12 @@ test("quality transport denies oversized, encoded or malformed transport and JWT
 });
 
 
-for (const path of ["/api/v1/managed/supabase-login","/api/v1/managed/supabase-signup"]) test(path+" forwards bounded JSON without caller credentials", async () => {
-  const body = JSON.stringify({email:"synthetic@example.invalid",password:"test-only-password"});
-  let calls = 0;
-  const env = {AUREKA_API:{fetch:async r=>{
-    calls++;
-    assert.equal(r.headers.get("Authorization"),null);
-    assert.equal(r.headers.get("Cookie"),null);
-    assert.equal(await r.text(),body);
-    return new Response('{"error":"unauthorized"}',{status:401});
-  }}};
-  const make=(b,headers={})=>new Request(host+path,{method:"POST",body:b,headers:{Origin:origin,"CF-Connecting-IP":"192.0.2.1","Content-Type":"application/json",...headers}});
-  assert.equal((await gateway.fetch(make(body),env)).status,401);
-  assert.equal((await gateway.fetch(make(body,{Cookie:"s=1"}),env)).status,403);
-  assert.equal((await gateway.fetch(make(body,{Authorization:"Bearer aaa.bbb.ccc"}),env)).status,401);
-  assert.equal((await gateway.fetch(make("x".repeat(1025)),env)).status,403);
-  assert.equal((await gateway.fetch(make(body,{Origin:"https://evil.invalid"}),env)).status,403);
-  assert.equal(calls,1);
+test("retired supabase managed routes are rejected", async () => {
+  const env = {AUREKA_API:{fetch:async () => assert.fail("retired route must not forward")}};
+  for (const path of ["/api/v1/managed/supabase-login", "/api/v1/managed/supabase-signup"]) {
+    const req = new Request(host + path, {method:"POST", body:"{}", headers:{Origin:origin,"CF-Connecting-IP":"192.0.2.1","Content-Type":"application/json"}});
+    assert.equal((await gateway.fetch(req, env)).status, 403);
+  }
 });
 
 test("managed authentication and quality reads reject upstream HTML success", async () => {

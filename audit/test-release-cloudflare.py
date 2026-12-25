@@ -21,8 +21,7 @@ def old_version():
            "placement": {"region": "aws:ap-southeast-1"},
            "bindings": [{"name": k, "type": t, **({"id": r.HYPERDRIVES[k][0]} if k in r.HYPERDRIVES else {})}
                         for k, t in r.u.REQUIRED.items()]}
-    old["bindings"] += [{"name": "AUREKA_STAFF_AUTH_PROVIDER", "type": "plain_text", "text": "supabase"},
-                        {"name": "RECOVERY_SECRET", "type": "secret_text"}]
+    old["bindings"] += [{"name": "RECOVERY_SECRET", "type": "secret_text"}]
     return old
 
 
@@ -85,12 +84,6 @@ class ReleaseSafety(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "Hyperdrive binding mismatch"):
             r.metadata(old, PAYLOAD, BASE, SHA)
 
-    def test_refuses_wrong_provider(self):
-        old = old_version()
-        next(b for b in old["bindings"] if b["name"] == "AUREKA_STAFF_AUTH_PROVIDER")["text"] = "firebase"
-        with self.assertRaisesRegex(RuntimeError, "Existing provider"):
-            r.metadata(old, PAYLOAD, BASE, SHA)
-
     def test_uploaded_exact_modules_and_bindings(self):
         old = old_version()
         m = r.metadata(old, PAYLOAD, BASE, SHA)
@@ -108,7 +101,7 @@ class ReleaseSafety(unittest.TestCase):
 
     def test_requires_exact_pages_marker(self):
         files = [(n, b"x") for n in ("index.html", "_worker.js", "_routes.json", "_headers")]
-        files += [("managed-auth.js", b"/api/v1/managed/supabase-login"), ("aureka-build.txt", SHA.encode())]
+        files += [("managed-auth.js", b"/api/v1/managed/session"), ("aureka-build.txt", SHA.encode())]
         with tempfile.TemporaryDirectory() as d:
             r.unpack_pages(tar_bytes(files), Path(d), SHA)
         with tempfile.TemporaryDirectory() as d, self.assertRaisesRegex(RuntimeError, "marker mismatch"):

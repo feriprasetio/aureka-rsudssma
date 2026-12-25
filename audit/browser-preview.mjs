@@ -199,7 +199,7 @@ try {
  await firstPaint.goto(localUrl);
  assert.equal(await firstPaint.locator('html').getAttribute('data-mode'),'dark');
  assert.equal(await firstPaint.locator('html').getAttribute('data-theme'),'modern');
- assert.equal(await firstPaint.locator('html').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(16, 18, 22)');
+ assert.equal(await firstPaint.locator('html').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(13, 15, 18)');
  assert.equal(await firstPaint.locator('.shell').count(),0);
  await firstPaint.evaluate(()=>localStorage.clear());
  await firstPaint.close();

@@ -10,8 +10,6 @@ on:
       - 'db/neon/managed_google_access_sessions_candidate.sql'
       - 'db/neon/native_security_events_candidate.sql'
       - 'db/verification/native_auth_*'
-      - 'db/neon/firebase_workspace_sessions_candidate.sql'
-      - 'db/verification/firebase_workspace_sessions_catalog.sql'
       - '.github/workflows/native-auth-schema-rehearsal.yml'
   push:
     branches: ['main']
@@ -23,8 +21,6 @@ on:
       - 'db/neon/managed_google_access_sessions_candidate.sql'
       - 'db/neon/native_security_events_candidate.sql'
       - 'db/verification/native_auth_*'
-      - 'db/neon/firebase_workspace_sessions_candidate.sql'
-      - 'db/verification/firebase_workspace_sessions_catalog.sql'
       - '.github/workflows/native-auth-schema-rehearsal.yml'
 permissions:
   contents: read
@@ -52,6 +48,6 @@ jobs:
       - name: Apply native identity candidates in disposable database
         run: |
           set -euo pipefail
-          for file in db/migrations/0001_identity_foundation.sql db/migrations/0002_password_rotation_metadata.sql db/neon/native_auth_sessions_candidate.sql db/neon/native_security_events_candidate.sql db/verification/native_auth_schema_ci.sql db/verification/native_auth_catalog_preflight.sql db/neon/managed_auth_identity_links_candidate.sql db/verification/native_auth_managed_links_ci.sql db/neon/managed_identity_links_candidate.sql db/verification/native_auth_managed_runtime_ci.sql db/neon/firebase_workspace_sessions_candidate.sql db/verification/firebase_workspace_sessions_catalog.sql db/verification/native_auth_managed_google_ci.sql; do
+          for file in db/migrations/0001_identity_foundation.sql db/migrations/0002_password_rotation_metadata.sql db/neon/native_auth_sessions_candidate.sql db/neon/native_security_events_candidate.sql db/verification/native_auth_schema_ci.sql db/verification/native_auth_catalog_preflight.sql db/neon/managed_auth_identity_links_candidate.sql db/verification/native_auth_managed_links_ci.sql db/neon/managed_identity_links_candidate.sql db/verification/native_auth_managed_runtime_ci.sql db/verification/native_auth_managed_google_ci.sql; do
             psql -X -h 127.0.0.1 -U aureka_ci -d aureka_synthetic -v ON_ERROR_STOP=1 -f "$file"
           done
