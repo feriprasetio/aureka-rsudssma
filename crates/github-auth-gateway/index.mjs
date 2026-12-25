@@ -15,13 +15,14 @@ const routes = new Map([
   ["/api/v1/managed/supabase-signup", "POST"],
 ]);
 function headers(cors) {
-  const h = new Headers({"Cache-Control":"no-store, max-age=0","Vary":"Origin","X-Content-Type-Options":"nosniff","Content-Type":"application/json"});
+  const h = new Headers({"Cache-Control":"no-store, max-age=0","Vary":"Origin","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","Content-Type":"application/json"});
   if (cors) h.set("Access-Control-Allow-Origin", FRONTEND);
   return h;
 }
-function fail(status, cors) {
+function fail(status, cors, stage) {
   const error = status === 400 ? "invalid_request" : status === 401 ? "unauthorized" : status === 403 ? "origin_or_request_not_allowed" : "unavailable";
-  return new Response(JSON.stringify({error}), {status,headers:headers(cors)});
+  const body = stage ? {error, stage} : {error};
+  return new Response(JSON.stringify(body), {status,headers:headers(cors)});
 }
 // Cloudflare Workers expose an empty ReadableStream (not null) for a body-less POST,
 // so "no body" must be checked by content, not by `request.body === null`.
@@ -100,7 +101,9 @@ async function staffRpc(env,auth,value) {
   if(url.protocol!=="postgresql:" || url.username!=="aureka_worksheet_runtime" ||
      !/^ep-[a-z0-9-]+[.]c-5[.]ap-southeast-1[.]aws[.]neon[.]tech$/.test(url.hostname) ||
      !url.password || url.pathname!=="/neondb") return fail(503,true);
-  const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(auth.slice(7)));
+  const subtle = globalThis.crypto?.subtle;
+  if(!subtle) throw new Error("webcrypto_subtle_unavailable");
+  const digest=await subtle.digest("SHA-256",new TextEncoder().encode(auth.slice(7)));
   const hash=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),15000);
@@ -161,7 +164,9 @@ async function logbookRecords(request, env, auth) {
   if (url.protocol !== "postgresql:" || url.username !== "aureka_worksheet_runtime" ||
       !/^ep-[a-z0-9-]+[.]c-5[.]ap-southeast-1[.]aws[.]neon[.]tech$/.test(url.hostname) ||
       !url.password || url.pathname !== "/neondb") return fail(503, true);
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(auth.slice(7)));
+  const subtle = globalThis.crypto?.subtle;
+  if (!subtle) throw new Error("webcrypto_subtle_unavailable");
+  const digest = await subtle.digest("SHA-256", new TextEncoder().encode(auth.slice(7)));
   const hash = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 15000);
@@ -198,13 +203,16 @@ export default {
     const catalog = url.pathname === "/api/v1/quality/catalog";
     const logbook = url.pathname === "/api/v1/quality/logbook-records";
     const safetyRecap = url.pathname === "/api/safety/survey/recap";
+    const safetyList = url.pathname === "/api/safety/incidents/list";
     const safetyPost = ["/api/safety/survey/submit", "/api/safety/incidents/submit"].includes(url.pathname);
-    const method = safetyRecap
+    const method = safetyRecap || safetyList
       ? "GET"
       : episode || quality || sheet || catalog || logbook || safetyPost
         ? "POST"
         : routes.get(url.pathname);
-    const searchAllowed = safetyRecap && (url.search === "" || /^\?period=20[2-3][0-9]$/.test(url.search));
+    const searchAllowed =
+      (safetyRecap && (url.search === "" || /^\?period=20[2-3][0-9]$/.test(url.search))) ||
+      (catalog && (url.search === "" || /^\?profile_year=20[2-9][0-9]$/.test(url.search)));
     if (!method || (url.search && !searchAllowed) || request.headers.has("Cookie")) return fail(403,true);
     if (request.method === "OPTIONS") {
       const asked = request.headers.get("Access-Control-Request-Method");
@@ -229,15 +237,15 @@ export default {
       try{
         if(!(await bodyIsEmpty(request))) return fail(400,true);
         return await staffRpc(env,auth,null);
-      }catch{return fail(503,true);}
+      }catch(err){return fail(503,true,err?.message==="webcrypto_subtle_unavailable"?"catalog_crypto_unavailable":"catalog_rpc_error");}
     }
     if(logbook){
       try{return await logbookRecords(request,env,auth);}
-      catch{return fail(503,true);}
+      catch(err){return fail(503,true,err?.message==="webcrypto_subtle_unavailable"?"logbook_crypto_unavailable":"logbook_rpc_error");}
     }
     if(sheet){
       try{return await worksheet(request,env,auth);}
-      catch{return fail(503,true);}
+      catch(err){return fail(503,true,err?.message==="webcrypto_subtle_unavailable"?"worksheet_crypto_unavailable":"worksheet_rpc_error");}
     }
     let body;
     if (quality || episode || safetyPost) {
