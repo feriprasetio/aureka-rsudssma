@@ -74,7 +74,9 @@ pub fn FormModalHost(
     view! {
         <Show when=move || open.get() && spec.get().is_some()>
             {move || {
-                let s = spec.get().unwrap();
+                let Some(s) = spec.get() else {
+                    return ().into_any();
+                };
                 let tier = s.tier;
                 let draft_key = s.draft_key.clone();
                 let draft_key_save = draft_key.clone();
@@ -263,6 +265,7 @@ pub fn FormModalHost(
                         </div>
                     </div>
                 }
+                .into_any()
             }}
         </Show>
     }
