@@ -859,22 +859,12 @@ try {
 
  await page.goto('http://127.0.0.1:8765/#/pasien/statistik/ringkasan');
  await page.locator('.workspace-section-link[href="#/pasien/statistik/icd"]').click();
- await page.locator('#patient-ready').waitFor();
- assert.equal(await page.locator('#patient-months tbody tr').count(),12);
- assert.equal(await page.locator('#patient-codes tbody tr').count(),2);
- assert.equal(await page.locator('#patient-los').innerText(),'3.4 hari');
- await page.selectOption('#patient-scenario','empty');
- assert.equal(await page.locator('#patient-los').innerText(),'—');
- assert.equal(await page.locator('#patient-codes tbody tr').count(),0);
- for(const scenario of ['denied','wrong']){
-   await page.selectOption('#patient-scenario',scenario);
-   await page.locator('#patient-unavailable').waitFor();
-   assert.equal(await page.locator('#patient-ready').count(),0);
- }
+ await page.locator('#workspace-route[data-workspace-section="icd"] #patient-patterns-live').waitFor();
+ assert.equal(await page.locator('#patient-ready').count(),0);
+ assert.equal(await page.locator('#patient-scenario').count(),0);
  await page.locator('.workspace-section-link[href="#/pasien/statistik/los"]').click();
- await page.locator('#workspace-route[data-workspace-section="los"] #patient-ready').waitFor();
- assert.equal(await page.locator('#patient-los').innerText(),'3.4 hari');
- console.log('AUREKA_PATIENT_AGGREGATE=ICD and LOS routes, zero episodes, missing LOS, denied and wrong scope');
+ await page.locator('#workspace-route[data-workspace-section="los"] #patient-patterns-live').waitFor();
+ console.log('AUREKA_PATIENT_REGISTER_LIVE=clean preview render on ICD and LOS routes without dummy fixtures');
 
  await page.goto('http://127.0.0.1:8765/#/analitik-rumah-sakit');
  const studio=page.locator('#aggregate-report-studio');

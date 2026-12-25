@@ -28,6 +28,8 @@ check_route /api/v1/managed/logout POST authorization
 check_route /api/v1/quality/catalog POST authorization
 if [[ ${1:-connected} == staff ]]; then
   check_route /api/v1/managed/username-login POST content-type
+  check_route /api/v1/patients/summary POST authorization,content-type
+  check_route /api/v1/patients/directory POST authorization,content-type
   if [[ ${AUREKA_MANAGED_REGISTRATION_ENABLED:-0} == 1 ]]; then
     check_route /api/v1/managed/registration POST authorization,content-type
   fi

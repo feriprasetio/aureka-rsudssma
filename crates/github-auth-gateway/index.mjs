@@ -188,6 +188,64 @@ async function logbookRecords(request, env, auth) {
   } finally { clearTimeout(timer); }
 }
 
+async function patientRegisterRpc(request, env, auth, isDirectory) {
+  const raw = await boundedBody(request, 2048);
+  if (!raw) return fail(400, true);
+  let value;
+  try { value = JSON.parse(new TextDecoder("utf-8", {fatal: true}).decode(raw)); }
+  catch { return fail(400, true); }
+  const year = value?.profile_year;
+  const roomId = value?.room_id === undefined || value?.room_id === null ? null : value.room_id;
+  const month = value?.month === undefined || value?.month === null ? null : value.month;
+  const search = typeof value?.search === "string" ? value.search : "";
+  const limit = Number.isSafeInteger(value?.limit) ? Math.min(Math.max(value.limit, 1), 200) : 50;
+  const offset = Number.isSafeInteger(value?.offset) ? Math.max(value.offset, 0) : 0;
+  if ((year !== 2026 && year !== 2027) ||
+      (roomId !== null && (!Number.isSafeInteger(roomId) || roomId < 1 || roomId > 38)) ||
+      (month !== null && (!Number.isSafeInteger(month) || month < 1 || month > 12)) ||
+      (isDirectory && (search.length > 200 || search.includes("\0") ||
+        (value?.offset !== undefined && (!Number.isSafeInteger(value.offset) || value.offset < 0))))) {
+    return fail(400, true);
+  }
+  const uri = env.WORKSHEET_DATABASE_URL;
+  if (!uri) return fail(503, true);
+  const url = new URL(uri);
+  if (url.protocol !== "postgresql:" || url.username !== "aureka_worksheet_runtime" ||
+      !/^ep-[a-z0-9-]+[.]c-5[.]ap-southeast-1[.]aws[.]neon[.]tech$/.test(url.hostname) ||
+      !url.password || url.pathname !== "/neondb") return fail(503, true);
+  const subtle = globalThis.crypto?.subtle;
+  if (!subtle) throw new Error("webcrypto_subtle_unavailable");
+  const digest = await subtle.digest("SHA-256", new TextEncoder().encode(auth.slice(7)));
+  const hash = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
+  try {
+    const query = isDirectory
+      ? "SELECT aureka_worksheets.patient_register_directory($1::text,$2::integer,$3::bigint,$4::integer,$5::text,$6::integer,$7::integer)"
+      : "SELECT aureka_worksheets.patient_register_summary($1::text,$2::integer,$3::bigint,$4::integer)";
+    const params = isDirectory
+      ? [hash, String(year), roomId === null ? null : String(roomId), month === null ? null : String(month), search, String(limit), String(offset)]
+      : [hash, String(year), roomId === null ? null : String(roomId), month === null ? null : String(month)];
+    const reply = await fetch("https://api.c-5.ap-southeast-1.aws.neon.tech/sql", {
+      method: "POST", redirect: "manual", signal: controller.signal,
+      headers: {"Content-Type": "application/json", "Neon-Connection-String": uri,
+        "Neon-Array-Mode": "true", "Neon-Raw-Text-Output": "true"},
+      body: JSON.stringify({ query, params })
+    });
+    if (!reply.ok) return fail(503, true);
+    const payload = JSON.parse((await reply.json()).rows[0][0]);
+    if (payload.status === 401 || payload.status === 403 || payload.status === 400) return fail(payload.status, true);
+    if (isDirectory) {
+      if (payload.status !== 200 || !Array.isArray(payload.rows)) return fail(503, true);
+    } else {
+      if (payload.status !== 200 || !payload.overview || typeof payload.overview !== "object") return fail(503, true);
+    }
+    const json = JSON.stringify(payload);
+    if (new TextEncoder().encode(json).length > 2097152) return fail(503, true);
+    return new Response(json, {status: 200, headers: headers(true)});
+  } finally { clearTimeout(timer); }
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -200,12 +258,14 @@ export default {
     const sheet = url.pathname === "/api/v1/worksheets";
     const catalog = url.pathname === "/api/v1/quality/catalog";
     const logbook = url.pathname === "/api/v1/quality/logbook-records";
+    const patientsSummary = url.pathname === "/api/v1/patients/summary";
+    const patientsDirectory = url.pathname === "/api/v1/patients/directory";
     const safetyRecap = url.pathname === "/api/safety/survey/recap";
     const safetyList = url.pathname === "/api/safety/incidents/list";
     const safetyPost = ["/api/safety/survey/submit", "/api/safety/incidents/submit"].includes(url.pathname);
     const method = safetyRecap || safetyList
       ? "GET"
-      : episode || quality || sheet || catalog || logbook || safetyPost
+      : episode || quality || sheet || catalog || logbook || patientsSummary || patientsDirectory || safetyPost
         ? "POST"
         : routes.get(url.pathname);
     const searchAllowed =
@@ -239,6 +299,10 @@ export default {
     if(logbook){
       try{return await logbookRecords(request,env,auth);}
       catch(err){return fail(503,true,err?.message==="webcrypto_subtle_unavailable"?"logbook_crypto_unavailable":"logbook_rpc_error");}
+    }
+    if(patientsSummary || patientsDirectory){
+      try{return await patientRegisterRpc(request,env,auth,patientsDirectory);}
+      catch(err){return fail(503,true,err?.message==="webcrypto_subtle_unavailable"?"patients_crypto_unavailable":"patients_rpc_error");}
     }
     if(sheet){
       try{return await worksheet(request,env,auth);}
