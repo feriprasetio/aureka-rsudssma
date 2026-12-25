@@ -837,6 +837,8 @@ pub fn PatientRegisterOverview(
     rooms: Vec<(i64, String)>,
     is_superadmin: bool,
     default_room_id: Option<i64>,
+    #[prop(optional)] synced_year: Option<ReadSignal<String>>,
+    #[prop(optional)] synced_unit: Option<ReadSignal<String>>,
 ) -> impl IntoView {
     if auth_token.trim().is_empty() {
         return empty_auth_notice("patient-register-overview", "Ikhtisar Register Pasien");
@@ -850,6 +852,26 @@ pub fn PatientRegisterOverview(
     let (loading, set_loading) = signal(false);
     let (error_msg, set_error_msg) = signal(Option::<String>::None);
     let (summary, set_summary) = signal(Option::<SummaryResponse>::None);
+
+    let rooms_sync = rooms.clone();
+    Effect::new(move |_| {
+        if let Some(sy) = synced_year
+            && let Ok(parsed) = sy.get().parse::<i32>()
+            && matches!(parsed, 2026 | 2027)
+        {
+            set_year.set(parsed);
+        }
+        if let Some(su) = synced_unit {
+            let unit_name = su.get();
+            if is_superadmin {
+                if unit_name == "Semua Unit" {
+                    set_room_id.set(None);
+                } else if let Some((rid, _)) = rooms_sync.iter().find(|(_, n)| *n == unit_name) {
+                    set_room_id.set(Some(*rid));
+                }
+            }
+        }
+    });
 
     let origin_eff = api_origin.clone();
     let token_eff = auth_token.clone();
@@ -1012,6 +1034,8 @@ pub fn PatientDirectoryLive(
     rooms: Vec<(i64, String)>,
     is_superadmin: bool,
     default_room_id: Option<i64>,
+    #[prop(optional)] synced_year: Option<ReadSignal<String>>,
+    #[prop(optional)] synced_unit: Option<ReadSignal<String>>,
 ) -> impl IntoView {
     if auth_token.trim().is_empty() {
         return empty_auth_notice("patient-directory-live", "Indeks Pasien");
@@ -1030,6 +1054,29 @@ pub fn PatientDirectoryLive(
     let (error_msg, set_error_msg) = signal(Option::<String>::None);
     let (directory, set_directory) = signal(Option::<DirectoryResponse>::None);
     let (selected_patient, set_selected_patient) = signal(Option::<PatientDirectoryRow>::None);
+
+    let rooms_sync = rooms.clone();
+    Effect::new(move |_| {
+        if let Some(sy) = synced_year
+            && let Ok(parsed) = sy.get().parse::<i32>()
+            && matches!(parsed, 2026 | 2027)
+        {
+            set_year.set(parsed);
+            set_offset.set(0);
+        }
+        if let Some(su) = synced_unit {
+            let unit_name = su.get();
+            if is_superadmin {
+                if unit_name == "Semua Unit" {
+                    set_room_id.set(None);
+                    set_offset.set(0);
+                } else if let Some((rid, _)) = rooms_sync.iter().find(|(_, n)| *n == unit_name) {
+                    set_room_id.set(Some(*rid));
+                    set_offset.set(0);
+                }
+            }
+        }
+    });
 
     let origin_eff = api_origin.clone();
     let token_eff = auth_token.clone();
@@ -1375,6 +1422,8 @@ pub fn PatientPatternsLive(
     rooms: Vec<(i64, String)>,
     is_superadmin: bool,
     default_room_id: Option<i64>,
+    #[prop(optional)] synced_year: Option<ReadSignal<String>>,
+    #[prop(optional)] synced_unit: Option<ReadSignal<String>>,
 ) -> impl IntoView {
     let tab = canonical_pattern_tab(&section);
     if auth_token.trim().is_empty() {
@@ -1389,6 +1438,26 @@ pub fn PatientPatternsLive(
     let (loading, set_loading) = signal(false);
     let (error_msg, set_error_msg) = signal(Option::<String>::None);
     let (summary, set_summary) = signal(Option::<SummaryResponse>::None);
+
+    let rooms_sync = rooms.clone();
+    Effect::new(move |_| {
+        if let Some(sy) = synced_year
+            && let Ok(parsed) = sy.get().parse::<i32>()
+            && matches!(parsed, 2026 | 2027)
+        {
+            set_year.set(parsed);
+        }
+        if let Some(su) = synced_unit {
+            let unit_name = su.get();
+            if is_superadmin {
+                if unit_name == "Semua Unit" {
+                    set_room_id.set(None);
+                } else if let Some((rid, _)) = rooms_sync.iter().find(|(_, n)| *n == unit_name) {
+                    set_room_id.set(Some(*rid));
+                }
+            }
+        }
+    });
 
     let origin_eff = api_origin.clone();
     let token_eff = auth_token.clone();

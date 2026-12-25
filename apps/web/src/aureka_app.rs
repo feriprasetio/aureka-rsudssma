@@ -1128,6 +1128,8 @@ pub fn AurekaApp() -> impl IntoView {
                                                         rooms=rooms_vec
                                                         is_superadmin=is_sa
                                                         default_room_id=user_room_id
+                                                        synced_year=selected_year
+                                                        synced_unit=selected_unit
                                                     />
                                                 }
                                                 .into_any()
@@ -1192,6 +1194,8 @@ pub fn AurekaApp() -> impl IntoView {
                                                         rooms=rooms_vec
                                                         is_superadmin=is_sa
                                                         default_room_id=user_room_id
+                                                        synced_year=selected_year
+                                                        synced_unit=selected_unit
                                                     />
                                                 }
                                                 .into_any()
@@ -1216,6 +1220,8 @@ pub fn AurekaApp() -> impl IntoView {
                                                         rooms=rooms_vec
                                                         is_superadmin=is_sa
                                                         default_room_id=user_room_id
+                                                        synced_year=selected_year
+                                                        synced_unit=selected_unit
                                                     />
                                                 }
                                                 .into_any()
