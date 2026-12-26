@@ -238,7 +238,28 @@ fn Recommendations() -> impl IntoView {
     </section>}
 }
 #[component]
-pub fn ProgramWorkspace(section: String) -> impl IntoView {
+pub fn ProgramWorkspace(
+    section: String,
+    #[prop(default = false)] production: bool,
+) -> impl IntoView {
+    if production {
+        let title = match section.as_str() {
+            "rtl" => "Evaluasi Tindak Lanjut",
+            "recommendations" => "Rekomendasi & Rencana Tindak Lanjut",
+            "proposals" => "Usulan Indikator Mutu",
+            _ => "Tindak Lanjut & Program Kerja",
+        };
+        return view! {
+            <section class="card aureka-empty-module">
+                <div class="aureka-empty-module-head">
+                    <h2>{title}</h2>
+                    <span class="chip info">"Dalam persiapan integrasi"</span>
+                </div>
+                <p>"Belum ada data tercatat untuk periode ini. Modul sedang disiapkan untuk sinkronisasi data."</p>
+            </section>
+        }
+        .into_any();
+    }
     match section.as_str() {
         "proposals" => view! {<Proposals/>}.into_any(),
         "recommendations" => view! {<Recommendations/>}.into_any(),

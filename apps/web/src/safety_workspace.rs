@@ -146,7 +146,7 @@ fn Investigation() -> impl IntoView {
         let Some(token) = incident_session_token() else {
             loading.set(false);
             load_error.set(Some(
-                "Sesi login aktif diperlukan untuk memuat daftar IKP dari Neon.".into(),
+                "Sesi login aktif diperlukan untuk memuat daftar IKP.".into(),
             ));
             return;
         };
@@ -171,7 +171,9 @@ fn Investigation() -> impl IntoView {
                         load_error.set(None);
                     }
                     _ => {
-                        load_error.set(Some("Gagal memuat daftar IKP dari database Neon.".into()));
+                        load_error.set(Some(
+                            "Gagal memuat daftar IKP. Silakan muat ulang halaman.".into(),
+                        ));
                     }
                 },
                 _ => {
@@ -190,19 +192,19 @@ fn Investigation() -> impl IntoView {
             <p class="hint">
                 {move || {
                     if loading.get() {
-                        "Memuat daftar insiden dari database Neon…".to_string()
+                        "Memuat daftar insiden IKP…".to_string()
                     } else if let Some(err) = load_error.get() {
                         err
                     } else {
                         format!(
-                            "{} laporan IKP tersedia dari database Neon.",
+                            "{} laporan IKP tersedia.",
                             incidents.get().len()
                         )
                     }
                 }}
             </p>
             <label>
-                "Pilih insiden IKP (Neon)"
+                "Pilih insiden IKP"
                 <select
                     prop:value=move || incident.get()
                     on:change=move |ev| {
@@ -256,7 +258,32 @@ fn Factor(label: &'static str, value: RwSignal<u16>) -> impl IntoView {
     view! {<label>{label}<select prop:value=move||value.get().to_string() on:change=move|ev|{if let Some(n)=event_target_value(&ev).parse::<u16>().ok().filter(|n|(1..=5).contains(n)){value.set(n);}}>{(1..=5).map(|n|view!{<option value=n.to_string()>{n}</option>}).collect_view()}</select></label>}
 }
 #[component]
-pub fn FmeaWorkspace(reactive: bool) -> impl IntoView {
+pub fn FmeaWorkspace(reactive: bool, #[prop(default = false)] production: bool) -> impl IntoView {
+    let live_incidents = RwSignal::new(Vec::<NeonIncidentOption>::new());
+    if reactive && production {
+        Effect::new(move |_| {
+            let Some(token) = incident_session_token() else {
+                return;
+            };
+            spawn_local(async move {
+                let url = format!("{}/api/safety/incidents/list", incident_api_origin());
+                if let Ok(resp) = Request::get(&url)
+                    .header("Authorization", &format!("Bearer {token}"))
+                    .send()
+                    .await
+                    && resp.ok()
+                    && let Ok(raw) = resp.json::<Value>().await
+                    && raw["status"].as_u64() == Some(200)
+                {
+                    let list: Vec<NeonIncidentOption> = raw["incidents"]
+                        .as_array()
+                        .map(|arr| arr.iter().map(NeonIncidentOption::from_value).collect())
+                        .unwrap_or_default();
+                    live_incidents.set(list);
+                }
+            });
+        });
+    }
     let rows = RwSignal::new(Vec::<FmeaRow>::new());
     let selected = RwSignal::new(String::new());
     let process = RwSignal::new(String::new());
@@ -276,13 +303,37 @@ pub fn FmeaWorkspace(reactive: bool) -> impl IntoView {
     view! {
         <section class="panel portal workspace-form" id="fmea-workspace">
             <h2>{if reactive{"FMEA Reaktif"}else{"FMEA Proaktif"}}</h2>
-            <p class="hint">"Data contoh. Penilaian belum disahkan."</p>
+            <p class="hint">{if production { "Lengkapi analisis FMEA untuk tindak lanjut peningkatan keselamatan pasien." } else { "Data contoh. Penilaian belum disahkan." }}</p>
             <div class="portal-grid">
-                {move||{let rs=rows.get();view!{<article class="portal-card"><h3>"Total analisis contoh"</h3><strong class="portal-value">{rs.len()}</strong></article><article class="portal-card"><h3>"Belum ditutup"</h3><strong class="portal-value">{rs.iter().filter(|r|r.status!="Closed").count()}</strong></article>}}}
+                {move||{let rs=rows.get();view!{<article class="portal-card"><h3>{if production { "Total analisis" } else { "Total analisis contoh" }}</h3><strong class="portal-value">{rs.len()}</strong></article><article class="portal-card"><h3>"Belum ditutup"</h3><strong class="portal-value">{rs.iter().filter(|r|r.status!="Closed").count()}</strong></article>}}}
             </div>
-            {reactive.then(||view!{<label>"Insiden sumber contoh"<select prop:value=move||selected.get() on:change=move|ev|selected.set(event_target_value(&ev))><option value="">"Pilih insiden"</option>{move||["SYN-IKP-01","SYN-IKP-02","SYN-IKP-03"].into_iter().filter(|id|!rows.get().iter().any(|r|r.source==*id)).map(|id|view!{<option value=id>{id}</option>}).collect_view()}</select></label>})}
+            {reactive.then(|| {
+                if production {
+                    view! {
+                        <label>"Pilih insiden IKP"
+                            <select prop:value=move||selected.get() on:change=move|ev|selected.set(event_target_value(&ev))>
+                                <option value="">"Pilih laporan IKP…"</option>
+                                {move || live_incidents.get().into_iter().filter(|it| !rows.get().iter().any(|r| r.source == it.incident_code)).map(|it| {
+                                    let code = it.incident_code.clone();
+                                    let label = it.label();
+                                    view! { <option value=code>{label}</option> }
+                                }).collect_view()}
+                            </select>
+                        </label>
+                    }.into_any()
+                } else {
+                    view! {
+                        <label>"Insiden sumber contoh"
+                            <select prop:value=move||selected.get() on:change=move|ev|selected.set(event_target_value(&ev))>
+                                <option value="">"Pilih insiden"</option>
+                                {move||["SYN-IKP-01","SYN-IKP-02","SYN-IKP-03"].into_iter().filter(|id|!rows.get().iter().any(|r|r.source==*id)).map(|id|view!{<option value=id>{id}</option>}).collect_view()}
+                            </select>
+                        </label>
+                    }.into_any()
+                }
+            })}
             <div class="portal-grid">
-                {[( "Proses",process),("Mode kegagalan",failure),("Dampak",effect),("Penyebab",cause),("Kontrol yang ada",control),("Rencana tindakan",action),("Penanggung jawab contoh",owner)].into_iter().map(|(label,v)|view!{<label>{label}<input maxlength="200" prop:value=move||v.get() on:input=move|ev|v.set(event_target_value(&ev))/></label>}).collect_view()}
+                {[( "Proses",process),("Mode kegagalan",failure),("Dampak",effect),("Penyebab",cause),("Kontrol yang ada",control),("Rencana tindakan",action),(if production { "Penanggung jawab" } else { "Penanggung jawab contoh" },owner)].into_iter().map(|(label,v)|view!{<label>{label}<input maxlength="200" prop:value=move||v.get() on:input=move|ev|v.set(event_target_value(&ev))/></label>}).collect_view()}
                 <label>"Tenggat"<input type="date" prop:value=move||due.get() on:input=move|ev|due.set(event_target_value(&ev))/></label>
                 <Factor label="Severity (1–5)" value=severity/><Factor label="Occurrence (1–5)" value=occurrence/><Factor label="Detection (1–5)" value=detection/>
             </div>
@@ -294,7 +345,7 @@ pub fn FmeaWorkspace(reactive: bool) -> impl IntoView {
                 let score=severity.get_untracked()*occurrence.get_untracked()*detection.get_untracked();
                 rows.update(|rs|rs.push(FmeaRow{source,process:p,failure:f,rpn:score,status:"Open"}));
                 selected.set(String::new());for v in [process,failure,effect,cause,control,action,owner,due]{v.set(String::new());}message.set("Analisis contoh ditambahkan hanya untuk sesi ini.".into());
-            }>"Tambah analisis contoh"</button>
+            }>{if production { "Tambah analisis" } else { "Tambah analisis contoh" }}</button>
             <p role="status">{move||message.get()}</p>
             <label>"Cari analisis"<input type="search" prop:value=move||search.get() on:input=move|ev|search.set(event_target_value(&ev))/></label>
             <div class="table-scroll"><table class="portal-table"><thead><tr><th>"Sumber"</th><th>"Proses"</th><th>"Kegagalan"</th><th>"RPN"</th><th>"Status"</th></tr></thead><tbody>
@@ -627,7 +678,7 @@ fn SafetyCultureWorkspace(
             }
             if api_origin.trim().is_empty() || auth_token.trim().is_empty() {
                 recap_error.set(Some(
-                    "Sesi autentikasi Neon belum aktif. Masuk melalui gateway AUREKA untuk memuat rekapan langsung dari Neon."
+                    "Sesi autentikasi belum aktif. Silakan masuk kembali untuk memuat rekapan survei."
                         .to_string(),
                 ));
                 return;
@@ -650,25 +701,27 @@ fn SafetyCultureWorkspace(
                                 recap_error.set(None);
                             } else {
                                 recap_error.set(Some(format!(
-                                    "Akses rekapan Neon ditolak (status {}).",
+                                    "Akses rekapan survei ditolak (kode {}).",
                                     data.status
                                 )));
                             }
                         }
                         Err(_) => {
-                            recap_error
-                                .set(Some("Format respons rekapan Neon tidak valid.".to_string()));
+                            recap_error.set(Some(
+                                "Format respons rekapan survei tidak valid.".to_string(),
+                            ));
                         }
                     },
                     Ok(resp) => {
                         recap_error.set(Some(format!(
-                            "Gagal memuat rekapan Neon (HTTP {}). Pastikan RPC culture_survey aktif di Neon.",
+                            "Gagal memuat rekapan survei (kode {}). Silakan muat ulang.",
                             resp.status()
                         )));
                     }
                     Err(_) => {
                         recap_error.set(Some(
-                            "Koneksi ke layanan API Neon tidak dapat dijangkau.".to_string(),
+                            "Koneksi ke server terputus. Periksa jaringan lalu coba lagi."
+                                .to_string(),
                         ));
                     }
                 }
@@ -718,7 +771,7 @@ fn SafetyCultureWorkspace(
             if api_origin.trim().is_empty() || auth_token.trim().is_empty() {
                 submit_feedback.set(Some((
                     false,
-                    "Sesi autentikasi Neon belum aktif. Masuk melalui gateway AUREKA untuk menyimpan ke Neon."
+                    "Sesi autentikasi belum aktif. Silakan masuk kembali untuk mengirim survei."
                         .into(),
                 )));
                 return;
@@ -756,9 +809,7 @@ fn SafetyCultureWorkspace(
                             let code = body["response_code"].as_str().unwrap_or("SC-2026");
                             submit_feedback.set(Some((
                                 true,
-                                format!(
-                                    "Survei berhasil disimpan ke database Neon dengan kode {code}."
-                                ),
+                                format!("Survei berhasil disimpan secara aman dengan kode {code}."),
                             )));
                             answers.set(BTreeMap::new());
                             active_step.set(0);
@@ -769,13 +820,16 @@ fn SafetyCultureWorkspace(
                         Ok(resp) => {
                             submit_feedback.set(Some((
                                 false,
-                                format!("Gagal menyimpan survei ke Neon (HTTP {}).", resp.status()),
+                                format!(
+                                    "Gagal menyimpan survei (kode {}). Silakan coba lagi.",
+                                    resp.status()
+                                ),
                             )));
                         }
                         Err(_) => {
                             submit_feedback.set(Some((
                                 false,
-                                "Koneksi ke layanan API Neon terputus saat mengirim survei.".into(),
+                                "Koneksi ke server terputus saat mengirim survei.".into(),
                             )));
                         }
                     },
@@ -826,7 +880,7 @@ fn SafetyCultureWorkspace(
                         aria-selected=move || (view_mode.get() == "recap").to_string()
                         on:click=move |_| view_mode.set("recap")
                     >
-                        "Fokus Rekapan Neon"
+                        "Fokus Rekapan"
                     </button>
                     <button
                         type="button"
@@ -984,7 +1038,7 @@ fn SafetyCultureWorkspace(
                                                         view! {
                                                             <tr>
                                                                 <td colspan="9" class="sc-empty-cell">
-                                                                    "Belum ada data rekapan survei di Neon untuk filter ini."
+                                                                    "Belum ada data rekapan survei untuk filter ini."
                                                                 </td>
                                                             </tr>
                                                         }.into_any()
@@ -1022,7 +1076,7 @@ fn SafetyCultureWorkspace(
                                     <div class="sc-card-head-text">
                                         <span class="sc-badge">"Kuesioner Native AUREKA · Periode 2026"</span>
                                         <h3 id="sc-form-title">"Formulir Survei Budaya Keselamatan Pasien"</h3>
-                                        <p>"Isi setiap bagian secara objektif. Data langsung tersimpan ke database Neon secara anonim."</p>
+                                        <p>"Isi setiap bagian secara objektif. Data tersimpan secara aman dan anonim."</p>
                                     </div>
                                 </div>
 
@@ -1302,7 +1356,7 @@ fn SafetyCultureWorkspace(
                                             disabled=move || submitting.get()
                                             on:click=on_submit.clone()
                                         >
-                                            {move || if submitting.get() { "Menyimpan ke Neon..." } else { "Kirim Survei ke Neon" }}
+                                            {move || if submitting.get() { "Menyimpan..." } else { "Kirim Survei" }}
                                         </button>
                                     </div>
                                 </div>
@@ -1314,7 +1368,7 @@ fn SafetyCultureWorkspace(
 
             {(!is_superadmin).then(|| view! {
                 <p class="sc-footnote">
-                    "Jawaban survei disimpan secara independen di database Neon AUREKA. Akses rekapan hanya tersedia untuk Superadmin."
+                    "Jawaban survei disimpan secara aman dan anonim. Akses rekapan hanya tersedia untuk Superadmin."
                 </p>
             })}
         </section>
@@ -1395,8 +1449,9 @@ fn SafetyIncidentSplitWorkspace(api_origin: String, auth_token: String) -> impl 
                         )));
                     }
                     Err(_) => {
-                        set_recap_error
-                            .set(Some("Koneksi gateway keselamatan terputus.".to_string()));
+                        set_recap_error.set(Some(
+                            "Koneksi ke server keselamatan pasien terputus.".to_string(),
+                        ));
                     }
                 }
             });
@@ -1614,10 +1669,13 @@ pub fn SafetyWorkspace(
     #[prop(default = String::new())] api_origin: String,
     #[prop(default = String::new())] auth_token: String,
     #[prop(default = String::new())] default_unit: String,
+    #[prop(default = false)] production: bool,
 ) -> impl IntoView {
     match section.as_str() {
         "investigation" => view! { <Investigation/> }.into_any(),
-        "fmea-reactive" => view! { <FmeaWorkspace reactive=true/> }.into_any(),
+        "fmea-reactive" => {
+            view! { <FmeaWorkspace reactive=true production=production/> }.into_any()
+        }
         "culture" | "survey" | "responses" => view! {
             <SafetyCultureWorkspace
                 is_superadmin=is_superadmin

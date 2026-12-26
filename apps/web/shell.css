@@ -270,18 +270,22 @@ a:focus-visible .aureka-icon {
 }
 
 .aureka-avatar-btn {
-  width: 30px;
-  height: 30px;
+  width: auto;
+  height: 36px;
+  padding: 4px 12px 4px 4px;
+  gap: 8px;
   border-radius: 999px;
   border: 1px solid var(--border);
   background: var(--brand-soft);
   color: var(--brand);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.01em;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  white-space: nowrap;
+  overflow: visible;
   cursor: pointer;
   transition: border-color 140ms ease, transform 120ms ease;
 }
@@ -611,13 +615,15 @@ a:focus-visible .aureka-icon {
   justify-content: center;
   gap: 5px;
   height: 28px;
-  padding: 0 8px;
+  padding: 0 6px;
+  min-width: 0;
   border: none;
   border-radius: 6px;
   background: transparent;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
   transition: background 140ms ease, color 140ms ease;
 }
@@ -2370,21 +2376,50 @@ body {
   color: var(--text-primary);
 }
 .aureka-avatar-btn {
-  width: 34px;
-  height: 34px;
+  width: auto;
+  height: 36px;
+  padding: 4px 12px 4px 4px;
+  gap: 8px;
   border-radius: 999px;
   border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--border-hairline));
   background: var(--accent-tint);
   color: var(--accent);
-  font-size: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  overflow: visible;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 120ms ease, border-color 140ms ease;
+}
+.aureka-avatar-circle {
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  padding: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #FFFFFF;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.02em;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  cursor: pointer;
   flex-shrink: 0;
-  transition: transform 120ms ease, border-color 140ms ease;
+  white-space: nowrap;
+  line-height: 1;
+}
+.aureka-avatar-name {
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  line-height: 1;
 }
 .aureka-avatar-btn:hover {
   border-color: var(--accent);
@@ -2543,11 +2578,11 @@ body {
   animation: aurekaFadeIn 160ms ease both;
 }
 
-/* ---- 3. POPOVERS & UNIFIED KM PROFILE MENU ---- */
+/* ---- 3. POPOVERS & UNIFIED USER PROFILE MENU ---- */
 .aureka-popover-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 80;
+  z-index: 79;
   background: transparent;
 }
 .aureka-popover {
@@ -2559,19 +2594,15 @@ body {
   overflow-y: auto;
   padding: 8px;
   border-radius: 16px;
-  background: var(--aureka-glass-fallback);
+  background: var(--bg-surface, #FFFFFF);
+  opacity: 1;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   border: 1px solid var(--border-hairline);
   box-shadow: var(--shadow-pop);
-  z-index: 85;
+  z-index: 80;
   transform-origin: top right;
   animation: aurekaPopIn 160ms var(--aureka-spring) both;
-}
-@supports (backdrop-filter: blur(20px)) {
-  .aureka-popover {
-    background: var(--aureka-glass);
-    backdrop-filter: blur(24px) saturate(185%);
-    -webkit-backdrop-filter: blur(24px) saturate(185%);
-  }
 }
 .aureka-popover-right {
   right: 0;
@@ -2583,7 +2614,7 @@ body {
   transform-origin: top left;
 }
 #profilePop.aureka-popover {
-  width: min(304px, calc(100vw - 24px));
+  width: min(336px, calc(100vw - 24px));
 }
 .aureka-pop-section {
   padding: 4px 6px;
@@ -2992,8 +3023,11 @@ body {
     border-radius: 999px;
   }
   .aureka-avatar-btn {
-    width: 34px;
+    width: auto;
     height: 34px;
+    padding: 3px 10px 3px 3px;
+    gap: 6px;
+    white-space: nowrap;
   }
   .aureka-cmd-trigger {
     width: 36px;
@@ -3185,3 +3219,57 @@ body {
   }
 }
 
+
+@media (max-width: 480px) {
+  .aureka-avatar-btn {
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    gap: 0;
+    white-space: nowrap;
+  }
+  .aureka-avatar-circle {
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+  }
+  .aureka-avatar-name {
+    display: none;
+  }
+}
+
+/* Clean production empty state card */
+.aureka-empty-module {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 24px;
+}
+.aureka-empty-module-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.aureka-empty-module-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--bg-subtle, #F3F4F6);
+  color: var(--text-secondary, #52525B);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.aureka-empty-module h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+.aureka-empty-module p {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--text-secondary, #52525B);
+  line-height: 1.5;
+}

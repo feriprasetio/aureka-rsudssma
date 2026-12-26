@@ -45,7 +45,19 @@ fn nice_axis_max(raw: f64) -> f64 {
     (raw / step).ceil() * step
 }
 #[component]
-pub fn InsightsWorkspace() -> impl IntoView {
+pub fn InsightsWorkspace(#[prop(default = false)] production: bool) -> impl IntoView {
+    if production {
+        return view! {
+            <section class="card aureka-empty-module" id="hospital-insights">
+                <div class="aureka-empty-module-head">
+                    <h2>"Laporan & Analitik Kinerja Unit"</h2>
+                    <span class="chip info">"Dalam persiapan integrasi"</span>
+                </div>
+                <p>"Belum ada data tercatat untuk periode ini. Modul sedang disiapkan untuk sinkronisasi data."</p>
+            </section>
+        }
+        .into_any();
+    }
     let year = RwSignal::new("2026".to_owned());
     let unit = RwSignal::new("all".to_owned());
     let domain = RwSignal::new("quality".to_owned());
@@ -94,5 +106,5 @@ pub fn InsightsWorkspace() -> impl IntoView {
             </tbody></table></div>
             <a class="workspace-shortcut" href="#/nara-ai">"Buka NARA · Artefak"</a>
         </section>
-    }
+    }.into_any()
 }

@@ -443,7 +443,7 @@ async fn fetch_neon_logbook_rows(
     offset: i32,
 ) -> Result<(u64, Vec<LogbookRow>, BTreeMap<String, IndicatorAgg>), String> {
     if api_origin.is_empty() || token.is_empty() {
-        return Err("Sesi staf belum aktif untuk membaca data Neon.".to_string());
+        return Err("Sesi staf belum aktif. Silakan masuk kembali.".to_string());
     }
     let url = format!("{api_origin}/api/v1/quality/logbook-records");
     let body = json!({
@@ -458,28 +458,26 @@ async fn fetch_neon_logbook_rows(
         .header("Authorization", &format!("Bearer {token}"))
         .header("Content-Type", "application/json")
         .body(body.to_string())
-        .map_err(|_| "Gagal menyiapkan permintaan data logbook Neon.".to_string())?
+        .map_err(|_| "Gagal menyiapkan permintaan data logbook.".to_string())?
         .send()
         .await
-        .map_err(|_| {
-            "Koneksi ke gateway Neon terputus. Periksa jaringan lalu coba lagi.".to_string()
-        })?;
+        .map_err(|_| "Koneksi ke server terputus. Periksa jaringan lalu coba lagi.".to_string())?;
     if resp.status() == 401 {
         return Err("Sesi berakhir (401). Silakan masuk kembali.".to_string());
     }
     if resp.status() == 403 {
-        return Err("Akses unit ditolak (403) atau rute gateway belum aktif.".to_string());
+        return Err("Akses unit ditolak (kode 403). Periksa hak akses unit Anda.".to_string());
     }
     if !resp.ok() {
         return Err(format!(
-            "Gagal memuat data logbook dari Neon (HTTP {}).",
+            "Gagal memuat data logbook (kode {}).",
             resp.status()
         ));
     }
     let payload: Value = resp
         .json()
         .await
-        .map_err(|_| "Respons JSON logbook dari Neon tidak valid.".to_string())?;
+        .map_err(|_| "Format respons data logbook tidak valid.".to_string())?;
     let total = payload["total"].as_u64().unwrap_or(0);
     let aggregates = parse_aggregates(&payload["aggregates"]);
     let rows = payload["rows"]
@@ -516,7 +514,7 @@ async fn save_neon_logbook_row(
     answers: Value,
 ) -> Result<(String, u32), String> {
     if api_origin.is_empty() || token.is_empty() {
-        return Err("Sesi staf belum aktif untuk menyimpan ke Neon.".to_string());
+        return Err("Sesi staf belum aktif. Silakan masuk kembali.".to_string());
     }
     let url = format!("{api_origin}/api/v1/quality/episode-drafts");
     let (rec_id, rev) = if let Some(target) = editing {
@@ -529,20 +527,20 @@ async fn save_neon_logbook_row(
             .map_err(|_| "Gagal menyiapkan permintaan buat draf.".to_string())?
             .send()
             .await
-            .map_err(|_| "Koneksi ke Worker API Neon terputus saat membuat draf.".to_string())?;
+            .map_err(|_| "Koneksi ke server terputus saat membuat draf catatan.".to_string())?;
         if !create_resp.ok() {
             return Err(format!(
-                "Gagal membuat draf di Neon (HTTP {}).",
+                "Gagal menyimpan draf catatan (kode {}).",
                 create_resp.status()
             ));
         }
         let created: Value = create_resp
             .json()
             .await
-            .map_err(|_| "Respons buat draf Neon tidak valid.".to_string())?;
+            .map_err(|_| "Format respons pembuatan draf tidak valid.".to_string())?;
         let id = created["id"]
             .as_str()
-            .ok_or_else(|| "ID catatan baru tidak diterima dari Neon.".to_string())?
+            .ok_or_else(|| "Nomor catatan baru tidak diterima dari server.".to_string())?
             .to_string();
         let revision = created["revision"]
             .as_u64()
@@ -569,17 +567,17 @@ async fn save_neon_logbook_row(
         .map_err(|_| "Gagal menyiapkan payload simpan logbook.".to_string())?
         .send()
         .await
-        .map_err(|_| "Koneksi ke Worker API Neon terputus saat menyimpan.".to_string())?;
+        .map_err(|_| "Koneksi ke server terputus saat menyimpan catatan.".to_string())?;
     if !save_resp.ok() {
         return Err(format!(
-            "Gagal menyimpan ke Neon (HTTP {}).",
+            "Gagal menyimpan data logbook (kode {}).",
             save_resp.status()
         ));
     }
     let saved: Value = save_resp
         .json()
         .await
-        .map_err(|_| "Respons simpan Neon tidak valid.".to_string())?;
+        .map_err(|_| "Format respons penyimpanan tidak valid.".to_string())?;
     let next_rev = saved["revision"]
         .as_u64()
         .and_then(|n| u32::try_from(n).ok())
@@ -908,12 +906,11 @@ pub fn QualityLogbookWorkspace(
                         set_form_values.set(BTreeMap::new());
                         set_answer_values.set(BTreeMap::new());
                         set_toast_message.set(Some(
-                            "Data tersimpan ke Neon. Siap untuk entri berikutnya.".to_string(),
+                            "Data logbook tersimpan. Siap untuk entri berikutnya.".to_string(),
                         ));
                     } else {
                         set_modal_open.set(false);
-                        set_toast_message
-                            .set(Some("Data logbook berhasil disimpan ke Neon.".to_string()));
+                        set_toast_message.set(Some("Data logbook berhasil disimpan.".to_string()));
                     }
                 }
                 Err(err) => {

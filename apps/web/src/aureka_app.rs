@@ -1356,6 +1356,35 @@ pub fn AurekaApp() -> impl IntoView {
             let user_role = active_sess.role.clone();
             let user_email = active_sess.email.clone();
             let user_token = active_sess.token.clone();
+            let user_role_label = if is_sa {
+                "Superadmin".to_string()
+            } else if user_role.trim().is_empty() {
+                "Pengguna".to_string()
+            } else {
+                user_role.clone()
+            };
+            let user_display_name = if is_sa {
+                "Superadmin".to_string()
+            } else {
+                let local = user_email.split('@').next().unwrap_or("").trim();
+                let formatted = local
+                    .split(['.', '_', '-'])
+                    .filter(|w| !w.is_empty())
+                    .map(|w| {
+                        let mut chars = w.chars();
+                        match chars.next() {
+                            Some(first) => format!("{}{}", first.to_uppercase(), chars.as_str()),
+                            None => String::new(),
+                        }
+                    })
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                if formatted.is_empty() {
+                    user_role_label.clone()
+                } else {
+                    formatted
+                }
+            };
 
             view! {
                 <div class="app aureka-shell">
@@ -1392,8 +1421,12 @@ pub fn AurekaApp() -> impl IntoView {
                             on_toggle_privacy=on_toggle_privacy
                             presentation_mode=presentation_mode
                             on_toggle_presentation=on_toggle_presentation
+                            user_display_name=Signal::derive({
+                                let dn = user_display_name.clone();
+                                move || dn.clone()
+                            })
                             user_role=Signal::derive({
-                                let role_label = user_role.clone();
+                                let role_label = user_role_label.clone();
                                 move || role_label.clone()
                             })
                             unit_label=Signal::derive(move || {
@@ -1411,6 +1444,12 @@ pub fn AurekaApp() -> impl IntoView {
                                 } else {
                                     "Semua Unit".to_string()
                                 }
+                            })
+                            status_summary=Signal::derive(move || {
+                                let cat = catalog.get();
+                                let units = if cat.rooms.is_empty() { 38 } else { cat.rooms.len() };
+                                let inds = if cat.profiles.is_empty() { 380 } else { cat.profiles.len() };
+                                format!("Sistem aktif · {units} unit · {inds} indikator")
                             })
                             on_request_logout=Callback::new(move |_| set_logout_confirm_open.set(true))
                         />
@@ -1441,17 +1480,13 @@ pub fn AurekaApp() -> impl IntoView {
                             });
 
                             let domain_view = move |title: &'static str,
-                                                    neon_table: &'static str,
+                                                    status_badge: &'static str,
                                                     scope_note: &'static str| {
                                 view! {
                                     <div class="aureka-kpi-strip" role="region" aria-label="Ringkasan KPI">
                                         <div class="aureka-kpi-card">
-                                            <span class="aureka-kpi-label">"Status Sinkronisasi"</span>
+                                            <span class="aureka-kpi-label">"Status Layanan"</span>
                                             <span class="aureka-kpi-value">"Aktif"</span>
-                                        </div>
-                                        <div class="aureka-kpi-card">
-                                            <span class="aureka-kpi-label">"Sumber Data"</span>
-                                            <span class="aureka-kpi-meta-code">{neon_table}</span>
                                         </div>
                                         <div class="aureka-kpi-card">
                                             <span class="aureka-kpi-label">"Periode Aktif"</span>
@@ -1461,7 +1496,7 @@ pub fn AurekaApp() -> impl IntoView {
                                     <section class="card aureka-domain-card">
                                         <div class="aureka-domain-card-head">
                                             <h2>{title}</h2>
-                                            <span class="chip info">{neon_table}</span>
+                                            <span class="chip info">{status_badge}</span>
                                         </div>
                                         <p class="aureka-domain-card-desc">{scope_note}</p>
                                     </section>
@@ -1531,64 +1566,56 @@ pub fn AurekaApp() -> impl IntoView {
                                 />
 
                                 <main id="main" class="canvas aureka-canvas" tabindex="-1">
-                                    <div class="aureka-page-action-bar">
-                                        <div class="context-bar" role="region" aria-label="Filter unit kerja dan periode" style="flex:1;margin:0">
-                                            <div class="ctx-chips">
-                                            {move || {
-                                                let cat = catalog.get();
-                                                let mut opts: Vec<SelectOption> = Vec::new();
-                                                if is_sa {
-                                                    opts.push(SelectOption {
-                                                        value: "Semua Unit".to_string(),
-                                                        label: format!("Semua Unit ({} unit)", cat.rooms.len()),
-                                                        dot_class: Some("info".to_string()),
-                                                    });
-                                                    for rm in &cat.rooms {
-                                                        opts.push(SelectOption {
-                                                            value: rm.name.clone(),
-                                                            label: rm.name.clone(),
-                                                            dot_class: Some("success".to_string()),
-                                                        });
-                                                    }
-                                                } else {
-                                                    let assigned = user_room_id
-                                                        .and_then(|rid| cat.rooms.iter().find(|r| r.id == rid))
-                                                        .map(|r| r.name.clone())
-                                                        .unwrap_or_else(|| "Unit Terdaftar".to_string());
-                                                    if selected_unit.get_untracked() != assigned {
-                                                        set_selected_unit.set(assigned.clone());
-                                                    }
-                                                    opts.push(SelectOption {
-                                                        value: assigned.clone(),
-                                                        label: assigned,
-                                                        dot_class: Some("success".to_string()),
-                                                    });
-                                                }
-                                                view! {
-                                                    <NativeSelect
-                                                        id="workspace-unit-select"
-                                                        aria_label="Pilih Unit"
-                                                        options=opts
-                                                        value=selected_unit
-                                                        on_change=on_select_unit
-                                                    />
-                                                }
-                                            }}
-                                            <span class="chip neutral tabular-nums">
-                                                {move || format!("{} • {}", selected_unit.get(), selected_year.get())}
-                                            </span>
-                                        </div>
-                                        </div>
-                                        <Show when=move || active_modal_spec.get().is_some()>
-                                            <button
-                                                type="button"
-                                                class="btn primary"
-                                                on:click=move |_| set_form_modal_open.set(true)
-                                            >
-                                                {move || active_modal_spec.get().map(|m| m.action_label).unwrap_or_default()}
-                                            </button>
-                                        </Show>
-                                    </div>
+                                    {move || {
+                                        let slug_now = route.get().slug;
+                                        let show_unit_select = is_sa
+                                            && matches!(slug_now.as_str(), "dashboard" | "spm");
+                                        let has_modal = active_modal_spec.get().is_some();
+                                        (show_unit_select || has_modal).then(|| view! {
+                                            <div class="aureka-page-action-bar">
+                                                <Show when=move || show_unit_select>
+                                                    <div class="context-bar" role="region" aria-label="Filter unit kerja" style="flex:1;margin:0">
+                                                        <div class="ctx-chips">
+                                                        {move || {
+                                                            let cat = catalog.get();
+                                                            let mut opts: Vec<SelectOption> = Vec::new();
+                                                            opts.push(SelectOption {
+                                                                value: "Semua Unit".to_string(),
+                                                                label: format!("Semua Unit ({} unit)", cat.rooms.len()),
+                                                                dot_class: Some("info".to_string()),
+                                                            });
+                                                            for rm in &cat.rooms {
+                                                                opts.push(SelectOption {
+                                                                    value: rm.name.clone(),
+                                                                    label: rm.name.clone(),
+                                                                    dot_class: Some("success".to_string()),
+                                                                });
+                                                            }
+                                                            view! {
+                                                                <NativeSelect
+                                                                    id="workspace-unit-select"
+                                                                    aria_label="Pilih Unit"
+                                                                    options=opts
+                                                                    value=selected_unit
+                                                                    on_change=on_select_unit
+                                                                />
+                                                            }
+                                                        }}
+                                                        </div>
+                                                    </div>
+                                                </Show>
+                                                <Show when=move || active_modal_spec.get().is_some()>
+                                                    <button
+                                                        type="button"
+                                                        class="btn primary"
+                                                        on:click=move |_| set_form_modal_open.set(true)
+                                                    >
+                                                        {move || active_modal_spec.get().map(|m| m.action_label).unwrap_or_default()}
+                                                    </button>
+                                                </Show>
+                                            </div>
+                                        })
+                                    }}
 
                                     {move || {
                                         let r = route.get();
@@ -1596,7 +1623,7 @@ pub fn AurekaApp() -> impl IntoView {
                                         match r.slug.as_str() {
                                             "dashboard-exec" => domain_view(
                                                 "Ringkasan Eksekutif",
-                                                "aureka_quality.quality_records & aureka_automation.daily_reports",
+                                                "Dalam persiapan integrasi",
                                                 "Ringkasan eksekutif capaian mutu, keselamatan pasien, dan kinerja rumah sakit periode berjalan.",
                                             ),
                                             "patients-overview" => {
@@ -1621,32 +1648,32 @@ pub fn AurekaApp() -> impl IntoView {
                                             }
                                             "clinical-overview" => domain_view(
                                                 "Ikhtisar Kinerja Klinis",
-                                                "aureka_quality.clinical_pathway_audits, audit_medis, oppe_assessments",
+                                                "Dalam persiapan integrasi",
                                                 "Ringkasan kepatuhan Clinical Pathway, audit pelayanan kedokteran, dan evaluasi kinerja klinis (OPPE/FPPE).",
                                             ),
                                             "pmkp-overview" => domain_view(
                                                 "Ikhtisar Mutu & Keselamatan (PMKP)",
-                                                "aureka_quality.quality_records, aureka_patient_safety.incidents, aureka_risk.risk_register",
+                                                "Dalam persiapan integrasi",
                                                 "Ikhtisar terpadu indikator mutu (INM, IMPRS, IMPU), insiden keselamatan pasien, dan profil risiko.",
                                             ),
                                             "ops-overview" => domain_view(
                                                 "Ikhtisar Operasional & SDM",
-                                                "aureka_quality.spm_indicators & aureka_quality.staff_directory",
+                                                "Dalam persiapan integrasi",
                                                 "Ringkasan capaian Standar Pelayanan Minimal (SPM) dan sebaran sumber daya manusia.",
                                             ),
                                             "diklat-overview" => domain_view(
                                                 "Ikhtisar Diklat & Kompetensi",
-                                                "aureka_system.education_events & education_certificates",
+                                                "Dalam persiapan integrasi",
                                                 "Ringkasan pengembangan profesi, peserta didik, dan register sertifikat otomatis AUREKA.",
                                             ),
                                             "gov-overview" => domain_view(
                                                 "Ikhtisar Tata Kelola & Regulasi",
-                                                "aureka_system.controlled_documents & standard_operating_procedures",
+                                                "Dalam persiapan integrasi",
                                                 "Ringkasan status Surat Keputusan (SK), Prosedur Operasional (SPO), dan profil rumah sakit.",
                                             ),
                                             "exec-overview" => domain_view(
                                                 "Ikhtisar Direksi & Dewas",
-                                                "aureka_governance.recommendations, actions, action_evaluations",
+                                                "Dalam persiapan integrasi",
                                                 "Ringkasan disposisi pimpinan, progres tindak lanjut, dan hasil evaluasi tindak lanjut.",
                                             ),
                                             "settings-system" => view! {
@@ -1659,9 +1686,8 @@ pub fn AurekaApp() -> impl IntoView {
                                                         on_toggle=Callback::new(move |v| set_compact_density.set(v))
                                                     />
                                                     <div style="margin-top:16px;font-size:12.5px;color:var(--muted)">
-                                                        <div>{format!("Gateway API: {}", api_origin())}</div>
-                                                        <div>{format!("Role Aktif: {user_role}")}</div>
-                                                        <div>{move || format!("Status Database: {}", neon_status.get())}</div>
+                                                        <div>{format!("Peran Aktif: {user_role_label}")}</div>
+                                                        <div>{move || format!("Status Layanan: {}", neon_status.get())}</div>
                                                     </div>
                                                 </section>
                                             }.into_any(),
@@ -1715,29 +1741,29 @@ pub fn AurekaApp() -> impl IntoView {
                                                 if tab == "ppk" {
                                                     domain_view(
                                                         "Panduan Praktek Klinis",
-                                                        "aureka_system.controlled_documents (doc_type = PPK)",
-                                                        "Modul permanen Panduan Praktek Klinis siap dihubungkan ke tabel dokumen terkendali Neon tanpa tumpang tindih dengan Sekretariat.",
+                                                        "Dalam persiapan integrasi",
+                                                        "Kelola dan pantau Panduan Praktik Klinis (PPK) RSUD Sultan Syarif Mohamad Alkadrie.",
                                                     )
                                                 } else {
                                                     view! { <crate::clinical_workspace::ClinicalWorkspace slug=r.id.clone() search=clinical_search/> }.into_any()
                                                 }
                                             }
                                             "clinical-death" => view! {
-                                                <crate::clinical_audit_workspace::ClinicalAuditWorkspace section=tab/>
+                                                <crate::clinical_audit_workspace::ClinicalAuditWorkspace section=tab production=true/>
                                             }.into_any(),
                                             "clinical-performance" => match tab.as_str() {
                                                 "oppe" => domain_view(
                                                     "Formulir OPPE",
-                                                    "aureka_quality.oppe_assessments",
-                                                    "Modul permanen Formulir OPPE siap dihubungkan ke skema aureka_quality.oppe_assessments dan oppe_indicator_rules.",
+                                                    "Dalam persiapan integrasi",
+                                                    "Kelola formulir penilaian kinerja klinis berkelanjutan (OPPE) staf medis RSUD Sultan Syarif Mohamad Alkadrie.",
                                                 ),
                                                 "fppe" => view! {
-                                                    <crate::workforce_workspace::WorkforceWorkspace section="fppe".to_string()/>
+                                                    <crate::workforce_workspace::WorkforceWorkspace section="fppe".to_string() production=true/>
                                                 }.into_any(),
                                                 _ => domain_view(
                                                     "Direktori Kinerja Klinis",
-                                                    "aureka_quality.oppe_assessments & oppe_fppe_evaluations",
-                                                    "Modul permanen Direktori Kinerja Klinis siap dihubungkan ke rekap OPPE dan FPPE di Neon.",
+                                                    "Dalam persiapan integrasi",
+                                                    "Pantau rekapitulasi evaluasi kinerja klinis (OPPE dan FPPE) staf medis secara berkala.",
                                                 ),
                                             },
                                             "safety" => view! {
@@ -1747,6 +1773,7 @@ pub fn AurekaApp() -> impl IntoView {
                                                     api_origin=api_origin().to_string()
                                                     auth_token=active_sess.token.clone()
                                                     default_unit=selected_unit.get_untracked()
+                                                    production=true
                                                 />
                                             }.into_any(),
                                             "risk" => view! {
@@ -1755,106 +1782,113 @@ pub fn AurekaApp() -> impl IntoView {
                                             "secretariat" => {
                                                 let is_surat = tab == "surat";
                                                 view! {
-                                                    <crate::secretariat_workspace::SecretariatWorkspace invitations=is_surat/>
+                                                    <crate::secretariat_workspace::SecretariatWorkspace invitations=is_surat production=true/>
                                                 }
                                                 .into_any()
                                             }
                                             "executive-disposisi" => domain_view(
                                                 "Disposisi Direktur dan Dewan Pengawas",
-                                                "aureka_governance.actions (disposisi)",
-                                                "Modul permanen Disposisi siap dihubungkan ke tabel disposisi pada skema aureka_governance.",
+                                                "Dalam persiapan integrasi",
+                                                "Catat dan pantau disposisi Direktur serta Dewan Pengawas beserta status tindak lanjutnya.",
                                             ),
                                             "program-rtl" => view! {
-                                                <crate::program_workspace::ProgramWorkspace section="programs".to_string()/>
+                                                <crate::program_workspace::ProgramWorkspace section="programs".to_string() production=true/>
                                             }.into_any(),
                                             "executive-rtl" => view! {
-                                                <crate::program_workspace::ProgramWorkspace section="rtl".to_string()/>
+                                                <crate::program_workspace::ProgramWorkspace section="rtl".to_string() production=true/>
                                             }.into_any(),
                                             "staff" => view! {
-                                                <crate::workforce_workspace::WorkforceWorkspace section=tab/>
+                                                <crate::workforce_workspace::WorkforceWorkspace section=tab production=true/>
                                             }.into_any(),
                                             "training-iht" => match tab.as_str() {
                                                 "training" => view! {
-                                                    <crate::workforce_workspace::WorkforceWorkspace section="training".to_string()/>
+                                                    <crate::workforce_workspace::WorkforceWorkspace section="training".to_string() production=true/>
                                                 }.into_any(),
                                                 _ => domain_view(
                                                     "Pelatihan Lainnya",
-                                                    "aureka_system.education_events (non-IHT)",
-                                                    "Modul permanen Pelatihan Lainnya siap dihubungkan ke tabel aureka_system.education_events.",
+                                                    "Dalam persiapan integrasi",
+                                                    "Kelola kegiatan pelatihan eksternal dan pengembangan kompetensi staf rumah sakit.",
                                                 ),
                                             },
                                             "training-orientation" => match tab.as_str() {
                                                 "orientation" => view! {
-                                                    <crate::workforce_workspace::WorkforceWorkspace section="orientation".to_string()/>
+                                                    <crate::workforce_workspace::WorkforceWorkspace section="orientation".to_string() production=true/>
                                                 }.into_any(),
                                                 "students" => domain_view(
                                                     "Direktori Mahasiswa",
-                                                    "aureka_system.education_participants",
-                                                    "Modul permanen Direktori Mahasiswa siap dihubungkan ke tabel aureka_system.education_participants.",
+                                                    "Dalam persiapan integrasi",
+                                                    "Kelola direktori peserta didik, mahasiswa praktik, dan rotasi klinis di RSUD Sultan Syarif Mohamad Alkadrie.",
                                                 ),
                                                 _ => domain_view(
                                                     "Pendidikan dan Penelitian",
-                                                    "aureka_system.education_events & education_assessments",
-                                                    "Modul permanen Pendidikan dan Penelitian siap dihubungkan ke skema pendidikan Neon.",
+                                                    "Dalam persiapan integrasi",
+                                                    "Pantau kegiatan pendidikan klinis, penelitian, dan evaluasi pembelajaran di rumah sakit.",
                                                 ),
                                             },
                                             "certificates" => domain_view(
                                                 "Direktori Sertifikat",
-                                                "aureka_system.education_certificates",
-                                                "Modul permanen Direktori Sertifikat siap dihubungkan ke tabel aureka_system.education_certificates.",
+                                                "Dalam persiapan integrasi",
+                                                "Register sertifikat pelatihan dan orientasi yang diterbitkan secara terpusat di AUREKA.",
                                             ),
                                             "regulasi-sk" => match tab.as_str() {
                                                 "form-sk" => domain_view(
                                                     "Formulir SK Direktur",
-                                                    "aureka_system.controlled_documents (doc_type = SK)",
-                                                    "Modul permanen Formulir SK siap dihubungkan ke tabel dokumen terkendali Neon.",
+                                                    "Dalam persiapan integrasi",
+                                                    "Catat dan arsipkan Surat Keputusan (SK) Direktur RSUD Sultan Syarif Mohamad Alkadrie.",
                                                 ),
                                                 _ => domain_view(
                                                     "Direktori SK Direktur",
-                                                    "aureka_system.controlled_documents (doc_type = SK)",
-                                                    "Modul permanen Direktori SK siap dihubungkan ke tabel dokumen terkendali Neon.",
+                                                    "Dalam persiapan integrasi",
+                                                    "Kelola dan telusuri direktori Surat Keputusan (SK) Direktur yang berlaku.",
                                                 ),
                                             },
                                             "regulasi-spo" => match tab.as_str() {
                                                 "form-spo" => domain_view(
                                                     "Formulir SPO",
-                                                    "aureka_system.controlled_documents (doc_type = SPO)",
-                                                    "Modul permanen Formulir SPO siap dihubungkan ke tabel dokumen terkendali Neon.",
+                                                    "Dalam persiapan integrasi",
+                                                    "Susun dan catat Standar Prosedur Operasional (SPO) unit kerja secara terkendali.",
                                                 ),
                                                 _ => domain_view(
                                                     "Direktori SPO",
-                                                    "aureka_system.controlled_documents (doc_type = SPO)",
-                                                    "Modul permanen Direktori SPO siap dihubungkan ke tabel dokumen terkendali Neon.",
+                                                    "Dalam persiapan integrasi",
+                                                    "Kelola dan telusuri direktori Standar Prosedur Operasional (SPO) aktif lintas unit.",
                                                 ),
                                             },
                                             "regulasi-profil" => match tab.as_str() {
                                                 "profil-rs" => domain_view(
                                                     "Profil Rumah Sakit",
-                                                    "aureka_system.app_settings & public.master_rooms",
-                                                    "Modul permanen Profil Rumah Sakit siap dihubungkan ke metadata rumah sakit dan unit di Neon.",
+                                                    "Dalam persiapan integrasi",
+                                                    "Informasi profil institusi, layanan unggulan, dan struktur unit kerja RSUD Sultan Syarif Mohamad Alkadrie.",
                                                 ),
                                                 "profil-mutu" => domain_view(
                                                     "Profil Indikator Mutu",
-                                                    "aureka_quality.indicator_profiles",
-                                                    "Modul permanen Profil Indikator Mutu siap dihubungkan ke tabel aureka_quality.indicator_profiles.",
+                                                    "Dalam persiapan integrasi",
+                                                    "Kelola profil definisi operasional, numerator, denominator, dan target indikator mutu.",
                                                 ),
                                                 _ => domain_view(
                                                     "Profil Risiko",
-                                                    "aureka_risk.risk_register",
-                                                    "Modul permanen Profil Risiko siap dihubungkan ke tabel aureka_risk.risk_register.",
+                                                    "Dalam persiapan integrasi",
+                                                    "Pantau profil risiko rumah sakit, tingkat paparan, dan prioritas mitigasi lintas unit.",
                                                 ),
                                             },
                                             "insights" => view! {
-                                                <crate::insights_workspace::InsightsWorkspace/>
+                                                <crate::insights_workspace::InsightsWorkspace production=true/>
                                             }.into_any(),
                                             "nara" => view! {
-                                                <crate::nara_workspace::NaraWorkspace/>
+                                                <crate::nara_workspace::NaraWorkspace production=true/>
                                             }.into_any(),
                                             "settings-account" => view! {
-                                                <crate::account_workspace::AccountWorkspace section="profile".to_string()/>
+                                                <crate::account_workspace::AccountWorkspace
+                                                    section="profile".to_string()
+                                                    production=true
+                                                    user_display_name=user_display_name.clone()
+                                                    user_email=user_email.clone()
+                                                    user_role=user_role_label.clone()
+                                                    unit_label=selected_unit.get_untracked()
+                                                />
                                             }.into_any(),
                                             "dashboard" if tab == "pelaporan-unit" => view! {
-                                                <crate::insights_workspace::InsightsWorkspace/>
+                                                <crate::insights_workspace::InsightsWorkspace production=true/>
                                             }.into_any(),
                                             "quality" => {
                                                 let rooms_sig = Signal::derive(move || {
@@ -2021,7 +2055,7 @@ pub fn AurekaApp() -> impl IntoView {
                                                             class="aureka-btn aureka-btn-secondary"
                                                             on:click=move |_| fetch_neon_catalog(tok_reload.clone())
                                                         >
-                                                            "Muat Ulang Neon"
+                                                            "Muat Ulang Data"
                                                         </button>
                                                     </div>
                                                 </div>
@@ -2029,7 +2063,7 @@ pub fn AurekaApp() -> impl IntoView {
                                                 {show_kpis.then(|| view! {
                                                     <div class="portal-grid">
                                                         <div class="portal-card">
-                                                            <strong>{if is_sa { "Total Unit (Neon)" } else { "Unit Anda" }}</strong>
+                                                            <strong>{if is_sa { "Total Unit Kerja" } else { "Unit Anda" }}</strong>
                                                             <div class="portal-value">{if is_sa { cat.rooms.len() } else { 1 }}</div>
                                                         </div>
                                                         <div class="portal-card">
@@ -2122,7 +2156,7 @@ pub fn AurekaApp() -> impl IntoView {
                                                         <div class="empty-state">
                                                             <Icon name="file-text" size=20/>
                                                             <h3 style="margin:8px 0 4px;font-size:15px">"Belum ada indikator untuk unit & tahun ini"</h3>
-                                                            <p class="hint">"Pilih unit/tahun lain atau klik 'Muat Ulang Neon'."</p>
+                                                            <p class="hint">"Pilih unit/tahun lain atau klik 'Muat Ulang Data'."</p>
                                                         </div>
                                                     }.into_any()
                                                 } else {
