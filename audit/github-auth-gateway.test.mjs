@@ -459,6 +459,9 @@ test("connected workspace routes support OPTIONS 204, GET/POST settings, auth de
     ["/api/v1/settings/account","GET","rpc_settings_account_get"],
     ["/api/v1/settings/system","GET","rpc_settings_system_get"],
     ["/api/v1/settings/system","POST","rpc_settings_system_save"],
+    ["/api/v1/settings/users","GET","rpc_settings_users_list"],
+    ["/api/v1/settings/users","POST","rpc_settings_user_role_save"],
+    ["/api/v1/settings/role-permissions","POST","rpc_settings_role_permission_save"],
   ];
   for(const [path,method] of routesToCheck){
     const pre=await gateway.fetch(req(path,"OPTIONS",{"Access-Control-Request-Method":method,"Access-Control-Request-Headers":"authorization, content-type"}),{});

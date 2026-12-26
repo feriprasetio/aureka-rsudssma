@@ -2,6 +2,7 @@
 //! and 3-Zone System Settings Workspaces.
 use crate::connected_api::{api_get, api_post, num_field, parse_year_num, str_field, str_raw};
 use crate::shell::controls::ToggleSwitch;
+use crate::split_pane_ui::{KpiItem, KpiStrip};
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 use serde_json::{Value, json};
@@ -664,17 +665,160 @@ pub fn ExecutiveLiveWorkspace(
 }
 
 #[component]
+fn UserRoleRowEditor(
+    user: Value,
+    roles: Vec<Value>,
+    rooms: Vec<Value>,
+    origin: String,
+    token: String,
+    on_saved: Callback<String>,
+    on_error: Callback<String>,
+) -> impl IntoView {
+    let uid = str_raw(&user, "user_id");
+    let full_name = str_field(&user, "full_name");
+    let email = str_field(&user, "email");
+    let initial_role = str_raw(&user, "role_code");
+    let initial_room = user["primary_room_id"]
+        .as_i64()
+        .map(|id| id.to_string())
+        .unwrap_or_default();
+    let initial_active = user["is_active"].as_bool().unwrap_or(true);
+
+    let (role_val, set_role_val) = signal(initial_role);
+    let (room_val, set_room_val) = signal(initial_room);
+    let (active_val, set_active_val) = signal(if initial_active {
+        "true".to_string()
+    } else {
+        "false".to_string()
+    });
+    let (saving, set_saving) = signal(false);
+
+    let on_save = move |_| {
+        let uid_c = uid.clone();
+        let origin_c = origin.clone();
+        let token_c = token.clone();
+        let r_code = role_val.get_untracked();
+        let rm_txt = room_val.get_untracked();
+        let act = active_val.get_untracked() == "true";
+        let room_json = if rm_txt.is_empty() {
+            Value::Null
+        } else {
+            json!(rm_txt)
+        };
+        set_saving.set(true);
+        spawn_local(async move {
+            match api_post(
+                &origin_c,
+                &token_c,
+                "/api/v1/settings/users",
+                json!({
+                    "user_id": uid_c,
+                    "role_code": r_code,
+                    "primary_room_id": room_json,
+                    "is_active": act
+                }),
+            )
+            .await
+            {
+                Ok(resp) => {
+                    set_saving.set(false);
+                    on_saved.run(
+                        resp["message"]
+                            .as_str()
+                            .unwrap_or("Role pengguna berhasil diperbarui.")
+                            .to_string(),
+                    );
+                }
+                Err(e) => {
+                    set_saving.set(false);
+                    on_error.run(e);
+                }
+            }
+        });
+    };
+
+    view! {
+        <tr>
+            <td>
+                <strong>{full_name}</strong>
+                <br/>
+                <small class="mono">{email}</small>
+            </td>
+            <td>
+                <select
+                    class="qlw-input"
+                    aria-label="Pilih role pengguna"
+                    prop:value=move || role_val.get()
+                    on:change=move |ev| set_role_val.set(event_target_value(&ev))
+                >
+                    {roles.into_iter().map(|r| {
+                        let code = str_raw(&r, "code");
+                        let label = format!("{} — {}", code, str_field(&r, "name"));
+                        view! { <option value=code>{label}</option> }
+                    }).collect_view()}
+                </select>
+            </td>
+            <td>
+                <select
+                    class="qlw-input"
+                    aria-label="Pilih unit utama pengguna"
+                    prop:value=move || room_val.get()
+                    on:change=move |ev| set_room_val.set(event_target_value(&ev))
+                >
+                    <option value="">"Semua Unit (RS / PMKP)"</option>
+                    {rooms.into_iter().map(|rm| {
+                        let id_s = num_field(&rm, "id").to_string();
+                        let nm = str_field(&rm, "name");
+                        view! { <option value=id_s>{nm}</option> }
+                    }).collect_view()}
+                </select>
+            </td>
+            <td>
+                <select
+                    class="qlw-input"
+                    aria-label="Status aktif pengguna"
+                    prop:value=move || active_val.get()
+                    on:change=move |ev| set_active_val.set(event_target_value(&ev))
+                >
+                    <option value="true">"Aktif"</option>
+                    <option value="false">"Nonaktif"</option>
+                </select>
+            </td>
+            <td>
+                <button
+                    type="button"
+                    class="qlw-btn qlw-btn-primary"
+                    disabled=move || saving.get()
+                    on:click=on_save
+                >
+                    {move || if saving.get() { "Menyimpan..." } else { "Simpan Role" }}
+                </button>
+            </td>
+        </tr>
+    }
+}
+
+#[component]
 pub fn SystemSettingsLiveWorkspace(
     api_origin: String,
     auth_token: String,
     user_role_label: String,
+    #[prop(default = false)] is_superadmin: bool,
     neon_status: ReadSignal<String>,
     compact_density: ReadSignal<bool>,
     set_compact_density: WriteSignal<bool>,
 ) -> impl IntoView {
-    let (zone_tab, set_zone_tab) = signal("prefs".to_string());
+    let initial_tab = if is_superadmin {
+        "users".to_string()
+    } else {
+        "prefs".to_string()
+    };
+    let (zone_tab, set_zone_tab) = signal(initial_tab);
     let (data, set_data) = signal(Value::Null);
+    let (users_data, set_users_data) = signal(Value::Null);
+    let (user_search, set_user_search) = signal(String::new());
     let (loading, set_loading) = signal(true);
+    let (users_loading, set_users_loading) = signal(false);
     let (err_msg, set_err_msg) = signal(Option::<String>::None);
     let (save_notice, set_save_notice) = signal(Option::<String>::None);
     let (setting_key, set_setting_key) = signal("active_program_year".to_string());
@@ -700,6 +844,28 @@ pub fn SystemSettingsLiveWorkspace(
                 Err(e) => {
                     set_err_msg.set(Some(e));
                     set_loading.set(false);
+                }
+            }
+        });
+    });
+
+    Effect::new(move |_| {
+        let _tick = local_tick.get();
+        if !is_superadmin {
+            return;
+        }
+        let origin = origin_sv.get_value();
+        let token = token_sv.get_value();
+        set_users_loading.set(true);
+        spawn_local(async move {
+            match api_get(&origin, &token, "/api/v1/settings/users").await {
+                Ok(val) => {
+                    set_users_data.set(val);
+                    set_users_loading.set(false);
+                }
+                Err(e) => {
+                    set_err_msg.set(Some(e));
+                    set_users_loading.set(false);
                 }
             }
         });
@@ -740,12 +906,65 @@ pub fn SystemSettingsLiveWorkspace(
         });
     };
 
+    let toggle_permission = Callback::new(
+        move |(role_code, perm_code, next_val): (String, String, bool)| {
+            let origin = origin_sv.get_value();
+            let token = token_sv.get_value();
+            set_err_msg.set(None);
+            set_save_notice.set(None);
+            spawn_local(async move {
+                match api_post(
+                    &origin,
+                    &token,
+                    "/api/v1/settings/role-permissions",
+                    json!({
+                        "role_code": role_code,
+                        "permission": perm_code,
+                        "granted": next_val
+                    }),
+                )
+                .await
+                {
+                    Ok(resp) => {
+                        set_save_notice.set(Some(
+                            resp["message"]
+                                .as_str()
+                                .unwrap_or("Hak akses diperbarui.")
+                                .to_string(),
+                        ));
+                        set_local_tick.update(|t| *t += 1);
+                    }
+                    Err(e) => set_err_msg.set(Some(e)),
+                }
+            });
+        },
+    );
+
+    let tab_items: Vec<(&'static str, &'static str)> = if is_superadmin {
+        vec![
+            ("users", "Pengguna & Role"),
+            ("rbac", "Role & Hak Akses"),
+            ("prefs", "Preferensi Sistem"),
+            ("rooms", "Master 38 Unit"),
+            ("audit", "Audit Log"),
+            ("legal", "Legal & Aset TTE"),
+        ]
+    } else {
+        vec![
+            ("prefs", "Preferensi Sistem"),
+            ("rbac", "Role & Hak Akses"),
+            ("rooms", "Master 38 Unit"),
+            ("audit", "Audit Log"),
+            ("legal", "Legal & Aset TTE"),
+        ]
+    };
+
     view! {
         <div class="qlw-root">
             <header class="qlw-cmd-header">
                 <div class="qlw-cmd-title">
                     <div class="qlw-cmd-copy">
-                        <h2 class="qlw-h2">"Konfigurasi Sistem (Zona 2 & 3 · Superadmin / PMKP)"</h2>
+                        <h2 class="qlw-h2">"Konfigurasi Sistem & Manajemen Role (Superadmin / PMKP)"</h2>
                         <div class="qlw-sync-meta">
                             <span class="qlw-live-dot" aria-hidden="true"></span>
                             <span>{move || format!("Peran: {} · {}", user_role_label, neon_status.get())}</span>
@@ -758,13 +977,7 @@ pub fn SystemSettingsLiveWorkspace(
             </header>
 
             <div class="portal-tabs" role="tablist" aria-label="Tab konfigurasi sistem">
-                {[
-                    ("prefs", "Preferensi Sistem"),
-                    ("rbac", "Role & Hak Akses"),
-                    ("rooms", "Master 38 Unit"),
-                    ("audit", "Audit Log"),
-                    ("legal", "Legal & Aset TTE"),
-                ].into_iter().map(|(id, lbl)| {
+                {tab_items.into_iter().map(|(id, lbl)| {
                     let id_a = id.to_string();
                     let id_c = id.to_string();
                     view! {
@@ -783,15 +996,143 @@ pub fn SystemSettingsLiveWorkspace(
 
             {move || {
                 let d = data.get();
-                let can_edit = d["can_edit"].as_bool().unwrap_or(false);
+                let can_edit = is_superadmin || d["can_edit"].as_bool().unwrap_or(false);
+                let sa_server = is_superadmin || d["is_superadmin"].as_bool().unwrap_or(false);
                 match zone_tab.get().as_str() {
+                    "users" => {
+                        let ud = users_data.get();
+                        let all_users = ud["users"].as_array().cloned().unwrap_or_default();
+                        let roles = ud["roles"].as_array().cloned().unwrap_or_default();
+                        let rooms = ud["rooms"].as_array().cloned().unwrap_or_default();
+                        let q = user_search.get().to_lowercase();
+                        let filtered_users: Vec<Value> = all_users
+                            .iter()
+                            .filter(|u| {
+                                q.is_empty()
+                                    || str_raw(u, "full_name").to_lowercase().contains(&q)
+                                    || str_raw(u, "email").to_lowercase().contains(&q)
+                                    || str_raw(u, "role_code").to_lowercase().contains(&q)
+                                    || str_raw(u, "primary_room_name").to_lowercase().contains(&q)
+                            })
+                            .cloned()
+                            .collect();
+                        let total_cnt = all_users.len();
+                        let active_cnt = all_users
+                            .iter()
+                            .filter(|u| u["is_active"].as_bool().unwrap_or(false))
+                            .count();
+                        let admin_pmkp_cnt = all_users
+                            .iter()
+                            .filter(|u| matches!(u["role_code"].as_str(), Some("ADMIN" | "PMKP" | "SUPERADMIN" | "SUPER_ADMIN")))
+                            .count();
+                        let roles_cnt = roles.len();
+                        let kpis = Signal::derive(move || {
+                            vec![
+                                KpiItem::new(
+                                    "Total Akun Terdaftar",
+                                    total_cnt.to_string(),
+                                    "Live Neon aureka_auth",
+                                    "default",
+                                ),
+                                KpiItem::new(
+                                    "Akun Aktif",
+                                    active_cnt.to_string(),
+                                    "Dapat mengakses sistem",
+                                    "ok",
+                                ),
+                                KpiItem::new(
+                                    "Superadmin & PMKP",
+                                    admin_pmkp_cnt.to_string(),
+                                    "Akses penuh lintas 38 unit",
+                                    "ok",
+                                ),
+                                KpiItem::new(
+                                    "Role Tersedia",
+                                    roles_cnt.to_string(),
+                                    "Dapat ditetapkan Superadmin",
+                                    "default",
+                                ),
+                            ]
+                        });
+                        let origin_u = origin_sv.get_value();
+                        let token_u = token_sv.get_value();
+                        view! {
+                            <KpiStrip items=kpis />
+                            <section class="card" style="padding:16px">
+                                <h3 style="margin:0 0 6px;font-size:15px">"Manajemen Pengguna & Pengaturan Role (Khusus Superadmin)"</h3>
+                                <p class="hint" style="margin:0 0 12px">
+                                    "Superadmin memiliki akses penuh seluruh RS & PMKP dan dapat mengubah role, unit kerja utama, serta status aktif seluruh pengguna secara langsung di Neon."
+                                </p>
+                                <div class="qlw-toolbar">
+                                    <div class="qlw-search-wrap">
+                                        <input
+                                            type="search"
+                                            class="qlw-search-input"
+                                            placeholder="Cari nama, email, role, atau unit kerja..."
+                                            prop:value=move || user_search.get()
+                                            on:input=move |ev| set_user_search.set(event_target_value(&ev))
+                                        />
+                                    </div>
+                                    <span class="qlw-row-counter">{format!("{} pengguna", filtered_users.len())}</span>
+                                </div>
+                                {if users_loading.get() {
+                                    view! { <div class="empty-state"><p>"Memuat daftar seluruh pengguna dari Neon…"</p></div> }.into_any()
+                                } else if filtered_users.is_empty() {
+                                    view! { <div class="empty-state"><p>"Belum ada pengguna yang cocok dengan filter pencarian."</p></div> }.into_any()
+                                } else {
+                                    view! {
+                                        <div class="qlw-table-wrap">
+                                            <table class="qlw-table">
+                                                <thead>
+                                                    <tr>
+                                                        <th>"Pengguna"</th>
+                                                        <th>"Role AUREKA"</th>
+                                                        <th>"Cakupan Unit Utama"</th>
+                                                        <th>"Status"</th>
+                                                        <th>"Aksi"</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    {filtered_users.into_iter().map(|u| view! {
+                                                        <UserRoleRowEditor
+                                                            user=u
+                                                            roles=roles.clone()
+                                                            rooms=rooms.clone()
+                                                            origin=origin_u.clone()
+                                                            token=token_u.clone()
+                                                            on_saved=Callback::new(move |msg: String| {
+                                                                set_err_msg.set(None);
+                                                                set_save_notice.set(Some(msg));
+                                                                set_local_tick.update(|t| *t += 1);
+                                                            })
+                                                            on_error=Callback::new(move |err: String| {
+                                                                set_save_notice.set(None);
+                                                                set_err_msg.set(Some(err));
+                                                            })
+                                                        />
+                                                    }).collect_view()}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    }.into_any()
+                                }}
+                            </section>
+                        }.into_any()
+                    }
                     "rbac" => {
                         let roles = d["roles"].as_array().cloned().unwrap_or_default();
                         let perms = d["permissions"].as_array().cloned().unwrap_or_default();
                         let grants = d["grants"].as_array().cloned().unwrap_or_default();
                         view! {
                             <section class="card" style="padding:16px">
-                                <h3 style="margin:0 0 10px;font-size:15px">"Matriks Role & Hak Akses Live Neon (aureka_governance.role_permissions)"</h3>
+                                <h3 style="margin:0 0 6px;font-size:15px">"Matriks Role & Hak Akses Live Neon (aureka_governance.role_permissions)"</h3>
+                                <p class="hint" style="margin:0 0 12px">
+                                    {if sa_server {
+                                        "Role ADMIN (Superadmin) selalu memiliki akses penuh (100% semua hak akses tanpa terkecuali). Klik sel role lain untuk mengubah hak akses secara langsung."
+                                    } else {
+                                        "Ringkasan hak akses aktif lintas peran pada AUREKA RSUD SSMA."
+                                    }}
+                                </p>
                                 {if loading.get() {
                                     view! { <div class="empty-state"><p>"Memuat matriks RBAC…"</p></div> }.into_any()
                                 } else {
@@ -814,8 +1155,32 @@ pub fn SystemSettingsLiveWorkspace(
                                                                 <td><strong>{str_field(&p, "label")}</strong><br/><small class="mono">{pcode.clone()}</small></td>
                                                                 {roles_r.into_iter().map(|r| {
                                                                     let rc = str_raw(&r, "code");
-                                                                    let ok = grants_r.iter().any(|g| g["role_code"].as_str() == Some(rc.as_str()) && g["permission"].as_str() == Some(pcode.as_str()) && g["granted"].as_bool() == Some(true));
-                                                                    view! { <td><span class={if ok { "qlw-badge is-ok" } else { "qlw-badge is-neutral" }}>{if ok { "Ya" } else { "—" }}</span></td> }
+                                                                    let is_admin_col = rc.eq_ignore_ascii_case("ADMIN");
+                                                                    let ok = is_admin_col || grants_r.iter().any(|g| g["role_code"].as_str() == Some(rc.as_str()) && g["permission"].as_str() == Some(pcode.as_str()) && g["granted"].as_bool() == Some(true));
+                                                                    if sa_server && !is_admin_col {
+                                                                        let rc_c = rc.clone();
+                                                                        let pc_c = pcode.clone();
+                                                                        let next_v = !ok;
+                                                                        view! {
+                                                                            <td>
+                                                                                <button
+                                                                                    type="button"
+                                                                                    class={if ok { "qlw-badge is-ok" } else { "qlw-badge is-neutral" }}
+                                                                                    on:click=move |_| toggle_permission.run((rc_c.clone(), pc_c.clone(), next_v))
+                                                                                >
+                                                                                    {if ok { "Ya" } else { "—" }}
+                                                                                </button>
+                                                                            </td>
+                                                                        }.into_any()
+                                                                    } else {
+                                                                        view! {
+                                                                            <td>
+                                                                                <span class={if ok { "qlw-badge is-ok" } else { "qlw-badge is-neutral" }}>
+                                                                                    {if is_admin_col { "Penuh" } else if ok { "Ya" } else { "—" }}
+                                                                                </span>
+                                                                            </td>
+                                                                        }.into_any()
+                                                                    }
                                                                 }).collect_view()}
                                                             </tr>
                                                         }
