@@ -38,6 +38,7 @@ pub mod quality_results;
 pub mod realcost;
 pub mod risk_workflow;
 pub mod safety_survey;
+pub mod soap_cp_mapper;
 pub mod source_snapshot;
 pub mod spm;
 pub mod staff_enrollment;

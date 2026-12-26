@@ -158,6 +158,9 @@ mod connected_pmkp_ops;
 mod connected_diklat_gov_exec;
 
 #[cfg(target_arch = "wasm32")]
+mod platform_engines_ui;
+
+#[cfg(target_arch = "wasm32")]
 mod preview {
     use crate::actionable_dashboard::ActionableDashboard;
     use crate::clinical_workspace::{ClinicalWorkspace, diagnosis_slug};

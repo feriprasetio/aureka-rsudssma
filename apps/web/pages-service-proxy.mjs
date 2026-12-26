@@ -26,12 +26,17 @@ const expectsJson = path => path.startsWith("/api/v1/managed/") ||
   path.startsWith("/api/v1/risk/") || path.startsWith("/api/v1/ops/") ||
   path.startsWith("/api/v1/diklat/") || path.startsWith("/api/v1/gov/") ||
   path.startsWith("/api/v1/exec/") || path.startsWith("/api/v1/settings/") ||
-  path === "/api/v1/nara/chat" || path === "/api/v1/workspaces/mutate" ||
+  path.startsWith("/api/settings/") || path.startsWith("/api/public/") ||
+  path.startsWith("/api/v1/quality/validations/") || path.startsWith("/api/v1/imports/") ||
+  path.startsWith("/api/v1/staff/aliases/") || path.startsWith("/api/v1/certificates/") ||
+  path.startsWith("/api/v1/approvals/") || path.startsWith("/api/v1/spo/") ||
+  path.startsWith("/api/v1/storage/") || path.startsWith("/api/v1/public-portal/") ||
+  path.startsWith("/api/v1/nara/") || path === "/api/v1/workspaces/mutate" ||
   path === "/api/v1/quality/achievements" ||
   path === "/api/v1/quality/catalog" || path === "/api/v1/quality/logbook-records" ||
   path === "/api/v1/quality/episode-drafts" ||
   path === "/api/safety/survey/recap" || path === "/api/safety/survey/submit" ||
-  path === "/api/safety/incidents/submit" ||
+  path === "/api/safety/survey/hsopsc" || path === "/api/safety/incidents/submit" ||
   path === "/api/v1/quality/read-bundle" || path === "/healthz" || path === "/readyz";
 function fail(status) {
   return new Response(JSON.stringify({error:status === 403 ? "origin_not_allowed" : "unavailable"}), {

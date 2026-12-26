@@ -159,26 +159,37 @@ pub fn DiklatLiveWorkspace(
                     }
                     "certificates" => {
                         let list: Vec<Value> = val["rows"].as_array().cloned().unwrap_or_default().into_iter().filter(|r| q.is_empty() || str_field(r, "recipient_name").to_lowercase().contains(&q) || str_field(r, "certificate_number").to_lowercase().contains(&q)).collect();
+                        let origin_c = origin_sv.get_value();
+                        let token_c = token_sv.get_value();
                         view! {
+                            <crate::platform_engines_ui::CertificateIssuerPanel
+                                api_origin=origin_c
+                                auth_token=token_c
+                                on_issued=Callback::new(move |_| set_local_tick.update(|t| *t += 1))
+                            />
                             <section class="card" style="padding:16px">
-                                <p class="hint" style="margin:0 0 10px">"Register sertifikat diterbitkan otomatis oleh sistem AUREKA setelah kelulusan kegiatan Diklat (read-only, tanpa unggah manual)."</p>
+                                <p class="hint" style="margin:0 0 10px">"Register sertifikat diterbitkan otomatis oleh sistem AUREKA dengan penomoran atomik RSUD SSMA dan tautan verifikasi QR publik."</p>
                                 {if list.is_empty() {
                                     view! { <div class="empty-state"><p>"Belum ada sertifikat yang diterbitkan otomatis pada periode ini."</p></div> }.into_any()
                                 } else {
                                     view! {
                                         <div class="qlw-table-wrap">
                                             <table class="qlw-table">
-                                                <thead><tr><th>"Nomor Sertifikat"</th><th>"Penerima"</th><th>"Kegiatan"</th><th>"Tanggal Terbit"</th><th>"Kode Verifikasi"</th><th>"Status"</th></tr></thead>
+                                                <thead><tr><th>"Nomor Sertifikat"</th><th>"Penerima"</th><th>"Kegiatan"</th><th>"Tanggal Terbit"</th><th>"Verifikasi QR"</th><th>"Status"</th></tr></thead>
                                                 <tbody>
-                                                    {list.into_iter().map(|r| view! {
-                                                        <tr>
-                                                            <td class="qlw-num">{str_field(&r, "certificate_number")}</td>
-                                                            <td><strong>{str_field(&r, "recipient_name")}</strong></td>
-                                                            <td>{str_field(&r, "event_title")}</td>
-                                                            <td class="qlw-num">{str_field(&r, "issue_date")}</td>
-                                                            <td class="mono">{str_field(&r, "verification_code")}</td>
-                                                            <td><span class="qlw-badge is-ok">{str_field(&r, "status")}</span></td>
-                                                        </tr>
+                                                    {list.into_iter().map(|r| {
+                                                        let vcode = str_raw(&r, "verification_code");
+                                                        let vhref = format!("#/verify/{vcode}");
+                                                        view! {
+                                                            <tr>
+                                                                <td class="qlw-num">{str_field(&r, "certificate_number")}</td>
+                                                                <td><strong>{str_field(&r, "recipient_name")}</strong></td>
+                                                                <td>{str_field(&r, "event_title")}</td>
+                                                                <td class="qlw-num">{str_field(&r, "issue_date")}</td>
+                                                                <td class="mono"><a href=vhref target="_blank" rel="noopener">{vcode}</a></td>
+                                                                <td><span class="qlw-badge is-ok">{str_field(&r, "status")}</span></td>
+                                                            </tr>
+                                                        }
                                                     }).collect_view()}
                                                 </tbody>
                                             </table>
@@ -345,25 +356,46 @@ pub fn GovernanceLiveWorkspace(
                 match (slug_sv.get_value().as_str(), tab_sv.get_value().as_str()) {
                     ("regulasi-sk", _) => {
                         let list = val["rows"].as_array().cloned().unwrap_or_default();
+                        let (rag_msg, set_rag_msg) = signal(Option::<String>::None);
                         view! {
+                            {move || rag_msg.get().map(|m| view! { <div class="chip success">{m}</div> })}
                             <div class="qlw-table-wrap">
                                 {if list.is_empty() {
                                     view! { <div class="empty-state"><p>"Belum ada SK Direktur tersimpan di Neon. Klik '+ Tambah SK' di kanan atas."</p></div> }.into_any()
                                 } else {
                                     view! {
                                         <table class="qlw-table">
-                                            <thead><tr><th>"Nomor SK"</th><th>"Judul SK"</th><th>"Unit Pemilik"</th><th>"Berlaku"</th><th>"Jatuh Tempo Tinjau"</th><th>"Versi"</th><th>"Status"</th></tr></thead>
+                                            <thead><tr><th>"Nomor SK"</th><th>"Judul SK"</th><th>"Unit Pemilik"</th><th>"Berlaku"</th><th>"Jatuh Tempo Tinjau"</th><th>"Status"</th><th>"NARA RAG"</th></tr></thead>
                                             <tbody>
-                                                {list.into_iter().map(|r| view! {
-                                                    <tr>
-                                                        <td class="qlw-num">{str_field(&r, "document_code")}</td>
-                                                        <td><strong>{str_field(&r, "title")}</strong></td>
-                                                        <td>{str_field(&r, "unit_name")}</td>
-                                                        <td class="qlw-num">{str_field(&r, "effective_date")}</td>
-                                                        <td class="qlw-num">{str_field(&r, "review_due_date")}</td>
-                                                        <td class="qlw-num">{format!("v{}", num_field(&r, "current_version"))}</td>
-                                                        <td><span class="qlw-badge is-ok">{str_field(&r, "status")}</span></td>
-                                                    </tr>
+                                                {list.into_iter().map(|r| {
+                                                    let doc_id = str_raw(&r, "id");
+                                                    let title_s = str_raw(&r, "title");
+                                                    let orig = origin_sv.get_value();
+                                                    let tok = token_sv.get_value();
+                                                    view! {
+                                                        <tr>
+                                                            <td class="qlw-num">{str_field(&r, "document_code")}</td>
+                                                            <td><strong>{str_field(&r, "title")}</strong></td>
+                                                            <td>{str_field(&r, "unit_name")}</td>
+                                                            <td class="qlw-num">{str_field(&r, "effective_date")}</td>
+                                                            <td class="qlw-num">{str_field(&r, "review_due_date")}</td>
+                                                            <td><span class="qlw-badge is-ok">{str_field(&r, "status")}</span></td>
+                                                            <td>
+                                                                <button type="button" class="btn" on:click=move |_| {
+                                                                    let d_id = doc_id.clone();
+                                                                    let ttl = title_s.clone();
+                                                                    let o = orig.clone();
+                                                                    let t = tok.clone();
+                                                                    spawn_local(async move {
+                                                                        match api_post(&o, &t, "/api/v1/nara/rag/index", json!({ "document_id": d_id, "content": ttl })).await {
+                                                                            Ok(v) => set_rag_msg.set(Some(str_field(&v, "message"))),
+                                                                            Err(e) => set_rag_msg.set(Some(e)),
+                                                                        }
+                                                                    });
+                                                                }>"Indeks ke NARA RAG"</button>
+                                                            </td>
+                                                        </tr>
+                                                    }
                                                 }).collect_view()}
                                             </tbody>
                                         </table>
@@ -524,6 +556,10 @@ pub fn GovernanceLiveWorkspace(
                     }
                 }
             }}
+            <crate::platform_engines_ui::GovernanceEnginesPanel
+                api_origin=origin_sv.get_value()
+                auth_token=token_sv.get_value()
+            />
         </div>
     }
 }
@@ -1325,6 +1361,10 @@ pub fn SystemSettingsLiveWorkspace(
                     }
                 }
             }}
+            <crate::platform_engines_ui::SettingsV2Panel
+                api_origin=origin_sv.get_value()
+                auth_token=token_sv.get_value()
+            />
         </div>
     }
 }

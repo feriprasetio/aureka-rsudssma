@@ -135,8 +135,17 @@ pub fn ClinicalPathwayLiveHost(
         });
     };
 
+    let origin_soap = origin_sv.get_value();
+    let token_soap = token_sv.get_value();
+
     view! {
         <div class="qlw-root">
+            <crate::platform_engines_ui::SoapCpMapperPanel
+                api_origin=origin_soap
+                auth_token=token_soap
+                selected_unit=selected_unit
+                on_saved=Callback::new(move |_| set_local_tick.update(|t| *t += 1))
+            />
             <section class="card" style="padding:16px">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px">
                     <div>
