@@ -1961,8 +1961,6 @@ pub fn AurekaApp() -> impl IntoView {
                                         let cat = catalog.get();
                                         let loading = catalog_loading.get();
                                         let tok_reload = user_token.clone();
-                                        let sess_email = user_email.clone();
-                                        let sess_role = user_role.clone();
                                         let yr_num = selected_year.get().parse::<i64>().ok();
                                         let cur_unit = selected_unit.get();
 
@@ -2033,50 +2031,50 @@ pub fn AurekaApp() -> impl IntoView {
                                         let show_all_units_table = is_sa && slug == "dashboard" && active_room_id.is_none();
 
                                         view! {
-                                            <section class="card">
-                                                <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
-                                                    <div>
+                                            <section class="card aureka-ws-card">
+                                                <div class="aureka-ws-head">
+                                                    <div class="aureka-ws-title-group">
                                                         <h2>{page_title}</h2>
-                                                        <p class="hint" style="margin-top:4px">
-                                                            {format!("{} ({}) • Unit: {} • Tahun: {}", sess_email, sess_role, cur_unit, selected_year.get())}
+                                                        <p class="hint aureka-ws-sub">
+                                                            {format!("{} · Tahun {}", cur_unit, selected_year.get())}
                                                         </p>
                                                     </div>
-                                                    <div class="actions">
+                                                    <div class="aureka-ws-actions">
                                                         <input
                                                             type="search"
                                                             class="aureka-ws-search"
-                                                            placeholder="Filter kode atau indikator…"
+                                                            placeholder="Cari kode atau indikator…"
                                                             aria-label="Filter indikator"
                                                             prop:value=move || ws_query.get()
                                                             on:input=move |ev| set_ws_query.set(event_target_value(&ev))
                                                         />
                                                         <button
                                                             type="button"
-                                                            class="aureka-btn aureka-btn-secondary"
+                                                            class="aureka-btn aureka-btn-secondary aureka-ws-reload"
                                                             on:click=move |_| fetch_neon_catalog(tok_reload.clone())
                                                         >
-                                                            "Muat Ulang Data"
+                                                            "Muat Ulang"
                                                         </button>
                                                     </div>
                                                 </div>
 
                                                 {show_kpis.then(|| view! {
-                                                    <div class="portal-grid">
+                                                    <div class="portal-grid aureka-ios-kpi-grid">
                                                         <div class="portal-card">
                                                             <strong>{if is_sa { "Total Unit Kerja" } else { "Unit Anda" }}</strong>
-                                                            <div class="portal-value">{if is_sa { cat.rooms.len() } else { 1 }}</div>
+                                                            <div class="portal-value tabular-nums">{if is_sa { cat.rooms.len() } else { 1 }}</div>
                                                         </div>
                                                         <div class="portal-card">
                                                             <strong>"Indikator Mutu"</strong>
-                                                            <div class="portal-value">{scoped_profiles.len()}</div>
+                                                            <div class="portal-value tabular-nums">{scoped_profiles.len()}</div>
                                                         </div>
                                                         <div class="portal-card">
                                                             <strong>"Indikator SPM"</strong>
-                                                            <div class="portal-value">{scoped_spm.len()}</div>
+                                                            <div class="portal-value tabular-nums">{scoped_spm.len()}</div>
                                                         </div>
                                                         <div class="portal-card">
                                                             <strong>"Pemetaan Kolom"</strong>
-                                                            <div class="portal-value">{scoped_mappings.len()}</div>
+                                                            <div class="portal-value tabular-nums">{scoped_mappings.len()}</div>
                                                         </div>
                                                     </div>
                                                 })}
@@ -2087,15 +2085,15 @@ pub fn AurekaApp() -> impl IntoView {
                                                     let spm_all = scoped_spm.clone();
                                                     let maps_all = scoped_mappings.clone();
                                                     view! {
-                                                        <div style="display:flex;flex-direction:column;gap:10px">
+                                                        <div class="aureka-units-section">
                                                             <h3>{format!("Daftar {} Unit RSUD SSMA · Tahun {}", rooms_list.len(), selected_year.get())}</h3>
-                                                            <div class="table-scroll" style="max-height:360px">
-                                                                <table class="portal-table">
+                                                            <div class="table-scroll">
+                                                                <table class="portal-table aureka-units-table">
                                                                     <thead>
                                                                         <tr>
                                                                             <th>"ID"</th>
                                                                             <th>"Nama Unit"</th>
-                                                                            <th>"Indikator Mutu"</th>
+                                                                            <th>"Mutu"</th>
                                                                             <th>"SPM"</th>
                                                                             <th>"Pemetaan"</th>
                                                                             <th>"Aksi"</th>
