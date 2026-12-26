@@ -191,7 +191,55 @@ fn SystemReference() -> impl IntoView {
     </tbody></table></div></section>}
 }
 #[component]
-pub fn AccountWorkspace(section: String) -> impl IntoView {
+pub fn AccountWorkspace(
+    section: String,
+    #[prop(default = false)] production: bool,
+    #[prop(default = String::new())] user_display_name: String,
+    #[prop(default = String::new())] user_email: String,
+    #[prop(default = String::new())] user_role: String,
+    #[prop(default = String::new())] unit_label: String,
+) -> impl IntoView {
+    if production {
+        let display_name = if user_display_name.trim().is_empty() {
+            "Superadmin".to_string()
+        } else {
+            user_display_name
+        };
+        let role_text = if user_role.trim().is_empty() {
+            "Pengguna".to_string()
+        } else {
+            user_role
+        };
+        let unit_text = if unit_label.trim().is_empty() {
+            "Semua Unit".to_string()
+        } else {
+            unit_label
+        };
+        return view! {
+            <section class="card aureka-empty-module" id="account-profile">
+                <div class="aureka-empty-module-head">
+                    <h2>"Akun Saya"</h2>
+                    <span class="chip info">{role_text.clone()}</span>
+                </div>
+                <p>"Informasi akun aktif RSUD Sultan Syarif Mohamad Alkadrie."</p>
+                <div class="portal-grid" style="width:100%;margin-top:8px">
+                    <div class="portal-card">
+                        <strong>"Nama Tampilan"</strong>
+                        <p>{display_name}</p>
+                    </div>
+                    <div class="portal-card">
+                        <strong>"Email Akun"</strong>
+                        <p>{if user_email.is_empty() { "—".to_string() } else { user_email }}</p>
+                    </div>
+                    <div class="portal-card">
+                        <strong>"Peran & Cakupan Unit"</strong>
+                        <p>{format!("{role_text} · {unit_text}")}</p>
+                    </div>
+                </div>
+            </section>
+        }
+        .into_any();
+    }
     let permissions = matches!(section.as_str(), "permissions" | "users");
     let system = section == "system";
     let label = match section.as_str() {
@@ -214,5 +262,5 @@ pub fn AccountWorkspace(section: String) -> impl IntoView {
             <a class="workspace-shortcut" href="#staging-session">"Buka sesi pengembangan (loopback saja)"</a>
             </section>
         })}
-    }
+    }.into_any()
 }

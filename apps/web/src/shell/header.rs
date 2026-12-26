@@ -4,9 +4,9 @@ use crate::shell::overlays::Popover;
 use leptos::prelude::*;
 
 const THEMES: &[(&str, &str, &str)] = &[
-    ("alkadrie", "Sage", "#1E6B63"),
-    ("minimalis", "Mono", "#1D1D1F"),
-    ("modern", "Biru", "#1E56A0"),
+    ("alkadrie", "Alkadrie", "#1E6B63"),
+    ("minimalis", "Minimalis", "#1D1D1F"),
+    ("modern", "Modern", "#1E56A0"),
 ];
 
 const MODES: &[(&str, &str, &str)] = &[
@@ -38,9 +38,43 @@ fn detect_shortcut_label() -> &'static str {
     if is_apple { "⌘K" } else { "Ctrl+K" }
 }
 
+fn compute_initials(name: &str) -> String {
+    let trimmed = name.trim();
+    if trimmed.is_empty() {
+        return "SA".to_string();
+    }
+    if trimmed.eq_ignore_ascii_case("superadmin") || trimmed.eq_ignore_ascii_case("super admin") {
+        return "SA".to_string();
+    }
+    let words: Vec<&str> = trimmed.split_whitespace().collect();
+    if words.len() >= 2 {
+        let mut out = String::new();
+        if let Some(c1) = words[0].chars().next() {
+            out.extend(c1.to_uppercase());
+        }
+        if let Some(c2) = words[1].chars().next() {
+            out.extend(c2.to_uppercase());
+        }
+        if !out.is_empty() {
+            return out;
+        }
+    }
+    let out: String = trimmed
+        .chars()
+        .filter(|c| c.is_alphanumeric())
+        .take(2)
+        .flat_map(|c| c.to_uppercase())
+        .collect();
+    if out.is_empty() {
+        "SA".to_string()
+    } else {
+        out
+    }
+}
+
 /// 56px Sticky Translucent Single-Row Header (Opsi C: Calm Minimalist)
 /// Left: sidebar toggle + compact breadcrumb (Grup / Halaman Aktif) + global Unit/Year pill
-/// Center/Right: Spotlight trigger (OS-aware Ctrl+K / ⌘K), Notifications, KM Profile Popover
+/// Center/Right: Spotlight trigger (OS-aware Ctrl+K / ⌘K), Notifications, User Profile Popover
 #[component]
 #[allow(clippy::too_many_arguments)]
 pub fn Header(
@@ -65,8 +99,10 @@ pub fn Header(
     on_toggle_privacy: Callback<bool>,
     presentation_mode: ReadSignal<bool>,
     on_toggle_presentation: Callback<bool>,
+    user_display_name: Signal<String>,
     user_role: Signal<String>,
     unit_label: Signal<String>,
+    status_summary: Signal<String>,
     on_request_logout: Callback<()>,
 ) -> impl IntoView {
     let (period_open, set_period_open) = signal(false);
@@ -173,7 +209,7 @@ pub fn Header(
                 </div>
             </div>
 
-            // Right Zone: Spotlight Search + Presentation Exit + Notifications + KM Profile
+            // Right Zone: Spotlight Search + Presentation Exit + Notifications + User Profile
             <div class="aureka-header-right preferences">
                 <Show when=move || presentation_mode.get()>
                     <button
@@ -248,13 +284,13 @@ pub fn Header(
                     </Popover>
                 </div>
 
-                // Unified KM Profile Popover
+                // Unified User Profile Popover
                 <div class="aureka-pop-anchor">
                     <button
                         type="button"
                         id="profile-menu-trigger"
                         class="aureka-avatar-btn"
-                        aria-label="Menu profil KM"
+                        aria-label=move || format!("Menu profil {}", user_display_name.get())
                         aria-expanded=move || profile_open.get().to_string()
                         title="Profil, Tampilan & Pengaturan"
                         on:click=move |ev| {
@@ -264,7 +300,10 @@ pub fn Header(
                             set_profile_open.set(next);
                         }
                     >
-                        <span class="aureka-avatar-initials">"KM"</span>
+                        <span class="aureka-avatar-circle">
+                            {move || compute_initials(&user_display_name.get())}
+                        </span>
+                        <span class="aureka-avatar-name">{move || user_display_name.get()}</span>
                     </button>
                     <Popover
                         open=profile_open
@@ -274,7 +313,7 @@ pub fn Header(
                     >
                         <div class="aureka-sheet-handle aureka-mobile-only" aria-hidden="true"></div>
                         <div class="aureka-profile-head">
-                            <strong>"Komite Mutu"</strong>
+                            <strong>{move || user_display_name.get()}</strong>
                             <span>{move || format!("{} · {}", user_role.get(), unit_label.get())}</span>
                         </div>
 
@@ -394,7 +433,7 @@ pub fn Header(
                         // Quiet System Status (moved out of main workspace)
                         <div class="aureka-sys-status">
                             <span class="aureka-sys-dot" aria-hidden="true"></span>
-                            <span>"Neon aktif · 38 unit · 380 indikator"</span>
+                            <span>{move || status_summary.get()}</span>
                         </div>
 
                         <div class="aureka-pop-sep"></div>

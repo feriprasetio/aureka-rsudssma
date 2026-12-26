@@ -47,9 +47,25 @@ fn csv_url(table: &Table) -> String {
     url
 }
 #[component]
-pub fn NaraWorkspace() -> impl IntoView {
+pub fn NaraWorkspace(#[prop(default = false)] production: bool) -> impl IntoView {
     provide_context(RwSignal::new(NaraActivity::Ready));
-    view! { <LocalGuidanceWorkspace/><ConversationWorkspace/><ArtifactWorkspace/> }
+    if production {
+        view! {
+            <LocalGuidanceWorkspace/>
+            <section class="panel portal aureka-empty-module" id="nara-conversation">
+                <div class="aureka-empty-module-head">
+                    <h2>"NARA AI · Percakapan"</h2>
+                    <span class="chip info">"Dalam persiapan aktivasi"</span>
+                </div>
+                <p>
+                    "Asisten percakapan NARA sedang dalam tahap aktivasi. Sementara ini Anda dapat menggunakan Panduan Mutu di atas."
+                </p>
+            </section>
+        }
+        .into_any()
+    } else {
+        view! { <LocalGuidanceWorkspace/><ConversationWorkspace/><ArtifactWorkspace/> }.into_any()
+    }
 }
 #[component]
 pub fn HostedNara() -> impl IntoView {
