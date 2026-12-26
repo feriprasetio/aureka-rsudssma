@@ -2134,7 +2134,9 @@ body {
   color: var(--accent);
 }
 
-/* ---- 1. SINGLE-ROW TRANSLUCENT STICKY HEADER (FLEXBOX — ZERO GRID CRAMMING) ---- */
+/* ---- 1. SINGLE-ROW TRANSLUCENT STICKY HEADER (FLEXBOX — ZERO FIXED-POPOVER TRAP) ---- */
+/* CRITICAL: backdrop-filter lives on ::before so .aureka-header NEVER creates a
+   position:fixed containing block that traps mobile bottom-sheet popovers! */
 .aureka-header.topbar {
   position: sticky;
   top: 0;
@@ -2145,13 +2147,23 @@ body {
   gap: 12px;
   height: var(--topbar-h, 56px);
   padding: 0 20px;
-  background: var(--bg-topbar-solid, #F5F5F7);
-  background: var(--bg-topbar, rgba(245, 245, 247, 0.84));
-  backdrop-filter: blur(18px) saturate(180%);
-  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  background: transparent;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   border-bottom: 1px solid var(--border-hairline);
   box-shadow: none;
   flex-shrink: 0;
+}
+.aureka-header.topbar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--bg-topbar-solid, #F5F5F7);
+  background: var(--bg-topbar, rgba(245, 245, 247, 0.86));
+  backdrop-filter: blur(20px) saturate(185%);
+  -webkit-backdrop-filter: blur(20px) saturate(185%);
+  pointer-events: none;
 }
 
 .aureka-header-left {
@@ -2918,11 +2930,16 @@ body {
     display: block !important;
   }
 
-  /* Native iOS Translucent Navigation Bar */
+  /* Native iOS Translucent Navigation Bar (blur stays on ::before — zero fixed-popover trap!) */
   .aureka-header.topbar {
     height: calc(52px + env(safe-area-inset-top, 0px));
     padding: env(safe-area-inset-top, 0px) 12px 0;
     gap: 8px;
+    background: transparent;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  .aureka-header.topbar::before {
     backdrop-filter: blur(22px) saturate(190%);
     -webkit-backdrop-filter: blur(22px) saturate(190%);
   }
@@ -2939,9 +2956,9 @@ body {
     display: none !important;
   }
   .aureka-crumb-page {
-    font-size: 16px;
-    font-weight: 650;
-    letter-spacing: -0.015em;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
   }
   .aureka-context-pill {
     padding: 0 2px;
@@ -2967,45 +2984,55 @@ body {
     display: none !important;
   }
 
-  /* iOS Native Segmented Tabs & Canvas Bottom Safe-Area Clearance */
+  /* iOS Native Segmented Control & Canvas Bottom Safe-Area Clearance */
   .aureka-subtab-wrap,
   .aureka-subtab-secondary {
-    padding: 10px 12px 0;
+    padding: 10px 14px 0;
   }
   .aureka-subtab-bar {
     width: 100%;
     min-width: max-content;
+    border-radius: 11px;
+    padding: 3px;
   }
   .aureka-subtab {
-    height: 34px;
+    height: 32px;
     padding: 0 12px;
     font-size: 12.5px;
   }
+  .aureka-page-action-bar .chip.neutral {
+    display: none;
+  }
+  .aureka-page-action-bar .aureka-select-wrap,
+  .aureka-page-action-bar .aureka-select-trigger {
+    width: 100%;
+  }
   .canvas.aureka-canvas {
-    padding: 12px 12px calc(76px + env(safe-area-inset-bottom, 0px));
+    padding: 12px 14px calc(84px + env(safe-area-inset-bottom, 0px));
     gap: 12px;
   }
 
-  /* Native iOS Bottom Tab Bar */
+  /* Native iOS Bottom Tab Bar (always visible on <=768px) */
   .aureka-bottom-dock {
-    position: fixed;
+    display: grid !important;
+    position: fixed !important;
     left: 0;
     right: 0;
     bottom: 0;
     z-index: 45;
-    height: calc(58px + env(safe-area-inset-bottom, 0px));
-    padding: 4px 6px env(safe-area-inset-bottom, 0px);
-    display: grid;
+    height: calc(60px + env(safe-area-inset-bottom, 0px));
+    padding: 5px 8px env(safe-area-inset-bottom, 0px);
     grid-template-columns: repeat(5, minmax(0, 1fr));
     align-items: center;
     background: var(--aureka-glass-fallback);
-    border-top: 1px solid var(--border-hairline);
+    border-top: 0.5px solid var(--border-strong);
+    box-shadow: 0 -2px 14px rgba(0, 0, 0, 0.04);
   }
   @supports (backdrop-filter: blur(22px)) {
     .aureka-bottom-dock {
       background: var(--aureka-glass);
-      backdrop-filter: blur(24px) saturate(195%);
-      -webkit-backdrop-filter: blur(24px) saturate(195%);
+      backdrop-filter: blur(26px) saturate(195%);
+      -webkit-backdrop-filter: blur(26px) saturate(195%);
     }
   }
   .aureka-dock-item {
@@ -3013,33 +3040,33 @@ body {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 3px;
+    gap: 2px;
     height: 48px;
     border: none;
     border-radius: 12px;
     background: transparent;
     color: var(--text-tertiary);
     text-decoration: none;
-    font-size: 10.5px;
+    font-size: 10px;
     font-weight: 500;
     cursor: pointer;
     transition: color 140ms ease, transform 120ms ease;
   }
   .aureka-dock-item:active {
-    transform: scale(0.93);
+    transform: scale(0.92);
   }
   .aureka-dock-icon {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 34px;
+    width: 38px;
     height: 26px;
     border-radius: 999px;
     transition: background-color 140ms ease;
   }
   .aureka-dock-item.active {
     color: var(--accent);
-    font-weight: 600;
+    font-weight: 650;
   }
   .aureka-dock-item.active .aureka-dock-icon {
     background: var(--accent-tint);
@@ -3051,7 +3078,10 @@ body {
 
   /* Native iOS Bottom Sheet Transformation for ALL Header Popovers */
   .aureka-popover-backdrop {
-    background: rgba(13, 15, 18, 0.38);
+    position: fixed !important;
+    inset: 0 !important;
+    z-index: 80 !important;
+    background: rgba(13, 15, 18, 0.42);
     backdrop-filter: blur(4px);
     -webkit-backdrop-filter: blur(4px);
   }
@@ -3064,6 +3094,7 @@ body {
     width: auto !important;
     max-width: none !important;
     max-height: 82dvh !important;
+    z-index: 85 !important;
     border-radius: 22px !important;
     padding: 8px 14px 16px !important;
     transform-origin: bottom center;
@@ -3131,7 +3162,8 @@ body {
     font-size: 16px !important;
   }
   .aureka-select-trigger {
-    min-height: 40px;
+    min-height: 42px;
+    border-radius: 12px;
     max-width: 100%;
   }
   .aureka-select-wrap {
@@ -3140,7 +3172,7 @@ body {
   .aureka-toast-region {
     left: 12px;
     right: 12px;
-    bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(70px + env(safe-area-inset-bottom, 0px));
     display: flex;
     justify-content: center;
   }
