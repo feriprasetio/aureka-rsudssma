@@ -312,6 +312,8 @@ const WORKSPACE_RPCS = new Map([
   ["/api/v1/exec/evaluations/save", { post: "rpc_exec_evaluations_save" }],
   ["/api/v1/settings/account", { get: "rpc_settings_account_get", post: "rpc_settings_account_save" }],
   ["/api/v1/settings/system", { get: "rpc_settings_system_get", post: "rpc_settings_system_save" }],
+  ["/api/v1/settings/users", { get: "rpc_settings_users_list", post: "rpc_settings_user_role_save" }],
+  ["/api/v1/settings/role-permissions", { post: "rpc_settings_role_permission_save" }],
   ["/api/v1/quality/validations/status", { post: "rpc_monthly_validation_status" }],
   ["/api/v1/quality/validations/submit", { post: "rpc_monthly_validation_submit" }],
   ["/api/v1/imports/batches/list", { post: "rpc_import_batches_list" }],

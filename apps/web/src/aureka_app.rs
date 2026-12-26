@@ -1427,13 +1427,15 @@ pub fn AurekaApp() -> impl IntoView {
             let user_email = active_sess.email.clone();
             let user_token = active_sess.token.clone();
             let user_role_label = if is_sa {
-                "Superadmin".to_string()
+                "Superadmin · PMKP".to_string()
             } else if user_role.trim().is_empty() {
                 "Pengguna".to_string()
             } else {
                 user_role.clone()
             };
-            let user_display_name = if is_sa {
+            let user_display_name = if user_email.eq_ignore_ascii_case("feri.prasetio@gmail.com") {
+                "Fery Prastio, S.Stat".to_string()
+            } else if is_sa {
                 "Superadmin".to_string()
             } else {
                 let local = user_email.split('@').next().unwrap_or("").trim();
@@ -2120,6 +2122,7 @@ pub fn AurekaApp() -> impl IntoView {
                                                     api_origin=api_origin().to_string()
                                                     auth_token=user_token.clone()
                                                     user_role_label=user_role_label.clone()
+                                                    is_superadmin=is_sa
                                                     neon_status=neon_status
                                                     compact_density=compact_density
                                                     set_compact_density=set_compact_density

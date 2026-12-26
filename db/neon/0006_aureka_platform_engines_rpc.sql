@@ -1,5 +1,5 @@
 -- AUREKA RSUD SSMA — 10 Platform Engines (Non-Indikator Mutu) Additive Migration & Scoped RPCs
--- File: db/neon/0005_aureka_platform_engines_rpc.sql
+-- File: db/neon/0006_aureka_platform_engines_rpc.sql
 -- Strictly additive & idempotent:
 --   CREATE SCHEMA IF NOT EXISTS, CREATE TABLE IF NOT EXISTS,
 --   CREATE OR REPLACE FUNCTION, CREATE INDEX IF NOT EXISTS, ON CONFLICT DO NOTHING.
