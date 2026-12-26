@@ -490,3 +490,47 @@ test("connected workspace routes support OPTIONS 204, GET/POST settings, auth de
     globalThis.fetch=origFetch;
   }
 });
+test("10 platform engine routes: public no-JWT endpoints, HSOPSC query, and X-Aureka-Settings-Version header",async()=>{
+  const origFetch=globalThis.fetch;
+  const seen=[];
+  globalThis.fetch=async(url,init)=>{
+    const body=JSON.parse(init.body);
+    seen.push({url,query:body.query,params:body.params});
+    return Response.json({rows:[[JSON.stringify({status:200,settings_version:7,ok:true})]]});
+  };
+  try{
+    const env={WORKSHEET_DATABASE_URL:"postgresql://aureka_worksheet_runtime:secret@ep-test-1.c-5.ap-southeast-1.aws.neon.tech/neondb"};
+    const auth="Bearer "+"e".repeat(64);
+    // Public routes must work WITHOUT Authorization and reject WITH Authorization
+    for(const [path,method,rpc] of [
+      ["/api/public/portal-mutu","GET","rpc_public_portal_get"],
+      ["/api/public/verify-certificate?code=SSMA-2026-ABCD1234","GET","rpc_public_certificate_verify"],
+      ["/api/public/ikp/submit","POST","rpc_public_ikp_submit"],
+    ]){
+      const init=method==="GET"
+        ? {method,headers:{Origin:origin,"CF-Connecting-IP":"198.51.100.5"}}
+        : {method,body:JSON.stringify({token:"abc123",summary:"Insiden uji publik"}),headers:{Origin:origin,"Content-Type":"application/json","CF-Connecting-IP":"198.51.100.5"}};
+      const r=await gateway.fetch(new Request(host+path,init),env);
+      assert.equal(r.status,200,`public route failed: ${path}`);
+      assert.ok(seen[seen.length-1].query.includes(`aureka_worksheets.${rpc}`));
+      // Public route must fail closed 401 if Authorization header is sent
+      const leak=await gateway.fetch(new Request(host+path,{...init,headers:{...init.headers,Authorization:auth}}),env);
+      assert.equal(leak.status,401,`public route accepted credentials: ${path}`);
+    }
+    // Settings v2 routes must return X-Aureka-Settings-Version header (even on 401 and 200)
+    const unauthSettings=await gateway.fetch(req("/api/settings/effective","GET"),env);
+    assert.equal(unauthSettings.status,401);
+    assert.equal(unauthSettings.headers.get("X-Aureka-Settings-Version"),"1");
+    const okSettings=await gateway.fetch(req("/api/settings/effective","GET",{Authorization:auth}),env);
+    assert.equal(okSettings.status,200);
+    assert.equal(okSettings.headers.get("X-Aureka-Settings-Version"),"7");
+    assert.equal(okSettings.headers.get("Access-Control-Expose-Headers"),"X-Aureka-Settings-Version");
+    // HSOPSC query parameter support
+    const hsopsc=await gateway.fetch(req("/api/safety/survey/hsopsc?period=2026&room_id=6","GET",{Authorization:auth}),env);
+    assert.equal(hsopsc.status,200);
+    assert.ok(seen[seen.length-1].query.includes("aureka_worksheets.rpc_safety_culture_hsopsc"));
+  }finally{
+    globalThis.fetch=origFetch;
+  }
+});
+

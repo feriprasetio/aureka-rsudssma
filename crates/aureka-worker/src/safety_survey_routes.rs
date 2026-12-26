@@ -12,6 +12,7 @@ use worker::{Delay, Env, Method, Request, Response, Result};
 
 const SUBMIT_PATH: &str = "/api/safety/survey/submit";
 const RECAP_PATH: &str = "/api/safety/survey/recap";
+const HSOPSC_PATH: &str = "/api/safety/survey/hsopsc";
 const MAX_SURVEY_BODY_BYTES: usize = 32_768;
 const MAX_RESPONSE_BYTES: usize = 2_097_152;
 const SAFETY_TIMEOUT_SECS: u64 = 15;
@@ -61,11 +62,25 @@ fn safety_enabled(env: &Env) -> bool {
         == Some("1")
 }
 
+fn hsopsc_spec(method: Method, path: &str) -> Option<crate::workspace_rpc::RpcSpec> {
+    if path == HSOPSC_PATH && matches!(method, Method::Get | Method::Post) {
+        Some(crate::workspace_rpc::RpcSpec {
+            sql: "SELECT aureka_worksheets.rpc_safety_culture_hsopsc($1::text,$2::text::jsonb)::text",
+            read_only: true,
+        })
+    } else {
+        None
+    }
+}
+
 pub(crate) fn handles(path: &str) -> bool {
-    matches!(path, SUBMIT_PATH | RECAP_PATH)
+    matches!(path, SUBMIT_PATH | RECAP_PATH | HSOPSC_PATH)
 }
 
 pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
+    if req.path() == HSOPSC_PATH {
+        return crate::workspace_rpc::execute_with_query(req, env, hsopsc_spec).await;
+    }
     let origin_ok = req.headers().get("Origin")?.as_deref() == Some(ORIGIN);
     if !origin_ok || req.headers().get("Cookie")?.is_some() {
         return respond(json!({"error": "forbidden"}), 403, false);

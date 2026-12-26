@@ -7,6 +7,8 @@ mod storage_contract;
 
 pub mod access_token;
 #[cfg(target_arch = "wasm32")]
+mod approval_cert_routes;
+#[cfg(target_arch = "wasm32")]
 mod clinical_routes;
 #[cfg(target_arch = "wasm32")]
 mod dashboard_routes;
@@ -43,6 +45,8 @@ mod pmkp_report;
 #[cfg(target_arch = "wasm32")]
 mod pmkp_scheduled;
 #[cfg(target_arch = "wasm32")]
+mod public_portal_routes;
+#[cfg(target_arch = "wasm32")]
 mod quality_calculator_routes;
 #[cfg(target_arch = "wasm32")]
 mod quality_catalog_routes;
@@ -60,6 +64,10 @@ mod request_body;
 mod safety_survey_routes;
 #[cfg(target_arch = "wasm32")]
 mod settings_routes;
+#[cfg(target_arch = "wasm32")]
+mod settings_v2_routes;
+#[cfg(target_arch = "wasm32")]
+mod validation_import_routes;
 #[cfg(target_arch = "wasm32")]
 mod workspace_rpc;
 
@@ -236,6 +244,18 @@ mod edge {
         }
         if crate::settings_routes::handles(&path) {
             return crate::settings_routes::dispatch(req, &env).await;
+        }
+        if crate::settings_v2_routes::handles(&path) {
+            return crate::settings_v2_routes::dispatch(req, &env).await;
+        }
+        if crate::validation_import_routes::handles(&path) {
+            return crate::validation_import_routes::dispatch(req, &env).await;
+        }
+        if crate::public_portal_routes::handles(&path) {
+            return crate::public_portal_routes::dispatch(req, &env).await;
+        }
+        if crate::approval_cert_routes::handles(&path) {
+            return crate::approval_cert_routes::dispatch(req, &env).await;
         }
         if path == aureka_engine::episode::PATH {
             return crate::episode_routes::dispatch(req, &env).await;

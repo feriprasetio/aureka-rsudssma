@@ -376,6 +376,35 @@ async fn run(client: &mut Client, env: &Env, token: &str, input: Input) -> R<Val
     if !ok {
         return Err(AuthError::Limited);
     }
+    // Retrieve verified RSUD SSMA SK/SPO/PPK RAG snippets & check daily quota via WORKSHEET_HYPERDRIVE
+    let rag_chunks: Vec<Value> =
+        if let Ok(ws_client) = connect_binding(env, "WORKSHEET_HYPERDRIVE").await {
+            let digest = crate::native_auth_routes::session_digest(token);
+            let rag_payload =
+                json!({"query": question, "room_id": input.room_id, "limit": 5}).to_string();
+            let rag_res = ws_client
+                .query_one(
+                    "SELECT aureka_worksheets.rpc_nara_rag_search($1::text,$2::text::jsonb)::text",
+                    &[&digest, &rag_payload],
+                )
+                .await;
+            if let Ok(row) = rag_res
+                && let Ok(raw) = row.try_get::<_, &str>(0)
+                && let Ok(parsed) = serde_json::from_str::<Value>(raw)
+            {
+                let calls = parsed["daily_calls"].as_i64().unwrap_or(0);
+                let limit = parsed["daily_limit"].as_i64().unwrap_or(200);
+                if calls >= limit {
+                    return Err(AuthError::Limited);
+                }
+                parsed["chunks"].as_array().cloned().unwrap_or_default()
+            } else {
+                Vec::new()
+            }
+        } else {
+            Vec::new()
+        };
+
     // No operational DB data, room identity, account identity or previous
     // history leaves the institution in this restricted first candidate.
     let system = format!(
@@ -385,6 +414,20 @@ async fn run(client: &mut Client, env: &Env, token: &str, input: Input) -> R<Val
         format!(
             "{system}\nAgregat terverifikasi unit terpilih (tanpa identitas): {v}. Jangan rekonstruksi sel kecil; jumlah entri logbook bukan jumlah pasien maupun capaian indikator."
         )
+    } else {
+        system
+    };
+    let system = if !rag_chunks.is_empty() {
+        let mut refs = String::from(
+            "\nPustaka Dokumen Resmi RSUD SSMA Terverifikasi (WAJIB cantumkan nomor dokumen dalam jawaban bila relevan):",
+        );
+        for c in &rag_chunks {
+            let code = c["document_code"].as_str().unwrap_or("DOK");
+            let title = c["title"].as_str().unwrap_or("");
+            let snip = c["snippet"].as_str().unwrap_or("");
+            refs.push_str(&format!("\n- [{code}] {title}: {snip}"));
+        }
+        format!("{system}{refs}")
     } else {
         system
     };
