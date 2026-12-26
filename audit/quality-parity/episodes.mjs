@@ -45,7 +45,7 @@ try{
     await form.getByLabel(room===6?"Nama Pasien":"Gangguan IT").fill("SYNTHETIC-ONLY");
     if(room===6)await form.getByLabel("No. Rekam Medis").fill("00000002");
     await form.getByLabel(room===6?"Waktu Masuk":"Tanggal Keluhan").fill("2026-04-30T23:55");
-    const answers=form.locator("select");
+    const answers=form.locator("fieldset > label select");
     assert.equal(await answers.count(),2);
     await answers.nth(0).selectOption({label:"Ya"});
     await answers.nth(1).selectOption({label:"Tidak"});
