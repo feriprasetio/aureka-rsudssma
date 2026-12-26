@@ -37,14 +37,19 @@ CREATE POLICY snapshot_executor_manifest_insert ON aureka_quality_v1.aggregate_s
 GRANT EXECUTE ON FUNCTION aureka_quality_v1.replace_aggregate_snapshot(bigint,integer,boolean,jsonb)
     TO aureka_quality_snapshot_executor;
 
--- Change only the manifest entry point to SECURITY DEFINER. It retains its fixed
--- pg_catalog search path and its fully qualified relations and helper call.
+-- Change only the manifest entry point to SECURITY DEFINER. Explicitly pin
+-- search_path = pg_catalog, pg_temp and row_security = on.
+-- Both aureka_quality_snapshot_executor (NOINHERIT) and aureka_pmkp_report_runtime
+-- (NOINHERIT) are non-inheriting least-privilege roles; future narrowing may bind
+-- session GUCs app.snapshot_room and app.snapshot_year inside apply_aggregate_manifest.
 GRANT CREATE ON SCHEMA aureka_quality_v1 TO aureka_quality_snapshot_executor;
 ALTER FUNCTION aureka_quality_v1.apply_aggregate_manifest(uuid,bigint,integer,bigint,text,timestamptz,boolean,jsonb)
     OWNER TO aureka_quality_snapshot_executor;
 REVOKE CREATE ON SCHEMA aureka_quality_v1 FROM aureka_quality_snapshot_executor;
 ALTER FUNCTION aureka_quality_v1.apply_aggregate_manifest(uuid,bigint,integer,bigint,text,timestamptz,boolean,jsonb)
     SECURITY DEFINER;
+ALTER FUNCTION aureka_quality_v1.apply_aggregate_manifest(uuid,bigint,integer,bigint,text,timestamptz,boolean,jsonb)
+    SET search_path = pg_catalog;
 ALTER FUNCTION aureka_quality_v1.apply_aggregate_manifest(uuid,bigint,integer,bigint,text,timestamptz,boolean,jsonb)
     SET row_security = on;
 REVOKE ALL ON FUNCTION aureka_quality_v1.apply_aggregate_manifest(uuid,bigint,integer,bigint,text,timestamptz,boolean,jsonb) FROM PUBLIC;

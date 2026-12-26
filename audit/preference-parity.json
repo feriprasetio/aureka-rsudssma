@@ -1,0 +1,143 @@
+{
+  "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+  "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+  "target_sha": "f3abe589d9a60b1ed636edd4d7181c8ee6792553",
+  "status": "partial",
+  "release_allowed": false,
+  "source_path": "lib/ui/appearance-preferences.ts",
+  "target_path": "crates/contracts/src/appearance.rs",
+  "storage": "localStorage",
+  "scope": "browser origin",
+  "version": 2,
+  "key": "aureka:appearance:v2",
+  "mapping": "Use valid v2 choices per key. Missing or empty v2 reads legacy size and motion. Corrupt nonempty v2 defaults without reviving legacy values. No mutation during load. Reset saves defaults and leaves theme and mode intact.",
+  "reversal": "No bulk writes. Keep original keys intact. To reverse a dry run discard computed output. Restoring a previous v2 choice after save requires its previous device-local value. No cross-origin copy.",
+  "test": "crates/contracts/tests/appearance.rs",
+  "observed_result": "105 pinned reader cases passed including invalid values and legacy fallback. Browser persistence requires separate checks.",
+  "fields": [
+    {
+      "object_id": "appearance.textSize",
+      "source_line": 10,
+      "key": "textSize",
+      "type": "enum",
+      "choices": [
+        "xs",
+        "s",
+        "m",
+        "l"
+      ],
+      "default": "m"
+    },
+    {
+      "object_id": "appearance.density",
+      "source_line": 11,
+      "key": "density",
+      "type": "enum",
+      "choices": [
+        "compact",
+        "comfortable",
+        "spacious"
+      ],
+      "default": "comfortable"
+    },
+    {
+      "object_id": "appearance.surface",
+      "source_line": 12,
+      "key": "surface",
+      "type": "enum",
+      "choices": [
+        "canvas",
+        "soft"
+      ],
+      "default": "canvas"
+    },
+    {
+      "object_id": "appearance.material",
+      "source_line": 13,
+      "key": "material",
+      "type": "enum",
+      "choices": [
+        "solid",
+        "acrylic",
+        "aurora"
+      ],
+      "default": "acrylic"
+    },
+    {
+      "object_id": "appearance.contrast",
+      "source_line": 14,
+      "key": "contrast",
+      "type": "enum",
+      "choices": [
+        "standard",
+        "high"
+      ],
+      "default": "standard"
+    },
+    {
+      "object_id": "appearance.dividers",
+      "source_line": 15,
+      "key": "dividers",
+      "type": "enum",
+      "choices": [
+        "subtle",
+        "none"
+      ],
+      "default": "subtle"
+    },
+    {
+      "object_id": "appearance.tableDensity",
+      "source_line": 16,
+      "key": "tableDensity",
+      "type": "enum",
+      "choices": [
+        "compact",
+        "regular",
+        "relaxed"
+      ],
+      "default": "regular"
+    },
+    {
+      "object_id": "appearance.header",
+      "source_line": 17,
+      "key": "header",
+      "type": "enum",
+      "choices": [
+        "minimal",
+        "standard"
+      ],
+      "default": "minimal"
+    },
+    {
+      "object_id": "appearance.readingWidth",
+      "source_line": 18,
+      "key": "readingWidth",
+      "type": "enum",
+      "choices": [
+        "fluid",
+        "focused"
+      ],
+      "default": "fluid"
+    },
+    {
+      "object_id": "appearance.motion",
+      "source_line": 19,
+      "key": "motion",
+      "type": "enum",
+      "choices": [
+        "on",
+        "off"
+      ],
+      "default": "on"
+    }
+  ],
+  "further_scope": [
+    "aureka-theme",
+    "aureka-mode-preference",
+    "aureka-mode",
+    "aureka-text-size",
+    "aureka-motion",
+    "spatial and dashboard settings",
+    "account settings and cross-device behavior"
+  ]
+}

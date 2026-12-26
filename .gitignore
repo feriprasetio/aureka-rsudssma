@@ -24,3 +24,4 @@ Thumbs.db
 *.tmp
 /playwright-report/
 /test-results/
+apps/web/dist-prod/

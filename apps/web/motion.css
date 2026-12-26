@@ -1,0 +1,279 @@
+/* AUREKA Swiss Clinical Precision v2 — Modular 60fps GPU Motion System
+ * Pure CSS animations restricted to transform, opacity, and SVG stroke-dashoffset.
+ * Respects prefers-reduced-motion: reduce. Zero JS animation libraries.
+ */
+
+:root {
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.32, 0.64, 1);
+  --t-fast: 140ms;
+  --t-med: 240ms;
+  --t-slow: 420ms;
+}
+
+/* 1. Staggered Page Reveal */
+@keyframes aurekaStageIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.page-stage > * {
+  animation: aurekaStageIn var(--t-med) var(--ease-out) both;
+}
+.page-stage > *:nth-child(2) { animation-delay: 40ms; }
+.page-stage > *:nth-child(3) { animation-delay: 80ms; }
+.page-stage > *:nth-child(4) { animation-delay: 120ms; }
+.page-stage > *:nth-child(5) { animation-delay: 160ms; }
+.page-stage > *:nth-child(n+6) { animation-delay: 200ms; }
+
+/* 2. Sidebar Active Indicator (2.5px vertical accent bar) */
+@keyframes aurekaIndicatorIn {
+  from {
+    opacity: 0;
+    transform: scaleY(0.2);
+  }
+  to {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+}
+
+.aureka-nav-item,
+.nav-item {
+  position: relative;
+}
+
+.aureka-nav-item.active::before,
+.nav-item.active::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 6px;
+  bottom: 6px;
+  width: 2.5px;
+  border-radius: 0 2px 2px 0;
+  background: var(--brand);
+  transform-origin: center;
+  animation: aurekaIndicatorIn var(--t-fast) var(--ease-out) both;
+}
+
+/* 3. Tactile Feedback (buttons + interactive cards) */
+button,
+.btn,
+.aureka-icon-btn,
+.aureka-period-btn,
+.aureka-cmd-trigger {
+  transition:
+    transform var(--t-fast) var(--ease-out),
+    background-color var(--t-fast) var(--ease-out),
+    border-color var(--t-fast) var(--ease-out),
+    box-shadow var(--t-fast) var(--ease-out);
+}
+
+button:active:not(:disabled),
+.btn:active:not(:disabled),
+.aureka-icon-btn:active:not(:disabled) {
+  transform: scale(0.965);
+}
+
+.kpi-card,
+.aureka-kpi-card,
+.qlw-kpi-card,
+.rr-kpi-card,
+.cp-kpi-card {
+  box-shadow: var(--inner-hi), var(--shadow-xs);
+  transition:
+    transform var(--t-fast) var(--ease-out),
+    border-color var(--t-fast) var(--ease-out),
+    box-shadow var(--t-fast) var(--ease-out);
+}
+
+.kpi-card:hover,
+.aureka-kpi-card:hover,
+.qlw-kpi-card:hover,
+.rr-kpi-card:hover,
+.cp-kpi-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--border-strong);
+  box-shadow: var(--inner-hi), var(--shadow-sm);
+}
+
+/* 4. Segmented Tab Bar (Linear-style pill) */
+.qlw-seg-group,
+.seg-group {
+  background: var(--surface-3);
+  border-radius: var(--radius-md);
+  padding: 3px;
+}
+
+.qlw-seg-btn,
+.seg-btn {
+  border-radius: var(--radius-sm);
+  transition:
+    background-color var(--t-fast) var(--ease-out),
+    color var(--t-fast) var(--ease-out),
+    box-shadow var(--t-fast) var(--ease-out),
+    transform var(--t-fast) var(--ease-out);
+}
+
+.qlw-seg-btn.is-active,
+.qlw-seg-btn.active,
+.seg-btn.is-active,
+.seg-btn.active {
+  background: var(--surface);
+  box-shadow: var(--inner-hi), var(--shadow-xs);
+}
+
+/* 5. Modal 3-Tier & Command Palette (Spring entrance + 4px backdrop blur ONLY) */
+@keyframes aurekaBackdropIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes aurekaSpringPop {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.aureka-modal-backdrop,
+.aureka-cmd-backdrop,
+.qlw-modal-backdrop {
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  animation: aurekaBackdropIn var(--t-fast) var(--ease-out) both;
+}
+
+.aureka-modal-panel,
+.aureka-cmd-panel,
+.qlw-modal-card {
+  box-shadow: var(--inner-hi), var(--shadow-modal);
+  animation: aurekaSpringPop var(--t-med) var(--ease-spring) both;
+}
+
+/* 6. SVG Chart Line Draw & Progress Bar Fill */
+@keyframes aurekaChartDraw {
+  from { stroke-dashoffset: 1000; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes aurekaAreaFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.chart-line-anim {
+  stroke-dasharray: 1000;
+  stroke-dashoffset: 1000;
+  animation: aurekaChartDraw var(--t-slow) var(--ease-out) forwards;
+}
+
+.chart-area-anim {
+  animation: aurekaAreaFade var(--t-slow) var(--ease-out) both;
+}
+
+.progress-fill,
+.qlw-progress-fill,
+.bar-fill {
+  transition: width 0.65s var(--ease-out);
+}
+
+/* 7. Skeleton Shimmer Loader */
+@keyframes aurekaShimmer {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+
+.skeleton,
+.qlw-skeleton-row {
+  position: relative;
+  overflow: hidden;
+  background: var(--surface-3);
+}
+
+.skeleton::after,
+.qlw-skeleton-row::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--surface) 55%, transparent) 50%,
+    transparent 100%
+  );
+  animation: aurekaShimmer 1.35s var(--ease-out) infinite;
+}
+
+/* 8. KPI Flash Highlight (Live Capaian delta) */
+@keyframes aurekaKpiFlash {
+  0% {
+    box-shadow: 0 0 0 0 var(--brand-ring), var(--shadow-xs);
+    border-color: var(--brand);
+  }
+  50% {
+    box-shadow: 0 0 0 4px var(--brand-ring), var(--shadow-sm);
+    border-color: var(--brand);
+  }
+  100% {
+    box-shadow: var(--inner-hi), var(--shadow-xs);
+    border-color: var(--border);
+  }
+}
+
+.kpi-card.flash,
+.aureka-kpi-card.flash,
+.qlw-kpi-card.flash {
+  animation: aurekaKpiFlash var(--t-slow) var(--ease-out);
+}
+
+/* 9. Toast Notification (Bottom-right spring slide) */
+@keyframes aurekaToastIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.toast,
+.aureka-toast {
+  box-shadow: var(--inner-hi), var(--shadow-md);
+  animation: aurekaToastIn var(--t-med) var(--ease-spring) both;
+}
+
+/* 10. Scroll-linked Topbar Elevation */
+.aureka-header,
+.topbar {
+  transition: box-shadow var(--t-fast) var(--ease-out), border-color var(--t-fast) var(--ease-out);
+}
+
+.aureka-header.scrolled,
+.topbar.scrolled {
+  box-shadow: var(--shadow-sm);
+  border-bottom-color: var(--border-strong);
+}
+
+/* Accessibility: honor prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

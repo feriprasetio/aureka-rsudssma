@@ -19,7 +19,7 @@ SELECT current_database()='neondb'
  )
  AND NOT EXISTS (
   SELECT FROM pg_catalog.pg_roles r
-  WHERE r.rolname='aureka_managed_auth_runtime'
+  WHERE r.rolname IN ('aureka_managed_auth_runtime','aureka_worksheet_runtime','aureka_episode_runtime','aureka_episode_writer')
   AND (r.rolcanlogin OR r.rolsuper OR r.rolbypassrls OR r.rolcreaterole
    OR r.rolcreatedb OR r.rolreplication
    OR EXISTS (SELECT FROM pg_catalog.pg_auth_members m

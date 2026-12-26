@@ -1,8 +1,8 @@
 -- Candidate migration. Review and apply transactionally only after synthetic CI
 -- and DBA review. No production credentials or actual records in this file.
 BEGIN;
-CREATE ROLE aureka_pmkp_report_runtime NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
-CREATE ROLE aureka_nara_report_runtime NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+CREATE ROLE aureka_pmkp_report_runtime NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS;
+CREATE ROLE aureka_nara_report_runtime NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS;
 CREATE SCHEMA aureka_automation;
 REVOKE ALL ON SCHEMA aureka_automation FROM PUBLIC;
 GRANT USAGE ON SCHEMA aureka_automation TO aureka_pmkp_report_runtime,aureka_nara_report_runtime;
@@ -16,8 +16,22 @@ CREATE TABLE aureka_automation.daily_reports (
 CREATE TABLE aureka_automation.nara_daily_quota (
   quota_day date PRIMARY KEY, calls integer NOT NULL CHECK(calls BETWEEN 1 AND 10)
 );
+ALTER TABLE aureka_automation.daily_reports ENABLE ROW LEVEL SECURITY;
+ALTER TABLE aureka_automation.daily_reports FORCE ROW LEVEL SECURITY;
+ALTER TABLE aureka_automation.nara_daily_quota ENABLE ROW LEVEL SECURITY;
+ALTER TABLE aureka_automation.nara_daily_quota FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON ALL TABLES IN SCHEMA aureka_automation FROM PUBLIC;
 GRANT SELECT,INSERT ON aureka_automation.daily_reports TO aureka_pmkp_report_runtime;
+CREATE POLICY pmkp_daily_reports_select ON aureka_automation.daily_reports
+  FOR SELECT TO aureka_pmkp_report_runtime USING (true);
+CREATE POLICY pmkp_daily_reports_insert ON aureka_automation.daily_reports
+  FOR INSERT TO aureka_pmkp_report_runtime WITH CHECK (true);
+CREATE POLICY nara_daily_quota_select ON aureka_automation.nara_daily_quota
+  FOR SELECT TO aureka_nara_report_runtime USING (true);
+CREATE POLICY nara_daily_quota_insert ON aureka_automation.nara_daily_quota
+  FOR INSERT TO aureka_nara_report_runtime WITH CHECK (true);
+CREATE POLICY nara_daily_quota_update ON aureka_automation.nara_daily_quota
+  FOR UPDATE TO aureka_nara_report_runtime USING (true) WITH CHECK (true);
 -- NARA must not read raw snapshots or incident counts, even with its DB login.
 CREATE VIEW aureka_automation.nara_reports WITH (security_barrier=true) AS
  SELECT d.as_of_date,d.period_start,

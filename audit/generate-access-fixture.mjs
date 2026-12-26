@@ -24,8 +24,11 @@ const sourcePolicy=new Function('return '+compiled)();
 const sections={
  home:['','overview'], nara:[''], patients:['','directory','icd','los','readmisi','visite','pemulangan','case-mix','patterns','add','analysis'], clinical:['','realcost','audit-pathway','pathway-analysis','pathway-manual','audit-death','audit-clinical','result-clinical-death'], quality:['','quality-overview','audit-indicators','profile-indicators','result-unit','result-category','quality-reporting','pic-performance','quality-reconciliation','spm','sop'], safety:['','overview','incidents','investigation','fmea-reactive','survey','responses'], risk:['','overview','register','mitigation','connections','fmea','fmea-overview','profile','evaluation'], insights:[''], analytics:['','programs','priorities','proposals','timeline','recommendations'], secretariat:['','register','invitations'], staff:['','directory','team','oppe-fppe','fppe','training','student-orientation','unknown'], settings:['','profile','security','users','units','appearance','system','permissions','mydata','legal','audit']};
 const roles=AUREKA_MODULE_REGISTRY[0].requiredRoles;
+const layout=JSON.parse(readFileSync(path.join(source,'data/quality-audit-layout-2026.json'),'utf8'));
+const rooms=layout.map(row=>row.roomId);
+if(roles.length!==8 || new Set(rooms).size!==38 || !rooms.includes(30) || !rooms.includes(31))throw Error('Review role or unit drift');
 const rows=[];
-for(const role of roles)for(const room_id of [null,30,31])for(let mask=0;mask<16;mask++){
+for(const role of roles)for(const room_id of [null,...rooms])for(let mask=0;mask<16;mask++){
  const flags={readDirectory:!!(mask&1),readPerformance:!!(mask&2),readPicPerformance:!!(mask&4),readQualityAggregate:!!(mask&8)};
  const policy=sourcePolicy(role,room_id===null?null:{id:room_id},flags,AUREKA_PRIMARY_NAV);
  const context={role,room_id,active:true,password_change_required:false,permissions_ready:true,flags};

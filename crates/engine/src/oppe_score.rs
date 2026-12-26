@@ -54,6 +54,31 @@ pub fn manual(items: &[ManualItem], quarter: i32) -> Domain {
             _ => {}
         }
     }
+    manual_result(good, scored, assessed, applicable, insufficient)
+}
+
+/// The worksheet already excludes inapplicable annual meetings. Avoid expanding
+/// counts into up to a million temporary ManualItem values per worksheet.
+pub fn manual_counts(good: u32, review: u32, insufficient: u32, pending: u32) -> Option<Domain> {
+    let scored = good.checked_add(review)?;
+    let assessed = scored.checked_add(insufficient)?;
+    let applicable = assessed.checked_add(pending)?;
+    Some(manual_result(
+        good as usize,
+        scored as usize,
+        assessed as usize,
+        applicable as usize,
+        insufficient > 0,
+    ))
+}
+
+fn manual_result(
+    good: usize,
+    scored: usize,
+    assessed: usize,
+    applicable: usize,
+    insufficient: bool,
+) -> Domain {
     let score = percentage(good, scored);
     let complete = applicable > 0 && assessed == applicable && !insufficient;
     Domain {
@@ -195,5 +220,32 @@ pub fn build<'a>(
         } else {
             "ready_for_review"
         },
+    }
+}
+
+#[cfg(test)]
+mod count_tests {
+    use super::*;
+    #[test]
+    fn aggregate_matches_individual_items() {
+        for mask in 0..16 {
+            let [g, r, i, p] = std::array::from_fn(|n| (mask >> n) & 1u32);
+            let items = ["good", "needs_review", "insufficient_data", "pending"]
+                .into_iter()
+                .zip([g, r, i, p])
+                .filter(|(_, count)| *count > 0)
+                .map(|(status, _)| ManualItem {
+                    id: "regular".into(),
+                    status: status.into(),
+                })
+                .collect::<Vec<_>>();
+            let from_items = manual(&items, 4);
+            let aggregate = manual_counts(g, r, i, p).unwrap();
+            assert_eq!(
+                serde_json::to_value(from_items).unwrap(),
+                serde_json::to_value(aggregate).unwrap()
+            );
+        }
+        assert!(manual_counts(u32::MAX, 1, 0, 0).is_none());
     }
 }

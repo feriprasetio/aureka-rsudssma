@@ -6,7 +6,8 @@ use aureka_contracts::{Module, navigation::Destination};
 use leptos::prelude::*;
 
 #[component]
-pub fn WorkspaceHeading(destination: Destination) -> impl IntoView {
+pub fn WorkspaceHeading(destination: Destination, staff: bool) -> impl IntoView {
+    let (_, description) = crate::empty_workspace::page_info(&destination);
     let active = active_legacy_href(&destination);
     let category = LEGACY_GROUPS
         .iter()
@@ -17,20 +18,29 @@ pub fn WorkspaceHeading(destination: Destination) -> impl IntoView {
     let section = crate::workspace_navigation::preview_sections(destination.module)
         .iter()
         .find(|item| item.section == destination.section)
-        .map(|item| item.label);
+        .map(|item| item.label)
+        .filter(|name| !name.eq_ignore_ascii_case(label))
+        .filter(|name| {
+            !label
+                .to_lowercase()
+                .ends_with(&format!(" {}", name.to_lowercase()))
+        });
     view! {
         <header class="workspace-heading">
             <nav class="workspace-breadcrumb" aria-label="Jejak halaman">
                 <a href="#/dashboard">"Dashboard"</a>
-                {category.filter(|group| group.id != "command_center").map(|group| view! {
+                {category.filter(|group| group.id != "command_center" && group.label != label).map(|group| view! {
                     <span aria-hidden="true">"›"</span><span>{group.label}</span>
                 })}
-                <span aria-hidden="true">"›"</span><span>{label}</span>
-                {section.filter(|name| *name != label).map(|name| view! {
+                <span aria-hidden="true">"›"</span><span aria-current=section.is_none().then_some("page")>{label}</span>
+                {section.map(|name| view! {
                     <span aria-hidden="true">"›"</span><span aria-current="page">{name}</span>
                 })}
             </nav>
             <h1>{label}</h1>
+            {staff.then(|| view! {
+                <p class="page-deck">{description}</p>
+            })}
         </header>
     }
 }
@@ -79,7 +89,7 @@ pub fn WorkspaceTabs(
         <div class="workspace-tab-band">
             <button type="button" class="secondary workspace-tab-arrow"
                 aria-label="Geser tab ke kiri" on:click=move |_| shift(-1)>"‹"</button>
-            <nav node_ref=strip class="portal-tabs legacy-workspace-tabs" aria-label="Bagian modul">
+            <nav node_ref=strip role="tablist" class="portal-tabs legacy-workspace-tabs" aria-label="Bagian modul">
                 {sections.iter().filter_map(|link| {
                     if let Some(group) = groups.iter().find(|group| group.members.contains(&link.section)) {
                         // Emit one primary link at the first visible member, not one per leaf.
@@ -89,16 +99,16 @@ pub fn WorkspaceTabs(
                         }
                         let active = selected.is_some_and(|item| item.id == group.id);
                         return Some(if active {
-                            view! { <a node_ref=active_link class="workspace-section-link workspace-group-link" data-contextual-group=group.id href=group.href aria-current="location">{group.label}</a> }.into_any()
+                            view! { <a role="tab" aria-selected="true" aria-controls="workspace-content" node_ref=active_link class="workspace-section-link workspace-group-link" data-contextual-group=group.id href=group.href aria-current="location">{group.label}</a> }.into_any()
                         } else {
-                            view! { <a class="workspace-section-link workspace-group-link" data-contextual-group=group.id href=group.href>{group.label}</a> }.into_any()
+                            view! { <a role="tab" aria-selected="false" tabindex="-1" aria-controls="workspace-content" class="workspace-section-link workspace-group-link" data-contextual-group=group.id href=group.href>{group.label}</a> }.into_any()
                         });
                     }
                     let active = link.section == active_section;
                     Some(if active {
-                        view! { <a node_ref=active_link class="workspace-section-link" href=link.href aria-current="page">{link.label}</a> }.into_any()
+                        view! { <a role="tab" aria-selected="true" aria-controls="workspace-content" node_ref=active_link class="workspace-section-link" href=link.href aria-current="page">{link.label}</a> }.into_any()
                     } else {
-                        view! { <a class="workspace-section-link" href=link.href>{link.label}</a> }.into_any()
+                        view! { <a role="tab" aria-selected="false" tabindex="-1" aria-controls="workspace-content" class="workspace-section-link" href=link.href>{link.label}</a> }.into_any()
                     })
                 }).collect_view()}
             </nav>
@@ -106,9 +116,9 @@ pub fn WorkspaceTabs(
                 aria-label="Geser tab ke kanan" on:click=move |_| shift(1)>"›"</button>
         </div>
         {selected.map(|group| view! {
-            <nav class="portal-tabs workspace-subtabs" aria-label="Subbagian modul" data-contextual-parent=group.id>
+            <nav role="tablist" class="portal-tabs workspace-subtabs" aria-label="Subbagian modul" data-contextual-parent=group.id>
                 {secondary.into_iter().map(|link| view! {
-                    <a class="workspace-section-link" href=link.href aria-current=(link.section == active_section).then_some("page")>{link.label}</a>
+                    <a role="tab" aria-selected=(link.section == active_section).to_string() tabindex=if link.section==active_section{"0"}else{"-1"} aria-controls="workspace-content" class="workspace-section-link" href=link.href aria-current=(link.section == active_section).then_some("page")>{link.label}</a>
                 }).collect_view()}
             </nav>
         })}
@@ -155,29 +165,5 @@ pub fn workspace_pattern(destination: &Destination) -> &'static str {
         Module::Secretariat | Module::Nara => "document-evidence",
         Module::Settings if matches!(section, "legal" | "audit" | "mydata") => "document-evidence",
         Module::Settings => "split",
-    }
-}
-
-/// Session-local presentation state; never stores a record identifier, filter,
-/// permission or credential, and never changes the active route.
-#[component]
-pub fn WorkspaceLayoutControls(mode: RwSignal<&'static str>) -> impl IntoView {
-    view! {
-        <div class="workspace-layout-controls" role="group" aria-label="Tata letak ruang kerja">
-            <span class="hint">"Tata letak"</span>
-            {[
-                ("standard", "Standar"),
-                ("data", "Data"),
-                ("focus", "Fokus"),
-            ].into_iter().map(|(value, label)| view! {
-                <button type="button" class="secondary workspace-layout-choice"
-                    data-layout-choice=value
-                    aria-pressed=move || (mode.get() == value).to_string()
-                    on:click=move |_| mode.set(value)>{label}</button>
-            }).collect_view()}
-            <span class="hint workspace-focus-hint" hidden=move || mode.get() != "focus">
-                "Escape atau Standar untuk memulihkan navigasi."
-            </span>
-        </div>
     }
 }

@@ -39,7 +39,7 @@ def files(root):
     return result
 
 
-def validate(pages, worker, origin, neon_auth_url="", supabase_managed=False):
+def validate(pages, worker, origin, neon_auth_url=""):
     if not ORIGIN.fullmatch(origin):
         raise ValueError("Expected one HTTPS API hostname; no path, credentials, port or query")
     p, w = dict(pages), dict(worker)
@@ -53,14 +53,7 @@ def validate(pages, worker, origin, neon_auth_url="", supabase_managed=False):
     expected_origins = ["'self'", origin]
     auth_loader = '<script type="module" src="./managed-auth.js"></script>'
     html = p["index.html"].read_text(encoding="utf-8")
-    if supabase_managed:
-        if origin != "https://aureka-rsudssma.pages.dev" or neon_auth_url:
-            raise ValueError("Supabase candidate requires the exact same-origin Pages target")
-        if ("managed-auth.js" not in p or not p["managed-auth.js"].stat().st_size
-                or html.count(auth_loader) != 1
-                or "/api/v1/managed/supabase-login" not in p["managed-auth.js"].read_text(encoding="utf-8")):
-            raise ValueError("Supabase managed Auth bundle or loader missing")
-    elif neon_auth_url:
+    if neon_auth_url:
         neon = re.fullmatch(
             r"(https://[a-z0-9][a-z0-9.-]*[.]neon[.]tech)/(?:neondb|aureka_identity)/auth",
             neon_auth_url,
@@ -127,17 +120,6 @@ def validate_worker(worker):
         raise ValueError("Worker WASM missing or too large")
 
 
-def include_staff_portal(worker, root):
-    portal = files(root)
-    if {name for name, _ in portal} != {"worker.mjs", "wrangler.toml"}:
-        raise ValueError("Unexpected staff portal deployment files")
-    if any(name == "portal" or name.startswith("portal/") for name, _ in worker):
-        raise ValueError("Staff portal archive collision")
-    if any(path.stat().st_size == 0 for _, path in portal):
-        raise ValueError("Empty staff portal deployment file")
-    return sorted(worker + [("portal/" + name, path) for name, path in portal])
-
-
 def snapshot(output, files_to_pack):
     with tarfile.open(output, "x", format=tarfile.PAX_FORMAT) as tar:
         for name, path in files_to_pack:
@@ -163,10 +145,7 @@ def main():
     args.add_argument("--origin", required=True)
     args.add_argument("--neon-auth-url", default="")
     args.add_argument("--github-portal", action="store_true")
-    args.add_argument("--supabase-managed", action="store_true")
     a = args.parse_args()
-    if a.supabase_managed and a.github_portal:
-        raise SystemExit("Supabase managed candidate must use Cloudflare Pages root")
     if not SHA.fullmatch(a.sha) or git(a.root, "rev-parse", "HEAD") != a.sha:
         raise SystemExit("Build revision does not match candidate")
     if git(a.root, "status", "--porcelain", "--untracked-files=no"):
@@ -189,10 +168,7 @@ def main():
         pages = sorted(pages + [(".nojekyll", nojekyll)])
         validate_github_portal(pages, worker, a.origin, a.neon_auth_url)
     else:
-        validate(pages, worker, a.origin, a.neon_auth_url, a.supabase_managed)
-    # Freeze the public gateway and its disabled-default deployment configuration
-    # in the same reviewed worker.tar; deploy its entrypoint separately.
-    worker = include_staff_portal(worker, a.root / "crates/aureka-worker/portal")
+        validate(pages, worker, a.origin, a.neon_auth_url)
     if a.origin == "https://aureka-rsudssma.pages.dev":
         if (a.root / "apps/web/dist/_worker.js").read_bytes() != (a.root / "apps/web/pages-service-proxy.mjs").read_bytes():
             raise ValueError("Pages service proxy differs from reviewed source")
@@ -202,7 +178,6 @@ def main():
         "frontend_target": "github-pages" if a.github_portal else "cloudflare-pages",
         "synthetic_origin": synthetic_origin(a.origin, a.neon_auth_url),
         "neon_auth_url": a.neon_auth_url or None,
-        **({"auth_provider": "supabase"} if a.supabase_managed else {}),
         "pages_sha256": snapshot(a.out / "pages.tar", pages),
         "worker_sha256": snapshot(a.out / "worker.tar", worker),
     }

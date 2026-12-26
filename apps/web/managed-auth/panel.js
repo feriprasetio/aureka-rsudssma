@@ -136,6 +136,7 @@ class ManagedAuthPanel extends HTMLElement {
     const roomInput = emailForm.querySelector('[name="room"]');
     const sendOtp = emailForm.querySelector('[data-action="send-otp"]');
     const emailSubmit = emailForm.querySelector('[type="submit"]');
+    const registrationEnabled = typeof AUREKA_MANAGED_REGISTRATION_ENABLED !== "undefined" && AUREKA_MANAGED_REGISTRATION_ENABLED === "1";
     const signupButton = emailForm.querySelector('[data-action="signup"]');
     const backButton = emailForm.querySelector('[data-action="back"]');
     const forgot = emailForm.querySelector('[data-action="forgot"]');
@@ -151,6 +152,7 @@ class ManagedAuthPanel extends HTMLElement {
       password.type = "password"; toggle.textContent = "Lihat"; toggle.setAttribute("aria-pressed","false");
     };
     const loadRooms = async () => {
+      if (!registrationEnabled) return;
       if (loadingRooms) return;
       loadingRooms = true; roomInput.disabled = true; reloadRooms.hidden = true;
       roomStatus.hidden = false; roomStatus.textContent = "Memuat daftar unit…";
@@ -197,7 +199,7 @@ class ManagedAuthPanel extends HTMLElement {
       otp.required = ["verify","reset"].includes(mode);
       sendOtp.hidden = !otp.required;
       forgot.hidden = mode !== "password";
-      signupButton.hidden = mode !== "password";
+      signupButton.hidden = !registrationEnabled || mode !== "password";
       backButton.hidden = mode === "password";
       emailForm.querySelector("[data-mode-title]").textContent = ({password:"Masuk ke AUREKA",signup:"Daftar akun unit",complete:"Lengkapi pengajuan akun",verify:"Aktivasi email",reset:"Lupa kata sandi"})[mode] || "Masuk ke AUREKA";
       emailForm.querySelector("[data-mode-description]").textContent = registering ? "Akun dapat digunakan setelah verifikasi email dan persetujuan Super Admin." : mode === "password" ? "Gunakan username atau email terdaftar." : "Ikuti petunjuk aktivasi atau pemulihan akun.";
@@ -205,7 +207,7 @@ class ManagedAuthPanel extends HTMLElement {
       if (registering && !rooms.length) void loadRooms();
       else if (!registering) { roomStatus.hidden = true; reloadRooms.hidden = true; }
     };
-    const switchMode = mode => { method.value=mode; password.value=""; otp.value=""; resetVisibility(); renderMethod(); };
+    const switchMode = mode => { if (!registrationEnabled && ["signup","complete"].includes(mode)) return; method.value=mode; password.value=""; otp.value=""; resetVisibility(); renderMethod(); };
     method.addEventListener("change", () => switchMode(method.value));
     signupButton.addEventListener("click",()=>switchMode("signup"));
     forgot.addEventListener("click",()=>switchMode("reset"));
@@ -290,7 +292,7 @@ class ManagedAuthPanel extends HTMLElement {
       verifiedToken=token;
       if (draft) {
         phase="registration";
-        try { await submitApplication(token); } catch { complete.hidden=false; status.textContent="Identitas telah terverifikasi, tetapi pengajuan unit belum tersimpan. Lengkapi pengajuan dan coba kembali."; }
+        try { await submitApplication(token); } catch { complete.hidden=!registrationEnabled; status.textContent="Identitas telah terverifikasi, tetapi pengajuan unit belum tersimpan. Lengkapi pengajuan dan coba kembali."; }
         return;
       }
       phase = "exchange";
@@ -307,8 +309,8 @@ class ManagedAuthPanel extends HTMLElement {
       if (!response.ok) {
         if (!active) return;
         if (response.status === 401 || response.status === 403) {
-          complete.hidden=false;
-          status.textContent = "Akun belum memiliki akses AUREKA atau sesi tidak valid. Jika akun baru, lengkapi pengajuan dan tunggu persetujuan Super Admin; jika sudah disetujui, coba lanjutkan kembali.";
+          complete.hidden=!registrationEnabled;
+          status.textContent = !registrationEnabled ? "Akun belum memiliki akses AUREKA atau sesi tidak valid. Akses memerlukan persetujuan Super Admin." : "Akun belum memiliki akses AUREKA atau sesi tidak valid. Jika akun baru, lengkapi pengajuan dan tunggu persetujuan Super Admin; jika sudah disetujui, coba lanjutkan kembali.";
           return;
         }
         if (response.status === 429) {
@@ -359,6 +361,7 @@ class ManagedAuthPanel extends HTMLElement {
             return;
           }
           if (mode === "signup" || mode === "complete") {
+            if (!registrationEnabled) return;
             const username=usernameInput.value.trim().toLowerCase();
             if (!/^[a-z0-9][a-z0-9._-]{2,29}$/.test(username) || !rooms.some(r=>r.id===roomInput.value)) {
               status.textContent="Pilih unit aktif dan username 3–30 karakter yang valid."; return;

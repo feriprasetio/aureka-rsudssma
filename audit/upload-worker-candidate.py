@@ -25,19 +25,12 @@ APPROVED_TARGETS = {
 }
 REQUIRED_COMPATIBILITY_FLAG = "fetch_redirect_error"
 REQUIRED = {
-    "AUREKA_SUPABASE_PUBLISHABLE_KEY": "secret_text",
-    "FIREBASE_AUTH_HYPERDRIVE": "hyperdrive",
     "MANAGED_AUTH_HYPERDRIVE": "hyperdrive",
-    "FIREBASE_AUTH_RATE_LIMITER": "ratelimit",
+    "MANAGED_AUTH_RATE_LIMITER": "ratelimit",
     "HYPERDRIVE": "hyperdrive",
     "STORAGE": "r2_bucket",
 }
 DISABLED = (
-    "AUREKA_FIREBASE_AUTH_ENABLED", "AUREKA_FIREBASE_WORKSPACE_SESSIONS_ENABLED",
-    "AUREKA_FIREBASE_PASSWORD_PORTAL_ENABLED", "AUREKA_FIREBASE_PUBLIC_PORTAL_ENABLED",
-    "AUREKA_FIREBASE_REGISTRATION_ENABLED", "AUREKA_FIREBASE_ADMIN_ONLY",
-    "AUREKA_SUPABASE_RECOVERY_ENABLED", "AUREKA_SUPABASE_USERNAME_ENABLED",
-    "AUREKA_SUPABASE_MANAGED_LOGIN_ENABLED",
     "AUREKA_NATIVE_AUTH_ENABLED", "AUREKA_MANAGED_AUTH_ENABLED",
     "AUREKA_MANAGED_USERNAME_ENABLED", "AUREKA_QUALITY_READ_ENABLED",
     "AUREKA_PMKP_REPORT_ENABLED", "AUREKA_CALCULATORS_ENABLED",
@@ -47,7 +40,7 @@ DISABLED = (
     "NARA_FREE_PLAN_VERIFIED", "AI_ENABLE_DEEPSEEK", "AI_ENABLE_LLM7",
 )
 MODULES = {"index.js": "application/javascript+module", "index_bg.wasm": "application/wasm"}
-ARCHIVE_FILES = set(MODULES) | {"package.json", "worker/shim.mjs", "portal/worker.mjs", "portal/wrangler.toml"}
+ARCHIVE_FILES = set(MODULES) | {"package.json", "worker/shim.mjs"}
 
 
 def require(ok, message):
@@ -66,9 +59,8 @@ def verify_provenance(manifest, sha):
     require(manifest.get("candidate_sha") == sha
             and manifest.get("release_authorization") is False
             and manifest.get("synthetic_origin") is False
-            and (target in APPROVED_TARGETS and manifest.get("auth_provider") is None
-                 or target == ("cloudflare-pages", PAGES_ORIGIN, None)
-                 and manifest.get("auth_provider") == "supabase"), "Unexpected candidate provenance")
+            and target in APPROVED_TARGETS
+            and manifest.get("auth_provider") is None, "Unexpected candidate provenance")
 
 
 def candidate(path, sha, zip_sha):
@@ -131,9 +123,6 @@ def upload(manifest, payload, expected, account, token):
     settings = api(script + "/subdomain")
     require(settings.get("previews_enabled") is False, "Preview URLs must remain disabled")
     overrides = {k: "0" for k in DISABLED}
-    # Preserve the configured provider: an inactive candidate must not silently switch providers.
-    require(old.get("AUREKA_STAFF_AUTH_PROVIDER", {}).get("type") == "plain_text",
-            "Missing reviewed authentication provider")
     bindings = [{"name": k, "type": "inherit", "version_id": expected}
                 for k in sorted(old) if k not in overrides]
     bindings += [{"name": k, "type": "plain_text", "text": v} for k, v in sorted(overrides.items())]

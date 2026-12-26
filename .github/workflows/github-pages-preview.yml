@@ -7,8 +7,10 @@ on:
       - 'audit/prepare-github-pages-preview.py'
       - 'audit/prepare-github-pages-release.py'
       - 'audit/browser-github-production.mjs'
+      - 'audit/check-github-gateway-preflight.sh'
       - 'audit/browser-github-dashboard-only.mjs'
       - 'audit/github-auth-gateway.test.mjs'
+      - 'audit/pages-service-proxy.test.mjs'
       - 'crates/github-auth-gateway/**'
       - 'crates/aureka-worker/src/staff_portal/index.html'
       - 'crates/aureka-worker/src/staff_portal/index.css'
@@ -26,6 +28,15 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      pages_mode:
+        description: 'Target GitHub Pages artifact mode (neon = Neon Better Auth, connected = full connected)'
+        required: false
+        default: 'neon'
+        type: choice
+        options:
+          - neon
+          - connected
 permissions:
   contents: read
 concurrency:
@@ -36,6 +47,10 @@ jobs:
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 75
+    outputs:
+      pages_mode: ${{ steps.select-pages.outputs.mode }}
+    env:
+      PAGES_MODE: ${{ github.event_name == 'pull_request' && 'dashboard' || inputs.pages_mode || 'neon' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -43,105 +58,97 @@ jobs:
           persist-credentials: false
       - name: Validate locked Rust and WASM
         run: |
+          python3 scripts/check_aureka_ui.py
           cargo fmt --all --check
           rustup target add wasm32-unknown-unknown
           cargo clippy --locked -p aureka-web --target wasm32-unknown-unknown --all-targets -- -D warnings
           cargo clippy --locked -p aureka-web --target wasm32-unknown-unknown --features quality-ci --all-targets -- -D warnings
-      - name: Build and run unchanged full browser regression
+      - name: Build and run native shell browser regression
         run: |
           set -euo pipefail
           unset AUREKA_API_ORIGIN AUREKA_NEON_AUTH_URL AUREKA_PREVIEW_PUBLIC_URL
           bash scripts/build-pages-preview.sh
           mkdir -p "$RUNNER_TEMP/aureka-browser"
-          cp audit/browser-preview.mjs audit/browser-github-pages.mjs audit/browser-github-production.mjs audit/browser-github-dashboard-only.mjs "$RUNNER_TEMP/aureka-browser/"
+          cp audit/browser-native-shell.mjs "$RUNNER_TEMP/aureka-browser/"
           npm install --prefix "$RUNNER_TEMP/aureka-browser" --ignore-scripts --no-audit --no-fund --save-exact playwright@1.58.2
           bash audit/install-ci-chromium.sh "$RUNNER_TEMP/aureka-browser/node_modules/.bin/playwright"
-          python3 -m http.server 8765 --bind 127.0.0.1 --directory apps/web/dist > "$RUNNER_TEMP/aureka-http.log" 2>&1 &
-          trap 'kill $! 2>/dev/null || true' EXIT
-          for i in $(seq 1 30); do if curl -fs http://127.0.0.1:8765/ >/dev/null; then break; fi; sleep 1; done
-          node "$RUNNER_TEMP/aureka-browser/browser-preview.mjs"
+          node "$RUNNER_TEMP/aureka-browser/browser-native-shell.mjs" apps/web/dist /
+          mv apps/web/dist apps/web/dist-local
       - name: Run isolated project-subpath fixture regression (never published)
         env:
-          # Explicit owner activation after the separate Worker is verified.
-          # PR previews remain credential-free and never advertise an unverified portal.
-          AUREKA_PUBLIC_STAFF_PORTAL_AVAILABLE: ${{ github.event_name != 'pull_request' && vars.AUREKA_PUBLIC_STAFF_PORTAL_AVAILABLE || '0' }}
+          AUREKA_PUBLIC_STAFF_PORTAL_AVAILABLE: '0'
         run: |
           set -euo pipefail
           unset AUREKA_API_ORIGIN AUREKA_NEON_AUTH_URL
           AUREKA_PREVIEW_PUBLIC_URL=/aureka-rsudssma/ bash scripts/build-pages-preview.sh
           python3 audit/prepare-github-pages-preview.py
-          AUREKA_VISUAL_REVIEW_DIR="$RUNNER_TEMP/aureka-ui-review" node "$RUNNER_TEMP/aureka-browser/browser-github-pages.mjs" apps/web/dist
+          node "$RUNNER_TEMP/aureka-browser/browser-native-shell.mjs" apps/web/dist /aureka-rsudssma/
           git diff --exit-code
-
-      - name: Build and validate isolated Supabase candidate (never automatically published)
-        env:
-          AUREKA_API_ORIGIN: https://aureka-github-auth.feri-prasetio.workers.dev
-          AUREKA_AUTH_PROVIDER: supabase
-          AUREKA_SUPABASE_USERNAME_ENABLED: '0'
-        run: |
-          set -euo pipefail
-          unset AUREKA_NEON_AUTH_URL AUREKA_STAFF_ORIGIN AUREKA_PUBLIC_STAFF_PORTAL_AVAILABLE
-          AUREKA_PREVIEW_PUBLIC_URL=/aureka-rsudssma/ bash scripts/build-pages-preview.sh
-          python3 audit/prepare-github-pages-release.py
-          node --test audit/supabase-managed-panel.test.mjs audit/github-auth-gateway.test.mjs
-          node "$RUNNER_TEMP/aureka-browser/browser-github-production.mjs" apps/web/dist
-          git diff --exit-code
-          printf '%s\n' "$GITHUB_SHA" > apps/web/dist/aureka-build.txt
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: aureka-supabase-github-pages-candidate
-          path: apps/web/dist/
-          if-no-files-found: error
-          retention-days: 7
-      - name: Build isolated Supabase Cloudflare Pages root candidate (no deploy)
-        env:
-          AUREKA_API_ORIGIN: https://aureka-rsudssma.pages.dev
-          AUREKA_AUTH_PROVIDER: supabase
-          AUREKA_SUPABASE_USERNAME_ENABLED: '0'
-        run: |
-          set -euo pipefail
-          unset AUREKA_NEON_AUTH_URL AUREKA_STAFF_ORIGIN AUREKA_PUBLIC_STAFF_PORTAL_AVAILABLE AUREKA_PREVIEW_PUBLIC_URL
-          bash scripts/build-pages-preview.sh
-          test -s apps/web/dist/_worker.js
-          test -s apps/web/dist/_routes.json
-          test -s apps/web/dist/managed-auth.js
-          printf '%s\n' "$GITHUB_SHA" > apps/web/dist/aureka-build.txt
-          git diff --exit-code
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: aureka-supabase-cloudflare-pages-candidate
-          path: apps/web/dist/
-          if-no-files-found: error
-          retention-days: 7
+          mv apps/web/dist apps/web/dist-fixture
       - name: Build and validate isolated Neon authentication candidate (no deploy)
         env:
           AUREKA_API_ORIGIN: https://aureka-github-auth.feri-prasetio.workers.dev
           AUREKA_NEON_AUTH_URL: https://ep-bold-mode-bip987bx.neonauth.c-5.ap-southeast-1.aws.neon.tech/aureka_identity/auth
         run: |
           set -euo pipefail
-          unset AUREKA_STAFF_ORIGIN AUREKA_PUBLIC_STAFF_PORTAL_AVAILABLE AUREKA_AUTH_PROVIDER AUREKA_SUPABASE_USERNAME_ENABLED
-          # Do not reuse a Cloudflare candidate artifact for the recovery release.
-          rm -rf apps/web/dist
+          unset AUREKA_STAFF_ORIGIN AUREKA_PUBLIC_STAFF_PORTAL_AVAILABLE AUREKA_AUTH_PROVIDER
+          test ! -e apps/web/dist
           AUREKA_PREVIEW_PUBLIC_URL=/aureka-rsudssma/ bash scripts/build-pages-preview.sh
           python3 audit/prepare-github-pages-release.py
           test ! -e apps/web/dist/_worker.js
           test ! -e apps/web/dist/_routes.json
-          node --test audit/github-auth-gateway.test.mjs audit/managed-auth-panel.test.mjs
-          node "$RUNNER_TEMP/aureka-browser/browser-github-production.mjs" apps/web/dist
+          node --test audit/github-auth-gateway.test.mjs audit/managed-auth-panel.test.mjs audit/pages-service-proxy.test.mjs
+          node "$RUNNER_TEMP/aureka-browser/browser-native-shell.mjs" apps/web/dist /aureka-rsudssma/
           git diff --exit-code
           printf '%s\n' "$GITHUB_SHA" > apps/web/dist/aureka-build.txt
+          mv apps/web/dist apps/web/dist-neon
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: aureka-neon-github-pages-candidate
+          path: apps/web/dist-neon/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Preserve validated Neon GitHub Pages artifact for publication
+        if: env.PAGES_MODE == 'neon' || env.PAGES_MODE == 'connected'
+        run: cp -a apps/web/dist-neon "$RUNNER_TEMP/aureka-neon-pages"
       - name: Build exact read-only dashboard for GitHub Pages
+        if: env.PAGES_MODE == 'dashboard'
         env:
           AUREKA_GITHUB_DASHBOARD_ONLY: '1'
         run: |
           set -euo pipefail
-          unset AUREKA_API_ORIGIN AUREKA_NEON_AUTH_URL AUREKA_STAFF_ORIGIN AUREKA_AUTH_PROVIDER AUREKA_PUBLIC_STAFF_PORTAL_AVAILABLE AUREKA_SUPABASE_USERNAME_ENABLED
-          rm -rf apps/web/dist
+          unset AUREKA_API_ORIGIN AUREKA_NEON_AUTH_URL AUREKA_STAFF_ORIGIN AUREKA_AUTH_PROVIDER AUREKA_PUBLIC_STAFF_PORTAL_AVAILABLE
+          test ! -e apps/web/dist
           AUREKA_PREVIEW_PUBLIC_URL=/aureka-rsudssma/ bash scripts/build-pages-preview.sh
           python3 audit/prepare-github-pages-preview.py
-          node "$RUNNER_TEMP/aureka-browser/browser-github-dashboard-only.mjs" apps/web/dist
+          node "$RUNNER_TEMP/aureka-browser/browser-native-shell.mjs" apps/web/dist /aureka-rsudssma/
           git diff --exit-code
           printf '%s\n' "$GITHUB_SHA" > apps/web/dist/aureka-build.txt
+      - name: Select production GitHub Pages artifact
+        id: select-pages
+        run: |
+          set -euo pipefail
+          case "$PAGES_MODE" in
+            dashboard) test "$GITHUB_EVENT_NAME" = pull_request ;;
+            neon)
+              # Neon Better Auth publication.
+              bash audit/check-github-gateway-preflight.sh staff
+              test ! -e apps/web/dist
+              mv "$RUNNER_TEMP/aureka-neon-pages" apps/web/dist
+              test -s apps/web/dist/managed-auth.js
+              ;;
+            connected)
+              node -e 'if (require("./migration-state.json").release_allowed !== true) { console.error("Connected production publication requires approved release evidence."); process.exit(1); }'
+              bash audit/check-github-gateway-preflight.sh
+              rm -rf apps/web/dist
+              mv "$RUNNER_TEMP/aureka-neon-pages" apps/web/dist
+              test -s apps/web/dist/managed-auth.js
+              ;;
+            *) echo "::error::Unexpected Pages mode"; exit 1 ;;
+          esac
+          test "$(cat apps/web/dist/aureka-build.txt)" = "$GITHUB_SHA"
+          printf '%s\n' "$PAGES_MODE" > apps/web/dist/aureka-mode.txt
+          printf 'mode=%s\n' "$PAGES_MODE" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b
         if: github.event_name != 'pull_request'
         with:
@@ -172,12 +179,14 @@ jobs:
       - name: Verify live site serves this Rust build (not README)
         env:
           EXPECTED_SHA: ${{ github.sha }}
+          EXPECTED_MODE: ${{ needs.build.outputs.pages_mode }}
         run: |
           set -euo pipefail
           site="https://feriprasetio.github.io/aureka-rsudssma/"
           for attempt in $(seq 1 18); do
             marker="$(curl --fail --silent --show-error --max-time 10 -H 'Cache-Control: no-cache' "${site}aureka-build.txt?sha=${EXPECTED_SHA}" || true)"
-            if [[ "$marker" == "$EXPECTED_SHA" ]] && curl --fail --silent --show-error --max-time 10 -H 'Cache-Control: no-cache' "${site}?sha=${EXPECTED_SHA}" -o "$RUNNER_TEMP/aureka-live.html"; then
+            mode="$(curl --fail --silent --show-error --max-time 10 -H 'Cache-Control: no-cache' "${site}aureka-mode.txt?sha=${EXPECTED_SHA}" || true)"
+            if [[ "$marker" == "$EXPECTED_SHA" && "$mode" == "$EXPECTED_MODE" ]] && curl --fail --silent --show-error --max-time 10 -H 'Cache-Control: no-cache' "${site}?sha=${EXPECTED_SHA}" -o "$RUNNER_TEMP/aureka-live.html"; then
               if grep -q 'TrunkApplicationStarted' "$RUNNER_TEMP/aureka-live.html" && grep -Eq 'aureka-web-[0-9a-f]+_bg\.wasm' "$RUNNER_TEMP/aureka-live.html"; then
                 echo "Verified live Rust/WASM production release at $site ($EXPECTED_SHA)"
                 exit 0

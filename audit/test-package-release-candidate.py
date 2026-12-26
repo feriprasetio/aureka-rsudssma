@@ -51,22 +51,6 @@ class Candidate(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Unexpected Pages service proxy"):
             p.validate(p.files(self.pages), p.files(self.worker), "https://api.aureka.invalid")
 
-    def test_supabase_managed_exact_origin_and_loader(self):
-        origin = "https://aureka-rsudssma.pages.dev"
-        (self.pages / "_headers").write_text("  Content-Security-Policy: connect-src 'self' " + origin + ";")
-        (self.pages / "_worker.js").write_text("export default {};")
-        (self.pages / "_routes.json").write_text('{"version":1,"include":["/api","/api/*","/functions/v1","/functions/v1/*","/healthz","/readyz"],"exclude":[]}')
-        (self.pages / "index.html").write_text('<script type="module" src="./managed-auth.js"></script>')
-        (self.pages / "managed-auth.js").write_text('fetch("/api/v1/managed/supabase-login")')
-        p.validate(p.files(self.pages), p.files(self.worker), origin, supabase_managed=True)
-        with self.assertRaisesRegex(ValueError, "Unexpected Managed Auth"):
-            p.validate(p.files(self.pages), p.files(self.worker), origin)
-        with self.assertRaisesRegex(ValueError, "exact same-origin"):
-            p.validate(p.files(self.pages), p.files(self.worker), "https://other.invalid", supabase_managed=True)
-        (self.pages / "managed-auth.js").write_text("wrong provider")
-        with self.assertRaisesRegex(ValueError, "Supabase managed Auth"):
-            p.validate(p.files(self.pages), p.files(self.worker), origin, supabase_managed=True)
-
     def test_bad_origins(self):
         for origin in ("https://other.invalid", "https://host.invalid/path", "http://api.aureka.invalid",
                        "https://user@api.aureka.invalid", "https://api.aureka.invalid:123"):
@@ -138,21 +122,6 @@ class Candidate(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Unexpected live integration"):
             p.validate_github_portal(sorted(p.files(self.pages) + [(".nojekyll", self.pages / ".nojekyll")]),
                                      p.files(self.worker), p.GITHUB_PORTAL_ORIGIN)
-
-    def test_staff_portal_in_exact_worker_archive(self):
-        portal = self.root / "portal"
-        portal.mkdir()
-        (portal / "worker.mjs").write_text("export default {};")
-        (portal / "wrangler.toml").write_text('workers_dev = false')
-        packed = p.include_staff_portal(p.files(self.worker), portal)
-        out = self.root / "staff-worker.tar"
-        p.snapshot(out, packed)
-        with tarfile.open(out) as tar:
-            self.assertIn("portal/worker.mjs", tar.getnames())
-            self.assertIn("portal/wrangler.toml", tar.getnames())
-        (portal / "unexpected.txt").write_text("unexpected")
-        with self.assertRaisesRegex(ValueError, "Unexpected staff portal"):
-            p.include_staff_portal(p.files(self.worker), portal)
 
     def test_worker_without_compatibility_shim(self):
         (self.worker / "worker/shim.mjs").unlink()

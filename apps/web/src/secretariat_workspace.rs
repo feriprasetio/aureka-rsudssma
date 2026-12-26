@@ -135,7 +135,27 @@ fn initial_register() -> Vec<Register> {
     ]
 }
 #[component]
-pub fn SecretariatWorkspace(invitations: bool) -> impl IntoView {
+pub fn SecretariatWorkspace(
+    invitations: bool,
+    #[prop(default = false)] production: bool,
+) -> impl IntoView {
+    if production {
+        let title = if invitations {
+            "Korespondensi & Undangan"
+        } else {
+            "Agenda & Kegiatan Sekretariat"
+        };
+        return view! {
+            <section class="card aureka-empty-module">
+                <div class="aureka-empty-module-head">
+                    <h2>{title}</h2>
+                    <span class="chip info">"Dalam persiapan integrasi"</span>
+                </div>
+                <p>"Belum ada data tercatat untuk periode ini. Modul sedang disiapkan untuk sinkronisasi data."</p>
+            </section>
+        }
+        .into_any();
+    }
     let rows = RwSignal::new(initial_register());
     let query = RwSignal::new(String::new());
     let active = RwSignal::new(None::<usize>);
@@ -204,7 +224,7 @@ pub fn SecretariatWorkspace(invitations: bool) -> impl IntoView {
             })}
         </section>
         {invitations.then(||view!{<InvitationInbox/>})}
-    }
+    }.into_any()
 }
 #[component]
 fn InvitationInbox() -> impl IntoView {
@@ -271,7 +291,7 @@ fn InvitationInbox() -> impl IntoView {
                     <button type="button" on:click=move|_|{rows.update(|rs|{if let Some(x)=rs.iter_mut().find(|x|x.id==id&&x.owner==owner&&group(x)=="pending"){x.response="accepted";}});page.set(1);}>"Hadir"</button>
                     <button type="button" class="secondary" on:click=move|_|{rows.update(|rs|{if let Some(x)=rs.iter_mut().find(|x|x.id==id&&x.owner==owner&&group(x)=="pending"){x.response="declined";}});page.set(1);}>"Tidak hadir"</button>
                 </div>})}</article>}}).collect_view()}
-            <div class="actions"><button type="button" disabled=move||page.get()<=1 on:click=move|_|page.update(|p|*p=p.saturating_sub(1).max(1))>"Sebelumnya"</button><button type="button" disabled=move||page.get()*25>=visible().len() on:click=move|_|page.update(|p|*p+=1)>"Berikutnya"</button></div>
+            <div class="actions"><button type="button" disabled=move||{page.get()<=1} on:click=move|_|page.update(|p|*p=p.saturating_sub(1).max(1))>"Sebelumnya"</button><button type="button" disabled=move||{page.get()*25>=visible().len()} on:click=move|_|page.update(|p|*p+=1)>"Berikutnya"</button></div>
         </section>
     }
 }

@@ -63,7 +63,27 @@ fn Score(
     view! {<select aria-label="Skor mutu pelayanan" disabled=move||disabled.get() prop:value=move||value.get() on:change=move|ev|{value.set(event_target_value(&ev));status.set(String::new());}><option value="">"Belum dinilai"</option>{SCORES.into_iter().map(|(v,l)|view!{<option value=v>{l}</option>}).collect_view()}</select>}
 }
 #[component]
-pub fn ClinicalAuditWorkspace(section: String) -> impl IntoView {
+pub fn ClinicalAuditWorkspace(
+    section: String,
+    #[prop(default = false)] production: bool,
+) -> impl IntoView {
+    if production {
+        let title = match section.as_str() {
+            "clinical" => "Register Audit Klinis",
+            "death" | "audit-death" => "Telaah Audit Mortalitas",
+            _ => "Telaah Audit Medis",
+        };
+        return view! {
+            <section class="card aureka-empty-module" id="clinical-audit-empty">
+                <div class="aureka-empty-module-head">
+                    <h2>{title}</h2>
+                    <span class="chip info">"Dalam persiapan integrasi"</span>
+                </div>
+                <p>"Belum ada data tercatat untuk periode ini. Modul sedang disiapkan untuk sinkronisasi data."</p>
+            </section>
+        }
+        .into_any();
+    }
     let death = section == "audit-death";
     let results = section == "result-clinical-death";
     let phases: [(RwSignal<String>, RwSignal<bool>, RwSignal<String>); 5] =
@@ -121,7 +141,7 @@ pub fn ClinicalAuditWorkspace(section: String) -> impl IntoView {
                 <button type="button" disabled=move||!valid() on:click=move|_|status.set("Kelengkapan formulir diperiksa. Belum diajukan.".into())>"Tinjau kelengkapan contoh"</button></div>
             })}
         </section>
-    }
+    }.into_any()
 }
 
 #[cfg(test)]

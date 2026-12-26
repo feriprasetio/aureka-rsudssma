@@ -1,0 +1,337 @@
+{
+  "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+  "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+  "target_sha": "f3abe589d9a60b1ed636edd4d7181c8ee6792553",
+  "status": "partial",
+  "release_allowed": false,
+  "source_path": "lib/aureka/module-registry.ts:28-41",
+  "test_environment": "isolated synthetic",
+  "test_counts": {
+    "ACCESS_PARITY": 389376,
+    "APPEARANCE_PARITY": 105,
+    "SOURCE_ROUTE_PARITY": 42865,
+    "CLINICAL_PARITY": [
+      202,
+      192,
+      55,
+      121
+    ],
+    "GOVERNANCE_PARITY": [
+      324,
+      2250,
+      702,
+      32
+    ],
+    "INDICATOR_PARITY": [
+      3640,
+      182
+    ],
+    "INM_SOURCE_PROJECTION_PARITY": 18,
+    "INTEGRATION_CONTRACT_PARITY": [
+      484,
+      143,
+      780
+    ],
+    "NARA_WORKBOOK_PARITY": [
+      480,
+      270,
+      324,
+      200
+    ],
+    "PUBLIC_FEED_PARITY": [
+      344,
+      326,
+      24
+    ],
+    "PUBLICATION_PARITY": [
+      34,
+      211,
+      281
+    ],
+    "ENGINE_PARITY": [
+      25,
+      6,
+      6,
+      6
+    ],
+    "SPM_PARITY": [
+      2852,
+      124
+    ],
+    "SURVEY_PARITY": 210,
+    "TABULAR_PARITY": [
+      274,
+      210,
+      192,
+      289
+    ]
+  },
+  "coverage": "Counts are individual fixture results, not completed workflows. Route cases and navigation checks exercise separate functions.",
+  "journeys": [
+    {
+      "object_id": "home",
+      "label": "Dashboard",
+      "source_status": "available",
+      "hash": "#beranda",
+      "registry_roles": [
+        "ADMIN",
+        "PMKP",
+        "MANAGEMENT",
+        "KABID",
+        "DIREKTUR",
+        "DEWAN_PENGAWAS",
+        "PIC",
+        "VALIDATOR"
+      ],
+      "target_path": "crates/contracts/src/navigation.rs",
+      "test_id": "pinned_source_routes_match",
+      "status": "partial",
+      "blocker": "Authenticated handoff, transaction, side effects, recovery and clinical acceptance open"
+    },
+    {
+      "object_id": "nara",
+      "label": "NARA AI",
+      "source_status": "available",
+      "hash": "#nara-ai",
+      "registry_roles": [
+        "ADMIN",
+        "PMKP",
+        "MANAGEMENT",
+        "KABID",
+        "DIREKTUR",
+        "DEWAN_PENGAWAS",
+        "PIC",
+        "VALIDATOR"
+      ],
+      "target_path": "crates/contracts/src/navigation.rs",
+      "test_id": "pinned_source_routes_match",
+      "status": "partial",
+      "blocker": "Authenticated handoff, transaction, side effects, recovery and clinical acceptance open"
+    },
+    {
+      "object_id": "patients",
+      "label": "Register Pasien",
+      "source_status": "beta",
+      "hash": "#pasien",
+      "registry_roles": [
+        "ADMIN",
+        "PMKP",
+        "MANAGEMENT",
+        "KABID",
+        "DIREKTUR",
+        "PIC",
+        "VALIDATOR"
+      ],
+      "target_path": "crates/contracts/src/navigation.rs",
+      "test_id": "pinned_source_routes_match",
+      "status": "partial",
+      "blocker": "Authenticated handoff, transaction, side effects, recovery and clinical acceptance open"
+    },
+    {
+      "object_id": "quality",
+      "label": "Indikator Mutu",
+      "source_status": "beta",
+      "hash": "#indikator-mutu",
+      "registry_roles": [
+        "ADMIN",
+        "PMKP",
+        "MANAGEMENT",
+        "KABID",
+        "DIREKTUR",
+        "DEWAN_PENGAWAS",
+        "PIC",
+        "VALIDATOR"
+      ],
+      "target_path": "crates/contracts/src/navigation.rs",
+      "test_id": "pinned_source_routes_match",
+      "status": "partial",
+      "blocker": "Authenticated handoff, transaction, side effects, recovery and clinical acceptance open"
+    },
+    {
+      "object_id": "clinical",
+      "label": "Peningkatan Kinerja Klinis",
+      "source_status": "beta",
+      "hash": "#peningkatan-kinerja-klinis",
+      "registry_roles": [
+        "ADMIN",
+        "PMKP",
+        "MANAGEMENT",
+        "KABID",
+        "DIREKTUR",
+        "PIC",
+        "VALIDATOR"
+      ],
+      "target_path": "crates/contracts/src/navigation.rs",
+      "test_id": "pinned_source_routes_match",
+      "status": "partial",
+      "blocker": "Authenticated handoff, transaction, side effects, recovery and clinical acceptance open"
+    },
+    {
+      "object_id": "safety",
+      "label": "Keselamatan Pasien",
+      "source_status": "beta",
+      "hash": "#keselamatan-pasien",
+      "registry_roles": [
+        "ADMIN",
+        "PMKP",
+        "MANAGEMENT",
+        "KABID",
+        "DIREKTUR",
+        "PIC"
+      ],
+      "target_path": "crates/contracts/src/navigation.rs",
+      "test_id": "pinned_source_routes_match",
+      "status": "partial",
+      "blocker": "Authenticated handoff, transaction, side effects, recovery and clinical acceptance open"
+    },
+    {
+      "object_id": "risk",
+      "label": "Manajemen Risiko",
+      "source_status": "beta",
+      "hash": "#manajemen-risiko",
+      "registry_roles": [
+        "ADMIN",
+        "PMKP",
+        "MANAGEMENT",
+        "KABID",
+        "DIREKTUR",
+        "DEWAN_PENGAWAS",
+        "PIC"
+      ],
+      "target_path": "crates/contracts/src/navigation.rs",
+      "test_id": "pinned_source_routes_match",
+      "status": "partial",
+      "blocker": "Authenticated handoff, transaction, side effects, recovery and clinical acceptance open"
+    },
+    {
+      "object_id": "insights",
+      "label": "Analitik Rumah Sakit",
+      "source_status": "available",
+      "hash": "#analitik-rumah-sakit",
+      "registry_roles": [
+        "ADMIN",
+        "PMKP",
+        "MANAGEMENT",
+        "KABID",
+        "DIREKTUR",
+        "DEWAN_PENGAWAS",
+        "PIC",
+        "VALIDATOR"
+      ],
+      "target_path": "crates/contracts/src/navigation.rs",
+      "test_id": "pinned_source_routes_match",
+      "status": "partial",
+      "blocker": "Authenticated handoff, transaction, side effects, recovery and clinical acceptance open"
+    },
+    {
+      "object_id": "analytics",
+      "label": "Program & RTL",
+      "source_status": "beta",
+      "hash": "#program",
+      "registry_roles": [
+        "ADMIN",
+        "PMKP",
+        "MANAGEMENT",
+        "KABID",
+        "DIREKTUR",
+        "DEWAN_PENGAWAS",
+        "PIC",
+        "VALIDATOR"
+      ],
+      "target_path": "crates/contracts/src/navigation.rs",
+      "test_id": "pinned_source_routes_match",
+      "status": "partial",
+      "blocker": "Authenticated handoff, transaction, side effects, recovery and clinical acceptance open"
+    },
+    {
+      "object_id": "secretariat",
+      "label": "Sekretariat",
+      "source_status": "beta",
+      "hash": "#sekretariat",
+      "registry_roles": [
+        "ADMIN",
+        "PMKP",
+        "MANAGEMENT",
+        "KABID",
+        "DIREKTUR",
+        "DEWAN_PENGAWAS",
+        "PIC"
+      ],
+      "target_path": "crates/contracts/src/navigation.rs",
+      "test_id": "pinned_source_routes_match",
+      "status": "partial",
+      "blocker": "Authenticated handoff, transaction, side effects, recovery and clinical acceptance open"
+    },
+    {
+      "object_id": "staff",
+      "label": "Sumber Daya Manusia",
+      "source_status": "beta",
+      "hash": "#sumber-daya-manusia",
+      "registry_roles": [
+        "ADMIN",
+        "PMKP",
+        "MANAGEMENT",
+        "KABID",
+        "DIREKTUR",
+        "PIC",
+        "VALIDATOR"
+      ],
+      "target_path": "crates/contracts/src/navigation.rs",
+      "test_id": "pinned_source_routes_match",
+      "status": "partial",
+      "blocker": "Authenticated handoff, transaction, side effects, recovery and clinical acceptance open"
+    },
+    {
+      "object_id": "settings",
+      "label": "Pengaturan",
+      "source_status": "beta",
+      "hash": "#pengaturan",
+      "registry_roles": [
+        "ADMIN",
+        "PMKP",
+        "MANAGEMENT",
+        "KABID",
+        "DIREKTUR",
+        "DEWAN_PENGAWAS",
+        "PIC",
+        "VALIDATOR"
+      ],
+      "target_path": "crates/contracts/src/navigation.rs",
+      "test_id": "pinned_source_routes_match",
+      "status": "partial",
+      "blocker": "Authenticated handoff, transaction, side effects, recovery and clinical acceptance open"
+    }
+  ],
+  "transitions": [
+    {
+      "test_id": "audit/worksheet-db-test.sh",
+      "target_path": "db/neon/staff_worksheets.sql",
+      "scope": "synthetic",
+      "observed_result": "New sheet to revision 1, edit to revision 2, reload preserved"
+    },
+    {
+      "test_id": "audit/worksheet-db-test.sh",
+      "target_path": "db/neon/staff_worksheets.sql",
+      "scope": "synthetic",
+      "observed_result": "Stale writes returned 409"
+    },
+    {
+      "test_id": "audit/worksheet-db-test.sh",
+      "target_path": "db/neon/staff_worksheets.sql",
+      "scope": "synthetic",
+      "observed_result": "Invalid inputs returned 400"
+    },
+    {
+      "test_id": "audit/worksheet-db-test.sh",
+      "target_path": "db/neon/staff_worksheets.sql",
+      "scope": "synthetic",
+      "observed_result": "Revoked session returned 401"
+    },
+    {
+      "test_id": "audit/worksheet-db-test.sh",
+      "target_path": "db/neon/staff_worksheets.sql",
+      "scope": "synthetic",
+      "observed_result": "Changing primary room isolated the previous revision"
+    }
+  ]
+}

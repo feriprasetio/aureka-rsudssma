@@ -9,15 +9,13 @@ pub mod access_token;
 #[cfg(target_arch = "wasm32")]
 mod document_ingest_routes;
 #[cfg(target_arch = "wasm32")]
-mod firebase_auth_routes;
-#[cfg(target_arch = "wasm32")]
-mod firebase_identity;
-#[cfg(target_arch = "wasm32")]
-mod firebase_password;
-#[cfg(target_arch = "wasm32")]
-mod firebase_workspace_session;
+mod episode_routes;
 #[cfg(any(target_arch = "wasm32", test))]
 mod gateway_identity;
+#[cfg(target_arch = "wasm32")]
+mod incident_routes;
+#[cfg(target_arch = "wasm32")]
+mod logbook_records_routes;
 #[cfg(target_arch = "wasm32")]
 mod managed_auth_routes;
 #[cfg(target_arch = "wasm32")]
@@ -30,12 +28,16 @@ mod native_auth;
 mod native_auth_routes;
 #[cfg(any(target_arch = "wasm32", test))]
 mod neon_token;
+#[cfg(target_arch = "wasm32")]
+mod patient_register_routes;
 #[cfg(any(target_arch = "wasm32", test))]
 mod pmkp_report;
 #[cfg(target_arch = "wasm32")]
 mod pmkp_scheduled;
 #[cfg(target_arch = "wasm32")]
 mod quality_calculator_routes;
+#[cfg(target_arch = "wasm32")]
+mod quality_catalog_routes;
 #[cfg(any(target_arch = "wasm32", test))]
 mod quality_http_contract;
 #[cfg(any(target_arch = "wasm32", test))]
@@ -47,7 +49,7 @@ mod quality_source_queries;
 #[cfg(any(target_arch = "wasm32", test))]
 mod request_body;
 #[cfg(target_arch = "wasm32")]
-mod supabase_identity;
+mod safety_survey_routes;
 
 #[cfg(any(target_arch = "wasm32", test))]
 pub mod identity;
@@ -63,20 +65,38 @@ mod workerd_quality_ci;
 #[cfg(all(target_arch = "wasm32", feature = "ci-workerd-quality"))]
 mod workerd_r2_ci;
 
+// Fixed, parameter-free checks only. Require one PostgreSQL boolean and
+// completion of exactly one SELECT. Never interpolate request values.
+#[cfg(target_arch = "wasm32")]
+async fn static_check(client: &impl tokio_postgres::GenericClient, sql: &'static str) -> bool {
+    use tokio_postgres::SimpleQueryMessage::{CommandComplete, Row, RowDescription};
+    let Ok(messages) = client.simple_query(sql).await else {
+        return false;
+    };
+    matches!(
+        messages.as_slice(),
+        [RowDescription(_), Row(row), CommandComplete(1)]
+            if row.len() == 1 && row.get(0) == Some("t")
+    )
+}
+
 #[cfg(target_arch = "wasm32")]
 mod edge {
     use tokio_postgres::config::SslMode;
     use worker::*;
 
+    fn unavailable(stage: &str) -> Error {
+        console_error!("AUREKA readiness unavailable at {}", stage);
+        Error::RustError("database unavailable".into())
+    }
+
     const CLEAR_CONTEXT: &str = include_str!("clear_probe_context.sql");
     const READY_PROBE: &str = include_str!("readiness_probe.sql");
 
     async fn readiness(env: &Env) -> Result<bool> {
-        let binding = env.hyperdrive("HYPERDRIVE")?;
-        #[cfg(not(feature = "ci-local-pg"))]
-        if binding.user() != "aureka_readiness_runtime" || binding.database() != "neondb" {
-            return Ok(false);
-        }
+        let binding = env
+            .hyperdrive("HYPERDRIVE")
+            .map_err(|_| unavailable("binding"))?;
         let mut config = binding
             .connection_string()
             .parse::<tokio_postgres::Config>()
@@ -85,12 +105,12 @@ mod edge {
         let (mut client, connection) = {
             // Use the private binding socket, not a direct origin connection.
             // Hyperdrive enforces TLS on its separate connection to Neon.
-            let socket = binding.connect()?;
+            let socket = binding.connect().map_err(|_| unavailable("socket"))?;
             config.ssl_mode(SslMode::Disable);
             config
                 .connect_raw(socket, tokio_postgres::NoTls)
                 .await
-                .map_err(|_| Error::RustError("database unavailable".into()))?
+                .map_err(|_| unavailable("connect"))?
         };
         #[cfg(feature = "ci-local-pg")]
         let (mut client, connection) = {
@@ -108,7 +128,7 @@ mod edge {
                 console_log!("local readiness fixture gate rejected");
                 return Err(Error::RustError("local probe unavailable".into()));
             }
-            let socket = binding.connect()?;
+            let socket = binding.connect().map_err(|_| unavailable("socket"))?;
             config.ssl_mode(SslMode::Disable);
             config
                 .connect_raw(socket, tokio_postgres::NoTls)
@@ -129,16 +149,29 @@ mod edge {
             .read_only(true)
             .start()
             .await
-            .map_err(|_| Error::RustError("database unavailable".into()))?;
+            .map_err(|_| unavailable("begin"))?;
         let ok = async {
-            tx.batch_execute(CLEAR_CONTEXT).await?;
-            let row = tx.query_one(READY_PROBE, &[]).await?;
-            row.try_get::<_, bool>(0)
+            // Verify the actual PostgreSQL principal inside the same transaction.
+            #[cfg(not(feature = "ci-local-pg"))]
+            if !crate::static_check(
+                &tx,
+                "SELECT current_user='aureka_readiness_runtime' AND current_database()='neondb'",
+            )
+            .await
+            {
+                return Err(unavailable("principal"));
+            }
+            tx.batch_execute(CLEAR_CONTEXT)
+                .await
+                .map_err(|_| unavailable("context"))?;
+            if !crate::static_check(&tx, READY_PROBE).await {
+                return Err(unavailable("probe"));
+            }
+            Ok(true)
         }
         .await;
-        // A probe never persists session settings or writes, even on success.
-        let rolled_back = tx.rollback().await.is_ok();
-        Ok(matches!(ok, Ok(true)) && rolled_back)
+        tx.rollback().await.map_err(|_| unavailable("rollback"))?;
+        ok
     }
 
     pub(super) fn reply(body: &'static str, status: u16) -> Result<Response> {
@@ -168,6 +201,18 @@ mod edge {
         if crate::document_ingest_routes::handles(&path) {
             return crate::document_ingest_routes::dispatch(req, &env).await;
         }
+        if path == crate::quality_catalog_routes::PATH {
+            return crate::quality_catalog_routes::dispatch(req, &env).await;
+        }
+        if path == crate::logbook_records_routes::PATH {
+            return crate::logbook_records_routes::dispatch(req, &env).await;
+        }
+        if crate::patient_register_routes::handles(&path) {
+            return crate::patient_register_routes::dispatch(req, &env).await;
+        }
+        if path == aureka_engine::episode::PATH {
+            return crate::episode_routes::dispatch(req, &env).await;
+        }
         if path == crate::quality_read_contract::PATH {
             return crate::quality_read_routes::dispatch(req, &env).await;
         }
@@ -177,11 +222,14 @@ mod edge {
         if crate::nara_routes::handles(&path) {
             return crate::nara_routes::dispatch(req, &env).await;
         }
-        if crate::firebase_auth_routes::handles(&path) {
-            return crate::firebase_auth_routes::dispatch(req, &env).await;
-        }
         if crate::managed_auth_routes::handles(&path) {
             return crate::managed_auth_routes::dispatch(req, &env).await;
+        }
+        if crate::incident_routes::handles(&path) {
+            return crate::incident_routes::dispatch(req, &env).await;
+        }
+        if crate::safety_survey_routes::handles(&path) {
+            return crate::safety_survey_routes::dispatch(req, &env).await;
         }
         if crate::native_auth_routes::handles(&path) {
             return crate::native_auth_routes::dispatch(req, &env).await;
