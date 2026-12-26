@@ -312,6 +312,8 @@ const WORKSPACE_RPCS = new Map([
   ["/api/v1/exec/evaluations/save", { post: "rpc_exec_evaluations_save" }],
   ["/api/v1/settings/account", { get: "rpc_settings_account_get", post: "rpc_settings_account_save" }],
   ["/api/v1/settings/system", { get: "rpc_settings_system_get", post: "rpc_settings_system_save" }],
+  ["/api/v1/settings/users", { get: "rpc_settings_users_list", post: "rpc_settings_user_role_save" }],
+  ["/api/v1/settings/role-permissions", { post: "rpc_settings_role_permission_save" }],
 ]);
 
 async function workspaceRpc(request, env, auth, rpcName, isGet) {
