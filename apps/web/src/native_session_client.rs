@@ -12,16 +12,11 @@ use web_sys::{
     AbortController, AbortSignal, RequestCache, RequestCredentials, RequestMode, RequestRedirect,
 };
 
+const NETWORK_ERROR: &str = "Layanan masuk tidak dapat dijangkau. Periksa koneksi Anda.";
+const TIMEOUT: &str = "Waktu permintaan habis.";
+const UNAVAILABLE: &str = "Layanan autentikasi belum tersedia. Hubungi Super Admin.";
+const LIMITED: &str = "Batas percobaan tercapai.";
 const AUTH_REQUEST_TIMEOUT: Duration = Duration::from_secs(20);
-const FIREBASE_PORTAL_URL: &str =
-    "https://aureka-rsudssma-staff.feri-prasetio.workers.dev/staff-login";
-
-fn firebase_portal_available() -> bool {
-    option_env!("AUREKA_PUBLIC_STAFF_PORTAL_AVAILABLE") == Some("1")
-        && web_sys::window()
-            .and_then(|window| window.location().origin().ok())
-            .is_some_and(|origin| origin == "https://feriprasetio.github.io")
-}
 
 fn api_origin() -> Option<&'static str> {
     let window = web_sys::window()?;
@@ -48,17 +43,17 @@ async fn call(
         api_origin()
     }
     .ok_or("Layanan masuk tidak tersedia pada alamat ini.")?;
-    let controller = AbortController::new().map_err(|_| "API tidak tersedia.")?;
+    let controller = AbortController::new().map_err(|_| NETWORK_ERROR)?;
     let signal = controller.signal();
     let timer = leptos::leptos_dom::helpers::set_timeout_with_handle(
         move || controller.abort(),
         AUTH_REQUEST_TIMEOUT,
     )
-    .map_err(|_| "API tidak tersedia.")?;
+    .map_err(|_| NETWORK_ERROR)?;
     let result = send(origin, path, body, token, &signal).await;
     timer.clear();
     if signal.aborted() {
-        return Err("Waktu permintaan habis.");
+        return Err(TIMEOUT);
     }
     result
 }
@@ -99,22 +94,22 @@ async fn send(
         }
         None => request.send().await,
     }
-    .map_err(|_| "API tidak tersedia.")?;
+    .map_err(|_| NETWORK_ERROR)?;
     if !response.ok() {
         return Err(match response.status() {
             401 | 403 => "Kredensial atau sesi tidak valid.",
-            429 => "Batas percobaan tercapai.",
+            429 => LIMITED,
             400 => "Permintaan tidak valid.",
-            503 => "Layanan autentikasi belum tersedia. Hubungi Super Admin.",
-            _ => "API tidak tersedia.",
+            503 => UNAVAILABLE,
+            500..=599 => NETWORK_ERROR,
+            _ => "Respons tidak valid.",
         });
     }
     let raw = response.text().await.map_err(|_| "Respons tidak valid.")?;
     if raw.len() > 16_384 {
         return Err("Respons tidak valid.");
     }
-    serde_json::from_str(&raw)
-        .map_err(|_| "Respons API tidak valid. Layanan autentikasi mungkin belum terhubung.")
+    serde_json::from_str(&raw).map_err(|_| "Sesi belum dapat diverifikasi. Silakan coba lagi.")
 }
 
 const PAGES_ORIGIN: &str = "https://aureka-rsudssma.pages.dev";
@@ -149,7 +144,6 @@ fn google_release_configured() -> bool {
         return false;
     };
     let provider_configured = match option_env!("AUREKA_AUTH_PROVIDER") {
-        Some("supabase") => true,
         None | Some("neon") => {
             option_env!("AUREKA_NEON_AUTH_URL").is_some_and(|url| !url.is_empty())
         }
@@ -191,6 +185,25 @@ fn navigate(hash: &str) {
     }
 }
 
+fn notify_signout() {
+    if let Some(window) = web_sys::window()
+        && let Ok(event) = web_sys::Event::new("aureka-managed-signout")
+    {
+        let _ = window.dispatch_event(&event);
+    }
+}
+
+// A positive acknowledgement is sent only after server readback. The panel
+// may use the remaining time to resume on reload, never to authorize access.
+fn acknowledge(event: &web_sys::Event, accepted: bool) {
+    use leptos::wasm_bindgen::JsCast;
+    if let Ok(callback) = js_sys::Reflect::get(event.as_ref(), &"acknowledge".into())
+        && let Some(callback) = callback.dyn_ref::<js_sys::Function>()
+    {
+        let _ = callback.call1(&event.clone().into(), &accepted.into());
+    }
+}
+
 pub fn install_managed_session_listener(
     login: RwSignal<Option<Login>>,
     account_name: RwSignal<String>,
@@ -202,6 +215,7 @@ pub fn install_managed_session_listener(
     }
     let listener = window_event_listener_untyped("aureka-managed-session", move |event| {
         if busy.get_untracked() {
+            acknowledge(&event, false);
             return;
         }
         let previous = login.get_untracked();
@@ -216,28 +230,43 @@ pub fn install_managed_session_listener(
             return;
         };
         if !value.valid() || value.expires_in > 300 || value.session.must_change_password {
+            acknowledge(&event, false);
             return;
         }
+        let resume = js_sys::Reflect::get(event.as_ref(), &"resume".into())
+            .ok()
+            .and_then(|flag| flag.as_bool())
+            .unwrap_or(false);
         if previous.as_ref().is_some_and(|current| {
-            current.session.user_id != value.session.user_id
+            resume
+                || current.session.user_id != value.session.user_id
                 || current.access_token == value.access_token
         }) {
+            acknowledge(&event, false);
             return;
         }
+        let deadline = js_sys::Date::now() + f64::from(value.expires_in.saturating_sub(5)) * 1_000.;
         busy.set(true);
         spawn_local(async move {
-            let result = call(MANAGED_ACTIVE_PATH, None, Some(&value.access_token))
-                .await
-                .and_then(|profile| {
-                    serde_json::from_value::<Session>(profile)
-                        .map_err(|_| "Respons sesi tidak valid.")
-                });
+            let mut readback = call(MANAGED_ACTIVE_PATH, None, Some(&value.access_token)).await;
+            // A mobile network change can interrupt the first readback. Retry
+            // only this idempotent GET, never credentials, denial or throttling.
+            if resume
+                && matches!(readback, Err(NETWORK_ERROR | TIMEOUT | UNAVAILABLE))
+                && js_sys::Date::now() < deadline
+            {
+                readback = call(MANAGED_ACTIVE_PATH, None, Some(&value.access_token)).await;
+            }
+            let result = readback.and_then(|profile| {
+                serde_json::from_value::<Session>(profile).map_err(|_| "Respons sesi tidak valid.")
+            });
             busy.set(false);
             let unchanged = login.with_untracked(|current| {
                 current.as_ref().map(|item| &item.access_token)
                     == previous.as_ref().map(|item| &item.access_token)
             });
             if !unchanged {
+                acknowledge(&event, false);
                 let _ = call(MANAGED_LOGOUT_PATH, None, Some(&value.access_token)).await;
                 return;
             }
@@ -248,17 +277,22 @@ pub fn install_managed_session_listener(
                         && !session.must_change_password =>
                 {
                     let token = value.access_token.clone();
-                    let lifetime = value.expires_in.saturating_sub(5);
-                    if lifetime == 0 {
-                        notice.set("Sesi terlalu singkat. Silakan masuk kembali.".into());
+                    let remaining = (deadline - js_sys::Date::now())
+                        .min(f64::from(value.expires_in.saturating_sub(5)) * 1_000.)
+                        as u64;
+                    if remaining == 0 {
+                        acknowledge(&event, false);
+                        notice.set("Sesi berakhir. Silakan masuk kembali.".into());
+                        let _ = call(MANAGED_LOGOUT_PATH, None, Some(&token)).await;
                         return;
                     }
                     account_name.set(session.role_code.clone());
                     login.set(Some(Login { session, ..value }));
+                    acknowledge(&event, true);
                     notice.set("Sesi AUREKA terverifikasi.".into());
                     // Refresh only the matching, still-active token. Do not navigate away
                     // from the user's current workspace on successful rotation.
-                    if lifetime > 45 && option_env!("AUREKA_AUTH_PROVIDER") != Some("supabase") {
+                    if remaining > 45_000 {
                         let renewal_token = token.clone();
                         leptos::leptos_dom::helpers::set_timeout(
                             move || {
@@ -272,7 +306,7 @@ pub fn install_managed_session_listener(
                                     let _ = window.dispatch_event(&event);
                                 }
                             },
-                            Duration::from_secs(u64::from(lifetime - 45)),
+                            Duration::from_millis(remaining - 45_000),
                         );
                     }
                     leptos::leptos_dom::helpers::set_timeout(
@@ -282,21 +316,23 @@ pub fn install_managed_session_listener(
                                 .flatten()
                                 .is_some_and(|item| item.access_token == token)
                             {
+                                notify_signout();
                                 login.set(None);
                                 account_name.set(String::new());
                                 notice.set("Sesi berakhir. Silakan masuk kembali.".into());
                                 navigate("#native-session");
                             }
                         },
-                        Duration::from_secs(u64::from(lifetime)),
+                        Duration::from_millis(remaining),
                     );
                     if let Some(old) = previous {
                         let _ = call(MANAGED_LOGOUT_PATH, None, Some(&old.access_token)).await;
-                    } else {
+                    } else if !resume {
                         navigate("#/dashboard");
                     }
                 }
                 _ => {
+                    acknowledge(&event, false);
                     let _ = call(MANAGED_LOGOUT_PATH, None, Some(&value.access_token)).await;
                     notice.set(
                         "Sesi aplikasi belum dapat diverifikasi. Silakan coba masuk kembali."
@@ -322,11 +358,8 @@ fn sign_out(
         return;
     };
     let managed = managed_google_configured();
-    if managed
-        && let Some(window) = web_sys::window()
-        && let Ok(event) = web_sys::Event::new("aureka-managed-signout")
-    {
-        let _ = window.dispatch_event(&event);
+    if managed {
+        notify_signout();
     }
     login.set(None);
     account_name.set(String::new());
@@ -340,7 +373,7 @@ fn sign_out(
         };
         let result = call(path, None, Some(&current.access_token)).await;
         notice.set(if result.is_ok_and(|v| v["signed_out"] == true) {
-            "Sesi server diakhiri.".into()
+            "Anda telah keluar.".into()
         } else {
             "Sesi lokal dihapus; pencabutan server belum terkonfirmasi.".into()
         });
@@ -391,7 +424,15 @@ fn refresh_session(
                     navigate("#native-session");
                 }
             }
+            Err(NETWORK_ERROR | TIMEOUT | UNAVAILABLE | LIMITED) => {
+                // Keep the original expiry timer. A failed network request grants
+                // no new time and does not count as a server revocation.
+                notice.set("Pemeriksaan tertunda. Periksa jaringan lalu coba lagi.".into());
+            }
             _ => {
+                if managed_google_configured() {
+                    notify_signout();
+                }
                 login.set(None);
                 account_name.set(String::new());
                 notice.set("Sesi tidak dapat diverifikasi.".into());
@@ -416,12 +457,17 @@ pub fn VerifiedAccountWorkspace(
         <section id="verified-account-workspace" class="portal workspace-form" aria-labelledby="verified-account-title">
             <h2 id="verified-account-title">{if security { "Keamanan sesi" } else { "Profil akun aktif" }}</h2>
             {move || login.with(|v| v.as_ref().map(|item| item.session.clone())).map(|session| view! {
-                <dl class="portal-grid">
-                    <div><dt>"Status sesi"</dt><dd id="verified-session-status">{if session.must_change_password { "Wajib mengganti kata sandi" } else { "Terverifikasi" }}</dd></div>
-                    <div><dt>"Peran akun"</dt><dd id="verified-account-role">{session.role_code}</dd></div>
-                    <div><dt>"Unit utama"</dt><dd id="verified-account-unit">{session.primary_room_id.map_or_else(|| "Belum ditetapkan".into(), |id| format!("Unit {id}"))}</dd></div>
-                </dl>
-                <p class="hint">"Informasi berasal dari sesi aplikasi terakhir yang diperiksa server. Hak akses tindakan tetap diverifikasi server. Nama lengkap dan perubahan profil belum tersedia."</p>
+                <div class="table-scroll staff-table" tabindex="0" role="region" aria-label="Rincian sesi">
+                    <table class="portal-table" aria-label="Rincian sesi">
+                        <thead><tr><th scope="col">"Atribut"</th><th scope="col">"Akun aktif"</th></tr></thead>
+                        <tbody>
+                    <tr><th scope="row">"Status sesi"</th><td id="verified-session-status">{if session.must_change_password { "Wajib mengganti kata sandi" } else { "Terverifikasi" }}</td></tr>
+                    <tr><th scope="row">"Peran akun"</th><td id="verified-account-role">{session.role_code}</td></tr>
+                    <tr><th scope="row">"Unit utama"</th><td id="verified-account-unit">{session.primary_room_id.map_or_else(|| "Belum ditetapkan".into(), |id| format!("Unit {id}"))}</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p class="hint">"Hubungi administrator untuk memperbarui profil atau unit Anda."</p>
                 <div class="actions">
                     <button id="verified-account-refresh" type="button" disabled=move || busy.get() on:click=move |_| refresh_session(login, account_name, notice, busy)>"Periksa ulang sesi"</button>
                     <a href="#native-session">"Kelola keamanan akun"</a>
@@ -440,23 +486,20 @@ pub fn HeaderAccount(
     notice: RwSignal<String>,
     busy: RwSignal<bool>,
 ) -> impl IntoView {
-    let entry_href = if !managed_google_configured() && !configured() && firebase_portal_available()
-    {
-        FIREBASE_PORTAL_URL
-    } else {
-        "#native-session"
-    };
+    let entry_href = "#native-session";
     view! {
         <div id="header-account" class="header-account">
             {move || match login.with(|v| v.as_ref().map(|item| item.session.clone())) {
                 None => view! {
                     <a class="entry-primary" href=entry_href rel="noreferrer">"Masuk ke AUREKA"</a>
                 }.into_any(),
-                Some(session) => view! {
+                Some(session) => {
+                    let role=session.role_code.clone();
+                    view! {
                     <details class="account-menu">
                         <summary aria-label="Buka menu akun">
                             <span class="account-avatar" aria-hidden="true">"A"</span>
-                            <span class="account-identity"><strong>{move || account_name.get()}</strong><small>{session.role_code}</small></span>
+                            <span class="account-identity"><strong>{move || account_name.get()}</strong><small hidden=move || account_name.get() == role>{session.role_code}</small></span>
                         </summary>
                         <div class="account-menu-panel">
                             <strong>"Akun AUREKA"</strong>
@@ -466,7 +509,7 @@ pub fn HeaderAccount(
                             <button type="button" class="secondary" disabled=move || busy.get() on:click=move |_| sign_out(login, account_name, notice, busy)>"Keluar dari AUREKA"</button>
                         </div>
                     </details>
-                }.into_any(),
+                }.into_any() },
             }}
         </div>
     }
@@ -486,17 +529,47 @@ pub fn NativeSessionPanel(
     let enabled = configured();
     let managed_google = managed_google_configured();
     view! {
-        <section id="native-session" class="portal workspace-form native-auth-card" aria-labelledby="staff-login-title">
-            <div class="staff-login-identity">
-                <crate::branding::BrandLogo variant="full"/>
-                <p class="eyebrow">"RSUD Sultan Syarif Mohamad Alkadrie"</p>
-                <p>"Ruang kerja staf untuk mutu pelayanan dan keselamatan pasien."</p>
+        <section id="native-session" class="portal workspace-form native-auth-card gw-shell gw-auth-shell" aria-labelledby="staff-login-title">
+            <div class="gw-brand-canvas staff-login-identity">
+                <div class="gw-aurora" aria-hidden="true">
+                    <div class="gw-orb gw-orb-1"></div>
+                    <div class="gw-orb gw-orb-2"></div>
+                    <div class="gw-orb gw-orb-3"></div>
+                </div>
+                <div class="gw-corak-layer" aria-hidden="true"></div>
+                <div class="gw-ring" aria-hidden="true"></div>
+                <div class="gw-brand-top">
+                    <div class="gw-brand-lockup">
+                        <div class="gw-logo-badge" aria-hidden="true">
+                            <crate::branding::BrandLogo variant="symbol"/>
+                        </div>
+                        <div class="gw-wordmark">
+                            <strong>"AUREKA"</strong>
+                            <span>"Hospital Quality Intelligence"</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="gw-brand-hero">
+                    <p class="gw-eyebrow">"RSUD Sultan Syarif Mohamad Alkadrie"</p>
+                    <p class="gw-headline gw-headline-compact">"Ruang kerja staf untuk mutu pelayanan & keselamatan pasien."</p>
+                    <p class="gw-subcopy">"Akses berbasis peran dan unit kerja dengan sesi terenkripsi tanpa penyimpanan token di browser."</p>
+                </div>
+                <div class="gw-brand-bottom">
+                    <span>"Kota Pontianak · Kalimantan Barat"</span>
+                    <span class="gw-security-tag">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                            <path d="m9 12 2 2 4-4"/>
+                        </svg>
+                        "Akses Terverifikasi"
+                    </span>
+                </div>
             </div>
-            <div class="staff-login-content">
+            <div class="gw-access-panel staff-login-content">
+            <div class="gw-access-card">
             <h1 id="staff-login-title">{move || if login.with(|v| v.is_some()) { "Akun dan keamanan" } else { "Masuk ke AUREKA" }}</h1>
             {move || (managed_google && login.with(|v| v.is_none())).then(|| view! {
-                <section id="managed-session" aria-labelledby="managed-session-title">
-                    <h2 id="managed-session-title">"Masuk ke AUREKA"</h2>
+                <section id="managed-session" aria-labelledby="staff-login-title">
                     <aureka-managed-auth></aureka-managed-auth>
                 </section>
             })}
@@ -504,16 +577,7 @@ pub fn NativeSessionPanel(
             {(!enabled && !managed_google).then(|| view! {
                 <div class="entry-unavailable" role="status">
                     <strong>"Portal masuk staf"</strong>
-                    {if firebase_portal_available() {
-                        view! {
-                            <p>"Masuk melalui akun AUREKA yang telah disetujui."</p>
-                            <a id="official-staff-login" class="entry-primary" href=FIREBASE_PORTAL_URL rel="noreferrer">"Masuk / Daftar akun"</a>
-                        }.into_any()
-                    } else {
-                        view! {
-                            <p id="staff-portal-unavailable">"Layanan login produksi belum tersedia melalui halaman ini. Jangan memasukkan kredensial pada situs informasi publik."</p>
-                        }.into_any()
-                    }}
+                    <p id="staff-portal-unavailable">"Layanan login produksi belum tersedia melalui halaman ini. Jangan memasukkan kredensial pada situs informasi publik."</p>
                 </div>
             })}
             {enabled.then(|| view! {
@@ -585,7 +649,7 @@ pub fn NativeSessionPanel(
                 <div id="native-active">
                     <p>{format!("Peran: {}", session.role_code)}</p>
                     <p>{session.primary_room_id.map_or_else(|| "Unit belum ditetapkan".into(), |id| format!("Unit: {id}"))}</p>
-                    <p>{if session.must_change_password { "Wajib mengganti kata sandi." } else { "Sesi aktif; izin modul tetap diperiksa server." }}</p>
+                    <p>{if session.must_change_password { "Wajib mengganti kata sandi." } else { "Sesi aktif." }}</p>
                     <button id="native-refresh" type="button" disabled=move || busy.get() on:click=move |_| {
                         refresh_session(login, account_name, notice, busy);
                     }>"Periksa sesi"</button>
@@ -622,9 +686,10 @@ pub fn NativeSessionPanel(
             <details class="staff-login-help">
                 <summary>"Bantuan akses"</summary>
                 {(!managed_google).then(|| view! { <p class="hint" id="email-login-status">"Layanan login Google belum tersedia pada alamat ini."</p> })}
-                <p class="hint" id="staff-enrollment-status">"Registrasi akun unit belum terhubung ke layanan aktivasi. Hubungi Komite PMKP."</p>
+                <p class="hint" id="staff-enrollment-status">"Untuk bantuan aktivasi akun, hubungi Komite PMKP."</p>
             </details>
             <a class="staff-login-back" href="#landing">"Kembali ke beranda publik"</a>
+            </div>
             </div>
         </section>
     }

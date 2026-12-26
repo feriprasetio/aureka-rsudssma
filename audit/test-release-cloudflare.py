@@ -21,8 +21,7 @@ def old_version():
            "placement": {"region": "aws:ap-southeast-1"},
            "bindings": [{"name": k, "type": t, **({"id": r.HYPERDRIVES[k][0]} if k in r.HYPERDRIVES else {})}
                         for k, t in r.u.REQUIRED.items()]}
-    old["bindings"] += [{"name": "AUREKA_STAFF_AUTH_PROVIDER", "type": "plain_text", "text": "supabase"},
-                        {"name": "RECOVERY_SECRET", "type": "secret_text"}]
+    old["bindings"] += [{"name": "RECOVERY_SECRET", "type": "secret_text"}]
     return old
 
 
@@ -47,16 +46,42 @@ class ReleaseSafety(unittest.TestCase):
         flags = {b["name"]: b["text"] for b in m["bindings"] if b["type"] == "plain_text"}
         self.assertEqual(flags, r.FLAGS)
 
+    def test_clinical_binding_preflight(self):
+        old = old_version()
+        bindings = old["bindings"]
+        bindings.append({"type": "plain_text", "name": "AUREKA_QUALITY_CATALOG_ENABLED", "text": "1"})
+        with self.assertRaisesRegex(RuntimeError, "rate limiter"):
+            r.verify_origin(None, old)
+        bindings.append({"type": "ratelimit", "name": "CATALOG_RATE_LIMITER"})
+        with self.assertRaisesRegex(RuntimeError, "clinical Hyperdrive"):
+            r.verify_origin(None, old)
+        bindings.append({"type": "hyperdrive", "name": "WORKSHEET_HYPERDRIVE", "id": "a"*32})
+        expected = dict(r.HYPERDRIVES.values())
+        expected["a"*32] = "aureka_worksheet_runtime"
+
+        class Fake:
+            cached = False
+
+            def call(self, path):
+                hid = path.split("/")[-1]
+                return {"origin": {"host": r.APPROVED_DB_HOST,
+                                   "database": "neondb", "user": expected[hid]},
+                        "caching": {"disabled": not self.cached}, "mtls": {"sslmode": "verify-full"}}
+
+        fake = Fake()
+        r.verify_origin(fake, old)
+        fake.cached = True
+        with self.assertRaisesRegex(RuntimeError, "origin configuration"):
+            r.verify_origin(fake, old)
+        fake.cached = False
+        expected["a"*32] = "aureka_managed_auth_runtime"
+        with self.assertRaisesRegex(RuntimeError, "origin configuration"):
+            r.verify_origin(fake, old)
+
     def test_refuses_wrong_hyperdrive(self):
         old = old_version()
         next(b for b in old["bindings"] if b["name"] == "HYPERDRIVE")["id"] = "wrong"
         with self.assertRaisesRegex(RuntimeError, "Hyperdrive binding mismatch"):
-            r.metadata(old, PAYLOAD, BASE, SHA)
-
-    def test_refuses_wrong_provider(self):
-        old = old_version()
-        next(b for b in old["bindings"] if b["name"] == "AUREKA_STAFF_AUTH_PROVIDER")["text"] = "firebase"
-        with self.assertRaisesRegex(RuntimeError, "Existing provider"):
             r.metadata(old, PAYLOAD, BASE, SHA)
 
     def test_uploaded_exact_modules_and_bindings(self):
@@ -76,7 +101,7 @@ class ReleaseSafety(unittest.TestCase):
 
     def test_requires_exact_pages_marker(self):
         files = [(n, b"x") for n in ("index.html", "_worker.js", "_routes.json", "_headers")]
-        files += [("managed-auth.js", b"/api/v1/managed/supabase-login"), ("aureka-build.txt", SHA.encode())]
+        files += [("managed-auth.js", b"/api/v1/managed/session"), ("aureka-build.txt", SHA.encode())]
         with tempfile.TemporaryDirectory() as d:
             r.unpack_pages(tar_bytes(files), Path(d), SHA)
         with tempfile.TemporaryDirectory() as d, self.assertRaisesRegex(RuntimeError, "marker mismatch"):

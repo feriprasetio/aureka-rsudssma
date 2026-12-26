@@ -64,7 +64,7 @@ pub fn related_preview(destination: &Destination) -> Option<(&'static str, &'sta
         (Module::Quality, "quality-overview") => {
             Some(("#quality-preview", "Buka contoh ringkasan indikator"))
         }
-        (Module::Quality, "spm") => Some(("#spm-form", "Buka contoh agregasi SPM")),
+        (Module::Quality, "spm") => Some(("#spm-form", "Buka contoh logbook SPM")),
         (Module::Clinical, "audit-pathway") => {
             Some(("#clinical-form", "Buka contoh audit Clinical Pathway"))
         }

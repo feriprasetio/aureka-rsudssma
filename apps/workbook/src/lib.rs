@@ -1,11 +1,12 @@
 #![forbid(unsafe_code)]
-//! Offline, metadata-only XLSX inspection. Never uploads or imports records.
+//! Bounded XLSX inspection and opt-in in-memory table display. No uploads.
 use aureka_engine::workbook_routing::{classify, standard};
 use calamine::{DataRef, Reader, Xlsx, open_workbook_from_rs};
 use serde::Serialize;
 use std::io::{Cursor, Read};
 
 pub mod csv_preflight;
+pub mod display;
 
 pub const MAX_FILE: u64 = 5 * 1024 * 1024;
 const MAX_EXPANDED: u64 = 64 * 1024 * 1024;
@@ -69,6 +70,15 @@ fn preflight(bytes: &[u8]) -> Result<(), &'static str> {
 }
 
 pub fn inspect_bytes(filename: &str, bytes: Vec<u8>, room: u32) -> Result<Report, &'static str> {
+    scan(filename, bytes, room, false).map(|(report, _)| report)
+}
+
+fn scan(
+    filename: &str,
+    bytes: Vec<u8>,
+    room: u32,
+    display: bool,
+) -> Result<(Report, Vec<display::Table>), &'static str> {
     if room == 0 || !filename.to_ascii_lowercase().ends_with(".xlsx") {
         return Err("Only XLSX and a valid room are accepted");
     }
@@ -83,8 +93,13 @@ pub fn inspect_bytes(filename: &str, bytes: Vec<u8>, room: u32) -> Result<Report
         return Err("Too many sheets");
     }
     let mut sheets = Vec::new();
+    let mut tables = Vec::new();
+    let mut remaining = 8 * 1024 * 1024;
     let mut total = 0usize;
     for (index, name) in names.iter().enumerate() {
+        let visible =
+            display && book.sheets_metadata()[index].visible == calamine::SheetVisible::Visible;
+        let mut rows = std::collections::BTreeMap::new();
         let mut stream = book
             .worksheet_cells_reader(name)
             .map_err(|_| "Cannot open worksheet")?;
@@ -105,6 +120,9 @@ pub fn inspect_bytes(filename: &str, bytes: Vec<u8>, room: u32) -> Result<Report
                 return Err("Invalid cell coordinates");
             }
             if !matches!(cell.get_value(), DataRef::Empty) {
+                if visible {
+                    display::push(&mut rows, r + 1, c, cell.get_value(), &mut remaining)?;
+                }
                 sheet.used_cells += 1;
                 sheet.rows = sheet.rows.max(r + 1);
                 sheet.columns = sheet.columns.max(c + 1);
@@ -113,15 +131,21 @@ pub fn inspect_bytes(filename: &str, bytes: Vec<u8>, room: u32) -> Result<Report
                 }
             }
         }
+        if let Some(table) = display::Table::from_rows(name, rows, sheet.error_cells) {
+            tables.push(table);
+        }
         sheets.push(sheet);
     }
     let hint = classify(filename);
     let standard_for_selected_room = standard(hint.as_ref(), room, &names);
-    Ok(Report {
-        sheets,
-        hint,
-        standard_for_selected_room,
-    })
+    Ok((
+        Report {
+            sheets,
+            hint,
+            standard_for_selected_room,
+        },
+        tables,
+    ))
 }
 
 #[cfg(test)]

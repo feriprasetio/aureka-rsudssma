@@ -1,0 +1,128 @@
+{
+  "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+  "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+  "target_sha": "f3abe589d9a60b1ed636edd4d7181c8ee6792553",
+  "status": "partial",
+  "release_allowed": false,
+  "scope": "Cartesian product of role_codes, room_ids and actions. Each input is a synthetic case, never a grant. Permission flags and account states vary independently.",
+  "role_codes": [
+    "ADMIN",
+    "PMKP",
+    "MANAGEMENT",
+    "KABID",
+    "DIREKTUR",
+    "DEWAN_PENGAWAS",
+    "PIC",
+    "VALIDATOR"
+  ],
+  "room_ids": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31,
+    32,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38
+  ],
+  "grid_size": 304,
+  "source_path": "lib/aureka/module-registry.ts:23-41",
+  "unit_provenance": "audit/unit-parity.json",
+  "actions": {
+    "navigate": {
+      "source": "components/HomeClient.tsx:604-628",
+      "target": "crates/contracts/src/access.rs",
+      "test": "source_access_parity",
+      "result": "389376 comparisons passed including no room, 16 flag masks and 78 section inputs. Also checked inactive, rotation and unresolved permissions. Navigation only."
+    },
+    "quality_catalog.read": {
+      "target": "db/neon/quality_catalog.sql",
+      "test": "audit/quality-catalog-grid.sql",
+      "result": "304 synthetic combinations passed in disposable PG18 with granted, denied, inactive profile, inactive unit, primary, secondary and revoked assignment cases. Target contract only."
+    },
+    "worksheet.read_write": {
+      "target": "db/neon/staff_worksheets.sql",
+      "test": "audit/worksheet-roundtrip.mjs",
+      "result": "21 synthetic worksheet sections in one context. Full grid open."
+    },
+    "list": {
+      "status": "blocked",
+      "blocker": "Effective action, object and lifecycle authority and source/target runtime comparison required"
+    },
+    "read": {
+      "status": "blocked",
+      "blocker": "Effective action, object and lifecycle authority and source/target runtime comparison required"
+    },
+    "create": {
+      "status": "blocked",
+      "blocker": "Effective action, object and lifecycle authority and source/target runtime comparison required"
+    },
+    "update": {
+      "status": "blocked",
+      "blocker": "Effective action, object and lifecycle authority and source/target runtime comparison required"
+    },
+    "delete": {
+      "status": "blocked",
+      "blocker": "Effective action, object and lifecycle authority and source/target runtime comparison required"
+    },
+    "submit": {
+      "status": "blocked",
+      "blocker": "Effective action, object and lifecycle authority and source/target runtime comparison required"
+    },
+    "review": {
+      "status": "blocked",
+      "blocker": "Effective action, object and lifecycle authority and source/target runtime comparison required"
+    },
+    "validate": {
+      "status": "blocked",
+      "blocker": "Effective action, object and lifecycle authority and source/target runtime comparison required"
+    },
+    "publish": {
+      "status": "blocked",
+      "blocker": "Effective action, object and lifecycle authority and source/target runtime comparison required"
+    },
+    "export": {
+      "status": "blocked",
+      "blocker": "Effective action, object and lifecycle authority and source/target runtime comparison required"
+    },
+    "direct_api": {
+      "status": "blocked",
+      "blocker": "Effective action, object and lifecycle authority and source/target runtime comparison required"
+    },
+    "direct_object_id": {
+      "status": "blocked",
+      "blocker": "Effective action, object and lifecycle authority and source/target runtime comparison required"
+    }
+  },
+  "policy": "Registry gates and child normalization are separate. The clinical Realcost exception is navigation only. Effective server, row and field authority require independent validation."
+}

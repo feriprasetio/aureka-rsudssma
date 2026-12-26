@@ -1,0 +1,6890 @@
+{
+  "source": "d25b6a335add22456e0f4bfc931d59f083d61952",
+  "basis": "Pinned Git metadata only. Profile year and code identify reference entries, not live versions. Retrieve exact labels, schema, option order and value types from the source pointers or the external cache. No row data or provider lists are embedded here.",
+  "status": "partial",
+  "inventory": {
+    "roots": 70,
+    "runtime_import_closure": 144,
+    "static_functions": 3156,
+    "application_graph_files": 143
+  },
+  "field_columns": [
+    "label",
+    "editor_type",
+    "static_option_count"
+  ],
+  "supporting_evidence": [
+    "../unit-parity.json",
+    "../workflow-parity.json",
+    "../role-unit-action-matrix.json",
+    "../preference-parity.json",
+    "../data-object-parity.json",
+    "../rust-reachability.json"
+  ],
+  "renderer": "components/QualityIndicatorWorkspace.tsx",
+  "references": {
+    "choices": "259,1267-1280",
+    "answered": "260-284",
+    "initial": "286-290",
+    "field_kind": "435-452",
+    "computed": "466-495",
+    "summary": "774-789,1506-1509",
+    "applicability": "1007-1012,1514",
+    "grain": "551-559,1171,1282",
+    "save": "1166-1221"
+  },
+  "cache_fields": {
+    "profile": "profile including schema_json and options_json, kind, target, labels, options, answers, eligibility, initial, rows, expected",
+    "units": "room, grain, headers, fields, provider_groups count, indicators, aliases, control"
+  },
+  "units": [
+    {
+      "id": "unit:1",
+      "ref": "../unit-parity.json#/units/0",
+      "layout": "data/quality-audit-layout-2026.json#/0",
+      "aliases": "data/quality-audit-profile-aliases-2026.json#/1",
+      "summary": [
+        "No.",
+        "Nama Pasien",
+        "No. Rekam Medis",
+        "Tanggal Aduan",
+        "Unit Pelayanan",
+        "Level Masalah",
+        "Indikator terisi",
+        "Status",
+        "Tindakan"
+      ],
+      "fields": [
+        [
+          "Nama Pasien",
+          "text",
+          0
+        ],
+        [
+          "No. Rekam Medis",
+          "text",
+          0
+        ],
+        [
+          "Unit Pelayanan",
+          "text",
+          0
+        ],
+        [
+          "Level Masalah",
+          "select",
+          3
+        ],
+        [
+          "Tanggal Aduan",
+          "datetime-local",
+          0
+        ],
+        [
+          "Tanggal Tindak Lanjut",
+          "datetime-local",
+          0
+        ],
+        [
+          "Lamanya Tindak Lanjut",
+          "computed",
+          0
+        ],
+        [
+          "Sumber Aduan",
+          "select",
+          3
+        ],
+        [
+          "Status Aduan",
+          "select",
+          7
+        ],
+        [
+          "Kronologis Ringkas",
+          "textarea",
+          0
+        ],
+        [
+          "Rencana Tindak Lanjut",
+          "textarea",
+          0
+        ],
+        [
+          "Penyelesaian Aduan di Meja Informasi",
+          "textarea",
+          0
+        ]
+      ],
+      "provider_dependency": false,
+      "workbook_date": null,
+      "cache": "units.json#/0",
+      "test": "all_layouts",
+      "runtime": "unverified"
+    },
+    {
+      "id": "unit:2",
+      "ref": "../unit-parity.json#/units/1",
+      "layout": "data/quality-audit-layout-2026.json#/1",
+      "aliases": "data/quality-audit-profile-aliases-2026.json#/2",
+      "summary": [
+        "No.",
+        "Asal Ruangan",
+        "Petugas IT",
+        "Gangguan IT",
+        "Tanggal Keluhan",
+        "Tingkat Kesulitan",
+        "Indikator terisi",
+        "Status",
+        "Tindakan"
+      ],
+      "fields": [
+        [
+          "Gangguan IT",
+          "text",
+          0
+        ],
+        [
+          "Asal Ruangan",
+          "text",
+          0
+        ],
+        [
+          "Tanggal Keluhan",
+          "datetime-local",
+          0
+        ],
+        [
+          "Petugas IT",
+          "text",
+          0
+        ],
+        [
+          "Tingkat Kesulitan",
+          "text",
+          0
+        ]
+      ],
+      "provider_dependency": false,
+      "workbook_date": null,
+      "cache": "units.json#/1",
+      "test": "all_layouts",
+      "runtime": "unverified"
+    },
+    {
+      "id": "unit:3",
+      "ref": "../unit-parity.json#/units/2",
+      "layout": "data/quality-audit-layout-2026.json#/2",
+      "aliases": "data/quality-audit-profile-aliases-2026.json#/3",
+      "summary": [
+        "No.",
+        "Nama Pasien",
+        "Tanggal Permintaan",
+        "Asal Ruangan",
+        "Waktu Permintaan",
+        "Waktu Diantar",
+        "Indikator terisi",
+        "Status",
+        "Tindakan"
+      ],
+      "fields": [
+        [
+          "Nama Pasien",
+          "text",
+          0
+        ],
+        [
+          "Tanggal Permintaan",
+          "date",
+          0
+        ],
+        [
+          "Waktu Permintaan",
+          "time",
+          0
+        ],
+        [
+          "Waktu Diantar",
+          "time",
+          0
+        ],
+        [
+          "Asal Ruangan",
+          "text",
+          0
+        ],
+        [
+          "Nama Supir",
+          "text",
+          0
+        ],
+        [
+          "Kegiatan Ambulance",
+          "text",
+          0
+        ],
+        [
+          "Tujuan Ambulance",
+          "text",
+          0
+        ],
+        [
+          "Kecepatan Respon (Menit)",
+          "computed",
+          0
+        ]
+      ],
+      "provider_dependency": false,
+      "workbook_date": null,
+      "cache": "units.json#/2",
+      "test": "all_layouts",
+      "runtime": "unverified"
+    },
+    {
+      "id": "unit:4",
+      "ref": "../unit-parity.json#/units/3",
+      "layout": "data/quality-audit-layout-2026.json#/3",
+      "aliases": "data/quality-audit-profile-aliases-2026.json#/4",
+      "summary": [
+        "No.",
+        "Nama Pasien",
+        "No. Rekam Medis",
+        "Tanggal Masuk",
+        "Diagnosa Operasi",
+        "DPJP",
+        "Indikator terisi",
+        "Status",
+        "Tindakan"
+      ],
+      "fields": [
+        [
+          "Nama Pasien",
+          "text",
+          0
+        ],
+        [
+          "No. Rekam Medis",
+          "text",
+          0
+        ],
+        [
+          "Tanggal Masuk",
+          "date",
+          0
+        ],
+        [
+          "Diagnosa Operasi",
+          "text",
+          0
+        ],
+        [
+          "Jenis Tindakan",
+          "select",
+          2
+        ],
+        [
+          "DPJP",
+          "text",
+          0
+        ]
+      ],
+      "provider_dependency": false,
+      "workbook_date": null,
+      "cache": "units.json#/3",
+      "test": "all_layouts",
+      "runtime": "unverified"
+    },
+    {
+      "id": "unit:5",
+      "ref": "../unit-parity.json#/units/4",
+      "layout": "data/quality-audit-layout-2026.json#/4",
+      "aliases": "data/quality-audit-profile-aliases-2026.json#/5",
+      "summary": [
+        "No.",
+        "Tanggal pengamatan",
+        "Alur layanan",
+        "Jumlah Copy Resep yang Ditulis Oleh Farmasi / Jumlah Resep yang Dilayani Farmasi",
+        "Jumlah Obat yang Tidak Dilabeli High Alert / Jumlah Obat yang Harusnya Dilabeli",
+        "Jumlah Resep yang Patuh Dengan Formularium Nasional / Jumlah Resep yang Dilayani Farmasi",
+        "Jumlah Resep yang Patuh Dengan Formularium Rumah Sakit / Jumlah Resep yang Dilayani Farmasi",
+        "Indikator terisi",
+        "Status",
+        "Tindakan"
+      ],
+      "fields": [
+        [
+          "Tanggal pengamatan",
+          "date",
+          0
+        ],
+        [
+          "Alur layanan",
+          "select",
+          2
+        ],
+        [
+          "Catatan harian",
+          "textarea",
+          0
+        ]
+      ],
+      "provider_dependency": false,
+      "workbook_date": null,
+      "cache": "units.json#/4",
+      "test": "all_layouts",
+      "runtime": "unverified"
+    },
+    {
+      "id": "unit:6",
+      "ref": "../unit-parity.json#/units/5",
+      "layout": "data/quality-audit-layout-2026.json#/5",
+      "aliases": "data/quality-audit-profile-aliases-2026.json#/6",
+      "summary": [
+        "No.",
+        "Nama Pasien",
+        "No. Rekam Medis",
+        "Diagnosa IGD",
+        "Dokter Umum",
+        "Waktu Masuk",
+        "Indikator terisi",
+        "Status",
+        "Tindakan"
+      ],
+      "fields": [
+        [
+          "Nama Pasien",
+          "text",
+          0
+        ],
+        [
+          "No. Rekam Medis",
+          "text",
+          0
+        ],
+        [
+          "Diagnosa IGD",
+          "text",
+          0
+        ],
+        [
+          "Waktu Masuk",
+          "datetime-local",
+          0
+        ],
+        [
+          "Waktu Transfer",
+          "datetime-local",
+          0
+        ],
+        [
+          "Tujuan",
+          "text",
+          0
+        ],
+        [
+          "Perawat Penerima",
+          "text",
+          0
+        ],
+        [
+          "Dokter Umum",
+          "text",
+          0
+        ],
+        [
+          "DPJP",
+          "text",
+          0
+        ]
+      ],
+      "provider_dependency": false,
+      "workbook_date": null,
+      "cache": "units.json#/5",
+      "test": "all_layouts",
+      "runtime": "unverified"
+    },
+    {
+      "id": "unit:7",
+      "ref": "../unit-parity.json#/units/6",
+      "layout": "data/quality-audit-layout-2026.json#/6",
+      "aliases": "data/quality-audit-profile-aliases-2026.json#/7",
+      "summary": [
+        "No.",
+        "Nama Pasien",
+        "No. Rekam Medis",
+        "Tanggal Masuk",
+        "Nama Dokter",
+        "Rawat Inap",
+        "Indikator terisi",
+        "Status",
+        "Tindakan"
+      ],
+      "fields": [
+        [
+          "Nama Pasien",
+          "text",
+          0
+        ],
+        [
+          "No. Rekam Medis",
+          "text",
+          0
+        ],
+        [
+          "Tanggal Masuk",
+          "date",
+          0
+        ],
+        [
+          "Rawat Inap",
+          "text",
+          0
+        ],
+        [
+          "Nutrisionis",
+          "text",
+          0
+        ],
+        [
+          "Nama Dokter",
+          "text",
+          0
+        ],
+        [
+          "Instruksi",
+          "textarea",
+          0
+        ]
+      ],
+      "provider_dependency": false,
+      "workbook_date": null,
+      "cache": "units.json#/6",
+      "test": "all_layouts",
+      "runtime": "unverified"
+    },
+    {
+      "id": "unit:8",
+      "ref": "../unit-parity.json#/units/7",
+      "layout": "data/quality-audit-layout-2026.json#/7",
+      "aliases": "data/quality-audit-profile-aliases-2026.json#/8",
+      "summary": [
+        "No.",
+        "Nama Pasien",
+        "No. Rekam Medis",
+        "Tanggal Masuk",
+        "Kategori Pasien",
+        "Perawat Penerima",
+        "Indikator terisi",
+        "Status",
+        "Tindakan"
+      ],
+      "fields": [
+        [
+          "Nama Pasien",
+          "text",
+          0
+        ],
+        [
+          "No. Rekam Medis",
+          "text",
+          0
+        ],
+        [
+          "Tanggal Masuk",
+          "date",
+          0
+        ],
+        [
+          "Kategori Pasien",
+          "text",
+          0
+        ],
+        [
+          "Perawat Penerima",
+          "text",
+          0
+        ]
+      ],
+      "provider_dependency": false,
+      "workbook_date": "Tanggal Masuk",
+      "cache": "units.json#/7",
+      "test": "all_layouts",
+      "runtime": "unverified"
+    },
+    {
+      "id": "unit:9",
+      "ref": "../unit-parity.json#/units/8",
+      "layout": "data/quality-audit-layout-2026.json#/8",
+      "aliases": "data/quality-audit-profile-aliases-2026.json#/9",
+      "summary": [
+        "No.",
+        "Nama Pasien",
+        "No. Rekam Medis",
+        "Asal Ruangan",
+        "Dokter Pengirim",
+        "Waktu Permintaan",
+        "Indikator terisi",
+        "Status",
+        "Tindakan"
+      ],
+      "fields": [
+        [
+          "Nama Pasien",
+          "text",
+          0
+        ],
+        [
+          "No. Rekam Medis",
+          "text",
+          0
+        ],
+        [
+          "Waktu Permintaan",
+          "time",
+          0
+        ],
+        [
+          "Waktu Selesai",
+          "time",
+          0
+        ],
+        [
+          "Asal Ruangan",
+          "select",
+          3
+        ],
+        [
+          "Dokter Pengirim",
+          "select",
+          44
+        ],
+        [
+          "Tindakan",
+          "select",
+          9
+        ],
+        [
+          "Analis Penerima",
+          "select",
+          20
+        ]
+      ],
+      "provider_dependency": false,
+      "workbook_date": null,
+      "cache": "units.json#/8",
+      "test": "all_layouts",
+      "runtime": "unverified"
+    },
+    {
+      "id": "unit:10",
+      "ref": "../unit-parity.json#/units/9",
+      "layout": "data/quality-audit-layout-2026.json#/9",
+      "aliases": "data/quality-audit-profile-aliases-2026.json#/10",
+      "summary": [
+        "No.",
+        "Nama Pasien",
+        "No. Rekam Medis",
+        "Asal Ruangan",
+        "Dokter Pengirim (Umum)",
+        "Umur",
+        "Indikator terisi",
+        "Status",
+        "Tindakan"
+      ],
+      "fields": [
+        [
+          "No. Rekam Medis",
+          "text",
+          0
+        ],
+        [
+          "Nama Pasien",
+          "text",
+          0
+        ],
+        [
+          "Umur",
+          "number",
+          0
+        ],
+        [
+          "Jenis Kelamin",
+          "text",
+          0
+        ],
+        [
+          "Jenis Pasien",
+          "text",
+          0
+        ],
+        [
+          "Dokter Pengirim (Umum)",
+          "text",
+          0
+        ],
+        [
+          "Dokter Pengirim (Umum)2",
+          "text",
+          0
+        ],
+        [
+          "Perawat",
+          "text",
+          0
+        ],
+        [
+          "Waktu Registrasi",
+          "datetime-local",
+          0
+        ],
+        [
+          "Waktu Permintaan",
+          "datetime-local",
+          0
+        ],
+        [
+          "Waktu Selesai",
+          "datetime-local",
+          0
+        ],
+        [
+          "Asal Ruangan",
+          "text",
+          0
+        ],
+        [
+          "Tindakan",
+          "text",
+          0
+        ],
+        [
+          "Radiografer Penerima",
+          "text",
+          0
+        ]
+      ],
+      "provider_dependency": false,
+      "workbook_date": "Waktu Permintaan",
+      "cache": "units.json#/9",
+      "test": "all_layouts",
+      "runtime": "unverified"
+    },
+    {
+      "id": "unit:11",
+      "ref": "../unit-parity.json#/units/10",
+      "layout": "data/quality-audit-layout-2026.json#/10",
+      "aliases": "data/quality-audit-profile-aliases-2026.json#/11",
+      "summary": [
+        "No.",
+        "Klinik",
+        "Dokter",
+        "Tanggal pengamatan",
+        "Waktu Tunggu Rawat Jalan (Menit)",
+        "Pengukuran terisi",
+        "Status",
+        "Tindakan"
+      ],
+      "fields": [
+        [
+          "Tanggal pengamatan",
+          "date",
+          0
+        ],
+        [
+          "Klinik",
+          "select",
+          0
+        ],
+        [
+          "Dokter",
+          "select",
+          0
+        ],
+        [
+          "Waktu Tunggu Rawat Jalan (Menit)",
+          "number",
+          0
+        ]
+      ],
+      "provider_dependency": true,
+      "workbook_date": null,
+      "cache": "units.json#/10",
+      "test": "all_layouts",
+      "runtime": "unverified"
+    },
+    {
+      "id": "unit:12",
+      "ref": "../unit-parity.json#/units/11",
+      "layout": "data/quality-audit-layout-2026.json#/11",
+      "aliases": "data/quality-audit-profile-aliases-2026.json#/12",
+      "summary": [
+        "No.",
+        "Nama Pasien",
+        "No. Rekam Medis",
+        "Tanggal Dilayani",
+        "Nama Terapis",
+        "Jenis Tindakan",
+        "Indikator terisi",
+        "Status",
+        "Tindakan"
+      ],
+      "fields": [
+        [
+          "Nama Pasien",
+          "text",
+          0
+        ],
+        [
+          "No. Rekam Medis",
+          "text",
+          0
+        ],
+        [
+          "Tanggal Dilayani",
+          "date",
+          0
+        ],
+        [
+          "Nama Terapis",
+          "text",
+          0
+        ],
+        [
+          "Jenis Tindakan",
+          "text",
+          0
+        ]
+      ],
+      "provider_dependency": false,
+      "workbook_date": null,
+      "cache": "units.json#/11",
+      "test": "all_layouts",
+      "runtime": "unverified"
+    },
+    {
+      "id": "unit:13",
+      "ref": "../unit-parity.json#/units/12",
+      "layout": "data/quality-audit-layout-2026.json#/12",
+      "aliases": "data/quality-audit-profile-aliases-2026.json#/13",
+      "summary": [
+        "No.",
+        "Nama Pasien",
+        "No. Rekam Medis",
+        "Tanggal Masuk",
+        "DPJP",
+        "Indikator terisi",
+        "Status",
+        "Tindakan"
+      ],
+      "fields": [
+        [
+          "Nama Pasien",
+          "text",
+          0
+        ],
+        [
+          "No. Rekam Medis",
+          "text",
+          0
+        ],
+        [
+          "Tanggal Masuk",
+          "date",
+          0
+        ],
+        [
+          "DPJP",
+          "text",
+          0
+        ]
+      ],
+      "provider_dependency": false,
+      "workbook_date": null,
+      "cache": "units.json#/12",
+      "test": "all_layouts",
+      "runtime": "unverified"
+    },
+    {
+      "id": "unit:14",
+      "ref": "../unit-parity.json#/units/13",
+      "layout": "data/quality-audit-layout-2026.json#/13",
+      "aliases": "data/quality-audit-profile-aliases-2026.json#/14",
+      "summary": [
+        "No.",
+        "Nama Pasien",
+        "No. Rekam Medis",
+        "Tanggal Masuk",
+        "Tanggal Keluar",
+        "Diagnosa Tegak",
+        "Indikator terisi",
+        "Status",
+        "Tindakan"
+      ],
+      "fields": [
+        [
+          "Nama Pasien",
+          "text",
+          0
+        ],
+        [
+          "No. Rekam Medis",
+          "text",
+          0
+        ],
+        [
+          "Tanggal Masuk",
+          "date",
+          0
+        ],
+        [
+          "Tanggal Keluar",
+          "date",
+          0
+        ],
+        [
+          "Diagnosa Tegak",
+          "text",
+          0
+        ],
+        [
+          "Status Pulang",
+          "text",
+          0
+        ],
+        [
+          "Lenght of Stay",
+          "computed",
+          0
+        ],
+        [
+          "Perawat Penerima",
+          "text",
+          0
+        ],
+        [
+          "DPJP",
+          "text",
+          0
+        ]
+      ],
+      "provider_dependency": false,
+      "workbook_date": null,
+      "cache": "units.json#/13",
+      "test": "all_layouts",
+      "runtime": "unverified"
+    },
+    {
+      "id": "unit:15",
+      "ref": "../unit-parity.json#/units/14",
+      "layout": "data/quality-audit-layout-2026.json#/14",
+      "aliases": "data/quality-audit-profile-aliases-2026.json#/15",
+      "summary": [
+        "No.",
+        "Nama Dokter yang Diundang",
+        "Nama Pertemuan Ilmiah",
+        "Tanggal Pertemuan",
+        "Indikator terisi",
+        "Status",
+        "Tindakan"
+      ],
+      "fields": [
+        [
+          "Nama Pertemuan Ilmiah",
+          "text",
+          0
+        ],
+        [
+          "Tanggal Pertemuan",
+          "date",
+          0
+        ],
+        [
+          "Nama Dokter yang Diundang",
+          "text",
+          0
+        ]
+      ],
+      "provider_dependency": false,
+      "workbook_date": null,
+      "cache": "units.json#/14",
+      "test": "all_layouts",
+      "runtime": "unverified"
+    },
+    {
+      "id": "unit:16",
+      "ref": "../unit-parity.json#/units/15",
+      "layout": "data/quality-audit-layout-2026.json#/15",
+      "aliases": "data/quality-audit-profile-aliases-2026.json#/16",
+      "summary": [
+        "No.",
+        "Tanggal Pengamatan",
+        "Area Pengamatan",
+        "Catatan Pengamatan",
+        "Indikator terisi",
+        "Status",
+        "Tindakan"
+      ],
+      "fields": [
+        [
+          "Tanggal Pengamatan",
+          "date",
+          0
+        ],
+        [
+          "Area Pengamatan",
+          "text",
+          0
+        ],
+        [
+          "Catatan Pengamatan",
+          "textarea",
+          0
+        ]
+      ],
+      "provider_dependency": false,
+      "workbook_date": null,
+      "cache": "units.json#/15",
+      "test": "all_layouts",
+      "runtime": "unverified"
+    },
+    {
+      "id": "unit:17",
+      "ref": "../unit-parity.json#/units/16",
+      "layout": "data/quality-audit-layout-2026.json#/16",
+      "aliases": "data/quality-audit-profile-aliases-2026.json#/17",
+      "summary": [
+        "No.",
+        "Tanggal Pengukuran",
+        "Metode/Area Survei",
+        "Catatan Pengukuran",
+        "Indikator terisi",
+        "Status",
+        "Tindakan"
+      ],
+      "fields": [
+        [
+          "Tanggal Pengukuran",
+          "date",
+          0
+        ],
+        [
+          "Metode/Area Survei",
+          "text",
+          0
+        ],
+        [
+          "Catatan Pengukuran",
+          "textarea",
+          0
+        ]
+      ],
+      "provider_dependency": false,
+      "workbook_date": null,
+      "cache": "units.json#/16",
+      "test": "all_layouts",
+      "runtime": "unverified"
+    },
+    {
+      "id": "unit:18",
+      "ref": "../unit-parity.json#/units/17",
+      "layout": "data/quality-audit-layout-2026.json#/17",
+      "aliases": "data/quality-audit-profile-aliases-2026.json#/18",
+      "summary": [
+        "No.",
+        "Nama Pasien",
+        "No. Rekam Medis",
+        "Tanggal Masuk",
+        "Tanggal Keluar",
+        "Diagnosa Tegak",
+        "Indikator terisi",
+        "Status",
+        "Tindakan"
+      ],
+      "fields": [
+        [
+          "Nama Pasien",
+          "text",
+          0
+        ],
+        [
+          "No. Rekam Medis",
+          "text",
+          0
+        ],
+        [
+          "Tanggal Masuk",
+          "date",
+          0
+        ],
+        [
+          "Tanggal Keluar",
+          "date",
+          0
+        ],
+        [
+          "Diagnosa Tegak",
+          "text",
+          0
+        ],
+        [
+          "Status Pulang",
+          "text",
+          0
+        ],
+        [
+          "Lenght of Stay",
+          "computed",
+          0
+        ],
+        [
+          "Perawat Penerima",
+          "text",
+          0
+        ],
+        [
+          "DPJP",
+          "text",
+          0
+        ]
+      ],
+      "provider_dependency": false,
+      "workbook_date": null,
+      "cache": "units.json#/17",
+      "test": "all_layouts",
+      "runtime": "unverified"
+    },
+    {
+      "id": "unit:19",
+      "ref": "../unit-parity.json#/units/18",
+      "layout": "data/quality-audit-layout-2026.json#/18",
+      "aliases": "data/quality-audit-profile-aliases-2026.json#/19",
+      "summary": [
+        "No.",
+        "Nama Pasien",
+        "No. Rekam Medis",
+        "Tanggal Masuk",
+        "Tanggal Keluar",
+        "Diagnosa Tegak",
+        "Indikator terisi",
+        "Status",
+        "Tindakan"
+      ],
+      "fields": [
+        [
+          "Nama Pasien",
+          "text",
+          0
+        ],
+        [
+          "No. Rekam Medis",
+          "text",
+          0
+        ],
+        [
+          "Tanggal Masuk",
+          "date",
+          0
+        ],
+        [
+          "Tanggal Keluar",
+          "date",
+          0
+        ],
+        [
+          "Diagnosa Tegak",
+          "text",
+          0
+        ],
+        [
+          "Status Pulang",
+          "text",
+          0
+        ],
+        [
+          "Lenght of Stay",
+          "computed",
+          0
+        ],
+        [
+          "Bidan Penerima",
+          "text",
+          0
+        ],
+        [
+          "DPJP",
+          "text",
+          0
+        ]
+      ],
+      "provider_dependency": false,
+      "workbook_date": null,
+      "cache": "units.json#/18",
+      "test": "all_layouts",
+      "runtime": "unverified"
+    },
+    {
+      "id": "unit:20",
+      "ref": "../unit-parity.json#/units/19",
+      "layout": "data/quality-audit-layout-2026.json#/19",
+      "aliases": "data/quality-audit-profile-aliases-2026.json#/20",
+      "summary": [
+        "No.",
+        "Nama Pasien",
+        "No. Rekam Medis",
+        "Tanggal Masuk",
+        "Tanggal Keluar",
+        "Diagnosa Tegak",
+        "Indikator terisi",
+        "Status",
+        "Tindakan"
+      ],
+      "fields": [
+        [
+          "Nama Pasien",
+          "text",
+          0
+        ],
+        [
+          "No. Rekam Medis",
+          "text",
+          0
+        ],
+        [
+          "Tanggal Masuk",
+          "date",
+          0
+        ],
+        [
+          "Tanggal Keluar",
+          "date",
+          0
+        ],
+        [
+          "Diagnosa Tegak",
+          "text",
+          0
+        ],
+        [
+          "Status Pulang",
+          "text",
+          0
+        ],
+        [
+          "Lenght of Stay",
+          "computed",
+          0
+        ],
+        [
+          "Berat Badan",
+          "number",
+          0
+        ],
+        [
+          "Tinggi Badan",
+          "number",
+          0
+        ],
+        [
+          "Perawat Penerima",
+          "text",
+          0
+        ],
+        [
+          "DPJP",
+          "text",
+          0
+        ]
+      ],
+      "provider_dependency": false,
+      "workbook_date": null,
+      "cache": "units.json#/19",
+      "test": "all_layouts",
+      "runtime": "unverified"
+    },
+    {
+      "id": "unit:21",
+      "ref": "../unit-parity.json#/units/20",
+      "layout": "data/quality-audit-layout-2026.json#/20",
+      "aliases": "data/quality-audit-profile-aliases-2026.json#/21",
+      "summary": [
+        "No.",
+        "Nama Pasien",
+        "No. Rekam Medis",
+        "Tanggal Masuk",
+        "Dokter IGD ( Informasi jenis pelayanan yg dibutuhkan beserta tarifnya; Diagnosis Penyakit; Hasil pemeriksaan; Nyeri Akibat tindakan/Prosedur pemeriksaan)",
+        "Petugas Admisi (Hambatan Edukasi; Hak dan kewajiban pasien; Peraturan/tata tertib RS)",
+        "Indikator terisi",
+        "Status",
+        "Tindakan"
+      ],
+      "fields": [
+        [
+          "Nama Pasien",
+          "text",
+          0
+        ],
+        [
+          "No. Rekam Medis",
+          "text",
+          0
+        ],
+        [
+          "Tanggal Masuk",
+          "date",
+          0
+        ],
+        [
+          "Ruang Perawatan Pasien",
+          "text",
+          0
+        ],
+        [
+          "Petugas Admisi (Hambatan Edukasi; Hak dan kewajiban pasien; Peraturan/tata tertib RS)",
+          "text",
+          0
+        ],
+        [
+          "Dokter IGD ( Informasi jenis pelayanan yg dibutuhkan beserta tarifnya; Diagnosis Penyakit; Hasil pemeriksaan; Nyeri Akibat tindakan/Prosedur pemeriksaan)",
+          "text",
+          0
+        ],
+        [
+          "Perawat IGD (Pemasangan gelang Identitas; Informasi Tindakan)",
+          "text",
+          0
+        ],
+        [
+          "Dokter Rawat Inap (Diagnosis penyakit; Rencana asuhan; Hasil pemeriksaan; Perkembangan kondisi pasien; Tindakan dan pemeriksaan; Hasil asuhan dan pengobatan; Penggunaan peralatan medik aman; RTL asuhan)",
+          "textarea",
+          0
+        ],
+        [
+          "Perawat / Bidan Rawat Inap (Rencana asuhan perawatan; Cara cuci tangan yg benar; Pencegahan pasien jatuh; Etika batuk; Manajemen nyeri; Prosedur pemeriksaan; Penggunaan peralatan medis aman)",
+          "textarea",
+          0
+        ],
+        [
+          "Farmasi (Penggunaan obat yg efektif dan aman termasuk efek samping obat; Interaksi antar obat termasuk dengan obat bebas dan makanan)",
+          "text",
+          0
+        ],
+        [
+          "Nutrisionis (Pedoman gizi seimbang; Kebutuhan diet spesifik)",
+          "text",
+          0
+        ],
+        [
+          "Rehabilitasi Medik (Teknik rehabilitasi medik; Penggunaan peralatan medik yg benar)",
+          "text",
+          0
+        ]
+      ],
+      "provider_dependency": false,
+      "workbook_date": "Tanggal Survei",
+      "cache": "units.json#/20",
+      "test": "all_layouts",
+      "runtime": "unverified"
+    },
+    {
+      "id": "unit:22",
+      "ref": "../unit-parity.json#/units/21",
+      "layout": "data/quality-audit-layout-2026.json#/21",
+      "aliases": "data/quality-audit-profile-aliases-2026.json#/22",
+      "summary": [
+        "No.",
+        "Nama Pasien",
+        "No. Rekam Medis",
+        "Tanggal Masuk",
+        "Tanggal Keluar",
+        "Diagnosa Tegak",
+        "Indikator terisi",
+        "Status",
+        "Tindakan"
+      ],
+      "fields": [
+        [
+          "Nama Pasien",
+          "text",
+          0
+        ],
+        [
+          "No. Rekam Medis",
+          "text",
+          0
+        ],
+        [
+          "Tanggal Masuk",
+          "date",
+          0
+        ],
+        [
+          "Tanggal Keluar",
+          "date",
+          0
+        ],
+        [
+          "Diagnosa Tegak",
+          "text",
+          0
+        ],
+        [
+          "Status Pulang",
+          "text",
+          0
+        ],
+        [
+          "Lenght of Stay",
+          "computed",
+          0
+        ],
+        [
+          "Berat Badan",
+          "number",
+          0
+        ],
+        [
+          "Tinggi Badan",
+          "number",
+          0
+        ],
+        [
+          "Tanggal Lahir",
+          "date",
+          0
+        ],
+        [
+          "Umur",
+          "computed",
+          0
+        ],
+        [
+          "Perawat Penerima",
+          "text",
+          0
+        ],
+        [
+          "DPJP",
+          "text",
+          0
+        ]
+      ],
+      "provider_dependency": false,
+      "workbook_date": null,
+      "cache": "units.json#/21",
+      "test": "all_layouts",
+      "runtime": "unverified"
+    },
+    {
+      "id": "unit:23",
+      "ref": "../unit-parity.json#/units/22",
+      "layout": "data/quality-audit-layout-2026.json#/22",
+      "aliases": "data/quality-audit-profile-aliases-2026.json#/23",
+      "summary": [
+        "No.",
+        "Nama Pasien",
+        "No. Rekam Medis",
+        "Tanggal Masuk",
+        "Tanggal Keluar",
+        "Diagnosa Tegak",
+        "Indikator terisi",
+        "Status",
+        "Tindakan"
+      ],
+      "fields": [
+        [
+          "Nama Pasien",
+          "text",
+          0
+        ],
+        [
+          "No. Rekam Medis",
+          "text",
+          0
+        ],
+        [
+          "Tanggal Masuk",
+          "date",
+          0
+        ],
+        [
+          "Tanggal Keluar",
+          "date",
+          0
+        ],
+        [
+          "Diagnosa Tegak",
+          "text",
+          0
+        ],
+        [
+          "Status Pulang",
+          "text",
+          0
+        ],
+        [
+          "Lenght of Stay",
+          "computed",
+          0
+        ],
+        [
+          "Perawat Penerima",
+          "text",
+          0
+        ],
+        [
+          "DPJP",
+          "text",
+          0
+        ]
+      ],
+      "provider_dependency": false,
+      "workbook_date": null,
+      "cache": "units.json#/22",
+      "test": "all_layouts",
+      "runtime": "unverified"
+    },
+    {
+      "id": "unit:24",
+      "ref": "../unit-parity.json#/units/23",
+      "layout": "data/quality-audit-layout-2026.json#/23",
+      "aliases": "data/quality-audit-profile-aliases-2026.json#/24",
+      "summary": [
+        "No.",
+        "Nama Pasien",
+        "No. Rekam Medis",
+        "Tanggal Masuk",
+        "Tanggal Keluar",
+        "Diagnosa Tegak",
+        "Indikator terisi",
+        "Status",
+        "Tindakan"
+      ],
+      "fields": [
+        [
+          "Nama Pasien",
+          "text",
+          0
+        ],
+        [
+          "No. Rekam Medis",
+          "text",
+          0
+        ],
+        [
+          "Tanggal Masuk",
+          "date",
+          0
+        ],
+        [
+          "Tanggal Keluar",
+          "date",
+          0
+        ],
+        [
+          "Diagnosa Tegak",
+          "text",
+          0
+        ],
+        [
+          "Status Pulang",
+          "text",
+          0
+        ],
+        [
+          "Lenght of Stay",
+          "computed",
+          0
+        ],
+        [
+          "Perawat Penerima",
+          "text",
+          0
+        ],
+        [
+          "DPJP",
+          "text",
+          0
+        ]
+      ],
+      "provider_dependency": false,
+      "workbook_date": null,
+      "cache": "units.json#/23",
+      "test": "all_layouts",
+      "runtime": "unverified"
+    },
+    {
+      "id": "unit:25",
+      "ref": "../unit-parity.json#/units/24",
+      "layout": "data/quality-audit-layout-2026.json#/24",
+      "aliases": "data/quality-audit-profile-aliases-2026.json#/25",
+      "summary": [
+        "No.",
+        "Nama Pasien",
+        "No. Rekam Medis",
+        "Tanggal Masuk",
+        "Tanggal Keluar",
+        "Diagnosa Tegak",
+        "Indikator terisi",
+        "Status",
+        "Tindakan"
+      ],
+      "fields": [
+        [
+          "Nama Pasien",
+          "text",
+          0
+        ],
+        [
+          "No. Rekam Medis",
+          "text",
+          0
+        ],
+        [
+          "Tanggal Masuk",
+          "date",
+          0
+        ],
+        [
+          "Tanggal Keluar",
+          "date",
+          0
+        ],
+        [
+          "Diagnosa Tegak",
+          "text",
+          0
+        ],
+        [
+          "Status Pulang",
+          "text",
+          0
+        ],
+        [
+          "Lenght of Stay",
+          "computed",
+          0
+        ],
+        [
+          "Perawat Penerima",
+          "text",
+          0
+        ],
+        [
+          "DPJP",
+          "text",
+          0
+        ]
+      ],
+      "provider_dependency": false,
+      "workbook_date": null,
+      "cache": "units.json#/24",
+      "test": "all_layouts",
+      "runtime": "unverified"
+    },
+    {
+      "id": "unit:26",
+      "ref": "../unit-parity.json#/units/25",
+      "layout": "data/quality-audit-layout-2026.json#/25",
+      "aliases": "data/quality-audit-profile-aliases-2026.json#/26",
+      "summary": [
+        "No.",
+        "Nama Pasien",
+        "No. Rekam Medis",
+        "Tanggal Masuk",
+        "Tanggal Keluar",
+        "Diagnosa Tegak",
+        "Indikator terisi",
+        "Status",
+        "Tindakan"
+      ],
+      "fields": [
+        [
+          "Nama Pasien",
+          "text",
+          0
+        ],
+        [
+          "No. Rekam Medis",
+          "text",
+          0
+        ],
+        [
+          "Tanggal Masuk",
+          "date",
+          0
+        ],
+        [
+          "Tanggal Keluar",
+          "date",
+          0
+        ],
+        [
+          "Diagnosa Tegak",
+          "text",
+          0
+        ],
+        [
+          "Status Pulang",
+          "text",
+          0
+        ],
+        [
+          "Lenght of Stay",
+          "computed",
+          0
+        ],
+        [
+          "Perawat Penerima",
+          "text",
+          0
+        ],
+        [
+          "DPJP",
+          "text",
+          0
+        ]
+      ],
+      "provider_dependency": false,
+      "workbook_date": null,
+      "cache": "units.json#/25",
+      "test": "all_layouts",
+      "runtime": "unverified"
+    },
+    {
+      "id": "unit:27",
+      "ref": "../unit-parity.json#/units/26",
+      "layout": "data/quality-audit-layout-2026.json#/26",
+      "aliases": "data/quality-audit-profile-aliases-2026.json#/27",
+      "summary": [
+        "No.",
+        "Nama Pasien",
+        "No. Rekam Medis",
+        "Tanggal Masuk",
+        "Tanggal Keluar",
+        "Diagnosa Tegak",
+        "Indikator terisi",
+        "Status",
+        "Tindakan"
+      ],
+      "fields": [
+        [
+          "Nama Pasien",
+          "text",
+          0
+        ],
+        [
+          "No. Rekam Medis",
+          "text",
+          0
+        ],
+        [
+          "Tanggal Masuk",
+          "date",
+          0
+        ],
+        [
+          "Tanggal Keluar",
+          "date",
+          0
+        ],
+        [
+          "Diagnosa Tegak",
+          "text",
+          0
+        ],
+        [
+          "Status Pulang",
+          "text",
+          0
+        ],
+        [
+          "Lenght of Stay",
+          "computed",
+          0
+        ],
+        [
+          "Perawat Penerima",
+          "text",
+          0
+        ],
+        [
+          "DPJP",
+          "text",
+          0
+        ]
+      ],
+      "provider_dependency": false,
+      "workbook_date": "Pelayanan di Ruangan",
+      "cache": "units.json#/26",
+      "test": "all_layouts",
+      "runtime": "unverified"
+    },
+    {
+      "id": "unit:28",
+      "ref": "../unit-parity.json#/units/27",
+      "layout": "data/quality-audit-layout-2026.json#/27",
+      "aliases": "data/quality-audit-profile-aliases-2026.json#/28",
+      "summary": [
+        "No.",
+        "Uraian Temuan Audit",
+        "Tanggal Audit",
+        "Unit / Instalasi (Auditee)",
+        "Rekomendasi Tindak Lanjut (TL)",
+        "Batas Waktu (Jatuh Tempo) TL",
+        "Indikator terisi",
+        "Status",
+        "Tindakan"
+      ],
+      "fields": [
+        [
+          "Tanggal Audit",
+          "date",
+          0
+        ],
+        [
+          "Unit / Instalasi (Auditee)",
+          "text",
+          0
+        ],
+        [
+          "Uraian Temuan Audit",
+          "textarea",
+          0
+        ],
+        [
+          "Rekomendasi Tindak Lanjut (TL)",
+          "textarea",
+          0
+        ],
+        [
+          "Batas Waktu (Jatuh Tempo) TL",
+          "date",
+          0
+        ],
+        [
+          "Tanggal Realisasi Selesai",
+          "date",
+          0
+        ],
+        [
+          "Kendala / Keterangan",
+          "textarea",
+          0
+        ]
+      ],
+      "provider_dependency": false,
+      "workbook_date": null,
+      "cache": "units.json#/27",
+      "test": "all_layouts",
+      "runtime": "unverified"
+    },
+    {
+      "id": "unit:29",
+      "ref": "../unit-parity.json#/units/28",
+      "layout": "data/quality-audit-layout-2026.json#/28",
+      "aliases": "data/quality-audit-profile-aliases-2026.json#/29",
+      "summary": [
+        "No.",
+        "Insiden yang Terjadi",
+        "No. Rekam Medis",
+        "Tanggal Masuk Rumah Sakit",
+        "Diagnosa Pasien",
+        "Petugas yang Pertama Kali Segera Melakukan Tindakan Penyelamatan",
+        "Indikator terisi",
+        "Status",
+        "Tindakan"
+      ],
+      "fields": [
+        [
+          "Tanggal Lapor",
+          "date",
+          0
+        ],
+        [
+          "Jam Lapor",
+          "time",
+          0
+        ],
+        [
+          "Insiden yang Terjadi",
+          "text",
+          0
+        ],
+        [
+          "Tanggal Insiden",
+          "date",
+          0
+        ],
+        [
+          "Jam Insiden",
+          "time",
+          0
+        ],
+        [
+          "Lokasi Insiden",
+          "text",
+          0
+        ],
+        [
+          "Ruang Perawatan Pasien",
+          "text",
+          0
+        ],
+        [
+          "Diagnosa Pasien",
+          "text",
+          0
+        ],
+        [
+          "Jenis Insiden",
+          "text",
+          0
+        ],
+        [
+          "Akibat dari Insiden",
+          "text",
+          0
+        ],
+        [
+          "Kronologi Kejadian",
+          "textarea",
+          0
+        ],
+        [
+          "Nama Pasien",
+          "text",
+          0
+        ],
+        [
+          "No. Rekam Medis",
+          "text",
+          0
+        ],
+        [
+          "Usia",
+          "number",
+          0
+        ],
+        [
+          "Jenis Kelamin",
+          "text",
+          0
+        ],
+        [
+          "Penanggung Biaya",
+          "text",
+          0
+        ],
+        [
+          "Tanggal Masuk Rumah Sakit",
+          "date",
+          0
+        ],
+        [
+          "Jam Masuk Rumah Sakit",
+          "time",
+          0
+        ],
+        [
+          "Orang Pertama yang Melaporkan Insiden",
+          "text",
+          0
+        ],
+        [
+          "Petugas yang Pertama Kali Segera Melakukan Tindakan Penyelamatan",
+          "text",
+          0
+        ],
+        [
+          "Tindakan yang Segera Dilakukan",
+          "textarea",
+          0
+        ],
+        [
+          "Kejadian yang Sama Pernah Terjadi di Ruangan ini",
+          "text",
+          0
+        ],
+        [
+          "Kejadian yang Sama Pernah Terjadi di Ruangan Lain",
+          "text",
+          0
+        ],
+        [
+          "Langkah Pencegahan",
+          "text",
+          0
+        ],
+        [
+          "Nama Pembuat Laporan",
+          "text",
+          0
+        ],
+        [
+          "Unit Kerja",
+          "text",
+          0
+        ],
+        [
+          "Finalisasi Laporan",
+          "text",
+          0
+        ]
+      ],
+      "provider_dependency": false,
+      "workbook_date": "Tanggal Lapor",
+      "cache": "units.json#/28",
+      "test": "all_layouts",
+      "runtime": "unverified"
+    },
+    {
+      "id": "unit:30",
+      "ref": "../unit-parity.json#/units/29",
+      "layout": "data/quality-audit-layout-2026.json#/29",
+      "aliases": "data/quality-audit-profile-aliases-2026.json#/30",
+      "summary": [
+        "No.",
+        "Nama Mahasiswa",
+        "Tanggal Selesai Praktek",
+        "CI/Penanggung Jawab",
+        "Profesi/Prodi",
+        "Kampus",
+        "Indikator terisi",
+        "Status",
+        "Tindakan"
+      ],
+      "fields": [
+        [
+          "Nama Mahasiswa",
+          "text",
+          0
+        ],
+        [
+          "Profesi/Prodi",
+          "text",
+          0
+        ],
+        [
+          "Kampus",
+          "text",
+          0
+        ],
+        [
+          "Stase Terakhir",
+          "text",
+          0
+        ],
+        [
+          "Tanggal Mulai Praktek",
+          "date",
+          0
+        ],
+        [
+          "Tanggal Selesai Praktek",
+          "date",
+          0
+        ],
+        [
+          "CI/Penanggung Jawab",
+          "text",
+          0
+        ]
+      ],
+      "provider_dependency": false,
+      "workbook_date": null,
+      "cache": "units.json#/29",
+      "test": "all_layouts",
+      "runtime": "unverified"
+    },
+    {
+      "id": "unit:31",
+      "ref": "../unit-parity.json#/units/30",
+      "layout": "data/quality-audit-layout-2026.json#/30",
+      "aliases": "data/quality-audit-profile-aliases-2026.json#/31",
+      "summary": [
+        "No.",
+        "Nama Pasien",
+        "No. Rekam Medis",
+        "Tanggal Berkunjung",
+        "Durasi Pengobatan",
+        "Respons Klinis",
+        "Indikator terisi",
+        "Status",
+        "Tindakan"
+      ],
+      "fields": [
+        [
+          "Nama Pasien",
+          "text",
+          0
+        ],
+        [
+          "No. Rekam Medis",
+          "text",
+          0
+        ],
+        [
+          "Tanggal Berkunjung",
+          "date",
+          0
+        ],
+        [
+          "Durasi Pengobatan",
+          "text",
+          0
+        ],
+        [
+          "Respons Klinis",
+          "text",
+          0
+        ],
+        [
+          "Kepatuhan Kontrol",
+          "text",
+          0
+        ],
+        [
+          "Supresi Viral Load",
+          "text",
+          0
+        ],
+        [
+          "Faktor Sosial",
+          "text",
+          0
+        ],
+        [
+          "Kelayakan MMD",
+          "text",
+          0
+        ]
+      ],
+      "provider_dependency": false,
+      "workbook_date": "Tanggal Berkunjung",
+      "cache": "units.json#/30",
+      "test": "all_layouts",
+      "runtime": "unverified"
+    },
+    {
+      "id": "unit:32",
+      "ref": "../unit-parity.json#/units/31",
+      "layout": "data/quality-audit-layout-2026.json#/31",
+      "aliases": "data/quality-audit-profile-aliases-2026.json#/32",
+      "summary": [
+        "No.",
+        "Nama Pasien",
+        "No. Rekam Medis",
+        "Tanggal Masuk",
+        "KB yang Digunakan",
+        "Indikator terisi",
+        "Status",
+        "Tindakan"
+      ],
+      "fields": [
+        [
+          "Nama Pasien",
+          "text",
+          0
+        ],
+        [
+          "No. Rekam Medis",
+          "text",
+          0
+        ],
+        [
+          "Tanggal Masuk",
+          "date",
+          0
+        ],
+        [
+          "KB yang Digunakan",
+          "text",
+          0
+        ]
+      ],
+      "provider_dependency": false,
+      "workbook_date": "Tanggal Masuk",
+      "cache": "units.json#/31",
+      "test": "all_layouts",
+      "runtime": "unverified"
+    },
+    {
+      "id": "unit:33",
+      "ref": "../unit-parity.json#/units/32",
+      "layout": "data/quality-audit-layout-2026.json#/32",
+      "aliases": "data/quality-audit-profile-aliases-2026.json#/33",
+      "summary": [
+        "No.",
+        "Nama Pasien",
+        "No. Rekam Medis",
+        "Tanggal Masuk",
+        "Diagnosa",
+        "Kategori Pasien",
+        "Indikator terisi",
+        "Status",
+        "Tindakan"
+      ],
+      "fields": [
+        [
+          "Nama Pasien",
+          "text",
+          0
+        ],
+        [
+          "No. Rekam Medis",
+          "text",
+          0
+        ],
+        [
+          "Tanggal Masuk",
+          "date",
+          0
+        ],
+        [
+          "Kategori Pasien",
+          "text",
+          0
+        ],
+        [
+          "Diagnosa",
+          "text",
+          0
+        ],
+        [
+          "Asal Kedatangan",
+          "text",
+          0
+        ],
+        [
+          "Kondisi Masuk",
+          "text",
+          0
+        ]
+      ],
+      "provider_dependency": false,
+      "workbook_date": null,
+      "cache": "units.json#/32",
+      "test": "all_layouts",
+      "runtime": "unverified"
+    },
+    {
+      "id": "unit:34",
+      "ref": "../unit-parity.json#/units/33",
+      "layout": "data/quality-audit-layout-2026.json#/33",
+      "aliases": "data/quality-audit-profile-aliases-2026.json#/34",
+      "summary": [
+        "No.",
+        "Nama Pasien",
+        "No. Rekam Medis",
+        "Tanggal Kunjungan",
+        "Diagnosa",
+        "Nama Dokter",
+        "Indikator terisi",
+        "Status",
+        "Tindakan"
+      ],
+      "fields": [
+        [
+          "Nama Pasien",
+          "text",
+          0
+        ],
+        [
+          "No. Rekam Medis",
+          "text",
+          0
+        ],
+        [
+          "Tanggal Kunjungan",
+          "date",
+          0
+        ],
+        [
+          "Nama Dokter",
+          "text",
+          0
+        ],
+        [
+          "Diagnosa",
+          "text",
+          0
+        ]
+      ],
+      "provider_dependency": false,
+      "workbook_date": "Tanggal Kunjungan",
+      "cache": "units.json#/33",
+      "test": "all_layouts",
+      "runtime": "unverified"
+    },
+    {
+      "id": "unit:35",
+      "ref": "../unit-parity.json#/units/34",
+      "layout": "data/quality-audit-layout-2026.json#/34",
+      "aliases": "data/quality-audit-profile-aliases-2026.json#/35",
+      "summary": [
+        "No.",
+        "Nama Pasien",
+        "No. Rekam Medis",
+        "Diagnosa Infeksi",
+        "DPJP",
+        "Tanggal Visite",
+        "Indikator terisi",
+        "Status",
+        "Tindakan"
+      ],
+      "fields": [
+        [
+          "Nama Pasien",
+          "text",
+          0
+        ],
+        [
+          "No. Rekam Medis",
+          "text",
+          0
+        ],
+        [
+          "Tanggal Visite",
+          "date",
+          0
+        ],
+        [
+          "Diagnosa Infeksi",
+          "text",
+          0
+        ],
+        [
+          "Ruang Rawat",
+          "text",
+          0
+        ],
+        [
+          "DPJP",
+          "text",
+          0
+        ],
+        [
+          "Antibiotik Empirik",
+          "text",
+          0
+        ],
+        [
+          "Jenis",
+          "text",
+          0
+        ],
+        [
+          "Dosis",
+          "text",
+          0
+        ],
+        [
+          "Frekuensi",
+          "text",
+          0
+        ],
+        [
+          "Rute",
+          "text",
+          0
+        ]
+      ],
+      "provider_dependency": false,
+      "workbook_date": null,
+      "cache": "units.json#/34",
+      "test": "all_layouts",
+      "runtime": "unverified"
+    },
+    {
+      "id": "unit:36",
+      "ref": "../unit-parity.json#/units/35",
+      "layout": "data/quality-audit-layout-2026.json#/35",
+      "aliases": "data/quality-audit-profile-aliases-2026.json#/36",
+      "summary": [
+        "No.",
+        "Nama MPP",
+        "No. RM",
+        "Tanggal Masuk",
+        "Ruangan",
+        "Dpjp",
+        "Indikator terisi",
+        "Status",
+        "Tindakan"
+      ],
+      "fields": [
+        [
+          "Nama MPP",
+          "text",
+          0
+        ],
+        [
+          "Ruangan",
+          "text",
+          0
+        ],
+        [
+          "Nama Pasien",
+          "text",
+          0
+        ],
+        [
+          "No. RM",
+          "text",
+          0
+        ],
+        [
+          "Tanggal Masuk",
+          "date",
+          0
+        ],
+        [
+          "Tanggal Pelaporan",
+          "date",
+          0
+        ],
+        [
+          "Dpjp",
+          "text",
+          0
+        ],
+        [
+          "Status Pembayaran",
+          "text",
+          0
+        ],
+        [
+          "Diagnosis Medis",
+          "text",
+          0
+        ],
+        [
+          "Biaya Akhir",
+          "number",
+          0
+        ],
+        [
+          "Estimasi Ina-Cbgs",
+          "number",
+          0
+        ],
+        [
+          "Masalah",
+          "textarea",
+          0
+        ],
+        [
+          "Evaluasi Tindak Lanjut",
+          "textarea",
+          0
+        ]
+      ],
+      "provider_dependency": false,
+      "workbook_date": null,
+      "cache": "units.json#/35",
+      "test": "all_layouts",
+      "runtime": "unverified"
+    },
+    {
+      "id": "unit:37",
+      "ref": "../unit-parity.json#/units/36",
+      "layout": "data/quality-audit-layout-2026.json#/36",
+      "aliases": "data/quality-audit-profile-aliases-2026.json#/37",
+      "summary": [
+        "No.",
+        "Nama Pasien",
+        "No. Rekam Medis",
+        "Tanggal Masuk",
+        "Tanggal Keluar",
+        "Diagnosa Tegak",
+        "Indikator terisi",
+        "Status",
+        "Tindakan"
+      ],
+      "fields": [
+        [
+          "Nama Pasien",
+          "text",
+          0
+        ],
+        [
+          "No. Rekam Medis",
+          "text",
+          0
+        ],
+        [
+          "Tanggal Masuk",
+          "date",
+          0
+        ],
+        [
+          "Tanggal Keluar",
+          "date",
+          0
+        ],
+        [
+          "Diagnosa Tegak",
+          "text",
+          0
+        ],
+        [
+          "Status Pulang",
+          "text",
+          0
+        ],
+        [
+          "Lenght of Stay",
+          "computed",
+          0
+        ],
+        [
+          "Bidan Penerima",
+          "text",
+          0
+        ],
+        [
+          "DPJP",
+          "text",
+          0
+        ]
+      ],
+      "provider_dependency": false,
+      "workbook_date": "Tanggal Masuk",
+      "cache": "units.json#/36",
+      "test": "all_layouts",
+      "runtime": "unverified"
+    },
+    {
+      "id": "unit:38",
+      "ref": "../unit-parity.json#/units/37",
+      "layout": "data/quality-audit-layout-2026.json#/37",
+      "aliases": "data/quality-audit-profile-aliases-2026.json#/38",
+      "summary": [
+        "No.",
+        "Tanggal pengamatan",
+        "Catatan kegiatan",
+        "Indikator terisi",
+        "Status",
+        "Tindakan"
+      ],
+      "fields": [
+        [
+          "Tanggal pengamatan",
+          "date",
+          0
+        ],
+        [
+          "Catatan kegiatan",
+          "textarea",
+          0
+        ]
+      ],
+      "provider_dependency": false,
+      "workbook_date": null,
+      "cache": "units.json#/37",
+      "test": "all_layouts",
+      "runtime": "unverified"
+    }
+  ],
+  "profiles": [
+    {
+      "id": "2026:1.1",
+      "unit": 1,
+      "source": "data/quality-profile-2026/chunk-01.json#/0",
+      "code_line": 1,
+      "sha256": "80eb8987f5f6a34b1f0da0865811134727573e4a71a4608efe7207f9b17a366d",
+      "grain": "activity",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 6,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/0",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:1.2",
+      "unit": 1,
+      "source": "data/quality-profile-2026/chunk-01.json#/1",
+      "code_line": 1,
+      "sha256": "30034ea1f03a4910fa2d3162e6b7e24191eb51da00e3eb3c6dc24d2bc95aa9be",
+      "grain": "activity",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 6,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/1",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:2.1",
+      "unit": 2,
+      "source": "data/quality-profile-2026/chunk-01.json#/2",
+      "code_line": 1,
+      "sha256": "e34d0fe50fc24063d8ff68dec2162bc648bdd1b987e7379014f8412deb5a89d9",
+      "grain": "activity",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 9,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/2",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:3.1",
+      "unit": 3,
+      "source": "data/quality-profile-2026/chunk-01.json#/3",
+      "code_line": 1,
+      "sha256": "9d1c65bcd3aa18517c880160853f2d130aff2012e609ff639ae84a7edbc891f1",
+      "grain": "event",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 8,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/3",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:4.1",
+      "unit": 4,
+      "source": "data/quality-profile-2026/chunk-01.json#/4",
+      "code_line": 1,
+      "sha256": "4c27a24710eb63a296bd73b95dc0eda9c341e081e4a9b88093dc807a73b5f121",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 6,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/4",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:4.2",
+      "unit": 4,
+      "source": "data/quality-profile-2026/chunk-01.json#/5",
+      "code_line": 1,
+      "sha256": "14140ddc3a05c737bc59631a94b89f76a77283e824897d6d8030b16414d0a34a",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 6,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/5",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:4.3",
+      "unit": 4,
+      "source": "data/quality-profile-2026/chunk-01.json#/6",
+      "code_line": 1,
+      "sha256": "8c3620e87ddff056820c3e9e4e5783c9796a9dd9211de0d9aa59cf2fb4183064",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 6,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/6",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:4.4",
+      "unit": 4,
+      "source": "data/quality-profile-2026/chunk-01.json#/7",
+      "code_line": 1,
+      "sha256": "e55ff4cd342797517d7b3606a9101b8b57b0725fd2ceab91f615aa65e9858152",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 7,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/7",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:4.5",
+      "unit": 4,
+      "source": "data/quality-profile-2026/chunk-01.json#/8",
+      "code_line": 1,
+      "sha256": "c5a0cc1f1f4cdaae57f6dbe46b68dee59dff392218d91df6e5d606e05e609fca",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 5,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/8",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:5.1",
+      "unit": 5,
+      "source": "data/quality-profile-2026/chunk-01.json#/9",
+      "code_line": 1,
+      "sha256": "6093323bb039444f6a239d1f3f6bd056891dc50a485ae511b69e3a929699c4e4",
+      "grain": "daily_metric",
+      "kind": "ratio",
+      "initial_dropdown": false,
+      "choices": 8,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/9",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:5.2",
+      "unit": 5,
+      "source": "data/quality-profile-2026/chunk-01.json#/10",
+      "code_line": 1,
+      "sha256": "fa31ae8b63b1b3eac1d4367d3a890fd1189ced6d19b32e1a260079389c20394d",
+      "grain": "daily_metric",
+      "kind": "ratio",
+      "initial_dropdown": false,
+      "choices": 1,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/10",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:5.3",
+      "unit": 5,
+      "source": "data/quality-profile-2026/chunk-01.json#/11",
+      "code_line": 1,
+      "sha256": "b3a897c7fb520d8cfa45cd5261c427782814fd76fbc40dedc11767f68ce8166f",
+      "grain": "daily_metric",
+      "kind": "ratio",
+      "initial_dropdown": false,
+      "choices": 1,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/11",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:5.4",
+      "unit": 5,
+      "source": "data/quality-profile-2026/chunk-01.json#/12",
+      "code_line": 1,
+      "sha256": "d8a47e888d006926a1c9ba3d42aa1d05f1ac4cc0c9b48a1bcc45221129d1e982",
+      "grain": "daily_metric",
+      "kind": "ratio",
+      "initial_dropdown": false,
+      "choices": 1,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/12",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:5.5",
+      "unit": 5,
+      "source": "data/quality-profile-2026/chunk-02.json#/0",
+      "code_line": 1,
+      "sha256": "4c3e606e7167e53f8e6a082b5737b9421a51fe914871cdf3ded3127c8cdb6538",
+      "grain": "daily_metric",
+      "kind": "ratio",
+      "initial_dropdown": false,
+      "choices": 1,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/13",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:6.1",
+      "unit": 6,
+      "source": "data/quality-profile-2026/chunk-02.json#/1",
+      "code_line": 1,
+      "sha256": "d52f336f3d0ee626d598eb55e785f3b9eea9ae0c6523b4d0864ba4848417c63c",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 5,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/14",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:6.2",
+      "unit": 6,
+      "source": "data/quality-profile-2026/chunk-02.json#/2",
+      "code_line": 1,
+      "sha256": "388b018c2262ece7863b9d23feb44adaf6767d16f905cb61af1ca10a69e0c616",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 5,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/15",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:6.3",
+      "unit": 6,
+      "source": "data/quality-profile-2026/chunk-02.json#/3",
+      "code_line": 1,
+      "sha256": "6e29dc22bf9f75bf75dbe9a4af08707c31dc536f0675f098da3fa3bc1ad43d06",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 5,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/16",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:6.4",
+      "unit": 6,
+      "source": "data/quality-profile-2026/chunk-02.json#/4",
+      "code_line": 1,
+      "sha256": "dde50bfe5441137e55742b44cd88caa48481f0fff4ae8ee8c3c2a56da8bd96ca",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 5,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/17",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:6.5",
+      "unit": 6,
+      "source": "data/quality-profile-2026/chunk-02.json#/5",
+      "code_line": 1,
+      "sha256": "99c8df51ae8816f3d1d9ec39f504a7166383b21f9623900f026554e0c84dffc6",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 8,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/18",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:6.6",
+      "unit": 6,
+      "source": "data/quality-profile-2026/chunk-02.json#/6",
+      "code_line": 1,
+      "sha256": "093e262dd0ab76ca59637583ddc9e6aed07e427a6a95d3e5b5851b40b95cd44a",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 5,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/19",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:6.7",
+      "unit": 6,
+      "source": "data/quality-profile-2026/chunk-02.json#/7",
+      "code_line": 1,
+      "sha256": "584968b790d8cd764f644181a568428a405068ef92fac3c49a4487f995d13439",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 9,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/20",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:7.1",
+      "unit": 7,
+      "source": "data/quality-profile-2026/chunk-02.json#/8",
+      "code_line": 1,
+      "sha256": "de35134e22949444de1993b3da437069aca34fbe96f82acb137d237fcd1a0ce2",
+      "grain": "activity",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 9,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/21",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:7.2",
+      "unit": 7,
+      "source": "data/quality-profile-2026/chunk-02.json#/9",
+      "code_line": 1,
+      "sha256": "e2ec83cd72c3babddc6db499a10cae43bf2d3d68c48d5bbef4fc25df6aefbdfc",
+      "grain": "activity",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 8,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/22",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:8.1",
+      "unit": 8,
+      "source": "data/quality-profile-2026/chunk-02.json#/10",
+      "code_line": 1,
+      "sha256": "aa65bc6dd4d55dfecbafed5f6d959567cfd2fdda188f9a4ca5b497854c42729a",
+      "grain": "activity",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 8,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/23",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:8.2",
+      "unit": 8,
+      "source": "data/quality-profile-2026/chunk-02.json#/11",
+      "code_line": 1,
+      "sha256": "fc2e709de6b2c50f41c16d38463fde5ac83acb9e701c2e213b160f70a483d1ef",
+      "grain": "activity",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 6,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/24",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:8.3",
+      "unit": 8,
+      "source": "data/quality-profile-2026/chunk-03.json#/0",
+      "code_line": 1,
+      "sha256": "80f525c56b80da488d2a7af55f8675579b1b955356ecd3ef105b0967500e0a1b",
+      "grain": "activity",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 6,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/25",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:8.4",
+      "unit": 8,
+      "source": "data/quality-profile-2026/chunk-03.json#/1",
+      "code_line": 1,
+      "sha256": "8cd5d53679e580182eaaecfe2a6647c3995ceff826e34d0cbb06f37e03b20e0e",
+      "grain": "activity",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 6,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/26",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:9.1",
+      "unit": 9,
+      "source": "data/quality-profile-2026/chunk-03.json#/2",
+      "code_line": 1,
+      "sha256": "7bee30ac84f7db0565fc9886ce8dd996c311729770092674b835d3ee7bf925e5",
+      "grain": "event",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 8,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/27",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:9.2",
+      "unit": 9,
+      "source": "data/quality-profile-2026/chunk-03.json#/3",
+      "code_line": 1,
+      "sha256": "1dfc73b4c8190e0d195dde3369218743fc421244c8a1518464ef39fdf4a5f97b",
+      "grain": "event",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 7,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/28",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:9.3",
+      "unit": 9,
+      "source": "data/quality-profile-2026/chunk-03.json#/4",
+      "code_line": 1,
+      "sha256": "f19ebee455010f63d9017971c1da38001d97ca68ec0428cf38614c35c54943b0",
+      "grain": "event",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 6,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/29",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:9.4",
+      "unit": 9,
+      "source": "data/quality-profile-2026/chunk-03.json#/5",
+      "code_line": 1,
+      "sha256": "684cff206c3798bf6e87256e245e5ab09b0ba5547a690a1880222bdb92bd526f",
+      "grain": "event",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 6,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/30",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:9.5",
+      "unit": 9,
+      "source": "data/quality-profile-2026/chunk-03.json#/6",
+      "code_line": 1,
+      "sha256": "7452851dbd77dd470b3a42e59738acc55b17d9be2dfb674c0ffebec96993f40d",
+      "grain": "event",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 7,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/31",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:10.1",
+      "unit": 10,
+      "source": "data/quality-profile-2026/chunk-03.json#/7",
+      "code_line": 1,
+      "sha256": "fea68e7dcd9b01ff1ad1e8773cb1e877bf8f3cbb4517596f99c5dcbc14276815",
+      "grain": "event",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 4,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/32",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:10.2",
+      "unit": 10,
+      "source": "data/quality-profile-2026/chunk-03.json#/8",
+      "code_line": 1,
+      "sha256": "71dde893640b0be51eb26bdd3f5be8332ace93b7c868c3d554bdff5413346495",
+      "grain": "event",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 5,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/33",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:10.3",
+      "unit": 10,
+      "source": "data/quality-profile-2026/chunk-03.json#/9",
+      "code_line": 1,
+      "sha256": "6f3fc055296cbfede0da31d0a05e2462a81e323b25a7f7b8b07849f89c24c081",
+      "grain": "event",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 7,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/34",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:10.4",
+      "unit": 10,
+      "source": "data/quality-profile-2026/chunk-03.json#/10",
+      "code_line": 1,
+      "sha256": "9704417863bd0e606a42ed3f8cfff00ff4c0db245901068ff313db22bb2bb540",
+      "grain": "event",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 7,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/35",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:11.1",
+      "unit": 11,
+      "source": "data/quality-profile-2026/chunk-03.json#/11",
+      "code_line": 1,
+      "sha256": "66bb5d243eff05f62e1346a4f5cdf015b140506bba8ba18aa9fa973666f2264e",
+      "grain": "provider_day",
+      "kind": "ratio",
+      "initial_dropdown": false,
+      "choices": 1,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/36",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:12.1",
+      "unit": 12,
+      "source": "data/quality-profile-2026/chunk-03.json#/12",
+      "code_line": 1,
+      "sha256": "e2ad8494b1682dd842696b065f1433f571d6d73f79457f5442f1584d974c5bc3",
+      "grain": "activity",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 7,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/37",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:12.2",
+      "unit": 12,
+      "source": "data/quality-profile-2026/chunk-04.json#/0",
+      "code_line": 1,
+      "sha256": "1d8ee947b35e8192e5c03cdbe64f217efc9abbd27c72dfc06ba9b82b56edbf67",
+      "grain": "activity",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 10,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/38",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:12.3",
+      "unit": 12,
+      "source": "data/quality-profile-2026/chunk-04.json#/1",
+      "code_line": 1,
+      "sha256": "3e6a084d078dcbdfc3ee21b0e9442de01638a2da4455626fadfdbb7fe9a2bc93",
+      "grain": "activity",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 6,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/39",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:12.4",
+      "unit": 12,
+      "source": "data/quality-profile-2026/chunk-04.json#/2",
+      "code_line": 1,
+      "sha256": "822084749d26b4d9aa2dfbf3ed7a4b608a6c10d30762bff10d679df5d91b1d13",
+      "grain": "activity",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 7,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/40",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:12.5",
+      "unit": 12,
+      "source": "data/quality-profile-2026/chunk-04.json#/3",
+      "code_line": 1,
+      "sha256": "fe21a5f89439352277c7e21a18695aa7dfe8933ce4eb521cdc964a6f9846de2d",
+      "grain": "activity",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 7,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/41",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:12.6",
+      "unit": 12,
+      "source": "data/quality-profile-2026/chunk-04.json#/4",
+      "code_line": 1,
+      "sha256": "f3028904e33a69b465b890d6a87f5f60a62e7be572f512ae9e6cc9d33b711fd5",
+      "grain": "activity",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 4,
+      "null_codes": 2,
+      "requires_review": 2,
+      "workbook_override": null,
+      "cache": "profiles.json#/42",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:13.1",
+      "unit": 13,
+      "source": "data/quality-profile-2026/chunk-04.json#/5",
+      "code_line": 1,
+      "sha256": "fc2ad581b46ebc030558a29ca88d8c62898bc0b2da2f431a8ba88e6841bccf59",
+      "grain": "activity",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 7,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/43",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:13.2",
+      "unit": 13,
+      "source": "data/quality-profile-2026/chunk-04.json#/6",
+      "code_line": 1,
+      "sha256": "373b1e1650c965e3c448e3f1578451d5534aaaabdd508a572b66822c5991406c",
+      "grain": "activity",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 7,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/44",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:14.1",
+      "unit": 14,
+      "source": "data/quality-profile-2026/chunk-04.json#/7",
+      "code_line": 1,
+      "sha256": "ea0f31889a510bcaeba8079273749460bb524361db34a1d10ac2220c626cf11b",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 6,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/45",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:14.2",
+      "unit": 14,
+      "source": "data/quality-profile-2026/chunk-04.json#/8",
+      "code_line": 1,
+      "sha256": "15412f22f23f4d077c6bceeff63f7a958c6e966b5c543d4e37f0fd303f08f9b8",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 6,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/46",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:14.3",
+      "unit": 14,
+      "source": "data/quality-profile-2026/chunk-04.json#/9",
+      "code_line": 1,
+      "sha256": "d0a53d2bf55d4d53134a25c18d3b78985085420fe6019be08e7f6a09bb616ade",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 6,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/47",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:14.4",
+      "unit": 14,
+      "source": "data/quality-profile-2026/chunk-04.json#/10",
+      "code_line": 1,
+      "sha256": "aac5b36e2cf963957b54aa703f210faa43f79138302aba47528fa1ecd42616f6",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 6,
+      "null_codes": 3,
+      "requires_review": 3,
+      "workbook_override": null,
+      "cache": "profiles.json#/48",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:14.5",
+      "unit": 14,
+      "source": "data/quality-profile-2026/chunk-05.json#/0",
+      "code_line": 1,
+      "sha256": "eb7c490835e29334623437f5ab6c966bfe08ae452a26da3d46d84e607b3b1a33",
+      "grain": "activity",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 5,
+      "null_codes": 0,
+      "requires_review": 4,
+      "workbook_override": null,
+      "cache": "profiles.json#/49",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:14.6",
+      "unit": 14,
+      "source": "data/quality-profile-2026/chunk-05.json#/1",
+      "code_line": 1,
+      "sha256": "a6c4aadf74f6ee8a6e3137940d506bd6480c36bb725913779b2c0451d2953d3c",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 4,
+      "null_codes": 0,
+      "requires_review": 3,
+      "workbook_override": null,
+      "cache": "profiles.json#/50",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:14.7",
+      "unit": 14,
+      "source": "data/quality-profile-2026/chunk-05.json#/2",
+      "code_line": 1,
+      "sha256": "4155df84f8b3804df106080aef10e478c0f41912b5f824f0b2c06e990ed20e57",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 5,
+      "null_codes": 0,
+      "requires_review": 4,
+      "workbook_override": null,
+      "cache": "profiles.json#/51",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:14.8",
+      "unit": 14,
+      "source": "data/quality-profile-2026/chunk-05.json#/3",
+      "code_line": 1,
+      "sha256": "069787af95b943cfa620b83ac623a4507e833d35c8708c14bb90d1f30ce9475d",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 7,
+      "null_codes": 0,
+      "requires_review": 6,
+      "workbook_override": null,
+      "cache": "profiles.json#/52",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:14.9",
+      "unit": 14,
+      "source": "data/quality-profile-2026/chunk-05.json#/4",
+      "code_line": 1,
+      "sha256": "fd33b516ae24a8f7ce10f145d53c1ca9d4bd1c8bbd3f05d183c18980f7a23ba4",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 5,
+      "null_codes": 0,
+      "requires_review": 4,
+      "workbook_override": null,
+      "cache": "profiles.json#/53",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:15.1",
+      "unit": 15,
+      "source": "data/quality-profile-2026/chunk-05.json#/5",
+      "code_line": 1,
+      "sha256": "808720cee485505abde2a3b8ce502072a094cc8dfc9ba0adb07b7a252264e786",
+      "grain": "activity",
+      "kind": "ratio",
+      "initial_dropdown": false,
+      "choices": 6,
+      "null_codes": 0,
+      "requires_review": 5,
+      "workbook_override": null,
+      "cache": "profiles.json#/54",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:16.1",
+      "unit": 16,
+      "source": "data/quality-profile-2026/chunk-05.json#/6",
+      "code_line": 1,
+      "sha256": "b292401113e20a258f13abeb70bd34e6237175ef79918a2c238183365bd07dbb",
+      "grain": "activity",
+      "kind": "ratio",
+      "initial_dropdown": false,
+      "choices": 1,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/55",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:17.1",
+      "unit": 17,
+      "source": "data/quality-profile-2026/chunk-05.json#/7",
+      "code_line": 1,
+      "sha256": "ebccdd0ca66064ef6220d6e9798359d7eef3f8ba96986ec29a49475abb0e53ff",
+      "grain": "activity",
+      "kind": "ratio",
+      "initial_dropdown": false,
+      "choices": 1,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/56",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:18.1",
+      "unit": 18,
+      "source": "data/quality-profile-2026/chunk-05.json#/8",
+      "code_line": 1,
+      "sha256": "600e5a01159c148067f563506a92d1156456dc307042dd9a3f479c9beff7aaa7",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 6,
+      "null_codes": 1,
+      "requires_review": 5,
+      "workbook_override": null,
+      "cache": "profiles.json#/57",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/0",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 6,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:18.2",
+      "unit": 18,
+      "source": "data/quality-profile-2026/chunk-05.json#/9",
+      "code_line": 1,
+      "sha256": "556bed3d7fd28ec05886833ead50bd09460c8cdd07658d246ef5178a0af2de90",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 5,
+      "null_codes": 0,
+      "requires_review": 4,
+      "workbook_override": null,
+      "cache": "profiles.json#/58",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/1",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 5,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:18.3",
+      "unit": 18,
+      "source": "data/quality-profile-2026/chunk-05.json#/10",
+      "code_line": 1,
+      "sha256": "ba88d8715621da22ffe9dd02f9ede86e40ae0bfa2f0fce7a23ed5bed4f710741",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 6,
+      "null_codes": 1,
+      "requires_review": 5,
+      "workbook_override": null,
+      "cache": "profiles.json#/59",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/2",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 6,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:18.4",
+      "unit": 18,
+      "source": "data/quality-profile-2026/chunk-05.json#/11",
+      "code_line": 1,
+      "sha256": "4200780e618a8883a628a0ab716ba5ece260efcd97bd8a7b33f3b7d69b8f8004",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 5,
+      "null_codes": 2,
+      "requires_review": 2,
+      "workbook_override": null,
+      "cache": "profiles.json#/60",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:18.5",
+      "unit": 18,
+      "source": "data/quality-profile-2026/chunk-05.json#/12",
+      "code_line": 1,
+      "sha256": "6ec846dd10b8651e8e089c89947039a51b1d0d5074b2242ba55a3dc859837180",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 6,
+      "null_codes": 0,
+      "requires_review": 5,
+      "workbook_override": null,
+      "cache": "profiles.json#/61",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/3",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 8,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:18.6",
+      "unit": 18,
+      "source": "data/quality-profile-2026/chunk-06.json#/0",
+      "code_line": 1,
+      "sha256": "cb2a5475bbb06c0a873c3ef058d9fbb90adb1e980e2a281824801796f2afd34b",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 5,
+      "null_codes": 0,
+      "requires_review": 4,
+      "workbook_override": null,
+      "cache": "profiles.json#/62",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/4",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 6,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:19.1",
+      "unit": 19,
+      "source": "data/quality-profile-2026/chunk-06.json#/1",
+      "code_line": 1,
+      "sha256": "a051c187f33bf42a631c4b3253bdbea44d3e836d166fbfecdfa376424df35822",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 4,
+      "null_codes": 0,
+      "requires_review": 3,
+      "workbook_override": null,
+      "cache": "profiles.json#/63",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/5",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 4,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:19.10",
+      "unit": 19,
+      "source": "data/quality-profile-2026/chunk-06.json#/2",
+      "code_line": 1,
+      "sha256": "1d3259eda3b4d9d041b04659ab19270f0823a00b490cb1b1062606a751e6fc5a",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 4,
+      "null_codes": 0,
+      "requires_review": 3,
+      "workbook_override": null,
+      "cache": "profiles.json#/64",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/6",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 4,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:19.2",
+      "unit": 19,
+      "source": "data/quality-profile-2026/chunk-06.json#/3",
+      "code_line": 1,
+      "sha256": "0e713dae0357ac85a851471a26ceb482567e1c4c7a5306d32497df8b8e4f62df",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 4,
+      "null_codes": 0,
+      "requires_review": 3,
+      "workbook_override": null,
+      "cache": "profiles.json#/65",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/7",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 4,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:19.3",
+      "unit": 19,
+      "source": "data/quality-profile-2026/chunk-06.json#/4",
+      "code_line": 1,
+      "sha256": "2b11549b6fad0c5126e8357dd9cf6ea0d3271ccbc71674f0f86e5854f640296d",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 4,
+      "null_codes": 0,
+      "requires_review": 3,
+      "workbook_override": null,
+      "cache": "profiles.json#/66",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/8",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 4,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:19.4",
+      "unit": 19,
+      "source": "data/quality-profile-2026/chunk-06.json#/5",
+      "code_line": 1,
+      "sha256": "bdf56543a4735e8784d34e0e70231f93cf99426ffa3111c8df4e7840031e3fab",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 3,
+      "null_codes": 0,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/67",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/9",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 3,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:19.5",
+      "unit": 19,
+      "source": "data/quality-profile-2026/chunk-06.json#/6",
+      "code_line": 1,
+      "sha256": "5ea06b7ab351244239059a20644532e5c213fed6869b53e20865dae7c86117f9",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 3,
+      "null_codes": 0,
+      "requires_review": 2,
+      "workbook_override": null,
+      "cache": "profiles.json#/68",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/10",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 3,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:19.6",
+      "unit": 19,
+      "source": "data/quality-profile-2026/chunk-06.json#/7",
+      "code_line": 1,
+      "sha256": "3d25974fd9d020f5b873c6713786c3eeb6540bf1c0313ff7debb86c9302800ce",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 5,
+      "null_codes": 0,
+      "requires_review": 4,
+      "workbook_override": null,
+      "cache": "profiles.json#/69",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/11",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 5,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:19.7",
+      "unit": 19,
+      "source": "data/quality-profile-2026/chunk-06.json#/8",
+      "code_line": 1,
+      "sha256": "b3865c528181fe2e7681c4cb0be36a6e163a62c23467798526c8374bc851e5d2",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 5,
+      "null_codes": 0,
+      "requires_review": 4,
+      "workbook_override": null,
+      "cache": "profiles.json#/70",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/12",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 5,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:19.8",
+      "unit": 19,
+      "source": "data/quality-profile-2026/chunk-06.json#/9",
+      "code_line": 1,
+      "sha256": "9bafc3fb9dd9e2af5f28d1456d313bf883d2500a407bed6d07c297bc4bc28299",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 5,
+      "null_codes": 2,
+      "requires_review": 2,
+      "workbook_override": null,
+      "cache": "profiles.json#/71",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:19.9",
+      "unit": 19,
+      "source": "data/quality-profile-2026/chunk-06.json#/10",
+      "code_line": 1,
+      "sha256": "cf722819262b9557e2a7d2a8c44ecea401d622ca0d4ef42111d05d93e933237a",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 6,
+      "null_codes": 0,
+      "requires_review": 5,
+      "workbook_override": null,
+      "cache": "profiles.json#/72",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/13",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 6,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:20.1",
+      "unit": 20,
+      "source": "data/quality-profile-2026/chunk-06.json#/11",
+      "code_line": 1,
+      "sha256": "7ecd9713f92d4cceb85a8f206ea2202052855609946d5d3babb550c1fd585e80",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 4,
+      "null_codes": 0,
+      "requires_review": 3,
+      "workbook_override": null,
+      "cache": "profiles.json#/73",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/14",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 6,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:20.10",
+      "unit": 20,
+      "source": "data/quality-profile-2026/chunk-06.json#/12",
+      "code_line": 1,
+      "sha256": "5f1c4c551ca8033dfebb1efac2224c215581ee7ddc67c6950861ecbb35821aa2",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 3,
+      "null_codes": 0,
+      "requires_review": 2,
+      "workbook_override": null,
+      "cache": "profiles.json#/74",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/15",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 3,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:20.11",
+      "unit": 20,
+      "source": "data/quality-profile-2026/chunk-07.json#/0",
+      "code_line": 1,
+      "sha256": "083e87d1b5eb8c841d1f76e2b38f0670f1419db4dcec14d7bc90380870fb1a22",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 6,
+      "null_codes": 0,
+      "requires_review": 5,
+      "workbook_override": null,
+      "cache": "profiles.json#/75",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/16",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 6,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:20.2",
+      "unit": 20,
+      "source": "data/quality-profile-2026/chunk-07.json#/1",
+      "code_line": 1,
+      "sha256": "4562d682cf6cf67a140630dfda987a26c70c38cb6774aa3935e21d615eb9f6b7",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 5,
+      "null_codes": 0,
+      "requires_review": 4,
+      "workbook_override": null,
+      "cache": "profiles.json#/76",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/17",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 6,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:20.3",
+      "unit": 20,
+      "source": "data/quality-profile-2026/chunk-07.json#/2",
+      "code_line": 1,
+      "sha256": "de7d1266a93754e351a448fb959b23975696295cf403c1342cf7fe94c81c9e5b",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 3,
+      "null_codes": 0,
+      "requires_review": 2,
+      "workbook_override": null,
+      "cache": "profiles.json#/77",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/18",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 3,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:20.4",
+      "unit": 20,
+      "source": "data/quality-profile-2026/chunk-07.json#/3",
+      "code_line": 1,
+      "sha256": "70f187b3619d196bf633d809dc641c390a440bfac5d8ebfbc0c78ff9fa28a36e",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 3,
+      "null_codes": 0,
+      "requires_review": 2,
+      "workbook_override": null,
+      "cache": "profiles.json#/78",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/19",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 3,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:20.5",
+      "unit": 20,
+      "source": "data/quality-profile-2026/chunk-07.json#/4",
+      "code_line": 1,
+      "sha256": "15883922a29dad3db3d4eceb589dee667bb86a8141d35cdd005388b7b7364087",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 4,
+      "null_codes": 0,
+      "requires_review": 3,
+      "workbook_override": null,
+      "cache": "profiles.json#/79",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/20",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 4,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:20.6",
+      "unit": 20,
+      "source": "data/quality-profile-2026/chunk-07.json#/5",
+      "code_line": 1,
+      "sha256": "0dd6a9d4322a5d0804c70c98441f7a3f51ef3c5f2d0ac69d528e0041ab0793b9",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 5,
+      "null_codes": 0,
+      "requires_review": 4,
+      "workbook_override": null,
+      "cache": "profiles.json#/80",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/21",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 5,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:20.7",
+      "unit": 20,
+      "source": "data/quality-profile-2026/chunk-07.json#/6",
+      "code_line": 1,
+      "sha256": "4f09ae2c36e5caefa88ea8d5f2fa30e28f743909c3cfb8c00f2bdb8b6211a6dd",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 5,
+      "null_codes": 0,
+      "requires_review": 4,
+      "workbook_override": null,
+      "cache": "profiles.json#/81",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/22",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 5,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:20.8",
+      "unit": 20,
+      "source": "data/quality-profile-2026/chunk-07.json#/7",
+      "code_line": 1,
+      "sha256": "a03dcb18673357ae1780b99cb3e6c5644c05afca4194b4c7988c7232a9847090",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 5,
+      "null_codes": 2,
+      "requires_review": 2,
+      "workbook_override": null,
+      "cache": "profiles.json#/82",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:20.9",
+      "unit": 20,
+      "source": "data/quality-profile-2026/chunk-07.json#/8",
+      "code_line": 1,
+      "sha256": "55bac16c2d2b47d3bdb491f4b42788ffbb1c6ab21986bddcaa0f6acd384da3c5",
+      "grain": "activity",
+      "kind": "ratio",
+      "initial_dropdown": false,
+      "choices": 5,
+      "null_codes": 0,
+      "requires_review": 4,
+      "workbook_override": null,
+      "cache": "profiles.json#/83",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/23",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 5,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:21.1",
+      "unit": 21,
+      "source": "data/quality-profile-2026/chunk-07.json#/9",
+      "code_line": 1,
+      "sha256": "e68f8b4d3ab56c852c51cb953b66192fbcfd1ebd85c0574141ec8120d3273d0b",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 4,
+      "null_codes": 0,
+      "requires_review": 3,
+      "workbook_override": null,
+      "cache": "profiles.json#/84",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/24",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 6,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:22.1",
+      "unit": 22,
+      "source": "data/quality-profile-2026/chunk-07.json#/10",
+      "code_line": 1,
+      "sha256": "b977eedaf3ce2645b75f1146456cefba86cacceadadd7c74912f96c71d6aadc9",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 5,
+      "null_codes": 1,
+      "requires_review": 4,
+      "workbook_override": null,
+      "cache": "profiles.json#/85",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/25",
+        "kind": "compliance",
+        "dropdown": true,
+        "choices": 5,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:22.2",
+      "unit": 22,
+      "source": "data/quality-profile-2026/chunk-07.json#/11",
+      "code_line": 1,
+      "sha256": "e8b3ce70ab5657bfbc41b635a4e45d33e9f399e7a1d3b309baa355ba04206166",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 4,
+      "null_codes": 0,
+      "requires_review": 3,
+      "workbook_override": null,
+      "cache": "profiles.json#/86",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/26",
+        "kind": "compliance",
+        "dropdown": true,
+        "choices": 5,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:22.3",
+      "unit": 22,
+      "source": "data/quality-profile-2026/chunk-07.json#/12",
+      "code_line": 1,
+      "sha256": "4c882529518ec9dba0299d869542e4af149ebf62b9625d53d46977209a4bafde",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 8,
+      "null_codes": 0,
+      "requires_review": 6,
+      "workbook_override": null,
+      "cache": "profiles.json#/87",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/27",
+        "kind": "compliance",
+        "dropdown": true,
+        "choices": 9,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:22.4",
+      "unit": 22,
+      "source": "data/quality-profile-2026/chunk-08.json#/0",
+      "code_line": 1,
+      "sha256": "3a5bff12313a7c99531f2f370c6829577f55d7525a2cef087adfe944a12bb46e",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 2,
+      "null_codes": 0,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/88",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/28",
+        "kind": "compliance",
+        "dropdown": true,
+        "choices": 4,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:22.5",
+      "unit": 22,
+      "source": "data/quality-profile-2026/chunk-08.json#/1",
+      "code_line": 1,
+      "sha256": "c8a02dfef068edd4e523c1482bc7fe89a4fdd876ffdc605b2ac97bf8eb05989b",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 2,
+      "null_codes": 0,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/89",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/29",
+        "kind": "compliance",
+        "dropdown": false,
+        "choices": 2,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:22.6",
+      "unit": 22,
+      "source": "data/quality-profile-2026/chunk-08.json#/2",
+      "code_line": 1,
+      "sha256": "298b46ebe6d48f4f0cc75a8cec23f0e6e79492e671630c2431b7c2e23d6683a7",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 5,
+      "null_codes": 0,
+      "requires_review": 4,
+      "workbook_override": null,
+      "cache": "profiles.json#/90",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/30",
+        "kind": "compliance",
+        "dropdown": true,
+        "choices": 5,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:22.7",
+      "unit": 22,
+      "source": "data/quality-profile-2026/chunk-08.json#/3",
+      "code_line": 1,
+      "sha256": "89f4de8f11dbe28d0af3672eeb883dda123c828565263d69c7a8fb4527eb0fa5",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 5,
+      "null_codes": 2,
+      "requires_review": 2,
+      "workbook_override": null,
+      "cache": "profiles.json#/91",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/31",
+        "kind": "compliance",
+        "dropdown": true,
+        "choices": 7,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:22.8",
+      "unit": 22,
+      "source": "data/quality-profile-2026/chunk-08.json#/4",
+      "code_line": 1,
+      "sha256": "f64e32162b979f9fbe547907e0a749f432085555439acb78d967b31a0025a5e8",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 6,
+      "null_codes": 0,
+      "requires_review": 5,
+      "workbook_override": null,
+      "cache": "profiles.json#/92",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/32",
+        "kind": "compliance",
+        "dropdown": true,
+        "choices": 6,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:23.1",
+      "unit": 23,
+      "source": "data/quality-profile-2026/chunk-08.json#/5",
+      "code_line": 1,
+      "sha256": "2a244dd0d511f36f2623f23ab2ac2d4db18b0c0382de3ff700b86f0d6bdd9bb6",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 4,
+      "null_codes": 0,
+      "requires_review": 3,
+      "workbook_override": null,
+      "cache": "profiles.json#/93",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/33",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 4,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:23.2",
+      "unit": 23,
+      "source": "data/quality-profile-2026/chunk-08.json#/6",
+      "code_line": 1,
+      "sha256": "3a5fdb6d6ef04be20317abb35c7f518e9783b915e7cc9efcc57e38ffc861291e",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 2,
+      "null_codes": 0,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/94",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/34",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 2,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:23.3",
+      "unit": 23,
+      "source": "data/quality-profile-2026/chunk-08.json#/7",
+      "code_line": 1,
+      "sha256": "dad1266bc4e73c59011c73a5aa1149194ed2458b6ef2f269242f332e7496b836",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 2,
+      "null_codes": 0,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/95",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/35",
+        "kind": "ratio",
+        "dropdown": false,
+        "choices": 2,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:23.4",
+      "unit": 23,
+      "source": "data/quality-profile-2026/chunk-08.json#/8",
+      "code_line": 1,
+      "sha256": "65ebd1630eb0ad54222e270819ab4bf97472b64c41fa7d7e8e78fa9e81fccd1a",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 5,
+      "null_codes": 0,
+      "requires_review": 4,
+      "workbook_override": null,
+      "cache": "profiles.json#/96",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/36",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 5,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:23.5",
+      "unit": 23,
+      "source": "data/quality-profile-2026/chunk-08.json#/9",
+      "code_line": 1,
+      "sha256": "26f7de6f3b77d6789ba5ce40760df8f4322c7324aac7fef2c621494858db9f15",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 5,
+      "null_codes": 2,
+      "requires_review": 2,
+      "workbook_override": null,
+      "cache": "profiles.json#/97",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:23.6",
+      "unit": 23,
+      "source": "data/quality-profile-2026/chunk-08.json#/10",
+      "code_line": 1,
+      "sha256": "589815d64a48a11e0a94add26a66b236ef9afbfea0a8f7b45a9a3dd7221af580",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 4,
+      "null_codes": 0,
+      "requires_review": 3,
+      "workbook_override": null,
+      "cache": "profiles.json#/98",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/37",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 4,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:23.7",
+      "unit": 23,
+      "source": "data/quality-profile-2026/chunk-08.json#/11",
+      "code_line": 1,
+      "sha256": "c5b9941088d4e46017597e3258eae3fa95931ac3d563d950df3ba6075a1a1c68",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 6,
+      "null_codes": 0,
+      "requires_review": 5,
+      "workbook_override": null,
+      "cache": "profiles.json#/99",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/38",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 6,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:24.1",
+      "unit": 24,
+      "source": "data/quality-profile-2026/chunk-08.json#/12",
+      "code_line": 1,
+      "sha256": "25324f28c7323c5e545f3945df91124a32d8544b81b0ff1cc433a4b998385880",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 5,
+      "null_codes": 0,
+      "requires_review": 4,
+      "workbook_override": null,
+      "cache": "profiles.json#/100",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/39",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 6,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:24.10",
+      "unit": 24,
+      "source": "data/quality-profile-2026/chunk-09.json#/0",
+      "code_line": 1,
+      "sha256": "cd6400d7d464906eb037c1b92f140603790e75e9b05266b432d80aa1618e1da5",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 6,
+      "null_codes": 0,
+      "requires_review": 5,
+      "workbook_override": null,
+      "cache": "profiles.json#/101",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/40",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 6,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:24.2",
+      "unit": 24,
+      "source": "data/quality-profile-2026/chunk-09.json#/1",
+      "code_line": 1,
+      "sha256": "1c956de19f76c18eae4cc13ad9ed2e3fe3a9a3e03f2e1c2eb3e11e51b8ba13f2",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 5,
+      "null_codes": 0,
+      "requires_review": 4,
+      "workbook_override": null,
+      "cache": "profiles.json#/102",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/41",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 6,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:24.3",
+      "unit": 24,
+      "source": "data/quality-profile-2026/chunk-09.json#/2",
+      "code_line": 1,
+      "sha256": "a80f7156c5a000a2a55d654cf9bce95fa639579c82fff8b45cfcbd972185e96a",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 4,
+      "null_codes": 0,
+      "requires_review": 3,
+      "workbook_override": null,
+      "cache": "profiles.json#/103",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/42",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 5,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:24.4",
+      "unit": 24,
+      "source": "data/quality-profile-2026/chunk-09.json#/3",
+      "code_line": 1,
+      "sha256": "d6dc4880577a895fa24f41fa8a65fe8a8faba18e5edbf7eb1732dbc5d279da42",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 4,
+      "null_codes": 0,
+      "requires_review": 3,
+      "workbook_override": null,
+      "cache": "profiles.json#/104",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/43",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 4,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:24.5",
+      "unit": 24,
+      "source": "data/quality-profile-2026/chunk-09.json#/4",
+      "code_line": 1,
+      "sha256": "4d305bc85bd00b14f59e98f6ba116d6608f93e080d077761aa2e646a5f16b900",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 2,
+      "null_codes": 0,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/105",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/44",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 2,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:24.6",
+      "unit": 24,
+      "source": "data/quality-profile-2026/chunk-09.json#/5",
+      "code_line": 1,
+      "sha256": "ddc3c4980040315317acaf0c030d05ce135aed976d04dbb2abc0e331b0d4211c",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 2,
+      "null_codes": 0,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/106",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/45",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 2,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:24.7",
+      "unit": 24,
+      "source": "data/quality-profile-2026/chunk-09.json#/6",
+      "code_line": 1,
+      "sha256": "cb6d48898c3b76b239a615ad9271a16a7ff4b588c5c1ea590a00657b4d9caaf0",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 5,
+      "null_codes": 0,
+      "requires_review": 4,
+      "workbook_override": null,
+      "cache": "profiles.json#/107",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:24.8",
+      "unit": 24,
+      "source": "data/quality-profile-2026/chunk-09.json#/7",
+      "code_line": 1,
+      "sha256": "3fbe5a352506e05d23d1537b3c85190523f17f3289798dcc7879c251b4096c9d",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 5,
+      "null_codes": 2,
+      "requires_review": 2,
+      "workbook_override": null,
+      "cache": "profiles.json#/108",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:24.9",
+      "unit": 24,
+      "source": "data/quality-profile-2026/chunk-09.json#/8",
+      "code_line": 1,
+      "sha256": "69d0079f434f332e74d1198500277a19ab9e2bdd7af164572b4dbb40b427b6e9",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 6,
+      "null_codes": 0,
+      "requires_review": 4,
+      "workbook_override": null,
+      "cache": "profiles.json#/109",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/46",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 6,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:25.1",
+      "unit": 25,
+      "source": "data/quality-profile-2026/chunk-09.json#/9",
+      "code_line": 1,
+      "sha256": "48321e5f9a75fcf5ef5e71e851da5350986139666390300421b28649fc872bbe",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 5,
+      "null_codes": 0,
+      "requires_review": 3,
+      "workbook_override": null,
+      "cache": "profiles.json#/110",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/47",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 5,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:25.10",
+      "unit": 25,
+      "source": "data/quality-profile-2026/chunk-09.json#/10",
+      "code_line": 1,
+      "sha256": "071b3dde08fa1f60dfb11d833e36fe866e2fe8d0d6870e9047129fa53e0b62af",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 2,
+      "null_codes": 0,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/111",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/48",
+        "kind": "ratio",
+        "dropdown": false,
+        "choices": 2,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:25.11",
+      "unit": 25,
+      "source": "data/quality-profile-2026/chunk-09.json#/11",
+      "code_line": 1,
+      "sha256": "57ec9594ba42e61b3e33644719de761631760dd98f89ded4d42081c82f93bfaa",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 5,
+      "null_codes": 0,
+      "requires_review": 4,
+      "workbook_override": null,
+      "cache": "profiles.json#/112",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/49",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 5,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:25.12",
+      "unit": 25,
+      "source": "data/quality-profile-2026/chunk-09.json#/12",
+      "code_line": 1,
+      "sha256": "172aaca8acda01090eed7640ef5b7d9df600e5d628945088b0fe557fdb945543",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 5,
+      "null_codes": 2,
+      "requires_review": 2,
+      "workbook_override": null,
+      "cache": "profiles.json#/113",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:25.13",
+      "unit": 25,
+      "source": "data/quality-profile-2026/chunk-10.json#/0",
+      "code_line": 1,
+      "sha256": "ab4665a8fba34bb0a5ab7f728589e368024df38a3d099519770b3d15c4e7ea2e",
+      "grain": "activity",
+      "kind": "ratio",
+      "initial_dropdown": false,
+      "choices": 3,
+      "null_codes": 0,
+      "requires_review": 2,
+      "workbook_override": null,
+      "cache": "profiles.json#/114",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/50",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 4,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:25.14",
+      "unit": 25,
+      "source": "data/quality-profile-2026/chunk-10.json#/1",
+      "code_line": 1,
+      "sha256": "73daad98f5a67b24d02f7d77afbd92b7bfdbcb0a34e146f21f0e671b2863b9ca",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 3,
+      "null_codes": 0,
+      "requires_review": 2,
+      "workbook_override": null,
+      "cache": "profiles.json#/115",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/51",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 3,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:25.15",
+      "unit": 25,
+      "source": "data/quality-profile-2026/chunk-10.json#/2",
+      "code_line": 1,
+      "sha256": "d5d0add071d034c8653c806468c3628c8c1eccc14dc59f334387414c8caceb9d",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 3,
+      "null_codes": 0,
+      "requires_review": 2,
+      "workbook_override": null,
+      "cache": "profiles.json#/116",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/52",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 3,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:25.16",
+      "unit": 25,
+      "source": "data/quality-profile-2026/chunk-10.json#/3",
+      "code_line": 1,
+      "sha256": "faf36496a8807a29d32569cf3116d05449f85016b3c8d9353f082874c029ad72",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 5,
+      "null_codes": 0,
+      "requires_review": 3,
+      "workbook_override": null,
+      "cache": "profiles.json#/117",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/53",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 5,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:25.17",
+      "unit": 25,
+      "source": "data/quality-profile-2026/chunk-10.json#/4",
+      "code_line": 1,
+      "sha256": "e6c52622ffa8f09ae3652bf7635e5be9f434952f7a400c3aa0db578994945bce",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 7,
+      "null_codes": 0,
+      "requires_review": 6,
+      "workbook_override": null,
+      "cache": "profiles.json#/118",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/54",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 7,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:25.18",
+      "unit": 25,
+      "source": "data/quality-profile-2026/chunk-10.json#/5",
+      "code_line": 1,
+      "sha256": "83a68b335385b39d41a168bea1363e5605cb023b5a436ca3d88e970800b6900f",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 6,
+      "null_codes": 0,
+      "requires_review": 5,
+      "workbook_override": null,
+      "cache": "profiles.json#/119",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/55",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 6,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:25.2",
+      "unit": 25,
+      "source": "data/quality-profile-2026/chunk-10.json#/6",
+      "code_line": 1,
+      "sha256": "bb942a4c12806e0f14600f88c554ffb23c2c541e461a87b228153b6918781c09",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 4,
+      "null_codes": 0,
+      "requires_review": 3,
+      "workbook_override": null,
+      "cache": "profiles.json#/120",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/56",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 4,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:25.3",
+      "unit": 25,
+      "source": "data/quality-profile-2026/chunk-10.json#/7",
+      "code_line": 1,
+      "sha256": "6107e16acd0afaa55428eba3a3d180fc9cf674ba4167168bb5492db8708437d6",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 4,
+      "null_codes": 0,
+      "requires_review": 3,
+      "workbook_override": null,
+      "cache": "profiles.json#/121",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/57",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 4,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:25.4",
+      "unit": 25,
+      "source": "data/quality-profile-2026/chunk-10.json#/8",
+      "code_line": 1,
+      "sha256": "f7b72f892cb144af8a638349bf4156fda455c5caf351be562f490566283e17a1",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 7,
+      "null_codes": 1,
+      "requires_review": 5,
+      "workbook_override": null,
+      "cache": "profiles.json#/122",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/58",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 7,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:25.5",
+      "unit": 25,
+      "source": "data/quality-profile-2026/chunk-10.json#/9",
+      "code_line": 1,
+      "sha256": "141c54cf78f554d2a5a7b2fef73ae109b919caee71810a908d13ad1496100066",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 3,
+      "null_codes": 0,
+      "requires_review": 2,
+      "workbook_override": null,
+      "cache": "profiles.json#/123",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/59",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 3,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:25.6",
+      "unit": 25,
+      "source": "data/quality-profile-2026/chunk-10.json#/10",
+      "code_line": 1,
+      "sha256": "db5639b491c98cedb39204bb468a8b13f9512b0b2b30a46ea480ea0b681d5bc7",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 3,
+      "null_codes": 0,
+      "requires_review": 2,
+      "workbook_override": null,
+      "cache": "profiles.json#/124",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/60",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 3,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:25.7",
+      "unit": 25,
+      "source": "data/quality-profile-2026/chunk-10.json#/11",
+      "code_line": 1,
+      "sha256": "2d786b67d2b32544512d781adb3891ded22d2bc0e07305c2b885bd415060e405",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 4,
+      "null_codes": 0,
+      "requires_review": 3,
+      "workbook_override": null,
+      "cache": "profiles.json#/125",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/61",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 4,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:25.8",
+      "unit": 25,
+      "source": "data/quality-profile-2026/chunk-10.json#/12",
+      "code_line": 1,
+      "sha256": "6311e5a4f4d32aed400498bf0e1e2ffc6ed25ebe1c4b6a0e81bf187eeb8973ad",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 6,
+      "null_codes": 0,
+      "requires_review": 3,
+      "workbook_override": null,
+      "cache": "profiles.json#/126",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/62",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 6,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:25.9",
+      "unit": 25,
+      "source": "data/quality-profile-2026/chunk-10.json#/13",
+      "code_line": 1,
+      "sha256": "8fd6e7749d38d70a1f130b006737326186838e7f833c9e94518a59dfe411fb4d",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 2,
+      "null_codes": 0,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/127",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/63",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 2,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:26.1",
+      "unit": 26,
+      "source": "data/quality-profile-2026/chunk-11.json#/0",
+      "code_line": 1,
+      "sha256": "6db358a062593a50b61cb9203086ebbde3ed4410c299ca3c0aa0d64506d417d4",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 5,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/128",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/64",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 5,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:26.2",
+      "unit": 26,
+      "source": "data/quality-profile-2026/chunk-11.json#/1",
+      "code_line": 1,
+      "sha256": "662e3df5bc5c7b6fd1948e44881c6228cd011636b874e7df230a408e9507f366",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 7,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/129",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/72",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 7,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:26.3",
+      "unit": 26,
+      "source": "data/quality-profile-2026/chunk-11.json#/2",
+      "code_line": 1,
+      "sha256": "ae6b9a9b5858610f710684014ea685579687e70038d8eec157163a63abe88e3a",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 5,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/130",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/73",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 5,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:26.4",
+      "unit": 26,
+      "source": "data/quality-profile-2026/chunk-11.json#/3",
+      "code_line": 1,
+      "sha256": "99fa53937db725bdb8ae4ee391699224febae264dcc6b4cced64b8e769b0de0e",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 3,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/131",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/74",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 3,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:26.5",
+      "unit": 26,
+      "source": "data/quality-profile-2026/chunk-11.json#/4",
+      "code_line": 1,
+      "sha256": "d109d9cefde8d93387a830cbca1d71d0a9ba2b491a848326a925832c2c18c417",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 3,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/132",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/75",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 3,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:26.6",
+      "unit": 26,
+      "source": "data/quality-profile-2026/chunk-11.json#/5",
+      "code_line": 1,
+      "sha256": "ffeb6b055ce27dd2a83f3c54270bba1aec5f0e77bb0a8a22d1de35f4f9d62895",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 6,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/133",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/76",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 6,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:26.7",
+      "unit": 26,
+      "source": "data/quality-profile-2026/chunk-11.json#/6",
+      "code_line": 1,
+      "sha256": "b43771e97355c35ad3cc130deb2e9e5907c7f9469b20009e726f2599af4b563d",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 6,
+      "null_codes": 3,
+      "requires_review": 3,
+      "workbook_override": null,
+      "cache": "profiles.json#/134",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:26.8",
+      "unit": 26,
+      "source": "data/quality-profile-2026/chunk-11.json#/7",
+      "code_line": 1,
+      "sha256": "d1f7f58c29744a974320de4e73c94421b3d66c398546032e7e7125ff3f76b495",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 5,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/135",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/77",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 5,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:26.9",
+      "unit": 26,
+      "source": "data/quality-profile-2026/chunk-11.json#/8",
+      "code_line": 1,
+      "sha256": "a406ce9302fc692b5083c85e148f048e59981370b457c7064d714009c4ad465c",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 5,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/136",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/78",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 5,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:26.10",
+      "unit": 26,
+      "source": "data/quality-profile-2026/chunk-11.json#/9",
+      "code_line": 1,
+      "sha256": "ee7705ab0fbc172a7c3c5fe054385c21234c7f8e7a1f17e48c3565b95b599410",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 6,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/137",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/65",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 6,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:26.11",
+      "unit": 26,
+      "source": "data/quality-profile-2026/chunk-11.json#/10",
+      "code_line": 1,
+      "sha256": "27f62930a71a2c7230b36b7dd0ef7baa56f8a99a5455d2b49fcb0c26acb99021",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 6,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/138",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/66",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 6,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:26.12",
+      "unit": 26,
+      "source": "data/quality-profile-2026/chunk-11.json#/11",
+      "code_line": 1,
+      "sha256": "fcd35187f7766db704e760defae92a9e9f42f1ae311aee994c2b11cf975d4e25",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 5,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/139",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/67",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 5,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:26.13",
+      "unit": 26,
+      "source": "data/quality-profile-2026/chunk-11.json#/12",
+      "code_line": 1,
+      "sha256": "8656a2862be100851e69781ff2788c824ed370b910f8c50b545e80b30f5ded21",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 5,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/140",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/68",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 5,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:26.14",
+      "unit": 26,
+      "source": "data/quality-profile-2026/chunk-11.json#/13",
+      "code_line": 1,
+      "sha256": "b072fc4b66a6caef75a8b3e87211a66fc3ad5783c35f98303526f57d047f68c9",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 5,
+      "null_codes": 1,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/141",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/69",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 5,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:26.15",
+      "unit": 26,
+      "source": "data/quality-profile-2026/chunk-12.json#/0",
+      "code_line": 1,
+      "sha256": "ae05f87c466b9653ac409cbfe4e05fceff40e1e77f0b5408b36a2733d6dd92a5",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 3,
+      "null_codes": 0,
+      "requires_review": 2,
+      "workbook_override": null,
+      "cache": "profiles.json#/142",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/70",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 3,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:26.16",
+      "unit": 26,
+      "source": "data/quality-profile-2026/chunk-12.json#/1",
+      "code_line": 1,
+      "sha256": "3e3615dfaf702bd9ed368a531833935942f46d80e1bd741e0651fcb8b637be23",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 6,
+      "null_codes": 0,
+      "requires_review": 5,
+      "workbook_override": null,
+      "cache": "profiles.json#/143",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/71",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 6,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:27.1",
+      "unit": 27,
+      "source": "data/quality-profile-2026/chunk-12.json#/2",
+      "code_line": 1,
+      "sha256": "7a17d804c805f4b6ae195012237dd8909d99ad5a461bf19946f47ed181bf5ede",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 6,
+      "null_codes": 0,
+      "requires_review": 5,
+      "workbook_override": null,
+      "cache": "profiles.json#/144",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:27.10",
+      "unit": 27,
+      "source": "data/quality-profile-2026/chunk-12.json#/3",
+      "code_line": 1,
+      "sha256": "6dc837ea4824d32d2366bfa5bab5c9c93b7814b5cfd7ec7c5621e0d91716fd69",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 5,
+      "null_codes": 0,
+      "requires_review": 4,
+      "workbook_override": null,
+      "cache": "profiles.json#/145",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:27.11",
+      "unit": 27,
+      "source": "data/quality-profile-2026/chunk-12.json#/4",
+      "code_line": 1,
+      "sha256": "21b971297ae3bbef37370e25515ca551e1a028ee2ae62848666d7a8e232d2e21",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 4,
+      "null_codes": 0,
+      "requires_review": 3,
+      "workbook_override": null,
+      "cache": "profiles.json#/146",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:27.12",
+      "unit": 27,
+      "source": "data/quality-profile-2026/chunk-12.json#/5",
+      "code_line": 1,
+      "sha256": "561d27a7589deb27948de4cfa612509fb8c5663587fd82f6366d327457573bb6",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 6,
+      "null_codes": 0,
+      "requires_review": 5,
+      "workbook_override": "Validitas Asesmen Keperawatan",
+      "cache": "profiles.json#/147",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:27.2",
+      "unit": 27,
+      "source": "data/quality-profile-2026/chunk-12.json#/6",
+      "code_line": 1,
+      "sha256": "f7aedaa3ba3160d5d1e1c4fc0c23d8d33452620058ceadaaf2223d3b4363de61",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 5,
+      "null_codes": 0,
+      "requires_review": 3,
+      "workbook_override": null,
+      "cache": "profiles.json#/148",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/79",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 6,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:27.3",
+      "unit": 27,
+      "source": "data/quality-profile-2026/chunk-12.json#/7",
+      "code_line": 1,
+      "sha256": "1bd647597baa778a87693de56ac4b060c85ba05942e318d06e4c4e8e787b91f4",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 5,
+      "null_codes": 0,
+      "requires_review": 3,
+      "workbook_override": null,
+      "cache": "profiles.json#/149",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:27.4",
+      "unit": 27,
+      "source": "data/quality-profile-2026/chunk-12.json#/8",
+      "code_line": 1,
+      "sha256": "44a3d15a4259265bacc9ee51c0596c63d283016503e1cd744b86f353ab6e1e66",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 5,
+      "null_codes": 0,
+      "requires_review": 4,
+      "workbook_override": null,
+      "cache": "profiles.json#/150",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/80",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 6,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:27.5",
+      "unit": 27,
+      "source": "data/quality-profile-2026/chunk-12.json#/9",
+      "code_line": 1,
+      "sha256": "da4f76e88985d8c3638e22e5b92f068a62c3be2643870d1c45881e46773c5459",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 4,
+      "null_codes": 0,
+      "requires_review": 3,
+      "workbook_override": null,
+      "cache": "profiles.json#/151",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/81",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 5,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:27.6",
+      "unit": 27,
+      "source": "data/quality-profile-2026/chunk-12.json#/10",
+      "code_line": 1,
+      "sha256": "377ca47318b42374bdeea09f52bfc1b30ee782c9711d31d6ffec0a45b9bd74c0",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 2,
+      "null_codes": 0,
+      "requires_review": 1,
+      "workbook_override": "Kekosongan Linen",
+      "cache": "profiles.json#/152",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/82",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 4,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:27.7",
+      "unit": 27,
+      "source": "data/quality-profile-2026/chunk-12.json#/11",
+      "code_line": 1,
+      "sha256": "29fd335c440505c41f9ce7db0755dcee4eb4e2983189d51d8ca2f28697831bc3",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 2,
+      "null_codes": 0,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/153",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/83",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 4,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:27.8",
+      "unit": 27,
+      "source": "data/quality-profile-2026/chunk-12.json#/12",
+      "code_line": 1,
+      "sha256": "be9881ffa4cac37787a56248eeff07ae2a4ad472069772a9595375018464f4bd",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 5,
+      "null_codes": 0,
+      "requires_review": 4,
+      "workbook_override": null,
+      "cache": "profiles.json#/154",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:27.9",
+      "unit": 27,
+      "source": "data/quality-profile-2026/chunk-12.json#/13",
+      "code_line": 1,
+      "sha256": "20888f5e7e98c2a8746b45d559c19b96e10efa2dd9c6398599cd46a4cc570be8",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 5,
+      "null_codes": 2,
+      "requires_review": 2,
+      "workbook_override": null,
+      "cache": "profiles.json#/155",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:28.1",
+      "unit": 28,
+      "source": "data/quality-profile-2026/chunk-12.json#/14",
+      "code_line": 1,
+      "sha256": "43fca24577d8742e438f71a9c9efd64ec1371f37d4c2eedd18b3b82a15e30662",
+      "grain": "activity",
+      "kind": "ratio",
+      "initial_dropdown": false,
+      "choices": 5,
+      "null_codes": 0,
+      "requires_review": 4,
+      "workbook_override": null,
+      "cache": "profiles.json#/156",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:29.1",
+      "unit": 29,
+      "source": "data/quality-profile-2026/chunk-12.json#/15",
+      "code_line": 1,
+      "sha256": "7f25f06972d37dedd2f36439bfe28d1f40fb9a43ffac4004531c0b74412fc62d",
+      "grain": "event",
+      "kind": "ratio",
+      "initial_dropdown": false,
+      "choices": 5,
+      "null_codes": 0,
+      "requires_review": 4,
+      "workbook_override": null,
+      "cache": "profiles.json#/157",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/84",
+        "kind": "ratio",
+        "dropdown": false,
+        "choices": 6,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:29.2",
+      "unit": 29,
+      "source": "data/quality-profile-2026/chunk-12.json#/16",
+      "code_line": 1,
+      "sha256": "378d5a7004625fb62558dcb8a2c1310ddff09df560e58dd1c1b9ee5781bc251d",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 2,
+      "null_codes": 0,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/158",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:30.1",
+      "unit": 30,
+      "source": "data/quality-profile-2026/chunk-12.json#/17",
+      "code_line": 1,
+      "sha256": "527b6640b9c76d642cdeed1a6002f147927052b44a4f7d7960b52a495f820d92",
+      "grain": "activity",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 5,
+      "null_codes": 0,
+      "requires_review": 4,
+      "workbook_override": null,
+      "cache": "profiles.json#/159",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:30.2",
+      "unit": 30,
+      "source": "data/quality-profile-2026/chunk-12.json#/18",
+      "code_line": 1,
+      "sha256": "f4b936b061f5aaeb1c3a615c8a5da18c8c9f7e75e63f0f3eff20930e9072ea98",
+      "grain": "activity",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 4,
+      "null_codes": 0,
+      "requires_review": 3,
+      "workbook_override": null,
+      "cache": "profiles.json#/160",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:30.3",
+      "unit": 30,
+      "source": "data/quality-profile-2026/chunk-12.json#/19",
+      "code_line": 1,
+      "sha256": "504272c6818a7a8d19a5916e70e21c3e27761fa96be4cda6fd465045f01e9831",
+      "grain": "activity",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 5,
+      "null_codes": 0,
+      "requires_review": 4,
+      "workbook_override": null,
+      "cache": "profiles.json#/161",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:30.4",
+      "unit": 30,
+      "source": "data/quality-profile-2026/chunk-12.json#/20",
+      "code_line": 1,
+      "sha256": "3a2f4bcacb31bc80a11777e62a67316650269831cff6a72ca0bd1c7978e1f782",
+      "grain": "activity",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 4,
+      "null_codes": 0,
+      "requires_review": 2,
+      "workbook_override": null,
+      "cache": "profiles.json#/162",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:30.5",
+      "unit": 30,
+      "source": "data/quality-profile-2026/chunk-12.json#/21",
+      "code_line": 1,
+      "sha256": "4bb8d8109f45acf0bdb4348ff97027b6ca296653c8d67d5dca8e17a303b325d3",
+      "grain": "activity",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 5,
+      "null_codes": 0,
+      "requires_review": 4,
+      "workbook_override": null,
+      "cache": "profiles.json#/163",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:31.1",
+      "unit": 31,
+      "source": "data/quality-profile-2026/chunk-12.json#/22",
+      "code_line": 1,
+      "sha256": "c15fcb4f0b227eab265dec3d239323e5c122afd152acb4d6aca753a1b9003b1d",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 5,
+      "null_codes": 0,
+      "requires_review": 4,
+      "workbook_override": null,
+      "cache": "profiles.json#/164",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:32.1",
+      "unit": 32,
+      "source": "data/quality-profile-2026/chunk-12.json#/23",
+      "code_line": 1,
+      "sha256": "f9552fe47256536f7de321965a4f807d890ae30e595f198bf4674270bbc2dd84",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 2,
+      "null_codes": 0,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/165",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:33.1",
+      "unit": 33,
+      "source": "data/quality-profile-2026/chunk-12.json#/24",
+      "code_line": 1,
+      "sha256": "af74b7afc64d291d286a8b03c8e514dc1457d911e5ba6ce1be61f1b359ece80c",
+      "grain": "activity",
+      "kind": "ratio",
+      "initial_dropdown": false,
+      "choices": 7,
+      "null_codes": 0,
+      "requires_review": 6,
+      "workbook_override": null,
+      "cache": "profiles.json#/166",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:33.2",
+      "unit": 33,
+      "source": "data/quality-profile-2026/chunk-12.json#/25",
+      "code_line": 1,
+      "sha256": "18615658d9466446b0a56e469a896c87e2174ebbad0928968b76aaade1e4e5c6",
+      "grain": "event",
+      "kind": "ratio",
+      "initial_dropdown": false,
+      "choices": 6,
+      "null_codes": 0,
+      "requires_review": 5,
+      "workbook_override": null,
+      "cache": "profiles.json#/167",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:33.3",
+      "unit": 33,
+      "source": "data/quality-profile-2026/chunk-12.json#/26",
+      "code_line": 1,
+      "sha256": "e9be4736033945d030d876ce70426f0367fcba2d7d9ef6278911e356f847fd76",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 6,
+      "null_codes": 0,
+      "requires_review": 5,
+      "workbook_override": null,
+      "cache": "profiles.json#/168",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:33.4",
+      "unit": 33,
+      "source": "data/quality-profile-2026/chunk-12.json#/27",
+      "code_line": 1,
+      "sha256": "a6bb4b14fae628b3eb82c6b1a8fe631a85199fe8eab0c498ba25d39cddba2728",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 6,
+      "null_codes": 0,
+      "requires_review": 5,
+      "workbook_override": null,
+      "cache": "profiles.json#/169",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:34.1",
+      "unit": 34,
+      "source": "data/quality-profile-2026/chunk-12.json#/28",
+      "code_line": 1,
+      "sha256": "d8a9d53d3eac4572c57a8abd085e63cc1a10344cca12a9e63427479809b6ba36",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 6,
+      "null_codes": 0,
+      "requires_review": 4,
+      "workbook_override": null,
+      "cache": "profiles.json#/170",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:34.2",
+      "unit": 34,
+      "source": "data/quality-profile-2026/chunk-12.json#/29",
+      "code_line": 1,
+      "sha256": "4ec675a30307d72a50ed8d71ce22d6bd8dcc1f75500bed04b6684b829403b23a",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 5,
+      "null_codes": 0,
+      "requires_review": 4,
+      "workbook_override": null,
+      "cache": "profiles.json#/171",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:34.3",
+      "unit": 34,
+      "source": "data/quality-profile-2026/chunk-12.json#/30",
+      "code_line": 1,
+      "sha256": "58f4a08759a4b88e7731dfb2457f66de94ed98b96bb732a531828d89c19a6ffa",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 4,
+      "null_codes": 0,
+      "requires_review": 3,
+      "workbook_override": null,
+      "cache": "profiles.json#/172",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:34.4",
+      "unit": 34,
+      "source": "data/quality-profile-2026/chunk-12.json#/31",
+      "code_line": 1,
+      "sha256": "4ef12daa7273ebe95f414a12d669bd896519d193c09b0f83b61f29508d16b728",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 4,
+      "null_codes": 0,
+      "requires_review": 3,
+      "workbook_override": null,
+      "cache": "profiles.json#/173",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:34.5",
+      "unit": 34,
+      "source": "data/quality-profile-2026/chunk-12.json#/32",
+      "code_line": 1,
+      "sha256": "400036cbfe4d96d0e87854fec15b32ed0f41ff5bf90ad3d36eb2f64c267abed7",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 5,
+      "null_codes": 0,
+      "requires_review": 3,
+      "workbook_override": null,
+      "cache": "profiles.json#/174",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:34.6",
+      "unit": 34,
+      "source": "data/quality-profile-2026/chunk-12.json#/33",
+      "code_line": 1,
+      "sha256": "e5d8876c1bfcd281ecce92010feef3494170bf2dcfd7843802025f0af0d50b3f",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 4,
+      "null_codes": 0,
+      "requires_review": 3,
+      "workbook_override": null,
+      "cache": "profiles.json#/175",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:35.1",
+      "unit": 35,
+      "source": "data/quality-profile-2026/chunk-12.json#/34",
+      "code_line": 1,
+      "sha256": "f4815d704198e9238bfbc9a03fbbd931e4b91ee35f4a0d3bbd2a0a3ace027d36",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 10,
+      "null_codes": 0,
+      "requires_review": 9,
+      "workbook_override": null,
+      "cache": "profiles.json#/176",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:35.2",
+      "unit": 35,
+      "source": "data/quality-profile-2026/chunk-12.json#/35",
+      "code_line": 1,
+      "sha256": "284daaf78f5991de772a4945b0cb059fc65bb1871fcdc8f87908cb338c179e3f",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 6,
+      "null_codes": 0,
+      "requires_review": 4,
+      "workbook_override": null,
+      "cache": "profiles.json#/177",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:36.1",
+      "unit": 36,
+      "source": "data/quality-profile-2026/chunk-12.json#/36",
+      "code_line": 1,
+      "sha256": "cae10e374db5eadc305662c4dcf484af04257f6381265cb078d0d467068a3fbe",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 5,
+      "null_codes": 0,
+      "requires_review": 4,
+      "workbook_override": null,
+      "cache": "profiles.json#/178",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:37.1",
+      "unit": 37,
+      "source": "data/quality-profile-2026/chunk-12.json#/37",
+      "code_line": 1,
+      "sha256": "fecce85b6fc82cd4d2235750d200105c7591fadd187ae8255c1f0ef8576e410c",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 6,
+      "null_codes": 1,
+      "requires_review": 5,
+      "workbook_override": null,
+      "cache": "profiles.json#/179",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:37.2",
+      "unit": 37,
+      "source": "data/quality-profile-2026/chunk-12.json#/38",
+      "code_line": 1,
+      "sha256": "3b85f9d2a712db4aca46f92dcea2c7a056ff362b3695fd89c34cec0a46995ca7",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 5,
+      "null_codes": 0,
+      "requires_review": 4,
+      "workbook_override": null,
+      "cache": "profiles.json#/180",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:37.3",
+      "unit": 37,
+      "source": "data/quality-profile-2026/chunk-12.json#/39",
+      "code_line": 1,
+      "sha256": "1367176962c95bf9b395dcc1bb583c5c5dbdd0d9b862261412f44dcb82ee2d04",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 2,
+      "null_codes": 0,
+      "requires_review": 1,
+      "workbook_override": null,
+      "cache": "profiles.json#/181",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:37.4",
+      "unit": 37,
+      "source": "data/quality-profile-2026/chunk-12.json#/40",
+      "code_line": 1,
+      "sha256": "87f1a84fbf9389acf6c5d160dcbae49f84e371457dbe803abb880149c2398e10",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 5,
+      "null_codes": 0,
+      "requires_review": 4,
+      "workbook_override": null,
+      "cache": "profiles.json#/182",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:37.5",
+      "unit": 37,
+      "source": "data/quality-profile-2026/chunk-12.json#/41",
+      "code_line": 1,
+      "sha256": "60aa181daa04fc7a79be1a00c56cb24fe700e5165a966da49fbf144e9c4ebbac",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 5,
+      "null_codes": 0,
+      "requires_review": 4,
+      "workbook_override": null,
+      "cache": "profiles.json#/183",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified",
+      "replay": {
+        "cache": "revised-forms.json#/85",
+        "kind": "ratio",
+        "dropdown": true,
+        "choices": 7,
+        "test": "revised_quality_profiles"
+      }
+    },
+    {
+      "id": "2026:37.6",
+      "unit": 37,
+      "source": "data/quality-profile-2026/chunk-12.json#/42",
+      "code_line": 1,
+      "sha256": "b9879016b35736f2e0366b05bbc52520f51ba074f145352da6710095b329434b",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 6,
+      "null_codes": 3,
+      "requires_review": 3,
+      "workbook_override": null,
+      "cache": "profiles.json#/184",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:37.7",
+      "unit": 37,
+      "source": "data/quality-profile-2026/chunk-12.json#/43",
+      "code_line": 1,
+      "sha256": "dc4a23f4e5c18668caedd67b8f20bacab61e03faaaa47dc4e749a5905cdf31b2",
+      "grain": "activity",
+      "kind": "ratio",
+      "initial_dropdown": false,
+      "choices": 4,
+      "null_codes": 1,
+      "requires_review": 3,
+      "workbook_override": null,
+      "cache": "profiles.json#/185",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:37.8",
+      "unit": 37,
+      "source": "data/quality-profile-2026/chunk-12.json#/44",
+      "code_line": 1,
+      "sha256": "dcff9eee4efcbc9e8f1f1dce1d91a29d9aa94ed24d06b14668d4bab79600b66c",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 6,
+      "null_codes": 0,
+      "requires_review": 5,
+      "workbook_override": null,
+      "cache": "profiles.json#/186",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:37.9",
+      "unit": 37,
+      "source": "data/quality-profile-2026/chunk-12.json#/45",
+      "code_line": 1,
+      "sha256": "c2f1590ee17fa44f5649e1e7f8bd845ee0ea2628f9e56b89377062c0aa3a7d13",
+      "grain": "patient_episode",
+      "kind": "ratio",
+      "initial_dropdown": true,
+      "choices": 7,
+      "null_codes": 1,
+      "requires_review": 6,
+      "workbook_override": null,
+      "cache": "profiles.json#/187",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    },
+    {
+      "id": "2026:38.1",
+      "unit": 38,
+      "source": "data/quality-profile-2026/chunk-12.json#/46",
+      "code_line": 1,
+      "sha256": "91e372ed4174cc7ae80186ba59e543f8e4a7fa7c5f1572a179da1a7a20a480ee",
+      "grain": "activity",
+      "kind": "ratio",
+      "initial_dropdown": false,
+      "choices": 0,
+      "null_codes": 0,
+      "requires_review": 0,
+      "workbook_override": null,
+      "cache": "profiles.json#/188",
+      "tests": [
+        "all_quality_profiles",
+        "individual_observations"
+      ],
+      "runtime": "unverified"
+    }
+  ],
+  "reference_sql_slices": [
+    [
+      "supabase/migrations/20261126110000_repair_pediatric_workbook_indicators.sql",
+      "c71802b933d9613ba1d28885a67222f7599251d3",
+      50
+    ],
+    [
+      "supabase/migrations/20261126113000_reconcile_isolasi_workbook_choices.sql",
+      "860062d0decc680775833b93006c853103f2c900",
+      35
+    ],
+    [
+      "supabase/migrations/20261126130000_repair_room_workbook_imports.sql",
+      "71cfad70f32c35071fa3f521cc42f73746bb1a4c",
+      82
+    ]
+  ],
+  "reference_sql_scope": "Pinned metadata statements only, inclusive from line 1 to the stated line. Additional tests preserve both versions. This is not the effective published database."
+}

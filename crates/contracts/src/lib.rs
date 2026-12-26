@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 pub mod access;
+pub mod appearance;
 pub mod navigation;
 
 /// Source registry navigation eligibility only. Never use as database authorization.

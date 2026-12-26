@@ -37,7 +37,7 @@ def cloudflare():
     return {
         "cloudflare.fetch_redirect_error": "fetch_redirect_error" in (settings.get("compatibility_flags") or []),
         "cloudflare.managed_auth_hyperdrive": "MANAGED_AUTH_HYPERDRIVE" in bindings,
-        "cloudflare.auth_rate_limiter": "FIREBASE_AUTH_RATE_LIMITER" in bindings,
+        "cloudflare.auth_rate_limiter": "MANAGED_AUTH_RATE_LIMITER" in bindings,
         "cloudflare.logs": logs.get("enabled", observability.get("enabled")) is True,
     }
 
@@ -46,12 +46,6 @@ def neon():
     url = os.environ["AUREKA_NEON_AUTH_URL"].rstrip("/") + "/.well-known/jwks.json"
     keys = json.loads(get(url)).get("keys")
     return {"neon_auth.jwks": isinstance(keys, list) and bool(keys)}
-
-
-def supabase():
-    url = os.environ["AUREKA_SUPABASE_URL"].rstrip("/") + "/auth/v1/health"
-    get(url, {"apikey": os.environ["AUREKA_SUPABASE_PUBLISHABLE_KEY"]})
-    return {"supabase.auth_health": True}
 
 
 def pages():
@@ -65,7 +59,7 @@ def pages():
 
 def main():
     results = {}
-    for check in (cloudflare, neon, supabase, pages):
+    for check in (cloudflare, neon, pages):
         try:
             results.update(check())
         except (KeyError, TypeError, AttributeError, ValueError, URLError, OSError):

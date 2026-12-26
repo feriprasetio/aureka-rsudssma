@@ -41,8 +41,7 @@ def approval():
 def metadata(old, payload, baseline, sha):
     result = rel.metadata(old, payload, baseline, sha)
     # The full-release helper validates binding types, origin IDs and runtime
-    # compatibility. Replace ALL overrides: transport repair preserves flags,
-    # secrets and provider, including absence of the new Supabase login flag.
+    # compatibility. Replace ALL overrides: transport repair preserves flags and secrets.
     result["bindings"] = [{"name": k, "type": "inherit", "version_id": baseline}
                           for k in sorted(rel.bindings(old))]
     result["annotations"]["workers/message"] = "Owner-approved Worker transport recovery only"
@@ -121,7 +120,7 @@ def main():
     manifest, payload = u.candidate(args.artifact, a["candidate_sha"], a["zip_sha256"])
     check(manifest.get("worker_sha256") == a["worker_sha256"]
           and manifest.get("pages_sha256") == a["pages_sha256"]
-          and manifest.get("auth_provider") == "supabase", "Approved artifact digest differs")
+          and manifest.get("auth_provider") is None, "Approved artifact digest differs")
     if args.apply:
         check(os.environ.get("CLOUDFLARE_ACCOUNT_ID") == rel.ACCOUNT, "Wrong or missing Cloudflare account")
         apply(rel.Cloudflare(os.environ.get("CLOUDFLARE_API_TOKEN")), a, payload)

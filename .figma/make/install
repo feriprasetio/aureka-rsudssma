@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+export PATH="$HOME/.cargo/bin:$PATH"
+
+if ! command -v rustup >/dev/null 2>&1; then
+  curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | \
+    sh -s -- -y --default-toolchain 1.100.1 --profile minimal --target wasm32-unknown-unknown --no-modify-path
+else
+  rustup toolchain install 1.100.1 --profile minimal --target wasm32-unknown-unknown --no-self-update
+  rustup default 1.100.1
+fi
+
+rustup target add wasm32-unknown-unknown
+if ! command -v trunk >/dev/null 2>&1; then
+  cargo install --locked trunk
+fi

@@ -40,6 +40,22 @@ pub(crate) fn respond(value: Value, status: u16, cors: bool) -> Result<Response>
     }
     Ok(r)
 }
+pub(crate) fn preflight(cors: bool) -> Result<Response> {
+    let mut r = Response::empty()?.with_status(204);
+    let h = r.headers_mut();
+    h.set("Cache-Control", "no-store, max-age=0")?;
+    h.set("X-Content-Type-Options", "nosniff")?;
+    h.set("Vary", "Origin")?;
+    if cors {
+        h.set("Access-Control-Allow-Origin", ORIGIN)?;
+        h.set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")?;
+        h.set(
+            "Access-Control-Allow-Headers",
+            "authorization, content-type",
+        )?;
+    }
+    Ok(r)
+}
 pub(crate) fn fail(err: AuthError, cors: bool) -> Result<Response> {
     let (status, code) = match err {
         AuthError::Invalid => (400, "invalid_request"),
@@ -105,6 +121,16 @@ pub(crate) async fn connect_binding(
     });
     Ok(client)
 }
+pub(crate) fn session_digest(bearer: &str) -> String {
+    use sha2::{Digest, Sha256};
+    use std::fmt::Write;
+    let mut digest = String::with_capacity(64);
+    for b in Sha256::digest(bearer.as_bytes()) {
+        let _ = write!(digest, "{b:02x}");
+    }
+    digest
+}
+
 pub(crate) fn token(req: &Request) -> std::result::Result<String, AuthError> {
     let value = req
         .headers()

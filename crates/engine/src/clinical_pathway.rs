@@ -75,7 +75,7 @@ pub struct PathwayInput {
     pub patient_episodes: Vec<EpisodeObservation>,
 }
 
-#[derive(Debug, Default, PartialEq, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
 pub struct Rate {
     pub numerator: usize,
     pub denominator: usize,
@@ -92,7 +92,7 @@ impl Rate {
     }
 }
 
-#[derive(Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct InmRate {
     #[serde(flatten)]
@@ -101,7 +101,7 @@ pub struct InmRate {
     pub achieved: Option<bool>,
 }
 
-#[derive(Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PathwayMetrics {
     pub official_inm_ppa: InmRate,

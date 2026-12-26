@@ -1,4 +1,4 @@
-"""Gated deployment of the exact paired Supabase candidate; no rebuilds or DB writes."""
+"""Gated deployment of the exact paired Neon Auth candidate; no rebuilds or DB writes."""
 import argparse
 import base64
 import importlib.util
@@ -23,17 +23,13 @@ ORIGIN = u.PAGES_ORIGIN
 ACCOUNT = "321e60751eb12c993adbe08ea5b563db"
 UUID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 CONFIG_KEYS = ("compatibility_date", "compatibility_flags", "placement", "limits", "usage_model", "cache_options")
+APPROVED_DB_HOST = "ep-bold-mode-bip987bx.c-5.ap-southeast-1.aws.neon.tech"
 HYPERDRIVES = {
     "HYPERDRIVE": ("daf8982267164f98a6d87b4d0d2b1cf1", "aureka_readiness_runtime"),
     "MANAGED_AUTH_HYPERDRIVE": ("bb159f591b2642d9a800e7f6e759701c", "aureka_managed_auth_runtime"),
-    "FIREBASE_AUTH_HYPERDRIVE": ("bb159f591b2642d9a800e7f6e759701c", "aureka_managed_auth_runtime"),
 }
 FLAGS = {
-    "AUREKA_STAFF_AUTH_PROVIDER": "supabase",
     "AUREKA_MANAGED_AUTH_ENABLED": "1",
-    "AUREKA_SUPABASE_MANAGED_LOGIN_ENABLED": "1",
-    "AUREKA_SUPABASE_USERNAME_ENABLED": "0",
-    "AUREKA_SUPABASE_RECOVERY_ENABLED": "0",
 }
 REPO = Path(__file__).resolve().parents[1]
 
@@ -61,8 +57,8 @@ def unpack_pages(data, target, sha):
     check({"index.html", "_worker.js", "_routes.json", "_headers", "managed-auth.js",
            "aureka-build.txt"} <= seen, "Incomplete Pages candidate")
     check((target / "aureka-build.txt").read_text().strip() == sha, "Pages build marker mismatch")
-    check("/api/v1/managed/supabase-login" in (target / "managed-auth.js").read_text(),
-          "Supabase form missing from exact Pages candidate")
+    check("/api/v1/managed/session" in (target / "managed-auth.js").read_text(),
+          "Neon Auth form missing from exact Pages candidate")
 
 
 def bindings(version):
@@ -81,9 +77,7 @@ def metadata(old, payload, baseline, sha):
     check(old.get("compatibility_date") == "2026-12-10"
           and u.REQUIRED_COMPATIBILITY_FLAG in (old.get("compatibility_flags") or []),
           "Unexpected runtime compatibility")
-    check(old_bindings.get("AUREKA_STAFF_AUTH_PROVIDER", {}).get("text") == "supabase",
-          "Existing provider is not Supabase; separate approval needed")
-    # Only these five reviewed flags change; everything else including secrets
+    # Only the reviewed flags change; everything else including secrets
     # inherits from the *active* production version, not the latest upload.
     result = {
         "main_module": "index.js",
@@ -92,7 +86,7 @@ def metadata(old, payload, baseline, sha):
                     + [{"name": k, "type": "plain_text", "text": v}
                        for k, v in sorted(FLAGS.items())],
         "annotations": {"workers/commit_sha": sha,
-                        "workers/message": "Approved paired Supabase release"},
+                        "workers/message": "Approved paired Neon Auth release"},
         "modules": [{"name": name, "content_type": kind,
                      "content_base64": base64.b64encode(payload[name]).decode("ascii")}
                     for name, kind in u.MODULES.items()],
@@ -160,14 +154,35 @@ def active_version(deployment):
     return versions[0]["version_id"]
 
 
-def verify_origin(cf):
-    for hid, role in set(HYPERDRIVES.values()):
+def verify_origin(cf, version=None):
+    origins = set(HYPERDRIVES.values())
+    if version is not None:
+        existing = bindings(version)
+        for flag, binding, limiter, role in (
+            ("AUREKA_QUALITY_CATALOG_ENABLED", "WORKSHEET_HYPERDRIVE", "CATALOG_RATE_LIMITER", "aureka_worksheet_runtime"),
+            ("AUREKA_EPISODE_DRAFTS_ENABLED", "EPISODE_HYPERDRIVE", "EPISODE_RATE_LIMITER", "aureka_episode_runtime"),
+        ):
+            setting = existing.get(flag)
+            if setting is not None:
+                check(setting.get("type") == "plain_text" and setting.get("text") in ("0", "1"),
+                      "Invalid clinical feature flag")
+            active_flag = setting is not None and setting["text"] == "1"
+            if active_flag:
+                check(existing.get(limiter, {}).get("type") == "ratelimit",
+                      "Missing clinical rate limiter")
+            if active_flag or binding in existing:
+                resource = existing.get(binding, {})
+                hid = resource.get("id")
+                check(resource.get("type") == "hyperdrive" and isinstance(hid, str)
+                      and re.fullmatch("[a-f0-9]{32}", hid), "Missing clinical Hyperdrive")
+                origins.add((hid, role))
+    for hid, role in origins:
         h = cf.call("/hyperdrive/configs/" + hid)
         check(h.get("caching", {}).get("disabled") is True
               and h.get("mtls", {}).get("sslmode") in ("require", "verify-ca", "verify-full")
               and h.get("origin", {}).get("user") == role
               and h.get("origin", {}).get("database") == "neondb"
-              and h.get("origin", {}).get("host") == "ep-bold-mode-bip987bx.c-5.ap-southeast-1.aws.neon.tech",
+              and h.get("origin", {}).get("host") == APPROVED_DB_HOST,
               "Hyperdrive origin configuration does not match approved runtime")
 
 
@@ -212,8 +227,8 @@ def execute(cf, args, manifest, payload, pages_dir):
           "Pages service binding differs")
     subdomain = cf.call(SCRIPT + "/subdomain")
     check(subdomain.get("previews_enabled") is False, "Worker previews must remain disabled")
-    verify_origin(cf)
     old = cf.call(WORKER + "/versions/" + args.expected_active)
+    verify_origin(cf, old)
     upload = metadata(old, payload, args.expected_active, args.sha)
     check(active(cf) == live and cf.call(WORKER + "/versions/latest")["id"] == args.expected_latest,
           "Concurrent Worker change before upload")
@@ -284,7 +299,8 @@ def main():
     p.add_argument("--apply", action="store_true")
     a = p.parse_args()
     manifest, payload = u.candidate(a.artifact, a.sha, a.zip_sha256)
-    check(manifest.get("auth_provider") == "supabase", "Not the paired Supabase candidate")
+    check(manifest.get("auth_provider") is None and manifest.get("neon_auth_url") == u.NEON_ORIGIN,
+          "Not the paired Neon Auth candidate")
     with tempfile.TemporaryDirectory() as temp:
         root = Path(temp)
         with zipfile.ZipFile(a.artifact) as z:

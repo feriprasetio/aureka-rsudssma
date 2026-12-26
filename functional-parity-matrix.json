@@ -1,21 +1,1206 @@
 {
   "integration_read_only_preflight": {
     "status": "candidate",
-    "target_parent_sha": "6965ae31efe22e6c58f048dd0cbf1c18444d275f",
+    "target_parent_sha": "405d571314d7630b4bbb049cef1f30af88866b73",
     "audit_baseline_sha": "9f3bb0428647a9c176c7488734ea10c7cd9a8494",
-    "scope": "Read-only Worker settings, auth service availability and exact Pages build marker checks.",
+    "scope": "Read-only 3-platform preflight for Cloudflare Worker settings (MANAGED_AUTH_HYPERDRIVE/MANAGED_AUTH_RATE_LIMITER), Neon Auth JWKS availability, and exact GitHub Pages build marker.",
     "changed_files": [
       ".github/workflows/integration-preflight.yml",
       "scripts/integration-preflight.py",
       "migration-state.json",
       "functional-parity-matrix.json"
     ],
-    "verification": "Local mocked preflight checks. Live integration and CI evidence pending.",
+    "verification": "python3 -m py_compile scripts/integration-preflight.py + live read-only Neon JWKS & Pages build check",
     "remaining": [
       "Validate approved Worker recovery and capture phase logs",
       "Run Neon catalog and scoped authorization rehearsal using existing repository verification",
       "Verify staff login and logout with approved accounts"
     ],
+    "release_allowed": false
+  },
+  "staff_session_continuity": {
+    "status": "implemented_pending_ci",
+    "release_allowed": false,
+    "base": "23cd8b2b27e8a6f4ce1957b7625db1130159f515",
+    "target_sha": "e8297f96b75e6ad35ce6e696331fa50f591cdbb3",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "changed_files": [
+      "apps/web/managed-auth/session-handoff.js",
+      "apps/web/managed-auth/supabase-panel.js",
+      "apps/web/src/main.rs",
+      "apps/web/src/native_session_client.rs",
+      "apps/web/style.css",
+      "apps/web/write-csp.py",
+      "audit/browser-github-production.mjs",
+      "audit/supabase-managed-panel.test.mjs",
+      "docs/SUPABASE_MANAGED_LOGIN_CUTOVER.md",
+      "functional-parity-matrix.json",
+      "migration-state.json"
+    ],
+    "scope": "Maintain staff login on resize. Verify same-entry reload against the active endpoint, enforce the existing deadline, permit same-account reauthentication and keep explicit revocation.",
+    "commands": [
+      "cargo fmt --all --check",
+      "cargo clippy --locked --workspace --all-targets -- -D warnings",
+      "cargo test --locked --workspace",
+      "cargo clippy --locked -p aureka-web --target wasm32-unknown-unknown --all-targets -- -D warnings",
+      "cargo clippy --locked -p aureka-web --target wasm32-unknown-unknown --features quality-ci --all-targets -- -D warnings",
+      "node --test audit/managed-auth-panel.test.mjs audit/supabase-managed-panel.test.mjs audit/github-auth-gateway.test.mjs",
+      "bash scripts/build-pages-preview.sh",
+      "python3 audit/prepare-github-pages-release.py",
+      "node --check audit/browser-github-production.mjs",
+      "git diff --cached --check",
+      "git diff --cached | gitleaks stdin --no-banner --redact=100"
+    ],
+    "evidence": [
+      "audit/browser-github-production.mjs",
+      "audit/supabase-managed-panel.test.mjs",
+      "docs/SUPABASE_MANAGED_LOGIN_CUTOVER.md"
+    ],
+    "prior_ci": "Base PR #305. Synthetic Chromium smoke passed two reloads, four resizes, isolated tab, manual sign-out, rotation, denial and expiry. Repeat on final head with one additional transient reload test.",
+    "remaining": [
+      "A new login is required when handoff is unsupported or verification fails. No server TTL extension, credential persistence, clinical activation or real-account acceptance."
+    ],
+    "next_gate": "Check required Rust and Worker tests plus authenticated staff build. Confirm live Pages staff SHA after merge."
+  },
+  "workspace_ui_accessibility": {
+    "status": "implemented_pending_ci",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "base": "27d73f65d980c9b2f24b6944e1482f098877c35c",
+    "target_sha": "7f21a9baa56fbc2fb3260d6df55ea7a696e471c6",
+    "release_allowed": false,
+    "changed_files": [
+      "apps/web/managed-auth/supabase-panel.js",
+      "apps/web/style.css",
+      "apps/web/workspace-shell.js",
+      "audit/browser-github-production.mjs",
+      "functional-parity-matrix.json",
+      "migration-state.json"
+    ],
+    "scope": "Follow-up to #305. Prevent a desktop rail transition over narrow content while retaining user-triggered drawer motion. Align the new session warning and dialog with the shell. Keep authentication and session lifecycle unchanged.",
+    "verification": [
+      "cargo fmt --all --check",
+      "cargo clippy --locked --workspace --all-targets -- -D warnings",
+      "cargo test --locked --workspace",
+      "cargo clippy --locked -p aureka-web --target wasm32-unknown-unknown --all-targets -- -D warnings",
+      "trunk build --release",
+      "node audit/browser-workspace-layout.mjs",
+      "node --test audit/supabase-managed-panel.test.mjs"
+    ],
+    "evidence": "Desktop to 320/390/768/959 px, three rounds per width, no visible navigation on resize. Explicit open and close have 200 ms transforms, none with reduced motion. Added a staff regression immediately after viewport change.",
+    "ci": "https://github.com/feriprasetio/aureka-rsudssma/pull/306",
+    "blockers": [
+      "Operational parity, protected validation and release approval remain separate."
+    ],
+    "next_gate": "Required branch checks and isolated GitHub Pages regressions."
+  },
+  "worksheet_excel_view": {
+    "status": "INCOMPLETE",
+    "release_allowed": false,
+    "base": "37f8f79350dee2899c374122853c931d6fa93dac",
+    "target_sha": "6a6f38ee9f4aaf5d22f339d13bba75c537f62868",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "changed_files": [
+      "apps/web/src/main.rs",
+      "apps/web/src/workbook_workspace.rs",
+      "apps/web/src/worksheet_import.rs",
+      "apps/web/style.css",
+      "apps/web/workspace-shell.js",
+      "apps/workbook/src/display.rs",
+      "apps/workbook/src/lib.rs",
+      "audit/browser-github-production.mjs",
+      "audit/synthetic-workbook.py",
+      "functional-parity-matrix.json",
+      "migration-state.json"
+    ],
+    "scope": "Local XLSX table view on the nine registered staff import destinations. Select visible sheet and header, inspect and replace or restore the on-screen table. Preserve the mounted server register and metadata-only CLI.",
+    "commands": [
+      "cargo fmt --all --check",
+      "cargo clippy --locked --workspace --all-targets -- -D warnings",
+      "cargo test --locked --workspace",
+      "cargo clippy --locked -p aureka-web --target wasm32-unknown-unknown --all-targets -- -D warnings",
+      "cargo clippy --locked -p aureka-web --target wasm32-unknown-unknown --features quality-ci --all-targets -- -D warnings",
+      "bash scripts/build-pages-preview.sh",
+      "python3 audit/prepare-github-pages-release.py",
+      "node --check audit/browser-github-production.mjs",
+      "git diff --cached --check",
+      "git diff --cached | gitleaks stdin --no-banner --redact=100"
+    ],
+    "evidence": [
+      "apps/workbook/src/display.rs",
+      "audit/synthetic-workbook.py",
+      "audit/browser-github-production.mjs"
+    ],
+    "prior_ci": "PR #304 initial head 0efab0a6dfb2857f351221f31b9908a9f4e6be02. Local synthetic browser test detected a disabled pagination action. Recheck on the updated head, including workflow github-pages-preview.yml. No production write or parity claim.",
+    "remaining": [
+      "Workbook data is transient and local to the current worksheet. No server import or clinical validation.",
+      "Existing evidence and authorization gates for clinical production remain unchanged."
+    ],
+    "next_gate": "Verify native, WASM and browser checks on the final PR head and confirm the main staff Pages release marker."
+  },
+  "workspace_tables": {
+    "status": "INCOMPLETE",
+    "release_allowed": false,
+    "base": "9d1afe892972ac7b9acac0d8c1591fcce4249dac",
+    "target_sha": "cf266edcbcff391eb4a58fce0437c4ac7f362e68",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "changed_files": [
+      "apps/web/src/actionable_dashboard.rs",
+      "apps/web/src/appearance_settings.rs",
+      "apps/web/src/empty_workspace.rs",
+      "apps/web/src/episode_drafts.rs",
+      "apps/web/src/logbook.rs",
+      "apps/web/src/main.rs",
+      "apps/web/src/nara_workspace.rs",
+      "apps/web/src/native_session_client.rs",
+      "apps/web/src/public_landing.rs",
+      "apps/web/src/quality_catalog.rs",
+      "apps/web/src/spm_logbook.rs",
+      "apps/web/src/workbook_workspace.rs",
+      "apps/web/style.css",
+      "audit/browser-github-dashboard-only.mjs",
+      "audit/browser-github-production.mjs",
+      "audit/browser-preview.mjs",
+      "functional-parity-matrix.json",
+      "migration-state.json"
+    ],
+    "scope": "Hosted tables across 64 workspaces, public catalog, dashboard, unit logbook, workbook metadata, account and preferences. Use existing authorized responses. Explicit unavailable rows where no approved data adapter exists.",
+    "commands": [
+      "cargo fmt --all --check",
+      "cargo test --locked -p aureka-web",
+      "cargo clippy --locked -p aureka-web --all-targets -- -D warnings",
+      "node --check audit/browser-github-production.mjs",
+      "node --check audit/browser-github-dashboard-only.mjs",
+      "node --check audit/browser-preview.mjs",
+      "git diff --cached --check",
+      "git diff --cached | gitleaks stdin --no-banner --redact=100",
+      "bash audit/quality-parity/episodes.sh --worker-drafts"
+    ],
+    "local_web_tests": 29,
+    "prior_ci": "Base PR #302. Require checks on final PR head before consolidation. Browser checks use synthetic data. PR #303 head 1ee3064 found an ambiguous Material selector in runs 50635340414, 50635340363 and 50635340407. Target exact combobox and recheck all suites. Head 738a2ad native and frontend foundation checks passed. Synthetic mobile review found short column labels wrapping inside words. Set minimum widths and let the page scroll vertically for expanded SPM. Repeat browser and release checks.",
+    "evidence": [
+      "audit/browser-github-production.mjs",
+      "audit/browser-github-dashboard-only.mjs",
+      "audit/browser-preview.mjs"
+    ],
+    "open": [
+      "A header and unavailable status do not establish clinical data connectivity or full source parity. Verify each remaining read adapter and role/unit scope before enabling.",
+      "No change to clinical write gates, aggregate releases or backend deployment."
+    ],
+    "next": "Verify WASM, 64 mobile and desktop route layouts, scoped catalog, draft rows, workbook reset, CI and publication digest.",
+    "draft_validation": "19 units passed in local isolated workerd and PostgreSQL 18. wasm-bindgen reports a missing target_features section on stripped WASM."
+  },
+  "clinical_transfer_catalog": {
+    "status": "INCOMPLETE",
+    "release_allowed": false,
+    "base": "0568423dd5cd25250f1b80393458cfd0d976368c",
+    "target_sha": "8d8127e0aa259be00b066418a135ef20b386fb76",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "scope": "Cloudflare Pages catalog RPC and synthetic PostgreSQL clinical-only transfer. No production activation, patient export, role modifications or clinical acceptance claim.",
+    "changed_files": [
+      "apps/api/src/bin/neon_data_transfer.rs",
+      "apps/api/src/bin/neon_data_transfer/clinical.rs",
+      "apps/web/pages-service-proxy.mjs",
+      "audit/pages-service-proxy.test.mjs",
+      "audit/quality-parity/clinical-transfer.sh",
+      "audit/quality-parity/worker-drafts.mjs",
+      "audit/quality-parity/worker-drafts.sh",
+      "audit/release-cloudflare.py",
+      "audit/test-release-cloudflare.py",
+      "crates/aureka-worker/src/episode_routes.rs",
+      "crates/aureka-worker/src/lib.rs",
+      "crates/aureka-worker/src/native_auth_routes.rs",
+      "crates/aureka-worker/src/quality_catalog_routes.rs",
+      "db/verification/offline_transfer_target_guard.sql",
+      "docs/NEON_PRODUCTION_DATA_TRANSFER.md",
+      "docs/PRODUCTION_RELEASE_EVIDENCE.md",
+      "functional-parity-matrix.json",
+      "migration-state.json"
+    ],
+    "commands": [
+      "cargo fmt --all --check",
+      "cargo fmt --manifest-path crates/aureka-worker/Cargo.toml --check",
+      "cargo clippy --locked --workspace --all-targets -- -D warnings",
+      "cargo test --locked --workspace",
+      "cargo test --locked -p aureka-api --bin neon_data_transfer",
+      "cargo clippy --locked --manifest-path crates/aureka-worker/Cargo.toml --target wasm32-unknown-unknown --release -- -D warnings",
+      "cargo test --locked --manifest-path crates/aureka-worker/Cargo.toml",
+      "bash audit/quality-parity/clinical-transfer.sh",
+      "bash audit/quality-parity/episodes.sh --worker-drafts",
+      "node --test audit/pages-service-proxy.test.mjs audit/github-auth-gateway.test.mjs",
+      "python3 -B audit/test-release-cloudflare.py",
+      "python3 -B audit/test-upload-worker-candidate.py",
+      "cargo audit --no-fetch (both locks)",
+      "git diff --cached --check",
+      "git diff --cached | gitleaks stdin --redact --no-banner"
+    ],
+    "ci": "Local checks only at checkpoint. Require fresh PR and main checks.",
+    "evidence": [
+      "134 workspace tests passed and 25 ignored. Native Worker 26 passed and 2 ignored. Pages proxy and gateway 29 passed. Release and uploader 14 passed.",
+      "Disposable PostgreSQL 18 TLS rehearsal covered 140 synthetic application tables, account exclusion, maintenance, rollback, stale counts, retry and identity restart. Pages proxy, local workerd and PostgreSQL catalog checked with synthetic auth. Draft flows covered 19 units.",
+      "Worker 2710741 bytes after wasm-bindgen. Warning about stripped target_features. RustSec maintenance warnings for paste and chrono. Gitleaks found no leaks in the patch."
+    ],
+    "next": "Require approved inventory, identity and private object reconciliation, verified backup, source freeze, closed runtime guard, TLS access and independent clinical review. Provision scoped Hyperdrive and rate limits separately. Keep exact Cloudflare release and UAT gates closed until verified."
+  },
+  "episode_validation": {
+    "id": "AUREKA-EPISODE-VALIDATION",
+    "base": "814a987102f6a1f5d73c77eee5206d10e8e23b11",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "target_sha": "12087cfac12b3e724a81638427880b05bbf796fe",
+    "status": "INCOMPLETE",
+    "release_allowed": false,
+    "scope": "Synthetic verification of episode draft validation and clearing inapplicable responses in the 19 supported units. No changes to formulas, grants, feature activation or production data.",
+    "changed_files": [
+      "apps/web/src/episode_drafts.rs",
+      "apps/web/style.css",
+      "audit/browser-github-production.mjs",
+      "audit/github-auth-gateway.test.mjs",
+      "audit/quality-parity/draft-checks.sql",
+      "audit/quality-parity/worker-drafts.mjs",
+      "crates/aureka-worker/src/episode_routes.rs",
+      "crates/engine/src/episode.rs",
+      "db/neon/episode_drafts_candidate.sql",
+      "functional-parity-matrix.json",
+      "migration-state.json"
+    ],
+    "commands": [
+      "cargo fmt --all --check",
+      "cargo fmt --manifest-path crates/aureka-worker/Cargo.toml --check",
+      "cargo test --locked --workspace",
+      "cargo clippy --locked --workspace --all-targets -- -D warnings",
+      "cargo clippy --locked --release -p aureka-web --target wasm32-unknown-unknown --all-targets -- -D warnings",
+      "cargo clippy --locked --manifest-path crates/aureka-worker/Cargo.toml --target wasm32-unknown-unknown --release -- -D warnings",
+      "cargo tree --locked --manifest-path crates/aureka-worker/Cargo.toml --target x86_64-unknown-linux-gnu -e normal",
+      "cargo test --locked --manifest-path crates/aureka-worker/Cargo.toml",
+      "AUREKA_QUALITY_CACHE=<pinned-cache> cargo test --locked -p aureka-engine --test quality_forms -- --ignored",
+      "node --test audit/supabase-managed-panel.test.mjs audit/github-auth-gateway.test.mjs",
+      "bash audit/quality-parity/episodes.sh --drafts",
+      "bash audit/quality-parity/episodes.sh --worker-drafts",
+      "AUREKA_PREVIEW_PUBLIC_URL=/aureka-rsudssma/ bash scripts/build-pages-preview.sh",
+      "python3 audit/prepare-github-pages-release.py",
+      "AUREKA_DRAFT_DRIVER=<playwright>/browser-github-production.mjs bash audit/quality-parity/episodes.sh --worker-drafts",
+      "cargo audit",
+      "cd crates/aureka-worker && cargo audit",
+      "git diff --check",
+      "git diff | gitleaks stdin --redact --no-banner"
+    ],
+    "local_evidence": [
+      "Workspace 132 passed, 25 ignored by default. Six pinned quality_forms differentials rerun separately and passed. Native Worker 26 passed, 2 ignored.",
+      "Gateway and managed panel 23 passed. PostgreSQL 18 checked 304 role/unit combinations and rejected malformed revisions, dates and oversized text. Isolated workerd save/reload/conflict tests passed for 19 units.",
+      "Worker WASM 2703906 bytes after wasm-bindgen. Trunk release build passed with GitHub Supabase settings from github-pages-preview.yml. Browser traffic intercepted with synthetic sessions and loopback workerd.",
+      "Chromium passed 19 episode workflows, validation feedback, transfer chronology, retry and conditional selection reset. 64 routes at 390 and 1366 px, 53 unavailable at 390 px and 53 unavailable at 1366 px.",
+      "RustSec unmaintained warnings for paste and chrono. wasm-bindgen warns about stripped target_features. Gitleaks passed on local diff."
+    ],
+    "ci": "Local tests only. Remote checks pending.",
+    "next": "Review paired browser and Worker changes and candidate SQL. Require CI, approved role/unit and clinical UAT, schema, restore and release gates before activation. Other unavailable workspaces remain open."
+  },
+  "logbook_internal_v6": {
+    "id": "AUREKA-V6-LOGBOOK-INTERNAL",
+    "base": "bcb98ad24038c9453eeccf042701ee785c239dde",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "target_sha": "54bde7e554cc6a0c1eec066cbf1471a3634b08b7",
+    "status": "INCOMPLETE",
+    "release_allowed": false,
+    "scope": "Owner request after PR 299. Internal navigation only, profile to authorized unit logbook, no manual aggregate pair or formula definitions in the indicator UI. Original indicator math retained.",
+    "changed_files": [
+      "apps/web/src/logbook.rs",
+      "apps/web/src/main.rs",
+      "apps/web/src/public_landing.rs",
+      "apps/web/src/quality_catalog.rs",
+      "apps/web/src/spm_logbook.rs",
+      "apps/web/src/workspace_forms.rs",
+      "apps/web/src/workspace_navigation.rs",
+      "apps/web/style.css",
+      "audit/browser-github-production.mjs",
+      "audit/browser-preview.mjs"
+    ],
+    "commands": [
+      "cargo fmt --all --check",
+      "cargo clippy --locked -p aureka-web --all-targets -- -D warnings",
+      "cargo test --locked -p aureka-web",
+      "bash scripts/build-pages-preview.sh",
+      "python3 audit/prepare-github-pages-release.py",
+      "AUREKA_AUTH_PROVIDER=supabase node <playwright>/browser-github-production.mjs apps/web/dist",
+      "git diff --cached --check",
+      "git diff --cached | gitleaks stdin --redact --no-banner"
+    ],
+    "evidence": [
+      "audit/browser-github-production.mjs",
+      "audit/browser-preview.mjs",
+      "apps/web/src/spm_logbook.rs",
+      "apps/web/src/logbook.rs"
+    ],
+    "local_web_tests": 29,
+    "prior_ci": "PR 299, production run 50575378234. New head checks required for this change.",
+    "open": [
+      "Unconnected workspace sections report unavailable locally. Public certificate status cannot be verified online.",
+      "SPM observation calculations are in memory only. Linked SPM indicators require authorized logbook data.",
+      "Clinical writes, all prior release gates and protected UAT remain separate. No permissions, official records or database schema changed."
+    ],
+    "next": "Verify release artifact and access boundaries. Require paired release gates before enabling clinical writes.",
+    "route_checks": "Chromium passed 64 routes at 390 and 1366px with a synthetic session. No old links or manual aggregate controls. 53 routes report data unavailable and 11 render without that status. This does not certify access to services.",
+    "profile_checks": "189 synthetic logbook paths across 38 unit layouts with cached active codes and grains. Selected unit, profile highlight and headers matched.",
+    "harness": "Open detail panel only when closed. Browser rerun passed locally. Require final head checks before merge."
+  },
+  "episode_drafts_v6": {
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "target_sha": "b4658b6d2716e0c7a2bd745dcc4fbeabe2ced1dc",
+    "release_allowed": false,
+    "evidence": [
+      "audit/quality-parity/episode-checkpoint.json",
+      "audit/quality-parity/effective-profile-digest.sql",
+      "audit/quality-parity/draft-checks.sql",
+      "audit/browser-github-production.mjs",
+      "audit/quality-parity/worker-drafts.sh",
+      "audit/quality-parity/worker-drafts.mjs"
+    ],
+    "changed_files": [
+      "apps/web/src/episode_drafts.rs",
+      "apps/web/src/logbook.rs",
+      "apps/web/src/main.rs",
+      "apps/web/src/public_landing.rs",
+      "apps/web/src/quality_catalog.rs",
+      "apps/web/style.css",
+      "audit/browser-github-production.mjs",
+      "audit/github-auth-gateway.test.mjs",
+      "audit/quality-parity/draft-checks.sql",
+      "audit/quality-parity/drafts.sql",
+      "audit/quality-parity/effective-profile-digest.sql",
+      "audit/quality-parity/episode-checkpoint.json",
+      "audit/quality-parity/episodes.sh",
+      "audit/quality-parity/worker-drafts.mjs",
+      "audit/quality-parity/worker-drafts.sh",
+      "audit/workerd_browser_quality_ci.sh",
+      "crates/aureka-worker/src/episode_routes.rs",
+      "crates/aureka-worker/src/lib.rs",
+      "crates/engine/src/episode.rs",
+      "crates/engine/src/lib.rs",
+      "crates/github-auth-gateway/index.mjs",
+      "db/neon/episode_drafts_candidate.sql",
+      "functional-parity-matrix.json",
+      "migration-state.json"
+    ],
+    "commands": [
+      "cargo fmt --all --check",
+      "cargo clippy --locked --workspace --all-targets -- -D warnings",
+      "cargo test --locked --workspace",
+      "cargo clippy --locked -p aureka-web --target wasm32-unknown-unknown --all-targets -- -D warnings",
+      "cargo clippy --locked --manifest-path crates/aureka-worker/Cargo.toml --target wasm32-unknown-unknown --release -- -D warnings",
+      "cargo build --manifest-path crates/aureka-worker/Cargo.toml --locked --target wasm32-unknown-unknown --release",
+      "node --test audit/github-auth-gateway.test.mjs",
+      "bash audit/quality-parity/episodes.sh --drafts",
+      "bash scripts/build-pages-preview.sh",
+      "python3 audit/prepare-github-pages-release.py",
+      "cargo audit --no-fetch (both lockfiles)",
+      "git diff --cached --check",
+      "git diff --cached | gitleaks stdin --redact --no-banner",
+      "bash audit/quality-parity/episodes.sh --worker-drafts",
+      "AUREKA_DRAFT_DRIVER=<browser-github-production.mjs with Playwright> bash audit/quality-parity/episodes.sh --worker-drafts"
+    ],
+    "ci": "PR 299. 40 workflows passed for 6aadccf52b2080260c83425b35da434a811496b1. Recheck final CI after fixture updates for units 7, 12, 13 and network retry on unit 6.",
+    "open": [
+      "Paired release and protected UAT, independently provisioned limited identity, uncached Hyperdrive and dedicated rate limit",
+      "Clinical finalization, validation, staff links, complete patient index lifecycle, other grains and mixed forms",
+      "Approved chart feeds, import lifecycle and all outstanding V2/V6 checks from #298"
+    ],
+    "next": "Verify protected integration, staff access and release evidence, official dashboard, import, other grains, mixed units and per-unit UAT. Preserve the existing clinical register until then.",
+    "status": "INCOMPLETE"
+  },
+  "p0_legacy": {
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "target_sha": "312d2dfb992322e902b037d631cad7db12a8b719",
+    "release_allowed": false,
+    "evidence": [
+      "audit/quality-parity/p0-checkpoint.json",
+      "audit/quality-parity/FINAL_REPORT.json",
+      "audit/browser-github-production.mjs",
+      "apps/api/tests/logbook_postgres.rs",
+      "audit/quality-parity/episodes.mjs"
+    ],
+    "changed_files": [
+      "apps/api/tests/logbook_postgres.rs",
+      "apps/web/src/actionable_dashboard.rs",
+      "apps/web/src/adaptive_layout.rs",
+      "apps/web/src/clinical_pathway_advisory.rs",
+      "apps/web/src/logbook-layout.json",
+      "apps/web/src/logbook.rs",
+      "apps/web/src/logbook_editor.rs",
+      "apps/web/src/main.rs",
+      "apps/web/src/nara_workspace.rs",
+      "apps/web/src/quality_catalog.rs",
+      "apps/web/src/quality_review_workspace.rs",
+      "apps/web/src/risk_workspace.rs",
+      "apps/web/src/spm_advisory.rs",
+      "apps/web/src/workbook_workspace.rs",
+      "apps/web/src/worksheet.rs",
+      "apps/web/src/workspace_navigation.rs",
+      "apps/web/src/workspace_tools.rs",
+      "apps/web/style.css",
+      "apps/web/workspace-shell.js",
+      "audit/browser-github-dashboard-only.mjs",
+      "audit/browser-github-pages.mjs",
+      "audit/browser-github-production.mjs",
+      "audit/browser-preview.mjs",
+      "audit/quality-parity/episodes.mjs",
+      "audit/quality-parity/episodes.sh",
+      "audit/quality-parity/project-layout.py",
+      "audit/workerd_browser_quality_ci.sh",
+      "audit/quality-parity/p0-checkpoint.json",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "commands": [
+      "cargo fmt --all --check",
+      "cargo check --locked --workspace",
+      "cargo clippy --locked --workspace --all-targets -- -D warnings",
+      "cargo test --locked --workspace",
+      "cargo clippy --locked -p aureka-web --target wasm32-unknown-unknown --all-targets -- -D warnings",
+      "cargo clippy --locked -p aureka-web --target wasm32-unknown-unknown --features quality-ci --all-targets -- -D warnings",
+      "bash scripts/build-pages-preview.sh",
+      "python3 audit/prepare-github-pages-release.py",
+      "node audit/browser-github-production.mjs apps/web/dist",
+      "bash audit/quality-parity/episodes.sh",
+      "bash audit/workerd_browser_quality_ci.sh",
+      "git diff --cached --check",
+      "git diff --cached | gitleaks stdin --redact --no-banner"
+    ],
+    "ci": "PR #298. Initial quality loopback passed in 50495253198. Corrected staff logbook header case and verified 128 local navigation cases at 59866d6. Check latest PR head before promotion.",
+    "blockers": [
+      "Authorized hosted catalog is metadata only. Legacy links are navigation and require separate authorization. No hosted clinical editor or write path.",
+      "No verified monthly dashboard feed, complete register adapters, protected import or all-unit UAT.",
+      "Five source role grants unresolved. Keep existing permissions."
+    ],
+    "next": [
+      "Validate browser \u2192 Rust native harness \u2192 PostgreSQL with synthetic records for rooms 6 and 2 and retry after failure",
+      "Run browser DOM suite on all affected route variants",
+      "Require effective permissions, versioned catalog, protected Rust Worker adapter and authenticated workflow evidence before clinical activation",
+      "Verify approved deployment only after gates pass"
+    ],
+    "status": "partial"
+  },
+  "v6_frontend_wasm_budget": {
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "status": "partial",
+    "release_allowed": false,
+    "evidence": [
+      "audit/quality-parity/checkpoint.json",
+      "audit/quality-parity/contracts.json",
+      "audit/quality-parity/diff.json",
+      "audit/quality-parity/tests.json",
+      "audit/quality-parity/FINAL_REPORT.json"
+    ],
+    "blocker": [
+      "Role permissions remain unreconciled",
+      "Pinned reference metadata differs from the effective catalogue. Do not seed it into production.",
+      "Authenticated clinical workspace acceptance and approvals pending"
+    ],
+    "target_sha": "e19611142ba2724ff6b1457e3aaee214aa2766ba",
+    "target_parent_sha": "b039638d0a9fde9a67e6d8f346a47b63feb0523e",
+    "changed_files": [
+      "apps/web/index.html"
+    ],
+    "ci": "Previous run 50461974126 failed the raw browser WASM budget. Require the new candidate checks.",
+    "tests": [
+      "git diff --check",
+      "Binaryen 131 wasm-opt -Oz on earlier staff build",
+      "WebAssembly.validate and import/export comparison"
+    ],
+    "next_gate": "Verify optimized browser artifact, then reconcile the open runtime and approval gates in diff.json."
+  },
+  "v6_quality_contracts": {
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "target_sha": "e369796607c5d8c8d65b0cbcca4a4c9fa178d5d7",
+    "target_parent_sha": "b82e331b2415185f3b3892b1c29b62dac8927ab4",
+    "status": "partial",
+    "release_allowed": false,
+    "changed_files": [
+      ".github/workflows/indicator-parity.yml",
+      "apps/web/src/quality_catalog.rs",
+      "apps/web/style.css",
+      "audit/browser-github-production.mjs",
+      "audit/quality-parity/checkpoint.json",
+      "audit/quality-parity/contracts.json",
+      "audit/quality-parity/extract.mjs",
+      "audit/quality-parity/layout.mjs",
+      "audit/quality-parity/observations.mjs",
+      "audit/quality-parity/revised-forms.mjs",
+      "audit/quality-parity/revisions.py",
+      "audit/quality-parity/workbook.mjs",
+      "audit/quality-parity/worksheets.sh",
+      "crates/engine/src/lib.rs",
+      "crates/engine/src/logbook_form.rs",
+      "crates/engine/src/logbook_layout.rs",
+      "crates/engine/src/mapped_workbook.rs",
+      "crates/engine/src/pharmacy.rs",
+      "crates/engine/src/quality_results.rs",
+      "crates/engine/tests/quality_forms.rs"
+    ],
+    "evidence": [
+      "audit/quality-parity/checkpoint.json",
+      "audit/quality-parity/contracts.json",
+      "audit/quality-parity/diff.json",
+      "audit/quality-parity/tests.json",
+      "audit/quality-parity/FINAL_REPORT.json"
+    ],
+    "ci": "Previous protected PR checks passed on b82e331b2415185f3b3892b1c29b62dac8927ab4. Require checks on the new evidence commit.",
+    "tests": [
+      "cargo fmt --all --check",
+      "cargo clippy --locked --workspace --all-targets -- -D warnings",
+      "cargo test --locked --workspace",
+      "cargo test --locked -p aureka-engine --test quality_forms -- --include-ignored",
+      "bash audit/quality-parity/worksheets.sh",
+      "git diff --check",
+      "gitleaks stdin --redact=100"
+    ],
+    "blocker": [
+      "Role permissions remain unreconciled",
+      "Pinned reference metadata differs from the effective catalogue. Do not seed it into production.",
+      "Authenticated clinical workspace acceptance and approvals pending"
+    ],
+    "next_gate": "Review current CI and complete protected role and workflow evidence. Reconcile each effective catalog difference before enabling any clinical controls."
+  },
+  "v3_appearance_accessibility": {
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "target_sha": "40520751294e2637d878c8cef153a3dca6bef30d",
+    "status": "partial",
+    "release_allowed": false,
+    "target_parent_sha": "c93c237928468d70eb398a2b2496fb87a694e131",
+    "changed_files": [
+      "apps/web/style.css",
+      "audit/browser-preview.mjs",
+      "audit/full-parity-evidence.json",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "evidence": [
+      "audit/full-parity-evidence.json#ux_followup"
+    ],
+    "ci": "Trunk release and browser-preview passed locally. CI run 50435774916 passed on c93c237928468d70eb398a2b2496fb87a694e131. Worker run 50435774915 reported 2441373 raw bytes on that revision. Current-head CI required.",
+    "tests": [
+      "cd apps/web && trunk build --release --locked",
+      "node browser-preview.mjs (Playwright 1.58.2, loopback)",
+      "git diff --check"
+    ],
+    "blocker": "Throttled cold dashboard LCP exceeded the initial goal. Full route coverage, effective permissions, review and acceptance remain open.",
+    "next_gate": "G0 and G1. Review 65 unclassified paths and reconcile effective configuration before promoting dependent phases."
+  },
+  "v3_reference_and_preferences": {
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "target_sha": "f3abe589d9a60b1ed636edd4d7181c8ee6792553",
+    "status": "partial",
+    "release_allowed": false,
+    "target_parent_sha": "b4902c378fc2c606792c96288685c75f029d1c34",
+    "changed_files": [
+      ".github/workflows/access-parity.yml",
+      "apps/web/src/appearance_settings.rs",
+      "apps/web/src/main.rs",
+      "apps/web/src/public_landing.rs",
+      "apps/web/style.css",
+      "audit/browser-github-dashboard-only.mjs",
+      "audit/browser-preview.mjs",
+      "audit/generate-access-fixture.mjs",
+      "audit/generate-appearance-fixture.mjs",
+      "audit/generate-publication-fixture.mjs",
+      "audit/parity-inventory.mjs",
+      "audit/quality-catalog-grid.sql",
+      "audit/reconcile-units.py",
+      "audit/source-graph.mjs",
+      "audit/unit-parity.json",
+      "audit/worksheet-db-test.sh",
+      "crates/contracts/src/appearance.rs",
+      "crates/contracts/src/lib.rs",
+      "crates/contracts/tests/access_parity.rs",
+      "crates/contracts/tests/appearance.rs",
+      "crates/engine/src/publication.rs",
+      "crates/engine/tests/publication_parity.rs",
+      "audit/full-parity-evidence.json",
+      "audit/role-unit-action-matrix.json",
+      "audit/data-object-parity.json",
+      "audit/workflow-parity.json",
+      "audit/preference-parity.json",
+      "audit/rust-reachability.json",
+      "functional-parity-matrix.json",
+      "migration-state.json"
+    ],
+    "evidence": [
+      "audit/unit-parity.json",
+      "audit/full-parity-evidence.json",
+      "audit/role-unit-action-matrix.json",
+      "audit/data-object-parity.json",
+      "audit/workflow-parity.json",
+      "audit/preference-parity.json",
+      "audit/rust-reachability.json"
+    ],
+    "ci": "Pending protected PR on evidence commit. Base workflow evidence is separate.",
+    "tests": [
+      "cargo fmt --all --check",
+      "cargo clippy --locked --workspace --all-targets -- -D warnings",
+      "cargo test --locked --workspace",
+      "bash audit/worksheet-db-test.sh",
+      "node --test audit/*.test.mjs",
+      "python3 audit/verify-resume-delta.py SOURCE",
+      "git diff --check"
+    ],
+    "blocker": "Effective authorization reconciliation, full workflow inventory, protected runtime acceptance, clinical review and release gates remain open.",
+    "next_gate": "G0 and G1. Review 65 unclassified paths and reconcile effective configuration before promoting dependent phases."
+  },
+  "rust_quality_directory": {
+    "status": "implemented_pending_ci",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "target_sha": "c5147b521111ccff96526cfd4ee7d91c74e8966f",
+    "target_parent_sha": "ab3b2a1a6906479248335e61bfe203f2709de998",
+    "changed_files": [
+      "apps/web/src/main.rs",
+      "apps/web/src/quality_catalog.rs",
+      "apps/web/style.css",
+      "audit/browser-github-production.mjs",
+      "audit/check-github-gateway-preflight.sh",
+      "audit/github-auth-gateway.test.mjs",
+      "audit/quality-catalog-check.sql",
+      "audit/quality-catalog-fixture.sql",
+      "audit/worksheet-db-test.sh",
+      "crates/github-auth-gateway/index.mjs",
+      "db/neon/quality_catalog.sql",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "commands": [
+      "cargo fmt --all --check",
+      "cargo test --locked --workspace",
+      "cargo clippy --locked --workspace --all-targets -- -D warnings",
+      "cargo clippy --locked -p aureka-web --target wasm32-unknown-unknown --all-targets -- -D warnings",
+      "cargo test --locked -p aureka-engine --test indicator_parity --test spm_parity -- --ignored --nocapture",
+      "bash audit/worksheet-db-test.sh",
+      "node --test audit/github-auth-gateway.test.mjs",
+      "bash audit/check-github-gateway-preflight.sh staff",
+      "bash scripts/build-pages-preview.sh",
+      "python3 audit/prepare-github-pages-release.py",
+      "node audit/browser-github-production.mjs apps/web/dist"
+    ],
+    "ci_evidence": "Local native and WASM checks, isolated PostgreSQL 18 role and unit checks, gateway tests and pinned differential checks passed. Source indicator, monthly coverage, results and SPM engines match the baseline files. CI validates the exact Pages artifact with synthetic sessions. PR 296 initial CI passed 38 workflows. The Pages production test caught a disabled pagination button, fixed in the target commit with role-based unit selection.",
+    "remaining_blockers": [
+      "Read-only catalogue scope. Clinical transfer, official measurement writes, historical reporting and real-account acceptance remain separate gates. No source attestation or access grants copied."
+    ],
+    "next_gate": "Verify Pages CI and deployment. Reconcile protected clinical dependencies in an approved environment before enabling any clinical reads.",
+    "release_allowed": false
+  },
+  "staff_workspace_reliability": {
+    "status": "implemented_pending_ci",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "parity_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "target_sha": "af5eb19ff4dda840d9ad1327cac0c0981335a83e",
+    "target_parent_sha": "82691bf66a756c29c01b1a7796ba71d32e5ce2c6",
+    "changed_files": [
+      "apps/web/src/actionable_dashboard.rs",
+      "apps/web/src/adaptive_layout.rs",
+      "apps/web/src/main.rs",
+      "apps/web/src/nara_workspace.rs",
+      "apps/web/src/native_session_client.rs",
+      "apps/web/src/public_landing.rs",
+      "apps/web/src/quality_aggregate.rs",
+      "apps/web/src/worksheet.rs",
+      "apps/web/style.css",
+      "apps/web/workspace-shell.js",
+      "audit/browser-github-production.mjs",
+      "audit/browser-preview.mjs",
+      "audit/github-auth-gateway.test.mjs",
+      "audit/worksheet-db-test.sh",
+      "crates/engine/src/oppe_score.rs",
+      "crates/github-auth-gateway/index.mjs",
+      "db/neon/staff_worksheets.sql",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "commands": [
+      "cargo fmt --all --check",
+      "cargo test --locked --workspace",
+      "bash audit/worksheet-db-test.sh",
+      "node --test audit/{supabase-managed-panel,github-auth-gateway,pages-service-proxy,managed-auth-panel}.test.mjs",
+      "npm run test:neon"
+    ],
+    "ci_evidence": "Local native workspace tests, gateway and authentication tests, isolated PostgreSQL 18 worksheet and 21-section gateway round trips passed. GitHub Pages production release workflow validates browser interactions before publication.",
+    "remaining_blockers": [
+      "No live clinical cutover or production writes. Gateway and SQL changes require separate backend rollout."
+    ],
+    "next_gate": "Verify CI and live GitHub Pages staff marker. Validate service changes separately before any approved rollout.",
+    "release_allowed": false
+  },
+  "staff_adaptive_workspace": {
+    "status": "implemented_pending_ci",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "target_sha": "12a4de7fdfc4440f82bcd1beab4b784a7732f187",
+    "target_parent_sha": "5e2edf4a4c1f56dcbd8c00d0994e7a21ad336136",
+    "changed_files": [
+      "apps/web/src/actionable_dashboard.rs",
+      "apps/web/src/adaptive_layout.rs",
+      "apps/web/src/empty_workspace.rs",
+      "apps/web/src/main.rs",
+      "apps/web/src/worksheet.rs",
+      "apps/web/style.css",
+      "audit/browser-github-production.mjs",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "commands": [
+      "cargo fmt --all --check",
+      "cargo clippy --locked -p aureka-web --target wasm32-unknown-unknown --all-targets -- -D warnings",
+      "bash scripts/build-pages-preview.sh",
+      "python3 audit/prepare-github-pages-release.py",
+      "node audit/browser-github-production.mjs apps/web/dist"
+    ],
+    "ci_evidence": "Local authenticated browser fixture checked all 64 routes at 390 and 1366 px, panel and worksheet selection, and NARA portrait. Final protected CI pending.",
+    "remaining_blockers": [
+      "Synthetic dashboard metrics, simulator, sample patient records and quota values intentionally excluded. Unavailable official sources remain labeled."
+    ],
+    "next_gate": "Verify protected CI and confirm deployed staff artifact and worksheet round trips."
+  },
+  "neon_staff_worksheets": {
+    "status": "implemented_pending_ci",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "target_sha": "9ce1f5e43a2555554897cc32fb1645b4ededc2ca",
+    "target_parent_sha": "dc3ed0f6bda10404758e17ca9d77a4052df9b4f0",
+    "batch_base": "cd384b3ff9c552d0d767a484ec356b155136d18d",
+    "changed_files": [
+      "apps/web/src/main.rs",
+      "apps/web/src/worksheet.rs",
+      "apps/web/style.css",
+      "audit/browser-github-production.mjs",
+      "audit/github-auth-gateway.test.mjs",
+      "audit/worksheet-db-test.sh",
+      "audit/worksheet-roundtrip.mjs",
+      "crates/github-auth-gateway/index.mjs",
+      "crates/github-auth-gateway/wrangler.toml",
+      "db/neon/staff_worksheets.sql",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "commands": [
+      "cargo test --locked -p aureka-web",
+      "cargo fmt --all --check",
+      "cargo clippy --locked -p aureka-web --target wasm32-unknown-unknown --all-targets -- -D warnings",
+      "bash audit/worksheet-db-test.sh",
+      "node --test audit/github-auth-gateway.test.mjs",
+      "bash scripts/build-pages-preview.sh",
+      "python3 audit/prepare-github-pages-release.py",
+      "node audit/browser-github-production.mjs apps/web/dist"
+    ],
+    "ci_evidence": "PostgreSQL 18 isolation and 21 gateway round trips passed. Rust worksheet tests passed. Chromium on mobile and desktop exercised save and reload through disposable PostgreSQL. Fixed a duplicate register notice detected by the expanded browser suite. Final CI pending.",
+    "remaining_blockers": [
+      "Authenticated production writes not exercised. Clinical registers remain separate."
+    ],
+    "next_gate": "Verify protected CI, staff Pages deployment and worksheet isolation."
+  },
+  "staff_local_worksheets": {
+    "status": "implemented_pending_ci",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "target_sha": "bd33e9d69a764ed4478a48273be778638fe0d6bd",
+    "target_parent_sha": "5ddcb10e47087962864d600e64990064b85d4ee4",
+    "changed_files": [
+      "apps/web/src/actionable_dashboard.rs",
+      "apps/web/src/clinical_pathway_advisory.rs",
+      "apps/web/src/main.rs",
+      "apps/web/src/nara_workspace.rs",
+      "apps/web/src/spm_advisory.rs",
+      "apps/web/src/workbook_workspace.rs",
+      "apps/web/src/worksheet.rs",
+      "apps/web/src/workspace_tools.rs",
+      "apps/web/style.css",
+      "apps/web/workspace-shell.js",
+      "audit/browser-github-production.mjs",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "commands": [
+      "cargo test --locked -p aureka-web",
+      "cargo fmt --all --check",
+      "cargo clippy --locked -p aureka-web --target wasm32-unknown-unknown --all-targets -- -D warnings",
+      "node --test audit/github-auth-gateway.test.mjs audit/supabase-managed-panel.test.mjs audit/pages-service-proxy.test.mjs"
+    ],
+    "ci_evidence": "Local Rust, WASM, gateway and authenticated Chromium checks passed at 390 and 1366 pixels. Protected CI pending.",
+    "remaining_blockers": [
+      "No clinical activation. File calculations and guidance are local. Staff mode blocks live quality endpoints and remote NARA chat."
+    ],
+    "next_gate": "Run authenticated Pages fixture, verify published build and retain release gates for clinical data."
+  },
+  "adaptive_workspace_reference": {
+    "status": "implemented_pending_ci",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "target_sha": "9865cecda916c1ee7819703731063c9783bc0d5f",
+    "target_parent_sha": "5f4e329c20cdc7df9458c71cd382325bd3630185",
+    "changed_files": [
+      "apps/web/design-preview/index.html",
+      "apps/web/design-preview/preview.js",
+      "apps/web/src/actionable_dashboard.rs",
+      "apps/web/src/main.rs",
+      "apps/web/src/workspace_tools.rs",
+      "apps/web/style.css",
+      "audit/browser-design-import.mjs",
+      "audit/browser-github-dashboard-only.mjs",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "commands": [
+      "cargo test --locked --workspace",
+      "cargo fmt --all --check",
+      "cargo clippy --locked -p aureka-web --target wasm32-unknown-unknown --all-targets -- -D warnings",
+      "node --test audit/github-auth-gateway.test.mjs audit/supabase-managed-panel.test.mjs audit/pages-service-proxy.test.mjs",
+      "Chromium via audit/browser-design-import.mjs with local executable"
+    ],
+    "ci_evidence": "Pending protected branch checks",
+    "remaining_blockers": [
+      "Clinical release and full module parity remain unverified. Design preview is synthetic."
+    ],
+    "next_gate": "Verify Pages deployment and authenticated workflows separately."
+  },
+  "staff_entry": {
+    "status": "implemented_pending_ci",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "target_sha": "5c617c8d6cb6d1a2dd03f0ba61d5d4657b960b84",
+    "changed_files": [
+      ".github/workflows/github-pages-preview.yml",
+      "apps/web/managed-auth/supabase-panel.js",
+      "audit/browser-github-production.mjs",
+      "audit/check-github-gateway-preflight.sh",
+      "audit/github-auth-gateway.test.mjs",
+      "audit/supabase-managed-panel.test.mjs",
+      "crates/aureka-worker/src/managed_auth_routes.rs",
+      "crates/github-auth-gateway/index.mjs",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "commands": [
+      "node --test audit/github-auth-gateway.test.mjs audit/supabase-managed-panel.test.mjs",
+      "bash -n audit/check-github-gateway-preflight.sh"
+    ],
+    "ci_evidence": "Pending PR checks",
+    "remaining_blockers": [
+      "Live staff portal verification. Clinical release remains gated."
+    ],
+    "next_gate": "Validate Worker, gateway and Pages sign-in and signup. Require separate role approval."
+  },
+  "dashboard_layout_preferences": {
+    "status": "implemented_pending_ci",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "target_sha": "102d823ffc9428d584566f6fb48fb77e1dcbe69c",
+    "target_parent_sha": "abe37f18f2c966b45dff9635a02f0089542f4154",
+    "changed_files": [
+      "apps/web/src/actionable_dashboard.rs",
+      "apps/web/src/main.rs",
+      "apps/web/style.css",
+      "apps/web/workspace-shell.js",
+      "audit/browser-github-dashboard-only.mjs",
+      "migration-state.json"
+    ],
+    "checks": [
+      "node --check audit/browser-github-dashboard-only.mjs",
+      "git diff --check"
+    ],
+    "ci_evidence": "Pages CI pending",
+    "next_gate": "Authenticated writes require verified session, scoped storage policies and domain integration tests.",
+    "release_allowed": false
+  },
+  "hyperdrive_runtime_checks": {
+    "status": "implemented_pending_ci",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "target_sha": "c1894271a9db7aaeaade471f67dc214f7533d512",
+    "changed_files": [
+      "crates/aureka-worker/src/lib.rs",
+      "crates/aureka-worker/src/native_auth.rs",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "commands": [
+      "git diff --check",
+      "Read-only role and readiness SQL against Neon"
+    ],
+    "ci_evidence": "Pending PR checks",
+    "remaining_blockers": [
+      "Live readiness and session checks returned 503 before patch"
+    ],
+    "next_gate": "Worker WASM build and local Workerd probe, then verify deployed version"
+  },
+  "managed_session_parameters": {
+    "status": "implemented_pending_ci",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "target_sha": "1a08c555e431c16f589bee9eb6ad4fdef29e7200",
+    "changed_files": [
+      "crates/aureka-worker/src/native_auth.rs",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "commands": [
+      "git diff --check",
+      "Synthetic invalid session through the gateway"
+    ],
+    "ci_evidence": "Pending PR checks",
+    "remaining_blockers": [
+      "Active session lookup returned 503 after role check"
+    ],
+    "next_gate": "Test typed statements on Workerd, then live synthetic session rejection"
+  },
+  "workspace_preferences_and_preview": {
+    "status": "implemented_pending_ci",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "target_sha": "721893cac83e94c4f220515a3b223c7d48a06b01",
+    "target_parent_sha": "8d0282795b1f98a95ddb90b4ce6c5d2ae80f5c62",
+    "changed_files": [
+      "apps/web/design-preview/index.html",
+      "apps/web/src/appearance_settings.rs",
+      "apps/web/src/empty_workspace.rs",
+      "apps/web/src/main.rs",
+      "apps/web/style.css",
+      "audit/browser-design-import.mjs",
+      "audit/browser-github-pages.mjs",
+      "migration-state.json"
+    ],
+    "checks": [
+      "node audit/browser-design-import.mjs (local Chromium executable override, 4 close paths passed)",
+      "git diff --check"
+    ],
+    "ci_evidence": "PR 285, final candidate pending CI.",
+    "next_gate": "Hosted browser matrix, synthetic session checks and visual review.",
+    "release_allowed": false
+  },
+  "workspace_layout_review": {
+    "status": "implemented_pending_ci",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "target_sha": "3d4ca3a5af22b3fa2011d8fd6d5673b29a80d46b",
+    "target_parent_sha": "3b38da67bb74494fc895697be68e0bf082fbc854",
+    "changed_files": [
+      "apps/web/src/actionable_dashboard.rs",
+      "apps/web/src/adaptive_layout.rs",
+      "apps/web/src/empty_workspace.rs",
+      "apps/web/src/main.rs",
+      "apps/web/src/public_landing.rs",
+      "apps/web/src/spatial_settings.rs",
+      "apps/web/src/workspace_tools.rs",
+      "apps/web/style.css",
+      "apps/web/workspace-shell.js",
+      "audit/browser-github-dashboard-only.mjs",
+      "migration-state.json"
+    ],
+    "checks": [
+      "node --check apps/web/workspace-shell.js",
+      "node --check audit/browser-github-dashboard-only.mjs",
+      "git diff --check"
+    ],
+    "ci_evidence": "PR 285 initial frontend WASM and native checks passed in run 50187446595. Recheck current candidate.",
+    "next_gate": "Run full hosted browser matrix. Review private states separately.",
+    "release_allowed": false
+  },
+  "workspace_navigation_accessibility": {
+    "status": "implemented_pending_ci",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "target_sha": "9479439f7d0076414f9a136b20ac93a431607bb4",
+    "target_parent_sha": "0634b4b19ed673f07e75c8bdab18bd36aaff15b5",
+    "changed_files": [
+      "apps/web/index.html",
+      "apps/web/src/actionable_dashboard.rs",
+      "apps/web/src/empty_workspace.rs",
+      "apps/web/src/main.rs",
+      "apps/web/src/public_landing.rs",
+      "apps/web/src/workspace_tools.rs",
+      "apps/web/style.css",
+      "apps/web/theme-init.js",
+      "apps/web/workspace-shell.js",
+      "apps/web/write-csp.py",
+      "audit/browser-github-dashboard-only.mjs",
+      "audit/browser-github-pages.mjs",
+      "migration-state.json"
+    ],
+    "checks": [
+      "python audit/test-frontend-cache.py",
+      "node --check audit/browser-github-dashboard-only.mjs",
+      "git diff --check"
+    ],
+    "next_gate": "Check WASM and Pages browser results on the PR. Private account states and cross-engine tests pending.",
+    "release_allowed": false
+  },
+  "managed_session_guards": {
+    "status": "implemented_pending_ci",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "target_sha": "124132afb1a454d0d20ce5ba971fbb4654845568",
+    "target_parent_sha": "7b2ea72bb31589599d619bceccfe37d46b32b142",
+    "changed_files": [
+      "apps/web/managed-auth/panel.js",
+      "audit/github-auth-gateway.test.mjs",
+      "audit/managed-auth-panel.test.mjs",
+      "crates/aureka-worker/src/managed_auth_routes.rs",
+      "crates/aureka-worker/src/supabase_identity.rs",
+      "crates/github-auth-gateway/index.mjs",
+      "migration-state.json"
+    ],
+    "checks": [
+      "node --test audit/*panel.test.mjs audit/github-auth-gateway.test.mjs audit/pages-service-proxy.test.mjs"
+    ],
+    "next_gate": "Worker CI and separate provider validation. No activation.",
+    "release_allowed": false
+  },
+  "public_entry_preview": {
+    "status": "implemented_pending_ci",
+    "source_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "target_sha": "6e6b49fdffca3f349528be26416630608beeaf86",
+    "target_parent_sha": "3382a4daf4147d89f158b03189e2eec709a5e32d",
+    "changed_files": [
+      ".github/workflows/github-pages-preview.yml",
+      "DESIGN.md",
+      "apps/web/src/main.rs",
+      "audit/browser-github-dashboard-only.mjs",
+      "migration-state.json"
+    ],
+    "checks": [
+      "node --check audit/browser-github-dashboard-only.mjs",
+      "git diff --check"
+    ],
+    "next_gate": "GitHub Pages production release Playwright checks on this PR. Auth gateway and issuer validation remain pending.",
+    "release_allowed": false
+  },
+  "github_pages_connected_publication": {
+    "status": "candidate",
+    "target_parent_sha": "7d258af3d8d9449e2953c7d5e1615569706df365",
+    "source_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "changed_files": [
+      ".github/workflows/github-pages-preview.yml",
+      "audit/check-github-gateway-preflight.sh",
+      "README.md",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "verification": "bash -n audit/check-github-gateway-preflight.sh; synthetic CORS and backend read-denial success plus 503 rejection; live preflight stopped at HTTP 404; git diff --check.",
+    "ci_evidence": "Initial GitHub Pages browser CI failed on an overly strict Cache-Control assertion. Assertion corrected and CI rerun pending.",
+    "remaining_blockers": "The production Cloudflare gateway returns HTTP 404 and release_allowed remains false. Protected authenticated and clinical write acceptance is pending.",
+    "next_gate": "Complete release evidence and enable the connected mode after gateway and Neon acceptance.",
+    "release_allowed": false
+  },
+  "github_gateway_transport_candidate": {
+    "status": "candidate_unit_verified",
+    "target_parent_sha": "7d258af3d8d9449e2953c7d5e1615569706df365",
+    "source_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "changed_files": [
+      ".github/workflows/github-pages-preview.yml",
+      "audit/browser-github-production.mjs",
+      "audit/github-auth-gateway.test.mjs",
+      "crates/github-auth-gateway/index.mjs",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "scope": "Run the GitHub Pages candidate from #landing through the actual gateway and a synthetic Worker service binding. Exercise managed login, session readback, scoped quality reads and session revocation. Reject non-JSON success at the gateway.",
+    "verification": "59 JavaScript tests passed; node --check audit/browser-github-production.mjs; git diff --check.",
+    "ci_evidence": "Initial GitHub Pages browser CI failed on an overly strict Cache-Control assertion. Assertion corrected and CI rerun pending.",
+    "remaining_blockers": "Live Worker and gateway activation, Hyperdrive quality binding and protected acceptance. The session revocation fixture is not a Neon write test, and clinical mutation ports remain incomplete.",
+    "next_gate": "Candidate browser CI and protected release evidence.",
+    "release_allowed": false
+  },
+  "legacy_public_header_controls": {
+    "status": "implemented_pending_ci",
+    "target_sha": "9b15645ffc149b06521c1d29e2b1d75857cf317b",
+    "target_parent_sha": "7d258af3d8d9449e2953c7d5e1615569706df365",
+    "source_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "public_header_reference_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "scope": "Restore public header button behavior and a searchable canonical indicator catalog without publication measurements.",
+    "changed_files": [
+      "DESIGN.md",
+      "apps/web/src/main.rs",
+      "apps/web/src/public_landing.rs",
+      "apps/web/style.css",
+      "audit/browser-github-dashboard-only.mjs",
+      "audit/browser-github-pages.mjs",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "verification": [
+      "git diff --check",
+      "cargo fmt --all",
+      "node --check on updated browser scripts"
+    ],
+    "ci_evidence": "Pending required repository checks and live Pages readback.",
+    "next_gate": "Verify public navigation, mode persistence, indicator search and the GitHub Pages build marker."
+  },
+  "workspace_header_navigation_search": {
+    "status": "implemented_pending_ci",
+    "target_sha": "744fe23addd50c296aeb7bd513c58c8c603767c0",
+    "target_parent_sha": "a6c2525315899cc9d3f79afe0f8e6b11b438f9ef",
+    "source_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "header_reference_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "scope": "Place the existing navigation search in the header with responsive search control and keyboard focus management. Restore the explicit public landing route, visible public navigation, and build-specific call to action.",
+    "changed_files": [
+      "DESIGN.md",
+      "apps/web/src/main.rs",
+      "apps/web/src/workspace_tools.rs",
+      "apps/web/style.css",
+      "audit/browser-github-dashboard-only.mjs",
+      "migration-state.json",
+      "functional-parity-matrix.json",
+      "apps/web/src/public_landing.rs",
+      "audit/browser-github-pages.mjs"
+    ],
+    "verification": [
+      "git diff --check",
+      "node --check audit/browser-github-dashboard-only.mjs"
+    ],
+    "ci_evidence": "Pending required repository checks and live Pages readback.",
+    "next_gate": "Verify the published dashboard header and its navigation search after required CI.",
+    "landing_implementation_sha": "3cd48a55f758236b1ae52707ba7f3d00910fc245"
+  },
+  "workspace_header_restoration": {
+    "status": "implemented_pending_ci",
+    "target_sha": "fbdcb97216f7f5d548b118b31c46c72b7ec3fc4c",
+    "target_parent_sha": "3ec4d3a7f90b70f042380d81447da5a49855d8a4",
+    "source_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "header_reference_sha": "d25b6a335add22456e0f4bfc931d59f083d61952",
+    "scope": "Restore the legacy single-row workspace header arrangement for the Rust shell.",
+    "changed_files": [
+      "DESIGN.md",
+      "apps/web/src/main.rs",
+      "apps/web/style.css",
+      "audit/browser-github-dashboard-only.mjs",
+      "audit/browser-github-pages.mjs",
+      "audit/browser-preview.mjs",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "verification": [
+      "git diff --check",
+      "cargo fmt --all --check",
+      "node --check on the three updated browser scripts"
+    ],
+    "ci_evidence": "Pending GitHub Pages and required repository checks.",
+    "next_gate": "Merge after required CI and verify the GitHub Pages build marker for the merged SHA."
+  },
+  "cloudflare_frontend_transport_candidate": {
+    "status": "candidate_local_proxy_verified",
+    "target_parent_sha": "3ec4d3a7f90b70f042380d81447da5a49855d8a4",
+    "source_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "scope": "Cloudflare Pages candidate transport for managed login and session, quality reads and readiness. Reject unexpected successful non-JSON responses at the Pages service proxy.",
+    "changed_files": [
+      ".github/workflows/github-pages-preview.yml",
+      "apps/web/pages-service-proxy.mjs",
+      "audit/browser-github-production.mjs",
+      "audit/pages-service-proxy.test.mjs",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "verification": [
+      "node --check audit/browser-github-production.mjs",
+      "node --test audit/pages-service-proxy.test.mjs audit/github-auth-gateway.test.mjs audit/supabase-managed-panel.test.mjs (25 tests passed)",
+      "git diff --check"
+    ],
+    "ci_evidence": "Pending. The Cloudflare candidate browser regression uses the packaged proxy and synthetic Worker responses.",
+    "remaining_blockers": "Live Worker authentication and the Neon Hyperdrive bindings remain unverified. The Cloudflare Pages readiness probe returned an Access redirect. The published GitHub artifact is dashboard-only.",
+    "next_gate": "Candidate WASM and browser CI, followed by approved authenticated acceptance against the intended Worker and Neon deployment.",
     "release_allowed": false
   },
   "github_dashboard_only": {

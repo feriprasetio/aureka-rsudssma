@@ -22,7 +22,7 @@ test("forward only authorized shape, preserve backend denial, strip cookies",asy
   assert.equal(calls,1);assert.equal(r.status,401);assert.equal(r.headers.get("Set-Cookie"),null);assert.equal(r.headers.get("Access-Control-Allow-Origin"),origin);
 });
 test("active and logout require a bounded opaque application token",async()=>{
-  const env={AUREKA_API:{fetch:async r=>new Response("{}",{status:200})}};
+  const env={AUREKA_API:{fetch:async r=>Response.json({})}};
   for(const [path,method] of [["/api/v1/managed/active","GET"],["/api/v1/managed/logout","POST"]]){
     assert.equal((await gateway.fetch(req(path,method,{Authorization:"Bearer "+"a".repeat(64)}),env)).status,200);
     assert.equal((await gateway.fetch(req(path,method,{Authorization:"Bearer aaa.bbb.ccc"}),env)).status,401);
@@ -44,14 +44,23 @@ test("accept an empty POST body stream as Cloudflare Workers deliver it, reject 
   assert.equal(calls,1);
 });
 
+test("registration and rooms are closed by default",async()=>{
+ let calls=0;
+ const env={AUREKA_API:{fetch:async()=>{calls++;return Response.json({});}}};
+ for(const request of [req("/api/v1/managed/rooms","GET"),req("/api/v1/managed/registration","POST",{Authorization:"Bearer aaa.bbb.ccc"})]){
+   assert.equal((await gateway.fetch(request,env)).status,403);
+ }
+ assert.equal(calls,0);
+});
+
 test("active room directory is public but cannot forward credentials",async()=>{
- const env={AUREKA_API:{fetch:async r=>{assert.equal(r.headers.get("Authorization"),null);return new Response('{"rooms":[]}',{status:200});}}};
+ const env={AUREKA_MANAGED_REGISTRATION_ENABLED:"1",AUREKA_API:{fetch:async r=>{assert.equal(r.headers.get("Authorization"),null);return Response.json({rooms:[]});}}};
  assert.equal((await gateway.fetch(req("/api/v1/managed/rooms","GET"),env)).status,200);
  assert.equal((await gateway.fetch(req("/api/v1/managed/rooms","GET",{Authorization:"Bearer aaa.bbb.ccc"}),env)).status,401);
 });
 test("registration forwards only a bounded JSON request with a provider JWT",async()=>{
  const path="/api/v1/managed/registration";const body=JSON.stringify({username:"pic.unit",room_id:"1"});
- const env={AUREKA_API:{fetch:async r=>{assert.equal(await r.text(),body);assert.equal(r.headers.get("Authorization"),"Bearer aaa.bbb.ccc");return new Response('{"submitted":true}',{status:200});}}};
+ const env={AUREKA_MANAGED_REGISTRATION_ENABLED:"1",AUREKA_API:{fetch:async r=>{assert.equal(await r.text(),body);assert.equal(r.headers.get("Authorization"),"Bearer aaa.bbb.ccc");return Response.json({submitted:true});}}};
  const make=(b,auth)=>new Request(host+path,{method:"POST",body:b,headers:{Origin:origin,"CF-Connecting-IP":"192.0.2.1","Content-Type":"application/json",Authorization:auth}});
  assert.equal((await gateway.fetch(make(body,"Bearer aaa.bbb.ccc"),env)).status,200);
  assert.equal((await gateway.fetch(make(body,"Bearer "+"a".repeat(64)),env)).status,401);
@@ -75,7 +84,7 @@ const qualityRequest=(body=qualityBody,extra={})=>new Request(host+qualityRoute,
 });
 test("quality transport is disabled by default and auth remains independent",async()=>{
   let calls=0;
-  const env={AUREKA_API:{fetch:async()=>{calls++;return new Response("{}");}}};
+  const env={AUREKA_API:{fetch:async()=>{calls++;return Response.json({});}}};
   assert.equal((await gateway.fetch(qualityRequest(),env)).status,403);
   assert.equal(calls,0);
   assert.equal((await gateway.fetch(req(route,"POST",{Authorization:"Bearer aaa.bbb.ccc"}),env)).status,200);
@@ -100,7 +109,7 @@ test("enabled quality transport preserves bounded JSON and backend denial",async
 });
 test("quality transport denies oversized, encoded or malformed transport and JWT",async()=>{
   let calls=0;
-  const env={AUREKA_QUALITY_GATEWAY_ENABLED:"1",AUREKA_API:{fetch:async()=>{calls++;return new Response("{}");}}};
+  const env={AUREKA_QUALITY_GATEWAY_ENABLED:"1",AUREKA_API:{fetch:async()=>{calls++;return Response.json({});}}};
   for(const request of [qualityRequest("x".repeat(2049)),qualityRequest("",{}),qualityRequest(qualityBody,{"Content-Type":"text/plain"}),qualityRequest(qualityBody,{"Content-Encoding":"gzip"}),qualityRequest(qualityBody,{"Content-Length":"1"})]){
     assert.equal((await gateway.fetch(request,env)).status,400);
   }
@@ -110,22 +119,302 @@ test("quality transport denies oversized, encoded or malformed transport and JWT
 });
 
 
-test("Supabase password bridge forwards bounded JSON without caller credentials", async () => {
-  const path = "/api/v1/managed/supabase-login";
-  const body = JSON.stringify({email:"synthetic@example.invalid",password:"test-only-password"});
-  let calls = 0;
-  const env = {AUREKA_API:{fetch:async r=>{
+test("retired supabase managed routes are rejected", async () => {
+  const env = {AUREKA_API:{fetch:async () => assert.fail("retired route must not forward")}};
+  for (const path of ["/api/v1/managed/supabase-login", "/api/v1/managed/supabase-signup"]) {
+    const req = new Request(host + path, {method:"POST", body:"{}", headers:{Origin:origin,"CF-Connecting-IP":"192.0.2.1","Content-Type":"application/json"}});
+    assert.equal((await gateway.fetch(req, env)).status, 403);
+  }
+});
+
+test("managed authentication and quality reads reject upstream HTML success", async () => {
+  const env = {AUREKA_QUALITY_GATEWAY_ENABLED:"1", AUREKA_API:{fetch:async () =>
+    new Response("<h1>Sign in</h1>", {headers:{"Content-Type":"text/html"}})}};
+  const auth = "Bearer " + "a".repeat(64);
+  for (const request of [
+    req("/api/v1/managed/active", "GET", {Authorization:auth}),
+    req("/api/v1/managed/logout", "POST", {Authorization:auth}),
+    qualityRequest(qualityBody)
+  ]) {
+    const response = await gateway.fetch(request, env);
+    assert.equal(response.status,503);
+    assert.equal(response.headers.get("Access-Control-Allow-Origin"),origin);
+    assert.deepEqual(await response.json(),{error:"unavailable"});
+  }
+});
+
+test("worksheet transport only sends numeric cells and a session digest to the scoped function",async t=>{
+  const url=host+"/api/v1/worksheets";
+  const token="a".repeat(64);
+  const headers={Origin:origin,Authorization:"Bearer "+token,"Content-Type":"application/json"};
+  const env={WORKSHEET_DATABASE_URL:"postgresql://aureka_worksheet_runtime:test@ep-fixture.c-5.ap-southeast-1.aws.neon.tech/neondb"};
+  const post=(body,h=headers)=>gateway.fetch(new Request(url,{method:"POST",headers:h,body:JSON.stringify(body)}),env);
+  let result={status:200,revision:1,rows:[[1,2,3]]},calls=0;
+  t.mock.method(globalThis,"fetch",async (dest,opts)=>{
     calls++;
-    assert.equal(r.headers.get("Authorization"),null);
-    assert.equal(r.headers.get("Cookie"),null);
+    assert.equal(dest,"https://api.c-5.ap-southeast-1.aws.neon.tech/sql");
+    assert.equal(opts.redirect,"manual");
+    assert.ok(!opts.body.includes(token));
+    const {query,params}=JSON.parse(opts.body);
+    assert.match(query,/^SELECT aureka_worksheets\.exchange/);
+    assert.match(params[0],/^[a-f0-9]{64}$/);
+    assert.deepEqual(params.slice(1,3),["fmea","2026-12"]);
+    return Response.json({rows:[[JSON.stringify(result)]]});
+  });
+  const load={action:"load",month:"2026-12",section:"fmea"};
+  const save={...load,action:"save",revision:0,rows:[[1,2,3]]};
+  assert.equal((await post(load,{Origin:origin})).status,401);
+  assert.equal((await post(save,{...headers,Origin:"https://invalid.example"})).status,403);
+  for(const bad of [{...save,room:30},{...save,rows:[["patient"]]},{...load,month:"2026-13"},{...save,revision:-1}])
+    assert.equal((await post(bad)).status,400);
+  assert.equal(calls,0);
+  const ok=await post(save);
+  assert.equal(ok.status,200);
+  assert.deepEqual((await ok.json()).rows,save.rows);
+  assert.match(ok.headers.get("Cache-Control"),/no-store/);
+  for (const rows of [[], [[2,"3",1]], [[3,1,2],[2,4]], [[1,2,-1]]]) {
+    result={status:200,revision:1,rows};
+    assert.equal((await post(load)).status,503);
+  }
+  result={status:200,revision:2,rows:save.rows};
+  assert.equal((await post(save)).status,503);
+  result={status:200,revision:1,rows:[[1,1,1]]};
+  assert.equal((await post(save)).status,503);
+  for(const status of [401,409,400]){
+    result={status};
+    assert.equal((await post(load)).status,status);
+  }
+});
+test("quality catalog only sends a session digest and accepts no client scope",async t=>{
+  const path="/api/v1/quality/catalog";
+  const token="a".repeat(64);
+  const headers={Origin:origin,Authorization:"Bearer "+token};
+  const env={WORKSHEET_DATABASE_URL:"postgresql://aureka_worksheet_runtime:fixture@ep-fixture.c-5.ap-southeast-1.aws.neon.tech/neondb"};
+  const mock=t.mock.method(globalThis,"fetch",async(_url,options)=>{
+    const {query,params}=JSON.parse(options.body);
+    assert.equal(query,"SELECT aureka_worksheets.quality_catalog($1::text)");
+    assert.equal(params.length,1);
+    assert.match(params[0],/^[0-9a-f]{64}$/);
+    assert.notEqual(params[0],token);
+    return Response.json({rows:[[JSON.stringify({status:200,rooms:[],profiles:[],mappings:[],spm:[],private:"omit"})]]});
+  });
+  assert.equal((await gateway.fetch(req(path),env)).status,401);
+  assert.equal((await gateway.fetch(new Request(host+path,{headers,method:"POST",body:'{"room":1}'}),env)).status,400);
+  assert.equal((await gateway.fetch(req(path+"?role=ADMIN","POST",headers),env)).status,403);
+  const response=await gateway.fetch(req(path,"POST",headers),env);
+  assert.deepEqual(await response.json(),{rooms:[],profiles:[],mappings:[],spm:[],reports_enabled:false});
+  assert.equal(mock.mock.callCount(),1);
+});
+test("episode drafts require a separate capability, bounded JSON, and an opaque staff session",async()=>{
+  const path="/api/v1/quality/episode-drafts";
+  const body=JSON.stringify({room:6});
+  const request=(value=body,extra={})=>new Request(host+path,{method:"POST",body:value,headers:{
+    Origin:origin,"Content-Type":"application/json","CF-Connecting-IP":"192.0.2.1",Authorization:"Bearer "+"a".repeat(64),...extra}});
+  let calls=0;
+  const env={AUREKA_QUALITY_GATEWAY_ENABLED:"1",AUREKA_API:{fetch:async r=>{
+    calls++;
+    assert.equal(r.url,"https://aureka-rsudssma.pages.dev"+path);
     assert.equal(await r.text(),body);
-    return new Response('{"error":"unauthorized"}',{status:401});
+    return Response.json({error:"revision_conflict"},{status:409});
   }}};
-  const make=(b,headers={})=>new Request(host+path,{method:"POST",body:b,headers:{Origin:origin,"CF-Connecting-IP":"192.0.2.1","Content-Type":"application/json",...headers}});
-  assert.equal((await gateway.fetch(make(body),env)).status,401);
-  assert.equal((await gateway.fetch(make(body,{Cookie:"s=1"}),env)).status,403);
-  assert.equal((await gateway.fetch(make(body,{Authorization:"Bearer aaa.bbb.ccc"}),env)).status,401);
-  assert.equal((await gateway.fetch(make("x".repeat(1025)),env)).status,403);
-  assert.equal((await gateway.fetch(make(body,{Origin:"https://evil.invalid"}),env)).status,403);
+  assert.equal((await gateway.fetch(request(),env)).status,403);
+  env.AUREKA_EPISODE_DRAFTS_ENABLED="1";
+  for(const [r,status] of [[request(body,{Cookie:"x"}),403],[request(body,{Authorization:"Bearer a.b.c"}),401],[request("x".repeat(32769)),400],[request(body,{"Content-Encoding":"gzip"}),400]]){
+    assert.equal((await gateway.fetch(r,env)).status,status);
+  }
+  const response=await gateway.fetch(request(),env);
+  assert.equal(response.status,409);
+  assert.match(response.headers.get("cache-control"),/no-store/);
   assert.equal(calls,1);
 });
+
+test("episode gateway measures the 32 KiB envelope in UTF-8 bytes",async()=>{
+  const path="/api/v1/quality/episode-drafts";
+  const headers={Origin:origin,"Content-Type":"application/json","CF-Connecting-IP":"192.0.2.1",Authorization:"Bearer "+"a".repeat(64)};
+  const post=body=>gateway.fetch(new Request(host+path,{method:"POST",headers,body}),env);
+  const body=JSON.stringify({room:6,save:null});
+  const exact=body.padEnd(32768);
+  let calls=0;
+  const env={AUREKA_EPISODE_DRAFTS_ENABLED:"1",AUREKA_API:{fetch:async r=>{
+    calls++;
+    assert.equal(await r.text(),exact);
+    return Response.json({status:200,room:6});
+  }}};
+  assert.equal((await post(exact)).status,200);
+  const multibyte=JSON.stringify({room:6,save:"é".repeat(16384)});
+  assert.ok(multibyte.length<32768);
+  assert.equal((await post(multibyte)).status,400);
+  assert.equal(calls,1);
+});
+
+test("logbook-records supports OPTIONS 204, optional month filter, and aggregates payload",async()=>{
+  const path="/api/v1/quality/logbook-records";
+  const preflight=await gateway.fetch(req(path,"OPTIONS",{"Access-Control-Request-Method":"POST","Access-Control-Request-Headers":"authorization, content-type"}),{});
+  assert.equal(preflight.status,204);
+  assert.equal(preflight.headers.get("Access-Control-Allow-Origin"),origin);
+  assert.equal(preflight.headers.get("Access-Control-Allow-Methods"),"POST");
+  assert.equal(preflight.headers.get("Access-Control-Allow-Headers"),"authorization, content-type");
+
+  const origFetch=globalThis.fetch;
+  let captured=null;
+  globalThis.fetch=async(url,init)=>{
+    captured={url,body:JSON.parse(init.body)};
+    return Response.json({
+      rows:[[JSON.stringify({
+        status:200,room_id:27,profile_year:2026,month:5,total:120,limit:25,offset:0,
+        aggregates:{"27.1":{c1:110,c2:5,c3:5,den:120}},
+        rows:[{id:"r1",record_date:"2026-05-10",status:"imported",fields:{"Nama Pasien":"A"},answers:{"27.1":{code:1}},revision:0}]
+      })]]
+    });
+  };
+  try{
+    const env={WORKSHEET_DATABASE_URL:"postgresql://aureka_worksheet_runtime:secret@ep-test-1.c-5.ap-southeast-1.aws.neon.tech/neondb"};
+    const post=body=>gateway.fetch(new Request(host+path,{
+      method:"POST",body:JSON.stringify(body),
+      headers:{Origin:origin,"Content-Type":"application/json","CF-Connecting-IP":"192.0.2.1",Authorization:"Bearer "+"a".repeat(64)}
+    }),env);
+    assert.equal((await post({room_id:27,profile_year:2026,month:13})).status,400);
+    assert.equal((await post({room_id:27,profile_year:2026,month:0})).status,400);
+    const ok=await post({room_id:27,profile_year:2026,search:"A",limit:25,offset:0,month:5});
+    assert.equal(ok.status,200);
+    const data=await ok.json();
+    assert.equal(data.total,120);
+    assert.equal(data.month,5);
+    assert.deepEqual(data.aggregates["27.1"],{c1:110,c2:5,c3:5,den:120});
+    assert.equal(data.rows.length,1);
+    assert.equal(captured.body.params[6],"5");
+  }finally{
+    globalThis.fetch=origFetch;
+  }
+});
+
+test("patients/summary and patients/directory support OPTIONS 204, validation, and Neon RPC forwarding",async()=>{
+  const summaryPath="/api/v1/patients/summary";
+  const dirPath="/api/v1/patients/directory";
+  for(const path of [summaryPath,dirPath]){
+    const pre=await gateway.fetch(req(path,"OPTIONS",{"Access-Control-Request-Method":"POST","Access-Control-Request-Headers":"authorization, content-type"}),{});
+    assert.equal(pre.status,204);
+    assert.equal(pre.headers.get("Access-Control-Allow-Origin"),origin);
+    assert.equal(pre.headers.get("Access-Control-Allow-Methods"),"POST");
+  }
+  const origFetch=globalThis.fetch;
+  const calls=[];
+  globalThis.fetch=async(url,init)=>{
+    const body=JSON.parse(init.body);
+    calls.push({url,body});
+    if(body.query.includes("patient_register_summary")){
+      return Response.json({
+        rows:[[JSON.stringify({
+          status:200,profile_year:2026,room_id:null,month:5,
+          overview:{total_episodes:42,unique_patients:30,units_with_data:4,valid_mrn:38,diagnosis_available:40,icd10_coded:25,los_count:20,los_mean:3.2,los_median:3.0,monthly:[],by_unit:[]},
+          icd10:[],los:{count:20,mean:3.2,median:3.0,p25:2.0,p75:4.0,bands:[]},
+          readmission:{eligible_episodes:38,repeat_30d:2,rate_pct:5.26,same_day_or_overlap:1},
+          visite:{total_observations:20,dpjp_count:5,by_unit:[]},
+          discharge:{total_observations:15,time_observations:0,mean_minutes:null,median_minutes:null,distribution:[]},
+          realcost:{matched_episodes:10,total_tarif_rs:1000000,total_tariff_inacbg:1200000,total_selisih:200000,by_unit:[],top_inacbg:[]}
+        })]]
+      });
+    }
+    return Response.json({
+      rows:[[JSON.stringify({
+        status:200,profile_year:2026,room_id:27,month:null,total:1,limit:50,offset:0,
+        rows:[{patient_key:"RM001",mrn:"001",patient_name:"Pasien Uji",episode_count:2,unit_count:1,units:["IGD"],first_date:"2026-01-10",last_date:"2026-02-01",latest_diagnosis:"Demam",latest_icd10:"R50",latest_dpjp:"dr. A",avg_los:2.5,has_readmission_30d:true,recent_episodes:[]}]
+      })]]
+    });
+  };
+  try{
+    const env={WORKSHEET_DATABASE_URL:"postgresql://aureka_worksheet_runtime:secret@ep-test-1.c-5.ap-southeast-1.aws.neon.tech/neondb"};
+    const post=(path,body)=>gateway.fetch(new Request(host+path,{
+      method:"POST",body:JSON.stringify(body),
+      headers:{Origin:origin,"Content-Type":"application/json","CF-Connecting-IP":"192.0.2.1",Authorization:"Bearer "+"a".repeat(64)}
+    }),env);
+    assert.equal((await post(summaryPath,{profile_year:2025})).status,400);
+    assert.equal((await post(summaryPath,{profile_year:2026,room_id:99})).status,400);
+    assert.equal((await post(summaryPath,{profile_year:2026,month:13})).status,400);
+    const sumOk=await post(summaryPath,{profile_year:2026,room_id:null,month:5});
+    assert.equal(sumOk.status,200);
+    const sumData=await sumOk.json();
+    assert.equal(sumData.overview.total_episodes,42);
+    assert.equal(calls[0].body.params[1],"2026");
+    assert.equal(calls[0].body.params[2],null);
+    assert.equal(calls[0].body.params[3],"5");
+
+    assert.equal((await post(dirPath,{profile_year:2026,offset:-1})).status,400);
+    const dirOk=await post(dirPath,{profile_year:2026,room_id:27,search:"Pasien",limit:50,offset:0});
+    assert.equal(dirOk.status,200);
+    const dirData=await dirOk.json();
+    assert.equal(dirData.total,1);
+    assert.equal(dirData.rows[0].patient_key,"RM001");
+    assert.equal(calls[1].body.params[2],"27");
+    assert.equal(calls[1].body.params[4],"Pasien");
+  }finally{
+    globalThis.fetch=origFetch;
+  }
+});
+
+test("safety routes allow OPTIONS 204, ?period=YYYY on recap, and bounded JSON on submit",async()=>{
+  for(const [path,method] of [
+    ["/api/safety/survey/recap","GET"],
+    ["/api/safety/survey/submit","POST"],
+    ["/api/safety/incidents/submit","POST"]
+  ]){
+    const pre=await gateway.fetch(req(path,"OPTIONS",{"Access-Control-Request-Method":method,"Access-Control-Request-Headers":"authorization, content-type"}),{});
+    assert.equal(pre.status,204);
+    assert.equal(pre.headers.get("Access-Control-Allow-Methods"),method);
+  }
+  let seen=[];
+  const env={AUREKA_API:{fetch:async r=>{seen.push({url:r.url,method:r.method});return Response.json({ok:true});}}};
+  const auth="Bearer "+"a".repeat(64);
+  assert.equal((await gateway.fetch(req("/api/safety/survey/recap?period=2026","GET",{Authorization:auth}),env)).status,200);
+  assert.equal((await gateway.fetch(req("/api/safety/survey/recap?period=evil","GET",{Authorization:auth}),env)).status,403);
+  for(const path of ["/api/safety/survey/submit","/api/safety/incidents/submit"]){
+    const r=await gateway.fetch(new Request(host+path,{
+      method:"POST",body:JSON.stringify({unit:"IGD"}),
+      headers:{Origin:origin,"CF-Connecting-IP":"192.0.2.1","Content-Type":"application/json",Authorization:auth}
+    }),env);
+    assert.equal(r.status,200);
+  }
+  assert.equal(seen.length,3);
+  assert.equal(seen[0].url,"https://aureka-rsudssma.pages.dev/api/safety/survey/recap?period=2026");
+});
+
+test("safety incidents list allows OPTIONS 204 for approved origin, rejects others, and requires valid bearer token",async()=>{
+  const listPath="/api/safety/incidents/list";
+  const preOk=await gateway.fetch(req(listPath,"OPTIONS",{"Access-Control-Request-Method":"GET","Access-Control-Request-Headers":"authorization"}),{});
+  assert.equal(preOk.status,204);
+  assert.equal(preOk.headers.get("Access-Control-Allow-Origin"),origin);
+  assert.equal(preOk.headers.get("Access-Control-Allow-Methods"),"GET");
+  assert.equal(preOk.headers.get("Referrer-Policy"),"no-referrer");
+
+  const preBadOrigin=await gateway.fetch(req(listPath,"OPTIONS",{Origin:"https://evil.invalid","Access-Control-Request-Method":"GET"}),{});
+  assert.equal(preBadOrigin.status,403);
+
+  const seen=[];
+  const env={AUREKA_API:{fetch:async r=>{seen.push({url:r.url,method:r.method,auth:r.headers.get("Authorization")});return Response.json({status:200,incidents:[]});}}};
+
+  const noAuth=await gateway.fetch(req(listPath,"GET"),env);
+  assert.equal(noAuth.status,401);
+  assert.equal(noAuth.headers.get("Referrer-Policy"),"no-referrer");
+  assert.equal(seen.length,0);
+
+  const auth="Bearer "+"b".repeat(64);
+  const ok=await gateway.fetch(req(listPath,"GET",{Authorization:auth}),env);
+  assert.equal(ok.status,200);
+  assert.equal(ok.headers.get("Referrer-Policy"),"no-referrer");
+  assert.equal(seen.length,1);
+  assert.equal(seen[0].url,"https://aureka-rsudssma.pages.dev/api/safety/incidents/list");
+  assert.equal(seen[0].method,"GET");
+  assert.equal(seen[0].auth,auth);
+});
+
+test("quality catalog allows strict profile_year query and rejects invalid query strings",async()=>{
+  const auth="Bearer "+"c".repeat(64);
+  const badQuery=await gateway.fetch(req("/api/v1/quality/catalog?profile_year=evil","POST",{Authorization:auth}),{});
+  assert.equal(badQuery.status,403);
+  const validQueryMissingDb=await gateway.fetch(req("/api/v1/quality/catalog?profile_year=2026","POST",{Authorization:auth}),{});
+  assert.equal(validQueryMissingDb.status,503);
+  assert.equal(validQueryMissingDb.headers.get("Referrer-Policy"),"no-referrer");
+});
+
+
+

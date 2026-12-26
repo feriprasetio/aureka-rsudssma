@@ -21,6 +21,9 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
     if req.url()?.query().is_some() {
         return respond(json!({"error":"invalid_request"}), 400, cors);
     }
+    if req.method() == Method::Options {
+        return crate::native_auth_routes::preflight(cors);
+    }
     if req.method() != Method::Post {
         return respond(json!({"error":"method_not_allowed"}), 405, cors);
     }

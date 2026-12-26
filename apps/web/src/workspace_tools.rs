@@ -1,4 +1,4 @@
-//! Local navigation search and non-sensitive route sharing.
+//! Local navigation search.
 //! Uses implemented navigation entries, never indexes records or grants permission.
 use crate::workspace_navigation::{
     LEGACY_GROUPS, LEGACY_QUICK_LINKS, current_workspace, navigation_owner_label, preview_sections,
@@ -53,6 +53,20 @@ fn build_entries() -> Vec<Entry> {
             }
         }
     }
+    // Include group landing pages that are not individual section links.
+    for entry in list.clone() {
+        if let Some(destination) = current_workspace(entry.href) {
+            for group in crate::workspace_navigation::contextual_groups(&destination) {
+                if !list.iter().any(|item| item.href == group.href) {
+                    list.push(Entry {
+                        module: navigation_owner_label(&destination),
+                        label: group.label,
+                        href: group.href,
+                    });
+                }
+            }
+        }
+    }
     list
 }
 fn normalize(s: &str) -> String {
@@ -78,7 +92,10 @@ fn search_index() -> &'static [(Entry, String)] {
                     "#/indikator-mutu/spm" => "SPM",
                     "#/indikator-mutu/spo" => "SPO",
                     "#/peningkatan-kinerja-klinis" => "CP",
-                    "#/keselamatan-pasien/incidents" => "IKP",
+                    "#/keselamatan-pasien/incidents" => "IKP grading insiden",
+                    "#/indikator-mutu/form-logbook" => "impor excel xlsx csv",
+                    "#/nara-ai" => "artefak tabel pareto pdsa rca spc",
+                    "#/pasien/statistik/ringkasan" => "cakupan pelayanan",
                     "#/manajemen-risiko/mitigation" => "RTP",
                     _ => "",
                 };
@@ -92,30 +109,106 @@ fn search_index() -> &'static [(Entry, String)] {
     })
 }
 #[component]
-pub fn WorkspaceTools() -> impl IntoView {
+pub fn WorkspaceSearch() -> impl IntoView {
     let open = RwSignal::new(false);
     let query = RwSignal::new(String::new());
-    let route_only = RwSignal::new(String::new());
-    let share_open = RwSignal::new(false);
-    view! {<section class="workspace-utility" aria-label="Alat navigasi lokal">
-        <div class="workspace-utility-actions">
-            <button type="button" class="secondary" aria-controls="workspace-search-panel" aria-expanded=move||open.get().to_string() on:click=move|_|{open.update(|v| *v = !*v);query.set(String::new());}>"Cari modul / halaman"</button>
-            <button type="button" class="secondary" aria-controls="workspace-share-panel" aria-expanded=move||share_open.get().to_string() on:click=move|_|{
-                share_open.update(|v| *v = !*v);
-                // Never share a verification code, diagnosis detail, query string, session or arbitrary hash.
-                let hash=web_sys::window().and_then(|w|w.location().hash().ok()).unwrap_or_default();
-                let safe=search_index().iter().find(|(e,_)|e.href==hash).map(|(e,_)|e.href).unwrap_or("#/dashboard");
-                route_only.set(safe.to_owned());
-            }>"Tautan navigasi"</button>
+    let dialog = NodeRef::<leptos::html::Dialog>::new();
+    let trigger = NodeRef::<leptos::html::Button>::new();
+    let input = NodeRef::<leptos::html::Input>::new();
+    let close = move || {
+        open.set(false);
+        query.set(String::new());
+        if let Some(button) = trigger.get_untracked() {
+            let _ = button.focus();
+        }
+    };
+    Effect::new(move |_| {
+        let active = open.get();
+        if let Some(panel) = dialog.get() {
+            if active {
+                if !panel.open() {
+                    let _ = panel.show_modal();
+                }
+                if let Some(field) = input.get_untracked() {
+                    let _ = field.focus();
+                }
+            } else if panel.open() {
+                panel.close();
+            }
+        }
+    });
+    let shortcut = window_event_listener(leptos::ev::keydown, move |event| {
+        if (event.ctrl_key() || event.meta_key())
+            && !event.alt_key()
+            && !event.shift_key()
+            && !event.default_prevented()
+            && event.key().eq_ignore_ascii_case("k")
+            && let Some(button) = trigger.get_untracked()
+            && button.is_connected()
+        {
+            event.prevent_default();
+            if open.get_untracked() {
+                close();
+            } else {
+                open.set(true);
+            }
+        }
+    });
+    on_cleanup(move || shortcut.remove());
+    let dismiss = window_event_listener_untyped("aureka-dismiss-search", move |_| {
+        open.set(false);
+        query.set(String::new());
+    });
+    on_cleanup(move || dismiss.remove());
+    view! {
+        <div class="header-search" on:keydown=move |event| {
+            if event.key() == "Escape" && open.get_untracked() {
+                event.prevent_default();
+                close();
+            }
+        }>
+            <button type="button" class="header-search-trigger" node_ref=trigger
+                aria-keyshortcuts="Control+K Meta+K" aria-label="Cari modul / halaman" aria-controls="workspace-search-panel"
+                aria-expanded=move || open.get().to_string()
+                on:click=move |_| {
+                    if open.get_untracked() { close(); } else { open.set(true); }
+                }>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/>
+                </svg>
+                <span>"Cari modul atau halaman"</span><kbd aria-hidden="true">"⌘ / Ctrl K"</kbd>
+            </button>
+            <dialog id="workspace-search-panel" node_ref=dialog aria-modal="true" aria-label="Cari halaman"
+                on:cancel=move|ev: web_sys::Event|{ev.prevent_default();close();}>
+                <button type="button" class="icon-button ghost palette-close" aria-label="Tutup pencarian" on:click=move |_| close()>"×"</button>
+                <label for="workspace-global-query">"Cari nama modul atau bagian"</label>
+                <input id="workspace-global-query" autocomplete="off" placeholder="Ketik nama atau singkatan modul" type="search" maxlength="120" node_ref=input
+                    prop:value=move || query.get() on:input=move |event| query.set(event_target_value(&event))/>
+                {move || open.get().then(|| {
+                    let query = normalize(&query.get());
+                    let terms = query.split_whitespace().collect::<Vec<_>>();
+                    let mut hits=search_index().iter().filter_map(|(entry,text)|{
+                        let exact=terms.iter().all(|t|text.contains(t));
+                        let fuzzy=||terms.iter().all(|t|{
+                            let mut letters=text.chars();
+                            t.chars().all(|ch|letters.any(|candidate|candidate==ch))
+                        });
+                        (exact||fuzzy()).then_some((!exact,*entry))
+                    }).collect::<Vec<_>>();
+                    hits.sort_by_key(|(fuzzy,e)|(*fuzzy,e.module));
+                    let mut group=None;
+                    view! {
+                        <p role="status">{if hits.is_empty(){"Tidak ada halaman yang cocok. Coba nama modul atau singkatan lain.".to_owned()}else{format!("{} halaman ditemukan",hits.len())}}</p>
+                        <ul class="workspace-search-results">
+                            {hits.into_iter().map(|(_,entry)| {
+                                let first=group.replace(entry.module)!=Some(entry.module);
+                                view!{<li>{first.then(||view!{<h3>{entry.module}</h3>})}
+                                    <a href=entry.href on:click=move |_| close()>{entry.label}</a></li>}
+                            }).collect_view()}
+                        </ul>
+                    }
+                })}
+            </dialog>
         </div>
-        <div id="workspace-search-panel" hidden=move||!open.get() class="portal-card">
-            <label for="workspace-global-query">"Cari nama modul atau bagian"</label>
-            <input id="workspace-global-query" type="search" maxlength="120" prop:value=move||query.get() on:input=move|ev|query.set(event_target_value(&ev)) on:keydown=move|ev|{if ev.key()=="Escape"{open.set(false);query.set(String::new());}}/>
-            <p class="hint">"Cari menu dan halaman AUREKA."</p>
-            {move||open.get().then(||{let q=normalize(&query.get());let terms=q.split_whitespace().collect::<Vec<_>>();let list=search_index().iter().filter(|(_,text)|terms.iter().all(|term|text.contains(*term))).map(|(e,_)|*e).collect::<Vec<_>>();
-                view!{<p role="status">{format!("{} halaman ditemukan",list.len())}</p><ul class="workspace-search-results">{list.into_iter().map(|e|view!{<li><a href=e.href on:click=move|_|{open.set(false);query.set(String::new());}>{e.label}</a><small>{e.module}</small></li>}).collect_view()}</ul>}
-            })}
-        </div>
-        <div id="workspace-share-panel" hidden=move||!share_open.get() class="portal-card"><label>"Tautan relatif yang aman"<input readonly=true prop:value=move||route_only.get()/></label><p class="hint">"Salin tautan halaman."</p><a href=move||route_only.get()>"Buka rute"</a></div>
-    </section>}
+    }
 }
