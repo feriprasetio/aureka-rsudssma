@@ -180,3 +180,106 @@ pub fn csv_data_uri(headers: &[&str], rows: &[Vec<String>]) -> String {
     }
     uri
 }
+
+/// Public unauthenticated GET helper (no Authorization header) for `#/portal-mutu` & `#/verify/<code>`.
+pub async fn api_public_get(api_origin: &str, path: &str) -> Result<Value, String> {
+    let url = format!("{}{}", api_origin.trim_end_matches('/'), path);
+    let resp = Request::get(&url).send().await.map_err(|_| {
+        "Tidak dapat terhubung ke layanan publik AUREKA. Periksa koneksi jaringan.".to_string()
+    })?;
+    let status = resp.status();
+    let parsed = resp.json::<Value>().await.ok();
+    if let Some(val) = parsed {
+        if (200..300).contains(&status) || status == 404 {
+            return Ok(val);
+        }
+        return Err(friendly_http_error(status, Some(&val)));
+    }
+    Err(friendly_http_error(status, None))
+}
+
+/// Public unauthenticated POST helper (no Authorization header) for `#/lapor-ikp/<token>`.
+pub async fn api_public_post(
+    api_origin: &str,
+    path: &str,
+    payload: Value,
+) -> Result<Value, String> {
+    let url = format!("{}{}", api_origin.trim_end_matches('/'), path);
+    let body_str = serde_json::to_string(&payload)
+        .map_err(|_| "Gagal menyusun permintaan JSON.".to_string())?;
+    let req = Request::post(&url)
+        .header("Content-Type", "application/json")
+        .body(body_str)
+        .map_err(|_| "Gagal membuat permintaan HTTP.".to_string())?;
+    let resp = req.send().await.map_err(|_| {
+        "Tidak dapat terhubung ke layanan publik AUREKA. Periksa koneksi jaringan.".to_string()
+    })?;
+    let status = resp.status();
+    let parsed = resp.json::<Value>().await.ok();
+    if !(200..300).contains(&status) {
+        return Err(friendly_http_error(status, parsed.as_ref()));
+    }
+    parsed.ok_or_else(|| "Respons server tidak dapat dibaca.".to_string())
+}
+
+/// Authenticated GET returning `(Value, Option<String>)` where the second element is `X-Aureka-Settings-Version`.
+pub async fn api_get_with_settings_version(
+    api_origin: &str,
+    token: &str,
+    path: &str,
+) -> Result<(Value, Option<String>), String> {
+    if token.trim().is_empty() {
+        return Err("Sesi aktif diperlukan untuk memuat pengaturan.".to_string());
+    }
+    let url = format!("{}{}", api_origin.trim_end_matches('/'), path);
+    let resp = Request::get(&url)
+        .header("Authorization", &format!("Bearer {token}"))
+        .send()
+        .await
+        .map_err(|_| {
+            "Tidak dapat terhubung ke gateway AUREKA. Periksa koneksi jaringan.".to_string()
+        })?;
+    let status = resp.status();
+    let ver = resp
+        .headers()
+        .get("X-Aureka-Settings-Version")
+        .filter(|s| !s.is_empty());
+    let parsed = resp.json::<Value>().await.ok();
+    if !(200..300).contains(&status) {
+        return Err(friendly_http_error(status, parsed.as_ref()));
+    }
+    let Some(val) = parsed else {
+        return Err("Respons server tidak dapat dibaca.".to_string());
+    };
+    Ok((val, ver))
+}
+
+/// Notify all open browser tabs on the same origin via `BroadcastChannel("aureka-settings")`.
+/// Uses `js_sys::Reflect` so zero additional Cargo/web-sys features are needed.
+pub fn broadcast_settings_change(version: &str, key: &str) {
+    use web_sys::wasm_bindgen::JsCast;
+    let Some(win) = web_sys::window() else {
+        return;
+    };
+    let Ok(ctor) = js_sys::Reflect::get(&win, &"BroadcastChannel".into()) else {
+        return;
+    };
+    let Some(ctor_fn) = ctor.dyn_ref::<js_sys::Function>() else {
+        return;
+    };
+    let args = js_sys::Array::of1(&"aureka-settings".into());
+    let Ok(channel) = js_sys::Reflect::construct(ctor_fn, &args) else {
+        return;
+    };
+    if let Ok(post_fn) = js_sys::Reflect::get(&channel, &"postMessage".into())
+        && let Some(func) = post_fn.dyn_ref::<js_sys::Function>()
+    {
+        let payload = serde_json::json!({ "version": version, "key": key }).to_string();
+        let _ = func.call1(&channel, &payload.into());
+    }
+    if let Ok(close_fn) = js_sys::Reflect::get(&channel, &"close".into())
+        && let Some(func) = close_fn.dyn_ref::<js_sys::Function>()
+    {
+        let _ = func.call0(&channel);
+    }
+}

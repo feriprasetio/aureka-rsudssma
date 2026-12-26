@@ -892,6 +892,10 @@ pub fn WorkforceLiveWorkspace(
                                 }.into_any()
                             }}
                         </section>
+                        <crate::platform_engines_ui::StaffAliasMergePanel
+                            api_origin=origin_sv.get_value()
+                            auth_token=token_sv.get_value()
+                        />
                     }.into_any()
                 }
             }}

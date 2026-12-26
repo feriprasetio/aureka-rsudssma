@@ -215,6 +215,9 @@ fn is_known_slug(slug: &str) -> bool {
                 | "nara"
                 | "insights"
                 | "program-rtl"
+                | "lapor-ikp"
+                | "verify"
+                | "portal-mutu"
         )
 }
 
@@ -587,7 +590,45 @@ pub fn AurekaApp() -> impl IntoView {
     let (catalog_loading, set_catalog_loading) = signal(false);
     let (neon_status, set_neon_status) = signal("Menunggu autentikasi".to_string());
     let (compact_density, set_compact_density) = signal(false);
+    let (is_offline, set_is_offline) = signal({
+        web_sys::window()
+            .and_then(|w| js_sys::Reflect::get(&w, &"navigator".into()).ok())
+            .and_then(|nav| js_sys::Reflect::get(&nav, &"onLine".into()).ok())
+            .and_then(|v| v.as_bool())
+            == Some(false)
+    });
+    let (quality_drawer, set_quality_drawer) = signal(String::new());
     let clinical_search = RwSignal::new(String::new());
+
+    // Wire online/offline listeners (non-destructive reconnect banner) & BroadcastChannel("aureka-settings")
+    if let Some(win) = web_sys::window() {
+        let on_off = Closure::<dyn Fn()>::new(move || set_is_offline.set(true));
+        let _ = win.add_event_listener_with_callback("offline", on_off.as_ref().unchecked_ref());
+        on_off.forget();
+
+        let on_on = Closure::<dyn Fn()>::new(move || set_is_offline.set(false));
+        let _ = win.add_event_listener_with_callback("online", on_on.as_ref().unchecked_ref());
+        on_on.forget();
+
+        if let Ok(ctor) = js_sys::Reflect::get(&win, &"BroadcastChannel".into())
+            && ctor.is_function()
+        {
+            let args = js_sys::Array::of1(&"aureka-settings".into());
+            if let Ok(ch) = js_sys::Reflect::construct(&ctor.into(), &args) {
+                let on_msg = Closure::<dyn Fn(web_sys::Event)>::new(move |_ev| {
+                    if let Some(t) = storage_get("aureka-theme") {
+                        set_theme.set(t);
+                    }
+                    if let Some(m) = storage_get("aureka-mode-preference") {
+                        set_mode.set(m);
+                    }
+                });
+                let _ =
+                    js_sys::Reflect::set(&ch, &"onmessage".into(), on_msg.as_ref().unchecked_ref());
+                on_msg.forget();
+            }
+        }
+    }
 
     let show_toast = move |msg: &str| {
         set_toast.set(Some(ToastMessage {
@@ -1328,6 +1369,37 @@ pub fn AurekaApp() -> impl IntoView {
         <a href="#main" class="skip-link">"Lewati ke konten utama"</a>
 
         {move || {
+            let cur_route = route.get();
+            match cur_route.slug.as_str() {
+                "lapor-ikp" => {
+                    return view! {
+                        <crate::platform_engines_ui::PublicIkpReportPage
+                            token=cur_route.id.unwrap_or_default()
+                            api_origin=api_origin().to_string()
+                        />
+                    }
+                    .into_any();
+                }
+                "verify" => {
+                    return view! {
+                        <crate::platform_engines_ui::PublicCertificateVerifyPage
+                            code=cur_route.id.unwrap_or_default()
+                            api_origin=api_origin().to_string()
+                        />
+                    }
+                    .into_any();
+                }
+                "portal-mutu" => {
+                    return view! {
+                        <crate::platform_engines_ui::PublicPortalMutuPage
+                            api_origin=api_origin().to_string()
+                        />
+                    }
+                    .into_any();
+                }
+                _ => {}
+            }
+
             let Some(active_sess) = session.get() else {
                 return view! {
                     <GatewayScreen
@@ -1395,6 +1467,23 @@ pub fn AurekaApp() -> impl IntoView {
                     />
 
                     <div class="main aureka-main-col">
+                        {move || is_offline.get().then(|| view! {
+                            <div class="pe-offline-banner" role="status" aria-live="polite">
+                                <span>"Koneksi jaringan terputus. Isian formulir Anda tetap aman dan tidak dihapus — sambungkan ulang untuk menyimpan ke Neon."</span>
+                                <button
+                                    type="button"
+                                    class="btn"
+                                    on:click=move |_| {
+                                        let online = web_sys::window()
+                                            .and_then(|w| js_sys::Reflect::get(&w, &"navigator".into()).ok())
+                                            .and_then(|nav| js_sys::Reflect::get(&nav, &"onLine".into()).ok())
+                                            .and_then(|v| v.as_bool())
+                                            .unwrap_or(false);
+                                        set_is_offline.set(!online);
+                                    }
+                                >"Coba Hubungkan Ulang"</button>
+                            </div>
+                        })}
                         <Header
                             breadcrumb_group=breadcrumb_group
                             breadcrumb_page=breadcrumb_page
@@ -1827,7 +1916,55 @@ pub fn AurekaApp() -> impl IntoView {
                                                 let tok_reload = user_token.clone();
                                                 let tok_ws = user_token.clone();
                                                 let origin_ws = api_origin().to_string();
+                                                let tok_v = user_token.clone();
+                                                let origin_v = api_origin().to_string();
+                                                let tok_i = user_token.clone();
+                                                let origin_i = api_origin().to_string();
+                                                let room_opt_sig = Signal::derive(move || {
+                                                    let rm_list = rooms_pairs.get();
+                                                    let u = selected_unit.get();
+                                                    crate::connected_api::resolve_room_id(&rm_list, &u, is_sa, user_room_id)
+                                                });
                                                 view! {
+                                                    <div class="pe-drawer-bar">
+                                                        <span class="hint">"Alat Mutu Lanjutan: Validasi Bulanan (tenggat tgl 5 & 4 Unit Retensi) · Unified Import Center (Excel/Realcost)"</span>
+                                                        <div class="pe-btn-group">
+                                                            <button
+                                                                type="button"
+                                                                class="btn"
+                                                                on:click=move |_| set_quality_drawer.update(|cur| *cur = if cur == "validation" { String::new() } else { "validation".to_string() })
+                                                            >{move || if quality_drawer.get() == "validation" { "Tutup Validasi Bulanan" } else { "Validasi Bulanan & Lock" }}</button>
+                                                            <button
+                                                                type="button"
+                                                                class="btn"
+                                                                on:click=move |_| set_quality_drawer.update(|cur| *cur = if cur == "import" { String::new() } else { "import".to_string() })
+                                                            >{move || if quality_drawer.get() == "import" { "Tutup Import Center" } else { "Import Center (Excel/CSV)" }}</button>
+                                                        </div>
+                                                    </div>
+                                                    {move || {
+                                                        let mode_d = quality_drawer.get();
+                                                        if mode_d == "validation" {
+                                                            view! {
+                                                                <crate::platform_engines_ui::MonthlyValidationPanel
+                                                                    api_origin=origin_v.clone()
+                                                                    auth_token=tok_v.clone()
+                                                                    selected_year=selected_year
+                                                                    room_id_opt=room_opt_sig
+                                                                />
+                                                            }.into_any()
+                                                        } else if mode_d == "import" {
+                                                            view! {
+                                                                <crate::platform_engines_ui::UnifiedImportCenterPanel
+                                                                    api_origin=origin_i.clone()
+                                                                    auth_token=tok_i.clone()
+                                                                    selected_year=selected_year
+                                                                    room_id_opt=room_opt_sig
+                                                                />
+                                                            }.into_any()
+                                                        } else {
+                                                            ().into_any()
+                                                        }
+                                                    }}
                                                     <crate::quality_logbook_workspace::QualityLogbookWorkspace
                                                         tab=tab
                                                         subtab=active_subtab
@@ -1969,6 +2106,10 @@ pub fn AurekaApp() -> impl IntoView {
                                                     user_email=user_email.clone()
                                                     user_role=user_role_label.clone()
                                                     unit_label=selected_unit.get_untracked()
+                                                    api_origin=api_origin().to_string()
+                                                    auth_token=user_token.clone()
+                                                />
+                                                <crate::platform_engines_ui::SettingsV2Panel
                                                     api_origin=api_origin().to_string()
                                                     auth_token=user_token.clone()
                                                 />

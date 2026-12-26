@@ -1995,23 +1995,48 @@ pub fn SafetyWorkspace(
         "fmea-reactive" => {
             view! { <FmeaWorkspace reactive=true production=production/> }.into_any()
         }
-        "culture" | "survey" | "responses" => view! {
-            <SafetyCultureWorkspace
-                is_superadmin=is_superadmin
-                api_origin=api_origin
-                auth_token=auth_token
-                default_unit=default_unit
-            />
+        "culture" | "survey" | "responses" => {
+            let yr_sig = selected_year.unwrap_or_else(|| {
+                let (s, _) = signal("2026".to_string());
+                s
+            });
+            let origin_h = api_origin.clone();
+            let token_h = auth_token.clone();
+            view! {
+                <SafetyCultureWorkspace
+                    is_superadmin=is_superadmin
+                    api_origin=api_origin
+                    auth_token=auth_token
+                    default_unit=default_unit
+                />
+                {production.then(|| view! {
+                    <crate::platform_engines_ui::SafetyHsopsc12Panel
+                        api_origin=origin_h
+                        auth_token=token_h
+                        selected_year=yr_sig
+                    />
+                })}
+            }
+            .into_any()
         }
-        .into_any(),
-        _ => view! {
-            <SafetyIncidentSplitWorkspace
-                api_origin=api_origin
-                auth_token=auth_token
-                selected_year=selected_year
-                refresh_tick=refresh_tick
-            />
+        _ => {
+            let origin_q = api_origin.clone();
+            let token_q = auth_token.clone();
+            view! {
+                <SafetyIncidentSplitWorkspace
+                    api_origin=api_origin
+                    auth_token=auth_token
+                    selected_year=selected_year
+                    refresh_tick=refresh_tick
+                />
+                {production.then(|| view! {
+                    <crate::platform_engines_ui::SafetyQrTriagePanel
+                        api_origin=origin_q
+                        auth_token=token_q
+                    />
+                })}
+            }
+            .into_any()
         }
-        .into_any(),
     }
 }

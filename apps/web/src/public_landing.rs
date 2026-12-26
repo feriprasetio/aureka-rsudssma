@@ -115,14 +115,20 @@ pub fn PublicLanding(mode: RwSignal<String>) -> impl IntoView {
                     </div>
 
                     <div class="gw-access-links" aria-label="Tautan layanan">
-                        <a id="landing-mutu" href="#/indikator-mutu">"Indikator Mutu"</a>
+                        <a id="landing-mutu" href="#/portal-mutu">"Portal Transparansi Mutu"</a>
                         <a id="landing-keselamatan" href="#/keselamatan-pasien/incidents">"Keselamatan Pasien"</a>
                         <a id="landing-risiko" href="#/manajemen-risiko/register">"Manajemen Risiko"</a>
                     </div>
 
                     <section id="landing-verifikasi" class="gw-verify-note" aria-labelledby="landing-verifikasi-title">
-                        <h2 id="landing-verifikasi-title">"Verifikasi sertifikat"</h2>
-                        <p>"Verifikasi sertifikat daring belum tersedia. Hubungi unit penerbit untuk memeriksa keabsahan sertifikat."</p>
+                        <h2 id="landing-verifikasi-title">"Verifikasi sertifikat & transparansi publik"</h2>
+                        <p>
+                            "Periksa keaslian sertifikat Diklat RSUD SSMA secara daring di "
+                            <a href="#/verify/CEK">"Verifikasi Sertifikat"</a>
+                            " atau pantau agregat mutu tervalidasi di "
+                            <a href="#/portal-mutu">"Portal Mutu Publik"</a>
+                            "."
+                        </p>
                     </section>
                 </div>
 
