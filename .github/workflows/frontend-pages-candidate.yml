@@ -2,17 +2,6 @@ name: Frontend Pages release candidate (no deploy)
 on:
   pull_request:
     branches: [main]
-    paths:
-      - 'apps/web/**'
-      - 'apps/workbook/**'
-      - 'crates/engine/**'
-      - 'crates/contracts/**'
-      - 'audit/browser-preview.mjs'
-      - 'audit/frontend-performance.mjs'
-      - 'audit/test-frontend-cache.py'
-      - 'audit/install-ci-chromium.sh'
-      - 'scripts/build-pages-preview.sh'
-      - '.github/workflows/frontend-pages-candidate.yml'
   push:
     branches: ['release/frontend-pages-candidate']
 permissions:
