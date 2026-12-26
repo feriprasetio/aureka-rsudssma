@@ -752,7 +752,7 @@ pub fn Sidebar(
         </aside>
 
         // Mobile Native iOS Bottom Tab Bar (<= 768px): 4 primary routes + Lainnya
-        <nav class="aureka-bottom-dock legacy-mobile-dock" aria-label="Navigasi cepat mobile">
+        <nav class="aureka-bottom-dock" aria-label="Navigasi cepat mobile">
             {dock_routes.iter().map(|(slug, label, icon)| {
                 let slug_nav = (*slug).to_string();
                 let slug_active = (*slug).to_string();

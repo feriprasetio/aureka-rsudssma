@@ -1,4 +1,45 @@
 {
+  "managed_auth_gateway_identity": {
+    "status": "candidate",
+    "source_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "target_parent_sha": "adc6d074730375c7892ab2560e420a2fbd34c37b",
+    "scope": "Signed client identity transport for the dedicated GitHub managed-auth gateway. Existing edge requests still use the Cloudflare-provided address.",
+    "changed_files": [
+      "crates/github-auth-gateway/index.mjs",
+      "crates/aureka-worker/src/gateway_identity.rs",
+      "crates/aureka-worker/src/managed_auth_routes.rs",
+      "crates/aureka-worker/src/lib.rs",
+      "audit/github-auth-gateway.test.mjs",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "verification": "cargo test & clippy in aureka-worker + node --test audit/*.test.mjs",
+    "remaining": [
+      "Confirm production phase evidence",
+      "Verify candidate and provision matching gateway identity secret on both Workers through the approved release process",
+      "Verify real staff sign-in and sign-out after approved activation"
+    ],
+    "release_allowed": false
+  },
+  "integration_read_only_preflight": {
+    "status": "candidate",
+    "target_parent_sha": "405d571314d7630b4bbb049cef1f30af88866b73",
+    "audit_baseline_sha": "9f3bb0428647a9c176c7488734ea10c7cd9a8494",
+    "scope": "Read-only 3-platform preflight for Cloudflare Worker settings (MANAGED_AUTH_HYPERDRIVE/MANAGED_AUTH_RATE_LIMITER), Neon Auth JWKS availability, and exact GitHub Pages build marker.",
+    "changed_files": [
+      ".github/workflows/integration-preflight.yml",
+      "scripts/integration-preflight.py",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "verification": "python3 -m py_compile scripts/integration-preflight.py + live read-only Neon JWKS & Pages build check",
+    "remaining": [
+      "Validate approved Worker recovery and capture phase logs",
+      "Run Neon catalog and scoped authorization rehearsal using existing repository verification",
+      "Verify staff login and logout with approved accounts"
+    ],
+    "release_allowed": false
+  },
   "staff_session_continuity": {
     "status": "implemented_pending_ci",
     "release_allowed": false,
@@ -460,7 +501,7 @@
       "Five source role grants unresolved. Keep existing permissions."
     ],
     "next": [
-      "Validate browser → Rust native harness → PostgreSQL with synthetic records for rooms 6 and 2 and retry after failure",
+      "Validate browser \u2192 Rust native harness \u2192 PostgreSQL with synthetic records for rooms 6 and 2 and retry after failure",
       "Run browser DOM suite on all affected route variants",
       "Require effective permissions, versioned catalog, protected Rust Worker adapter and authenticated workflow evidence before clinical activation",
       "Verify approved deployment only after gates pass"

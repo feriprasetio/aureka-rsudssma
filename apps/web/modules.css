@@ -2828,8 +2828,165 @@ button.primary:hover {
     flex: 1;
   }
 
-  .portal-grid {
-    grid-template-columns: 1fr;
+  /* Native iOS Apple Health 2x2 Summary KPI Grid (NOT giant 1-column stack!) */
+  .portal-grid,
+  .aureka-ios-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+  .aureka-ios-kpi-grid .portal-card,
+  .portal-grid .portal-card {
+    padding: 14px !important;
+    border-radius: 16px !important;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
+  .aureka-ios-kpi-grid .portal-card strong,
+  .portal-grid .portal-card strong {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-tertiary);
+    line-height: 1.3;
+  }
+  .aureka-ios-kpi-grid .portal-value,
+  .portal-grid .portal-value {
+    font-size: 26px !important;
+    font-weight: 700 !important;
+    letter-spacing: -0.025em;
+    line-height: 1.1;
+    color: var(--accent);
+  }
+}
+
+/* =========================================================================
+   OPSI C: MONITORING & WORKSPACE CARDS (DESKTOP + NATIVE iOS MOBILE)
+   ========================================================================= */
+.aureka-ws-card {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 20px;
+}
+.aureka-ws-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.aureka-ws-title-group {
+  min-width: 0;
+}
+.aureka-ws-title-group h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--text-primary);
+}
+.aureka-ws-sub {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  color: var(--text-tertiary);
+}
+.aureka-ws-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.aureka-ws-search {
+  height: 36px;
+  min-width: 220px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  font-size: 13.5px;
+  outline: none;
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+.aureka-ws-search:focus {
+  background: var(--bg-surface);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--brand-ring);
+}
+.aureka-ws-reload {
+  height: 36px;
+  white-space: nowrap;
+}
+.aureka-units-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.aureka-units-section h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--text-primary);
+}
+.aureka-units-table {
+  min-width: 600px;
+}
+.aureka-units-table th:nth-child(2),
+.aureka-units-table td:nth-child(2) {
+  min-width: 210px;
+}
+.aureka-units-table td:first-child,
+.aureka-units-table td:nth-child(3),
+.aureka-units-table td:nth-child(4),
+.aureka-units-table td:nth-child(5) {
+  white-space: nowrap;
+}
+
+@media (max-width: 768px) {
+  .aureka-ws-card {
+    padding: 16px;
+    border-radius: 18px;
+    gap: 14px;
+  }
+  .aureka-ws-head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .aureka-ws-title-group h2 {
+    font-size: 20px;
+    letter-spacing: -0.02em;
+  }
+  .aureka-ws-actions {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+  }
+  .aureka-ws-search {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: 100%;
+    height: 40px;
+    border-radius: 12px;
+    border: 1px solid var(--border-hairline);
+    background: var(--bg-subtle);
+    font-size: 16px;
+    padding: 0 14px;
+  }
+  .aureka-ws-reload {
+    height: 40px;
+    padding: 0 12px;
+    border-radius: 12px;
+    font-size: 13px;
+    flex-shrink: 0;
+  }
+  .aureka-units-section h3 {
+    font-size: 14.5px;
   }
 }
 

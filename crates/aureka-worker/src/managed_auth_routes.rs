@@ -345,13 +345,8 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
         }
         let binding = "MANAGED_AUTH_HYPERDRIVE";
         phase = "rate_limit";
-        let ip: IpAddr = req
-            .headers()
-            .get("CF-Connecting-IP")
-            .map_err(|_| AuthError::Unavailable)?
-            .ok_or(AuthError::Unavailable)?
-            .parse()
-            .map_err(|_| AuthError::Unavailable)?;
+        let ip = crate::gateway_identity::client_ip(&req, env, &path)
+            .ok_or(AuthError::Unavailable)?;
         let key = match ip {
             IpAddr::V4(addr) => format!("neon:v4:{addr}"),
             IpAddr::V6(addr) => {

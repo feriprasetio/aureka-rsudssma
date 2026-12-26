@@ -228,6 +228,34 @@ test("episode drafts require a separate capability, bounded JSON, and an opaque 
   assert.equal(calls,1);
 });
 
+test("signs edge identity for the managed route and replaces caller input", async () => {
+  const { createHmac } = await import("node:crypto");
+  const key = "synthetic-key-for-gateway-tests-only";
+  let forwarded = false;
+  const env = {
+    AUREKA_GATEWAY_IDENTITY_KEY: key,
+    AUREKA_API: { fetch: async (request) => {
+      forwarded = true;
+      assert.equal(request.headers.get("CF-Connecting-IP"), null);
+      const value = request.headers.get("X-Aureka-Gateway-Identity");
+      const [time, ip, signature] = value.split(";");
+      assert.equal(ip, "192.0.2.1");
+      assert.ok(Math.abs(Math.floor(Date.now() / 1000) - Number(time)) <= 1);
+      const expected = createHmac("sha256", key)
+        .update(`aureka-github-auth-v1\nPOST\n${route}\n${time};${ip}`)
+        .digest("base64url");
+      assert.equal(signature, expected);
+      return new Response("{}", { status: 401 });
+    } },
+  };
+  const response = await gateway.fetch(req(route, "POST", {
+    Authorization: "Bearer aaa.bbb.ccc",
+    "X-Aureka-Gateway-Identity": "caller-input",
+  }), env);
+  assert.equal(forwarded, true);
+  assert.equal(response.status, 401);
+});
+
 test("episode gateway measures the 32 KiB envelope in UTF-8 bytes",async()=>{
   const path="/api/v1/quality/episode-drafts";
   const headers={Origin:origin,"Content-Type":"application/json","CF-Connecting-IP":"192.0.2.1",Authorization:"Bearer "+"a".repeat(64)};
@@ -415,7 +443,6 @@ test("quality catalog allows strict profile_year query and rejects invalid query
   assert.equal(validQueryMissingDb.status,503);
   assert.equal(validQueryMissingDb.headers.get("Referrer-Policy"),"no-referrer");
 });
-
 test("connected workspace routes support OPTIONS 204, GET/POST settings, auth denial, and Neon RPC forwarding",async()=>{
   const routesToCheck=[
     ["/api/v1/dashboard/overview","POST","rpc_dashboard_overview"],
@@ -463,7 +490,3 @@ test("connected workspace routes support OPTIONS 204, GET/POST settings, auth de
     globalThis.fetch=origFetch;
   }
 });
-
-
-
-
