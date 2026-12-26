@@ -109,7 +109,10 @@ def check_css_files():
             defined_classes.add(cls)
 
         # Forbid backdrop-filter on dense table rows/cells (tr, td)
-        for rule_m in re.finditer(r"([^{}]+)\{([^{}]*backdrop-filter[^{}]*)\}", stripped):
+        for rule_m in re.finditer(r"([^{}]+)\{([^{}]*)\}", stripped):
+            body = rule_m.group(2)
+            if "backdrop-filter" not in body:
+                continue
             selector = rule_m.group(1)
             if re.search(r"(?:^|[\s,+~>])(?:tr|td)(?:$|[\s.:#\[,+~>])", selector):
                 errors.append(

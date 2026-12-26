@@ -134,115 +134,301 @@ fn incident_session_token() -> Option<String> {
 }
 
 #[component]
-fn Investigation() -> impl IntoView {
+fn Investigation(
+    #[prop(default = String::new())] api_origin: String,
+    #[prop(default = String::new())] auth_token: String,
+    #[prop(default = None)] refresh_tick: Option<ReadSignal<u64>>,
+) -> impl IntoView {
+    use crate::connected_api::{api_post, num_field, str_field, str_raw};
+
     let values: [RwSignal<String>; 29] = std::array::from_fn(|_| RwSignal::new(String::new()));
-    let incidents = RwSignal::new(Vec::<NeonIncidentOption>::new());
+    let incidents = RwSignal::new(Vec::<Value>::new());
+    let saved_invs = RwSignal::new(Vec::<Value>::new());
+    let fmea_rows = RwSignal::new(Vec::<Value>::new());
     let loading = RwSignal::new(true);
     let load_error = RwSignal::new(Option::<String>::None);
     let incident = RwSignal::new(String::new());
+    let status_val = RwSignal::new("active".to_string());
+    let fmea_mode = RwSignal::new(String::new());
+    let fmea_plan = RwSignal::new(String::new());
+    let saving = RwSignal::new(false);
     let message = RwSignal::new(String::new());
+    let reload_tick = RwSignal::new(0u64);
+
+    let eff_origin = if api_origin.is_empty() {
+        incident_api_origin().to_string()
+    } else {
+        api_origin
+    };
+    let origin_sv = StoredValue::new(eff_origin);
+    let token_sv = StoredValue::new(auth_token);
+
+    let hydrate_fields = move |inc_code: &str, invs: &[Value]| {
+        for v in values {
+            v.set(String::new());
+        }
+        if let Some(found) = invs
+            .iter()
+            .find(|x| x["incident_code"].as_str() == Some(inc_code))
+        {
+            status_val.set(found["status"].as_str().unwrap_or("active").to_string());
+            let fd = &found["form_data"];
+            for (idx, (code, _, _)) in FIELDS.iter().enumerate() {
+                if let Some(val) = fd.get(*code).and_then(Value::as_str) {
+                    values[idx].set(val.to_string());
+                }
+            }
+        }
+    };
 
     Effect::new(move |_| {
-        let Some(token) = incident_session_token() else {
+        let _tick = reload_tick.get();
+        if let Some(rt) = refresh_tick {
+            let _ = rt.get();
+        }
+        let tok_prop = token_sv.get_value();
+        let token = if !tok_prop.is_empty() {
+            Some(tok_prop)
+        } else {
+            incident_session_token()
+        };
+        let Some(token) = token else {
             loading.set(false);
             load_error.set(Some(
-                "Sesi login aktif diperlukan untuk memuat daftar IKP.".into(),
+                "Sesi login aktif diperlukan untuk memuat daftar IKP & investigasi RCA.".into(),
             ));
             return;
         };
+        let origin = origin_sv.get_value();
         loading.set(true);
         spawn_local(async move {
-            let url = format!("{}/api/safety/incidents/list", incident_api_origin());
-            match Request::get(&url)
-                .header("Authorization", &format!("Bearer {token}"))
-                .send()
-                .await
+            match api_post(
+                &origin,
+                &token,
+                "/api/v1/safety/investigations/list",
+                json!({}),
+            )
+            .await
             {
-                Ok(resp) if resp.ok() => match resp.json::<Value>().await {
-                    Ok(raw) if raw["status"].as_u64() == Some(200) => {
-                        let list: Vec<NeonIncidentOption> = raw["incidents"]
-                            .as_array()
-                            .map(|arr| arr.iter().map(NeonIncidentOption::from_value).collect())
-                            .unwrap_or_default();
-                        if let Some(first) = list.first() {
-                            incident.set(first.incident_code.clone());
-                        }
-                        incidents.set(list);
-                        load_error.set(None);
+                Ok(raw) => {
+                    let inc_list = raw["incidents"].as_array().cloned().unwrap_or_default();
+                    let inv_list = raw["investigations"]
+                        .as_array()
+                        .cloned()
+                        .unwrap_or_default();
+                    let fm_list = raw["fmea"].as_array().cloned().unwrap_or_default();
+                    let cur = incident.get_untracked();
+                    let pick = if !cur.is_empty() {
+                        cur
+                    } else {
+                        inc_list
+                            .first()
+                            .map(|x| str_raw(x, "incident_code"))
+                            .unwrap_or_default()
+                    };
+                    if !pick.is_empty() {
+                        incident.set(pick.clone());
+                        hydrate_fields(&pick, &inv_list);
                     }
-                    _ => {
-                        load_error.set(Some(
-                            "Gagal memuat daftar IKP. Silakan muat ulang halaman.".into(),
-                        ));
-                    }
-                },
-                _ => {
-                    load_error.set(Some(
-                        "Tidak dapat terhubung ke server untuk memuat daftar IKP.".into(),
-                    ));
+                    incidents.set(inc_list);
+                    saved_invs.set(inv_list);
+                    fmea_rows.set(fm_list);
+                    load_error.set(None);
+                }
+                Err(e) => {
+                    load_error.set(Some(e));
                 }
             }
             loading.set(false);
         });
     });
 
+    let save_to_neon = move |_| {
+        let inc_code = incident.get_untracked();
+        if inc_code.trim().is_empty() {
+            message.set("Pilih laporan insiden IKP terlebih dahulu.".to_string());
+            return;
+        }
+        let tok_prop = token_sv.get_value();
+        let Some(token) = (if !tok_prop.is_empty() {
+            Some(tok_prop)
+        } else {
+            incident_session_token()
+        }) else {
+            message.set("Sesi login diperlukan untuk menyimpan investigasi.".to_string());
+            return;
+        };
+        let origin = origin_sv.get_value();
+        let mut form_obj = Map::new();
+        for (i, (code, _, _)) in FIELDS.iter().enumerate() {
+            let v = values[i].get_untracked();
+            if !v.trim().is_empty() {
+                form_obj.insert((*code).to_string(), Value::String(v));
+            }
+        }
+        let st = status_val.get_untracked();
+        let fm = fmea_mode.get_untracked();
+        let fp = fmea_plan.get_untracked();
+        saving.set(true);
+        message.set(String::new());
+        spawn_local(async move {
+            match api_post(
+                &origin,
+                &token,
+                "/api/v1/safety/investigations/save",
+                json!({
+                    "incident_code": inc_code,
+                    "status": st,
+                    "form_data": Value::Object(form_obj),
+                    "failure_mode": fm,
+                    "action_plan": fp
+                }),
+            )
+            .await
+            {
+                Ok(resp) => {
+                    saving.set(false);
+                    fmea_mode.set(String::new());
+                    fmea_plan.set(String::new());
+                    message.set(
+                        resp["message"]
+                            .as_str()
+                            .unwrap_or("Investigasi RCA berhasil disimpan permanen ke Neon.")
+                            .to_string(),
+                    );
+                    reload_tick.update(|t| *t += 1);
+                }
+                Err(e) => {
+                    saving.set(false);
+                    message.set(e);
+                }
+            }
+        });
+    };
+
     view! {
-        <section class="panel portal workspace-form" id="investigation-workspace">
-            <h2>"Investigasi IKP · Telaah akar masalah"</h2>
-            <p class="hint">
+        <div class="qlw-root">
+            <section class="panel portal workspace-form" id="investigation-workspace">
+                <h2>"Investigasi IKP · Telaah Akar Masalah (RCA · Live Neon)"</h2>
+                <p class="hint">
+                    {move || {
+                        if loading.get() {
+                            "Memuat daftar insiden IKP & investigasi tersimpan dari Neon…".to_string()
+                        } else if let Some(err) = load_error.get() {
+                            err
+                        } else {
+                            format!(
+                                "{} laporan IKP · {} investigasi RCA tersimpan di Neon.",
+                                incidents.get().len(),
+                                saved_invs.get().len()
+                            )
+                        }
+                    }}
+                </p>
+                <div class="aureka-form-grid" style="margin-bottom:12px">
+                    <label class="aureka-field">
+                        <span>"Pilih insiden IKP"</span>
+                        <select
+                            prop:value=move || incident.get()
+                            on:change=move |ev| {
+                                let chosen = event_target_value(&ev);
+                                incident.set(chosen.clone());
+                                hydrate_fields(&chosen, &saved_invs.get_untracked());
+                                message.set(String::new());
+                            }
+                        >
+                            <option value="">"Pilih laporan IKP…"</option>
+                            {move || {
+                                incidents
+                                    .get()
+                                    .into_iter()
+                                    .map(|item| {
+                                        let code = str_raw(&item, "incident_code");
+                                        let label = format!(
+                                            "{} · {} · {} [{}] — {}",
+                                            str_field(&item, "incident_code"),
+                                            str_field(&item, "incident_date"),
+                                            str_field(&item, "unit_name"),
+                                            str_field(&item, "incident_type"),
+                                            str_field(&item, "summary")
+                                        );
+                                        view! { <option value=code>{label}</option> }
+                                    })
+                                    .collect_view()
+                            }}
+                        </select>
+                    </label>
+                    <label class="aureka-field">
+                        <span>"Status Investigasi RCA"</span>
+                        <select prop:value=move || status_val.get() on:change=move |ev| status_val.set(event_target_value(&ev))>
+                            <option value="draft">"Draf"</option>
+                            <option value="active">"Aktif / Berjalan"</option>
+                            <option value="action_planned">"Rencana Aksi Disusun"</option>
+                            <option value="closed">"Selesai / Ditutup"</option>
+                        </select>
+                    </label>
+                </div>
+                <div class="portal-grid">
+                    {FIELDS.into_iter().enumerate().map(|(i,(code,label,kind))|{
+                        let value=values[i];
+                        let control=if kind=="select"{
+                            let options=if code=="4C"{&["Rendah","Sedang","Tinggi","Ekstrem"][..]}else{&["Kuat","Sedang","Lemah"][..]};
+                            view!{<select prop:value=move||value.get() on:change=move|ev|value.set(event_target_value(&ev))><option value="">"Belum dinilai"</option>{options.iter().copied().map(|s|view!{<option value=s>{s}</option>}).collect_view()}</select>}.into_any()
+                        }else if kind=="textarea"{view!{<textarea maxlength="1000" prop:value=move||value.get() on:input=move|ev|value.set(event_target_value(&ev))/>}.into_any()}
+                        else{view!{<input maxlength="200" prop:value=move||value.get() on:input=move|ev|value.set(event_target_value(&ev))/>}.into_any()};
+                        view!{<label>{format!("{code} · {label}")}{control}</label>}
+                    }).collect_view()}
+                </div>
+                <div class="aureka-form-grid" style="margin-top:12px">
+                    <label class="aureka-field">
+                        <span>"Tambahkan FMEA Reaktif (Opsional — Modus Kegagalan)"</span>
+                        <input type="text" placeholder="Contoh: Kegagalan verifikasi gelang identitas..." prop:value=move || fmea_mode.get() on:input=move |ev| fmea_mode.set(event_target_value(&ev)) />
+                    </label>
+                    <label class="aureka-field">
+                        <span>"Rencana Aksi FMEA Reaktif"</span>
+                        <input type="text" placeholder="Tindakan korektif sistem..." prop:value=move || fmea_plan.get() on:input=move |ev| fmea_plan.set(event_target_value(&ev)) />
+                    </label>
+                </div>
+                <p role="status">{move||format!("{}/{} bidang terisi · {}",values.iter().filter(|v|!v.get().trim().is_empty()).count(),FIELDS.len(),message.get())}</p>
+                <div class="actions">
+                    <button type="button" class="btn primary" disabled=move || saving.get() on:click=save_to_neon>
+                        {move || if saving.get() { "Menyimpan ke Neon…" } else { "Simpan Investigasi RCA ke Neon" }}
+                    </button>
+                    <button type="button" class="secondary" on:click=move|_|{for v in values{v.set(String::new());}message.set(String::new());}>"Reset"</button>
+                </div>
+            </section>
+
+            <section class="card" style="padding:16px">
+                <h3 style="margin:0 0 10px;font-size:15px">"Sub-Panel FMEA Reaktif Tertaut Insiden IKP"</h3>
                 {move || {
-                    if loading.get() {
-                        "Memuat daftar insiden IKP…".to_string()
-                    } else if let Some(err) = load_error.get() {
-                        err
+                    let list = fmea_rows.get();
+                    if list.is_empty() {
+                        view! { <div class="empty-state"><p>"Belum ada entri FMEA reaktif tertaut IKP. Isi bidang FMEA Reaktif di atas saat menyimpan RCA."</p></div> }.into_any()
                     } else {
-                        format!(
-                            "{} laporan IKP tersedia.",
-                            incidents.get().len()
-                        )
+                        view! {
+                            <div class="qlw-table-wrap">
+                                <table class="qlw-table">
+                                    <thead><tr><th>"Kode FMEA"</th><th>"Kode IKP"</th><th>"Unit"</th><th>"Modus Kegagalan"</th><th>"RPN"</th><th>"Prioritas"</th><th>"Status"</th></tr></thead>
+                                    <tbody>
+                                        {list.into_iter().map(|r| view! {
+                                            <tr>
+                                                <td class="qlw-num">{str_field(&r, "fmea_code")}</td>
+                                                <td class="qlw-num">{str_field(&r, "incident_code")}</td>
+                                                <td>{str_field(&r, "unit_name")}</td>
+                                                <td><strong>{str_field(&r, "failure_mode")}</strong></td>
+                                                <td class="qlw-num">{num_field(&r, "rpn")}</td>
+                                                <td><span class="qlw-badge is-warn">{str_field(&r, "priority")}</span></td>
+                                                <td><span class="qlw-badge is-ok">{str_field(&r, "status")}</span></td>
+                                            </tr>
+                                        }).collect_view()}
+                                    </tbody>
+                                </table>
+                            </div>
+                        }.into_any()
                     }
                 }}
-            </p>
-            <label>
-                "Pilih insiden IKP"
-                <select
-                    prop:value=move || incident.get()
-                    on:change=move |ev| {
-                        incident.set(event_target_value(&ev));
-                        for v in values {
-                            v.set(String::new());
-                        }
-                        message.set(String::new());
-                    }
-                >
-                    <option value="">"Pilih laporan IKP…"</option>
-                    {move || {
-                        incidents
-                            .get()
-                            .into_iter()
-                            .map(|item| {
-                                let code = item.incident_code.clone();
-                                let label = item.label();
-                                view! { <option value=code>{label}</option> }
-                            })
-                            .collect_view()
-                    }}
-                </select>
-            </label>
-            <div class="portal-grid">
-                {FIELDS.into_iter().enumerate().map(|(i,(code,label,kind))|{
-                    let value=values[i];
-                    let control=if kind=="select"{
-                        let options=if code=="4C"{&["Rendah","Sedang","Tinggi","Ekstrem"][..]}else{&["Kuat","Sedang","Lemah"][..]};
-                        view!{<select prop:value=move||value.get() on:change=move|ev|value.set(event_target_value(&ev))><option value="">"Belum dinilai"</option>{options.iter().copied().map(|s|view!{<option value=s>{s}</option>}).collect_view()}</select>}.into_any()
-                    }else if kind=="textarea"{view!{<textarea maxlength="1000" prop:value=move||value.get() on:input=move|ev|value.set(event_target_value(&ev))/>}.into_any()}
-                    else{view!{<input maxlength="200" prop:value=move||value.get() on:input=move|ev|value.set(event_target_value(&ev))/>}.into_any()};
-                    view!{<label>{format!("{code} · {label}")}{control}</label>}
-                }).collect_view()}
-            </div>
-            <p role="status">{move||format!("{}/{} bidang terisi · {}",values.iter().filter(|v|!v.get().trim().is_empty()).count(),FIELDS.len(),message.get())}</p>
-            <div class="actions"><button type="button" on:click=move|_|message.set("Draf investigasi ditandai dalam sesi ini.".into())>"Simpan draf investigasi"</button><button type="button" class="secondary" on:click=move|_|{for v in values{v.set(String::new());}message.set(String::new());}>"Reset"</button></div>
-        </section>
+            </section>
+        </div>
     }
 }
 #[derive(Clone)]
@@ -1381,12 +1567,30 @@ struct SafetyIncidentItem {
     date: String,
     unit: String,
     category: String,
-    grading: String,
+    status: String,
     summary: String,
 }
 
+#[derive(Clone, Debug, PartialEq)]
+struct SkpSignalItem {
+    code: String,
+    room_name: String,
+    title: String,
+    target_text: String,
+    compliant: i64,
+    non_compliant: i64,
+    total: i64,
+    rate: Option<f64>,
+}
+
 #[component]
-fn SafetyIncidentSplitWorkspace(api_origin: String, auth_token: String) -> impl IntoView {
+fn SafetyIncidentSplitWorkspace(
+    api_origin: String,
+    auth_token: String,
+    #[prop(default = None)] selected_year: Option<ReadSignal<String>>,
+    #[prop(default = None)] refresh_tick: Option<ReadSignal<u64>>,
+) -> impl IntoView {
+    use crate::connected_api::{api_post, f64_opt, num_field, parse_year_num, str_field};
     use crate::split_pane_ui::{
         KpiItem, KpiStrip, SplitPaneLayout, ThreeTierModal, WorkspaceCommandHeader,
     };
@@ -1396,67 +1600,123 @@ fn SafetyIncidentSplitWorkspace(api_origin: String, auth_token: String) -> impl 
     let (search_q, set_search_q) = signal(String::new());
     let (selected_id, set_selected_id) = signal(Option::<String>::None);
     let (recap_count, set_recap_count) = signal(0usize);
-    let (recap_error, set_recap_error) = signal(Option::<String>::None);
+    let (inv_count, set_inv_count) = signal(0usize);
+    let (loading, set_loading) = signal(true);
+    let (load_error, set_load_error) = signal(Option::<String>::None);
     let (reload_tick, set_reload_tick) = signal(0u64);
 
-    let items = RwSignal::new(vec![
-        SafetyIncidentItem {
-            id: "IKP-2026-001".to_string(),
-            date: "2026-03-14".to_string(),
-            unit: "IGD".to_string(),
-            category: "KNC (Kejadian Nyaris Cedera)".to_string(),
-            grading: "Hijau".to_string(),
-            summary: "Identifikasi gelang pasien hampir tertukar saat serah terima triase; dicegah sebelum tindakan.".to_string(),
-        },
-        SafetyIncidentItem {
-            id: "IKP-2026-002".to_string(),
-            date: "2026-04-02".to_string(),
-            unit: "Rawat Inap VIP".to_string(),
-            category: "KTC (Kejadian Tidak Cedera)".to_string(),
-            grading: "Biru".to_string(),
-            summary: "Keterlambatan pemberian obat oral 20 menit; tidak menimbulkan dampak klinis pada pasien.".to_string(),
-        },
-    ]);
+    let items = RwSignal::new(Vec::<SafetyIncidentItem>::new());
+    let skp_signals = RwSignal::new(Vec::<SkpSignalItem>::new());
 
-    // Fetch live safety recap from /api/safety/survey/recap?period=2026
-    {
-        let origin = api_origin.clone();
-        let token = auth_token.clone();
-        Effect::new(move |_| {
-            let _t = reload_tick.get();
-            if origin.is_empty() || token.is_empty() {
-                return;
-            }
-            let url = format!("{origin}/api/safety/survey/recap?period=2026");
-            let tok = token.clone();
-            wasm_bindgen_futures::spawn_local(async move {
-                match gloo_net::http::Request::get(&url)
-                    .header("Authorization", &format!("Bearer {tok}"))
-                    .send()
-                    .await
-                {
-                    Ok(resp) if resp.ok() => {
-                        if let Ok(v) = resp.json::<Value>().await {
-                            let cnt = v["responses"].as_array().map(|a| a.len()).unwrap_or(0);
-                            set_recap_count.set(cnt);
-                            set_recap_error.set(None);
-                        }
-                    }
-                    Ok(resp) => {
-                        set_recap_error.set(Some(format!(
-                            "Rekap survei keselamatan: HTTP {}",
-                            resp.status()
-                        )));
-                    }
-                    Err(_) => {
-                        set_recap_error.set(Some(
-                            "Koneksi ke server keselamatan pasien terputus.".to_string(),
-                        ));
-                    }
+    let origin_sv = StoredValue::new(api_origin);
+    let token_sv = StoredValue::new(auth_token);
+
+    Effect::new(move |_| {
+        let _t = reload_tick.get();
+        if let Some(rt) = refresh_tick {
+            let _ = rt.get();
+        }
+        let yr_num = selected_year
+            .map(|s| parse_year_num(&s.get()))
+            .unwrap_or(2026);
+        let origin = origin_sv.get_value();
+        let token = token_sv.get_value();
+        if origin.is_empty() || token.is_empty() {
+            set_loading.set(false);
+            return;
+        }
+        set_loading.set(true);
+        set_load_error.set(None);
+
+        let origin_inc = origin.clone();
+        let token_inc = token.clone();
+        spawn_local(async move {
+            match api_post(
+                &origin_inc,
+                &token_inc,
+                "/api/v1/safety/investigations/list",
+                json!({}),
+            )
+            .await
+            {
+                Ok(raw) => {
+                    let parsed: Vec<SafetyIncidentItem> = raw["incidents"]
+                        .as_array()
+                        .map(|arr| {
+                            arr.iter()
+                                .map(|row| SafetyIncidentItem {
+                                    id: str_field(row, "incident_code"),
+                                    date: str_field(row, "incident_date"),
+                                    unit: str_field(row, "unit_name"),
+                                    category: str_field(row, "incident_type"),
+                                    status: str_field(row, "status"),
+                                    summary: str_field(row, "summary"),
+                                })
+                                .collect()
+                        })
+                        .unwrap_or_default();
+                    let invs = raw["investigations"]
+                        .as_array()
+                        .map(|a| a.len())
+                        .unwrap_or(0);
+                    items.set(parsed);
+                    set_inv_count.set(invs);
+                    set_loading.set(false);
                 }
-            });
+                Err(e) => {
+                    set_load_error.set(Some(e));
+                    set_loading.set(false);
+                }
+            }
         });
-    }
+
+        let origin_skp = origin.clone();
+        let token_skp = token.clone();
+        spawn_local(async move {
+            if let Ok(raw) = api_post(
+                &origin_skp,
+                &token_skp,
+                "/api/v1/safety/skp-signals",
+                json!({ "profile_year": yr_num }),
+            )
+            .await
+            {
+                let parsed: Vec<SkpSignalItem> = raw["signals"]
+                    .as_array()
+                    .map(|arr| {
+                        arr.iter()
+                            .map(|row| SkpSignalItem {
+                                code: str_field(row, "code"),
+                                room_name: str_field(row, "room_name"),
+                                title: str_field(row, "title"),
+                                target_text: str_field(row, "target_text"),
+                                compliant: num_field(row, "compliant"),
+                                non_compliant: num_field(row, "non_compliant"),
+                                total: num_field(row, "total"),
+                                rate: f64_opt(row, "rate"),
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                skp_signals.set(parsed);
+            }
+        });
+
+        let url = format!("{origin}/api/safety/survey/recap?period={yr_num}");
+        let tok = token.clone();
+        spawn_local(async move {
+            if let Ok(resp) = Request::get(&url)
+                .header("Authorization", &format!("Bearer {tok}"))
+                .send()
+                .await
+                && resp.ok()
+                && let Ok(v) = resp.json::<Value>().await
+            {
+                let cnt = v["responses"].as_array().map(|a| a.len()).unwrap_or(0);
+                set_recap_count.set(cnt);
+            }
+        });
+    });
 
     let filtered = Memo::new(move |_| {
         let q = search_q.get().to_lowercase();
@@ -1468,6 +1728,7 @@ fn SafetyIncidentSplitWorkspace(api_origin: String, auth_token: String) -> impl 
                     || r.id.to_lowercase().contains(&q)
                     || r.unit.to_lowercase().contains(&q)
                     || r.category.to_lowercase().contains(&q)
+                    || r.status.to_lowercase().contains(&q)
                     || r.summary.to_lowercase().contains(&q)
             })
             .collect::<Vec<_>>()
@@ -1475,34 +1736,48 @@ fn SafetyIncidentSplitWorkspace(api_origin: String, auth_token: String) -> impl 
 
     let kpis = Signal::derive(move || {
         let all = items.get();
-        let low = all
+        let open_cnt = all
             .iter()
-            .filter(|r| matches!(r.grading.as_str(), "Biru" | "Hijau"))
+            .filter(|r| {
+                let s = r.status.to_lowercase();
+                !matches!(s.as_str(), "closed" | "selesai" | "ditutup")
+            })
             .count();
-        let high = all.len().saturating_sub(low);
+        let skp_all = skp_signals.get();
+        let skp_obs: i64 = skp_all.iter().map(|s| s.total).sum();
+        let skp_ok: i64 = skp_all.iter().map(|s| s.compliant).sum();
+        let skp_pct = if skp_obs > 0 {
+            format!("{:.1}%", (skp_ok as f64 / skp_obs as f64) * 100.0)
+        } else {
+            "—".to_string()
+        };
         vec![
             KpiItem::new(
                 "Total Laporan IKP",
                 all.len().to_string(),
-                "Register aktif",
+                format!("{} terbuka · live Neon", open_cnt),
+                if open_cnt > 0 { "warn" } else { "ok" },
+            ),
+            KpiItem::new(
+                "Investigasi RCA",
+                inv_count.get().to_string(),
+                "Tersimpan di aureka_patient_safety",
                 "default",
             ),
             KpiItem::new(
-                "Grading Biru / Hijau",
-                low.to_string(),
-                "Investigasi sederhana",
+                "Kepatuhan Sinyal SKP",
+                skp_pct,
+                format!(
+                    "{} observasi logbook ({} indikator)",
+                    skp_obs,
+                    skp_all.len()
+                ),
                 "ok",
             ),
             KpiItem::new(
-                "Grading Kuning / Merah",
-                high.to_string(),
-                "Wajib RCA Komite Mutu",
-                if high > 0 { "warn" } else { "ok" },
-            ),
-            KpiItem::new(
-                "Responden Survei 2026",
+                "Responden Survei SBK",
                 recap_count.get().to_string(),
-                "Live /api/safety/survey/recap",
+                "Live budaya keselamatan",
                 "default",
             ),
         ]
@@ -1510,12 +1785,12 @@ fn SafetyIncidentSplitWorkspace(api_origin: String, auth_token: String) -> impl 
 
     let sync_meta = Signal::derive(move || {
         format!(
-            "Keselamatan Pasien (IKP) · {} laporan · {} responden survei 2026",
+            "Keselamatan Pasien (IKP) · {} laporan live · {} sinyal SKP",
             items.get().len(),
-            recap_count.get()
+            skp_signals.get().len()
         )
     });
-    let has_err = Signal::derive(move || recap_error.get().is_some());
+    let has_err = Signal::derive(move || load_error.get().is_some());
 
     view! {
         <div class="qlw-root">
@@ -1533,7 +1808,7 @@ fn SafetyIncidentSplitWorkspace(api_origin: String, auth_token: String) -> impl 
             <SplitPaneLayout
                 right_tab=right_tab
                 set_right_tab=set_right_tab
-                live_tab_label="Live Grading".to_string()
+                live_tab_label="Sinyal SKP".to_string()
                 detail_tab_label="Detail Baris".to_string()
                 left=Box::new(move || view! {
                     <div class="qlw-toolbar">
@@ -1555,7 +1830,7 @@ fn SafetyIncidentSplitWorkspace(api_origin: String, auth_token: String) -> impl 
                         </span>
                     </div>
 
-                    {move || recap_error.get().map(|err| view! {
+                    {move || load_error.get().map(|err| view! {
                         <div class="qlw-error-banner" role="alert">
                             <span>{err}</span>
                             <button type="button" class="qlw-btn qlw-btn-outline" on:click=move |_| set_reload_tick.update(|t| *t += 1)>"Coba Lagi"</button>
@@ -1570,58 +1845,90 @@ fn SafetyIncidentSplitWorkspace(api_origin: String, auth_token: String) -> impl 
                                     <th>"Tanggal"</th>
                                     <th>"Unit"</th>
                                     <th>"Jenis Insiden"</th>
-                                    <th>"Grading"</th>
+                                    <th>"Status"</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                {move || filtered.get().into_iter().map(|row| {
-                                    let rid = row.id.clone();
-                                    let rid_click = row.id.clone();
-                                    let badge_cls = match row.grading.as_str() {
-                                        "Biru" => "qlw-badge is-info",
-                                        "Hijau" => "qlw-badge is-ok",
-                                        "Kuning" => "qlw-badge is-warn",
-                                        _ => "qlw-badge is-bad",
-                                    };
-                                    view! {
-                                        <tr
-                                            class=move || if selected_id.get().as_deref() == Some(rid.as_str()) { "qlw-row selected-row" } else { "qlw-row" }
-                                            on:click=move |_| {
-                                                set_selected_id.set(Some(rid_click.clone()));
-                                                set_right_tab.set("detail".to_string());
-                                            }
-                                        >
-                                            <td class="qlw-num">{row.id}</td>
-                                            <td class="qlw-num">{row.date}</td>
-                                            <td>{row.unit}</td>
-                                            <td>{row.category}</td>
-                                            <td><span class=badge_cls>{row.grading}</span></td>
-                                        </tr>
+                                {move || {
+                                    if loading.get() {
+                                        return view! {
+                                            <tr><td colspan="5" class="hint">"Memuat register insiden keselamatan pasien dari Neon…"</td></tr>
+                                        }.into_any();
                                     }
-                                }).collect_view()}
+                                    let rows_now = filtered.get();
+                                    if rows_now.is_empty() {
+                                        return view! {
+                                            <tr><td colspan="5" class="hint">"Belum ada laporan insiden sesuai filter pencarian."</td></tr>
+                                        }.into_any();
+                                    }
+                                    rows_now.into_iter().map(|row| {
+                                        let rid = row.id.clone();
+                                        let rid_click = row.id.clone();
+                                        let st_low = row.status.to_lowercase();
+                                        let badge_cls = match st_low.as_str() {
+                                            "closed" | "selesai" | "ditutup" => "qlw-badge is-ok",
+                                            "investigating" | "active" | "open" => "qlw-badge is-warn",
+                                            "critical" | "sentinel" => "qlw-badge is-bad",
+                                            _ => "qlw-badge is-info",
+                                        };
+                                        view! {
+                                            <tr
+                                                class=move || if selected_id.get().as_deref() == Some(rid.as_str()) { "qlw-row selected-row" } else { "qlw-row" }
+                                                on:click=move |_| {
+                                                    set_selected_id.set(Some(rid_click.clone()));
+                                                    set_right_tab.set("detail".to_string());
+                                                }
+                                            >
+                                                <td class="qlw-num">{row.id}</td>
+                                                <td class="qlw-num">{row.date}</td>
+                                                <td>{row.unit}</td>
+                                                <td>{row.category}</td>
+                                                <td><span class=badge_cls>{row.status}</span></td>
+                                            </tr>
+                                        }
+                                    }).collect_view().into_any()
+                                }}
                             </tbody>
                         </table>
                     </div>
                 }.into_any())
                 right_live=std::sync::Arc::new(move || view! {
                     <div class="qlw-live-list">
-                        {["Biru", "Hijau", "Kuning", "Merah"].into_iter().map(|band| {
-                            let count = items.get().iter().filter(|r| r.grading == band).count();
-                            let cls = match band {
-                                "Biru" => "qlw-badge is-info",
-                                "Hijau" => "qlw-badge is-ok",
-                                "Kuning" => "qlw-badge is-warn",
-                                _ => "qlw-badge is-bad",
-                            };
-                            view! {
-                                <article class="qlw-ind-card">
-                                    <div class="qlw-ind-top">
-                                        <span class="qlw-ind-code">{format!("Bands Risiko {band}")}</span>
-                                        <span class=cls>{format!("{count} kasus")}</span>
-                                    </div>
-                                </article>
+                        <p class="hint" style="margin:0 0 8px">
+                            "Sinyal SKP dari Logbook Indikator Mutu (live Neon):"
+                        </p>
+                        {move || {
+                            let sigs = skp_signals.get();
+                            if sigs.is_empty() {
+                                return view! {
+                                    <div class="qlw-detail-empty"><p>"Belum ada observasi sinyal SKP pada tahun terpilih."</p></div>
+                                }.into_any();
                             }
-                        }).collect_view()}
+                            sigs.into_iter().map(|sig| {
+                                let rate_str = sig
+                                    .rate
+                                    .map(|r| format!("{r:.1}%"))
+                                    .unwrap_or_else(|| "—".to_string());
+                                let cls = match sig.rate {
+                                    Some(r) if r >= 85.0 => "qlw-badge is-ok",
+                                    Some(r) if r >= 60.0 => "qlw-badge is-warn",
+                                    Some(_) => "qlw-badge is-bad",
+                                    None => "qlw-badge is-info",
+                                };
+                                view! {
+                                    <article class="qlw-ind-card">
+                                        <div class="qlw-ind-top">
+                                            <span class="qlw-ind-code">{format!("{} · {}", sig.code, sig.room_name)}</span>
+                                            <span class=cls>{rate_str}</span>
+                                        </div>
+                                        <p class="qlw-detail-ind-name" style="margin:4px 0 2px">{sig.title}</p>
+                                        <p class="hint" style="margin:0">
+                                            {format!("Patuh: {} · Tidak patuh: {} · Total: {}", sig.compliant, sig.non_compliant, sig.total)}
+                                        </p>
+                                    </article>
+                                }
+                            }).collect_view().into_any()
+                        }}
                     </div>
                 }.into_any())
                 right_detail=std::sync::Arc::new(move || {
@@ -1635,7 +1942,7 @@ fn SafetyIncidentSplitWorkspace(api_origin: String, auth_token: String) -> impl 
                                 </div>
                                 <div class="qlw-calc-strip">
                                     <span class="qlw-calc-pill"><small>"Unit"</small><strong>{row.unit}</strong></span>
-                                    <span class="qlw-calc-pill"><small>"Grading"</small><strong>{row.grading}</strong></span>
+                                    <span class="qlw-calc-pill"><small>"Status"</small><strong>{row.status}</strong></span>
                                 </div>
                                 <p class="qlw-detail-ind-name">{row.category}</p>
                                 <p class="qlw-detail-ind-ans">{row.summary}</p>
@@ -1643,7 +1950,7 @@ fn SafetyIncidentSplitWorkspace(api_origin: String, auth_token: String) -> impl 
                         }.into_any(),
                         None => view! {
                             <div class="qlw-detail-empty">
-                                <p>"Klik salah satu laporan insiden di tabel kiri untuk melihat detail kronologi & grading."</p>
+                                <p>"Klik salah satu laporan insiden di tabel kiri untuk melihat detail kronologi & status investigasi."</p>
                             </div>
                         }.into_any(),
                     }
@@ -1654,7 +1961,10 @@ fn SafetyIncidentSplitWorkspace(api_origin: String, auth_token: String) -> impl 
                 open=modal_open
                 title=Signal::derive(|| "Formulir Pelaporan Insiden Keselamatan Pasien (IKP)".to_string())
                 subtitle=Signal::derive(|| "Pelaporan rahasia non-punitif sesuai standar PMKP RSUD SSMA".to_string())
-                on_close=Callback::new(move |_| set_modal_open.set(false))
+                on_close=Callback::new(move |_| {
+                    set_modal_open.set(false);
+                    set_reload_tick.update(|t| *t += 1);
+                })
             >
                 <crate::incident_form::IncidentForm/>
             </ThreeTierModal>
@@ -1670,9 +1980,18 @@ pub fn SafetyWorkspace(
     #[prop(default = String::new())] auth_token: String,
     #[prop(default = String::new())] default_unit: String,
     #[prop(default = false)] production: bool,
+    #[prop(optional)] selected_year: Option<ReadSignal<String>>,
+    #[prop(optional)] refresh_tick: Option<ReadSignal<u64>>,
 ) -> impl IntoView {
     match section.as_str() {
-        "investigation" => view! { <Investigation/> }.into_any(),
+        "investigation" => view! {
+            <Investigation
+                api_origin=api_origin
+                auth_token=auth_token
+                refresh_tick=refresh_tick
+            />
+        }
+        .into_any(),
         "fmea-reactive" => {
             view! { <FmeaWorkspace reactive=true production=production/> }.into_any()
         }
@@ -1685,12 +2004,13 @@ pub fn SafetyWorkspace(
             />
         }
         .into_any(),
-        "incidents" | "" => view! {
-            <SafetyIncidentSplitWorkspace api_origin=api_origin auth_token=auth_token />
-        }
-        .into_any(),
         _ => view! {
-            <SafetyIncidentSplitWorkspace api_origin=api_origin auth_token=auth_token />
+            <SafetyIncidentSplitWorkspace
+                api_origin=api_origin
+                auth_token=auth_token
+                selected_year=selected_year
+                refresh_tick=refresh_tick
+            />
         }
         .into_any(),
     }

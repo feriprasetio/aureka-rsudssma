@@ -2,10 +2,9 @@
 
 use crate::shell::{
     command_palette::{CommandAction, CommandItem, CommandPalette},
-    controls::{NativeSelect, SelectOption, ToggleSwitch},
+    controls::{NativeSelect, SelectOption},
     gateway::GatewayScreen,
     header::Header,
-    icons::Icon,
     modal_host::FormModalHost,
     overlays::{ConfirmModal, ContextMenu, ContextMenuState, Toast, ToastMessage},
     sidebar::{
@@ -588,7 +587,6 @@ pub fn AurekaApp() -> impl IntoView {
     let (catalog_loading, set_catalog_loading) = signal(false);
     let (neon_status, set_neon_status) = signal("Menunggu autentikasi".to_string());
     let (compact_density, set_compact_density) = signal(false);
-    let (ws_query, set_ws_query) = signal(String::new());
     let clinical_search = RwSignal::new(String::new());
 
     let show_toast = move |msg: &str| {
@@ -1458,6 +1456,7 @@ pub fn AurekaApp() -> impl IntoView {
                             let (active_tab, set_active_tab) = signal(String::new());
                             let (active_subtab, set_active_subtab) = signal("inm".to_string());
                             let (form_modal_open, set_form_modal_open) = signal(false);
+                            let (workspace_refresh_tick, set_workspace_refresh_tick) = signal(0u64);
                             let current_tabs = Signal::derive(move || tabs_for_slug(&route.get().slug));
                             let resolved_tab = Signal::derive(move || {
                                 let tabs = current_tabs.get();
@@ -1478,31 +1477,14 @@ pub fn AurekaApp() -> impl IntoView {
                             let active_modal_spec = Signal::derive(move || {
                                 modal_for_route(&route.get().slug, &resolved_tab.get())
                             });
-
-                            let domain_view = move |title: &'static str,
-                                                    status_badge: &'static str,
-                                                    scope_note: &'static str| {
-                                view! {
-                                    <div class="aureka-kpi-strip" role="region" aria-label="Ringkasan KPI">
-                                        <div class="aureka-kpi-card">
-                                            <span class="aureka-kpi-label">"Status Layanan"</span>
-                                            <span class="aureka-kpi-value">"Aktif"</span>
-                                        </div>
-                                        <div class="aureka-kpi-card">
-                                            <span class="aureka-kpi-label">"Periode Aktif"</span>
-                                            <span class="aureka-kpi-value tabular-nums">{move || selected_year.get()}</span>
-                                        </div>
-                                    </div>
-                                    <section class="card aureka-domain-card">
-                                        <div class="aureka-domain-card-head">
-                                            <h2>{title}</h2>
-                                            <span class="chip info">{status_badge}</span>
-                                        </div>
-                                        <p class="aureka-domain-card-desc">{scope_note}</p>
-                                    </section>
-                                }
-                                .into_any()
-                            };
+                            let rooms_pairs = Signal::derive(move || {
+                                catalog
+                                    .get()
+                                    .rooms
+                                    .into_iter()
+                                    .map(|rm| (rm.id, rm.name))
+                                    .collect::<Vec<_>>()
+                            });
 
                             view! {
                                 <Show when=move || !current_tabs.get().is_empty()>
@@ -1563,13 +1545,33 @@ pub fn AurekaApp() -> impl IntoView {
                                     spec=active_modal_spec
                                     open=form_modal_open
                                     on_close=Callback::new(move |_| set_form_modal_open.set(false))
+                                    api_origin=api_origin().to_string()
+                                    auth_token=user_token.clone()
+                                    selected_year=selected_year
+                                    selected_unit=selected_unit
+                                    on_saved=Callback::new(move |msg: String| {
+                                        set_workspace_refresh_tick.update(|t| *t += 1);
+                                        show_toast(&msg);
+                                    })
                                 />
 
                                 <main id="main" class="canvas aureka-canvas" tabindex="-1">
                                     {move || {
                                         let slug_now = route.get().slug;
                                         let show_unit_select = is_sa
-                                            && matches!(slug_now.as_str(), "dashboard" | "spm");
+                                            && matches!(
+                                                slug_now.as_str(),
+                                                "dashboard"
+                                                    | "dashboard-exec"
+                                                    | "clinical-overview"
+                                                    | "pmkp-overview"
+                                                    | "ops-overview"
+                                                    | "clinical-pathway"
+                                                    | "clinical-death"
+                                                    | "clinical-performance"
+                                                    | "risk"
+                                                    | "spm"
+                                            );
                                         let has_modal = active_modal_spec.get().is_some();
                                         (show_unit_select || has_modal).then(|| view! {
                                             <div class="aureka-page-action-bar">
@@ -1621,18 +1623,56 @@ pub fn AurekaApp() -> impl IntoView {
                                         let r = route.get();
                                         let tab = resolved_tab.get();
                                         match r.slug.as_str() {
-                                            "dashboard-exec" => domain_view(
-                                                "Ringkasan Eksekutif",
-                                                "Dalam persiapan integrasi",
-                                                "Ringkasan eksekutif capaian mutu, keselamatan pasien, dan kinerja rumah sakit periode berjalan.",
-                                            ),
+                                            "dashboard-exec"
+                                            | "clinical-overview"
+                                            | "pmkp-overview"
+                                            | "ops-overview"
+                                            | "diklat-overview"
+                                            | "gov-overview"
+                                            | "exec-overview" => {
+                                                let domain_key = match r.slug.as_str() {
+                                                    "clinical-overview" => "clinical",
+                                                    "pmkp-overview" => "pmkp",
+                                                    "ops-overview" => "ops",
+                                                    "diklat-overview" => "diklat",
+                                                    "gov-overview" => "gov",
+                                                    "exec-overview" => "exec-board",
+                                                    _ => "exec",
+                                                }
+                                                .to_string();
+                                                view! {
+                                                    <crate::connected_dashboard::DomainOverviewWorkspace
+                                                        domain=domain_key
+                                                        api_origin=api_origin().to_string()
+                                                        auth_token=user_token.clone()
+                                                        rooms=rooms_pairs
+                                                        is_superadmin=is_sa
+                                                        default_room_id=user_room_id
+                                                        selected_year=selected_year
+                                                        selected_unit=selected_unit
+                                                        on_navigate=on_navigate
+                                                        refresh_tick=workspace_refresh_tick
+                                                    />
+                                                }
+                                                .into_any()
+                                            }
+                                            "dashboard" | "insights" => view! {
+                                                <crate::connected_dashboard::MonitoringWorkspace
+                                                    tab=tab
+                                                    api_origin=api_origin().to_string()
+                                                    auth_token=user_token.clone()
+                                                    rooms=rooms_pairs
+                                                    is_superadmin=is_sa
+                                                    default_room_id=user_room_id
+                                                    selected_year=selected_year
+                                                    selected_unit=selected_unit
+                                                    on_select_unit=on_select_unit
+                                                    on_navigate=on_navigate
+                                                />
+                                            }
+                                            .into_any(),
                                             "patients-overview" => {
-                                                let rooms_vec: Vec<(i64, String)> = catalog
-                                                    .get()
-                                                    .rooms
-                                                    .into_iter()
-                                                    .map(|rm| (rm.id, rm.name))
-                                                    .collect();
+                                                let rooms_vec = rooms_pairs.get();
                                                 view! {
                                                     <crate::patient_register_workspace::PatientRegisterOverview
                                                         api_origin=api_origin().to_string()
@@ -1646,58 +1686,8 @@ pub fn AurekaApp() -> impl IntoView {
                                                 }
                                                 .into_any()
                                             }
-                                            "clinical-overview" => domain_view(
-                                                "Ikhtisar Kinerja Klinis",
-                                                "Dalam persiapan integrasi",
-                                                "Ringkasan kepatuhan Clinical Pathway, audit pelayanan kedokteran, dan evaluasi kinerja klinis (OPPE/FPPE).",
-                                            ),
-                                            "pmkp-overview" => domain_view(
-                                                "Ikhtisar Mutu & Keselamatan (PMKP)",
-                                                "Dalam persiapan integrasi",
-                                                "Ikhtisar terpadu indikator mutu (INM, IMPRS, IMPU), insiden keselamatan pasien, dan profil risiko.",
-                                            ),
-                                            "ops-overview" => domain_view(
-                                                "Ikhtisar Operasional & SDM",
-                                                "Dalam persiapan integrasi",
-                                                "Ringkasan capaian Standar Pelayanan Minimal (SPM) dan sebaran sumber daya manusia.",
-                                            ),
-                                            "diklat-overview" => domain_view(
-                                                "Ikhtisar Diklat & Kompetensi",
-                                                "Dalam persiapan integrasi",
-                                                "Ringkasan pengembangan profesi, peserta didik, dan register sertifikat otomatis AUREKA.",
-                                            ),
-                                            "gov-overview" => domain_view(
-                                                "Ikhtisar Tata Kelola & Regulasi",
-                                                "Dalam persiapan integrasi",
-                                                "Ringkasan status Surat Keputusan (SK), Prosedur Operasional (SPO), dan profil rumah sakit.",
-                                            ),
-                                            "exec-overview" => domain_view(
-                                                "Ikhtisar Direksi & Dewas",
-                                                "Dalam persiapan integrasi",
-                                                "Ringkasan disposisi pimpinan, progres tindak lanjut, dan hasil evaluasi tindak lanjut.",
-                                            ),
-                                            "settings-system" => view! {
-                                                <section class="card" style="max-width:640px;padding:20px">
-                                                    <h2 style="margin:0 0 12px;font-size:17px">"Preferensi Sistem"</h2>
-                                                    <ToggleSwitch
-                                                        label="Mode Kerapatan Ringkas"
-                                                        description="Mengurangi jarak vertikal pada tabel dan daftar kerja."
-                                                        checked=compact_density
-                                                        on_toggle=Callback::new(move |v| set_compact_density.set(v))
-                                                    />
-                                                    <div style="margin-top:16px;font-size:12.5px;color:var(--muted)">
-                                                        <div>{format!("Peran Aktif: {user_role_label}")}</div>
-                                                        <div>{move || format!("Status Layanan: {}", neon_status.get())}</div>
-                                                    </div>
-                                                </section>
-                                            }.into_any(),
                                             "patient-directory" => {
-                                                let rooms_vec: Vec<(i64, String)> = catalog
-                                                    .get()
-                                                    .rooms
-                                                    .into_iter()
-                                                    .map(|rm| (rm.id, rm.name))
-                                                    .collect();
+                                                let rooms_vec = rooms_pairs.get();
                                                 view! {
                                                     <crate::patient_register_workspace::PatientDirectoryLive
                                                         api_origin=api_origin().to_string()
@@ -1712,12 +1702,7 @@ pub fn AurekaApp() -> impl IntoView {
                                                 .into_any()
                                             }
                                             "patient-patterns" | "realcost" => {
-                                                let rooms_vec: Vec<(i64, String)> = catalog
-                                                    .get()
-                                                    .rooms
-                                                    .into_iter()
-                                                    .map(|rm| (rm.id, rm.name))
-                                                    .collect();
+                                                let rooms_vec = rooms_pairs.get();
                                                 let section = if r.slug == "realcost" && tab.is_empty() {
                                                     "realcost".to_string()
                                                 } else {
@@ -1739,157 +1724,61 @@ pub fn AurekaApp() -> impl IntoView {
                                             }
                                             "clinical-pathway" => {
                                                 if tab == "ppk" {
-                                                    domain_view(
-                                                        "Panduan Praktek Klinis",
-                                                        "Dalam persiapan integrasi",
-                                                        "Kelola dan pantau Panduan Praktik Klinis (PPK) RSUD Sultan Syarif Mohamad Alkadrie.",
-                                                    )
+                                                    view! {
+                                                        <crate::connected_clinical::PpkWorkspace
+                                                            api_origin=api_origin().to_string()
+                                                            auth_token=user_token.clone()
+                                                            selected_year=selected_year
+                                                            refresh_tick=workspace_refresh_tick
+                                                        />
+                                                    }
+                                                    .into_any()
                                                 } else {
-                                                    view! { <crate::clinical_workspace::ClinicalWorkspace slug=r.id.clone() search=clinical_search/> }.into_any()
+                                                    view! {
+                                                        <crate::connected_clinical::ClinicalPathwayLiveHost
+                                                            slug=r.id.clone()
+                                                            search=clinical_search
+                                                            api_origin=api_origin().to_string()
+                                                            auth_token=user_token.clone()
+                                                            rooms=rooms_pairs
+                                                            is_superadmin=is_sa
+                                                            default_room_id=user_room_id
+                                                            selected_year=selected_year
+                                                            selected_unit=selected_unit
+                                                            refresh_tick=workspace_refresh_tick
+                                                        />
+                                                    }
+                                                    .into_any()
                                                 }
                                             }
                                             "clinical-death" => view! {
-                                                <crate::clinical_audit_workspace::ClinicalAuditWorkspace section=tab production=true/>
-                                            }.into_any(),
-                                            "clinical-performance" => match tab.as_str() {
-                                                "oppe" => domain_view(
-                                                    "Formulir OPPE",
-                                                    "Dalam persiapan integrasi",
-                                                    "Kelola formulir penilaian kinerja klinis berkelanjutan (OPPE) staf medis RSUD Sultan Syarif Mohamad Alkadrie.",
-                                                ),
-                                                "fppe" => view! {
-                                                    <crate::workforce_workspace::WorkforceWorkspace section="fppe".to_string() production=true/>
-                                                }.into_any(),
-                                                _ => domain_view(
-                                                    "Direktori Kinerja Klinis",
-                                                    "Dalam persiapan integrasi",
-                                                    "Pantau rekapitulasi evaluasi kinerja klinis (OPPE dan FPPE) staf medis secara berkala.",
-                                                ),
-                                            },
-                                            "safety" => view! {
-                                                <crate::safety_workspace::SafetyWorkspace
-                                                    section=tab
-                                                    is_superadmin=is_sa
+                                                <crate::connected_clinical::ClinicalAuditLiveWorkspace
+                                                    tab=tab
                                                     api_origin=api_origin().to_string()
-                                                    auth_token=active_sess.token.clone()
-                                                    default_unit=selected_unit.get_untracked()
-                                                    production=true
+                                                    auth_token=user_token.clone()
+                                                    rooms=rooms_pairs
+                                                    is_superadmin=is_sa
+                                                    default_room_id=user_room_id
+                                                    selected_year=selected_year
+                                                    selected_unit=selected_unit
+                                                    refresh_tick=workspace_refresh_tick
                                                 />
-                                            }.into_any(),
-                                            "risk" => view! {
-                                                <crate::risk_workspace::RiskWorkspace/>
-                                            }.into_any(),
-                                            "secretariat" => {
-                                                let is_surat = tab == "surat";
-                                                view! {
-                                                    <crate::secretariat_workspace::SecretariatWorkspace invitations=is_surat production=true/>
-                                                }
-                                                .into_any()
                                             }
-                                            "executive-disposisi" => domain_view(
-                                                "Disposisi Direktur dan Dewan Pengawas",
-                                                "Dalam persiapan integrasi",
-                                                "Catat dan pantau disposisi Direktur serta Dewan Pengawas beserta status tindak lanjutnya.",
-                                            ),
-                                            "program-rtl" => view! {
-                                                <crate::program_workspace::ProgramWorkspace section="programs".to_string() production=true/>
-                                            }.into_any(),
-                                            "executive-rtl" => view! {
-                                                <crate::program_workspace::ProgramWorkspace section="rtl".to_string() production=true/>
-                                            }.into_any(),
-                                            "staff" => view! {
-                                                <crate::workforce_workspace::WorkforceWorkspace section=tab production=true/>
-                                            }.into_any(),
-                                            "training-iht" => match tab.as_str() {
-                                                "training" => view! {
-                                                    <crate::workforce_workspace::WorkforceWorkspace section="training".to_string() production=true/>
-                                                }.into_any(),
-                                                _ => domain_view(
-                                                    "Pelatihan Lainnya",
-                                                    "Dalam persiapan integrasi",
-                                                    "Kelola kegiatan pelatihan eksternal dan pengembangan kompetensi staf rumah sakit.",
-                                                ),
-                                            },
-                                            "training-orientation" => match tab.as_str() {
-                                                "orientation" => view! {
-                                                    <crate::workforce_workspace::WorkforceWorkspace section="orientation".to_string() production=true/>
-                                                }.into_any(),
-                                                "students" => domain_view(
-                                                    "Direktori Mahasiswa",
-                                                    "Dalam persiapan integrasi",
-                                                    "Kelola direktori peserta didik, mahasiswa praktik, dan rotasi klinis di RSUD Sultan Syarif Mohamad Alkadrie.",
-                                                ),
-                                                _ => domain_view(
-                                                    "Pendidikan dan Penelitian",
-                                                    "Dalam persiapan integrasi",
-                                                    "Pantau kegiatan pendidikan klinis, penelitian, dan evaluasi pembelajaran di rumah sakit.",
-                                                ),
-                                            },
-                                            "certificates" => domain_view(
-                                                "Direktori Sertifikat",
-                                                "Dalam persiapan integrasi",
-                                                "Register sertifikat pelatihan dan orientasi yang diterbitkan secara terpusat di AUREKA.",
-                                            ),
-                                            "regulasi-sk" => match tab.as_str() {
-                                                "form-sk" => domain_view(
-                                                    "Formulir SK Direktur",
-                                                    "Dalam persiapan integrasi",
-                                                    "Catat dan arsipkan Surat Keputusan (SK) Direktur RSUD Sultan Syarif Mohamad Alkadrie.",
-                                                ),
-                                                _ => domain_view(
-                                                    "Direktori SK Direktur",
-                                                    "Dalam persiapan integrasi",
-                                                    "Kelola dan telusuri direktori Surat Keputusan (SK) Direktur yang berlaku.",
-                                                ),
-                                            },
-                                            "regulasi-spo" => match tab.as_str() {
-                                                "form-spo" => domain_view(
-                                                    "Formulir SPO",
-                                                    "Dalam persiapan integrasi",
-                                                    "Susun dan catat Standar Prosedur Operasional (SPO) unit kerja secara terkendali.",
-                                                ),
-                                                _ => domain_view(
-                                                    "Direktori SPO",
-                                                    "Dalam persiapan integrasi",
-                                                    "Kelola dan telusuri direktori Standar Prosedur Operasional (SPO) aktif lintas unit.",
-                                                ),
-                                            },
-                                            "regulasi-profil" => match tab.as_str() {
-                                                "profil-rs" => domain_view(
-                                                    "Profil Rumah Sakit",
-                                                    "Dalam persiapan integrasi",
-                                                    "Informasi profil institusi, layanan unggulan, dan struktur unit kerja RSUD Sultan Syarif Mohamad Alkadrie.",
-                                                ),
-                                                "profil-mutu" => domain_view(
-                                                    "Profil Indikator Mutu",
-                                                    "Dalam persiapan integrasi",
-                                                    "Kelola profil definisi operasional, numerator, denominator, dan target indikator mutu.",
-                                                ),
-                                                _ => domain_view(
-                                                    "Profil Risiko",
-                                                    "Dalam persiapan integrasi",
-                                                    "Pantau profil risiko rumah sakit, tingkat paparan, dan prioritas mitigasi lintas unit.",
-                                                ),
-                                            },
-                                            "insights" => view! {
-                                                <crate::insights_workspace::InsightsWorkspace production=true/>
-                                            }.into_any(),
-                                            "nara" => view! {
-                                                <crate::nara_workspace::NaraWorkspace production=true/>
-                                            }.into_any(),
-                                            "settings-account" => view! {
-                                                <crate::account_workspace::AccountWorkspace
-                                                    section="profile".to_string()
-                                                    production=true
-                                                    user_display_name=user_display_name.clone()
-                                                    user_email=user_email.clone()
-                                                    user_role=user_role_label.clone()
-                                                    unit_label=selected_unit.get_untracked()
+                                            .into_any(),
+                                            "clinical-performance" => view! {
+                                                <crate::connected_clinical::OppeFppeWorkspace
+                                                    tab=tab
+                                                    api_origin=api_origin().to_string()
+                                                    auth_token=user_token.clone()
+                                                    rooms=rooms_pairs
+                                                    is_superadmin=is_sa
+                                                    default_room_id=user_room_id
+                                                    selected_year=selected_year
+                                                    selected_unit=selected_unit
+                                                    refresh_tick=workspace_refresh_tick
                                                 />
-                                            }.into_any(),
-                                            "dashboard" if tab == "pelaporan-unit" => view! {
-                                                <crate::insights_workspace::InsightsWorkspace production=true/>
-                                            }.into_any(),
+                                            }
+                                            .into_any(),
                                             "quality" => {
                                                 let rooms_sig = Signal::derive(move || {
                                                     catalog
@@ -1941,6 +1830,7 @@ pub fn AurekaApp() -> impl IntoView {
                                                 view! {
                                                     <crate::quality_logbook_workspace::QualityLogbookWorkspace
                                                         tab=tab
+                                                        subtab=active_subtab
                                                         rooms=rooms_sig
                                                         profiles=profiles_sig
                                                         selected_year=selected_year
@@ -1954,242 +1844,164 @@ pub fn AurekaApp() -> impl IntoView {
                                                         catalog_loading=catalog_loading
                                                         on_reload=Callback::new(move |_| fetch_neon_catalog(tok_reload.clone()))
                                                     />
-                                                }.into_any()
+                                                }
+                                                .into_any()
                                             }
-                                    slug => {
-                                        let (_, page_title) = breadcrumb_for_slug(slug);
-                                        let cat = catalog.get();
-                                        let loading = catalog_loading.get();
-                                        let tok_reload = user_token.clone();
-                                        let sess_email = user_email.clone();
-                                        let sess_role = user_role.clone();
-                                        let yr_num = selected_year.get().parse::<i64>().ok();
-                                        let cur_unit = selected_unit.get();
-
-                                        // Determine active room_id scope:
-                                        // Superadmin can view all ("Semua Unit") or any chosen room.
-                                        // Non-superadmin is strictly scoped to primary_room_id.
-                                        let active_room_id: Option<i64> = if is_sa {
-                                            if cur_unit == "Semua Unit" {
-                                                None
-                                            } else {
-                                                cat.rooms.iter().find(|rm| rm.name == cur_unit).map(|rm| rm.id)
+                                            "secretariat" => view! {
+                                                <crate::connected_pmkp_ops::SecretariatLiveWorkspace
+                                                    tab=tab
+                                                    api_origin=api_origin().to_string()
+                                                    auth_token=user_token.clone()
+                                                    refresh_tick=workspace_refresh_tick
+                                                />
                                             }
-                                        } else {
-                                            user_room_id
-                                        };
-
-                                        let filter_ind = |list: &[CatalogIndicator]| -> Vec<CatalogIndicator> {
-                                            list.iter()
-                                                .filter(|it| {
-                                                    let year_ok = match (yr_num, it.profile_year) {
-                                                        (Some(y), Some(py)) => y == py,
-                                                        _ => true,
-                                                    };
-                                                    let room_ok = match active_room_id {
-                                                        None => true,
-                                                        Some(rid) => it.room_id.is_none() || it.room_id == Some(rid),
-                                                    };
-                                                    year_ok && room_ok
-                                                })
-                                                .cloned()
-                                                .collect()
-                                        };
-
-                                        let scoped_profiles = filter_ind(&cat.profiles);
-                                        let scoped_spm = filter_ind(&cat.spm);
-                                        let scoped_mappings: Vec<NeonMapping> = cat
-                                            .mappings
-                                            .iter()
-                                            .filter(|m| {
-                                                let year_ok = match (yr_num, m.profile_year) {
-                                                    (Some(y), Some(py)) => y == py,
-                                                    _ => true,
-                                                };
-                                                let room_ok = match active_room_id {
-                                                    None => true,
-                                                    Some(rid) => m.room_id.is_none() || m.room_id == Some(rid),
-                                                };
-                                                year_ok && room_ok
-                                            })
-                                            .cloned()
-                                            .collect();
-
-                                        let q_text = ws_query.get().trim().to_lowercase();
-                                        let rows: Vec<CatalogIndicator> = (if slug == "spm" {
-                                            scoped_spm.clone()
-                                        } else {
-                                            scoped_profiles.clone()
-                                        })
-                                        .into_iter()
-                                        .filter(|it| {
-                                            q_text.is_empty()
-                                                || it.code.to_lowercase().contains(&q_text)
-                                                || it.name.to_lowercase().contains(&q_text)
-                                                || it.category.to_lowercase().contains(&q_text)
-                                        })
-                                        .collect();
-                                        let show_kpis = slug == "dashboard";
-                                        let show_all_units_table = is_sa && slug == "dashboard" && active_room_id.is_none();
-
-                                        view! {
-                                            <section class="card">
-                                                <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
-                                                    <div>
-                                                        <h2>{page_title}</h2>
-                                                        <p class="hint" style="margin-top:4px">
-                                                            {format!("{} ({}) • Unit: {} • Tahun: {}", sess_email, sess_role, cur_unit, selected_year.get())}
-                                                        </p>
-                                                    </div>
-                                                    <div class="actions">
-                                                        <input
-                                                            type="search"
-                                                            class="aureka-ws-search"
-                                                            placeholder="Filter kode atau indikator…"
-                                                            aria-label="Filter indikator"
-                                                            prop:value=move || ws_query.get()
-                                                            on:input=move |ev| set_ws_query.set(event_target_value(&ev))
-                                                        />
-                                                        <button
-                                                            type="button"
-                                                            class="aureka-btn aureka-btn-secondary"
-                                                            on:click=move |_| fetch_neon_catalog(tok_reload.clone())
-                                                        >
-                                                            "Muat Ulang Data"
-                                                        </button>
-                                                    </div>
-                                                </div>
-
-                                                {show_kpis.then(|| view! {
-                                                    <div class="portal-grid">
-                                                        <div class="portal-card">
-                                                            <strong>{if is_sa { "Total Unit Kerja" } else { "Unit Anda" }}</strong>
-                                                            <div class="portal-value">{if is_sa { cat.rooms.len() } else { 1 }}</div>
-                                                        </div>
-                                                        <div class="portal-card">
-                                                            <strong>"Indikator Mutu"</strong>
-                                                            <div class="portal-value">{scoped_profiles.len()}</div>
-                                                        </div>
-                                                        <div class="portal-card">
-                                                            <strong>"Indikator SPM"</strong>
-                                                            <div class="portal-value">{scoped_spm.len()}</div>
-                                                        </div>
-                                                        <div class="portal-card">
-                                                            <strong>"Pemetaan Kolom"</strong>
-                                                            <div class="portal-value">{scoped_mappings.len()}</div>
-                                                        </div>
-                                                    </div>
-                                                })}
-
-                                                {show_all_units_table.then(|| {
-                                                    let rooms_list = cat.rooms.clone();
-                                                    let profs_all = scoped_profiles.clone();
-                                                    let spm_all = scoped_spm.clone();
-                                                    let maps_all = scoped_mappings.clone();
-                                                    view! {
-                                                        <div style="display:flex;flex-direction:column;gap:10px">
-                                                            <h3>{format!("Daftar {} Unit RSUD SSMA · Tahun {}", rooms_list.len(), selected_year.get())}</h3>
-                                                            <div class="table-scroll" style="max-height:360px">
-                                                                <table class="portal-table">
-                                                                    <thead>
-                                                                        <tr>
-                                                                            <th>"ID"</th>
-                                                                            <th>"Nama Unit"</th>
-                                                                            <th>"Indikator Mutu"</th>
-                                                                            <th>"SPM"</th>
-                                                                            <th>"Pemetaan"</th>
-                                                                            <th>"Aksi"</th>
-                                                                        </tr>
-                                                                    </thead>
-                                                                    <tbody>
-                                                                        {rooms_list.into_iter().map(|rm| {
-                                                                            let p_cnt = profs_all.iter().filter(|p| p.room_id == Some(rm.id)).count();
-                                                                            let s_cnt = spm_all.iter().filter(|s| s.room_id == Some(rm.id)).count();
-                                                                            let m_cnt = maps_all.iter().filter(|m| m.room_id == Some(rm.id)).count();
-                                                                            let rname_click = rm.name.clone();
-                                                                            let rname_logbook = rm.name.clone();
-                                                                            view! {
-                                                                                <tr>
-                                                                                    <td class="mono tabular-nums">{rm.id}</td>
-                                                                                    <td><strong>{rm.name}</strong></td>
-                                                                                    <td class="tabular-nums">{p_cnt}</td>
-                                                                                    <td class="tabular-nums">{s_cnt}</td>
-                                                                                    <td class="tabular-nums">{m_cnt}</td>
-                                                                                    <td style="white-space:nowrap">
-                                                                                        <button
-                                                                                            type="button"
-                                                                                            class="aureka-link-btn"
-                                                                                            on:click=move |_| on_select_unit.run(rname_click.clone())
-                                                                                        >
-                                                                                            "Filter Unit"
-                                                                                        </button>
-                                                                                        {" · "}
-                                                                                        <button
-                                                                                            type="button"
-                                                                                            class="aureka-link-btn"
-                                                                                            on:click=move |_| {
-                                                                                                on_select_unit.run(rname_logbook.clone());
-                                                                                                on_navigate.run(("quality".to_string(), None));
-                                                                                            }
-                                                                                        >
-                                                                                            "Buka Logbook"
-                                                                                        </button>
-                                                                                    </td>
-                                                                                </tr>
-                                                                            }
-                                                                        }).collect_view()}
-                                                                    </tbody>
-                                                                </table>
-                                                            </div>
-                                                        </div>
-                                                    }
-                                                })}
-
-                                                {if loading {
-                                                    view! {
-                                                        <div class="empty-state">
-                                                            <p>"Memuat katalog indikator…"</p>
-                                                        </div>
-                                                    }.into_any()
-                                                } else if rows.is_empty() {
-                                                    view! {
-                                                        <div class="empty-state">
-                                                            <Icon name="file-text" size=20/>
-                                                            <h3 style="margin:8px 0 4px;font-size:15px">"Belum ada indikator untuk unit & tahun ini"</h3>
-                                                            <p class="hint">"Pilih unit/tahun lain atau klik 'Muat Ulang Data'."</p>
-                                                        </div>
-                                                    }.into_any()
-                                                } else {
-                                                    view! {
-                                                        <div class="table-scroll">
-                                                            <table class="portal-table">
-                                                                <thead>
-                                                                    <tr>
-                                                                        <th>"Kode"</th>
-                                                                        <th>"Indikator"</th>
-                                                                        <th>"Kategori"</th>
-                                                                        <th>"Target"</th>
-                                                                    </tr>
-                                                                </thead>
-                                                                <tbody>
-                                                                    {rows.into_iter().map(|it| view! {
-                                                                        <tr>
-                                                                            <td class="mono">{it.code}</td>
-                                                                            <td>{it.name}</td>
-                                                                            <td>{it.category}</td>
-                                                                            <td class="tabular-nums">{it.target}</td>
-                                                                        </tr>
-                                                                    }).collect_view()}
-                                                                </tbody>
-                                                            </table>
-                                                        </div>
-                                                    }.into_any()
-                                                }}
-                                            </section>
-                                        }.into_any()
-                                    }
-                                }
-                            }}
+                                            .into_any(),
+                                            "safety" => view! {
+                                                <crate::safety_workspace::SafetyWorkspace
+                                                    section=tab
+                                                    is_superadmin=is_sa
+                                                    api_origin=api_origin().to_string()
+                                                    auth_token=active_sess.token.clone()
+                                                    default_unit=selected_unit.get_untracked()
+                                                    production=true
+                                                    selected_year=selected_year
+                                                    refresh_tick=workspace_refresh_tick
+                                                />
+                                            }
+                                            .into_any(),
+                                            "risk" => view! {
+                                                <crate::connected_pmkp_ops::RiskLiveWorkspace
+                                                    tab=tab
+                                                    api_origin=api_origin().to_string()
+                                                    auth_token=user_token.clone()
+                                                    rooms=rooms_pairs
+                                                    is_superadmin=is_sa
+                                                    default_room_id=user_room_id
+                                                    selected_year=selected_year
+                                                    selected_unit=selected_unit
+                                                    refresh_tick=workspace_refresh_tick
+                                                />
+                                            }
+                                            .into_any(),
+                                            "spm" => view! {
+                                                <crate::connected_pmkp_ops::SpmLiveWorkspace
+                                                    api_origin=api_origin().to_string()
+                                                    auth_token=user_token.clone()
+                                                    selected_year=selected_year
+                                                    refresh_tick=workspace_refresh_tick
+                                                />
+                                            }
+                                            .into_any(),
+                                            "staff" => view! {
+                                                <crate::connected_pmkp_ops::WorkforceLiveWorkspace
+                                                    tab=tab
+                                                    api_origin=api_origin().to_string()
+                                                    auth_token=user_token.clone()
+                                                    selected_year=selected_year
+                                                    refresh_tick=workspace_refresh_tick
+                                                />
+                                            }
+                                            .into_any(),
+                                            "training-iht" => view! {
+                                                <crate::connected_diklat_gov_exec::DiklatLiveWorkspace
+                                                    mode=if tab.is_empty() { "training".to_string() } else { tab }
+                                                    api_origin=api_origin().to_string()
+                                                    auth_token=user_token.clone()
+                                                    selected_year=selected_year
+                                                    refresh_tick=workspace_refresh_tick
+                                                />
+                                            }
+                                            .into_any(),
+                                            "training-orientation" => view! {
+                                                <crate::connected_diklat_gov_exec::DiklatLiveWorkspace
+                                                    mode=if tab.is_empty() { "students".to_string() } else { tab }
+                                                    api_origin=api_origin().to_string()
+                                                    auth_token=user_token.clone()
+                                                    selected_year=selected_year
+                                                    refresh_tick=workspace_refresh_tick
+                                                />
+                                            }
+                                            .into_any(),
+                                            "certificates" => view! {
+                                                <crate::connected_diklat_gov_exec::DiklatLiveWorkspace
+                                                    mode="certificates".to_string()
+                                                    api_origin=api_origin().to_string()
+                                                    auth_token=user_token.clone()
+                                                    selected_year=selected_year
+                                                    refresh_tick=workspace_refresh_tick
+                                                />
+                                            }
+                                            .into_any(),
+                                            "regulasi-sk" | "regulasi-spo" | "regulasi-profil" => view! {
+                                                <crate::connected_diklat_gov_exec::GovernanceLiveWorkspace
+                                                    slug=r.slug.clone()
+                                                    tab=tab
+                                                    api_origin=api_origin().to_string()
+                                                    auth_token=user_token.clone()
+                                                    selected_year=selected_year
+                                                    refresh_tick=workspace_refresh_tick
+                                                />
+                                            }
+                                            .into_any(),
+                                            "executive-disposisi" | "program-rtl" | "executive-rtl" => view! {
+                                                <crate::connected_diklat_gov_exec::ExecutiveLiveWorkspace
+                                                    slug=r.slug.clone()
+                                                    api_origin=api_origin().to_string()
+                                                    auth_token=user_token.clone()
+                                                    refresh_tick=workspace_refresh_tick
+                                                />
+                                            }
+                                            .into_any(),
+                                            "nara" => view! {
+                                                <crate::nara_workspace::NaraWorkspace
+                                                    production=true
+                                                    api_origin=api_origin().to_string()
+                                                    auth_token=user_token.clone()
+                                                    selected_year=selected_year
+                                                />
+                                            }
+                                            .into_any(),
+                                            "settings-account" => view! {
+                                                <crate::account_workspace::AccountWorkspace
+                                                    section="profile".to_string()
+                                                    production=true
+                                                    user_display_name=user_display_name.clone()
+                                                    user_email=user_email.clone()
+                                                    user_role=user_role_label.clone()
+                                                    unit_label=selected_unit.get_untracked()
+                                                    api_origin=api_origin().to_string()
+                                                    auth_token=user_token.clone()
+                                                />
+                                            }
+                                            .into_any(),
+                                            "settings-system" => view! {
+                                                <crate::connected_diklat_gov_exec::SystemSettingsLiveWorkspace
+                                                    api_origin=api_origin().to_string()
+                                                    auth_token=user_token.clone()
+                                                    user_role_label=user_role_label.clone()
+                                                    neon_status=neon_status
+                                                    compact_density=compact_density
+                                                    set_compact_density=set_compact_density
+                                                />
+                                            }
+                                            .into_any(),
+                                            _ => view! {
+                                                <crate::connected_dashboard::DomainOverviewWorkspace
+                                                    domain="exec".to_string()
+                                                    api_origin=api_origin().to_string()
+                                                    auth_token=user_token.clone()
+                                                    rooms=rooms_pairs
+                                                    is_superadmin=is_sa
+                                                    default_room_id=user_room_id
+                                                    selected_year=selected_year
+                                                    selected_unit=selected_unit
+                                                    on_navigate=on_navigate
+                                                    refresh_tick=workspace_refresh_tick
+                                                />
+                                            }
+                                            .into_any(),
+                                        }
+                                    }}
                                 </main>
                             }
                         }

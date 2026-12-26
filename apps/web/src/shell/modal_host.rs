@@ -1,6 +1,8 @@
+use crate::connected_api::{api_post, parse_year_num};
 use crate::shell::icons::Icon;
 use crate::shell::sidebar::{ModalSpec, ModalTier};
 use leptos::prelude::*;
+use leptos::task::spawn_local;
 use serde_json::{Value, json};
 
 #[derive(Default, Clone)]
@@ -69,15 +71,78 @@ pub fn clear_all_drafts() {
     }
 }
 
-/// 3-Tier Pop-up Form Host:
-/// - Tier 1: Centered Modal (max-w-2xl)
-/// - Tier 2: Slide-over Drawer (50%–65% viewport) + unsaved guard + auto-save draft
-/// - Tier 3: Wide/Full-screen Modal with Stepper (85%–95% viewport) + unsaved guard + auto-save draft
+fn field_labels(draft_key: &str) -> (&'static str, &'static str, &'static str) {
+    match draft_key {
+        "ppk" => (
+            "Judul Panduan Praktik Klinis (PPK)",
+            "KSM / Spesialisasi & Kode ICD-10 (contoh: Penyakit Dalam)",
+            "Ringkasan klinis & cakupan PPK",
+        ),
+        "risk-register" => (
+            "Pernyataan Kejadian Risiko",
+            "Unit / Instalasi Pemilik Risiko",
+            "Penyebab, dampak & kontrol eksisting",
+        ),
+        "risk-mitigation" => (
+            "Judul Rencana Tindak Pengendalian (RTP)",
+            "Unit / Pemilik Mitigasi",
+            "Rincian rencana aksi mitigasi & target",
+        ),
+        "oppe" | "fppe" => (
+            "Nama Staf Medis / PPA",
+            "Unit / KSM Tugas",
+            "Catatan evaluasi kinerja & rencana pengembangan",
+        ),
+        "staff-directory" | "staff-team" => (
+            "Nama Lengkap SDM / PIC",
+            "Unit Kerja Penugasan",
+            "Profesi, jabatan atau catatan penugasan",
+        ),
+        "diklat-students" => (
+            "Nama Lengkap Mahasiswa / Peserta Didik",
+            "Asal Kampus / Institusi Pendidikan",
+            "Program studi, stase & catatan orientasi",
+        ),
+        "regulasi-sk" | "regulasi-spo" => (
+            "Judul Dokumen Regulasi (SK / SPO)",
+            "Unit Pemilik / Terkait",
+            "Tujuan, ringkasan kebijakan & catatan revisi",
+        ),
+        "executive-disposisi" => (
+            "Judul / Instruksi Disposisi Pimpinan",
+            "Unit / Bidang Tujuan",
+            "Uraian disposisi & arahan Direktur/Dewas",
+        ),
+        "program-rtl" => (
+            "Judul Tindak Lanjut (RTL / PDSA)",
+            "Unit Penanggung Jawab",
+            "Rencana perbaikan (Plan) & target luaran",
+        ),
+        "executive-rtl" => (
+            "Ringkasan Evaluasi RTL",
+            "Unit / Bidang Terkait",
+            "Catatan hasil evaluasi efektivitas (minimal 10 karakter)",
+        ),
+        _ => (
+            "Judul / Nomor Referensi",
+            "Unit / Instalasi Terkait",
+            "Uraian / Catatan Telaah (Auto-save Draft)",
+        ),
+    }
+}
+
+/// 3-Tier Live Neon Pop-up Form Host with 6-state persistence flow:
+/// Idle -> Validating -> Submitting -> Success + Refresh -> Error (preserving user input).
 #[component]
 pub fn FormModalHost(
     spec: Signal<Option<ModalSpec>>,
     open: ReadSignal<bool>,
     on_close: Callback<()>,
+    #[prop(default = String::new())] api_origin: String,
+    #[prop(default = String::new())] auth_token: String,
+    #[prop(optional)] selected_year: Option<ReadSignal<String>>,
+    #[prop(optional)] selected_unit: Option<ReadSignal<String>>,
+    #[prop(optional)] on_saved: Option<Callback<String>>,
 ) -> impl IntoView {
     let (title_input, set_title_input) = signal(String::new());
     let (unit_input, set_unit_input) = signal(String::new());
@@ -85,23 +150,35 @@ pub fn FormModalHost(
     let (dirty, set_dirty) = signal(false);
     let (confirm_discard, set_confirm_discard) = signal(false);
     let (step, set_step) = signal(1u8);
+    let (submitting, set_submitting) = signal(false);
     let (status_msg, set_status_msg) = signal(Option::<String>::None);
+    let (error_msg, set_error_msg) = signal(Option::<String>::None);
 
     // Load auto-saved draft whenever modal opens
     Effect::new(move |_| {
         if open.get() {
             set_confirm_discard.set(false);
             set_status_msg.set(None);
+            set_error_msg.set(None);
+            set_submitting.set(false);
             set_step.set(1);
+            let default_unit = selected_unit
+                .map(|s| s.get_untracked())
+                .filter(|u| !u.is_empty() && u != "Semua Unit")
+                .unwrap_or_default();
             if let Some(s) = spec.get() {
                 if let Some(saved) = load_draft(&s.draft_key) {
                     set_title_input.set(saved.title);
-                    set_unit_input.set(saved.unit);
+                    set_unit_input.set(if saved.unit.is_empty() {
+                        default_unit
+                    } else {
+                        saved.unit
+                    });
                     set_notes_input.set(saved.notes);
                     set_dirty.set(true);
                 } else {
                     set_title_input.set(String::new());
-                    set_unit_input.set(String::new());
+                    set_unit_input.set(default_unit);
                     set_notes_input.set(String::new());
                     set_dirty.set(false);
                 }
@@ -110,6 +187,9 @@ pub fn FormModalHost(
     });
 
     let request_close = move || {
+        if submitting.get_untracked() {
+            return;
+        }
         let needs_guard = spec
             .get_untracked()
             .is_some_and(|s| matches!(s.tier, ModalTier::Tier2Drawer | ModalTier::Tier3Stepper));
@@ -118,6 +198,90 @@ pub fn FormModalHost(
         } else {
             on_close.run(());
         }
+    };
+
+    let submit_origin = StoredValue::new(api_origin);
+    let submit_token = StoredValue::new(auth_token);
+
+    let do_submit = move || {
+        let Some(cur_spec) = spec.get_untracked() else {
+            return;
+        };
+        let title = title_input.get_untracked().trim().to_string();
+        let unit = unit_input.get_untracked().trim().to_string();
+        let notes = notes_input.get_untracked().trim().to_string();
+
+        set_error_msg.set(None);
+        set_status_msg.set(None);
+
+        if title.chars().count() < 2 {
+            set_error_msg.set(Some(
+                "Mohon isi judul atau nama referensi terlebih dahulu (minimal 2 karakter)."
+                    .to_string(),
+            ));
+            return;
+        }
+        if matches!(
+            cur_spec.draft_key.as_str(),
+            "executive-disposisi" | "program-rtl"
+        ) && title.chars().count() < 5
+        {
+            set_error_msg.set(Some(
+                "Judul disposisi / tindak lanjut minimal 5 karakter.".to_string(),
+            ));
+            return;
+        }
+
+        let year = selected_year
+            .map(|y| parse_year_num(&y.get_untracked()))
+            .unwrap_or(2026);
+        let origin = submit_origin.get_value();
+        let token = submit_token.get_value();
+        let draft_key = cur_spec.draft_key.clone();
+
+        set_submitting.set(true);
+        spawn_local(async move {
+            let payload = json!({
+                "draft_key": draft_key,
+                "title": title,
+                "unit_name": unit,
+                "notes": notes,
+                "profile_year": year,
+                "period_year": year,
+                "review_period": year.to_string(),
+                "specialty": unit,
+                "institution": unit,
+                "location": unit,
+                "risk_event": title,
+                "action_plan": if notes.is_empty() { title.clone() } else { notes.clone() },
+                "staff_name": title,
+                "display_name": title,
+                "full_name": title,
+                "note": if notes.len() >= 10 { notes.clone() } else { format!("{title} — {notes}") },
+            });
+            match api_post(&origin, &token, "/api/v1/workspaces/mutate", payload).await {
+                Ok(resp) => {
+                    clear_draft(&draft_key);
+                    set_dirty.set(false);
+                    set_submitting.set(false);
+                    let msg = resp
+                        .get("message")
+                        .and_then(Value::as_str)
+                        .unwrap_or("Data berhasil disimpan ke Neon.")
+                        .to_string();
+                    set_status_msg.set(Some(msg.clone()));
+                    if let Some(cb) = on_saved {
+                        cb.run(msg);
+                    }
+                    on_close.run(());
+                }
+                Err(err) => {
+                    // 6-state flow: preserve user input on error!
+                    set_submitting.set(false);
+                    set_error_msg.set(Some(err));
+                }
+            }
+        });
     };
 
     view! {
@@ -129,15 +293,16 @@ pub fn FormModalHost(
                 let tier = s.tier;
                 let draft_key = s.draft_key.clone();
                 let draft_key_save = draft_key.clone();
+                let (title_lbl, unit_lbl, notes_lbl) = field_labels(&draft_key);
                 let tier_class = match tier {
                     ModalTier::Tier1Centered => "aureka-modal-panel aureka-modal-tier1",
                     ModalTier::Tier2Drawer => "aureka-modal-panel aureka-modal-tier2",
                     ModalTier::Tier3Stepper => "aureka-modal-panel aureka-modal-tier3",
                 };
                 let tier_badge = match tier {
-                    ModalTier::Tier1Centered => "Form Ringkas",
-                    ModalTier::Tier2Drawer => "Drawer · Auto-save Draft",
-                    ModalTier::Tier3Stepper => "Evaluasi Stepper · Auto-save Draft",
+                    ModalTier::Tier1Centered => "Form Ringkas · Live Neon",
+                    ModalTier::Tier2Drawer => "Drawer · Live Neon + Auto-save Draft",
+                    ModalTier::Tier3Stepper => "Evaluasi Stepper · Live Neon",
                 };
 
                 view! {
@@ -151,6 +316,9 @@ pub fn FormModalHost(
                             if ev.key() == "Escape" {
                                 ev.prevent_default();
                                 request_close();
+                            } else if (ev.ctrl_key() || ev.meta_key()) && ev.key().eq_ignore_ascii_case("s") {
+                                ev.prevent_default();
+                                do_submit();
                             }
                         }
                     >
@@ -197,7 +365,7 @@ pub fn FormModalHost(
                                         class:active=move || step.get() == 3
                                         on:click=move |_| set_step.set(3)
                                     >
-                                        "3. Rekomendasi & Konfirmasi"
+                                        "3. Rekomendasi & Simpan"
                                     </button>
                                 </div>
                             </Show>
@@ -232,6 +400,12 @@ pub fn FormModalHost(
                                     </div>
                                 </Show>
 
+                                <Show when=move || error_msg.get().is_some()>
+                                    <div class="qlw-error-banner" role="alert" style="margin-bottom:12px">
+                                        <span>{move || error_msg.get().unwrap_or_default()}</span>
+                                    </div>
+                                </Show>
+
                                 <Show when=move || status_msg.get().is_some()>
                                     <div class="chip success" style="margin-bottom:12px">
                                         {move || status_msg.get().unwrap_or_default()}
@@ -240,20 +414,21 @@ pub fn FormModalHost(
 
                                 <div class="aureka-form-grid">
                                     <label class="aureka-field">
-                                        <span>"Judul / Nomor Referensi"</span>
+                                        <span>{title_lbl}</span>
                                         <input
                                             type="text"
-                                            placeholder="Masukkan judul atau nomor dokumen/kasus…"
+                                            placeholder="Masukkan judul, nama, atau nomor referensi…"
                                             prop:value=move || title_input.get()
                                             on:input=move |ev| {
                                                 let v = event_target_value(&ev);
                                                 set_title_input.set(v);
                                                 set_dirty.set(true);
+                                                set_error_msg.set(None);
                                             }
                                         />
                                     </label>
                                     <label class="aureka-field">
-                                        <span>"Unit / Instalasi Terkait"</span>
+                                        <span>{unit_lbl}</span>
                                         <input
                                             type="text"
                                             placeholder="Contoh: IGD, Rawat Inap, Komite Medik…"
@@ -266,10 +441,10 @@ pub fn FormModalHost(
                                         />
                                     </label>
                                     <label class="aureka-field" style="grid-column:1 / -1">
-                                        <span>"Uraian / Catatan Telaah (Auto-save Draft)"</span>
+                                        <span>{notes_lbl}</span>
                                         <textarea
                                             rows=6
-                                            placeholder="Tuliskan detail evaluasi, temuan, atau tindak lanjut…"
+                                            placeholder="Tuliskan detail evaluasi, temuan, atau rencana tindak lanjut…"
                                             prop:value=move || notes_input.get()
                                             on:input=move |ev| {
                                                 let v = event_target_value(&ev);
@@ -293,12 +468,21 @@ pub fn FormModalHost(
 
                             <footer class="aureka-modal-footer">
                                 <div style="font-size:12px;color:var(--muted)">
-                                    {move || if dirty.get() { "Draft sesi tersimpan otomatis" } else { "Siap diisi" }}
+                                    {move || {
+                                        if submitting.get() {
+                                            "Menyimpan ke database Neon…"
+                                        } else if dirty.get() {
+                                            "Draft sesi tersimpan otomatis · Ctrl+S untuk simpan"
+                                        } else {
+                                            "Terhubung langsung ke Neon · Ctrl+S untuk simpan"
+                                        }
+                                    }}
                                 </div>
                                 <div style="display:flex;gap:8px">
                                     <button
                                         type="button"
                                         class="btn"
+                                        disabled=move || submitting.get()
                                         on:click=move |_| request_close()
                                     >
                                         "Batal"
@@ -306,10 +490,10 @@ pub fn FormModalHost(
                                     <button
                                         type="button"
                                         class="btn primary"
-                                        disabled=true
-                                        title="Endpoint penyimpanan modul ini belum diaktifkan"
+                                        disabled=move || submitting.get()
+                                        on:click=move |_| do_submit()
                                     >
-                                        "Segera tersedia"
+                                        {move || if submitting.get() { "Menyimpan…" } else { "Simpan ke Neon" }}
                                     </button>
                                 </div>
                             </footer>

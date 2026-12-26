@@ -246,6 +246,110 @@ async function patientRegisterRpc(request, env, auth, isDirectory) {
   } finally { clearTimeout(timer); }
 }
 
+const WORKSPACE_RPCS = new Map([
+  ["/api/v1/dashboard/overview", { post: "rpc_dashboard_overview" }],
+  ["/api/v1/dashboard/monitoring", { post: "rpc_dashboard_monitoring" }],
+  ["/api/v1/quality/achievements", { post: "rpc_quality_achievements" }],
+  ["/api/v1/nara/chat", { post: "rpc_nara_chat" }],
+  ["/api/v1/workspaces/mutate", { post: "rpc_workspaces_mutate" }],
+  ["/api/v1/clinical/pathways/list", { post: "rpc_clinical_pathways_list" }],
+  ["/api/v1/clinical/pathways/save", { post: "rpc_clinical_pathways_save" }],
+  ["/api/v1/clinical/ppk/list", { post: "rpc_clinical_ppk_list" }],
+  ["/api/v1/clinical/ppk/save", { post: "rpc_clinical_ppk_save" }],
+  ["/api/v1/clinical/audits/list", { post: "rpc_clinical_audits_list" }],
+  ["/api/v1/clinical/audits/save", { post: "rpc_clinical_audits_save" }],
+  ["/api/v1/clinical/oppe/list", { post: "rpc_clinical_oppe_list" }],
+  ["/api/v1/clinical/oppe/save", { post: "rpc_clinical_oppe_save" }],
+  ["/api/v1/clinical/fppe/list", { post: "rpc_clinical_fppe_list" }],
+  ["/api/v1/clinical/fppe/save", { post: "rpc_clinical_fppe_save" }],
+  ["/api/v1/secretariat/meetings/list", { post: "rpc_secretariat_meetings_list" }],
+  ["/api/v1/secretariat/meetings/save", { post: "rpc_secretariat_meetings_save" }],
+  ["/api/v1/secretariat/correspondence/list", { post: "rpc_secretariat_correspondence_list" }],
+  ["/api/v1/secretariat/correspondence/save", { post: "rpc_secretariat_correspondence_save" }],
+  ["/api/v1/safety/skp-signals", { post: "rpc_safety_skp_signals" }],
+  ["/api/v1/safety/investigations/list", { post: "rpc_safety_investigations_list" }],
+  ["/api/v1/safety/investigations/save", { post: "rpc_safety_investigations_save" }],
+  ["/api/v1/risk/register/list", { post: "rpc_risk_register_list" }],
+  ["/api/v1/risk/register/save", { post: "rpc_risk_register_save" }],
+  ["/api/v1/risk/connections/list", { post: "rpc_risk_connections_list" }],
+  ["/api/v1/risk/connections/link", { post: "rpc_risk_connections_link" }],
+  ["/api/v1/risk/mitigation/list", { post: "rpc_risk_mitigation_list" }],
+  ["/api/v1/risk/mitigation/save", { post: "rpc_risk_mitigation_save" }],
+  ["/api/v1/ops/spm/list", { post: "rpc_ops_spm_list" }],
+  ["/api/v1/ops/spm/save", { post: "rpc_ops_spm_save" }],
+  ["/api/v1/ops/staff/list", { post: "rpc_ops_staff_list" }],
+  ["/api/v1/ops/staff/save", { post: "rpc_ops_staff_save" }],
+  ["/api/v1/ops/staff/assignments/list", { post: "rpc_ops_staff_assignments_list" }],
+  ["/api/v1/ops/staff/assignments/save", { post: "rpc_ops_staff_assignments_save" }],
+  ["/api/v1/diklat/events/list", { post: "rpc_diklat_events_list" }],
+  ["/api/v1/diklat/events/save", { post: "rpc_diklat_events_save" }],
+  ["/api/v1/diklat/students/list", { post: "rpc_diklat_students_list" }],
+  ["/api/v1/diklat/students/save", { post: "rpc_diklat_students_save" }],
+  ["/api/v1/diklat/certificates/list", { post: "rpc_diklat_certificates_list" }],
+  ["/api/v1/gov/documents/list", { post: "rpc_gov_documents_list" }],
+  ["/api/v1/gov/documents/save", { post: "rpc_gov_documents_save" }],
+  ["/api/v1/gov/spo/list", { post: "rpc_gov_spo_list" }],
+  ["/api/v1/gov/spo/save", { post: "rpc_gov_spo_save" }],
+  ["/api/v1/gov/profiles", { post: "rpc_gov_profiles" }],
+  ["/api/v1/exec/recommendations/list", { post: "rpc_exec_recommendations_list" }],
+  ["/api/v1/exec/recommendations/save", { post: "rpc_exec_recommendations_save" }],
+  ["/api/v1/exec/actions/list", { post: "rpc_exec_actions_list" }],
+  ["/api/v1/exec/actions/save", { post: "rpc_exec_actions_save" }],
+  ["/api/v1/exec/evaluations/list", { post: "rpc_exec_evaluations_list" }],
+  ["/api/v1/exec/evaluations/save", { post: "rpc_exec_evaluations_save" }],
+  ["/api/v1/settings/account", { get: "rpc_settings_account_get", post: "rpc_settings_account_save" }],
+  ["/api/v1/settings/system", { get: "rpc_settings_system_get", post: "rpc_settings_system_save" }],
+]);
+
+async function workspaceRpc(request, env, auth, rpcName, isGet) {
+  let payloadJson = "{}";
+  if (!isGet) {
+    if (!(await bodyIsEmpty(request.clone()))) {
+      const raw = await boundedBody(request, 32768);
+      if (!raw) return fail(400, true);
+      let parsed;
+      try { parsed = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(raw)); }
+      catch { return fail(400, true); }
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return fail(400, true);
+      payloadJson = JSON.stringify(parsed);
+    }
+  } else if (!(await bodyIsEmpty(request))) {
+    return fail(400, true);
+  }
+  const uri = env.WORKSHEET_DATABASE_URL;
+  if (!uri) return fail(503, true);
+  const url = new URL(uri);
+  if (url.protocol !== "postgresql:" || url.username !== "aureka_worksheet_runtime" ||
+      !/^ep-[a-z0-9-]+[.]c-5[.]ap-southeast-1[.]aws[.]neon[.]tech$/.test(url.hostname) ||
+      !url.password || url.pathname !== "/neondb") return fail(503, true);
+  const subtle = globalThis.crypto?.subtle;
+  if (!subtle) throw new Error("webcrypto_subtle_unavailable");
+  const digest = await subtle.digest("SHA-256", new TextEncoder().encode(auth.slice(7)));
+  const hash = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
+  try {
+    const reply = await fetch("https://api.c-5.ap-southeast-1.aws.neon.tech/sql", {
+      method: "POST", redirect: "manual", signal: controller.signal,
+      headers: {"Content-Type": "application/json", "Neon-Connection-String": uri,
+        "Neon-Array-Mode": "true", "Neon-Raw-Text-Output": "true"},
+      body: JSON.stringify({
+        query: `SELECT aureka_worksheets.${rpcName}($1::text,$2::jsonb)`,
+        params: [hash, payloadJson]
+      })
+    });
+    if (!reply.ok) return fail(503, true);
+    const payload = JSON.parse((await reply.json()).rows[0][0]);
+    const st = payload?.status;
+    if (st === 401 || st === 403) return fail(st, true);
+    if (st === 400 || st === 404) return new Response(JSON.stringify(payload), {status: st, headers: headers(true)});
+    if (st !== 200) return fail(503, true);
+    const json = JSON.stringify(payload);
+    if (new TextEncoder().encode(json).length > 2097152) return fail(503, true);
+    return new Response(json, {status: 200, headers: headers(true)});
+  } finally { clearTimeout(timer); }
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -263,6 +367,10 @@ export default {
     const safetyRecap = url.pathname === "/api/safety/survey/recap";
     const safetyList = url.pathname === "/api/safety/incidents/list";
     const safetyPost = ["/api/safety/survey/submit", "/api/safety/incidents/submit"].includes(url.pathname);
+    const wsSpec = WORKSPACE_RPCS.get(url.pathname) || null;
+    const allowedMethods = wsSpec
+      ? [...(wsSpec.get ? ["GET"] : []), ...(wsSpec.post ? ["POST"] : [])]
+      : null;
     const method = safetyRecap || safetyList
       ? "GET"
       : episode || quality || sheet || catalog || logbook || patientsSummary || patientsDirectory || safetyPost
@@ -271,18 +379,20 @@ export default {
     const searchAllowed =
       (safetyRecap && (url.search === "" || /^\?period=20[2-3][0-9]$/.test(url.search))) ||
       (catalog && (url.search === "" || /^\?profile_year=20[2-9][0-9]$/.test(url.search)));
-    if (!method || (url.search && !searchAllowed) || request.headers.has("Cookie")) return fail(403,true);
+    if ((!method && !wsSpec) || (url.search && !searchAllowed) || request.headers.has("Cookie")) return fail(403,true);
     if (request.method === "OPTIONS") {
       const asked = request.headers.get("Access-Control-Request-Method");
       const hs = (request.headers.get("Access-Control-Request-Headers") || "").toLowerCase().split(",").map(v=>v.trim()).filter(Boolean);
-      if (asked !== method || hs.some(v=>!["authorization","content-type"].includes(v))) return fail(403,true);
+      const methodOk = allowedMethods ? allowedMethods.includes(asked) : asked === method;
+      if (!methodOk || hs.some(v=>!["authorization","content-type"].includes(v))) return fail(403,true);
       const h = headers(true);
       h.delete("Content-Type");
-      h.set("Access-Control-Allow-Methods",method);
+      h.set("Access-Control-Allow-Methods", allowedMethods ? allowedMethods.join(", ") : method);
       h.set("Access-Control-Allow-Headers","authorization, content-type");
       return new Response(null,{status:204,headers:h});
     }
-    if (request.method !== method) return fail(403,true);
+    const reqMethodOk = allowedMethods ? allowedMethods.includes(request.method) : request.method === method;
+    if (!reqMethodOk) return fail(403,true);
     const publicRooms = url.pathname.endsWith("/rooms");
     const registration = url.pathname.endsWith("/registration");
     const usernameLogin = url.pathname.endsWith("/username-login");
@@ -290,6 +400,12 @@ export default {
     const auth = request.headers.get("Authorization") || "";
     const pattern = registration || url.pathname.endsWith("/session") ? /^Bearer [A-Za-z0-9_-]+[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]+$/ : /^Bearer [0-9a-f]{64}$/;
     if ((publicRooms || usernameLogin) ? Boolean(auth) : auth.length > 8200 || !pattern.test(auth)) return fail(401,true);
+    if (wsSpec) {
+      const isGet = request.method === "GET";
+      const rpcName = isGet ? wsSpec.get : wsSpec.post;
+      try { return await workspaceRpc(request, env, auth, rpcName, isGet); }
+      catch (err) { return fail(503, true, err?.message === "webcrypto_subtle_unavailable" ? "workspace_crypto_unavailable" : "workspace_rpc_error"); }
+    }
     if(catalog){
       try{
         if(!(await bodyIsEmpty(request))) return fail(400,true);

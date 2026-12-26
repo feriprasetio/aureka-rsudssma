@@ -198,9 +198,15 @@ pub fn AccountWorkspace(
     #[prop(default = String::new())] user_email: String,
     #[prop(default = String::new())] user_role: String,
     #[prop(default = String::new())] unit_label: String,
+    #[prop(default = String::new())] api_origin: String,
+    #[prop(default = String::new())] auth_token: String,
 ) -> impl IntoView {
     if production {
-        let display_name = if user_display_name.trim().is_empty() {
+        use crate::connected_api::{api_get, api_post, num_field, str_field, str_raw};
+        use leptos::task::spawn_local;
+        use serde_json::json;
+
+        let init_name = if user_display_name.trim().is_empty() {
             "Superadmin".to_string()
         } else {
             user_display_name
@@ -215,28 +221,147 @@ pub fn AccountWorkspace(
         } else {
             unit_label
         };
+
+        let (full_name, set_full_name) = signal(init_name);
+        let (active_sessions, set_active_sessions) = signal(1i64);
+        let (assigned_rooms, set_assigned_rooms) = signal(Vec::<Value>::new());
+        let (saving, set_saving) = signal(false);
+        let (notice, set_notice) = signal(Option::<String>::None);
+        let (err_msg, set_err_msg) = signal(Option::<String>::None);
+
+        let origin_sv = StoredValue::new(api_origin);
+        let token_sv = StoredValue::new(auth_token);
+
+        Effect::new(move |_| {
+            let origin = origin_sv.get_value();
+            let token = token_sv.get_value();
+            if origin.is_empty() || token.is_empty() {
+                return;
+            }
+            spawn_local(async move {
+                if let Ok(val) = api_get(&origin, &token, "/api/v1/settings/account").await {
+                    let acct = &val["account"];
+                    let n = str_raw(acct, "full_name");
+                    if !n.is_empty() {
+                        set_full_name.set(n);
+                    }
+                    set_active_sessions.set(num_field(acct, "active_sessions").max(1));
+                    set_assigned_rooms.set(
+                        acct["assigned_rooms"]
+                            .as_array()
+                            .cloned()
+                            .unwrap_or_default(),
+                    );
+                }
+            });
+        });
+
+        let save_profile = move |_| {
+            let name = full_name.get_untracked().trim().to_string();
+            if name.chars().count() < 2 {
+                set_err_msg.set(Some("Nama tampilan minimal 2 karakter.".to_string()));
+                return;
+            }
+            let origin = origin_sv.get_value();
+            let token = token_sv.get_value();
+            set_saving.set(true);
+            set_err_msg.set(None);
+            set_notice.set(None);
+            spawn_local(async move {
+                match api_post(
+                    &origin,
+                    &token,
+                    "/api/v1/settings/account",
+                    json!({ "full_name": name }),
+                )
+                .await
+                {
+                    Ok(resp) => {
+                        set_saving.set(false);
+                        set_notice.set(Some(
+                            resp["message"]
+                                .as_str()
+                                .unwrap_or("Profil akun berhasil diperbarui.")
+                                .to_string(),
+                        ));
+                    }
+                    Err(e) => {
+                        set_saving.set(false);
+                        set_err_msg.set(Some(e));
+                    }
+                }
+            });
+        };
+
         return view! {
-            <section class="card aureka-empty-module" id="account-profile">
-                <div class="aureka-empty-module-head">
-                    <h2>"Akun Saya"</h2>
-                    <span class="chip info">{role_text.clone()}</span>
-                </div>
-                <p>"Informasi akun aktif RSUD Sultan Syarif Mohamad Alkadrie."</p>
-                <div class="portal-grid" style="width:100%;margin-top:8px">
-                    <div class="portal-card">
-                        <strong>"Nama Tampilan"</strong>
-                        <p>{display_name}</p>
+            <div class="qlw-root">
+                <section class="card" id="account-profile" style="padding:20px">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px">
+                        <div>
+                            <h2 style="margin:0">"Akun Saya · Preferensi & Keamanan Sesi"</h2>
+                            <p class="hint" style="margin:4px 0 0">"Zona 1 · Profil pengguna aktif, unit penugasan, dan status sesi Neon."</p>
+                        </div>
+                        <span class="chip info">{role_text.clone()}</span>
                     </div>
-                    <div class="portal-card">
-                        <strong>"Email Akun"</strong>
-                        <p>{if user_email.is_empty() { "—".to_string() } else { user_email }}</p>
+
+                    {move || err_msg.get().map(|e| view! { <div class="qlw-error-banner" role="alert"><span>{e}</span></div> })}
+                    {move || notice.get().map(|m| view! { <div class="chip success" style="margin-bottom:10px">{m}</div> })}
+
+                    <div class="portal-grid" style="margin-bottom:16px">
+                        <div class="portal-card">
+                            <strong>"Email Terverifikasi"</strong>
+                            <p>{if user_email.is_empty() { "—".to_string() } else { user_email }}</p>
+                        </div>
+                        <div class="portal-card">
+                            <strong>"Peran & Cakupan Unit"</strong>
+                            <p>{format!("{role_text} · {unit_text}")}</p>
+                        </div>
+                        <div class="portal-card">
+                            <strong>"Sesi Aktif Saat Ini"</strong>
+                            <p class="tabular-nums">{move || format!("{} sesi terverifikasi", active_sessions.get())}</p>
+                        </div>
                     </div>
-                    <div class="portal-card">
-                        <strong>"Peran & Cakupan Unit"</strong>
-                        <p>{format!("{role_text} · {unit_text}")}</p>
+
+                    <div class="aureka-form-grid">
+                        <label class="aureka-field">
+                            <span>"Nama Tampilan di AUREKA"</span>
+                            <input
+                                type="text"
+                                prop:value=move || full_name.get()
+                                on:input=move |ev| set_full_name.set(event_target_value(&ev))
+                            />
+                        </label>
                     </div>
-                </div>
-            </section>
+                    <div class="actions" style="margin-top:12px">
+                        <button type="button" class="btn primary" disabled=move || saving.get() on:click=save_profile>
+                            {move || if saving.get() { "Menyimpan..." } else { "Simpan Profil ke Neon" }}
+                        </button>
+                    </div>
+                </section>
+
+                {move || {
+                    let rms = assigned_rooms.get();
+                    (!rms.is_empty()).then(|| view! {
+                        <section class="card" style="padding:16px">
+                            <h3 style="margin:0 0 10px;font-size:15px">"Unit Penugasan Aktif"</h3>
+                            <div class="qlw-table-wrap">
+                                <table class="qlw-table">
+                                    <thead><tr><th>"ID"</th><th>"Unit Kerja"</th><th>"Status"</th></tr></thead>
+                                    <tbody>
+                                        {rms.into_iter().map(|r| view! {
+                                            <tr>
+                                                <td class="qlw-num">{num_field(&r, "room_id")}</td>
+                                                <td><strong>{str_field(&r, "name")}</strong></td>
+                                                <td><span class="qlw-badge is-ok">{if r["is_primary"].as_bool().unwrap_or(false) { "Unit Utama" } else { "Penugasan" }}</span></td>
+                                            </tr>
+                                        }).collect_view()}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </section>
+                    })
+                }}
+            </div>
         }
         .into_any();
     }

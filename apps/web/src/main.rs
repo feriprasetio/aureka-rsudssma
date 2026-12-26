@@ -143,6 +143,21 @@ mod nara_mascot;
 mod quality_review_workspace;
 
 #[cfg(target_arch = "wasm32")]
+mod connected_api;
+
+#[cfg(target_arch = "wasm32")]
+mod connected_dashboard;
+
+#[cfg(target_arch = "wasm32")]
+mod connected_clinical;
+
+#[cfg(target_arch = "wasm32")]
+mod connected_pmkp_ops;
+
+#[cfg(target_arch = "wasm32")]
+mod connected_diklat_gov_exec;
+
+#[cfg(target_arch = "wasm32")]
 mod preview {
     use crate::actionable_dashboard::ActionableDashboard;
     use crate::clinical_workspace::{ClinicalWorkspace, diagnosis_slug};

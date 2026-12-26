@@ -136,7 +136,37 @@ mod ui {
     ];
 
     #[component]
-    pub fn RiskWorkspace() -> impl IntoView {
+    pub fn RiskWorkspace(
+        #[prop(default = "register".to_string())] tab: String,
+        #[prop(default = String::new())] api_origin: String,
+        #[prop(default = String::new())] auth_token: String,
+        #[prop(optional)] rooms: Option<Signal<Vec<(i64, String)>>>,
+        #[prop(default = false)] is_superadmin: bool,
+        #[prop(optional)] default_room_id: Option<i64>,
+        #[prop(optional)] selected_year: Option<ReadSignal<String>>,
+        #[prop(optional)] selected_unit: Option<ReadSignal<String>>,
+        #[prop(optional)] refresh_tick: Option<ReadSignal<u64>>,
+    ) -> impl IntoView {
+        if !api_origin.is_empty() && !auth_token.is_empty() {
+            let (fallback_yr, _) = signal("2026".to_string());
+            let (fallback_unit, _) = signal("Semua Unit".to_string());
+            let (fallback_tick, _) = signal(0u64);
+            let rooms_sig = rooms.unwrap_or_else(|| Signal::derive(Vec::new));
+            return view! {
+                <crate::connected_pmkp_ops::RiskLiveWorkspace
+                    tab=tab
+                    api_origin=api_origin
+                    auth_token=auth_token
+                    rooms=rooms_sig
+                    is_superadmin=is_superadmin
+                    default_room_id=default_room_id
+                    selected_year=selected_year.unwrap_or(fallback_yr)
+                    selected_unit=selected_unit.unwrap_or(fallback_unit)
+                    refresh_tick=refresh_tick.unwrap_or(fallback_tick)
+                />
+            }
+            .into_any();
+        }
         use crate::split_pane_ui::{
             KpiItem, KpiStrip, SplitPaneLayout, ThreeTierModal, WorkspaceCommandHeader,
         };
@@ -652,6 +682,7 @@ mod ui {
                 </ThreeTierModal>
             </div>
         }
+        .into_any()
     }
 }
 

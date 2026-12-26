@@ -209,14 +209,7 @@ pub fn shell_nav_groups() -> Vec<NavGroup> {
                     "Standar Klinis",
                     "stethoscope",
                     vec![
-                        nav_tab_modal(
-                            "form-cp",
-                            "Clinical Pathway",
-                            "Evaluasi Clinical Pathway",
-                            "+ Input Evaluasi",
-                            ModalTier::Tier3Stepper,
-                            "clinical-pathway",
-                        ),
+                        nav_tab("form-cp", "Clinical Pathway"),
                         nav_tab_modal(
                             "ppk",
                             "Panduan Praktik Klinis (PPK)",
@@ -338,14 +331,7 @@ pub fn shell_nav_groups() -> Vec<NavGroup> {
                     "Keselamatan Pasien",
                     "shield-alert",
                     vec![
-                        nav_tab_modal(
-                            "incidents",
-                            "Insiden (IKP)",
-                            "Register Insiden Keselamatan",
-                            "+ Lapor IKP",
-                            ModalTier::Tier2Drawer,
-                            "safety-ikp",
-                        ),
+                        nav_tab("incidents", "Insiden (IKP)"),
                         nav_tab_modal(
                             "investigation",
                             "Investigasi (RCA)",
@@ -354,14 +340,7 @@ pub fn shell_nav_groups() -> Vec<NavGroup> {
                             ModalTier::Tier3Stepper,
                             "safety-rca",
                         ),
-                        nav_tab_modal(
-                            "culture",
-                            "Budaya Keselamatan (SBK)",
-                            "Survei Budaya Keselamatan",
-                            "+ Input Survei",
-                            ModalTier::Tier2Drawer,
-                            "safety-sbk",
-                        ),
+                        nav_tab("culture", "Budaya Keselamatan (SBK)"),
                     ],
                 ),
                 nav_item(

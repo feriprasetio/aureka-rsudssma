@@ -7,6 +7,12 @@ mod storage_contract;
 
 pub mod access_token;
 #[cfg(target_arch = "wasm32")]
+mod clinical_routes;
+#[cfg(target_arch = "wasm32")]
+mod dashboard_routes;
+#[cfg(target_arch = "wasm32")]
+mod diklat_gov_exec_routes;
+#[cfg(target_arch = "wasm32")]
 mod document_ingest_routes;
 #[cfg(target_arch = "wasm32")]
 mod episode_routes;
@@ -28,6 +34,8 @@ mod native_auth_routes;
 mod neon_token;
 #[cfg(target_arch = "wasm32")]
 mod patient_register_routes;
+#[cfg(target_arch = "wasm32")]
+mod pmkp_ops_routes;
 #[cfg(any(target_arch = "wasm32", test))]
 mod pmkp_report;
 #[cfg(target_arch = "wasm32")]
@@ -48,6 +56,10 @@ mod quality_source_queries;
 mod request_body;
 #[cfg(target_arch = "wasm32")]
 mod safety_survey_routes;
+#[cfg(target_arch = "wasm32")]
+mod settings_routes;
+#[cfg(target_arch = "wasm32")]
+mod workspace_rpc;
 
 #[cfg(any(target_arch = "wasm32", test))]
 pub mod identity;
@@ -207,6 +219,21 @@ mod edge {
         }
         if crate::patient_register_routes::handles(&path) {
             return crate::patient_register_routes::dispatch(req, &env).await;
+        }
+        if crate::dashboard_routes::handles(&path) {
+            return crate::dashboard_routes::dispatch(req, &env).await;
+        }
+        if crate::clinical_routes::handles(&path) {
+            return crate::clinical_routes::dispatch(req, &env).await;
+        }
+        if crate::pmkp_ops_routes::handles(&path) {
+            return crate::pmkp_ops_routes::dispatch(req, &env).await;
+        }
+        if crate::diklat_gov_exec_routes::handles(&path) {
+            return crate::diklat_gov_exec_routes::dispatch(req, &env).await;
+        }
+        if crate::settings_routes::handles(&path) {
+            return crate::settings_routes::dispatch(req, &env).await;
         }
         if path == aureka_engine::episode::PATH {
             return crate::episode_routes::dispatch(req, &env).await;
