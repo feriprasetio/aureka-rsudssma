@@ -1,0 +1,965 @@
+//! Live Neon-backed Diklat & Kompetensi, Tata Kelola & Regulasi, Direksi & Dewas,
+//! and 3-Zone System Settings Workspaces.
+use crate::connected_api::{api_get, api_post, num_field, parse_year_num, str_field, str_raw};
+use crate::shell::controls::ToggleSwitch;
+use leptos::prelude::*;
+use leptos::task::spawn_local;
+use serde_json::{Value, json};
+
+#[component]
+pub fn DiklatLiveWorkspace(
+    mode: String,
+    api_origin: String,
+    auth_token: String,
+    selected_year: ReadSignal<String>,
+    refresh_tick: ReadSignal<u64>,
+) -> impl IntoView {
+    let (payload, set_payload) = signal(Value::Null);
+    let (loading, set_loading) = signal(true);
+    let (err_msg, set_err_msg) = signal(Option::<String>::None);
+    let (search, set_search) = signal(String::new());
+    let (local_tick, set_local_tick) = signal(0u64);
+
+    let mode_sv = StoredValue::new(mode.clone());
+    let origin_sv = StoredValue::new(api_origin);
+    let token_sv = StoredValue::new(auth_token);
+
+    Effect::new(move |_| {
+        let yr = parse_year_num(&selected_year.get());
+        let _r1 = refresh_tick.get();
+        let _r2 = local_tick.get();
+        let m = mode_sv.get_value();
+        let origin = origin_sv.get_value();
+        let token = token_sv.get_value();
+        let (ep, body) = match m.as_str() {
+            "students" => (
+                "/api/v1/diklat/students/list",
+                json!({ "profile_year": yr }),
+            ),
+            "certificates" => ("/api/v1/diklat/certificates/list", json!({})),
+            "other-training" => (
+                "/api/v1/diklat/events/list",
+                json!({ "type": "external", "profile_year": yr }),
+            ),
+            "orientation" => (
+                "/api/v1/diklat/events/list",
+                json!({ "type": "orientation", "profile_year": yr }),
+            ),
+            "research" => (
+                "/api/v1/diklat/events/list",
+                json!({ "type": "research", "profile_year": yr }),
+            ),
+            _ => (
+                "/api/v1/diklat/events/list",
+                json!({ "type": "iht", "profile_year": yr }),
+            ),
+        };
+        set_loading.set(true);
+        set_err_msg.set(None);
+        spawn_local(async move {
+            match api_post(&origin, &token, ep, body).await {
+                Ok(val) => {
+                    set_payload.set(val);
+                    set_loading.set(false);
+                }
+                Err(e) => {
+                    set_err_msg.set(Some(e));
+                    set_loading.set(false);
+                }
+            }
+        });
+    });
+
+    let heading = match mode.as_str() {
+        "other-training" => "Pengembangan Profesi · Pelatihan Eksternal",
+        "students" => "Peserta Didik · Direktori Mahasiswa (+ Auto-pull R30 Timkordik)",
+        "orientation" => "Peserta Didik · Orientasi & Praktikum (+ Indikator R30)",
+        "research" => "Peserta Didik · Pendidikan & Penelitian",
+        "certificates" => "Register Sertifikat Otomatis (Read-Only)",
+        _ => "Pengembangan Profesi · In-House Training (+ Sinyal R15 Komite Medik)",
+    };
+
+    view! {
+        <div class="qlw-root">
+            <header class="qlw-cmd-header">
+                <div class="qlw-cmd-title">
+                    <div class="qlw-cmd-copy">
+                        <h2 class="qlw-h2">{heading}</h2>
+                        <div class="qlw-sync-meta">
+                            <span class="qlw-live-dot" aria-hidden="true"></span>
+                            <span>{move || format!("Live Neon · Tahun {}", selected_year.get())}</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="qlw-cmd-actions">
+                    <button type="button" class="qlw-btn qlw-btn-outline" on:click=move |_| set_local_tick.update(|t| *t += 1)>"Muat Ulang"</button>
+                </div>
+            </header>
+
+            {move || err_msg.get().map(|e| view! { <div class="qlw-error-banner" role="alert"><span>{e}</span></div> })}
+
+            <div class="qlw-toolbar">
+                <div class="qlw-search-wrap">
+                    <input type="search" class="qlw-search-input" placeholder="Cari judul, nama peserta, kampus, atau nomor sertifikat..." prop:value=move || search.get() on:input=move |ev| set_search.set(event_target_value(&ev)) />
+                </div>
+            </div>
+
+            {move || {
+                if loading.get() {
+                    return view! { <div class="empty-state"><p>"Memuat data Diklat & Kompetensi dari Neon…"</p></div> }.into_any();
+                }
+                let val = payload.get();
+                let q = search.get().trim().to_lowercase();
+                match mode_sv.get_value().as_str() {
+                    "students" => {
+                        let reg = val["registered"].as_array().cloned().unwrap_or_default();
+                        let r30: Vec<Value> = val["r30_students"].as_array().cloned().unwrap_or_default().into_iter().filter(|r| q.is_empty() || str_field(r, "full_name").to_lowercase().contains(&q) || str_field(r, "institution").to_lowercase().contains(&q)).collect();
+                        view! {
+                            <section class="qlw-kpi-strip">
+                                <article class="qlw-kpi-card">
+                                    <span class="qlw-kpi-label">"Mahasiswa dari Logbook R30 Timkordik"</span>
+                                    <strong class="qlw-kpi-value is-ok">{r30.len()}</strong>
+                                    <span class="qlw-kpi-sub">"Ditarik otomatis dari kualitas R30"</span>
+                                </article>
+                                <article class="qlw-kpi-card">
+                                    <span class="qlw-kpi-label">"Peserta Terdaftar Manual"</span>
+                                    <strong class="qlw-kpi-value">{reg.len()}</strong>
+                                    <span class="qlw-kpi-sub">"education_participants"</span>
+                                </article>
+                            </section>
+                            <div class="qlw-table-wrap">
+                                <table class="qlw-table">
+                                    <thead><tr><th>"Sumber"</th><th>"Nama Mahasiswa"</th><th>"Profesi / Prodi"</th><th>"Kampus / Institusi"</th><th>"Stase / CI"</th><th>"Tanggal"</th></tr></thead>
+                                    <tbody>
+                                        {reg.into_iter().map(|r| view! {
+                                            <tr>
+                                                <td><span class="chip info">"Register"</span></td>
+                                                <td><strong>{str_field(&r, "full_name")}</strong></td>
+                                                <td>{str_field(&r, "profession_or_program")}</td>
+                                                <td>{str_field(&r, "institution")}</td>
+                                                <td>{str_field(&r, "period_label")}</td>
+                                                <td class="qlw-num">{str_field(&r, "status")}</td>
+                                            </tr>
+                                        }).collect_view()}
+                                        {r30.into_iter().map(|r| view! {
+                                            <tr>
+                                                <td><span class="qlw-badge is-ok">"Logbook R30"</span></td>
+                                                <td><strong>{str_field(&r, "full_name")}</strong></td>
+                                                <td>{str_field(&r, "profession_or_program")}</td>
+                                                <td>{str_field(&r, "institution")}</td>
+                                                <td>{format!("{} · CI: {}", str_field(&r, "stase"), str_field(&r, "ci_name"))}</td>
+                                                <td class="qlw-num">{str_field(&r, "record_date")}</td>
+                                            </tr>
+                                        }).collect_view()}
+                                    </tbody>
+                                </table>
+                            </div>
+                        }.into_any()
+                    }
+                    "certificates" => {
+                        let list: Vec<Value> = val["rows"].as_array().cloned().unwrap_or_default().into_iter().filter(|r| q.is_empty() || str_field(r, "recipient_name").to_lowercase().contains(&q) || str_field(r, "certificate_number").to_lowercase().contains(&q)).collect();
+                        view! {
+                            <section class="card" style="padding:16px">
+                                <p class="hint" style="margin:0 0 10px">"Register sertifikat diterbitkan otomatis oleh sistem AUREKA setelah kelulusan kegiatan Diklat (read-only, tanpa unggah manual)."</p>
+                                {if list.is_empty() {
+                                    view! { <div class="empty-state"><p>"Belum ada sertifikat yang diterbitkan otomatis pada periode ini."</p></div> }.into_any()
+                                } else {
+                                    view! {
+                                        <div class="qlw-table-wrap">
+                                            <table class="qlw-table">
+                                                <thead><tr><th>"Nomor Sertifikat"</th><th>"Penerima"</th><th>"Kegiatan"</th><th>"Tanggal Terbit"</th><th>"Kode Verifikasi"</th><th>"Status"</th></tr></thead>
+                                                <tbody>
+                                                    {list.into_iter().map(|r| view! {
+                                                        <tr>
+                                                            <td class="qlw-num">{str_field(&r, "certificate_number")}</td>
+                                                            <td><strong>{str_field(&r, "recipient_name")}</strong></td>
+                                                            <td>{str_field(&r, "event_title")}</td>
+                                                            <td class="qlw-num">{str_field(&r, "issue_date")}</td>
+                                                            <td class="mono">{str_field(&r, "verification_code")}</td>
+                                                            <td><span class="qlw-badge is-ok">{str_field(&r, "status")}</span></td>
+                                                        </tr>
+                                                    }).collect_view()}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    }.into_any()
+                                }}
+                            </section>
+                        }.into_any()
+                    }
+                    _ => {
+                        let events: Vec<Value> = val["rows"].as_array().cloned().unwrap_or_default().into_iter().filter(|r| q.is_empty() || str_field(r, "title").to_lowercase().contains(&q) || str_field(r, "topic").to_lowercase().contains(&q)).collect();
+                        let signals = val["signals"].as_array().cloned().unwrap_or_default();
+                        view! {
+                            <section class="card" style="padding:16px">
+                                <h3 style="margin:0 0 10px;font-size:15px">"Daftar Kegiatan Tersimpan di Neon"</h3>
+                                {if events.is_empty() {
+                                    view! { <div class="empty-state"><p>"Belum ada kegiatan tercatat di Neon. Gunakan tombol '+ Tambah ...' di kanan atas untuk membuat kegiatan baru."</p></div> }.into_any()
+                                } else {
+                                    view! {
+                                        <div class="qlw-table-wrap">
+                                            <table class="qlw-table">
+                                                <thead><tr><th>"Kode"</th><th>"Judul Kegiatan"</th><th>"Topik"</th><th>"Penyelenggara"</th><th>"Peserta / Lulus"</th><th>"Status"</th></tr></thead>
+                                                <tbody>
+                                                    {events.into_iter().map(|r| view! {
+                                                        <tr>
+                                                            <td class="qlw-num">{str_field(&r, "event_code")}</td>
+                                                            <td><strong>{str_field(&r, "title")}</strong></td>
+                                                            <td>{str_field(&r, "topic")}</td>
+                                                            <td>{str_field(&r, "organizer")}</td>
+                                                            <td class="qlw-num">{format!("{} / {}", num_field(&r, "participants"), num_field(&r, "passed"))}</td>
+                                                            <td><span class="qlw-badge is-ok">{str_field(&r, "status")}</span></td>
+                                                        </tr>
+                                                    }).collect_view()}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    }.into_any()
+                                }}
+                            </section>
+                            {(!signals.is_empty()).then(|| view! {
+                                <section class="card" style="padding:16px">
+                                    <h3 style="margin:0 0 10px;font-size:15px">"Sinyal Otomatis dari Logbook Mutu (R15 Komite Medik / R30 Timkordik)"</h3>
+                                    <div class="qlw-table-wrap">
+                                        <table class="qlw-table">
+                                            <thead><tr><th>"Kode / Tanggal"</th><th>"Uraian / Indikator"</th><th>"Kepatuhan / Unit"</th></tr></thead>
+                                            <tbody>
+                                                {signals.into_iter().map(|s| {
+                                                    let col1 = if !str_raw(&s, "code").is_empty() { str_field(&s, "code") } else { str_field(&s, "record_date") };
+                                                    let col3 = if !str_raw(&s, "unit").is_empty() { str_field(&s, "unit") } else { format!("{} / {} patuh", num_field(&s, "compliant"), num_field(&s, "total")) };
+                                                    view! {
+                                                        <tr>
+                                                            <td class="qlw-num">{col1}</td>
+                                                            <td>{str_field(&s, "title")}</td>
+                                                            <td><span class="chip info">{col3}</span></td>
+                                                        </tr>
+                                                    }
+                                                }).collect_view()}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </section>
+                            })}
+                        }.into_any()
+                    }
+                }
+            }}
+        </div>
+    }
+}
+
+#[component]
+pub fn GovernanceLiveWorkspace(
+    slug: String,
+    tab: String,
+    api_origin: String,
+    auth_token: String,
+    selected_year: ReadSignal<String>,
+    refresh_tick: ReadSignal<u64>,
+) -> impl IntoView {
+    let (payload, set_payload) = signal(Value::Null);
+    let (loading, set_loading) = signal(true);
+    let (err_msg, set_err_msg) = signal(Option::<String>::None);
+    let (search, set_search) = signal(String::new());
+    let (selected_do, set_selected_do) = signal(Option::<Value>::None);
+    let (local_tick, set_local_tick) = signal(0u64);
+
+    let slug_sv = StoredValue::new(slug.clone());
+    let tab_sv = StoredValue::new(tab.clone());
+    let origin_sv = StoredValue::new(api_origin);
+    let token_sv = StoredValue::new(auth_token);
+
+    Effect::new(move |_| {
+        let yr = parse_year_num(&selected_year.get());
+        let _r1 = refresh_tick.get();
+        let _r2 = local_tick.get();
+        let sl = slug_sv.get_value();
+        let tb = tab_sv.get_value();
+        let origin = origin_sv.get_value();
+        let token = token_sv.get_value();
+        let (ep, body) = match sl.as_str() {
+            "regulasi-sk" => ("/api/v1/gov/documents/list", json!({ "type": "SK" })),
+            "regulasi-spo" => ("/api/v1/gov/spo/list", json!({})),
+            _ => {
+                let ptab = match tb.as_str() {
+                    "profil-mutu" => "mutu",
+                    "profil-risiko" => "risiko",
+                    _ => "rs",
+                };
+                (
+                    "/api/v1/gov/profiles",
+                    json!({ "tab": ptab, "profile_year": yr }),
+                )
+            }
+        };
+        set_loading.set(true);
+        set_err_msg.set(None);
+        spawn_local(async move {
+            match api_post(&origin, &token, ep, body).await {
+                Ok(val) => {
+                    set_payload.set(val);
+                    set_loading.set(false);
+                }
+                Err(e) => {
+                    set_err_msg.set(Some(e));
+                    set_loading.set(false);
+                }
+            }
+        });
+    });
+
+    let heading = match (slug.as_str(), tab.as_str()) {
+        ("regulasi-sk", _) => "Tata Kelola · Direktori Surat Keputusan (SK) Direktur",
+        ("regulasi-spo", _) => "Tata Kelola · Direktori Dokumen SPO Terkendali",
+        (_, "profil-mutu") => "Profil · Katalog Definisi Operasional Indikator Mutu",
+        (_, "profil-risiko") => "Profil · Profil Risiko Rumah Sakit",
+        _ => "Profil · Profil RSUD Sultan Syarif Mohamad Alkadrie",
+    };
+
+    view! {
+        <div class="qlw-root">
+            <header class="qlw-cmd-header">
+                <div class="qlw-cmd-title">
+                    <div class="qlw-cmd-copy">
+                        <h2 class="qlw-h2">{heading}</h2>
+                        <div class="qlw-sync-meta">
+                            <span class="qlw-live-dot" aria-hidden="true"></span>
+                            <span>{move || format!("Live Neon · Tahun {}", selected_year.get())}</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="qlw-cmd-actions">
+                    <button type="button" class="qlw-btn qlw-btn-outline" on:click=move |_| set_local_tick.update(|t| *t += 1)>"Muat Ulang"</button>
+                </div>
+            </header>
+
+            {move || err_msg.get().map(|e| view! { <div class="qlw-error-banner" role="alert"><span>{e}</span></div> })}
+
+            {move || {
+                if loading.get() {
+                    return view! { <div class="empty-state"><p>"Memuat data tata kelola & regulasi dari Neon…"</p></div> }.into_any();
+                }
+                let val = payload.get();
+                let q = search.get().trim().to_lowercase();
+                match (slug_sv.get_value().as_str(), tab_sv.get_value().as_str()) {
+                    ("regulasi-sk", _) => {
+                        let list = val["rows"].as_array().cloned().unwrap_or_default();
+                        view! {
+                            <div class="qlw-table-wrap">
+                                {if list.is_empty() {
+                                    view! { <div class="empty-state"><p>"Belum ada SK Direktur tersimpan di Neon. Klik '+ Tambah SK' di kanan atas."</p></div> }.into_any()
+                                } else {
+                                    view! {
+                                        <table class="qlw-table">
+                                            <thead><tr><th>"Nomor SK"</th><th>"Judul SK"</th><th>"Unit Pemilik"</th><th>"Berlaku"</th><th>"Jatuh Tempo Tinjau"</th><th>"Versi"</th><th>"Status"</th></tr></thead>
+                                            <tbody>
+                                                {list.into_iter().map(|r| view! {
+                                                    <tr>
+                                                        <td class="qlw-num">{str_field(&r, "document_code")}</td>
+                                                        <td><strong>{str_field(&r, "title")}</strong></td>
+                                                        <td>{str_field(&r, "unit_name")}</td>
+                                                        <td class="qlw-num">{str_field(&r, "effective_date")}</td>
+                                                        <td class="qlw-num">{str_field(&r, "review_due_date")}</td>
+                                                        <td class="qlw-num">{format!("v{}", num_field(&r, "current_version"))}</td>
+                                                        <td><span class="qlw-badge is-ok">{str_field(&r, "status")}</span></td>
+                                                    </tr>
+                                                }).collect_view()}
+                                            </tbody>
+                                        </table>
+                                    }.into_any()
+                                }}
+                            </div>
+                        }.into_any()
+                    }
+                    ("regulasi-spo", _) => {
+                        let list = val["rows"].as_array().cloned().unwrap_or_default();
+                        view! {
+                            <div class="qlw-table-wrap">
+                                {if list.is_empty() {
+                                    view! { <div class="empty-state"><p>"Belum ada dokumen SPO tersimpan di Neon. Klik '+ Tambah SPO' di kanan atas."</p></div> }.into_any()
+                                } else {
+                                    view! {
+                                        <table class="qlw-table">
+                                            <thead><tr><th>"Nomor SPO"</th><th>"Revisi"</th><th>"Judul SPO"</th><th>"Unit Terkait"</th><th>"Referensi"</th><th>"Status"</th></tr></thead>
+                                            <tbody>
+                                                {list.into_iter().map(|r| {
+                                                    let units = r["related_units"].as_array().map(|a| a.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(", ")).unwrap_or_else(|| "—".to_string());
+                                                    view! {
+                                                        <tr>
+                                                            <td class="qlw-num">{str_field(&r, "document_number")}</td>
+                                                            <td class="qlw-num">{str_field(&r, "revision_number")}</td>
+                                                            <td><strong>{str_field(&r, "title")}</strong></td>
+                                                            <td>{units}</td>
+                                                            <td class="qlw-num">{num_field(&r, "reference_count")}</td>
+                                                            <td><span class="qlw-badge is-ok">{str_field(&r, "status")}</span></td>
+                                                        </tr>
+                                                    }
+                                                }).collect_view()}
+                                            </tbody>
+                                        </table>
+                                    }.into_any()
+                                }}
+                            </div>
+                        }.into_any()
+                    }
+                    (_, "profil-mutu") => {
+                        let list: Vec<Value> = val["data"]["rows"].as_array().cloned().unwrap_or_default().into_iter().filter(|r| q.is_empty() || str_field(r, "code").to_lowercase().contains(&q) || str_field(r, "title").to_lowercase().contains(&q) || str_field(r, "room_name").to_lowercase().contains(&q)).collect();
+                        view! {
+                            {move || selected_do.get().map(|d| view! {
+                                <section class="card" style="padding:16px">
+                                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+                                        <h3 style="margin:0;font-size:15px">{format!("Definisi Operasional · {} — {}", str_field(&d, "code"), str_field(&d, "title"))}</h3>
+                                        <button type="button" class="btn" on:click=move |_| set_selected_do.set(None)>"Tutup"</button>
+                                    </div>
+                                    <div class="portal-grid">
+                                        <div class="portal-card"><strong>"Numerator"</strong><p>{str_field(&d, "numerator_definition")}</p></div>
+                                        <div class="portal-card"><strong>"Denominator"</strong><p>{str_field(&d, "denominator_definition")}</p></div>
+                                        <div class="portal-card"><strong>"Target & Grain"</strong><p>{format!("Target: {} · Grain: {}", str_field(&d, "target_text"), str_field(&d, "measurement_grain"))}</p></div>
+                                    </div>
+                                </section>
+                            })}
+                            <div class="qlw-toolbar">
+                                <div class="qlw-search-wrap">
+                                    <input type="search" class="qlw-search-input" placeholder="Cari kode, judul indikator, atau unit..." prop:value=move || search.get() on:input=move |ev| set_search.set(event_target_value(&ev)) />
+                                </div>
+                                <span class="qlw-row-counter">{format!("{} profil", list.len())}</span>
+                            </div>
+                            <div class="qlw-table-wrap">
+                                <table class="qlw-table">
+                                    <thead><tr><th>"Kode"</th><th>"Unit"</th><th>"Kategori"</th><th>"Judul Indikator"</th><th>"Target"</th><th>"DO"</th></tr></thead>
+                                    <tbody>
+                                        {list.into_iter().map(|r| {
+                                            let r_click = r.clone();
+                                            view! {
+                                                <tr>
+                                                    <td class="qlw-num">{str_field(&r, "code")}</td>
+                                                    <td>{str_field(&r, "room_name")}</td>
+                                                    <td><span class="chip info">{str_field(&r, "bucket")}</span></td>
+                                                    <td><strong>{str_field(&r, "title")}</strong></td>
+                                                    <td class="qlw-num">{str_field(&r, "target_text")}</td>
+                                                    <td><button type="button" class="aureka-link-btn" on:click=move |_| set_selected_do.set(Some(r_click.clone()))>"Lihat DO"</button></td>
+                                                </tr>
+                                            }
+                                        }).collect_view()}
+                                    </tbody>
+                                </table>
+                            </div>
+                        }.into_any()
+                    }
+                    (_, "profil-risiko") => {
+                        let d = &val["data"];
+                        let pri = d["priority_risks"].as_array().cloned().unwrap_or_default();
+                        let by_lvl = d["by_level"].as_array().cloned().unwrap_or_default();
+                        view! {
+                            <section class="qlw-kpi-strip">
+                                {by_lvl.into_iter().map(|b| view! {
+                                    <article class="qlw-kpi-card">
+                                        <span class="qlw-kpi-label">{str_field(&b, "level")}</span>
+                                        <strong class="qlw-kpi-value">{num_field(&b, "count")}</strong>
+                                        <span class="qlw-kpi-sub">"Distribusi Risk Register Neon"</span>
+                                    </article>
+                                }).collect_view()}
+                            </section>
+                            <section class="card" style="padding:16px">
+                                <h3 style="margin:0 0 10px;font-size:15px">"Top Risiko Prioritas RSUD SSMA"</h3>
+                                {if pri.is_empty() {
+                                    view! { <div class="empty-state"><p>"Belum ada profil risiko tercatat di Risk Register Neon."</p></div> }.into_any()
+                                } else {
+                                    view! {
+                                        <div class="qlw-table-wrap">
+                                            <table class="qlw-table">
+                                                <thead><tr><th>"Kode"</th><th>"Unit"</th><th>"Kategori"</th><th>"Risiko"</th><th>"Skor"</th><th>"Level"</th></tr></thead>
+                                                <tbody>
+                                                    {pri.into_iter().map(|r| view! {
+                                                        <tr>
+                                                            <td class="qlw-num">{str_field(&r, "risk_code")}</td>
+                                                            <td>{str_field(&r, "unit_name")}</td>
+                                                            <td>{str_field(&r, "category")}</td>
+                                                            <td><strong>{str_field(&r, "risk_event")}</strong></td>
+                                                            <td class="qlw-num">{num_field(&r, "risk_score")}</td>
+                                                            <td><span class="qlw-badge is-warn">{str_field(&r, "risk_level")}</span></td>
+                                                        </tr>
+                                                    }).collect_view()}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    }.into_any()
+                                }}
+                            </section>
+                        }.into_any()
+                    }
+                    _ => {
+                        // profil-rs
+                        let d = &val["data"];
+                        let units = d["units"].as_array().cloned().unwrap_or_default();
+                        view! {
+                            <section class="card" style="padding:16px">
+                                <h3 style="margin:0 0 6px;font-size:16px">{str_field(d, "hospital_name")}</h3>
+                                <p class="hint" style="margin:0 0 12px">{str_field(d, "hospital_class")}</p>
+                                <section class="qlw-kpi-strip">
+                                    <article class="qlw-kpi-card"><span class="qlw-kpi-label">"Total Unit Aktif"</span><strong class="qlw-kpi-value is-ok">{num_field(d, "total_units")}</strong><span class="qlw-kpi-sub">"Pelayanan & penunjang"</span></article>
+                                    <article class="qlw-kpi-card"><span class="qlw-kpi-label">"Profil Indikator Aktif"</span><strong class="qlw-kpi-value">{num_field(d, "total_indicators")}</strong><span class="qlw-kpi-sub">{format!("Tahun {}", selected_year.get())}</span></article>
+                                    <article class="qlw-kpi-card"><span class="qlw-kpi-label">"SDM Terdaftar"</span><strong class="qlw-kpi-value">{num_field(d, "total_staff")}</strong><span class="qlw-kpi-sub">"Direktori SDM aktif"</span></article>
+                                </section>
+                            </section>
+                            <section class="card" style="padding:16px">
+                                <h3 style="margin:0 0 10px;font-size:15px">"Daftar 38 Unit Kerja Aktif RSUD SSMA"</h3>
+                                <div class="qlw-table-wrap">
+                                    <table class="qlw-table">
+                                        <thead><tr><th>"ID"</th><th>"Kode"</th><th>"Nama Unit Kerja"</th></tr></thead>
+                                        <tbody>
+                                            {units.into_iter().map(|u| view! {
+                                                <tr>
+                                                    <td class="qlw-num">{num_field(&u, "id")}</td>
+                                                    <td class="mono">{str_field(&u, "code")}</td>
+                                                    <td><strong>{str_field(&u, "name")}</strong></td>
+                                                </tr>
+                                            }).collect_view()}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </section>
+                        }.into_any()
+                    }
+                }
+            }}
+        </div>
+    }
+}
+
+#[component]
+pub fn ExecutiveLiveWorkspace(
+    slug: String,
+    api_origin: String,
+    auth_token: String,
+    refresh_tick: ReadSignal<u64>,
+) -> impl IntoView {
+    let (payload, set_payload) = signal(Value::Null);
+    let (loading, set_loading) = signal(true);
+    let (err_msg, set_err_msg) = signal(Option::<String>::None);
+    let (local_tick, set_local_tick) = signal(0u64);
+
+    let slug_sv = StoredValue::new(slug.clone());
+    let origin_sv = StoredValue::new(api_origin);
+    let token_sv = StoredValue::new(auth_token);
+
+    Effect::new(move |_| {
+        let _r1 = refresh_tick.get();
+        let _r2 = local_tick.get();
+        let sl = slug_sv.get_value();
+        let origin = origin_sv.get_value();
+        let token = token_sv.get_value();
+        let ep = match sl.as_str() {
+            "executive-disposisi" => "/api/v1/exec/recommendations/list",
+            "executive-rtl" => "/api/v1/exec/evaluations/list",
+            _ => "/api/v1/exec/actions/list",
+        };
+        set_loading.set(true);
+        set_err_msg.set(None);
+        spawn_local(async move {
+            match api_post(&origin, &token, ep, json!({})).await {
+                Ok(val) => {
+                    set_payload.set(val);
+                    set_loading.set(false);
+                }
+                Err(e) => {
+                    set_err_msg.set(Some(e));
+                    set_loading.set(false);
+                }
+            }
+        });
+    });
+
+    let heading = match slug.as_str() {
+        "executive-disposisi" => "Direksi & Dewas · Register Disposisi & Rekomendasi",
+        "executive-rtl" => "Direksi & Dewas · Evaluasi Tindak Lanjut (RTL)",
+        _ => "Direksi & Dewas · Tindak Lanjut Terpadu (PDSA / PDCA)",
+    };
+
+    view! {
+        <div class="qlw-root">
+            <header class="qlw-cmd-header">
+                <div class="qlw-cmd-title">
+                    <div class="qlw-cmd-copy">
+                        <h2 class="qlw-h2">{heading}</h2>
+                        <div class="qlw-sync-meta">
+                            <span class="qlw-live-dot" aria-hidden="true"></span>
+                            <span>{move || format!("Live Neon · {} baris", payload.get()["rows"].as_array().map(|a| a.len()).unwrap_or(0))}</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="qlw-cmd-actions">
+                    <button type="button" class="qlw-btn qlw-btn-outline" on:click=move |_| set_local_tick.update(|t| *t += 1)>"Muat Ulang"</button>
+                </div>
+            </header>
+
+            {move || err_msg.get().map(|e| view! { <div class="qlw-error-banner" role="alert"><span>{e}</span></div> })}
+
+            <div class="qlw-table-wrap">
+                {move || {
+                    if loading.get() {
+                        return view! { <div class="empty-state"><p>"Memuat data Direksi & Dewas dari Neon…"</p></div> }.into_any();
+                    }
+                    let list = payload.get()["rows"].as_array().cloned().unwrap_or_default();
+                    if list.is_empty() {
+                        return view! { <div class="empty-state"><p>"Belum ada catatan di Neon. Gunakan tombol aksi utama di kanan atas untuk menambahkan."</p></div> }.into_any();
+                    }
+                    match slug_sv.get_value().as_str() {
+                        "executive-disposisi" => view! {
+                            <table class="qlw-table">
+                                <thead><tr><th>"Kode"</th><th>"Pemberi"</th><th>"Sumber"</th><th>"Disposisi / Rekomendasi"</th><th>"Prioritas"</th><th>"RTL Tertaut"</th><th>"Status"</th></tr></thead>
+                                <tbody>
+                                    {list.into_iter().map(|r| view! {
+                                        <tr>
+                                            <td class="qlw-num">{str_field(&r, "code")}</td>
+                                            <td>{format!("{} ({})", str_field(&r, "given_by_name"), str_field(&r, "issued_by_level"))}</td>
+                                            <td><span class="chip info">{str_field(&r, "source")}</span></td>
+                                            <td><strong>{str_field(&r, "title")}</strong></td>
+                                            <td><span class="qlw-badge is-warn">{str_field(&r, "priority")}</span></td>
+                                            <td class="qlw-num">{num_field(&r, "rtl_count")}</td>
+                                            <td><span class="qlw-badge is-ok">{str_field(&r, "status")}</span></td>
+                                        </tr>
+                                    }).collect_view()}
+                                </tbody>
+                            </table>
+                        }.into_any(),
+                        "executive-rtl" => view! {
+                            <table class="qlw-table">
+                                <thead><tr><th>"Tindak Lanjut (RTL)"</th><th>"Hasil"</th><th>"Keputusan"</th><th>"Catatan Evaluasi"</th><th>"Evaluator"</th></tr></thead>
+                                <tbody>
+                                    {list.into_iter().map(|r| view! {
+                                        <tr>
+                                            <td><strong>{str_field(&r, "action_title")}</strong></td>
+                                            <td><span class="qlw-badge is-ok">{str_field(&r, "result")}</span></td>
+                                            <td><span class="chip info">{str_field(&r, "decision")}</span></td>
+                                            <td>{str_field(&r, "note")}</td>
+                                            <td>{str_field(&r, "evaluator_name")}</td>
+                                        </tr>
+                                    }).collect_view()}
+                                </tbody>
+                            </table>
+                        }.into_any(),
+                        _ => view! {
+                            <table class="qlw-table">
+                                <thead><tr><th>"Tindak Lanjut (RTL)"</th><th>"Metode"</th><th>"Unit / PJ"</th><th>"Tenggat"</th><th>"Plan (PDSA)"</th><th>"Status"</th></tr></thead>
+                                <tbody>
+                                    {list.into_iter().map(|r| view! {
+                                        <tr>
+                                            <td><strong>{str_field(&r, "title")}</strong></td>
+                                            <td><span class="chip info">{str_field(&r, "improvement_method")}</span></td>
+                                            <td>{format!("{} · {}", str_field(&r, "unit_name"), str_field(&r, "assigned_to_name"))}</td>
+                                            <td class="qlw-num">{str_field(&r, "due_date")}</td>
+                                            <td>{str_field(&r, "cycle_plan")}</td>
+                                            <td><span class="qlw-badge is-ok">{str_field(&r, "status")}</span></td>
+                                        </tr>
+                                    }).collect_view()}
+                                </tbody>
+                            </table>
+                        }.into_any(),
+                    }
+                }}
+            </div>
+        </div>
+    }
+}
+
+#[component]
+pub fn SystemSettingsLiveWorkspace(
+    api_origin: String,
+    auth_token: String,
+    user_role_label: String,
+    neon_status: ReadSignal<String>,
+    compact_density: ReadSignal<bool>,
+    set_compact_density: WriteSignal<bool>,
+) -> impl IntoView {
+    let (zone_tab, set_zone_tab) = signal("prefs".to_string());
+    let (data, set_data) = signal(Value::Null);
+    let (loading, set_loading) = signal(true);
+    let (err_msg, set_err_msg) = signal(Option::<String>::None);
+    let (save_notice, set_save_notice) = signal(Option::<String>::None);
+    let (setting_key, set_setting_key) = signal("active_program_year".to_string());
+    let (setting_val, set_setting_val) = signal("2026".to_string());
+    let (saving, set_saving) = signal(false);
+    let (local_tick, set_local_tick) = signal(0u64);
+
+    let origin_sv = StoredValue::new(api_origin);
+    let token_sv = StoredValue::new(auth_token);
+
+    Effect::new(move |_| {
+        let _tick = local_tick.get();
+        let origin = origin_sv.get_value();
+        let token = token_sv.get_value();
+        set_loading.set(true);
+        set_err_msg.set(None);
+        spawn_local(async move {
+            match api_get(&origin, &token, "/api/v1/settings/system").await {
+                Ok(val) => {
+                    set_data.set(val);
+                    set_loading.set(false);
+                }
+                Err(e) => {
+                    set_err_msg.set(Some(e));
+                    set_loading.set(false);
+                }
+            }
+        });
+    });
+
+    let save_setting = move |_| {
+        let k = setting_key.get_untracked().trim().to_string();
+        let v = setting_val.get_untracked().trim().to_string();
+        if k.is_empty() {
+            return;
+        }
+        let origin = origin_sv.get_value();
+        let token = token_sv.get_value();
+        set_saving.set(true);
+        set_err_msg.set(None);
+        set_save_notice.set(None);
+        spawn_local(async move {
+            match api_post(
+                &origin,
+                &token,
+                "/api/v1/settings/system",
+                json!({ "key": k, "label": k, "value": v }),
+            )
+            .await
+            {
+                Ok(resp) => {
+                    set_saving.set(false);
+                    set_save_notice.set(Some(
+                        resp["message"].as_str().unwrap_or("Tersimpan.").to_string(),
+                    ));
+                    set_local_tick.update(|t| *t += 1);
+                }
+                Err(e) => {
+                    set_saving.set(false);
+                    set_err_msg.set(Some(e));
+                }
+            }
+        });
+    };
+
+    view! {
+        <div class="qlw-root">
+            <header class="qlw-cmd-header">
+                <div class="qlw-cmd-title">
+                    <div class="qlw-cmd-copy">
+                        <h2 class="qlw-h2">"Konfigurasi Sistem (Zona 2 & 3 · Superadmin / PMKP)"</h2>
+                        <div class="qlw-sync-meta">
+                            <span class="qlw-live-dot" aria-hidden="true"></span>
+                            <span>{move || format!("Peran: {} · {}", user_role_label, neon_status.get())}</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="qlw-cmd-actions">
+                    <button type="button" class="qlw-btn qlw-btn-outline" on:click=move |_| set_local_tick.update(|t| *t += 1)>"Muat Ulang"</button>
+                </div>
+            </header>
+
+            <div class="portal-tabs" role="tablist" aria-label="Tab konfigurasi sistem">
+                {[
+                    ("prefs", "Preferensi Sistem"),
+                    ("rbac", "Role & Hak Akses"),
+                    ("rooms", "Master 38 Unit"),
+                    ("audit", "Audit Log"),
+                    ("legal", "Legal & Aset TTE"),
+                ].into_iter().map(|(id, lbl)| {
+                    let id_a = id.to_string();
+                    let id_c = id.to_string();
+                    view! {
+                        <button
+                            type="button"
+                            role="tab"
+                            aria-pressed=move || (zone_tab.get() == id_a).to_string()
+                            on:click=move |_| set_zone_tab.set(id_c.clone())
+                        >{lbl}</button>
+                    }
+                }).collect_view()}
+            </div>
+
+            {move || err_msg.get().map(|e| view! { <div class="qlw-error-banner" role="alert"><span>{e}</span></div> })}
+            {move || save_notice.get().map(|m| view! { <div class="chip success">{m}</div> })}
+
+            {move || {
+                let d = data.get();
+                let can_edit = d["can_edit"].as_bool().unwrap_or(false);
+                match zone_tab.get().as_str() {
+                    "rbac" => {
+                        let roles = d["roles"].as_array().cloned().unwrap_or_default();
+                        let perms = d["permissions"].as_array().cloned().unwrap_or_default();
+                        let grants = d["grants"].as_array().cloned().unwrap_or_default();
+                        view! {
+                            <section class="card" style="padding:16px">
+                                <h3 style="margin:0 0 10px;font-size:15px">"Matriks Role & Hak Akses Live Neon (aureka_governance.role_permissions)"</h3>
+                                {if loading.get() {
+                                    view! { <div class="empty-state"><p>"Memuat matriks RBAC…"</p></div> }.into_any()
+                                } else {
+                                    view! {
+                                        <div class="qlw-table-wrap">
+                                            <table class="qlw-table">
+                                                <thead>
+                                                    <tr>
+                                                        <th>"Hak Akses"</th>
+                                                        {roles.iter().map(|r| view! { <th>{str_field(r, "code")}</th> }).collect_view()}
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    {perms.into_iter().map(|p| {
+                                                        let pcode = str_raw(&p, "code");
+                                                        let roles_r = roles.clone();
+                                                        let grants_r = grants.clone();
+                                                        view! {
+                                                            <tr>
+                                                                <td><strong>{str_field(&p, "label")}</strong><br/><small class="mono">{pcode.clone()}</small></td>
+                                                                {roles_r.into_iter().map(|r| {
+                                                                    let rc = str_raw(&r, "code");
+                                                                    let ok = grants_r.iter().any(|g| g["role_code"].as_str() == Some(rc.as_str()) && g["permission"].as_str() == Some(pcode.as_str()) && g["granted"].as_bool() == Some(true));
+                                                                    view! { <td><span class={if ok { "qlw-badge is-ok" } else { "qlw-badge is-neutral" }}>{if ok { "Ya" } else { "—" }}</span></td> }
+                                                                }).collect_view()}
+                                                            </tr>
+                                                        }
+                                                    }).collect_view()}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    }.into_any()
+                                }}
+                            </section>
+                        }.into_any()
+                    }
+                    "rooms" => {
+                        let rooms = d["rooms"].as_array().cloned().unwrap_or_default();
+                        view! {
+                            <section class="card" style="padding:16px">
+                                <h3 style="margin:0 0 10px;font-size:15px">{format!("Master {} Unit Kerja RSUD SSMA", rooms.len())}</h3>
+                                <div class="qlw-table-wrap">
+                                    <table class="qlw-table">
+                                        <thead><tr><th>"ID"</th><th>"Kode"</th><th>"Nama Unit"</th><th>"Status"</th></tr></thead>
+                                        <tbody>
+                                            {rooms.into_iter().map(|r| view! {
+                                                <tr>
+                                                    <td class="qlw-num">{num_field(&r, "id")}</td>
+                                                    <td class="mono">{str_field(&r, "code")}</td>
+                                                    <td><strong>{str_field(&r, "name")}</strong></td>
+                                                    <td><span class="qlw-badge is-ok">{if r["is_active"].as_bool().unwrap_or(true) { "Aktif" } else { "Nonaktif" }}</span></td>
+                                                </tr>
+                                            }).collect_view()}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </section>
+                        }.into_any()
+                    }
+                    "audit" => {
+                        let logs = d["audit_log"].as_array().cloned().unwrap_or_default();
+                        view! {
+                            <section class="card" style="padding:16px">
+                                <h3 style="margin:0 0 10px;font-size:15px">"Audit Log Tata Kelola (40 Aktivitas Terbaru)"</h3>
+                                {if logs.is_empty() {
+                                    view! { <div class="empty-state"><p>"Belum ada entri audit log tata kelola."</p></div> }.into_any()
+                                } else {
+                                    view! {
+                                        <div class="qlw-table-wrap">
+                                            <table class="qlw-table">
+                                                <thead><tr><th>"Aktor"</th><th>"Peran"</th><th>"Aksi"</th><th>"Objek"</th><th>"Waktu"</th></tr></thead>
+                                                <tbody>
+                                                    {logs.into_iter().map(|l| view! {
+                                                        <tr>
+                                                            <td><strong>{str_field(&l, "actor_name")}</strong></td>
+                                                            <td><span class="chip info">{str_field(&l, "actor_role")}</span></td>
+                                                            <td>{str_field(&l, "action")}</td>
+                                                            <td>{str_field(&l, "object_type")}</td>
+                                                            <td class="qlw-num">{str_field(&l, "created_at")}</td>
+                                                        </tr>
+                                                    }).collect_view()}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    }.into_any()
+                                }}
+                            </section>
+                        }.into_any()
+                    }
+                    "legal" => {
+                        let assets = d["legal_assets"].as_array().cloned().unwrap_or_default();
+                        view! {
+                            <section class="card" style="padding:16px">
+                                <h3 style="margin:0 0 10px;font-size:15px">"Legal & Aset Tanda Tangan Terkendali"</h3>
+                                {if assets.is_empty() {
+                                    view! { <div class="empty-state"><p>"Belum ada aset tanda tangan legal yang diotorisasi."</p></div> }.into_any()
+                                } else {
+                                    view! {
+                                        <div class="qlw-table-wrap">
+                                            <table class="qlw-table">
+                                                <thead><tr><th>"Kode Aset"</th><th>"Penanda Tangan"</th><th>"Jabatan"</th><th>"Role Wajib"</th><th>"Status"</th></tr></thead>
+                                                <tbody>
+                                                    {assets.into_iter().map(|a| view! {
+                                                        <tr>
+                                                            <td class="mono">{str_field(&a, "asset_code")}</td>
+                                                            <td><strong>{str_field(&a, "signer_name")}</strong></td>
+                                                            <td>{str_field(&a, "signer_position")}</td>
+                                                            <td>{str_field(&a, "required_role")}</td>
+                                                            <td><span class="qlw-badge is-ok">{str_field(&a, "status")}</span></td>
+                                                        </tr>
+                                                    }).collect_view()}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    }.into_any()
+                                }}
+                            </section>
+                        }.into_any()
+                    }
+                    _ => {
+                        let settings = d["settings"].as_array().cloned().unwrap_or_default();
+                        view! {
+                            <section class="card" style="padding:16px">
+                                <h3 style="margin:0 0 12px;font-size:15px">"Preferensi Tampilan & Parameter Sistem Neon"</h3>
+                                <ToggleSwitch
+                                    label="Mode Kerapatan Ringkas"
+                                    description="Mengurangi jarak vertikal pada tabel dan daftar kerja."
+                                    checked=compact_density
+                                    on_toggle=Callback::new(move |v| set_compact_density.set(v))
+                                />
+                                {can_edit.then(|| view! {
+                                    <div class="aureka-form-grid" style="margin-top:16px">
+                                        <label class="aureka-field">
+                                            <span>"Kunci Konfigurasi"</span>
+                                            <input type="text" prop:value=move || setting_key.get() on:input=move |ev| set_setting_key.set(event_target_value(&ev)) />
+                                        </label>
+                                        <label class="aureka-field">
+                                            <span>"Nilai Konfigurasi"</span>
+                                            <input type="text" prop:value=move || setting_val.get() on:input=move |ev| set_setting_val.set(event_target_value(&ev)) />
+                                        </label>
+                                    </div>
+                                    <div class="actions" style="margin-top:10px">
+                                        <button type="button" class="btn primary" disabled=move || saving.get() on:click=save_setting>
+                                            {move || if saving.get() { "Menyimpan..." } else { "Simpan Parameter Sistem" }}
+                                        </button>
+                                    </div>
+                                })}
+                                {(!settings.is_empty()).then(|| view! {
+                                    <div class="qlw-table-wrap" style="margin-top:14px">
+                                        <table class="qlw-table">
+                                            <thead><tr><th>"Kunci"</th><th>"Label"</th><th>"Nilai Aktif"</th></tr></thead>
+                                            <tbody>
+                                                {settings.into_iter().map(|s| view! {
+                                                    <tr>
+                                                        <td class="mono">{str_field(&s, "key")}</td>
+                                                        <td>{str_field(&s, "label")}</td>
+                                                        <td><strong>{s["value"].to_string()}</strong></td>
+                                                    </tr>
+                                                }).collect_view()}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                })}
+                            </section>
+                        }.into_any()
+                    }
+                }
+            }}
+        </div>
+    }
+}

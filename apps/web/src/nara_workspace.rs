@@ -47,24 +47,235 @@ fn csv_url(table: &Table) -> String {
     url
 }
 #[component]
-pub fn NaraWorkspace(#[prop(default = false)] production: bool) -> impl IntoView {
+pub fn NaraWorkspace(
+    #[prop(default = false)] production: bool,
+    #[prop(default = String::new())] api_origin: String,
+    #[prop(default = String::new())] auth_token: String,
+    #[prop(optional)] selected_year: Option<ReadSignal<String>>,
+) -> impl IntoView {
     provide_context(RwSignal::new(NaraActivity::Ready));
     if production {
         view! {
+            <LiveNaraChat api_origin=api_origin auth_token=auth_token selected_year=selected_year/>
             <LocalGuidanceWorkspace/>
-            <section class="panel portal aureka-empty-module" id="nara-conversation">
-                <div class="aureka-empty-module-head">
-                    <h2>"NARA AI · Percakapan"</h2>
-                    <span class="chip info">"Dalam persiapan aktivasi"</span>
-                </div>
-                <p>
-                    "Asisten percakapan NARA sedang dalam tahap aktivasi. Sementara ini Anda dapat menggunakan Panduan Mutu di atas."
-                </p>
-            </section>
         }
         .into_any()
     } else {
         view! { <LocalGuidanceWorkspace/><ConversationWorkspace/><ArtifactWorkspace/> }.into_any()
+    }
+}
+
+#[component]
+fn LiveNaraChat(
+    api_origin: String,
+    auth_token: String,
+    selected_year: Option<ReadSignal<String>>,
+) -> impl IntoView {
+    use crate::connected_api::{api_post, num_field, parse_year_num, str_field, str_raw};
+    use leptos::task::spawn_local;
+    use serde_json::Value;
+
+    let activity = use_context::<RwSignal<NaraActivity>>();
+    let (sessions, set_sessions) = signal(Vec::<Value>::new());
+    let (messages, set_messages) = signal(Vec::<Value>::new());
+    let (active_session_id, set_active_session_id) = signal(String::new());
+    let (prompt, set_prompt) = signal(String::new());
+    let (busy, set_busy) = signal(false);
+    let (err_msg, set_err_msg) = signal(Option::<String>::None);
+    let (daily_calls, set_daily_calls) = signal(0i64);
+
+    let origin_sv = StoredValue::new(api_origin);
+    let token_sv = StoredValue::new(auth_token);
+
+    let load_history = move |sid: String| {
+        let origin = origin_sv.get_value();
+        let token = token_sv.get_value();
+        spawn_local(async move {
+            if let Ok(val) = api_post(
+                &origin,
+                &token,
+                "/api/v1/nara/chat",
+                json!({ "action": "history", "session_id": sid }),
+            )
+            .await
+            {
+                set_sessions.set(val["sessions"].as_array().cloned().unwrap_or_default());
+                set_messages.set(val["messages"].as_array().cloned().unwrap_or_default());
+                set_active_session_id.set(str_raw(&val, "session_id"));
+                set_daily_calls.set(num_field(&val, "daily_calls"));
+            }
+        });
+    };
+
+    Effect::new(move |_| {
+        load_history(String::new());
+    });
+
+    let send_question = move || {
+        let q = prompt.get_untracked().trim().to_string();
+        if q.is_empty() || busy.get_untracked() {
+            return;
+        }
+        let origin = origin_sv.get_value();
+        let token = token_sv.get_value();
+        let sid = active_session_id.get_untracked();
+        let yr = selected_year
+            .map(|y| parse_year_num(&y.get_untracked()))
+            .unwrap_or(2026);
+        set_busy.set(true);
+        set_err_msg.set(None);
+        if let Some(a) = activity {
+            a.set(NaraActivity::Reading);
+        }
+        spawn_local(async move {
+            match api_post(
+                &origin,
+                &token,
+                "/api/v1/nara/chat",
+                json!({
+                    "action": "ask",
+                    "question": q,
+                    "session_id": sid,
+                    "profile_year": yr
+                }),
+            )
+            .await
+            {
+                Ok(val) => {
+                    set_prompt.set(String::new());
+                    set_active_session_id.set(str_raw(&val, "session_id"));
+                    set_sessions.set(val["sessions"].as_array().cloned().unwrap_or_default());
+                    set_messages.set(val["messages"].as_array().cloned().unwrap_or_default());
+                    set_daily_calls.set(num_field(&val, "daily_calls"));
+                    set_busy.set(false);
+                    if let Some(a) = activity {
+                        a.set(NaraActivity::Saved);
+                    }
+                }
+                Err(e) => {
+                    set_err_msg.set(Some(e));
+                    set_busy.set(false);
+                    if let Some(a) = activity {
+                        a.set(NaraActivity::Ready);
+                    }
+                }
+            }
+        });
+    };
+
+    view! {
+        <section class="panel portal workspace-form" id="nara-conversation">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px">
+                <div>
+                    <h2>"NARA AI · Asisten Mutu Rumah Sakit (Live Neon)"</h2>
+                    <p class="hint" style="margin:4px 0 0">
+                        "Terhubung ke agregat mutu live & pustaka RSUD SSMA. Jangan masukkan No. RM, nama pasien, atau kredensial."
+                    </p>
+                </div>
+                <span class="chip info">{move || format!("Percakapan hari ini: {}", daily_calls.get())}</span>
+            </div>
+
+            {move || err_msg.get().map(|e| view! { <div class="qlw-error-banner" role="alert"><span>{e}</span></div> })}
+
+            <div class="nara-session-layout">
+                <aside class="portal-card">
+                    <button
+                        type="button"
+                        class="btn primary"
+                        style="width:100%;margin-bottom:10px"
+                        on:click=move |_| {
+                            set_active_session_id.set(String::new());
+                            set_messages.set(Vec::new());
+                            set_err_msg.set(None);
+                        }
+                    >
+                        "+ Sesi Baru"
+                    </button>
+                    {move || {
+                        let list = sessions.get();
+                        if list.is_empty() {
+                            view! { <p class="hint">"Belum ada riwayat sesi."</p> }.into_any()
+                        } else {
+                            view! {
+                                <div style="display:flex;flex-direction:column;gap:6px">
+                                    {list.into_iter().map(|s| {
+                                        let sid = str_raw(&s, "id");
+                                        let sid_act = sid.clone();
+                                        let sid_click = sid.clone();
+                                        let title = str_field(&s, "title");
+                                        view! {
+                                            <button
+                                                type="button"
+                                                class="secondary"
+                                                aria-pressed=move || (active_session_id.get() == sid_act).to_string()
+                                                on:click=move |_| load_history(sid_click.clone())
+                                            >
+                                                {title}
+                                            </button>
+                                        }
+                                    }).collect_view()}
+                                </div>
+                            }.into_any()
+                        }
+                    }}
+                </aside>
+
+                <article class="portal-card">
+                    <div class="nara-message-list" style="margin-bottom:12px">
+                        {move || {
+                            let msgs = messages.get();
+                            if msgs.is_empty() {
+                                view! {
+                                    <div class="empty-state">
+                                        <p>"Tanyakan tentang capaian INM, prioritas IKP/RCA, manajemen risiko, audit medis, SPM, atau siklus PDSA."</p>
+                                    </div>
+                                }.into_any()
+                            } else {
+                                msgs.into_iter().map(|m| {
+                                    let is_user = m["role"].as_str() == Some("user");
+                                    view! {
+                                        <article class="portal-card">
+                                            <strong>{if is_user { "Anda" } else { "NARA AI" }}</strong>
+                                            <div class="nara-summary" style="margin-top:6px">{str_raw(&m, "content")}</div>
+                                        </article>
+                                    }
+                                }).collect_view().into_any()
+                            }
+                        }}
+                    </div>
+
+                    <label>
+                        "Pertanyaan untuk NARA AI"
+                        <textarea
+                            rows=3
+                            maxlength="4000"
+                            placeholder="Contoh: Bagaimana ringkasan capaian mutu & prioritas perbaikan periode 2026?"
+                            prop:value=move || prompt.get()
+                            on:input=move |ev| {
+                                let v = event_target_value(&ev);
+                                set_prompt.set(v);
+                            }
+                            on:keydown=move |ev: web_sys::KeyboardEvent| {
+                                if (ev.ctrl_key() || ev.meta_key()) && ev.key() == "Enter" {
+                                    ev.prevent_default();
+                                    send_question();
+                                }
+                            }
+                        />
+                    </label>
+                    <div class="actions">
+                        <button
+                            type="button"
+                            class="btn primary"
+                            disabled=move || busy.get() || prompt.get().trim().is_empty()
+                            on:click=move |_| send_question()
+                        >
+                            {move || if busy.get() { "NARA sedang menganalisis…" } else { "Kirim ke NARA AI" }}
+                        </button>
+                    </div>
+                </article>
+            </div>
+        </section>
     }
 }
 #[component]

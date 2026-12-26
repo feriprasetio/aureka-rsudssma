@@ -443,3 +443,50 @@ test("quality catalog allows strict profile_year query and rejects invalid query
   assert.equal(validQueryMissingDb.status,503);
   assert.equal(validQueryMissingDb.headers.get("Referrer-Policy"),"no-referrer");
 });
+test("connected workspace routes support OPTIONS 204, GET/POST settings, auth denial, and Neon RPC forwarding",async()=>{
+  const routesToCheck=[
+    ["/api/v1/dashboard/overview","POST","rpc_dashboard_overview"],
+    ["/api/v1/dashboard/monitoring","POST","rpc_dashboard_monitoring"],
+    ["/api/v1/quality/achievements","POST","rpc_quality_achievements"],
+    ["/api/v1/nara/chat","POST","rpc_nara_chat"],
+    ["/api/v1/workspaces/mutate","POST","rpc_workspaces_mutate"],
+    ["/api/v1/clinical/audits/list","POST","rpc_clinical_audits_list"],
+    ["/api/v1/risk/register/list","POST","rpc_risk_register_list"],
+    ["/api/v1/ops/spm/list","POST","rpc_ops_spm_list"],
+    ["/api/v1/diklat/students/list","POST","rpc_diklat_students_list"],
+    ["/api/v1/gov/profiles","POST","rpc_gov_profiles"],
+    ["/api/v1/exec/actions/list","POST","rpc_exec_actions_list"],
+    ["/api/v1/settings/account","GET","rpc_settings_account_get"],
+    ["/api/v1/settings/system","GET","rpc_settings_system_get"],
+    ["/api/v1/settings/system","POST","rpc_settings_system_save"],
+  ];
+  for(const [path,method] of routesToCheck){
+    const pre=await gateway.fetch(req(path,"OPTIONS",{"Access-Control-Request-Method":method,"Access-Control-Request-Headers":"authorization, content-type"}),{});
+    assert.equal(pre.status,204,`preflight failed for ${method} ${path}`);
+    assert.equal(pre.headers.get("Access-Control-Allow-Origin"),origin);
+  }
+  const origFetch=globalThis.fetch;
+  const seen=[];
+  globalThis.fetch=async(url,init)=>{
+    const body=JSON.parse(init.body);
+    seen.push({url,query:body.query,params:body.params});
+    return Response.json({rows:[[JSON.stringify({status:200,ok:true})]]});
+  };
+  try{
+    const env={WORKSHEET_DATABASE_URL:"postgresql://aureka_worksheet_runtime:secret@ep-test-1.c-5.ap-southeast-1.aws.neon.tech/neondb"};
+    const auth="Bearer "+"d".repeat(64);
+    assert.equal((await gateway.fetch(req("/api/v1/dashboard/overview","POST"),env)).status,401);
+    assert.equal((await gateway.fetch(new Request(host+"/api/v1/dashboard/overview",{method:"POST",body:"[1,2]",headers:{Origin:origin,"Content-Type":"application/json",Authorization:auth}}),env)).status,400);
+    for(const [path,method,rpc] of routesToCheck){
+      const init=method==="GET"
+        ? {method,headers:{Origin:origin,Authorization:auth}}
+        : {method,body:JSON.stringify({profile_year:2026}),headers:{Origin:origin,"Content-Type":"application/json",Authorization:auth}};
+      const r=await gateway.fetch(new Request(host+path,init),env);
+      assert.equal(r.status,200,`call failed for ${method} ${path}`);
+      const last=seen[seen.length-1];
+      assert.ok(last.query.includes(`aureka_worksheets.${rpc}`),`expected ${rpc} got ${last.query}`);
+    }
+  }finally{
+    globalThis.fetch=origFetch;
+  }
+});

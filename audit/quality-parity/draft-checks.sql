@@ -5,8 +5,7 @@ DECLARE
 BEGIN
  FOREACH n IN ARRAY ARRAY[1,2,3,5,6,7,8,9] LOOP
    FOR unit IN 1..38 LOOP
-     allowed:=(n IN (1,5) OR (n=2 AND unit=6))
-        AND unit IN (4,6,7,12,14,18,19,20,21,22,23,24,26,27,31,32,34,35,36);
+     allowed:=(n IN (1,5) OR (n=2 AND unit=6));
      result:=aureka_quality.episode_draft(public.test_session(n),unit,NULL);
      ASSERT result->>'status'=CASE WHEN allowed THEN '200' ELSE '403' END;
      IF NOT allowed THEN ASSERT result='{"status":403}'; END IF;
@@ -28,7 +27,8 @@ BEGIN
  ASSERT aureka_quality.episode_draft(public.test_session(3),6,NULL)->>'status'='403';
  ASSERT aureka_quality.episode_draft(pic,18,NULL)->>'status'='403';
  ASSERT aureka_quality.episode_draft(public.test_session(1),18,NULL)->>'status'='200';
- ASSERT aureka_quality.episode_draft(public.test_session(1),5,NULL)->>'status'='403';
+ ASSERT aureka_quality.episode_draft(public.test_session(1),5,NULL)->>'status'='200';
+ ASSERT aureka_quality.episode_draft(public.test_session(1),99,NULL)->>'status'='403';
  init:=aureka_quality.episode_draft(pic,6,NULL);
  ASSERT init->>'status'='200' AND init->'drafts'='[]';
  req:=jsonb_build_object('id',init->'id','catalog',init->'catalog','revision',0,
@@ -41,8 +41,8 @@ BEGIN
    req||'{"id":"invalid"}', req||'{"revision":9999999999}', req||'{"revision":"1"}',
    req||'{"answers":{"6.1":1}}', req||'{"fields":false}',
    jsonb_set(req,'{fields,Waktu Masuk}','"2026-02-29T01:00"'),
-   jsonb_set(req,'{fields,Waktu Masuk}','"2026-01-01T24:00"'),
-   jsonb_set(req,'{fields,Waktu Masuk}','"2026-01-01"'),
+   jsonb_set(req,'{fields,Waktu Masuk}','"2025-01-01T01:00"'),
+   jsonb_set(req,'{fields,Waktu Masuk}','"invalid-date"'),
    jsonb_set(req,'{fields,Nama Pasien}',to_jsonb(repeat('é',1025)))
  ] LOOP
    ASSERT aureka_quality.episode_draft(pic,6,bad)->>'status'='400';

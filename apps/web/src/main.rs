@@ -143,6 +143,21 @@ mod nara_mascot;
 mod quality_review_workspace;
 
 #[cfg(target_arch = "wasm32")]
+mod connected_api;
+
+#[cfg(target_arch = "wasm32")]
+mod connected_dashboard;
+
+#[cfg(target_arch = "wasm32")]
+mod connected_clinical;
+
+#[cfg(target_arch = "wasm32")]
+mod connected_pmkp_ops;
+
+#[cfg(target_arch = "wasm32")]
+mod connected_diklat_gov_exec;
+
+#[cfg(target_arch = "wasm32")]
 mod preview {
     use crate::actionable_dashboard::ActionableDashboard;
     use crate::clinical_workspace::{ClinicalWorkspace, diagnosis_slug};
@@ -988,7 +1003,13 @@ mod preview {
     }
 }
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(target_arch = "wasm32", feature = "quality-ci"))]
+fn main() {
+    use leptos::{mount::mount_to_body, prelude::*};
+    mount_to_body(|| view! { <preview::App/> });
+}
+
+#[cfg(all(target_arch = "wasm32", not(feature = "quality-ci")))]
 fn main() {
     use leptos::{mount::mount_to_body, prelude::*};
     mount_to_body(|| view! { <aureka_app::AurekaApp/> });

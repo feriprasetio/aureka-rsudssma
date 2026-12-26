@@ -21,6 +21,13 @@ const isApi = path => path === "/api" || path.startsWith("/api/") ||
   path === "/functions/v1" || path.startsWith("/functions/v1/") ||
   path === "/healthz" || path === "/readyz";
 const expectsJson = path => path.startsWith("/api/v1/managed/") ||
+  path.startsWith("/api/v1/dashboard/") || path.startsWith("/api/v1/clinical/") ||
+  path.startsWith("/api/v1/secretariat/") || path.startsWith("/api/v1/safety/") ||
+  path.startsWith("/api/v1/risk/") || path.startsWith("/api/v1/ops/") ||
+  path.startsWith("/api/v1/diklat/") || path.startsWith("/api/v1/gov/") ||
+  path.startsWith("/api/v1/exec/") || path.startsWith("/api/v1/settings/") ||
+  path === "/api/v1/nara/chat" || path === "/api/v1/workspaces/mutate" ||
+  path === "/api/v1/quality/achievements" ||
   path === "/api/v1/quality/catalog" || path === "/api/v1/quality/logbook-records" ||
   path === "/api/v1/quality/episode-drafts" ||
   path === "/api/safety/survey/recap" || path === "/api/safety/survey/submit" ||

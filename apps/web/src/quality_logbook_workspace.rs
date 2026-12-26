@@ -588,6 +588,7 @@ async fn save_neon_logbook_row(
 #[component]
 pub fn QualityLogbookWorkspace(
     tab: String,
+    #[prop(optional)] subtab: Option<ReadSignal<String>>,
     rooms: Signal<Vec<RoomEntry>>,
     profiles: Signal<Vec<QualityProfileItem>>,
     selected_year: ReadSignal<String>,
@@ -601,15 +602,20 @@ pub fn QualityLogbookWorkspace(
     catalog_loading: ReadSignal<bool>,
     on_reload: Callback<()>,
 ) -> impl IntoView {
-    if tab == "Capaian Indikator" {
+    if tab == "capaian" || tab == "Capaian Indikator" {
         return view! {
             <QualityAchievementView
+                subtab=subtab
                 rooms=rooms
                 profiles=profiles
                 selected_year=selected_year
                 on_select_year=on_select_year
                 selected_unit=selected_unit
                 on_select_unit=on_select_unit
+                is_superadmin=is_superadmin
+                user_room_id=user_room_id
+                api_origin=api_origin
+                user_token=user_token
                 catalog_loading=catalog_loading
                 on_reload=on_reload
             />
@@ -1774,66 +1780,189 @@ struct AchievementRow {
     code: String,
     name: String,
     room: String,
+    bucket: String,
     target: String,
     num: u64,
     den: u64,
     rate: Option<f64>,
+    status_kind: String,
     status: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+struct AchievementSummary {
+    total: u64,
+    met: u64,
+    attention: u64,
+    empty: u64,
+    avg_rate: Option<f64>,
 }
 
 #[component]
 fn QualityAchievementView(
+    subtab: Option<ReadSignal<String>>,
     rooms: Signal<Vec<RoomEntry>>,
     profiles: Signal<Vec<QualityProfileItem>>,
     selected_year: ReadSignal<String>,
     on_select_year: Callback<String>,
     selected_unit: ReadSignal<String>,
     on_select_unit: Callback<String>,
+    is_superadmin: bool,
+    user_room_id: Option<i64>,
+    api_origin: String,
+    user_token: String,
     catalog_loading: ReadSignal<bool>,
     on_reload: Callback<()>,
 ) -> impl IntoView {
-    let rows = Memo::new(move |_| {
-        let year = i64::from(parse_year(&selected_year.get()));
-        let unit = selected_unit.get();
-        profiles
+    let _ = profiles;
+    let (rows, set_rows) = signal(Vec::<AchievementRow>::new());
+    let (summary, set_summary) = signal(AchievementSummary::default());
+    let (loading, set_loading) = signal(true);
+    let (err_msg, set_err_msg) = signal(Option::<String>::None);
+    let (search, set_search) = signal(String::new());
+    let (month_filter, set_month_filter) = signal(String::new());
+    let (reload_tick, set_reload_tick) = signal(0u64);
+
+    let origin_sv = StoredValue::new(api_origin);
+    let token_sv = StoredValue::new(user_token);
+
+    Effect::new(move |_| {
+        let yr = parse_year(&selected_year.get());
+        let unit_name = selected_unit.get();
+        let st = subtab
+            .map(|s| s.get())
+            .filter(|v| !v.is_empty())
+            .unwrap_or_else(|| "inm".to_string());
+        let month_opt: Option<i32> = month_filter
             .get()
-            .into_iter()
-            .filter(|p| p.profile_year.unwrap_or(2026) == year)
-            .filter(|p| unit.is_empty() || unit == "Semua Unit" || p.room_name == unit)
-            .map(|p| {
-                let (num, den, rate, status) = if let Some(s) = &p.imported_summary {
-                    (
-                        s.numerator,
-                        s.denominator,
-                        s.rate,
-                        s.status.clone().unwrap_or_else(|| "Terimpor".to_string()),
-                    )
-                } else {
-                    (0, 0, None, "Belum Ada Data".to_string())
-                };
-                AchievementRow {
-                    code: p.code,
-                    name: p.name,
-                    room: p.room_name,
-                    target: p.target,
-                    num,
-                    den,
-                    rate,
-                    status,
+            .parse::<i32>()
+            .ok()
+            .filter(|m| (1..=12).contains(m));
+        let room_list = rooms.get();
+        let room_id: Option<i64> = if is_superadmin {
+            if unit_name.is_empty() || unit_name == "Semua Unit" {
+                None
+            } else {
+                room_list
+                    .iter()
+                    .find(|r| r.name == unit_name || r.id.to_string() == unit_name)
+                    .map(|r| r.id)
+            }
+        } else {
+            user_room_id
+        };
+        let _tick = reload_tick.get();
+
+        let origin = origin_sv.get_value();
+        let token = token_sv.get_value();
+        set_loading.set(true);
+        set_err_msg.set(None);
+
+        spawn_local(async move {
+            let payload = json!({
+                "subtab": st,
+                "profile_year": yr,
+                "room_id": room_id,
+                "month": month_opt,
+            });
+            match crate::connected_api::api_post(
+                &origin,
+                &token,
+                "/api/v1/quality/achievements",
+                payload,
+            )
+            .await
+            {
+                Ok(val) => {
+                    let s = &val["summary"];
+                    set_summary.set(AchievementSummary {
+                        total: s["total"].as_u64().unwrap_or(0),
+                        met: s["met"].as_u64().unwrap_or(0),
+                        attention: s["attention"].as_u64().unwrap_or(0),
+                        empty: s["empty"].as_u64().unwrap_or(0),
+                        avg_rate: s["avg_rate"]
+                            .as_f64()
+                            .or_else(|| s["avg_rate"].as_str().and_then(|x| x.parse::<f64>().ok())),
+                    });
+                    let parsed: Vec<AchievementRow> = val["rows"]
+                        .as_array()
+                        .map(|arr| {
+                            arr.iter()
+                                .map(|r| AchievementRow {
+                                    code: r["code"].as_str().unwrap_or("—").to_string(),
+                                    name: r["title"].as_str().unwrap_or("—").to_string(),
+                                    room: r["room_name"].as_str().unwrap_or("—").to_string(),
+                                    bucket: r["bucket"].as_str().unwrap_or("—").to_string(),
+                                    target: r["target_text"].as_str().unwrap_or("—").to_string(),
+                                    num: r["num"].as_u64().unwrap_or(0),
+                                    den: r["den"].as_u64().unwrap_or(0),
+                                    rate: r["rate"].as_f64().or_else(|| {
+                                        r["rate"].as_str().and_then(|x| x.parse::<f64>().ok())
+                                    }),
+                                    status_kind: r["status_kind"]
+                                        .as_str()
+                                        .unwrap_or("empty")
+                                        .to_string(),
+                                    status: r["status_label"]
+                                        .as_str()
+                                        .unwrap_or("Belum Ada Data")
+                                        .to_string(),
+                                })
+                                .collect()
+                        })
+                        .unwrap_or_default();
+                    set_rows.set(parsed);
+                    set_loading.set(false);
                 }
+                Err(e) => {
+                    set_err_msg.set(Some(e));
+                    set_loading.set(false);
+                }
+            }
+        });
+    });
+
+    let filtered_rows = Memo::new(move |_| {
+        let q = search.get().trim().to_lowercase();
+        rows.get()
+            .into_iter()
+            .filter(|r| {
+                q.is_empty()
+                    || r.code.to_lowercase().contains(&q)
+                    || r.name.to_lowercase().contains(&q)
+                    || r.room.to_lowercase().contains(&q)
             })
             .collect::<Vec<_>>()
+    });
+
+    let subtab_title = Signal::derive(move || {
+        match subtab
+            .map(|s| s.get())
+            .unwrap_or_else(|| "inm".to_string())
+            .as_str()
+        {
+            "imprs" => "Capaian Indikator · IMP-RS (Indikator Mutu Prioritas RS)",
+            "impu" => "Capaian Indikator · IMP-Unit (Indikator Mutu Prioritas Unit)",
+            _ => "Capaian Indikator · INM (Indikator Nasional Mutu)",
+        }
     });
 
     view! {
         <div class="qlw-root">
             <header class="qlw-cmd-header">
                 <div class="qlw-cmd-title">
-                    <h2 class="qlw-h2">"Capaian Indikator Mutu"</h2>
+                    <div class="qlw-cmd-copy">
+                        <h2 class="qlw-h2">{move || subtab_title.get()}</h2>
+                        <div class="qlw-sync-meta">
+                            <span class="qlw-live-dot" aria-hidden="true"></span>
+                            <span>{move || format!("Live Neon · Tahun {} · {} indikator tampil", selected_year.get(), filtered_rows.get().len())}</span>
+                        </div>
+                    </div>
                 </div>
                 <div class="qlw-cmd-actions">
                     <select
                         class="qlw-select qlw-select-year"
+                        aria-label="Filter Tahun"
                         prop:value=move || selected_year.get()
                         on:change=move |ev| on_select_year.run(event_target_value(&ev))
                     >
@@ -1841,49 +1970,149 @@ fn QualityAchievementView(
                         <option value="2027">"2027"</option>
                     </select>
                     <select
-                        class="qlw-select qlw-select-unit"
-                        prop:value=move || selected_unit.get()
-                        on:change=move |ev| on_select_unit.run(event_target_value(&ev))
+                        class="qlw-select"
+                        aria-label="Filter Bulan"
+                        prop:value=move || month_filter.get()
+                        on:change=move |ev| set_month_filter.set(event_target_value(&ev))
                     >
-                        <option value="">"Semua Unit"</option>
-                        {move || rooms.get().into_iter().map(|r| {
-                            let val = r.name.clone();
-                            view! { <option value=val>{r.name}</option> }
-                        }).collect_view()}
+                        <option value="">"Semua Bulan"</option>
+                        <option value="1">"Januari"</option>
+                        <option value="2">"Februari"</option>
+                        <option value="3">"Maret"</option>
+                        <option value="4">"April"</option>
+                        <option value="5">"Mei"</option>
+                        <option value="6">"Juni"</option>
+                        <option value="7">"Juli"</option>
+                        <option value="8">"Agustus"</option>
+                        <option value="9">"September"</option>
+                        <option value="10">"Oktober"</option>
+                        <option value="11">"November"</option>
+                        <option value="12">"Desember"</option>
                     </select>
-                    <button type="button" class="qlw-btn qlw-btn-outline" on:click=move |_| on_reload.run(())>
-                        {move || if catalog_loading.get() { "Memuat..." } else { "Muat Ulang" }}
+                    {is_superadmin.then(|| view! {
+                        <select
+                            class="qlw-select qlw-select-unit"
+                            aria-label="Filter Unit"
+                            prop:value=move || selected_unit.get()
+                            on:change=move |ev| on_select_unit.run(event_target_value(&ev))
+                        >
+                            <option value="Semua Unit">"Semua Unit"</option>
+                            {move || rooms.get().into_iter().map(|r| {
+                                let val = r.name.clone();
+                                view! { <option value=val>{r.name}</option> }
+                            }).collect_view()}
+                        </select>
+                    })}
+                    <button
+                        type="button"
+                        class="qlw-btn qlw-btn-outline"
+                        on:click=move |_| {
+                            set_reload_tick.update(|t| *t += 1);
+                            on_reload.run(());
+                        }
+                    >
+                        {move || if loading.get() || catalog_loading.get() { "Memuat..." } else { "Muat Ulang" }}
                     </button>
                 </div>
             </header>
 
+            <section class="qlw-kpi-strip" aria-label="Ringkasan Capaian Indikator">
+                <article class="qlw-kpi-card">
+                    <span class="qlw-kpi-label">"Jumlah Indikator"</span>
+                    <strong class="qlw-kpi-value">{move || summary.get().total}</strong>
+                    <span class="qlw-kpi-sub">
+                        {move || summary.get().avg_rate.map(|r| format!("Rata-rata {r:.1}%")).unwrap_or_else(|| "Katalog aktif Neon".to_string())}
+                    </span>
+                </article>
+                <article class="qlw-kpi-card">
+                    <span class="qlw-kpi-label">"Tercapai"</span>
+                    <strong class="qlw-kpi-value is-ok">{move || summary.get().met}</strong>
+                    <span class="qlw-kpi-sub">"Memenuhi target standar"</span>
+                </article>
+                <article class="qlw-kpi-card">
+                    <span class="qlw-kpi-label">"Perlu Perhatian"</span>
+                    <strong class="qlw-kpi-value is-warn">{move || summary.get().attention}</strong>
+                    <span class="qlw-kpi-sub">"Di bawah target capaian"</span>
+                </article>
+                <article class="qlw-kpi-card">
+                    <span class="qlw-kpi-label">"Belum Ada Data"</span>
+                    <strong class="qlw-kpi-value">{move || summary.get().empty}</strong>
+                    <span class="qlw-kpi-sub">"Menunggu entri logbook"</span>
+                </article>
+            </section>
+
+            <div class="qlw-toolbar">
+                <div class="qlw-search-wrap">
+                    <input
+                        type="search"
+                        class="qlw-search-input"
+                        placeholder="Cari kode, nama indikator, atau unit..."
+                        prop:value=move || search.get()
+                        on:input=move |ev| set_search.set(event_target_value(&ev))
+                    />
+                </div>
+                <span class="qlw-row-counter">
+                    {move || format!("{} indikator", filtered_rows.get().len())}
+                </span>
+            </div>
+
+            {move || err_msg.get().map(|err| view! {
+                <div class="qlw-error-banner" role="alert">
+                    <span>{err}</span>
+                    <button type="button" class="qlw-btn qlw-btn-outline" on:click=move |_| set_reload_tick.update(|t| *t += 1)>"Coba Lagi"</button>
+                </div>
+            })}
+
             <div class="qlw-table-wrap">
-                <table class="qlw-table">
-                    <thead>
-                        <tr>
-                            <th>"Kode"</th>
-                            <th>"Unit"</th>
-                            <th>"Indikator"</th>
-                            <th>"Target"</th>
-                            <th>"Num / Den"</th>
-                            <th>"Capaian"</th>
-                            <th>"Status"</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {move || rows.get().into_iter().map(|r| view! {
-                            <tr>
-                                <td class="qlw-num">{r.code}</td>
-                                <td>{r.room}</td>
-                                <td>{r.name}</td>
-                                <td class="qlw-num">{r.target}</td>
-                                <td class="qlw-num">{format!("{} / {}", r.num, r.den)}</td>
-                                <td class="qlw-num">{r.rate.map(|v| format!("{v:.1}%")).unwrap_or_else(|| "—".to_string())}</td>
-                                <td><span class="qlw-badge is-neutral">{r.status}</span></td>
-                            </tr>
-                        }).collect_view()}
-                    </tbody>
-                </table>
+                {move || {
+                    if loading.get() {
+                        view! { <div class="empty-state"><p>"Menghitung capaian indikator live dari Neon…"</p></div> }.into_any()
+                    } else {
+                        let list = filtered_rows.get();
+                        if list.is_empty() {
+                            view! { <div class="empty-state"><p>"Belum ada indikator untuk kategori dan filter yang dipilih."</p></div> }.into_any()
+                        } else {
+                            view! {
+                                <table class="qlw-table">
+                                    <thead>
+                                        <tr>
+                                            <th>"Kode"</th>
+                                            <th>"Unit"</th>
+                                            <th>"Indikator"</th>
+                                            <th>"Kategori"</th>
+                                            <th>"Target"</th>
+                                            <th>"Num / Den"</th>
+                                            <th>"Capaian"</th>
+                                            <th>"Status"</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {list.into_iter().map(|r| {
+                                            let badge_cls = match r.status_kind.as_str() {
+                                                "ok" => "qlw-badge is-ok",
+                                                "warn" => "qlw-badge is-warn",
+                                                "bad" => "qlw-badge is-bad",
+                                                _ => "qlw-badge is-neutral",
+                                            };
+                                            view! {
+                                                <tr>
+                                                    <td class="qlw-num">{r.code}</td>
+                                                    <td>{r.room}</td>
+                                                    <td>{r.name}</td>
+                                                    <td><span class="chip info">{r.bucket}</span></td>
+                                                    <td class="qlw-num">{r.target}</td>
+                                                    <td class="qlw-num">{format!("{} / {}", r.num, r.den)}</td>
+                                                    <td class="qlw-num">{r.rate.map(|v| format!("{v:.1}%")).unwrap_or_else(|| "—".to_string())}</td>
+                                                    <td><span class=badge_cls>{r.status}</span></td>
+                                                </tr>
+                                            }
+                                        }).collect_view()}
+                                    </tbody>
+                                </table>
+                            }.into_any()
+                        }
+                    }
+                }}
             </div>
         </div>
     }
