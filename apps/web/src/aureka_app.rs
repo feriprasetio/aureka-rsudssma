@@ -1354,7 +1354,7 @@ pub fn AurekaApp() -> impl IntoView {
             let is_sa = active_sess.is_superadmin();
             let user_room_id = active_sess.primary_room_id;
             let user_role = active_sess.role.clone();
-            let _user_email = active_sess.email.clone();
+            let user_email = active_sess.email.clone();
             let user_token = active_sess.token.clone();
             let user_role_label = if is_sa {
                 "Superadmin".to_string()
