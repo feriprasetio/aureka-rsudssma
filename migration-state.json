@@ -1,4 +1,23 @@
 {
+  "integration_read_only_preflight": {
+    "status": "candidate",
+    "target_parent_sha": "405d571314d7630b4bbb049cef1f30af88866b73",
+    "audit_baseline_sha": "9f3bb0428647a9c176c7488734ea10c7cd9a8494",
+    "scope": "Read-only 3-platform preflight for Cloudflare Worker settings (MANAGED_AUTH_HYPERDRIVE/MANAGED_AUTH_RATE_LIMITER), Neon Auth JWKS availability, and exact GitHub Pages build marker.",
+    "changed_files": [
+      ".github/workflows/integration-preflight.yml",
+      "scripts/integration-preflight.py",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "verification": "python3 -m py_compile scripts/integration-preflight.py + live read-only Neon JWKS & Pages build check",
+    "remaining": [
+      "Validate approved Worker recovery and capture phase logs",
+      "Run Neon catalog and scoped authorization rehearsal using existing repository verification",
+      "Verify staff login and logout with approved accounts"
+    ],
+    "release_allowed": false
+  },
   "staff_session_continuity": {
     "status": "implemented_pending_ci",
     "release_allowed": false,
@@ -460,7 +479,7 @@
       "Five source role grants unresolved. Keep existing permissions."
     ],
     "next": [
-      "Validate browser → Rust native harness → PostgreSQL with synthetic records for rooms 6 and 2 and retry after failure",
+      "Validate browser \u2192 Rust native harness \u2192 PostgreSQL with synthetic records for rooms 6 and 2 and retry after failure",
       "Run browser DOM suite on all affected route variants",
       "Require effective permissions, versioned catalog, protected Rust Worker adapter and authenticated workflow evidence before clinical activation",
       "Verify approved deployment only after gates pass"
@@ -2726,7 +2745,7 @@
       "combinations": 45,
       "synthetic_rows": 142
     },
-    "next_gate": "Joined authenticated browser–Worker–ephemeral PostgreSQL read; subsequent provider runtime and release gates independently verified.",
+    "next_gate": "Joined authenticated browser\u2013Worker\u2013ephemeral PostgreSQL read; subsequent provider runtime and release gates independently verified.",
     "release_allowed": false
   },
   "integrated_rust_slices": {

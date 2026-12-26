@@ -1,0 +1,24 @@
+name: Integration preflight (read-only)
+on:
+  workflow_dispatch:
+    inputs:
+      expected_pages_sha:
+        description: Full SHA of the expected GitHub Pages build
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN_READONLY: ${{ secrets.CLOUDFLARE_API_TOKEN_READONLY }}
+      AUREKA_NEON_AUTH_URL: ${{ vars.AUREKA_NEON_AUTH_URL }}
+      AUREKA_EXPECTED_PAGES_SHA: ${{ inputs.expected_pages_sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: python3 scripts/integration-preflight.py
