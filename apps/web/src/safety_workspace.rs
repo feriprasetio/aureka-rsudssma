@@ -874,7 +874,7 @@ fn SafetyCultureWorkspace(
             let url = format!("{}/api/safety/survey/recap?period=2026", api_origin);
             let token = auth_token.clone();
             spawn_local(async move {
-                match Request::get(&url)
+                match crate::connected_api::get_request_with_query(&url)
                     .header("Authorization", &format!("Bearer {token}"))
                     .send()
                     .await
@@ -1705,7 +1705,7 @@ fn SafetyIncidentSplitWorkspace(
         let url = format!("{origin}/api/safety/survey/recap?period={yr_num}");
         let tok = token.clone();
         spawn_local(async move {
-            if let Ok(resp) = Request::get(&url)
+            if let Ok(resp) = crate::connected_api::get_request_with_query(&url)
                 .header("Authorization", &format!("Bearer {tok}"))
                 .send()
                 .await

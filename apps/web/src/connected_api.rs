@@ -83,12 +83,31 @@ pub async fn api_post(
     Ok(val)
 }
 
+/// Work around `gloo-net 0.6.0` bug where `Request::get("...?a=1")` appends a stray trailing `&`.
+pub fn get_request_with_query(url: &str) -> gloo_net::http::RequestBuilder {
+    if let Some((base, query_str)) = url.split_once('?') {
+        let pairs: Vec<(&str, &str)> = query_str
+            .split('&')
+            .filter(|pair| !pair.is_empty())
+            .filter_map(|pair| pair.split_once('='))
+            .collect();
+        let req = Request::get(base);
+        if pairs.is_empty() {
+            req
+        } else {
+            req.query(pairs)
+        }
+    } else {
+        Request::get(url)
+    }
+}
+
 pub async fn api_get(api_origin: &str, token: &str, path: &str) -> Result<Value, String> {
     if token.trim().is_empty() {
         return Err("Sesi aktif diperlukan untuk memuat data Neon.".to_string());
     }
     let url = format!("{}{}", api_origin.trim_end_matches('/'), path);
-    let resp = Request::get(&url)
+    let resp = get_request_with_query(&url)
         .header("Authorization", &format!("Bearer {token}"))
         .send()
         .await
@@ -184,7 +203,7 @@ pub fn csv_data_uri(headers: &[&str], rows: &[Vec<String>]) -> String {
 /// Public unauthenticated GET helper (no Authorization header) for `#/portal-mutu` & `#/verify/<code>`.
 pub async fn api_public_get(api_origin: &str, path: &str) -> Result<Value, String> {
     let url = format!("{}{}", api_origin.trim_end_matches('/'), path);
-    let resp = Request::get(&url).send().await.map_err(|_| {
+    let resp = get_request_with_query(&url).send().await.map_err(|_| {
         "Tidak dapat terhubung ke layanan publik AUREKA. Periksa koneksi jaringan.".to_string()
     })?;
     let status = resp.status();
@@ -232,7 +251,7 @@ pub async fn api_get_with_settings_version(
         return Err("Sesi aktif diperlukan untuk memuat pengaturan.".to_string());
     }
     let url = format!("{}{}", api_origin.trim_end_matches('/'), path);
-    let resp = Request::get(&url)
+    let resp = get_request_with_query(&url)
         .header("Authorization", &format!("Bearer {token}"))
         .send()
         .await

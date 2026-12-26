@@ -147,15 +147,21 @@ async function verifyBrowserRoutes() {
 
     const publicRoutes = [
       { hash: "#/portal-mutu", expectText: "Portal Transparansi Mutu Publik" },
-      { hash: "#/verify/TEST", expectText: "Verifikasi Keaslian Sertifikat Diklat" },
+      { hash: "#/verify/TEST", expectText: "Verifikasi Keaslian Sertifikat Diklat", expectAlso: "tidak terdaftar" },
       { hash: "#/lapor-ikp/TEST", expectText: "Lapor Cepat IKP Anonim" },
     ];
 
     for (const r of publicRoutes) {
       await page.goto(`${SITE_URL}${r.hash}`, { waitUntil: "networkidle", timeout: 45000 });
       await page.waitForSelector("main.pe-public-shell", { timeout: 20000 });
+      await page.waitForTimeout(800);
       const bodyText = await page.locator("body").innerText();
-      assert.ok(bodyText.includes(r.expectText), `Route ${r.hash} missing expected text "${r.expectText}"`);
+      const lower = bodyText.toLowerCase();
+      assert.ok(lower.includes(r.expectText.toLowerCase()), `Route ${r.hash} missing expected text "${r.expectText}"`);
+      if (r.expectAlso) {
+        assert.ok(lower.includes(r.expectAlso.toLowerCase()), `Route ${r.hash} missing expected detail "${r.expectAlso}"`);
+      }
+      assert.ok(!lower.includes("tidak memiliki hak akses"), `Unexpected 403 access error on public route ${r.hash}`);
       for (const bad of FORBIDDEN_PLACEHOLDERS) {
         assert.ok(!bodyText.includes(bad), `Forbidden placeholder "${bad}" found on ${r.hash}`);
       }
