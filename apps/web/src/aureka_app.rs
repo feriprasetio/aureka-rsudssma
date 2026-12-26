@@ -56,6 +56,86 @@ fn is_jwt(value: &str) -> bool {
         && parts.next().is_none()
 }
 
+fn extract_jwt_from_value(val: &Value) -> Option<String> {
+    [
+        val.get("access_token").and_then(Value::as_str),
+        val.get("token").and_then(Value::as_str),
+        val.get("session")
+            .and_then(|s| s.get("access_token"))
+            .and_then(Value::as_str),
+        val.get("session")
+            .and_then(|s| s.get("token"))
+            .and_then(Value::as_str),
+    ]
+    .into_iter()
+    .flatten()
+    .find(|t| is_jwt(t))
+    .map(str::to_string)
+}
+
+fn oauth_callback_url() -> String {
+    if let Some(win) = web_sys::window() {
+        let loc = win.location();
+        if let (Ok(origin), Ok(pathname)) = (loc.origin(), loc.pathname())
+            && origin.starts_with("https://")
+        {
+            return format!("{origin}{pathname}#/dashboard");
+        }
+    }
+    "https://feriprasetio.github.io/aureka-rsudssma/#/dashboard".to_string()
+}
+
+fn read_oauth_verifier() -> Option<String> {
+    let search = web_sys::window()?.location().search().ok()?;
+    let query = search.strip_prefix('?').unwrap_or(&search);
+    for pair in query.split('&') {
+        if let Some((k, v)) = pair.split_once('=')
+            && k == "neon_auth_session_verifier"
+            && !v.is_empty()
+            && v.len() <= 512
+            && v.bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'%'))
+        {
+            return Some(v.to_string());
+        }
+    }
+    None
+}
+
+fn strip_oauth_verifier_from_url() {
+    let Some(win) = web_sys::window() else {
+        return;
+    };
+    let loc = win.location();
+    let Ok(pathname) = loc.pathname() else {
+        return;
+    };
+    let hash = loc.hash().unwrap_or_default();
+    let search = loc.search().unwrap_or_default();
+    let kept: Vec<&str> = search
+        .strip_prefix('?')
+        .unwrap_or(&search)
+        .split('&')
+        .filter(|p| !p.is_empty() && !p.starts_with("neon_auth_session_verifier="))
+        .collect();
+    let clean_url = if kept.is_empty() {
+        format!("{pathname}{hash}")
+    } else {
+        format!("{pathname}?{}{hash}", kept.join("&"))
+    };
+    if let Ok(hist) = js_sys::Reflect::get(&win, &"history".into())
+        && let Ok(replace_fn) = js_sys::Reflect::get(&hist, &"replaceState".into())
+        && let Ok(func) = replace_fn.dyn_into::<js_sys::Function>()
+    {
+        let _ = func.call3(
+            &hist,
+            &web_sys::wasm_bindgen::JsValue::NULL,
+            &"".into(),
+            &clean_url.into(),
+        );
+    }
+}
+
 const THEMES: &[(&str, &str)] = &[
     ("alkadrie", "Alkadrie"),
     ("minimalis", "Minimalis"),
@@ -563,49 +643,124 @@ pub fn AurekaApp() -> impl IntoView {
     // Scrub any legacy bearer token left in sessionStorage from older builds.
     session_remove("aureka-session-token");
 
-    // Restore active session on HTTPS origins via Neon Better Auth HttpOnly cookie
-    // (no bearer token stored in sessionStorage/localStorage).
+    // Restore active session on HTTPS origins (and complete Google OAuth callbacks
+    // carrying ?neon_auth_session_verifier=...) via HttpOnly cookie without storing
+    // bearer tokens in sessionStorage/localStorage.
     Effect::new(move |_| {
+        let verifier = read_oauth_verifier();
         let is_https = web_sys::window()
             .and_then(|w| w.location().protocol().ok())
             .is_some_and(|p| p == "https:");
-        if !is_https || session.get_untracked().is_some() {
+        if (!is_https && verifier.is_none()) || session.get_untracked().is_some() {
             return;
         }
+        let from_oauth = verifier.is_some();
+        if from_oauth {
+            set_auth_busy.set(true);
+            set_auth_error.set(None);
+            set_auth_notice.set(Some("Menyelesaikan verifikasi akun Google…".to_string()));
+        }
         spawn_local(async move {
-            let token_url = format!("{}/token", neon_auth_url());
-            let Ok(tok_resp) = Request::get(&token_url)
+            let mut provider_jwt: Option<String> = None;
+            let get_session_url = match verifier.as_deref() {
+                Some(v) => format!(
+                    "{}/get-session?neon_auth_session_verifier={v}",
+                    neon_auth_url()
+                ),
+                None => format!("{}/get-session", neon_auth_url()),
+            };
+            if let Ok(gs_resp) = Request::get(&get_session_url)
                 .credentials(web_sys::RequestCredentials::Include)
                 .send()
                 .await
-            else {
-                return;
-            };
-            if !tok_resp.ok() {
-                return;
+            {
+                if from_oauth {
+                    strip_oauth_verifier_from_url();
+                }
+                if gs_resp.ok() {
+                    provider_jwt = gs_resp.headers().get("set-auth-jwt").filter(|v| is_jwt(v));
+                    if let Ok(val) = gs_resp.json::<Value>().await
+                        && provider_jwt.is_none()
+                    {
+                        provider_jwt = extract_jwt_from_value(&val);
+                    }
+                }
+            } else if from_oauth {
+                strip_oauth_verifier_from_url();
             }
-            let Ok(tok_val) = tok_resp.json::<Value>().await else {
+
+            if provider_jwt.is_none() {
+                let token_url = format!("{}/token", neon_auth_url());
+                if let Ok(tok_resp) = Request::get(&token_url)
+                    .credentials(web_sys::RequestCredentials::Include)
+                    .send()
+                    .await
+                    && tok_resp.ok()
+                    && let Ok(tok_val) = tok_resp.json::<Value>().await
+                {
+                    provider_jwt = extract_jwt_from_value(&tok_val);
+                }
+            }
+
+            let Some(jwt) = provider_jwt else {
+                if from_oauth {
+                    set_auth_notice.set(None);
+                    set_auth_error.set(Some(
+                        "Verifikasi Google belum menghasilkan sesi aktif. Silakan coba masuk dengan Google kembali."
+                            .to_string(),
+                    ));
+                    set_auth_busy.set(false);
+                }
                 return;
             };
-            let Some(jwt) = tok_val
-                .get("token")
-                .and_then(Value::as_str)
-                .filter(|t| is_jwt(t))
-            else {
-                return;
-            };
+
             let session_url = format!("{}/api/v1/managed/session", api_origin());
-            let Ok(resp) = Request::post(&session_url)
+            let resp = match Request::post(&session_url)
                 .header("Authorization", &format!("Bearer {jwt}"))
                 .send()
                 .await
-            else {
-                return;
+            {
+                Ok(r) => r,
+                Err(_) => {
+                    if from_oauth {
+                        set_auth_notice.set(None);
+                        set_auth_error.set(Some(
+                            "Akun Google terverifikasi, namun layanan sesi AUREKA tidak dapat dijangkau. Coba kembali."
+                                .to_string(),
+                        ));
+                        set_auth_busy.set(false);
+                    }
+                    return;
+                }
             };
             if !resp.ok() {
+                if from_oauth {
+                    let status = resp.status();
+                    set_auth_notice.set(None);
+                    let msg = if matches!(status, 401 | 403) {
+                        "Akun Google terverifikasi, namun belum terdaftar atau aktif di AUREKA RSUD SSMA. Hubungi Komite PMKP."
+                            .to_string()
+                    } else if status == 429 {
+                        "Terlalu banyak percobaan masuk. Coba kembali beberapa saat lagi."
+                            .to_string()
+                    } else {
+                        "Layanan sesi AUREKA sedang tidak tersedia sementara. Coba kembali beberapa saat lagi."
+                            .to_string()
+                    };
+                    set_auth_error.set(Some(msg));
+                    set_auth_busy.set(false);
+                }
                 return;
             }
             let Ok(val) = resp.json::<Value>().await else {
+                if from_oauth {
+                    set_auth_notice.set(None);
+                    set_auth_error.set(Some(
+                        "Respons sesi AUREKA tidak dapat diproses. Silakan coba kembali."
+                            .to_string(),
+                    ));
+                    set_auth_busy.set(false);
+                }
                 return;
             };
             let token = val
@@ -615,6 +770,13 @@ pub fn AurekaApp() -> impl IntoView {
                 .unwrap_or_default()
                 .to_string();
             if token.is_empty() {
+                if from_oauth {
+                    set_auth_notice.set(None);
+                    set_auth_error.set(Some(
+                        "Token sesi tidak diterima. Silakan coba masuk kembali.".to_string(),
+                    ));
+                    set_auth_busy.set(false);
+                }
                 return;
             }
             let email = val
@@ -641,8 +803,14 @@ pub fn AurekaApp() -> impl IntoView {
                 primary_room_id,
                 token: token.clone(),
             }));
+            set_auth_notice.set(None);
+            set_auth_error.set(None);
+            set_auth_busy.set(false);
             set_neon_status.set("Sesi aktif".to_string());
             fetch_neon_catalog(token);
+            if from_oauth {
+                show_toast("Berhasil masuk ke AUREKA dengan Google.");
+            }
         });
     });
 
@@ -1051,6 +1219,86 @@ pub fn AurekaApp() -> impl IntoView {
         });
     };
 
+    let do_google_login = move |()| {
+        if auth_busy.get_untracked() {
+            return;
+        }
+        set_auth_busy.set(true);
+        set_auth_error.set(None);
+        set_auth_notice.set(Some("Membuka autentikasi Google…".to_string()));
+        spawn_local(async move {
+            let social_url = format!("{}/sign-in/social", neon_auth_url());
+            let body = json!({
+                "provider": "google",
+                "callbackURL": oauth_callback_url(),
+            });
+            let req = Request::post(&social_url)
+                .credentials(web_sys::RequestCredentials::Include)
+                .header("Content-Type", "application/json")
+                .body(body.to_string());
+            let Ok(built) = req else {
+                set_auth_notice.set(None);
+                set_auth_error.set(Some(
+                    "Gagal menyiapkan autentikasi Google. Coba kembali.".to_string(),
+                ));
+                set_auth_busy.set(false);
+                return;
+            };
+            match built.send().await {
+                Ok(resp) if resp.ok() => {
+                    let redirect_url = resp
+                        .json::<Value>()
+                        .await
+                        .ok()
+                        .and_then(|v| v.get("url").and_then(Value::as_str).map(str::to_string))
+                        .filter(|u| u.starts_with("https://"));
+                    if let Some(target) = redirect_url {
+                        if let Some(win) = web_sys::window() {
+                            if win.location().assign(&target).is_err() {
+                                set_auth_notice.set(None);
+                                set_auth_error.set(Some(
+                                    "Browser menolak pengalihan ke Google. Coba kembali."
+                                        .to_string(),
+                                ));
+                                set_auth_busy.set(false);
+                            }
+                        } else {
+                            set_auth_notice.set(None);
+                            set_auth_busy.set(false);
+                        }
+                    } else {
+                        set_auth_notice.set(None);
+                        set_auth_error.set(Some(
+                            "Tautan autentikasi Google tidak tersedia. Coba kembali.".to_string(),
+                        ));
+                        set_auth_busy.set(false);
+                    }
+                }
+                Ok(resp) => {
+                    let status = resp.status();
+                    set_auth_notice.set(None);
+                    let msg = if status == 429 {
+                        "Terlalu banyak percobaan masuk. Coba kembali beberapa saat lagi."
+                            .to_string()
+                    } else {
+                        "Layanan masuk dengan Google sedang tidak tersedia sementara. Gunakan email & kata sandi atau coba kembali."
+                            .to_string()
+                    };
+                    set_auth_error.set(Some(msg));
+                    set_auth_busy.set(false);
+                }
+                Err(_) => {
+                    set_auth_notice.set(None);
+                    set_auth_error.set(Some(
+                        "Tidak dapat menghubungi layanan autentikasi Google. Periksa koneksi internet Anda."
+                            .to_string(),
+                    ));
+                    set_auth_busy.set(false);
+                }
+            }
+        });
+    };
+
     let do_logout = move || {
         let tok = session.get_untracked().map(|s| s.token);
         session_remove("aureka-session-token");
@@ -1098,6 +1346,7 @@ pub fn AurekaApp() -> impl IntoView {
                         auth_notice=auth_notice
                         on_login=Callback::new(do_login)
                         on_signup=Callback::new(do_signup)
+                        on_google_login=Callback::new(do_google_login)
                     />
                 }.into_any();
             };
