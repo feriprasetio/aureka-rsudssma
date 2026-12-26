@@ -1,4 +1,26 @@
 {
+  "managed_auth_gateway_identity": {
+    "status": "candidate",
+    "source_baseline_sha": "2bf2b9c2332e50dfa253c6cc7ca1262a4f1ae311",
+    "target_parent_sha": "adc6d074730375c7892ab2560e420a2fbd34c37b",
+    "scope": "Signed client identity transport for the dedicated GitHub managed-auth gateway. Existing edge requests still use the Cloudflare-provided address.",
+    "changed_files": [
+      "crates/github-auth-gateway/index.mjs",
+      "crates/aureka-worker/src/gateway_identity.rs",
+      "crates/aureka-worker/src/managed_auth_routes.rs",
+      "crates/aureka-worker/src/lib.rs",
+      "audit/github-auth-gateway.test.mjs",
+      "migration-state.json",
+      "functional-parity-matrix.json"
+    ],
+    "verification": "cargo test & clippy in aureka-worker + node --test audit/*.test.mjs",
+    "remaining": [
+      "Confirm production phase evidence",
+      "Verify candidate and provision matching gateway identity secret on both Workers through the approved release process",
+      "Verify real staff sign-in and sign-out after approved activation"
+    ],
+    "release_allowed": false
+  },
   "integration_read_only_preflight": {
     "status": "candidate",
     "target_parent_sha": "405d571314d7630b4bbb049cef1f30af88866b73",

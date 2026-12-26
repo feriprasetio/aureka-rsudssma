@@ -10,6 +10,8 @@ pub mod access_token;
 mod document_ingest_routes;
 #[cfg(target_arch = "wasm32")]
 mod episode_routes;
+#[cfg(any(target_arch = "wasm32", test))]
+mod gateway_identity;
 #[cfg(target_arch = "wasm32")]
 mod incident_routes;
 #[cfg(target_arch = "wasm32")]

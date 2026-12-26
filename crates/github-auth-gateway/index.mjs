@@ -64,6 +64,19 @@ async function boundedBody(request,limit) {
     reader.cancel().catch(() => {});
   }
 }
+async function gatewayIdentity(key, method, path, ip) {
+  const subtle = globalThis.crypto?.subtle;
+  if (!subtle) throw new Error("webcrypto_subtle_unavailable");
+  const encoder = new TextEncoder();
+  const bytes = encoder.encode(key);
+  if (bytes.length < 32) throw new Error("Invalid gateway identity key");
+  const signingKey = await subtle.importKey("raw", bytes, {name:"HMAC", hash:"SHA-256"}, false, ["sign"]);
+  const payload = Math.floor(Date.now() / 1000) + ";" + ip;
+  const message = encoder.encode(`aureka-github-auth-v1\n${method}\n${path}\n${payload}`);
+  const signature = new Uint8Array(await subtle.sign("HMAC", signingKey, message));
+  const encoded = btoa(String.fromCharCode(...signature)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+  return payload + ";" + encoded;
+}
 // Apply the same numeric envelope in both directions. The database validates
 // section-specific ranges. A successful save must acknowledge the submitted rows.
 function worksheetRows(rows) {
@@ -326,6 +339,10 @@ export default {
     if (!ip || !env.AUREKA_API || typeof env.AUREKA_API.fetch !== "function") return fail(503,true);
     try {
       const forwarded = new Headers({Origin:BACKEND_ORIGIN,Accept:"application/json","CF-Connecting-IP":ip});
+      if (routes.has(url.pathname) && env.AUREKA_GATEWAY_IDENTITY_KEY) {
+        forwarded.set("X-Aureka-Gateway-Identity", await gatewayIdentity(env.AUREKA_GATEWAY_IDENTITY_KEY, method, url.pathname, ip));
+        forwarded.delete("CF-Connecting-IP");
+      }
       if (!publicRooms && !usernameLogin) forwarded.set("Authorization",auth);
       if (jsonRequest) forwarded.set("Content-Type","application/json");
       const targetUrl = BACKEND_ORIGIN + url.pathname + (safetyRecap ? url.search : "");
