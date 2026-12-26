@@ -479,3 +479,34 @@ html[data-mode="dark"] .nara-chat-panel {
     height: 220px;
   }
 }
+
+/* Fix truncated table & text in NARA guidance card */
+#nara-local-guidance,
+#nara-local-guidance .portal-card {
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+#nara-local-guidance .table-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+  width: 100%;
+}
+#nara-local-guidance .portal-table {
+  width: 100%;
+  table-layout: auto;
+  min-width: 0;
+}
+#nara-local-guidance .portal-table th,
+#nara-local-guidance .portal-table td {
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  vertical-align: top;
+}
+#nara-local-guidance .hint {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}

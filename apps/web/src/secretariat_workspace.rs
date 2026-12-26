@@ -135,7 +135,27 @@ fn initial_register() -> Vec<Register> {
     ]
 }
 #[component]
-pub fn SecretariatWorkspace(invitations: bool) -> impl IntoView {
+pub fn SecretariatWorkspace(
+    invitations: bool,
+    #[prop(default = false)] production: bool,
+) -> impl IntoView {
+    if production {
+        let title = if invitations {
+            "Korespondensi & Undangan"
+        } else {
+            "Agenda & Kegiatan Sekretariat"
+        };
+        return view! {
+            <section class="card aureka-empty-module">
+                <div class="aureka-empty-module-head">
+                    <h2>{title}</h2>
+                    <span class="chip info">"Dalam persiapan integrasi"</span>
+                </div>
+                <p>"Belum ada data tercatat untuk periode ini. Modul sedang disiapkan untuk sinkronisasi data."</p>
+            </section>
+        }
+        .into_any();
+    }
     let rows = RwSignal::new(initial_register());
     let query = RwSignal::new(String::new());
     let active = RwSignal::new(None::<usize>);
@@ -204,7 +224,7 @@ pub fn SecretariatWorkspace(invitations: bool) -> impl IntoView {
             })}
         </section>
         {invitations.then(||view!{<InvitationInbox/>})}
-    }
+    }.into_any()
 }
 #[component]
 fn InvitationInbox() -> impl IntoView {

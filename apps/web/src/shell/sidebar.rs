@@ -229,7 +229,7 @@ pub fn shell_nav_groups() -> Vec<NavGroup> {
                 ),
                 nav_item(
                     "clinical-death",
-                    "Audit Pelayanan Kedokteran",
+                    "Audit Medis",
                     "file-text",
                     vec![
                         nav_tab_modal(
@@ -519,7 +519,7 @@ pub fn shell_nav_groups() -> Vec<NavGroup> {
                 ),
                 nav_item_modal(
                     "regulasi-spo",
-                    "Prosedur Operasional (SPO)",
+                    "Dokumen SPO",
                     "clipboard-check",
                     "+ Tambah SPO",
                     ModalTier::Tier1Centered,

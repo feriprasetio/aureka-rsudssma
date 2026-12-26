@@ -218,7 +218,30 @@ fn Fppe() -> impl IntoView {
 }
 
 #[component]
-pub fn WorkforceWorkspace(section: String) -> impl IntoView {
+pub fn WorkforceWorkspace(
+    section: String,
+    #[prop(default = false)] production: bool,
+) -> impl IntoView {
+    if production {
+        let title = match section.as_str() {
+            "directory" => "Direktori SDM",
+            "team" => "Tim & Penugasan",
+            "training" => "In-House Training",
+            "orientation" | "student-orientation" => "Orientasi & Praktikum",
+            "fppe" => "Evaluasi Kinerja Klinis (FPPE)",
+            _ => "Sumber Daya Manusia",
+        };
+        return view! {
+            <section class="card aureka-empty-module">
+                <div class="aureka-empty-module-head">
+                    <h2>{title}</h2>
+                    <span class="chip info">"Dalam persiapan integrasi"</span>
+                </div>
+                <p>"Belum ada data tercatat untuk periode ini. Modul sedang disiapkan untuk sinkronisasi data."</p>
+            </section>
+        }
+        .into_any();
+    }
     match section.as_str(){"directory"=>view!{<Directory team=false/>}.into_any(),"team"=>view!{<Directory team=true/>}.into_any(),"training"=>view!{<Training/>}.into_any(),"student-orientation"=>view!{<Orientation/>}.into_any(),"fppe"=>view!{<Fppe/>}.into_any(),_=>view!{<section class="panel portal"><h2>"Sumber Daya Manusia"</h2><p>"Pilih direktori, tim, evaluasi atau pendidikan."</p></section>}.into_any()}
 }
 

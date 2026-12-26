@@ -80,7 +80,7 @@ jobs:
           python3 audit/test-frontend-cache.py
           test "$(grep -c '^  Content-Security-Policy: ' apps/web/dist/_headers)" = 1
           find apps/web/dist -name '*.wasm' -type f -print -quit | grep -q .
-      - name: Browser interaction smoke test (synthetic local preview)
+      - name: Browser interaction smoke test (native shell)
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/aureka-browser"

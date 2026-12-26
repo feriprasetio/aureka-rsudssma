@@ -21,11 +21,118 @@ use web_sys::wasm_bindgen::JsCast;
 use web_sys::wasm_bindgen::closure::Closure;
 
 const DEFAULT_API_ORIGIN: &str = "https://aureka-github-auth.feri-prasetio.workers.dev";
+const DEFAULT_NEON_AUTH_URL: &str =
+    "https://ep-bold-mode-bip987bx.neonauth.c-5.ap-southeast-1.aws.neon.tech/aureka_identity/auth";
 
 fn api_origin() -> &'static str {
     match option_env!("AUREKA_API_ORIGIN") {
         Some(v) if !v.is_empty() => v,
         _ => DEFAULT_API_ORIGIN,
+    }
+}
+
+fn neon_auth_url() -> &'static str {
+    match option_env!("AUREKA_NEON_AUTH_URL") {
+        Some(v) if !v.is_empty() => v,
+        _ => DEFAULT_NEON_AUTH_URL,
+    }
+}
+
+fn is_jwt(value: &str) -> bool {
+    if value.len() > 8192 {
+        return false;
+    }
+    let mut parts = value.split('.');
+    let valid_part = |p: Option<&str>| {
+        p.is_some_and(|s| {
+            !s.is_empty()
+                && s.bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+        })
+    };
+    valid_part(parts.next())
+        && valid_part(parts.next())
+        && valid_part(parts.next())
+        && parts.next().is_none()
+}
+
+fn extract_jwt_from_value(val: &Value) -> Option<String> {
+    [
+        val.get("access_token").and_then(Value::as_str),
+        val.get("token").and_then(Value::as_str),
+        val.get("session")
+            .and_then(|s| s.get("access_token"))
+            .and_then(Value::as_str),
+        val.get("session")
+            .and_then(|s| s.get("token"))
+            .and_then(Value::as_str),
+    ]
+    .into_iter()
+    .flatten()
+    .find(|t| is_jwt(t))
+    .map(str::to_string)
+}
+
+fn oauth_callback_url() -> String {
+    if let Some(win) = web_sys::window() {
+        let loc = win.location();
+        if let (Ok(origin), Ok(pathname)) = (loc.origin(), loc.pathname())
+            && origin.starts_with("https://")
+        {
+            return format!("{origin}{pathname}#/dashboard");
+        }
+    }
+    "https://feriprasetio.github.io/aureka-rsudssma/#/dashboard".to_string()
+}
+
+fn read_oauth_verifier() -> Option<String> {
+    let search = web_sys::window()?.location().search().ok()?;
+    let query = search.strip_prefix('?').unwrap_or(&search);
+    for pair in query.split('&') {
+        if let Some((k, v)) = pair.split_once('=')
+            && k == "neon_auth_session_verifier"
+            && !v.is_empty()
+            && v.len() <= 512
+            && v.bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'%'))
+        {
+            return Some(v.to_string());
+        }
+    }
+    None
+}
+
+fn strip_oauth_verifier_from_url() {
+    let Some(win) = web_sys::window() else {
+        return;
+    };
+    let loc = win.location();
+    let Ok(pathname) = loc.pathname() else {
+        return;
+    };
+    let hash = loc.hash().unwrap_or_default();
+    let search = loc.search().unwrap_or_default();
+    let kept: Vec<&str> = search
+        .strip_prefix('?')
+        .unwrap_or(&search)
+        .split('&')
+        .filter(|p| !p.is_empty() && !p.starts_with("neon_auth_session_verifier="))
+        .collect();
+    let clean_url = if kept.is_empty() {
+        format!("{pathname}{hash}")
+    } else {
+        format!("{pathname}?{}{hash}", kept.join("&"))
+    };
+    if let Ok(hist) = js_sys::Reflect::get(&win, &"history".into())
+        && let Ok(replace_fn) = js_sys::Reflect::get(&hist, &"replaceState".into())
+        && let Ok(func) = replace_fn.dyn_into::<js_sys::Function>()
+    {
+        let _ = func.call3(
+            &hist,
+            &web_sys::wasm_bindgen::JsValue::NULL,
+            &"".into(),
+            &clean_url.into(),
+        );
     }
 }
 
@@ -536,6 +643,177 @@ pub fn AurekaApp() -> impl IntoView {
     // Scrub any legacy bearer token left in sessionStorage from older builds.
     session_remove("aureka-session-token");
 
+    // Restore active session on HTTPS origins (and complete Google OAuth callbacks
+    // carrying ?neon_auth_session_verifier=...) via HttpOnly cookie without storing
+    // bearer tokens in sessionStorage/localStorage.
+    Effect::new(move |_| {
+        let verifier = read_oauth_verifier();
+        let is_https = web_sys::window()
+            .and_then(|w| w.location().protocol().ok())
+            .is_some_and(|p| p == "https:");
+        if (!is_https && verifier.is_none()) || session.get_untracked().is_some() {
+            return;
+        }
+        let from_oauth = verifier.is_some();
+        if from_oauth {
+            set_auth_busy.set(true);
+            set_auth_error.set(None);
+            set_auth_notice.set(Some("Menyelesaikan verifikasi akun Google…".to_string()));
+        }
+        spawn_local(async move {
+            let mut provider_jwt: Option<String> = None;
+            let get_session_url = match verifier.as_deref() {
+                Some(v) => format!(
+                    "{}/get-session?neon_auth_session_verifier={v}",
+                    neon_auth_url()
+                ),
+                None => format!("{}/get-session", neon_auth_url()),
+            };
+            if let Ok(gs_resp) = Request::get(&get_session_url)
+                .credentials(web_sys::RequestCredentials::Include)
+                .send()
+                .await
+            {
+                if from_oauth {
+                    strip_oauth_verifier_from_url();
+                }
+                if gs_resp.ok() {
+                    provider_jwt = gs_resp.headers().get("set-auth-jwt").filter(|v| is_jwt(v));
+                    if let Ok(val) = gs_resp.json::<Value>().await
+                        && provider_jwt.is_none()
+                    {
+                        provider_jwt = extract_jwt_from_value(&val);
+                    }
+                }
+            } else if from_oauth {
+                strip_oauth_verifier_from_url();
+            }
+
+            if provider_jwt.is_none() {
+                let token_url = format!("{}/token", neon_auth_url());
+                if let Ok(tok_resp) = Request::get(&token_url)
+                    .credentials(web_sys::RequestCredentials::Include)
+                    .send()
+                    .await
+                    && tok_resp.ok()
+                    && let Ok(tok_val) = tok_resp.json::<Value>().await
+                {
+                    provider_jwt = extract_jwt_from_value(&tok_val);
+                }
+            }
+
+            let Some(jwt) = provider_jwt else {
+                if from_oauth {
+                    set_auth_notice.set(None);
+                    set_auth_error.set(Some(
+                        "Verifikasi Google belum menghasilkan sesi aktif. Silakan coba masuk dengan Google kembali."
+                            .to_string(),
+                    ));
+                    set_auth_busy.set(false);
+                }
+                return;
+            };
+
+            let session_url = format!("{}/api/v1/managed/session", api_origin());
+            let resp = match Request::post(&session_url)
+                .header("Authorization", &format!("Bearer {jwt}"))
+                .send()
+                .await
+            {
+                Ok(r) => r,
+                Err(_) => {
+                    if from_oauth {
+                        set_auth_notice.set(None);
+                        set_auth_error.set(Some(
+                            "Akun Google terverifikasi, namun layanan sesi AUREKA tidak dapat dijangkau. Coba kembali."
+                                .to_string(),
+                        ));
+                        set_auth_busy.set(false);
+                    }
+                    return;
+                }
+            };
+            if !resp.ok() {
+                if from_oauth {
+                    let status = resp.status();
+                    set_auth_notice.set(None);
+                    let msg = if matches!(status, 401 | 403) {
+                        "Akun Google terverifikasi, namun belum terdaftar atau aktif di AUREKA RSUD SSMA. Hubungi Komite PMKP."
+                            .to_string()
+                    } else if status == 429 {
+                        "Terlalu banyak percobaan masuk. Coba kembali beberapa saat lagi."
+                            .to_string()
+                    } else {
+                        "Layanan sesi AUREKA sedang tidak tersedia sementara. Coba kembali beberapa saat lagi."
+                            .to_string()
+                    };
+                    set_auth_error.set(Some(msg));
+                    set_auth_busy.set(false);
+                }
+                return;
+            }
+            let Ok(val) = resp.json::<Value>().await else {
+                if from_oauth {
+                    set_auth_notice.set(None);
+                    set_auth_error.set(Some(
+                        "Respons sesi AUREKA tidak dapat diproses. Silakan coba kembali."
+                            .to_string(),
+                    ));
+                    set_auth_busy.set(false);
+                }
+                return;
+            };
+            let token = val
+                .get("access_token")
+                .or_else(|| val.get("token"))
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_string();
+            if token.is_empty() {
+                if from_oauth {
+                    set_auth_notice.set(None);
+                    set_auth_error.set(Some(
+                        "Token sesi tidak diterima. Silakan coba masuk kembali.".to_string(),
+                    ));
+                    set_auth_busy.set(false);
+                }
+                return;
+            }
+            let email = val
+                .get("session")
+                .and_then(|s| s.get("email"))
+                .or_else(|| val.get("email"))
+                .and_then(Value::as_str)
+                .unwrap_or("Pengguna AUREKA")
+                .to_string();
+            let role = val
+                .get("session")
+                .and_then(|s| s.get("role_code"))
+                .or_else(|| val.get("role_code"))
+                .and_then(Value::as_str)
+                .unwrap_or("STAFF")
+                .to_string();
+            let primary_room_id = val
+                .get("session")
+                .and_then(|s| i64_any(s, &["primary_room_id", "room_id"]))
+                .or_else(|| i64_any(&val, &["primary_room_id", "room_id"]));
+            set_session.set(Some(LiveSession {
+                email,
+                role,
+                primary_room_id,
+                token: token.clone(),
+            }));
+            set_auth_notice.set(None);
+            set_auth_error.set(None);
+            set_auth_busy.set(false);
+            set_neon_status.set("Sesi aktif".to_string());
+            fetch_neon_catalog(token);
+            if from_oauth {
+                show_toast("Berhasil masuk ke AUREKA dengan Google.");
+            }
+        });
+    });
+
     let toggle_sidebar_desktop = move || {
         set_sidebar_collapsed.update(|v| {
             *v = !*v;
@@ -709,71 +987,173 @@ pub fn AurekaApp() -> impl IntoView {
             set_auth_error.set(Some("Email dan kata sandi wajib diisi.".to_string()));
             return;
         }
+        if !email.contains('@') {
+            set_auth_error.set(Some(
+                "Gunakan alamat email RSUD SSMA yang terdaftar untuk masuk.".to_string(),
+            ));
+            return;
+        }
         set_auth_busy.set(true);
         set_auth_error.set(None);
         spawn_local(async move {
-            let url = format!("{}/api/v1/managed/username-login", api_origin());
-            let body = json!({ "username": email, "password": password });
-            let req = Request::post(&url)
+            let sign_in_url = format!("{}/sign-in/email", neon_auth_url());
+            let body = json!({ "email": email, "password": password });
+            let req = Request::post(&sign_in_url)
+                .credentials(web_sys::RequestCredentials::Include)
                 .header("Content-Type", "application/json")
                 .body(body.to_string());
-            match req {
-                Ok(built) => match built.send().await {
-                    Ok(resp) if resp.ok() => {
-                        if let Ok(val) = resp.json::<Value>().await {
-                            let token = val
-                                .get("access_token")
-                                .or_else(|| val.get("token"))
-                                .and_then(|v| v.as_str())
-                                .unwrap_or_default()
-                                .to_string();
-                            let role = val
-                                .get("session")
-                                .and_then(|s| s.get("role_code"))
-                                .or_else(|| val.get("role_code"))
-                                .and_then(|v| v.as_str())
-                                .unwrap_or("STAFF")
-                                .to_string();
-                            let primary_room_id = val
-                                .get("session")
-                                .and_then(|s| i64_any(s, &["primary_room_id", "room_id"]))
-                                .or_else(|| i64_any(&val, &["primary_room_id", "room_id"]));
-                            if !token.is_empty() {
-                                set_session.set(Some(LiveSession {
-                                    email: email.clone(),
-                                    role,
-                                    primary_room_id,
-                                    token: token.clone(),
-                                }));
-                                set_auth_password.set(String::new());
-                                set_neon_status.set("Sesi aktif".to_string());
-                                fetch_neon_catalog(token);
-                                show_toast("Berhasil masuk ke AUREKA.");
-                            } else {
-                                set_auth_error.set(Some(
-                                    "Token sesi tidak diterima dari server.".to_string(),
-                                ));
-                            }
+            let Ok(built) = req else {
+                set_auth_error.set(Some("Gagal membentuk permintaan login.".to_string()));
+                set_auth_busy.set(false);
+                return;
+            };
+            let sign_in_resp = match built.send().await {
+                Ok(r) => r,
+                Err(_) => {
+                    set_auth_error.set(Some(
+                        "Tidak dapat menghubungi layanan autentikasi. Periksa koneksi internet Anda."
+                            .to_string(),
+                    ));
+                    set_auth_busy.set(false);
+                    return;
+                }
+            };
+            if !sign_in_resp.ok() {
+                let status = sign_in_resp.status();
+                let err_code = sign_in_resp
+                    .json::<Value>()
+                    .await
+                    .ok()
+                    .and_then(|v| v.get("code").and_then(|c| c.as_str()).map(str::to_string));
+                let msg = if err_code.as_deref() == Some("EMAIL_NOT_VERIFIED") {
+                    "Email belum diverifikasi. Periksa kotak masuk email Anda untuk aktivasi."
+                        .to_string()
+                } else if matches!(status, 400 | 401 | 403) {
+                    "Email atau kata sandi tidak valid. Periksa kembali kredensial Anda."
+                        .to_string()
+                } else if status == 429 {
+                    "Terlalu banyak percobaan masuk. Coba kembali beberapa saat lagi.".to_string()
+                } else {
+                    format!("Layanan autentikasi sedang sibuk (HTTP {status}). Coba kembali nanti.")
+                };
+                set_auth_error.set(Some(msg));
+                set_auth_busy.set(false);
+                return;
+            }
+
+            let mut provider_jwt = sign_in_resp
+                .headers()
+                .get("set-auth-jwt")
+                .filter(|v| is_jwt(v));
+
+            if let Ok(val) = sign_in_resp.json::<Value>().await
+                && provider_jwt.is_none()
+            {
+                provider_jwt = [
+                    val.get("access_token").and_then(Value::as_str),
+                    val.get("token").and_then(Value::as_str),
+                    val.get("session")
+                        .and_then(|s| s.get("access_token"))
+                        .and_then(Value::as_str),
+                    val.get("session")
+                        .and_then(|s| s.get("token"))
+                        .and_then(Value::as_str),
+                ]
+                .into_iter()
+                .flatten()
+                .find(|t| is_jwt(t))
+                .map(str::to_string);
+            }
+
+            if provider_jwt.is_none() {
+                let token_url = format!("{}/token", neon_auth_url());
+                if let Ok(tok_resp) = Request::get(&token_url)
+                    .credentials(web_sys::RequestCredentials::Include)
+                    .send()
+                    .await
+                    && tok_resp.ok()
+                    && let Ok(tok_val) = tok_resp.json::<Value>().await
+                {
+                    provider_jwt = tok_val
+                        .get("token")
+                        .and_then(Value::as_str)
+                        .filter(|t| is_jwt(t))
+                        .map(str::to_string);
+                }
+            }
+
+            let Some(jwt) = provider_jwt else {
+                set_auth_error.set(Some(
+                    "Token verifikasi identitas tidak diterima. Coba masuk kembali.".to_string(),
+                ));
+                set_auth_busy.set(false);
+                return;
+            };
+
+            let session_url = format!("{}/api/v1/managed/session", api_origin());
+            match Request::post(&session_url)
+                .header("Authorization", &format!("Bearer {jwt}"))
+                .send()
+                .await
+            {
+                Ok(resp) if resp.ok() => {
+                    if let Ok(val) = resp.json::<Value>().await {
+                        let token = val
+                            .get("access_token")
+                            .or_else(|| val.get("token"))
+                            .and_then(|v| v.as_str())
+                            .unwrap_or_default()
+                            .to_string();
+                        let role = val
+                            .get("session")
+                            .and_then(|s| s.get("role_code"))
+                            .or_else(|| val.get("role_code"))
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("STAFF")
+                            .to_string();
+                        let primary_room_id = val
+                            .get("session")
+                            .and_then(|s| i64_any(s, &["primary_room_id", "room_id"]))
+                            .or_else(|| i64_any(&val, &["primary_room_id", "room_id"]));
+                        if !token.is_empty() {
+                            set_session.set(Some(LiveSession {
+                                email: email.clone(),
+                                role,
+                                primary_room_id,
+                                token: token.clone(),
+                            }));
+                            set_auth_password.set(String::new());
+                            set_neon_status.set("Sesi aktif".to_string());
+                            fetch_neon_catalog(token);
+                            show_toast("Berhasil masuk ke AUREKA.");
                         } else {
-                            set_auth_error.set(Some(
-                                "Respons autentikasi tidak dapat diproses.".to_string(),
-                            ));
+                            set_auth_error
+                                .set(Some("Token sesi tidak diterima dari server.".to_string()));
                         }
-                    }
-                    Ok(resp) => {
-                        let status = resp.status();
-                        set_auth_error.set(Some(format!(
-                            "Gagal masuk (HTTP {status}). Periksa email dan kata sandi Anda."
-                        )));
-                    }
-                    Err(_) => {
+                    } else {
                         set_auth_error.set(Some(
-                            "Tidak dapat menghubungi gateway Cloudflare Worker / Neon.".to_string(),
+                            "Respons autentikasi tidak dapat diproses.".to_string(),
                         ));
                     }
-                },
+                }
+                Ok(resp) => {
+                    let status = resp.status();
+                    let msg = if matches!(status, 401 | 403) {
+                        "Email terverifikasi, namun akun belum terhubung atau aktif di AUREKA RSUD SSMA. Hubungi Komite PMKP."
+                            .to_string()
+                    } else if status == 429 {
+                        "Terlalu banyak percobaan masuk. Coba kembali beberapa saat lagi."
+                            .to_string()
+                    } else {
+                        format!("Gagal membuka sesi AUREKA (HTTP {status}). Coba kembali nanti.")
+                    };
+                    set_auth_error.set(Some(msg));
+                }
                 Err(_) => {
-                    set_auth_error.set(Some("Gagal membentuk permintaan login.".to_string()));
+                    set_auth_error.set(Some(
+                        "Tidak dapat menghubungi layanan sesi AUREKA. Periksa koneksi internet Anda."
+                            .to_string(),
+                    ));
                 }
             }
             set_auth_busy.set(false);
@@ -784,7 +1164,7 @@ pub fn AurekaApp() -> impl IntoView {
         ev.prevent_default();
         let email = auth_email.get_untracked().trim().to_string();
         let password = auth_password.get_untracked();
-        if email.is_empty() || password.len() < 8 {
+        if !email.contains('@') || password.len() < 8 {
             set_auth_error.set(Some(
                 "Masukkan email yang valid dan kata sandi minimal 8 karakter.".to_string(),
             ));
@@ -794,9 +1174,20 @@ pub fn AurekaApp() -> impl IntoView {
         set_auth_error.set(None);
         set_auth_notice.set(None);
         spawn_local(async move {
-            let url = format!("{}/api/v1/managed/registration", api_origin());
-            let body = json!({ "email": email, "password": password });
+            let derived_name = email
+                .split('@')
+                .next()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .unwrap_or("Pengguna AUREKA");
+            let url = format!("{}/sign-up/email", neon_auth_url());
+            let body = json!({
+                "email": email,
+                "password": password,
+                "name": derived_name,
+            });
             let req = Request::post(&url)
+                .credentials(web_sys::RequestCredentials::Include)
                 .header("Content-Type", "application/json")
                 .body(body.to_string());
             match req {
@@ -815,7 +1206,8 @@ pub fn AurekaApp() -> impl IntoView {
                     }
                     Err(_) => {
                         set_auth_error.set(Some(
-                            "Tidak dapat menghubungi gateway Cloudflare Worker / Neon.".to_string(),
+                            "Tidak dapat menghubungi layanan autentikasi. Periksa koneksi internet Anda."
+                                .to_string(),
                         ));
                     }
                 },
@@ -827,6 +1219,86 @@ pub fn AurekaApp() -> impl IntoView {
         });
     };
 
+    let do_google_login = move |()| {
+        if auth_busy.get_untracked() {
+            return;
+        }
+        set_auth_busy.set(true);
+        set_auth_error.set(None);
+        set_auth_notice.set(Some("Membuka autentikasi Google…".to_string()));
+        spawn_local(async move {
+            let social_url = format!("{}/sign-in/social", neon_auth_url());
+            let body = json!({
+                "provider": "google",
+                "callbackURL": oauth_callback_url(),
+            });
+            let req = Request::post(&social_url)
+                .credentials(web_sys::RequestCredentials::Include)
+                .header("Content-Type", "application/json")
+                .body(body.to_string());
+            let Ok(built) = req else {
+                set_auth_notice.set(None);
+                set_auth_error.set(Some(
+                    "Gagal menyiapkan autentikasi Google. Coba kembali.".to_string(),
+                ));
+                set_auth_busy.set(false);
+                return;
+            };
+            match built.send().await {
+                Ok(resp) if resp.ok() => {
+                    let redirect_url = resp
+                        .json::<Value>()
+                        .await
+                        .ok()
+                        .and_then(|v| v.get("url").and_then(Value::as_str).map(str::to_string))
+                        .filter(|u| u.starts_with("https://"));
+                    if let Some(target) = redirect_url {
+                        if let Some(win) = web_sys::window() {
+                            if win.location().assign(&target).is_err() {
+                                set_auth_notice.set(None);
+                                set_auth_error.set(Some(
+                                    "Browser menolak pengalihan ke Google. Coba kembali."
+                                        .to_string(),
+                                ));
+                                set_auth_busy.set(false);
+                            }
+                        } else {
+                            set_auth_notice.set(None);
+                            set_auth_busy.set(false);
+                        }
+                    } else {
+                        set_auth_notice.set(None);
+                        set_auth_error.set(Some(
+                            "Tautan autentikasi Google tidak tersedia. Coba kembali.".to_string(),
+                        ));
+                        set_auth_busy.set(false);
+                    }
+                }
+                Ok(resp) => {
+                    let status = resp.status();
+                    set_auth_notice.set(None);
+                    let msg = if status == 429 {
+                        "Terlalu banyak percobaan masuk. Coba kembali beberapa saat lagi."
+                            .to_string()
+                    } else {
+                        "Layanan masuk dengan Google sedang tidak tersedia sementara. Gunakan email & kata sandi atau coba kembali."
+                            .to_string()
+                    };
+                    set_auth_error.set(Some(msg));
+                    set_auth_busy.set(false);
+                }
+                Err(_) => {
+                    set_auth_notice.set(None);
+                    set_auth_error.set(Some(
+                        "Tidak dapat menghubungi layanan autentikasi Google. Periksa koneksi internet Anda."
+                            .to_string(),
+                    ));
+                    set_auth_busy.set(false);
+                }
+            }
+        });
+    };
+
     let do_logout = move || {
         let tok = session.get_untracked().map(|s| s.token);
         session_remove("aureka-session-token");
@@ -834,15 +1306,23 @@ pub fn AurekaApp() -> impl IntoView {
         set_session.set(None);
         set_catalog.set(LiveCatalog::default());
         set_neon_status.set("Menunggu autentikasi".to_string());
-        if let Some(token) = tok {
-            spawn_local(async move {
+        spawn_local(async move {
+            if let Some(token) = tok {
                 let url = format!("{}/api/v1/managed/logout", api_origin());
                 let _ = Request::post(&url)
                     .header("Authorization", &format!("Bearer {token}"))
                     .send()
                     .await;
-            });
-        }
+            }
+            let sign_out_url = format!("{}/sign-out", neon_auth_url());
+            if let Ok(req) = Request::post(&sign_out_url)
+                .credentials(web_sys::RequestCredentials::Include)
+                .header("Content-Type", "application/json")
+                .body("{}")
+            {
+                let _ = req.send().await;
+            }
+        });
         show_toast("Anda telah keluar dari sesi AUREKA.");
     };
 
@@ -866,6 +1346,7 @@ pub fn AurekaApp() -> impl IntoView {
                         auth_notice=auth_notice
                         on_login=Callback::new(do_login)
                         on_signup=Callback::new(do_signup)
+                        on_google_login=Callback::new(do_google_login)
                     />
                 }.into_any();
             };
@@ -875,6 +1356,35 @@ pub fn AurekaApp() -> impl IntoView {
             let user_role = active_sess.role.clone();
             let _user_email = active_sess.email.clone();
             let user_token = active_sess.token.clone();
+            let user_role_label = if is_sa {
+                "Superadmin".to_string()
+            } else if user_role.trim().is_empty() {
+                "Pengguna".to_string()
+            } else {
+                user_role.clone()
+            };
+            let user_display_name = if is_sa {
+                "Superadmin".to_string()
+            } else {
+                let local = user_email.split('@').next().unwrap_or("").trim();
+                let formatted = local
+                    .split(['.', '_', '-'])
+                    .filter(|w| !w.is_empty())
+                    .map(|w| {
+                        let mut chars = w.chars();
+                        match chars.next() {
+                            Some(first) => format!("{}{}", first.to_uppercase(), chars.as_str()),
+                            None => String::new(),
+                        }
+                    })
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                if formatted.is_empty() {
+                    user_role_label.clone()
+                } else {
+                    formatted
+                }
+            };
 
             view! {
                 <div class="app aureka-shell">
@@ -911,8 +1421,12 @@ pub fn AurekaApp() -> impl IntoView {
                             on_toggle_privacy=on_toggle_privacy
                             presentation_mode=presentation_mode
                             on_toggle_presentation=on_toggle_presentation
+                            user_display_name=Signal::derive({
+                                let dn = user_display_name.clone();
+                                move || dn.clone()
+                            })
                             user_role=Signal::derive({
-                                let role_label = user_role.clone();
+                                let role_label = user_role_label.clone();
                                 move || role_label.clone()
                             })
                             unit_label=Signal::derive(move || {
@@ -930,6 +1444,12 @@ pub fn AurekaApp() -> impl IntoView {
                                 } else {
                                     "Semua Unit".to_string()
                                 }
+                            })
+                            status_summary=Signal::derive(move || {
+                                let cat = catalog.get();
+                                let units = if cat.rooms.is_empty() { 38 } else { cat.rooms.len() };
+                                let inds = if cat.profiles.is_empty() { 380 } else { cat.profiles.len() };
+                                format!("Sistem aktif · {units} unit · {inds} indikator")
                             })
                             on_request_logout=Callback::new(move |_| set_logout_confirm_open.set(true))
                         />
@@ -960,17 +1480,13 @@ pub fn AurekaApp() -> impl IntoView {
                             });
 
                             let domain_view = move |title: &'static str,
-                                                    neon_table: &'static str,
+                                                    status_badge: &'static str,
                                                     scope_note: &'static str| {
                                 view! {
                                     <div class="aureka-kpi-strip" role="region" aria-label="Ringkasan KPI">
                                         <div class="aureka-kpi-card">
-                                            <span class="aureka-kpi-label">"Status Sinkronisasi"</span>
+                                            <span class="aureka-kpi-label">"Status Layanan"</span>
                                             <span class="aureka-kpi-value">"Aktif"</span>
-                                        </div>
-                                        <div class="aureka-kpi-card">
-                                            <span class="aureka-kpi-label">"Sumber Data"</span>
-                                            <span class="aureka-kpi-meta-code">{neon_table}</span>
                                         </div>
                                         <div class="aureka-kpi-card">
                                             <span class="aureka-kpi-label">"Periode Aktif"</span>
@@ -980,7 +1496,7 @@ pub fn AurekaApp() -> impl IntoView {
                                     <section class="card aureka-domain-card">
                                         <div class="aureka-domain-card-head">
                                             <h2>{title}</h2>
-                                            <span class="chip info">{neon_table}</span>
+                                            <span class="chip info">{status_badge}</span>
                                         </div>
                                         <p class="aureka-domain-card-desc">{scope_note}</p>
                                     </section>
@@ -1050,64 +1566,56 @@ pub fn AurekaApp() -> impl IntoView {
                                 />
 
                                 <main id="main" class="canvas aureka-canvas" tabindex="-1">
-                                    <div class="aureka-page-action-bar">
-                                        <div class="context-bar" role="region" aria-label="Filter unit kerja dan periode" style="flex:1;margin:0">
-                                            <div class="ctx-chips">
-                                            {move || {
-                                                let cat = catalog.get();
-                                                let mut opts: Vec<SelectOption> = Vec::new();
-                                                if is_sa {
-                                                    opts.push(SelectOption {
-                                                        value: "Semua Unit".to_string(),
-                                                        label: format!("Semua Unit ({} unit)", cat.rooms.len()),
-                                                        dot_class: Some("info".to_string()),
-                                                    });
-                                                    for rm in &cat.rooms {
-                                                        opts.push(SelectOption {
-                                                            value: rm.name.clone(),
-                                                            label: rm.name.clone(),
-                                                            dot_class: Some("success".to_string()),
-                                                        });
-                                                    }
-                                                } else {
-                                                    let assigned = user_room_id
-                                                        .and_then(|rid| cat.rooms.iter().find(|r| r.id == rid))
-                                                        .map(|r| r.name.clone())
-                                                        .unwrap_or_else(|| "Unit Terdaftar".to_string());
-                                                    if selected_unit.get_untracked() != assigned {
-                                                        set_selected_unit.set(assigned.clone());
-                                                    }
-                                                    opts.push(SelectOption {
-                                                        value: assigned.clone(),
-                                                        label: assigned,
-                                                        dot_class: Some("success".to_string()),
-                                                    });
-                                                }
-                                                view! {
-                                                    <NativeSelect
-                                                        id="workspace-unit-select"
-                                                        aria_label="Pilih Unit"
-                                                        options=opts
-                                                        value=selected_unit
-                                                        on_change=on_select_unit
-                                                    />
-                                                }
-                                            }}
-                                            <span class="chip neutral tabular-nums">
-                                                {move || format!("{} • {}", selected_unit.get(), selected_year.get())}
-                                            </span>
-                                        </div>
-                                        </div>
-                                        <Show when=move || active_modal_spec.get().is_some()>
-                                            <button
-                                                type="button"
-                                                class="btn primary"
-                                                on:click=move |_| set_form_modal_open.set(true)
-                                            >
-                                                {move || active_modal_spec.get().map(|m| m.action_label).unwrap_or_default()}
-                                            </button>
-                                        </Show>
-                                    </div>
+                                    {move || {
+                                        let slug_now = route.get().slug;
+                                        let show_unit_select = is_sa
+                                            && matches!(slug_now.as_str(), "dashboard" | "spm");
+                                        let has_modal = active_modal_spec.get().is_some();
+                                        (show_unit_select || has_modal).then(|| view! {
+                                            <div class="aureka-page-action-bar">
+                                                <Show when=move || show_unit_select>
+                                                    <div class="context-bar" role="region" aria-label="Filter unit kerja" style="flex:1;margin:0">
+                                                        <div class="ctx-chips">
+                                                        {move || {
+                                                            let cat = catalog.get();
+                                                            let mut opts: Vec<SelectOption> = Vec::new();
+                                                            opts.push(SelectOption {
+                                                                value: "Semua Unit".to_string(),
+                                                                label: format!("Semua Unit ({} unit)", cat.rooms.len()),
+                                                                dot_class: Some("info".to_string()),
+                                                            });
+                                                            for rm in &cat.rooms {
+                                                                opts.push(SelectOption {
+                                                                    value: rm.name.clone(),
+                                                                    label: rm.name.clone(),
+                                                                    dot_class: Some("success".to_string()),
+                                                                });
+                                                            }
+                                                            view! {
+                                                                <NativeSelect
+                                                                    id="workspace-unit-select"
+                                                                    aria_label="Pilih Unit"
+                                                                    options=opts
+                                                                    value=selected_unit
+                                                                    on_change=on_select_unit
+                                                                />
+                                                            }
+                                                        }}
+                                                        </div>
+                                                    </div>
+                                                </Show>
+                                                <Show when=move || active_modal_spec.get().is_some()>
+                                                    <button
+                                                        type="button"
+                                                        class="btn primary"
+                                                        on:click=move |_| set_form_modal_open.set(true)
+                                                    >
+                                                        {move || active_modal_spec.get().map(|m| m.action_label).unwrap_or_default()}
+                                                    </button>
+                                                </Show>
+                                            </div>
+                                        })
+                                    }}
 
                                     {move || {
                                         let r = route.get();
@@ -1115,42 +1623,57 @@ pub fn AurekaApp() -> impl IntoView {
                                         match r.slug.as_str() {
                                             "dashboard-exec" => domain_view(
                                                 "Ringkasan Eksekutif",
-                                                "aureka_quality.quality_records & aureka_automation.daily_reports",
+                                                "Dalam persiapan integrasi",
                                                 "Ringkasan eksekutif capaian mutu, keselamatan pasien, dan kinerja rumah sakit periode berjalan.",
                                             ),
-                                            "patients-overview" => domain_view(
-                                                "Ikhtisar Register Pasien",
-                                                "aureka_quality.v_register_pasien_index (READ-ONLY VIEW)",
-                                                "Ikhtisar episode pasien yang diturunkan langsung (read-only) dari Logbook Indikator tanpa duplikasi tabel.",
-                                            ),
+                                            "patients-overview" => {
+                                                let rooms_vec: Vec<(i64, String)> = catalog
+                                                    .get()
+                                                    .rooms
+                                                    .into_iter()
+                                                    .map(|rm| (rm.id, rm.name))
+                                                    .collect();
+                                                view! {
+                                                    <crate::patient_register_workspace::PatientRegisterOverview
+                                                        api_origin=api_origin().to_string()
+                                                        auth_token=user_token.clone()
+                                                        rooms=rooms_vec
+                                                        is_superadmin=is_sa
+                                                        default_room_id=user_room_id
+                                                        synced_year=selected_year
+                                                        synced_unit=selected_unit
+                                                    />
+                                                }
+                                                .into_any()
+                                            }
                                             "clinical-overview" => domain_view(
                                                 "Ikhtisar Kinerja Klinis",
-                                                "aureka_quality.clinical_pathway_audits, audit_medis, oppe_assessments",
+                                                "Dalam persiapan integrasi",
                                                 "Ringkasan kepatuhan Clinical Pathway, audit pelayanan kedokteran, dan evaluasi kinerja klinis (OPPE/FPPE).",
                                             ),
                                             "pmkp-overview" => domain_view(
                                                 "Ikhtisar Mutu & Keselamatan (PMKP)",
-                                                "aureka_quality.quality_records, aureka_patient_safety.incidents, aureka_risk.risk_register",
+                                                "Dalam persiapan integrasi",
                                                 "Ikhtisar terpadu indikator mutu (INM, IMPRS, IMPU), insiden keselamatan pasien, dan profil risiko.",
                                             ),
                                             "ops-overview" => domain_view(
                                                 "Ikhtisar Operasional & SDM",
-                                                "aureka_quality.spm_indicators & aureka_quality.staff_directory",
+                                                "Dalam persiapan integrasi",
                                                 "Ringkasan capaian Standar Pelayanan Minimal (SPM) dan sebaran sumber daya manusia.",
                                             ),
                                             "diklat-overview" => domain_view(
                                                 "Ikhtisar Diklat & Kompetensi",
-                                                "aureka_system.education_events & education_certificates",
+                                                "Dalam persiapan integrasi",
                                                 "Ringkasan pengembangan profesi, peserta didik, dan register sertifikat otomatis AUREKA.",
                                             ),
                                             "gov-overview" => domain_view(
                                                 "Ikhtisar Tata Kelola & Regulasi",
-                                                "aureka_system.controlled_documents & standard_operating_procedures",
+                                                "Dalam persiapan integrasi",
                                                 "Ringkasan status Surat Keputusan (SK), Prosedur Operasional (SPO), dan profil rumah sakit.",
                                             ),
                                             "exec-overview" => domain_view(
                                                 "Ikhtisar Direksi & Dewas",
-                                                "aureka_governance.recommendations, actions, action_evaluations",
+                                                "Dalam persiapan integrasi",
                                                 "Ringkasan disposisi pimpinan, progres tindak lanjut, dan hasil evaluasi tindak lanjut.",
                                             ),
                                             "settings-system" => view! {
@@ -1163,49 +1686,84 @@ pub fn AurekaApp() -> impl IntoView {
                                                         on_toggle=Callback::new(move |v| set_compact_density.set(v))
                                                     />
                                                     <div style="margin-top:16px;font-size:12.5px;color:var(--muted)">
-                                                        <div>{format!("Gateway API: {}", api_origin())}</div>
-                                                        <div>{format!("Role Aktif: {user_role}")}</div>
-                                                        <div>{move || format!("Status Database: {}", neon_status.get())}</div>
+                                                        <div>{format!("Peran Aktif: {user_role_label}")}</div>
+                                                        <div>{move || format!("Status Layanan: {}", neon_status.get())}</div>
                                                     </div>
                                                 </section>
                                             }.into_any(),
-                                            "patient-directory" => view! {
-                                                <crate::patient_aggregate::PatientAggregate/>
-                                            }.into_any(),
-                                            "patient-patterns" | "realcost" => {
-                                                if tab == "realcost" {
-                                                    view! { <crate::realcost_workspace::RealcostWorkspace/> }.into_any()
-                                                } else {
-                                                    view! { <crate::patient_patterns::PatientPatterns section=tab/> }.into_any()
+                                            "patient-directory" => {
+                                                let rooms_vec: Vec<(i64, String)> = catalog
+                                                    .get()
+                                                    .rooms
+                                                    .into_iter()
+                                                    .map(|rm| (rm.id, rm.name))
+                                                    .collect();
+                                                view! {
+                                                    <crate::patient_register_workspace::PatientDirectoryLive
+                                                        api_origin=api_origin().to_string()
+                                                        auth_token=user_token.clone()
+                                                        rooms=rooms_vec
+                                                        is_superadmin=is_sa
+                                                        default_room_id=user_room_id
+                                                        synced_year=selected_year
+                                                        synced_unit=selected_unit
+                                                    />
                                                 }
+                                                .into_any()
+                                            }
+                                            "patient-patterns" | "realcost" => {
+                                                let rooms_vec: Vec<(i64, String)> = catalog
+                                                    .get()
+                                                    .rooms
+                                                    .into_iter()
+                                                    .map(|rm| (rm.id, rm.name))
+                                                    .collect();
+                                                let section = if r.slug == "realcost" && tab.is_empty() {
+                                                    "realcost".to_string()
+                                                } else {
+                                                    tab
+                                                };
+                                                view! {
+                                                    <crate::patient_register_workspace::PatientPatternsLive
+                                                        section=section
+                                                        api_origin=api_origin().to_string()
+                                                        auth_token=user_token.clone()
+                                                        rooms=rooms_vec
+                                                        is_superadmin=is_sa
+                                                        default_room_id=user_room_id
+                                                        synced_year=selected_year
+                                                        synced_unit=selected_unit
+                                                    />
+                                                }
+                                                .into_any()
                                             }
                                             "clinical-pathway" => {
                                                 if tab == "ppk" {
                                                     domain_view(
                                                         "Panduan Praktek Klinis",
-                                                        "aureka_system.controlled_documents (doc_type = PPK)",
-                                                        "Modul permanen Panduan Praktek Klinis siap dihubungkan ke tabel dokumen terkendali Neon tanpa tumpang tindih dengan Sekretariat.",
+                                                        "Dalam persiapan integrasi",
+                                                        "Kelola dan pantau Panduan Praktik Klinis (PPK) RSUD Sultan Syarif Mohamad Alkadrie.",
                                                     )
                                                 } else {
                                                     view! { <crate::clinical_workspace::ClinicalWorkspace slug=r.id.clone() search=clinical_search/> }.into_any()
                                                 }
                                             }
                                             "clinical-death" => view! {
-                                                <crate::clinical_audit_workspace::ClinicalAuditWorkspace section=tab/>
+                                                <crate::clinical_audit_workspace::ClinicalAuditWorkspace section=tab production=true/>
                                             }.into_any(),
                                             "clinical-performance" => match tab.as_str() {
                                                 "oppe" => domain_view(
                                                     "Formulir OPPE",
-                                                    "aureka_quality.oppe_assessments",
-                                                    "Modul permanen Formulir OPPE siap dihubungkan ke skema aureka_quality.oppe_assessments dan oppe_indicator_rules.",
+                                                    "Dalam persiapan integrasi",
+                                                    "Kelola formulir penilaian kinerja klinis berkelanjutan (OPPE) staf medis RSUD Sultan Syarif Mohamad Alkadrie.",
                                                 ),
                                                 "fppe" => view! {
-                                                    <crate::workforce_workspace::WorkforceWorkspace section="fppe".to_string()/>
+                                                    <crate::workforce_workspace::WorkforceWorkspace section="fppe".to_string() production=true/>
                                                 }.into_any(),
                                                 _ => domain_view(
                                                     "Direktori Kinerja Klinis",
-                                                    "aureka_quality.oppe_assessments & oppe_fppe_evaluations",
-                                                    "Modul permanen Direktori Kinerja Klinis siap dihubungkan ke rekap OPPE dan FPPE di Neon.",
+                                                    "Dalam persiapan integrasi",
+                                                    "Pantau rekapitulasi evaluasi kinerja klinis (OPPE dan FPPE) staf medis secara berkala.",
                                                 ),
                                             },
                                             "safety" => view! {
@@ -1215,6 +1773,7 @@ pub fn AurekaApp() -> impl IntoView {
                                                     api_origin=api_origin().to_string()
                                                     auth_token=active_sess.token.clone()
                                                     default_unit=selected_unit.get_untracked()
+                                                    production=true
                                                 />
                                             }.into_any(),
                                             "risk" => view! {
@@ -1223,106 +1782,113 @@ pub fn AurekaApp() -> impl IntoView {
                                             "secretariat" => {
                                                 let is_surat = tab == "surat";
                                                 view! {
-                                                    <crate::secretariat_workspace::SecretariatWorkspace invitations=is_surat/>
+                                                    <crate::secretariat_workspace::SecretariatWorkspace invitations=is_surat production=true/>
                                                 }
                                                 .into_any()
                                             }
                                             "executive-disposisi" => domain_view(
                                                 "Disposisi Direktur dan Dewan Pengawas",
-                                                "aureka_governance.actions (disposisi)",
-                                                "Modul permanen Disposisi siap dihubungkan ke tabel disposisi pada skema aureka_governance.",
+                                                "Dalam persiapan integrasi",
+                                                "Catat dan pantau disposisi Direktur serta Dewan Pengawas beserta status tindak lanjutnya.",
                                             ),
                                             "program-rtl" => view! {
-                                                <crate::program_workspace::ProgramWorkspace section="programs".to_string()/>
+                                                <crate::program_workspace::ProgramWorkspace section="programs".to_string() production=true/>
                                             }.into_any(),
                                             "executive-rtl" => view! {
-                                                <crate::program_workspace::ProgramWorkspace section="rtl".to_string()/>
+                                                <crate::program_workspace::ProgramWorkspace section="rtl".to_string() production=true/>
                                             }.into_any(),
                                             "staff" => view! {
-                                                <crate::workforce_workspace::WorkforceWorkspace section=tab/>
+                                                <crate::workforce_workspace::WorkforceWorkspace section=tab production=true/>
                                             }.into_any(),
                                             "training-iht" => match tab.as_str() {
                                                 "training" => view! {
-                                                    <crate::workforce_workspace::WorkforceWorkspace section="training".to_string()/>
+                                                    <crate::workforce_workspace::WorkforceWorkspace section="training".to_string() production=true/>
                                                 }.into_any(),
                                                 _ => domain_view(
                                                     "Pelatihan Lainnya",
-                                                    "aureka_system.education_events (non-IHT)",
-                                                    "Modul permanen Pelatihan Lainnya siap dihubungkan ke tabel aureka_system.education_events.",
+                                                    "Dalam persiapan integrasi",
+                                                    "Kelola kegiatan pelatihan eksternal dan pengembangan kompetensi staf rumah sakit.",
                                                 ),
                                             },
                                             "training-orientation" => match tab.as_str() {
                                                 "orientation" => view! {
-                                                    <crate::workforce_workspace::WorkforceWorkspace section="orientation".to_string()/>
+                                                    <crate::workforce_workspace::WorkforceWorkspace section="orientation".to_string() production=true/>
                                                 }.into_any(),
                                                 "students" => domain_view(
                                                     "Direktori Mahasiswa",
-                                                    "aureka_system.education_participants",
-                                                    "Modul permanen Direktori Mahasiswa siap dihubungkan ke tabel aureka_system.education_participants.",
+                                                    "Dalam persiapan integrasi",
+                                                    "Kelola direktori peserta didik, mahasiswa praktik, dan rotasi klinis di RSUD Sultan Syarif Mohamad Alkadrie.",
                                                 ),
                                                 _ => domain_view(
                                                     "Pendidikan dan Penelitian",
-                                                    "aureka_system.education_events & education_assessments",
-                                                    "Modul permanen Pendidikan dan Penelitian siap dihubungkan ke skema pendidikan Neon.",
+                                                    "Dalam persiapan integrasi",
+                                                    "Pantau kegiatan pendidikan klinis, penelitian, dan evaluasi pembelajaran di rumah sakit.",
                                                 ),
                                             },
                                             "certificates" => domain_view(
                                                 "Direktori Sertifikat",
-                                                "aureka_system.education_certificates",
-                                                "Modul permanen Direktori Sertifikat siap dihubungkan ke tabel aureka_system.education_certificates.",
+                                                "Dalam persiapan integrasi",
+                                                "Register sertifikat pelatihan dan orientasi yang diterbitkan secara terpusat di AUREKA.",
                                             ),
                                             "regulasi-sk" => match tab.as_str() {
                                                 "form-sk" => domain_view(
                                                     "Formulir SK Direktur",
-                                                    "aureka_system.controlled_documents (doc_type = SK)",
-                                                    "Modul permanen Formulir SK siap dihubungkan ke tabel dokumen terkendali Neon.",
+                                                    "Dalam persiapan integrasi",
+                                                    "Catat dan arsipkan Surat Keputusan (SK) Direktur RSUD Sultan Syarif Mohamad Alkadrie.",
                                                 ),
                                                 _ => domain_view(
                                                     "Direktori SK Direktur",
-                                                    "aureka_system.controlled_documents (doc_type = SK)",
-                                                    "Modul permanen Direktori SK siap dihubungkan ke tabel dokumen terkendali Neon.",
+                                                    "Dalam persiapan integrasi",
+                                                    "Kelola dan telusuri direktori Surat Keputusan (SK) Direktur yang berlaku.",
                                                 ),
                                             },
                                             "regulasi-spo" => match tab.as_str() {
                                                 "form-spo" => domain_view(
                                                     "Formulir SPO",
-                                                    "aureka_system.controlled_documents (doc_type = SPO)",
-                                                    "Modul permanen Formulir SPO siap dihubungkan ke tabel dokumen terkendali Neon.",
+                                                    "Dalam persiapan integrasi",
+                                                    "Susun dan catat Standar Prosedur Operasional (SPO) unit kerja secara terkendali.",
                                                 ),
                                                 _ => domain_view(
                                                     "Direktori SPO",
-                                                    "aureka_system.controlled_documents (doc_type = SPO)",
-                                                    "Modul permanen Direktori SPO siap dihubungkan ke tabel dokumen terkendali Neon.",
+                                                    "Dalam persiapan integrasi",
+                                                    "Kelola dan telusuri direktori Standar Prosedur Operasional (SPO) aktif lintas unit.",
                                                 ),
                                             },
                                             "regulasi-profil" => match tab.as_str() {
                                                 "profil-rs" => domain_view(
                                                     "Profil Rumah Sakit",
-                                                    "aureka_system.app_settings & public.master_rooms",
-                                                    "Modul permanen Profil Rumah Sakit siap dihubungkan ke metadata rumah sakit dan unit di Neon.",
+                                                    "Dalam persiapan integrasi",
+                                                    "Informasi profil institusi, layanan unggulan, dan struktur unit kerja RSUD Sultan Syarif Mohamad Alkadrie.",
                                                 ),
                                                 "profil-mutu" => domain_view(
                                                     "Profil Indikator Mutu",
-                                                    "aureka_quality.indicator_profiles",
-                                                    "Modul permanen Profil Indikator Mutu siap dihubungkan ke tabel aureka_quality.indicator_profiles.",
+                                                    "Dalam persiapan integrasi",
+                                                    "Kelola profil definisi operasional, numerator, denominator, dan target indikator mutu.",
                                                 ),
                                                 _ => domain_view(
                                                     "Profil Risiko",
-                                                    "aureka_risk.risk_register",
-                                                    "Modul permanen Profil Risiko siap dihubungkan ke tabel aureka_risk.risk_register.",
+                                                    "Dalam persiapan integrasi",
+                                                    "Pantau profil risiko rumah sakit, tingkat paparan, dan prioritas mitigasi lintas unit.",
                                                 ),
                                             },
                                             "insights" => view! {
-                                                <crate::insights_workspace::InsightsWorkspace/>
+                                                <crate::insights_workspace::InsightsWorkspace production=true/>
                                             }.into_any(),
                                             "nara" => view! {
-                                                <crate::nara_workspace::NaraWorkspace/>
+                                                <crate::nara_workspace::NaraWorkspace production=true/>
                                             }.into_any(),
                                             "settings-account" => view! {
-                                                <crate::account_workspace::AccountWorkspace section="profile".to_string()/>
+                                                <crate::account_workspace::AccountWorkspace
+                                                    section="profile".to_string()
+                                                    production=true
+                                                    user_display_name=user_display_name.clone()
+                                                    user_email=user_email.clone()
+                                                    user_role=user_role_label.clone()
+                                                    unit_label=selected_unit.get_untracked()
+                                                />
                                             }.into_any(),
                                             "dashboard" if tab == "pelaporan-unit" => view! {
-                                                <crate::insights_workspace::InsightsWorkspace/>
+                                                <crate::insights_workspace::InsightsWorkspace production=true/>
                                             }.into_any(),
                                             "quality" => {
                                                 let rooms_sig = Signal::derive(move || {
@@ -1588,7 +2154,7 @@ pub fn AurekaApp() -> impl IntoView {
                                                         <div class="empty-state">
                                                             <Icon name="file-text" size=20/>
                                                             <h3 style="margin:8px 0 4px;font-size:15px">"Belum ada indikator untuk unit & tahun ini"</h3>
-                                                            <p class="hint">"Pilih unit/tahun lain atau klik 'Muat Ulang Neon'."</p>
+                                                            <p class="hint">"Pilih unit/tahun lain atau klik 'Muat Ulang Data'."</p>
                                                         </div>
                                                     }.into_any()
                                                 } else {
