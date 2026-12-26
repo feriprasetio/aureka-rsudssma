@@ -21,12 +21,39 @@ use web_sys::wasm_bindgen::JsCast;
 use web_sys::wasm_bindgen::closure::Closure;
 
 const DEFAULT_API_ORIGIN: &str = "https://aureka-github-auth.feri-prasetio.workers.dev";
+const DEFAULT_NEON_AUTH_URL: &str =
+    "https://ep-bold-mode-bip987bx.neonauth.c-5.ap-southeast-1.aws.neon.tech/aureka_identity/auth";
 
 fn api_origin() -> &'static str {
     match option_env!("AUREKA_API_ORIGIN") {
         Some(v) if !v.is_empty() => v,
         _ => DEFAULT_API_ORIGIN,
     }
+}
+
+fn neon_auth_url() -> &'static str {
+    match option_env!("AUREKA_NEON_AUTH_URL") {
+        Some(v) if !v.is_empty() => v,
+        _ => DEFAULT_NEON_AUTH_URL,
+    }
+}
+
+fn is_jwt(value: &str) -> bool {
+    if value.len() > 8192 {
+        return false;
+    }
+    let mut parts = value.split('.');
+    let valid_part = |p: Option<&str>| {
+        p.is_some_and(|s| {
+            !s.is_empty()
+                && s.bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+        })
+    };
+    valid_part(parts.next())
+        && valid_part(parts.next())
+        && valid_part(parts.next())
+        && parts.next().is_none()
 }
 
 const THEMES: &[(&str, &str)] = &[
@@ -536,6 +563,89 @@ pub fn AurekaApp() -> impl IntoView {
     // Scrub any legacy bearer token left in sessionStorage from older builds.
     session_remove("aureka-session-token");
 
+    // Restore active session on HTTPS origins via Neon Better Auth HttpOnly cookie
+    // (no bearer token stored in sessionStorage/localStorage).
+    Effect::new(move |_| {
+        let is_https = web_sys::window()
+            .and_then(|w| w.location().protocol().ok())
+            .is_some_and(|p| p == "https:");
+        if !is_https || session.get_untracked().is_some() {
+            return;
+        }
+        spawn_local(async move {
+            let token_url = format!("{}/token", neon_auth_url());
+            let Ok(tok_resp) = Request::get(&token_url)
+                .credentials(web_sys::RequestCredentials::Include)
+                .send()
+                .await
+            else {
+                return;
+            };
+            if !tok_resp.ok() {
+                return;
+            }
+            let Ok(tok_val) = tok_resp.json::<Value>().await else {
+                return;
+            };
+            let Some(jwt) = tok_val
+                .get("token")
+                .and_then(Value::as_str)
+                .filter(|t| is_jwt(t))
+            else {
+                return;
+            };
+            let session_url = format!("{}/api/v1/managed/session", api_origin());
+            let Ok(resp) = Request::post(&session_url)
+                .header("Authorization", &format!("Bearer {jwt}"))
+                .send()
+                .await
+            else {
+                return;
+            };
+            if !resp.ok() {
+                return;
+            }
+            let Ok(val) = resp.json::<Value>().await else {
+                return;
+            };
+            let token = val
+                .get("access_token")
+                .or_else(|| val.get("token"))
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_string();
+            if token.is_empty() {
+                return;
+            }
+            let email = val
+                .get("session")
+                .and_then(|s| s.get("email"))
+                .or_else(|| val.get("email"))
+                .and_then(Value::as_str)
+                .unwrap_or("Pengguna AUREKA")
+                .to_string();
+            let role = val
+                .get("session")
+                .and_then(|s| s.get("role_code"))
+                .or_else(|| val.get("role_code"))
+                .and_then(Value::as_str)
+                .unwrap_or("STAFF")
+                .to_string();
+            let primary_room_id = val
+                .get("session")
+                .and_then(|s| i64_any(s, &["primary_room_id", "room_id"]))
+                .or_else(|| i64_any(&val, &["primary_room_id", "room_id"]));
+            set_session.set(Some(LiveSession {
+                email,
+                role,
+                primary_room_id,
+                token: token.clone(),
+            }));
+            set_neon_status.set("Sesi aktif".to_string());
+            fetch_neon_catalog(token);
+        });
+    });
+
     let toggle_sidebar_desktop = move || {
         set_sidebar_collapsed.update(|v| {
             *v = !*v;
@@ -709,71 +819,173 @@ pub fn AurekaApp() -> impl IntoView {
             set_auth_error.set(Some("Email dan kata sandi wajib diisi.".to_string()));
             return;
         }
+        if !email.contains('@') {
+            set_auth_error.set(Some(
+                "Gunakan alamat email RSUD SSMA yang terdaftar untuk masuk.".to_string(),
+            ));
+            return;
+        }
         set_auth_busy.set(true);
         set_auth_error.set(None);
         spawn_local(async move {
-            let url = format!("{}/api/v1/managed/username-login", api_origin());
-            let body = json!({ "username": email, "password": password });
-            let req = Request::post(&url)
+            let sign_in_url = format!("{}/sign-in/email", neon_auth_url());
+            let body = json!({ "email": email, "password": password });
+            let req = Request::post(&sign_in_url)
+                .credentials(web_sys::RequestCredentials::Include)
                 .header("Content-Type", "application/json")
                 .body(body.to_string());
-            match req {
-                Ok(built) => match built.send().await {
-                    Ok(resp) if resp.ok() => {
-                        if let Ok(val) = resp.json::<Value>().await {
-                            let token = val
-                                .get("access_token")
-                                .or_else(|| val.get("token"))
-                                .and_then(|v| v.as_str())
-                                .unwrap_or_default()
-                                .to_string();
-                            let role = val
-                                .get("session")
-                                .and_then(|s| s.get("role_code"))
-                                .or_else(|| val.get("role_code"))
-                                .and_then(|v| v.as_str())
-                                .unwrap_or("STAFF")
-                                .to_string();
-                            let primary_room_id = val
-                                .get("session")
-                                .and_then(|s| i64_any(s, &["primary_room_id", "room_id"]))
-                                .or_else(|| i64_any(&val, &["primary_room_id", "room_id"]));
-                            if !token.is_empty() {
-                                set_session.set(Some(LiveSession {
-                                    email: email.clone(),
-                                    role,
-                                    primary_room_id,
-                                    token: token.clone(),
-                                }));
-                                set_auth_password.set(String::new());
-                                set_neon_status.set("Sesi aktif".to_string());
-                                fetch_neon_catalog(token);
-                                show_toast("Berhasil masuk ke AUREKA.");
-                            } else {
-                                set_auth_error.set(Some(
-                                    "Token sesi tidak diterima dari server.".to_string(),
-                                ));
-                            }
+            let Ok(built) = req else {
+                set_auth_error.set(Some("Gagal membentuk permintaan login.".to_string()));
+                set_auth_busy.set(false);
+                return;
+            };
+            let sign_in_resp = match built.send().await {
+                Ok(r) => r,
+                Err(_) => {
+                    set_auth_error.set(Some(
+                        "Tidak dapat menghubungi layanan autentikasi. Periksa koneksi internet Anda."
+                            .to_string(),
+                    ));
+                    set_auth_busy.set(false);
+                    return;
+                }
+            };
+            if !sign_in_resp.ok() {
+                let status = sign_in_resp.status();
+                let err_code = sign_in_resp
+                    .json::<Value>()
+                    .await
+                    .ok()
+                    .and_then(|v| v.get("code").and_then(|c| c.as_str()).map(str::to_string));
+                let msg = if err_code.as_deref() == Some("EMAIL_NOT_VERIFIED") {
+                    "Email belum diverifikasi. Periksa kotak masuk email Anda untuk aktivasi."
+                        .to_string()
+                } else if matches!(status, 400 | 401 | 403) {
+                    "Email atau kata sandi tidak valid. Periksa kembali kredensial Anda."
+                        .to_string()
+                } else if status == 429 {
+                    "Terlalu banyak percobaan masuk. Coba kembali beberapa saat lagi.".to_string()
+                } else {
+                    format!("Layanan autentikasi sedang sibuk (HTTP {status}). Coba kembali nanti.")
+                };
+                set_auth_error.set(Some(msg));
+                set_auth_busy.set(false);
+                return;
+            }
+
+            let mut provider_jwt = sign_in_resp
+                .headers()
+                .get("set-auth-jwt")
+                .filter(|v| is_jwt(v));
+
+            if let Ok(val) = sign_in_resp.json::<Value>().await
+                && provider_jwt.is_none()
+            {
+                provider_jwt = [
+                    val.get("access_token").and_then(Value::as_str),
+                    val.get("token").and_then(Value::as_str),
+                    val.get("session")
+                        .and_then(|s| s.get("access_token"))
+                        .and_then(Value::as_str),
+                    val.get("session")
+                        .and_then(|s| s.get("token"))
+                        .and_then(Value::as_str),
+                ]
+                .into_iter()
+                .flatten()
+                .find(|t| is_jwt(t))
+                .map(str::to_string);
+            }
+
+            if provider_jwt.is_none() {
+                let token_url = format!("{}/token", neon_auth_url());
+                if let Ok(tok_resp) = Request::get(&token_url)
+                    .credentials(web_sys::RequestCredentials::Include)
+                    .send()
+                    .await
+                    && tok_resp.ok()
+                    && let Ok(tok_val) = tok_resp.json::<Value>().await
+                {
+                    provider_jwt = tok_val
+                        .get("token")
+                        .and_then(Value::as_str)
+                        .filter(|t| is_jwt(t))
+                        .map(str::to_string);
+                }
+            }
+
+            let Some(jwt) = provider_jwt else {
+                set_auth_error.set(Some(
+                    "Token verifikasi identitas tidak diterima. Coba masuk kembali.".to_string(),
+                ));
+                set_auth_busy.set(false);
+                return;
+            };
+
+            let session_url = format!("{}/api/v1/managed/session", api_origin());
+            match Request::post(&session_url)
+                .header("Authorization", &format!("Bearer {jwt}"))
+                .send()
+                .await
+            {
+                Ok(resp) if resp.ok() => {
+                    if let Ok(val) = resp.json::<Value>().await {
+                        let token = val
+                            .get("access_token")
+                            .or_else(|| val.get("token"))
+                            .and_then(|v| v.as_str())
+                            .unwrap_or_default()
+                            .to_string();
+                        let role = val
+                            .get("session")
+                            .and_then(|s| s.get("role_code"))
+                            .or_else(|| val.get("role_code"))
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("STAFF")
+                            .to_string();
+                        let primary_room_id = val
+                            .get("session")
+                            .and_then(|s| i64_any(s, &["primary_room_id", "room_id"]))
+                            .or_else(|| i64_any(&val, &["primary_room_id", "room_id"]));
+                        if !token.is_empty() {
+                            set_session.set(Some(LiveSession {
+                                email: email.clone(),
+                                role,
+                                primary_room_id,
+                                token: token.clone(),
+                            }));
+                            set_auth_password.set(String::new());
+                            set_neon_status.set("Sesi aktif".to_string());
+                            fetch_neon_catalog(token);
+                            show_toast("Berhasil masuk ke AUREKA.");
                         } else {
-                            set_auth_error.set(Some(
-                                "Respons autentikasi tidak dapat diproses.".to_string(),
-                            ));
+                            set_auth_error
+                                .set(Some("Token sesi tidak diterima dari server.".to_string()));
                         }
-                    }
-                    Ok(resp) => {
-                        let status = resp.status();
-                        set_auth_error.set(Some(format!(
-                            "Gagal masuk (HTTP {status}). Periksa email dan kata sandi Anda."
-                        )));
-                    }
-                    Err(_) => {
+                    } else {
                         set_auth_error.set(Some(
-                            "Tidak dapat menghubungi gateway Cloudflare Worker / Neon.".to_string(),
+                            "Respons autentikasi tidak dapat diproses.".to_string(),
                         ));
                     }
-                },
+                }
+                Ok(resp) => {
+                    let status = resp.status();
+                    let msg = if matches!(status, 401 | 403) {
+                        "Email terverifikasi, namun akun belum terhubung atau aktif di AUREKA RSUD SSMA. Hubungi Komite PMKP."
+                            .to_string()
+                    } else if status == 429 {
+                        "Terlalu banyak percobaan masuk. Coba kembali beberapa saat lagi."
+                            .to_string()
+                    } else {
+                        format!("Gagal membuka sesi AUREKA (HTTP {status}). Coba kembali nanti.")
+                    };
+                    set_auth_error.set(Some(msg));
+                }
                 Err(_) => {
-                    set_auth_error.set(Some("Gagal membentuk permintaan login.".to_string()));
+                    set_auth_error.set(Some(
+                        "Tidak dapat menghubungi layanan sesi AUREKA. Periksa koneksi internet Anda."
+                            .to_string(),
+                    ));
                 }
             }
             set_auth_busy.set(false);
@@ -784,7 +996,7 @@ pub fn AurekaApp() -> impl IntoView {
         ev.prevent_default();
         let email = auth_email.get_untracked().trim().to_string();
         let password = auth_password.get_untracked();
-        if email.is_empty() || password.len() < 8 {
+        if !email.contains('@') || password.len() < 8 {
             set_auth_error.set(Some(
                 "Masukkan email yang valid dan kata sandi minimal 8 karakter.".to_string(),
             ));
@@ -794,9 +1006,20 @@ pub fn AurekaApp() -> impl IntoView {
         set_auth_error.set(None);
         set_auth_notice.set(None);
         spawn_local(async move {
-            let url = format!("{}/api/v1/managed/registration", api_origin());
-            let body = json!({ "email": email, "password": password });
+            let derived_name = email
+                .split('@')
+                .next()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .unwrap_or("Pengguna AUREKA");
+            let url = format!("{}/sign-up/email", neon_auth_url());
+            let body = json!({
+                "email": email,
+                "password": password,
+                "name": derived_name,
+            });
             let req = Request::post(&url)
+                .credentials(web_sys::RequestCredentials::Include)
                 .header("Content-Type", "application/json")
                 .body(body.to_string());
             match req {
@@ -815,7 +1038,8 @@ pub fn AurekaApp() -> impl IntoView {
                     }
                     Err(_) => {
                         set_auth_error.set(Some(
-                            "Tidak dapat menghubungi gateway Cloudflare Worker / Neon.".to_string(),
+                            "Tidak dapat menghubungi layanan autentikasi. Periksa koneksi internet Anda."
+                                .to_string(),
                         ));
                     }
                 },
@@ -834,15 +1058,23 @@ pub fn AurekaApp() -> impl IntoView {
         set_session.set(None);
         set_catalog.set(LiveCatalog::default());
         set_neon_status.set("Menunggu autentikasi".to_string());
-        if let Some(token) = tok {
-            spawn_local(async move {
+        spawn_local(async move {
+            if let Some(token) = tok {
                 let url = format!("{}/api/v1/managed/logout", api_origin());
                 let _ = Request::post(&url)
                     .header("Authorization", &format!("Bearer {token}"))
                     .send()
                     .await;
-            });
-        }
+            }
+            let sign_out_url = format!("{}/sign-out", neon_auth_url());
+            if let Ok(req) = Request::post(&sign_out_url)
+                .credentials(web_sys::RequestCredentials::Include)
+                .header("Content-Type", "application/json")
+                .body("{}")
+            {
+                let _ = req.send().await;
+            }
+        });
         show_toast("Anda telah keluar dari sesi AUREKA.");
     };
 
