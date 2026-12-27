@@ -9,7 +9,7 @@ use std::time::Duration;
 use worker::{Delay, Env, Method, Request, Response, Result};
 
 const BINDING: &str = "WORKSHEET_HYPERDRIVE";
-const MAX_BODY: usize = 32_768;
+const MAX_BODY: usize = 262_144;
 const LIMIT_BYTES: usize = 2_097_152;
 const WORKSHEET_ROLE_CHECK: &str = "SELECT current_database()='neondb' AND current_user='aureka_worksheet_runtime' AND NOT rolsuper AND NOT rolbypassrls AND NOT rolcreaterole FROM pg_roles WHERE rolname=current_user";
 
@@ -87,6 +87,8 @@ async fn run_authed_rpc(
         Some(401) => Err(AuthError::Denied),
         Some(403) => Ok((json!({"error":"forbidden"}), 403)),
         Some(404) => Ok((data, 404u16)),
+        Some(409) => Ok((data, 409u16)),
+        Some(422) => Ok((data, 422u16)),
         Some(429) => Ok((data, 429u16)),
         _ => Err(AuthError::Unavailable),
     }

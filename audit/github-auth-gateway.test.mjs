@@ -537,3 +537,71 @@ test("10 platform engine routes: public no-JWT endpoints, HSOPSC query, and X-Au
   }
 });
 
+test("Wave 3 (0007) enterprise routes: security, accreditation, exports, comms/RSVP, anti-503 422/409 preservation, and Cron",async()=>{
+  const wave3Routes=[
+    ["/api/v1/security/phi-access","POST","rpc_security_log_phi_access"],
+    ["/api/v1/security/export-log","POST","rpc_security_log_export"],
+    ["/api/v1/security/audit-dashboard","GET","rpc_security_audit_dashboard"],
+    ["/api/v1/security/audit-dashboard","POST","rpc_security_audit_dashboard"],
+    ["/api/v1/accreditation/matrix","POST","rpc_accreditation_matrix"],
+    ["/api/v1/accreditation/ep-update","POST","rpc_accreditation_ep_update"],
+    ["/api/v1/accreditation/export-bundle","POST","rpc_accreditation_export_bundle"],
+    ["/api/v1/exports/external","POST","rpc_export_external_report"],
+    ["/api/v1/comms/inbox","GET","rpc_comms_inbox_list"],
+    ["/api/v1/comms/inbox","POST","rpc_comms_inbox_list"],
+    ["/api/v1/comms/announce","POST","rpc_comms_send_announcement"],
+    ["/api/v1/comms/message","POST","rpc_comms_send_message"],
+    ["/api/v1/comms/mark-read","POST","rpc_comms_mark_read"],
+    ["/api/v1/comms/read-receipts","POST","rpc_comms_announcement_read_receipts"],
+    ["/api/v1/comms/invitations/dispatch","POST","rpc_comms_dispatch_meeting_invitations"],
+    ["/api/v1/comms/invitations/rsvp","POST","rpc_comms_rsvp_invitation"],
+    ["/api/v1/cron/alerts/run","POST","rpc_cron_generate_alerts_authed"],
+  ];
+  for(const [path,method] of wave3Routes){
+    const pre=await gateway.fetch(req(path,"OPTIONS",{"Access-Control-Request-Method":method,"Access-Control-Request-Headers":"authorization, content-type"}),{});
+    assert.equal(pre.status,204,`Wave 3 OPTIONS failed for ${method} ${path}`);
+  }
+  const origFetch=globalThis.fetch;
+  const seen=[];
+  let mockStatus=200;
+  globalThis.fetch=async(url,init)=>{
+    const body=JSON.parse(init.body);
+    seen.push({url,query:body.query,params:body.params});
+    return Response.json({rows:[[JSON.stringify({status:mockStatus,ok:mockStatus===200,phi_detected:mockStatus===422})]]});
+  };
+  try{
+    const env={WORKSHEET_DATABASE_URL:"postgresql://aureka_worksheet_runtime:secret@ep-test-1.c-5.ap-southeast-1.aws.neon.tech/neondb"};
+    const auth="Bearer "+"f".repeat(64);
+    for(const [path,method,rpc] of wave3Routes){
+      const init=method==="GET"
+        ? {method,headers:{Origin:origin,Authorization:auth}}
+        : {method,body:JSON.stringify({year:2026}),headers:{Origin:origin,"Content-Type":"application/json",Authorization:auth}};
+      const r=await gateway.fetch(new Request(host+path,init),env);
+      assert.equal(r.status,200,`Wave 3 call returned HTTP ${r.status} for ${method} ${path}`);
+      assert.ok(seen[seen.length-1].query.includes(`aureka_worksheets.${rpc}`),`expected ${rpc}`);
+    }
+    // Verify query params on audit-dashboard and comms inbox
+    assert.equal((await gateway.fetch(req("/api/v1/security/audit-dashboard?days=30","GET",{Authorization:auth}),env)).status,200);
+    assert.equal((await gateway.fetch(req("/api/v1/comms/inbox?filter=invitations","GET",{Authorization:auth}),env)).status,200);
+    // Anti-503 guarantee: 422 PHI warning and 409 conflict must NEVER become HTTP 503
+    mockStatus=422;
+    const phiResp=await gateway.fetch(new Request(host+"/api/v1/comms/message",{method:"POST",body:JSON.stringify({body:"NIK 6171010101900001"}),headers:{Origin:origin,"Content-Type":"application/json",Authorization:auth}}),env);
+    assert.equal(phiResp.status,422);
+    assert.equal((await phiResp.json()).phi_detected,true);
+    mockStatus=409;
+    const conflictResp=await gateway.fetch(new Request(host+"/api/v1/accreditation/ep-update",{method:"POST",body:JSON.stringify({ep_code:"PMKP 1 EP 1"}),headers:{Origin:origin,"Content-Type":"application/json",Authorization:auth}}),env);
+    assert.equal(conflictResp.status,409);
+    // Large 120 KiB bulk import payload must succeed (never 400 or 503)
+    mockStatus=200;
+    const largeBody=JSON.stringify({payload:"A".repeat(120000)});
+    const largeResp=await gateway.fetch(new Request(host+"/api/v1/imports/batches/stage-commit",{method:"POST",body:largeBody,headers:{Origin:origin,"Content-Type":"application/json","Content-Length":String(largeBody.length),Authorization:auth}}),env);
+    assert.equal(largeResp.status,200);
+    // Cron scheduled handler invokes rpc_cron_generate_alerts
+    await gateway.scheduled({},env);
+    assert.ok(seen[seen.length-1].query.includes("aureka_worksheets.rpc_cron_generate_alerts"));
+  }finally{
+    globalThis.fetch=origFetch;
+  }
+});
+
+

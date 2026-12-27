@@ -110,6 +110,23 @@ async fn persist(env: &Env, at: i64) -> R<bool> {
     Ok(inserted == 1)
 }
 
+async fn run_proactive_alerts(env: &Env) {
+    let Ok(h) = env.hyperdrive("WORKSHEET_HYPERDRIVE") else {
+        return;
+    };
+    if h.user() != "aureka_worksheet_runtime" || h.database() != "neondb" {
+        return;
+    }
+    if let Ok(client) = connect_binding(env, "WORKSHEET_HYPERDRIVE").await {
+        let _ = client
+            .query_one(
+                "SELECT aureka_worksheets.rpc_cron_generate_alerts('{}'::jsonb)::text",
+                &[],
+            )
+            .await;
+    }
+}
+
 #[event(scheduled)]
 async fn scheduled(event: ScheduledEvent, env: Env, _ctx: ScheduleContext) {
     if env
@@ -128,4 +145,5 @@ async fn scheduled(event: ScheduledEvent, env: Env, _ctx: ScheduleContext) {
     if persist(&env, at).await.is_err() {
         panic!("PMKP scheduled report unavailable");
     }
+    run_proactive_alerts(&env).await;
 }

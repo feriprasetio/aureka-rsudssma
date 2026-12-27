@@ -575,6 +575,9 @@ pub fn AurekaApp() -> impl IntoView {
     let (cmd_open, set_cmd_open) = signal(false);
     let (cmd_query, set_cmd_query) = signal(String::new());
     let (unread_count, set_unread_count) = signal(0usize);
+    let (comms_open, set_comms_open) = signal(false);
+    let (walkthrough_open, set_walkthrough_open) =
+        signal(storage_get("aureka-walkthrough-done").as_deref() != Some("1"));
     let (logout_confirm_open, set_logout_confirm_open) = signal(false);
     let (context_menu, set_context_menu) = signal(Option::<ContextMenuState>::None);
     let (toast, set_toast) = signal(Option::<ToastMessage>::None);
@@ -1496,9 +1499,8 @@ pub fn AurekaApp() -> impl IntoView {
                             selected_year=selected_year
                             on_select_year=on_select_year
                             unread_count=unread_count
-                            on_mark_all_read=Callback::new(move |_| {
-                                set_unread_count.set(0);
-                            })
+                            on_open_comms=Callback::new(move |_| set_comms_open.set(true))
+                            on_open_walkthrough=Callback::new(move |_| set_walkthrough_open.set(true))
                             on_navigate=on_navigate
                             theme=theme
                             on_select_theme=on_select_theme
@@ -1576,6 +1578,9 @@ pub fn AurekaApp() -> impl IntoView {
                                     .map(|rm| (rm.id, rm.name))
                                     .collect::<Vec<_>>()
                             });
+                            let comms_token = user_token.clone();
+                            let wt_token = user_token.clone();
+                            let wt_role = user_role_label.clone();
 
                             view! {
                                 <Show when=move || !current_tabs.get().is_empty()>
@@ -2097,6 +2102,15 @@ pub fn AurekaApp() -> impl IntoView {
                                                     api_origin=api_origin().to_string()
                                                     auth_token=user_token.clone()
                                                     selected_year=selected_year
+                                                    active_module_slug=r.slug.clone()
+                                                />
+                                            }
+                                            .into_any(),
+                                            "akreditasi" => view! {
+                                                <crate::enterprise_wave3_ui::AccreditationVaultPanel
+                                                    api_origin=api_origin().to_string()
+                                                    auth_token=user_token.clone()
+                                                    selected_year=selected_year
                                                 />
                                             }
                                             .into_any(),
@@ -2147,6 +2161,30 @@ pub fn AurekaApp() -> impl IntoView {
                                         }
                                     }}
                                 </main>
+                                <crate::comms_workspace::CommsDrawer
+                                    open=comms_open
+                                    on_close=Callback::new(move |_| set_comms_open.set(false))
+                                    api_origin=api_origin().to_string()
+                                    auth_token=comms_token
+                                    rooms=rooms_pairs
+                                    set_unread_count=set_unread_count
+                                />
+                                <crate::enterprise_wave3_ui::SessionIdleGuard
+                                    on_timeout=Callback::new(move |_| {
+                                        show_toast("Sesi ditutup otomatis demi keamanan data klinis.");
+                                        do_logout();
+                                    })
+                                />
+                                <crate::enterprise_wave3_ui::RoleWalkthroughModal
+                                    open=walkthrough_open
+                                    user_role=Signal::derive({
+                                        let rl = wt_role.clone();
+                                        move || rl.clone()
+                                    })
+                                    api_origin=api_origin().to_string()
+                                    auth_token=wt_token
+                                    on_close=Callback::new(move |_| set_walkthrough_open.set(false))
+                                />
                             }
                         }
                     </div>

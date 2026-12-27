@@ -247,6 +247,17 @@ pub fn DomainOverviewWorkspace(
                     }
                 }}
             </section>
+            {(domain_sv.get_value() == "exec" || domain_sv.get_value() == "gov").then(|| view! {
+                <section class="pe-drawer-bar" style="margin-top:12px">
+                    <div>
+                        <strong>"Kesiapan Akreditasi STARKES-2024 (Evidence Vault)"</strong>
+                        <p class="hint" style="margin:2px 0 0">"Pantau kelengkapan 24 EP lintas Bab PMKP, SKP, TKRS, KPS, PPI, MRMIK & ekspor 1-klik Paket Telusur Surveior."</p>
+                    </div>
+                    <button type="button" class="btn primary" on:click=move |_| on_navigate.run(("akreditasi".to_string(), None))>
+                        "Buka Evidence Vault STARKES →"
+                    </button>
+                </section>
+            })}
         </div>
     }
 }
@@ -423,6 +434,11 @@ pub fn MonitoringWorkspace(
                                     </table>
                                 </div>
                             </section>
+                            <crate::enterprise_wave3_ui::ExternalStandardExportPanel
+                                api_origin=origin_sv.get_value()
+                                auth_token=token_sv.get_value()
+                                selected_year=selected_year
+                            />
                         }.into_any()
                     }
                     "kinerja-unit" => {

@@ -137,6 +137,8 @@ pub fn ClinicalPathwayLiveHost(
 
     let origin_soap = origin_sv.get_value();
     let token_soap = token_sv.get_value();
+    let origin_emesys = origin_sv.get_value();
+    let token_emesys = token_sv.get_value();
 
     view! {
         <div class="qlw-root">
@@ -145,6 +147,10 @@ pub fn ClinicalPathwayLiveHost(
                 auth_token=token_soap
                 selected_unit=selected_unit
                 on_saved=Callback::new(move |_| set_local_tick.update(|t| *t += 1))
+            />
+            <crate::enterprise_wave3_ui::EmesysPastePanel
+                api_origin=origin_emesys
+                auth_token=token_emesys
             />
             <section class="card" style="padding:16px">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px">
@@ -259,8 +265,8 @@ pub fn ClinicalPathwayLiveHost(
                                         <tbody>
                                             {list.into_iter().map(|r| view! {
                                                 <tr>
-                                                    <td class="qlw-num">{str_field(&r, "medical_record_no")}</td>
-                                                    <td><strong>{str_field(&r, "patient_name")}</strong></td>
+                                                    <td class="qlw-num privacy-mask">{str_field(&r, "medical_record_no")}</td>
+                                                    <td class="privacy-mask"><strong>{str_field(&r, "patient_name")}</strong></td>
                                                     <td>{str_field(&r, "template_name")}</td>
                                                     <td>{str_field(&r, "unit_name")}</td>
                                                     <td>{str_field(&r, "dpjp")}</td>
@@ -690,8 +696,8 @@ pub fn ClinicalAuditLiveWorkspace(
                                             view! {
                                                 <tr>
                                                     <td class="qlw-num">{str_field(&r, "record_date")}</td>
-                                                    <td class="qlw-num">{str_field(&r, "mrn")}</td>
-                                                    <td><strong>{str_field(&r, "patient_name")}</strong></td>
+                                                    <td class="qlw-num privacy-mask">{str_field(&r, "mrn")}</td>
+                                                    <td class="privacy-mask"><strong>{str_field(&r, "patient_name")}</strong></td>
                                                     <td>{str_field(&r, "room_name")}</td>
                                                     <td>{str_field(&r, "dpjp")}</td>
                                                     <td>{str_field(&r, "topic")}</td>
@@ -729,8 +735,8 @@ pub fn ClinicalAuditLiveWorkspace(
                                             view! {
                                                 <tr>
                                                     <td class="qlw-num">{str_field(&r, "record_date")}</td>
-                                                    <td class="qlw-num">{str_field(&r, "mrn")}</td>
-                                                    <td><strong>{str_field(&r, "patient_name")}</strong></td>
+                                                    <td class="qlw-num privacy-mask">{str_field(&r, "mrn")}</td>
+                                                    <td class="privacy-mask"><strong>{str_field(&r, "patient_name")}</strong></td>
                                                     <td>{str_field(&r, "room_name")}</td>
                                                     <td>{str_field(&r, "diagnosis")}</td>
                                                     <td>{str_field(&r, "dpjp")}</td>

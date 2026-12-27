@@ -46,7 +46,7 @@ async function boundedBody(request,limit) {
   const encoding = request.headers.get("Content-Encoding");
   if (encoding !== null && encoding !== "identity") return null;
   const length = request.headers.get("Content-Length");
-  if (length !== null && (!/^[0-9]{1,5}$/.test(length) || Number(length) > limit || Number(length) === 0)) return null;
+  if (length !== null && (!/^[0-9]{1,7}$/.test(length) || Number(length) > limit || Number(length) === 0)) return null;
   if (!request.body) return null;
   const reader = request.body.getReader();
   const bytes = new Uint8Array(limit);
@@ -263,7 +263,7 @@ const WORKSPACE_RPCS = new Map([
   ["/api/v1/dashboard/overview", { post: "rpc_dashboard_overview" }],
   ["/api/v1/dashboard/monitoring", { post: "rpc_dashboard_monitoring" }],
   ["/api/v1/quality/achievements", { post: "rpc_quality_achievements" }],
-  ["/api/v1/nara/chat", { post: "rpc_nara_chat" }],
+  ["/api/v1/nara/chat", { post: "rpc_nara_chat", maxBody: 262144 }],
   ["/api/v1/workspaces/mutate", { post: "rpc_workspaces_mutate" }],
   ["/api/v1/clinical/pathways/list", { post: "rpc_clinical_pathways_list" }],
   ["/api/v1/clinical/pathways/save", { post: "rpc_clinical_pathways_save" }],
@@ -317,11 +317,11 @@ const WORKSPACE_RPCS = new Map([
   ["/api/v1/quality/validations/status", { post: "rpc_monthly_validation_status" }],
   ["/api/v1/quality/validations/submit", { post: "rpc_monthly_validation_submit" }],
   ["/api/v1/imports/batches/list", { post: "rpc_import_batches_list" }],
-  ["/api/v1/imports/batches/stage-commit", { post: "rpc_import_batch_stage_commit" }],
+  ["/api/v1/imports/batches/stage-commit", { post: "rpc_import_batch_stage_commit", maxBody: 262144 }],
   ["/api/v1/staff/aliases/candidates", { post: "rpc_staff_alias_candidates" }],
   ["/api/v1/staff/aliases/merge", { post: "rpc_staff_alias_merge" }],
   ["/api/v1/clinical/pathways/templates", { post: "rpc_cp_templates_list" }],
-  ["/api/v1/clinical/pathways/save-mapped", { post: "rpc_cp_audit_save_mapped" }],
+  ["/api/v1/clinical/pathways/save-mapped", { post: "rpc_cp_audit_save_mapped", maxBody: 262144 }],
   ["/api/v1/safety/public-links/list", { post: "rpc_public_ikp_links_list" }],
   ["/api/v1/safety/public-links/rotate", { post: "rpc_public_ikp_link_rotate" }],
   ["/api/v1/safety/public-triage/list", { post: "rpc_public_ikp_triage" }],
@@ -333,13 +333,29 @@ const WORKSPACE_RPCS = new Map([
   ["/api/v1/spo/expiry-radar", { post: "rpc_spo_expiry_radar" }],
   ["/api/v1/storage/r2-guard", { post: "rpc_r2_quota_check_and_reserve" }],
   ["/api/v1/nara/rag/search", { post: "rpc_nara_rag_search" }],
-  ["/api/v1/nara/rag/index", { post: "rpc_nara_document_index_chunk" }],
+  ["/api/v1/nara/rag/index", { post: "rpc_nara_document_index_chunk", maxBody: 262144 }],
   ["/api/safety/survey/hsopsc", { get: "rpc_safety_culture_hsopsc", post: "rpc_safety_culture_hsopsc", query: true }],
   ["/api/settings/effective", { get: "rpc_settings_effective", settingsHeader: true }],
   ["/api/settings/preferences", { post: "rpc_settings_preferences_save", settingsHeader: true }],
   ["/api/settings/system", { post: "rpc_settings_update_system", settingsHeader: true }],
   ["/api/settings/rollback", { post: "rpc_settings_rollback", settingsHeader: true }],
   ["/api/settings/delegations", { post: "rpc_settings_delegation_manage", settingsHeader: true }],
+  // Wave 3 (0007): HIPAA/STARKES Security Audit, Accreditation Evidence Vault, Standard Exports, Comms/RSVP, Cron Alerts
+  ["/api/v1/security/phi-access", { post: "rpc_security_log_phi_access" }],
+  ["/api/v1/security/export-log", { post: "rpc_security_log_export" }],
+  ["/api/v1/security/audit-dashboard", { get: "rpc_security_audit_dashboard", post: "rpc_security_audit_dashboard", query: true }],
+  ["/api/v1/accreditation/matrix", { post: "rpc_accreditation_matrix" }],
+  ["/api/v1/accreditation/ep-update", { post: "rpc_accreditation_ep_update" }],
+  ["/api/v1/accreditation/export-bundle", { post: "rpc_accreditation_export_bundle" }],
+  ["/api/v1/exports/external", { post: "rpc_export_external_report" }],
+  ["/api/v1/comms/inbox", { get: "rpc_comms_inbox_list", post: "rpc_comms_inbox_list", query: true }],
+  ["/api/v1/comms/announce", { post: "rpc_comms_send_announcement", maxBody: 65536 }],
+  ["/api/v1/comms/message", { post: "rpc_comms_send_message" }],
+  ["/api/v1/comms/mark-read", { post: "rpc_comms_mark_read" }],
+  ["/api/v1/comms/read-receipts", { post: "rpc_comms_announcement_read_receipts" }],
+  ["/api/v1/comms/invitations/dispatch", { post: "rpc_comms_dispatch_meeting_invitations", maxBody: 65536 }],
+  ["/api/v1/comms/invitations/rsvp", { post: "rpc_comms_rsvp_invitation" }],
+  ["/api/v1/cron/alerts/run", { post: "rpc_cron_generate_alerts_authed" }],
 ]);
 
 const PUBLIC_RPCS = new Map([
@@ -352,7 +368,7 @@ async function workspaceRpc(request, env, auth, rpcName, isGet, opts = {}) {
   let parsedObj = {};
   if (!isGet) {
     if (!(await bodyIsEmpty(request.clone()))) {
-      const raw = await boundedBody(request, 32768);
+      const raw = await boundedBody(request, opts.maxBody || 65536);
       if (!raw) return fail(400, true);
       let parsed;
       try { parsed = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(raw)); }
@@ -400,8 +416,11 @@ async function workspaceRpc(request, env, auth, rpcName, isGet, opts = {}) {
       h.set("X-Aureka-Settings-Version", String(payload?.settings_version ?? 1));
       h.set("Access-Control-Expose-Headers", "X-Aureka-Settings-Version");
     }
-    if (st === 401 || st === 403) return new Response(JSON.stringify({error: st === 401 ? "unauthorized" : "origin_or_request_not_allowed"}), {status: st, headers: h});
-    if (st === 400 || st === 404 || st === 429) return new Response(JSON.stringify(payload), {status: st, headers: h});
+    if (st === 401 || st === 403) {
+      const errText = st === 401 ? "unauthorized" : (typeof payload?.error === "string" ? payload.error : "origin_or_request_not_allowed");
+      return new Response(JSON.stringify({error: errText}), {status: st, headers: h});
+    }
+    if ([400, 404, 409, 422, 429].includes(st)) return new Response(JSON.stringify(payload), {status: st, headers: h});
     if (st !== 200) return fail(503, true);
     const json = JSON.stringify(payload);
     if (new TextEncoder().encode(json).length > 2097152) return fail(503, true);
@@ -496,7 +515,9 @@ export default {
       (safetyRecap && (url.search === "" || /^\?period=20[2-3][0-9]$/.test(url.search))) ||
       (catalog && (url.search === "" || /^\?profile_year=20[2-9][0-9]$/.test(url.search))) ||
       (url.pathname === "/api/safety/survey/hsopsc" && (url.search === "" || /^\?(period=20[2-9][0-9]|room_id=[0-9]{1,2})(&(period=20[2-9][0-9]|room_id=[0-9]{1,2}))?$/.test(url.search))) ||
-      (url.pathname === "/api/public/verify-certificate" && (url.search === "" || /^\?(code|verification_code)=[A-Za-z0-9_-]{1,80}$/.test(url.search)));
+      (url.pathname === "/api/public/verify-certificate" && (url.search === "" || /^\?(code|verification_code)=[A-Za-z0-9_-]{1,80}$/.test(url.search))) ||
+      (url.pathname === "/api/v1/security/audit-dashboard" && (url.search === "" || /^\?days=[0-9]{1,3}$/.test(url.search))) ||
+      (url.pathname === "/api/v1/comms/inbox" && (url.search === "" || /^\?filter=(all|announcements|invitations|all_invitations|chats)$/.test(url.search)));
     if ((!method && !activeSpec) || (url.search && !searchAllowed) || request.headers.has("Cookie")) return fail(403,true);
     if (request.method === "OPTIONS") {
       const asked = request.headers.get("Access-Control-Request-Method");
@@ -584,7 +605,7 @@ export default {
       if (jsonRequest) forwarded.set("Content-Type","application/json");
       const targetUrl = BACKEND_ORIGIN + url.pathname + (safetyRecap ? url.search : "");
       const upstream = await env.AUREKA_API.fetch(new Request(targetUrl,{method,headers:forwarded,redirect:"manual",...(jsonRequest?{body}: {})}));
-      if (!(episode && upstream.status === 409) && ![200,400,401,403,429,503].includes(upstream.status)) return fail(503,true);
+      if (!(episode && upstream.status === 409) && ![200,400,401,403,404,422,429,503].includes(upstream.status)) return fail(503,true);
       if (upstream.status === 200 &&
           upstream.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
         return fail(503,true);
@@ -593,5 +614,27 @@ export default {
     } catch {
       return fail(503,true);
     }
+  },
+  async scheduled(_event, env) {
+    const uri = env.WORKSHEET_DATABASE_URL;
+    if (!uri) return;
+    let url;
+    try { url = new URL(uri); } catch { return; }
+    if (url.protocol !== "postgresql:" || url.username !== "aureka_worksheet_runtime" ||
+        !/^ep-[a-z0-9-]+[.]c-5[.]ap-southeast-1[.]aws[.]neon[.]tech$/.test(url.hostname) ||
+        !url.password || url.pathname !== "/neondb") return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
+    try {
+      await fetch("https://api.c-5.ap-southeast-1.aws.neon.tech/sql", {
+        method: "POST", redirect: "manual", signal: controller.signal,
+        headers: {"Content-Type": "application/json", "Neon-Connection-String": uri,
+          "Neon-Array-Mode": "true", "Neon-Raw-Text-Output": "true"},
+        body: JSON.stringify({
+          query: "SELECT aureka_worksheets.rpc_cron_generate_alerts($1::jsonb)",
+          params: ["{}"]
+        })
+      });
+    } finally { clearTimeout(timer); }
   }
 };

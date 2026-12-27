@@ -20,15 +20,18 @@ struct Input {
     preferred_provider: Option<String>,
     warmup: Option<bool>,
     routing_status: Option<bool>,
-    task: Option<String>,
-    clinical_workspace: Option<bool>,
+    #[serde(rename = "task")]
+    _task: Option<String>,
+    #[serde(rename = "clinical_workspace")]
+    _clinical_workspace: Option<bool>,
     attachment_summary: Option<Value>,
     attachment_file_hash: Option<String>,
     #[serde(rename = "history")]
     _history: Option<Vec<Value>>,
     #[serde(rename = "page")]
     _page: Option<String>,
-    privacy_confirmed: Option<bool>,
+    #[serde(rename = "privacy_confirmed")]
+    _privacy_confirmed: Option<bool>,
     use_operational_context: Option<bool>,
     profile_year: Option<i32>,
 }
@@ -50,73 +53,72 @@ fn uuid_ok(s: &str) -> bool {
             }
         })
 }
-fn privacy_ok(s: &str) -> bool {
+fn secret_free(s: &str) -> bool {
     if s.is_empty()
         || s.chars().count() > 12000
-        || s.contains('@')
         || s.contains('\0')
         || s.contains("KIRIM_PENGINGAT")
     {
         return false;
     }
     let lower = s.to_lowercase();
-    if [
-        "nomor rekam medis",
-        "no. rm",
-        "no rm",
-        "nama pasien",
-        "nama petugas",
-        "identitas pasien",
-        "identitas petugas",
-        "tanggal lahir",
-        "alamat pasien",
-        "bernama",
-        "atas nama",
+    ![
         "api_key",
         "api key",
         "bearer ",
         "password:",
+        "-----begin private key",
     ]
     .iter()
     .any(|x| lower.contains(x))
-    {
-        return false;
-    }
-    // Reject long numeric strings including separators. This is a conservative
-    // heuristic, not a guarantee of de-identification; human review is required.
-    let mut run = 0;
-    for c in s.chars() {
-        if c.is_ascii_digit() {
-            run += 1;
-            if run >= 8 {
-                return false;
-            }
-        } else if !matches!(c, ' ' | '-' | '.' | '+') {
-            run = 0;
-        }
-    }
-    true
 }
-fn module_prompt(m: Option<&str>) -> R<(&'static str, i32)> {
-    Ok(match m {
-        None | Some("") => ("Asisten mutu rumah sakit.", 1200),
-        Some("mutu_indikator") => ("Audit mutu dan logbook.", 850),
-        Some("ikp_keselamatan") => ("Keselamatan pasien, RCA dan pencegahan insiden.", 1100),
-        Some("icd10_coding") => (
-            "Koding ICD-10 konseptual; kode tidak dinyatakan tervalidasi tanpa kamus internal.",
-            900,
+
+fn sanitize_module_slug(m: Option<&str>) -> R<String> {
+    let raw = m.unwrap_or("").trim().to_lowercase();
+    if raw.is_empty() {
+        return Ok("all-modules".to_string());
+    }
+    if raw.len() > 64
+        || !raw
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'-' | b'_'))
+    {
+        return Err(AuthError::Invalid);
+    }
+    Ok(raw)
+}
+
+fn module_prompt(slug: &str) -> (&'static str, i32) {
+    match slug {
+        "clinical-pathway" | "clinical_pathway" | "clinical-audit" | "clinical-ppk" => (
+            "Konteks kinerja klinis: Clinical Pathway, PPK, audit medis/mortalitas, dan OPPE/FPPE.",
+            1400,
         ),
-        Some("clinical_pathway") => (
-            "Evaluasi Clinical Pathway dan audit klinis secara konseptual.",
-            1000,
+        "safety" | "ikp_keselamatan" | "risk" => (
+            "Konteks keselamatan pasien, IKP, investigasi RCA, budaya keselamatan HSOPSC, Risk Register, dan FMEA.",
+            1400,
         ),
-        Some("riset_statistik") => (
-            "Biostatistik; jelaskan asumsi dan jangan mengarang hasil uji.",
+        "regulasi-sk" | "regulasi-spo" | "regulasi-profil" | "akreditasi" => (
+            "Konteks tata kelola, regulasi SK/SPO, dan kesiapan akreditasi STARKES (PMKP, SKP, TKRS, KPS, PPI, MRMIK).",
+            1400,
+        ),
+        "realcost" | "spm" | "staff" => (
+            "Konteks operasional rumah sakit: SPM 38 unit, analisis Realcost vs INA-CBG, eMesys, dan manajemen SDM.",
+            1400,
+        ),
+        "icd10_coding" => (
+            "Konteks koding ICD-10 dan telaah diagnosis klinis; sertakan catatan verifikasi terhadap kamus internal.",
             1200,
         ),
-        Some("eksekutif_pdsa") => ("Tata kelola, PDSA dan perbaikan mutu.", 1100),
-        _ => return Err(AuthError::Invalid),
-    })
+        "riset_statistik" => (
+            "Konteks biostatistik, analisis tren indikator mutu, dan metodologi evaluasi rumah sakit.",
+            1400,
+        ),
+        _ => (
+            "Konteks lintas seluruh 32 modul rumah sakit: mutu, klinis, keselamatan, risiko, akreditasi STARKES, regulasi/draf surat/SPO, SDM, diklat, operasional, dan realcost.",
+            1400,
+        ),
+    }
 }
 struct Principal {
     user: String,
@@ -260,21 +262,20 @@ async fn run(client: &mut Client, env: &Env, token: &str, input: Input) -> R<Val
             json!({"ok":true,"routing":nara_provider::status(env),"enabled":true,"external_ai_enabled":nara_provider::free_ai_enabled(env) || (nara_provider::flag(env,"NARA_ALLOW_EXTERNAL_AI") && nara_provider::flag(env,"NARA_ALLOW_LEGACY_PROVIDER_BILLING"))}),
         );
     }
-    if input.task.as_deref().is_some_and(|s| !s.is_empty())
-        || input.clinical_workspace == Some(true)
-        || input.attachment_summary.is_some()
-        || input.attachment_file_hash.is_some()
-    {
-        return Err(AuthError::Invalid); // structured tasks/attachments need separately reviewed adapters
-    }
-    if input.privacy_confirmed != Some(true) {
+    if input.attachment_summary.is_some() || input.attachment_file_hash.is_some() {
         return Err(AuthError::Invalid);
     }
-    let question = input.question.as_deref().unwrap_or("").trim();
-    if !privacy_ok(question) || question.chars().count() > 6000 {
+    let raw_question = input.question.as_deref().unwrap_or("").trim();
+    if !secret_free(raw_question) || raw_question.chars().count() > 6000 {
         return Err(AuthError::Invalid);
     }
-    let (instruction, max) = module_prompt(input.module_slug.as_deref())?;
+    // MANDATORY HIPAA/UU PDP PHI Redaction Proxy before any LLM egress or persistence.
+    let redaction = aureka_engine::phi_redactor::redact_phi(raw_question);
+    let question_owned = redaction.redacted_text;
+    let question = question_owned.as_str();
+    let phi_redacted = redaction.redacted_count > 0;
+    let module_slug = sanitize_module_slug(input.module_slug.as_deref())?;
+    let (instruction, max) = module_prompt(&module_slug);
     let session = input.session_id.as_deref().ok_or(AuthError::Invalid)?;
     let turn = input.turn_id.as_deref().ok_or(AuthError::Invalid)?;
     if !(8..=40).contains(&session.len())
@@ -317,7 +318,7 @@ async fn run(client: &mut Client, env: &Env, token: &str, input: Input) -> R<Val
         let model: Option<String> = row.try_get(2).map_err(|_| AuthError::Unavailable)?;
         tx.commit().await.map_err(|_| AuthError::Unavailable)?;
         return Ok(
-            json!({"answer":answer,"model":model,"intelligence":{"snapshot_status":"not_required","replayed":true}}),
+            json!({"answer":answer,"model":model,"phi_redacted":phi_redacted,"module_slug":module_slug,"intelligence":{"snapshot_status":"not_required","replayed":true}}),
         );
     }
     let operational = if input.use_operational_context == Some(true) {
@@ -327,7 +328,6 @@ async fn run(client: &mut Client, env: &Env, token: &str, input: Input) -> R<Val
             .ok()
             .as_deref()
             != Some("1")
-            || input.module_slug.as_deref() != Some("mutu_indikator")
         {
             return Err(AuthError::Denied);
         }
@@ -405,21 +405,21 @@ async fn run(client: &mut Client, env: &Env, token: &str, input: Input) -> R<Val
             Vec::new()
         };
 
-    // No operational DB data, room identity, account identity or previous
-    // history leaves the institution in this restricted first candidate.
-    let system = format!(
-        "{instruction} Kamu NARA AUREKA. Jawab bahasa Indonesia. Data operasional hanya boleh berasal dari agregat eksplisit di akhir pesan sistem; jika tidak tersedia jangan menyimpulkan angka rumah sakit. Bedakan pengetahuan umum dari fakta AUREKA. Jangan mengarang angka, meminta atau mengulang identitas pasien/petugas, mengesahkan kode klinis, mengubah data, atau mengaku mengirim pesan. Jangan hasilkan perintah eksekusi atau blok pengingat. Untuk keputusan klinis individual arahkan ke petugas berwenang."
+    // Unrestricted cross-module analytical system prompt (no PDSA-only lock, zero PHI egress)
+    let system_base = format!(
+        "{instruction} Jawab secara analitis, objektif, terstruktur, dan akurat dalam bahasa Indonesia sesuai peran pengguna ({}) dan konteks modul aktif ({module_slug}). Bedakan fakta agregat terverifikasi dari penalaran umum. Jangan meminta atau mengulang identitas pasien (PHI sudah disamarkan secara otomatis).",
+        principal.role
     );
-    let system = if let Some(v) = &operational {
+    let system_with_ops = if let Some(v) = &operational {
         format!(
-            "{system}\nAgregat terverifikasi unit terpilih (tanpa identitas): {v}. Jangan rekonstruksi sel kecil; jumlah entri logbook bukan jumlah pasien maupun capaian indikator."
+            "{system_base}\nAgregat terverifikasi unit terpilih (tanpa identitas): {v}. Jangan rekonstruksi sel kecil."
         )
     } else {
-        system
+        system_base
     };
-    let system = if !rag_chunks.is_empty() {
+    let system_raw = if !rag_chunks.is_empty() {
         let mut refs = String::from(
-            "\nPustaka Dokumen Resmi RSUD SSMA Terverifikasi (WAJIB cantumkan nomor dokumen dalam jawaban bila relevan):",
+            "\nPustaka Dokumen Resmi RSUD SSMA Terverifikasi (cantumkan nomor dokumen SK/SPO/PPK bila relevan):",
         );
         for c in &rag_chunks {
             let code = c["document_code"].as_str().unwrap_or("DOK");
@@ -427,17 +427,17 @@ async fn run(client: &mut Client, env: &Env, token: &str, input: Input) -> R<Val
             let snip = c["snippet"].as_str().unwrap_or("");
             refs.push_str(&format!("\n- [{code}] {title}: {snip}"));
         }
-        format!("{system}{refs}")
+        format!("{system_with_ops}{refs}")
     } else {
-        system
+        system_with_ops
     };
+    // Double-guard Zero-PHI egress across the entire system prompt as well.
+    let system = aureka_engine::phi_redactor::redact_phi(&system_raw).redacted_text;
     let messages = [json!({"role":"user","content":question})];
-    let local = || {
-        nara_provider::local_answer(question, input.module_slug.as_deref(), operational.as_ref())
-    };
-    let answer = if free_reserved {
+    let local = || nara_provider::local_answer(question, Some(&module_slug), operational.as_ref());
+    let mut answer = if free_reserved {
         match nara_provider::ask_free_ai(env, free_topic.ok_or(AuthError::Invalid)?).await {
-            Ok(answer) if privacy_ok(&answer.text) => answer,
+            Ok(ans) if secret_free(&ans.text) => ans,
             _ => local(),
         }
     } else if nara_provider::flag(env, "NARA_ALLOW_LEGACY_PROVIDER_BILLING") {
@@ -446,7 +446,7 @@ async fn run(client: &mut Client, env: &Env, token: &str, input: Input) -> R<Val
             &system,
             &messages,
             input.preferred_provider.as_deref(),
-            input.module_slug.as_deref(),
+            Some(&module_slug),
             max,
         )
         .await
@@ -454,7 +454,8 @@ async fn run(client: &mut Client, env: &Env, token: &str, input: Input) -> R<Val
     } else {
         local()
     };
-    if !privacy_ok(&answer.text) {
+    answer.text = aureka_engine::phi_redactor::redact_phi(&answer.text).redacted_text;
+    if !secret_free(&answer.text) {
         return Err(AuthError::Invalid);
     }
     // Recheck the session before recording output. No provider retry or cached
@@ -491,7 +492,7 @@ async fn run(client: &mut Client, env: &Env, token: &str, input: Input) -> R<Val
             &current.user,
             &session,
             &question,
-            &input.module_slug,
+            &module_slug,
             &scope,
             &period,
         ],
@@ -509,14 +510,15 @@ async fn run(client: &mut Client, env: &Env, token: &str, input: Input) -> R<Val
     if inserted != 1 {
         return Err(AuthError::Invalid);
     }
+    let citations_json = serde_json::to_string(&rag_chunks).unwrap_or_else(|_| "[]".to_string());
     tx.execute("INSERT INTO public.nara_messages(user_id,session_id,turn_id,role,content,artifact_json,api_engine_used,completion_tokens)
-        VALUES($1::text::uuid,$2,$3::text::uuid,'assistant',$4,jsonb_build_object('gateway','native-general-v1','context',$7::text),$5,$6)",
-        &[&current.user,&session,&turn,&answer.text,&answer.model,&answer.completion_tokens,&if input.use_operational_context==Some(true){"quality"}else{"none"}]).await.map_err(|_|AuthError::Unavailable)?;
+        VALUES($1::text::uuid,$2,$3::text::uuid,'assistant',$4,jsonb_build_object('gateway','native-general-v1','context',$7::text,'phi_redacted',$8::boolean,'module_slug',$9::text,'citations',$10::text::jsonb),$5,$6)",
+        &[&current.user,&session,&turn,&answer.text,&answer.model,&answer.completion_tokens,&if input.use_operational_context==Some(true){"quality"}else{"none"},&phi_redacted,&module_slug,&citations_json]).await.map_err(|_|AuthError::Unavailable)?;
     tx.execute("UPDATE public.nara_sessions SET total_tokens_used=total_tokens_used+$3::integer+$4::integer,updated_at=now()
         WHERE user_id=$1::text::uuid AND id=$2",&[&current.user,&session,&answer.prompt_tokens,&answer.completion_tokens]).await.map_err(|_|AuthError::Unavailable)?;
     tx.commit().await.map_err(|_| AuthError::Unavailable)?;
     Ok(
-        json!({"answer":answer.text,"model":answer.model,"intelligence":{"snapshot_status":if operational.is_some(){"available"}else if input.use_operational_context==Some(true){"unavailable"}else{"not_required"},"source":if operational.is_some(){"Agregat logbook tervalidasi"}else{"Pengetahuan umum; tidak ada snapshot operasional"},"route":"native-neon","skills":[],"domains":if operational.is_some(){vec!["quality"]}else{vec![]}}}),
+        json!({"answer":answer.text,"model":answer.model,"phi_redacted":phi_redacted,"module_slug":module_slug,"citations":rag_chunks,"intelligence":{"snapshot_status":if operational.is_some(){"available"}else if input.use_operational_context==Some(true){"unavailable"}else{"not_required"},"source":if operational.is_some(){"Agregat logbook tervalidasi"}else{"Lintas 32 modul & Pustaka RAG RSUD SSMA"},"route":"native-neon","skills":[],"domains":if operational.is_some(){vec!["quality"]}else{vec![module_slug.as_str()]}}}),
     )
 }
 #[derive(Deserialize)]

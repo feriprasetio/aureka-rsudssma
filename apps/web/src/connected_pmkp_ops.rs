@@ -23,6 +23,7 @@ pub fn SecretariatLiveWorkspace(
     let (err_msg, set_err_msg) = signal(Option::<String>::None);
     let (search, set_search) = signal(String::new());
     let (local_tick, set_local_tick) = signal(0u64);
+    let (invite_notice, set_invite_notice) = signal(Option::<String>::None);
 
     let origin_sv = StoredValue::new(api_origin);
     let token_sv = StoredValue::new(auth_token);
@@ -71,6 +72,7 @@ pub fn SecretariatLiveWorkspace(
             </header>
 
             {move || err_msg.get().map(|e| view! { <div class="qlw-error-banner" role="alert"><span>{e}</span></div> })}
+            {move || invite_notice.get().map(|m| view! { <div class="chip success" style="margin-bottom:8px">{m}</div> })}
 
             <div class="qlw-toolbar">
                 <div class="qlw-search-wrap">
@@ -118,20 +120,36 @@ pub fn SecretariatLiveWorkspace(
                         } else {
                             view! {
                                 <table class="qlw-table">
-                                    <thead><tr><th>"Kode"</th><th>"Tanggal"</th><th>"Jenis"</th><th>"Agenda / Judul Rapat"</th><th>"Lokasi"</th><th>"Hadir"</th><th>"Notulen"</th><th>"Status"</th></tr></thead>
+                                    <thead><tr><th>"Kode"</th><th>"Tanggal"</th><th>"Jenis"</th><th>"Agenda / Judul Rapat"</th><th>"Lokasi"</th><th>"Hadir"</th><th>"Notulen"</th><th>"Status"</th><th>"Undangan Resmi"</th></tr></thead>
                                     <tbody>
                                         {list.into_iter().map(|r| {
                                             let has_min = r["has_minutes"].as_bool().unwrap_or(false);
+                                            let mid = str_raw(&r, "id");
+                                            let mtitle = str_field(&r, "title");
+                                            let orig = origin_sv.get_value();
+                                            let tok = token_sv.get_value();
                                             view! {
                                                 <tr>
                                                     <td class="qlw-num">{str_field(&r, "meeting_code")}</td>
                                                     <td class="qlw-num">{str_field(&r, "meeting_date")}</td>
                                                     <td><span class="chip info">{str_field(&r, "meeting_type")}</span></td>
-                                                    <td><strong>{str_field(&r, "title")}</strong></td>
+                                                    <td><strong>{mtitle.clone()}</strong></td>
                                                     <td>{str_field(&r, "location")}</td>
                                                     <td class="qlw-num">{num_field(&r, "attendee_count")}</td>
                                                     <td><span class={if has_min { "qlw-badge is-ok" } else { "qlw-badge is-neutral" }}>{if has_min { "Tersedia" } else { "Belum" }}</span></td>
                                                     <td><span class="qlw-badge is-ok">{str_field(&r, "status")}</span></td>
+                                                    <td>
+                                                        <crate::comms_workspace::SecretariatInviteDispatcher
+                                                            meeting_id=mid
+                                                            meeting_title=mtitle
+                                                            api_origin=orig
+                                                            auth_token=tok
+                                                            on_done=Callback::new(move |msg| {
+                                                                set_invite_notice.set(Some(msg));
+                                                                set_local_tick.update(|t| *t += 1);
+                                                            })
+                                                        />
+                                                    </td>
                                                 </tr>
                                             }
                                         }).collect_view()}

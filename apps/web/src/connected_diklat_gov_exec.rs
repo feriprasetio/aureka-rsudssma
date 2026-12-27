@@ -560,6 +560,11 @@ pub fn GovernanceLiveWorkspace(
                 api_origin=origin_sv.get_value()
                 auth_token=token_sv.get_value()
             />
+            <crate::enterprise_wave3_ui::AccreditationVaultPanel
+                api_origin=origin_sv.get_value()
+                auth_token=token_sv.get_value()
+                selected_year=selected_year
+            />
         </div>
     }
 }
@@ -980,6 +985,7 @@ pub fn SystemSettingsLiveWorkspace(
         vec![
             ("users", "Pengguna & Role"),
             ("rbac", "Role & Hak Akses"),
+            ("security", "Keamanan & 3 Platform"),
             ("prefs", "Preferensi Sistem"),
             ("rooms", "Master 38 Unit"),
             ("audit", "Audit Log"),
@@ -988,6 +994,7 @@ pub fn SystemSettingsLiveWorkspace(
     } else {
         vec![
             ("prefs", "Preferensi Sistem"),
+            ("security", "Keamanan & 3 Platform"),
             ("rbac", "Role & Hak Akses"),
             ("rooms", "Master 38 Unit"),
             ("audit", "Audit Log"),
@@ -1252,6 +1259,12 @@ pub fn SystemSettingsLiveWorkspace(
                             </section>
                         }.into_any()
                     }
+                    "security" => view! {
+                        <crate::enterprise_wave3_ui::SecurityAuditDashboardPanel
+                            api_origin=origin_sv.get_value()
+                            auth_token=token_sv.get_value()
+                        />
+                    }.into_any(),
                     "audit" => {
                         let logs = d["audit_log"].as_array().cloned().unwrap_or_default();
                         view! {

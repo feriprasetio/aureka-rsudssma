@@ -87,7 +87,8 @@ pub fn Header(
     selected_year: ReadSignal<String>,
     on_select_year: Callback<String>,
     unread_count: ReadSignal<usize>,
-    on_mark_all_read: Callback<()>,
+    on_open_comms: Callback<()>,
+    on_open_walkthrough: Callback<()>,
     on_navigate: Callback<(String, Option<String>)>,
     theme: ReadSignal<String>,
     on_select_theme: Callback<String>,
@@ -106,13 +107,11 @@ pub fn Header(
     on_request_logout: Callback<()>,
 ) -> impl IntoView {
     let (period_open, set_period_open) = signal(false);
-    let (notif_open, set_notif_open) = signal(false);
     let (profile_open, set_profile_open) = signal(false);
     let shortcut_label = detect_shortcut_label();
 
     let close_all = move || {
         set_period_open.set(false);
-        set_notif_open.set(false);
         set_profile_open.set(false);
     };
 
@@ -239,50 +238,47 @@ pub fn Header(
                     <kbd class="aureka-kbd aureka-desktop-only">{shortcut_label}</kbd>
                 </button>
 
-                // Notifications Popover (6px dot only when unread > 0)
-                <div class="aureka-pop-anchor">
-                    <button
-                        type="button"
-                        id="bellBtn"
-                        class="aureka-icon-btn"
-                        aria-label="Notifikasi"
-                        aria-expanded=move || notif_open.get().to_string()
-                        title="Notifikasi"
-                        on:click=move |ev| {
-                            ev.stop_propagation();
-                            let next = !notif_open.get_untracked();
-                            close_all();
-                            set_notif_open.set(next);
-                        }
-                    >
-                        <Icon name="bell" size=18/>
-                        <Show when=move || { unread_count.get() > 0 }>
-                            <span class="aureka-unread-dot" aria-hidden="true"></span>
-                        </Show>
-                    </button>
-                    <Popover
-                        open=notif_open
-                        on_close=Callback::new(move |_| set_notif_open.set(false))
-                        aria_label="Notifikasi workspace"
-                    >
-                        <div class="aureka-sheet-handle aureka-mobile-only" aria-hidden="true"></div>
-                        <div class="aureka-pop-head">
-                            <span class="aureka-pop-title">"Notifikasi"</span>
-                            <Show when=move || { unread_count.get() > 0 }>
-                                <button
-                                    type="button"
-                                    class="aureka-link-btn"
-                                    on:click=move |_| on_mark_all_read.run(())
-                                >
-                                    "Tandai dibaca"
-                                </button>
-                            </Show>
-                        </div>
-                        <div class="aureka-cmd-empty" style="padding:18px 12px">
-                            <span>"Belum ada notifikasi baru."</span>
-                        </div>
-                    </Popover>
-                </div>
+                // 1-Click Global Privacy Mode Toggle (blurs patient names & No. RM across all 32 modules)
+                <button
+                    type="button"
+                    id="privacyQuickBtn"
+                    class="aureka-icon-btn w3-privacy-btn"
+                    class:is-active=move || privacy_mode.get()
+                    aria-pressed=move || privacy_mode.get().to_string()
+                    aria-label="Mode Privasi Identitas Pasien"
+                    title=move || if privacy_mode.get() {
+                        "Mode Privasi AKTIF (klik untuk menonaktifkan)"
+                    } else {
+                        "Aktifkan Mode Privasi (samarkan Nama Pasien & No. RM)"
+                    }
+                    on:click=move |_| on_toggle_privacy.run(!privacy_mode.get_untracked())
+                >
+                    <Icon name="eye" size=17/>
+                </button>
+
+                // Unified Communications Inbox Drawer Trigger (live unread badge)
+                <button
+                    type="button"
+                    id="bellBtn"
+                    class="aureka-icon-btn w3-bell-btn"
+                    aria-label="Pusat Komunikasi, Pengumuman & Undangan Rapat"
+                    title="Pusat Komunikasi, Pengumuman & Undangan Rapat"
+                    on:click=move |ev| {
+                        ev.stop_propagation();
+                        close_all();
+                        on_open_comms.run(());
+                    }
+                >
+                    <Icon name="bell" size=18/>
+                    <Show when=move || { unread_count.get() > 0 }>
+                        <span class="w3-unread-badge" aria-label="Pesan belum dibaca">
+                            {move || {
+                                let n = unread_count.get();
+                                if n > 99 { "99+".to_string() } else { n.to_string() }
+                            }}
+                        </span>
+                    </Show>
+                </button>
 
                 // Unified User Profile Popover
                 <div class="aureka-pop-anchor">
@@ -425,6 +421,19 @@ pub fn Header(
                             <span class="aureka-pop-item-main">
                                 <Icon name="settings" size=15/>
                                 <span>"Konfigurasi Sistem"</span>
+                            </span>
+                        </button>
+                        <button
+                            type="button"
+                            class="aureka-pop-item"
+                            on:click=move |_| {
+                                set_profile_open.set(false);
+                                on_open_walkthrough.run(());
+                            }
+                        >
+                            <span class="aureka-pop-item-main">
+                                <Icon name="book-open" size=15/>
+                                <span>"Panduan Cepat Peran"</span>
                             </span>
                         </button>
 
