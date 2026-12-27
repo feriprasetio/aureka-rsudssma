@@ -1243,9 +1243,9 @@ pub fn PatientDirectoryLive(
                                             let readm = row.has_readmission_30d;
                                             view! {
                                                 <tr style="border-bottom:1px solid var(--border)">
-                                                    <td class="tabular-nums" style="padding:8px 10px;font-weight:500">{mrn_txt}</td>
+                                                    <td class="tabular-nums privacy-mask" style="padding:8px 10px;font-weight:500">{mrn_txt}</td>
                                                     <td style="padding:8px 10px;color:var(--text)">
-                                                        <div>{name_txt}</div>
+                                                        <div class="privacy-mask">{name_txt}</div>
                                                         {readm.then(|| view! {
                                                             <span class="chip neutral" style="margin-top:4px;font-size:11px">"Readmisi ≤30h"</span>
                                                         })}

@@ -7,9 +7,13 @@ mod storage_contract;
 
 pub mod access_token;
 #[cfg(target_arch = "wasm32")]
+mod accreditation_export_routes;
+#[cfg(target_arch = "wasm32")]
 mod approval_cert_routes;
 #[cfg(target_arch = "wasm32")]
 mod clinical_routes;
+#[cfg(target_arch = "wasm32")]
+mod comms_routes;
 #[cfg(target_arch = "wasm32")]
 mod dashboard_routes;
 #[cfg(target_arch = "wasm32")]
@@ -62,6 +66,8 @@ mod quality_source_queries;
 mod request_body;
 #[cfg(target_arch = "wasm32")]
 mod safety_survey_routes;
+#[cfg(target_arch = "wasm32")]
+mod security_audit_routes;
 #[cfg(target_arch = "wasm32")]
 mod settings_routes;
 #[cfg(target_arch = "wasm32")]
@@ -256,6 +262,15 @@ mod edge {
         }
         if crate::approval_cert_routes::handles(&path) {
             return crate::approval_cert_routes::dispatch(req, &env).await;
+        }
+        if crate::security_audit_routes::handles(&path) {
+            return crate::security_audit_routes::dispatch(req, &env).await;
+        }
+        if crate::accreditation_export_routes::handles(&path) {
+            return crate::accreditation_export_routes::dispatch(req, &env).await;
+        }
+        if crate::comms_routes::handles(&path) {
+            return crate::comms_routes::dispatch(req, &env).await;
         }
         if path == aureka_engine::episode::PATH {
             return crate::episode_routes::dispatch(req, &env).await;

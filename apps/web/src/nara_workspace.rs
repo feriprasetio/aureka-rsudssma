@@ -52,11 +52,17 @@ pub fn NaraWorkspace(
     #[prop(default = String::new())] api_origin: String,
     #[prop(default = String::new())] auth_token: String,
     #[prop(optional)] selected_year: Option<ReadSignal<String>>,
+    #[prop(default = "all-modules".to_string())] active_module_slug: String,
 ) -> impl IntoView {
     provide_context(RwSignal::new(NaraActivity::Ready));
     if production {
         view! {
-            <LiveNaraChat api_origin=api_origin auth_token=auth_token selected_year=selected_year/>
+            <LiveNaraChat
+                api_origin=api_origin
+                auth_token=auth_token
+                selected_year=selected_year
+                active_module_slug=active_module_slug
+            />
             <LocalGuidanceWorkspace/>
         }
         .into_any()
@@ -70,8 +76,10 @@ fn LiveNaraChat(
     api_origin: String,
     auth_token: String,
     selected_year: Option<ReadSignal<String>>,
+    active_module_slug: String,
 ) -> impl IntoView {
     use crate::connected_api::{api_post, num_field, parse_year_num, str_field, str_raw};
+    use aureka_engine::phi_redactor::{detect_phi_warnings, redact_phi};
     use leptos::task::spawn_local;
     use serde_json::Value;
 
@@ -79,13 +87,21 @@ fn LiveNaraChat(
     let (sessions, set_sessions) = signal(Vec::<Value>::new());
     let (messages, set_messages) = signal(Vec::<Value>::new());
     let (active_session_id, set_active_session_id) = signal(String::new());
+    let (module_ctx, set_module_ctx) = signal(if active_module_slug.trim().is_empty() {
+        "all-modules".to_string()
+    } else {
+        active_module_slug
+    });
     let (prompt, set_prompt) = signal(String::new());
     let (busy, set_busy) = signal(false);
     let (err_msg, set_err_msg) = signal(Option::<String>::None);
     let (daily_calls, set_daily_calls) = signal(0i64);
+    let (last_phi_protected, set_last_phi_protected) = signal(false);
 
     let origin_sv = StoredValue::new(api_origin);
     let token_sv = StoredValue::new(auth_token);
+
+    let live_phi_detected = Memo::new(move |_| !detect_phi_warnings(&prompt.get()).is_empty());
 
     let load_history = move |sid: String| {
         let origin = origin_sv.get_value();
@@ -112,13 +128,18 @@ fn LiveNaraChat(
     });
 
     let send_question = move || {
-        let q = prompt.get_untracked().trim().to_string();
-        if q.is_empty() || busy.get_untracked() {
+        let raw_q = prompt.get_untracked().trim().to_string();
+        if raw_q.is_empty() || busy.get_untracked() {
             return;
         }
+        // Client-side Zero-PHI Redaction Proxy before network egress
+        let redacted = redact_phi(&raw_q);
+        let safe_q = redacted.redacted_text;
+        let client_redacted = redacted.redacted_count > 0;
         let origin = origin_sv.get_value();
         let token = token_sv.get_value();
         let sid = active_session_id.get_untracked();
+        let mod_slug = module_ctx.get_untracked();
         let yr = selected_year
             .map(|y| parse_year_num(&y.get_untracked()))
             .unwrap_or(2026);
@@ -134,8 +155,9 @@ fn LiveNaraChat(
                 "/api/v1/nara/chat",
                 json!({
                     "action": "ask",
-                    "question": q,
+                    "question": safe_q,
                     "session_id": sid,
+                    "module_slug": mod_slug,
                     "profile_year": yr
                 }),
             )
@@ -147,6 +169,8 @@ fn LiveNaraChat(
                     set_sessions.set(val["sessions"].as_array().cloned().unwrap_or_default());
                     set_messages.set(val["messages"].as_array().cloned().unwrap_or_default());
                     set_daily_calls.set(num_field(&val, "daily_calls"));
+                    set_last_phi_protected
+                        .set(client_redacted || val["phi_redacted"].as_bool().unwrap_or(false));
                     set_busy.set(false);
                     if let Some(a) = activity {
                         a.set(NaraActivity::Saved);
@@ -167,12 +191,41 @@ fn LiveNaraChat(
         <section class="panel portal workspace-form" id="nara-conversation">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px">
                 <div>
-                    <h2>"NARA AI · Asisten Mutu Rumah Sakit (Live Neon)"</h2>
+                    <h2>"NARA AI · Intelijen Lintas 32 Modul RSUD SSMA"</h2>
                     <p class="hint" style="margin:4px 0 0">
-                        "Terhubung ke agregat mutu live & pustaka RSUD SSMA. Jangan masukkan No. RM, nama pasien, atau kredensial."
+                        "Bebas lintas seluruh 32 modul (mutu, klinis, akreditasi STARKES, regulasi/draf surat/SPO, SDM, risiko, realcost) dengan RAG Pustaka RS & PHI Redaction Proxy otomatis."
                     </p>
                 </div>
-                <span class="chip info">{move || format!("Percakapan hari ini: {}", daily_calls.get())}</span>
+                <div class="w3-action-row">
+                    <span class={move || if live_phi_detected.get() || last_phi_protected.get() { "qlw-badge is-ok" } else { "chip info" }}>
+                        {move || if live_phi_detected.get() {
+                            "PHI Protected · Redaksi Otomatis Siap"
+                        } else if last_phi_protected.get() {
+                            "PHI Protected · Identitas Disamarkan"
+                        } else {
+                            "PHI Protected · Zero-PHI Egress"
+                        }}
+                    </span>
+                    <span class="chip info">{move || format!("Permintaan hari ini: {}", daily_calls.get())}</span>
+                </div>
+            </div>
+
+            <div class="w3-action-row" style="margin-bottom:10px">
+                <label class="aureka-field" style="max-width:340px">
+                    <span>"Konteks Modul Aktif (Bebas Lintas 32 Modul)"</span>
+                    <select prop:value=move || module_ctx.get() on:change=move |ev| set_module_ctx.set(event_target_value(&ev))>
+                        <option value="all-modules">"Lintas Semua 32 Modul (Unrestricted)"</option>
+                        <option value="quality">"Indikator Mutu, Logbook & Validasi"</option>
+                        <option value="clinical-pathway">"Clinical Pathway, PPK & Audit Medis/Mortalitas"</option>
+                        <option value="safety">"Keselamatan Pasien (IKP, RCA, HSOPSC)"</option>
+                        <option value="risk">"Manajemen Risiko, Risk Register & FMEA"</option>
+                        <option value="akreditasi">"Akreditasi STARKES-2024 & Evidence Vault"</option>
+                        <option value="regulasi-spo">"Tata Kelola, Regulasi SK/SPO & Draf Surat"</option>
+                        <option value="spm">"Operasional SPM 38 Unit & SDM/OPPE"</option>
+                        <option value="realcost">"Keuangan, Realcost vs INA-CBG & eMesys"</option>
+                        <option value="diklat">"Diklat, Kompetensi & Sertifikat"</option>
+                    </select>
+                </label>
             </div>
 
             {move || err_msg.get().map(|e| view! { <div class="qlw-error-banner" role="alert"><span>{e}</span></div> })}
@@ -187,6 +240,7 @@ fn LiveNaraChat(
                             set_active_session_id.set(String::new());
                             set_messages.set(Vec::new());
                             set_err_msg.set(None);
+                            set_last_phi_protected.set(false);
                         }
                     >
                         "+ Sesi Baru"
@@ -227,16 +281,28 @@ fn LiveNaraChat(
                             if msgs.is_empty() {
                                 view! {
                                     <div class="empty-state">
-                                        <p>"Tanyakan tentang capaian INM, prioritas IKP/RCA, manajemen risiko, audit medis, SPM, atau siklus PDSA."</p>
+                                        <p>"Ajukan pertanyaan bebas lintas 32 modul: analisis data mutu, audit medis/mortalitas, akreditasi STARKES, draf surat/SPO/SK, operasional, SDM, risiko, hingga realcost INA-CBG."</p>
                                     </div>
                                 }.into_any()
                             } else {
                                 msgs.into_iter().map(|m| {
                                     let is_user = m["role"].as_str() == Some("user");
+                                    let phi_flag = m["phi_redacted"].as_bool().unwrap_or(false);
+                                    let cites = m["citations"].as_array().cloned().unwrap_or_default();
                                     view! {
                                         <article class="portal-card">
-                                            <strong>{if is_user { "Anda" } else { "NARA AI" }}</strong>
-                                            <div class="nara-summary" style="margin-top:6px">{str_raw(&m, "content")}</div>
+                                            <div class="w3-card-top">
+                                                <strong>{if is_user { "Anda" } else { "NARA AI" }}</strong>
+                                                {phi_flag.then(|| view! { <span class="qlw-badge is-ok">"PHI Protected"</span> })}
+                                            </div>
+                                            <div class="nara-summary w3-pre-wrap" style="margin-top:6px">{str_raw(&m, "content")}</div>
+                                            {(!cites.is_empty()).then(|| view! {
+                                                <div class="w3-cite-row">
+                                                    {cites.into_iter().map(|c| view! {
+                                                        <span class="chip info">{format!("[{}] {}", str_field(&c, "document_code"), str_field(&c, "title"))}</span>
+                                                    }).collect_view()}
+                                                </div>
+                                            })}
                                         </article>
                                     }
                                 }).collect_view().into_any()
@@ -245,11 +311,11 @@ fn LiveNaraChat(
                     </div>
 
                     <label>
-                        "Pertanyaan untuk NARA AI"
+                        "Pertanyaan Lintas Modul untuk NARA AI"
                         <textarea
                             rows=3
-                            maxlength="4000"
-                            placeholder="Contoh: Bagaimana ringkasan capaian mutu & prioritas perbaikan periode 2026?"
+                            maxlength="6000"
+                            placeholder="Contoh: Buatkan draf ringkasan kesiapan akreditasi STARKES Bab PMKP, atau analisis selisih realcost vs INA-CBG unit rawat inap..."
                             prop:value=move || prompt.get()
                             on:input=move |ev| {
                                 let v = event_target_value(&ev);

@@ -96,6 +96,24 @@ async function verifyGatewayEndpoints() {
     ["POST", "/api/settings/system"],
     ["POST", "/api/settings/rollback"],
     ["POST", "/api/settings/delegations"],
+    // Wave 3 (0007): HIPAA/STARKES Security Audit, Accreditation Vault, Standard Exports, Comms/RSVP, Cron
+    ["POST", "/api/v1/security/phi-access"],
+    ["POST", "/api/v1/security/export-log"],
+    ["GET", "/api/v1/security/audit-dashboard?days=30"],
+    ["POST", "/api/v1/security/audit-dashboard"],
+    ["POST", "/api/v1/accreditation/matrix"],
+    ["POST", "/api/v1/accreditation/ep-update"],
+    ["POST", "/api/v1/accreditation/export-bundle"],
+    ["POST", "/api/v1/exports/external"],
+    ["GET", "/api/v1/comms/inbox?filter=all"],
+    ["POST", "/api/v1/comms/inbox"],
+    ["POST", "/api/v1/comms/announce"],
+    ["POST", "/api/v1/comms/message"],
+    ["POST", "/api/v1/comms/mark-read"],
+    ["POST", "/api/v1/comms/read-receipts"],
+    ["POST", "/api/v1/comms/invitations/dispatch"],
+    ["POST", "/api/v1/comms/invitations/rsvp"],
+    ["POST", "/api/v1/cron/alerts/run"],
   ];
   for (const [method, path] of authedRoutes) {
     const pre = await fetch(`${API_ORIGIN}${path}`, {
@@ -114,7 +132,7 @@ async function verifyGatewayEndpoints() {
     });
     assert.equal(unauth.status, 401, `Unauth call did not fail closed 401 for ${method} ${path}: ${unauth.status}`);
   }
-  console.log(`  OK  All ${authedRoutes.length} authenticated Engine 1–10 endpoints passed OPTIONS 204 + unauth 401`);
+  console.log(`  OK  All ${authedRoutes.length} authenticated Wave 2 + Wave 3 endpoints passed OPTIONS 204 + unauth 401 (0 HTTP 503/500)`);
 }
 
 async function verifyBrowserRoutes() {

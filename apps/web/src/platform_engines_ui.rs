@@ -910,6 +910,12 @@ pub fn UnifiedImportCenterPanel(
                     </div>
                 })
             }}
+            <div style="margin-top:14px">
+                <crate::enterprise_wave3_ui::EmesysPastePanel
+                    api_origin=origin_sv.get_value()
+                    auth_token=token_sv.get_value()
+                />
+            </div>
         </section>
     }
 }
