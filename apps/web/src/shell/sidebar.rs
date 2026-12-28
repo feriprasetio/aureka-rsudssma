@@ -639,6 +639,47 @@ pub fn Sidebar(
     let system_group = groups.iter().find(|g| g.id == "pengaturan").cloned();
     let (more_sheet_open, set_more_sheet_open) = signal(false);
 
+    // Per-category expand/collapse state persisted in localStorage
+    let init_collapsed_groups: Vec<String> = web_sys::window()
+        .and_then(|w| w.local_storage().ok().flatten())
+        .and_then(|st| st.get_item("aureka-nav-collapsed-groups").ok().flatten())
+        .map(|raw| {
+            raw.split(',')
+                .map(|part| part.trim().to_string())
+                .filter(|part| !part.is_empty())
+                .collect()
+        })
+        .unwrap_or_default();
+    let (collapsed_groups, set_collapsed_groups) = signal(init_collapsed_groups);
+
+    let persist_collapsed = move |list: &[String]| {
+        if let Some(st) = web_sys::window().and_then(|w| w.local_storage().ok().flatten()) {
+            let _ = st.set_item("aureka-nav-collapsed-groups", &list.join(","));
+        }
+    };
+
+    // Always auto-expand the category that contains the currently active route
+    let groups_for_effect = main_groups.clone();
+    Effect::new(move |_| {
+        let slug = active_slug.get();
+        if let Some(active_grp) = groups_for_effect
+            .iter()
+            .find(|g| g.items.iter().any(|it| it.slug == slug))
+        {
+            let target_id = active_grp.id.clone();
+            if collapsed_groups
+                .get_untracked()
+                .iter()
+                .any(|id| id == &target_id)
+            {
+                set_collapsed_groups.update(|list| {
+                    list.retain(|id| id != &target_id);
+                    persist_collapsed(list);
+                });
+            }
+        }
+    });
+
     let dock_routes: &[(&str, &str, &str)] = &[
         ("dashboard", "Beranda", "layout-dashboard"),
         ("quality", "Mutu", "activity"),
@@ -690,9 +731,48 @@ pub fn Sidebar(
 
             <nav id="workspace-nav" class="aureka-nav-scroll">
                 {main_groups.into_iter().map(|group| {
+                    let group_id_state = group.id.clone();
+                    let group_id_aria = group.id.clone();
+                    let group_id_toggle = group.id.clone();
+                    let is_group_collapsed = move || {
+                        collapsed_groups
+                            .get()
+                            .iter()
+                            .any(|id| id == &group_id_state)
+                    };
+                    let toggle_group = move |_| {
+                        let gid = group_id_toggle.clone();
+                        set_collapsed_groups.update(|list| {
+                            if let Some(pos) = list.iter().position(|id| id == &gid) {
+                                list.remove(pos);
+                            } else {
+                                list.push(gid);
+                            }
+                            persist_collapsed(list);
+                        });
+                    };
                     view! {
-                        <div class="aureka-nav-group">
-                            <div class="aureka-nav-group-label">{group.label}</div>
+                        <div
+                            class="aureka-nav-group"
+                            class:is-collapsed=is_group_collapsed
+                        >
+                            <button
+                                type="button"
+                                class="aureka-nav-group-toggle"
+                                aria-expanded=move || {
+                                    (!collapsed_groups
+                                        .get()
+                                        .iter()
+                                        .any(|id| id == &group_id_aria))
+                                        .to_string()
+                                }
+                                on:click=toggle_group
+                            >
+                                <span class="aureka-nav-group-title">{group.label}</span>
+                                <span class="aureka-nav-group-chevron" aria-hidden="true">
+                                    <Icon name="chevron-down" size=14/>
+                                </span>
+                            </button>
                             <div class="aureka-nav-items">
                                 {group.items.into_iter().map(|item| {
                                     let slug_nav = item.slug.clone();

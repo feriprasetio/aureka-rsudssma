@@ -67,6 +67,42 @@
   --row-px: 14px;
   --cell-font-size: 13.5px;
 
+  /* Safe :root semantic defaults so surfaces/borders/banners never go transparent */
+  --canvas: var(--bg-canvas);
+  --bg: var(--bg-canvas);
+  --surface: var(--bg-surface);
+  --surface-2: var(--bg-subtle);
+  --surface-3: #E8E8ED;
+  --elevated: var(--bg-surface);
+  --field: var(--bg-subtle);
+  --border: var(--border-hairline);
+  --inner-hi: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --text: var(--text-primary);
+  --text-2: var(--text-secondary);
+  --muted: var(--text-tertiary);
+  --brand: var(--accent);
+  --brand-700: var(--accent-hover);
+  --brand-2: #119A4A;
+  --on-brand: #FFFFFF;
+  --success: #0E7C3B;
+  --success-soft: #E9F7EF;
+  --warning: var(--warn);
+  --warning-soft: var(--warn-bg);
+  --warning-bg: var(--warn-bg);
+  --warning-text: #92400E;
+  --danger: #B91C1C;
+  --danger-soft: #FEF2F2;
+  --info: #1D5E8C;
+  --info-soft: #EFF6FC;
+  --brand-soft: var(--accent-tint);
+  --brand-ring: color-mix(in srgb, var(--accent) 24%, transparent);
+  --focus: var(--accent);
+  --overlay: rgba(15, 23, 42, 0.32);
+  --aureka-glass: rgba(255, 255, 255, 0.88);
+  --aureka-glass-fallback: #FFFFFF;
+  --aureka-rim: var(--inner-hi), 0 0 0 1px var(--border-hairline);
+  --aureka-pop-shadow: var(--shadow-pop);
+
   /* Global aliases preventing undefined-token regressions across modules */
   --ink: var(--text);
   --ok: var(--success);
@@ -136,6 +172,9 @@ html[data-mode="system"] {
   --success-soft: #E9F7EF;
   --warning: var(--warn);
   --warning-soft: var(--warn-bg);
+  --warning-bg: var(--warn-bg);
+  --warning-text: #92400E;
+  --focus: var(--accent);
   --danger: #B91C1C;
   --danger-soft: #FEF2F2;
   --info: #1D5E8C;
@@ -188,6 +227,9 @@ html.dark {
   --success-soft: rgba(46, 204, 113, 0.14);
   --warning: var(--warn);
   --warning-soft: var(--warn-bg);
+  --warning-bg: rgba(245, 158, 11, 0.16);
+  --warning-text: #FDE68A;
+  --focus: var(--accent);
   --danger: #F87171;
   --danger-soft: rgba(248, 113, 113, 0.14);
   --info: #7DD3FC;
@@ -272,6 +314,9 @@ html[data-theme="modern"][data-mode="dark"] {
     --success-soft: rgba(46, 204, 113, 0.14);
     --warning: var(--warn);
     --warning-soft: var(--warn-bg);
+    --warning-bg: rgba(245, 158, 11, 0.16);
+    --warning-text: #FDE68A;
+    --focus: var(--accent);
     --danger: #F87171;
     --danger-soft: rgba(248, 113, 113, 0.14);
     --info: #7DD3FC;
