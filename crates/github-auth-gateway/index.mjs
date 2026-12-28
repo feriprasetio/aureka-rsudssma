@@ -292,6 +292,7 @@ const WORKSPACE_RPCS = new Map([
   ["/api/v1/ops/spm/save", { post: "rpc_ops_spm_save" }],
   ["/api/v1/ops/staff/list", { post: "rpc_ops_staff_list" }],
   ["/api/v1/ops/staff/save", { post: "rpc_ops_staff_save" }],
+  ["/api/v1/ops/staff/import", { post: "rpc_ops_staff_import", maxBody: 262144 }],
   ["/api/v1/ops/staff/assignments/list", { post: "rpc_ops_staff_assignments_list" }],
   ["/api/v1/ops/staff/assignments/save", { post: "rpc_ops_staff_assignments_save" }],
   ["/api/v1/diklat/events/list", { post: "rpc_diklat_events_list" }],

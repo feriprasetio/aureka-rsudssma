@@ -22,6 +22,7 @@ pub(crate) fn handles(path: &str) -> bool {
             | "/api/v1/ops/spm/save"
             | "/api/v1/ops/staff/list"
             | "/api/v1/ops/staff/save"
+            | "/api/v1/ops/staff/import"
             | "/api/v1/ops/staff/assignments/list"
             | "/api/v1/ops/staff/assignments/save"
     )
@@ -98,6 +99,10 @@ fn spec_for(method: Method, path: &str) -> Option<RpcSpec> {
         },
         "/api/v1/ops/staff/save" => RpcSpec {
             sql: "SELECT aureka_worksheets.rpc_ops_staff_save($1::text,$2::text::jsonb)::text",
+            read_only: false,
+        },
+        "/api/v1/ops/staff/import" => RpcSpec {
+            sql: "SELECT aureka_worksheets.rpc_ops_staff_import($1::text,$2::text::jsonb)::text",
             read_only: false,
         },
         "/api/v1/ops/staff/assignments/list" => RpcSpec {

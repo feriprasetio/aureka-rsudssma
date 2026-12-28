@@ -453,6 +453,8 @@ test("connected workspace routes support OPTIONS 204, GET/POST settings, auth de
     ["/api/v1/clinical/audits/list","POST","rpc_clinical_audits_list"],
     ["/api/v1/risk/register/list","POST","rpc_risk_register_list"],
     ["/api/v1/ops/spm/list","POST","rpc_ops_spm_list"],
+    ["/api/v1/ops/staff/list","POST","rpc_ops_staff_list"],
+    ["/api/v1/ops/staff/import","POST","rpc_ops_staff_import"],
     ["/api/v1/diklat/students/list","POST","rpc_diklat_students_list"],
     ["/api/v1/gov/profiles","POST","rpc_gov_profiles"],
     ["/api/v1/exec/actions/list","POST","rpc_exec_actions_list"],
