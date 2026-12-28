@@ -88,4 +88,5 @@ mod tests {
         assert_eq!(rollup_spm(&[profile, profile])[0], 0.0);
     }
 }
+pub mod care_patterns_engine;
 pub mod icd10_deterministic;

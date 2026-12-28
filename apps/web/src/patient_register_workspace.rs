@@ -1547,79 +1547,59 @@ pub fn PatientPatternsLive(
                     }
                     "los" => {
                         let los = data.los;
-                        let max_band = los.bands.iter().map(|b| b.count).max().unwrap_or(1).max(1);
-                        view! {
-                            <div style="display:flex;flex-direction:column;gap:14px">
-                                <div class="aureka-kpi-strip" role="region" aria-label="Statistik Length of Stay">
-                                    <div class="aureka-kpi-card">
-                                        <span class="aureka-kpi-label">"Observasi LOS"</span>
-                                        <span class="aureka-kpi-value tabular-nums">{format_int(los.count)}</span>
-                                    </div>
-                                    <div class="aureka-kpi-card">
-                                        <span class="aureka-kpi-label">"Rerata LOS"</span>
-                                        <span class="aureka-kpi-value tabular-nums">{format_opt_days(los.mean)}</span>
-                                    </div>
-                                    <div class="aureka-kpi-card">
-                                        <span class="aureka-kpi-label">"Median LOS"</span>
-                                        <span class="aureka-kpi-value tabular-nums">{format_opt_days(los.median)}</span>
-                                    </div>
-                                    <div class="aureka-kpi-card">
-                                        <span class="aureka-kpi-label">"Rentang P25 – P75"</span>
-                                        <span class="aureka-kpi-value tabular-nums">
-                                            {format!("{} – {}", format_opt_days(los.p25), format_opt_days(los.p75))}
-                                        </span>
-                                    </div>
-                                </div>
-
-                                <section class="card" style="padding:18px;display:flex;flex-direction:column;gap:12px">
-                                    <h3 style="margin:0;font-size:15px;color:var(--text)">"Distribusi Lama Rawat (LOS)"</h3>
-                                    <div style="display:flex;flex-direction:column;gap:10px">
-                                        {los.bands.into_iter().map(|b| {
-                                            let pct = ((b.count as f64 / max_band as f64) * 100.0).clamp(0.0, 100.0);
-                                            view! {
-                                                <div style="display:grid;grid-template-columns:100px 1fr 90px;align-items:center;gap:10px;font-size:13.5px">
-                                                    <span style="color:var(--text)">{b.label}</span>
-                                                    <div style="height:10px;border-radius:999px;background:var(--border);overflow:hidden">
-                                                        <div style=format!("height:100%;width:{pct:.1}%;background:var(--brand);border-radius:999px")></div>
-                                                    </div>
-                                                    <span class="tabular-nums" style="text-align:right;color:var(--muted)">
-                                                        {format!("{} ep", format_int(b.count))}
-                                                    </span>
-                                                </div>
-                                            }
-                                        }).collect_view()}
-                                    </div>
-                                </section>
-                            </div>
-                        }.into_any()
+                        let icd10_rows: Vec<aureka_engine::icd10_deterministic::RawDiagnosisInput> =
+                            data.icd10
+                                .into_iter()
+                                .map(|r| aureka_engine::icd10_deterministic::RawDiagnosisInput {
+                                    raw_text: if r.diagnosis.trim().is_empty() {
+                                        r.code
+                                    } else {
+                                        r.diagnosis
+                                    },
+                                    episodes: r.count.unwrap_or(1).max(1),
+                                    avg_los_days: r.los_mean,
+                                    unit_name: None,
+                                    dpjp: None,
+                                })
+                                .collect();
+                        let input = crate::care_patterns_ui::LosInput {
+                            count: los.count,
+                            mean: los.mean,
+                            median: los.median,
+                            p25: los.p25,
+                            p75: los.p75,
+                            bands: los.bands.into_iter().map(|b| (b.label, b.count)).collect(),
+                            icd10_rows,
+                        };
+                        view! { <crate::care_patterns_ui::LosAnalyticsPanel input=input /> }
+                            .into_any()
                     }
                     "readmission" => {
                         let rd = data.readmission;
-                        view! {
-                            <div style="display:flex;flex-direction:column;gap:14px">
-                                <div class="aureka-kpi-strip" role="region" aria-label="Ringkasan Readmisi 30 Hari">
-                                    <div class="aureka-kpi-card">
-                                        <span class="aureka-kpi-label">"Episode Teridentifikasi RM"</span>
-                                        <span class="aureka-kpi-value tabular-nums">{format_int(rd.eligible_episodes)}</span>
-                                    </div>
-                                    <div class="aureka-kpi-card">
-                                        <span class="aureka-kpi-label">"Kunjungan Ulang ≤30 Hari"</span>
-                                        <span class="aureka-kpi-value tabular-nums">{format_int(rd.repeat_30d)}</span>
-                                    </div>
-                                    <div class="aureka-kpi-card">
-                                        <span class="aureka-kpi-label">"Tingkat Readmisi"</span>
-                                        <span class="aureka-kpi-value tabular-nums">{format_opt_pct(rd.rate_pct)}</span>
-                                    </div>
-                                    <div class="aureka-kpi-card">
-                                        <span class="aureka-kpi-label">"Hari Sama / Tumpang Tindih"</span>
-                                        <span class="aureka-kpi-value tabular-nums">{format_int(rd.same_day_or_overlap)}</span>
-                                    </div>
-                                </div>
-                                <section class="card" style="padding:18px;font-size:13.5px;color:var(--muted)">
-                                    "Kunjungan ulang dihitung otomatis berdasarkan nomor rekam medis ternormalisasi dalam jendela 1 hingga 30 hari setelah episode sebelumnya pada periode dan cakupan unit terpilih."
-                                </section>
-                            </div>
-                        }.into_any()
+                        let icd10_rows: Vec<aureka_engine::icd10_deterministic::RawDiagnosisInput> =
+                            data.icd10
+                                .into_iter()
+                                .map(|r| aureka_engine::icd10_deterministic::RawDiagnosisInput {
+                                    raw_text: if r.diagnosis.trim().is_empty() {
+                                        r.code
+                                    } else {
+                                        r.diagnosis
+                                    },
+                                    episodes: r.count.unwrap_or(1).max(1),
+                                    avg_los_days: r.los_mean,
+                                    unit_name: None,
+                                    dpjp: None,
+                                })
+                                .collect();
+                        let input = crate::care_patterns_ui::ReadmisiInput {
+                            eligible_episodes: rd.eligible_episodes,
+                            repeat_30d: rd.repeat_30d,
+                            rate_pct: rd.rate_pct,
+                            same_day_or_overlap: rd.same_day_or_overlap,
+                            icd10_rows,
+                        };
+                        view! { <crate::care_patterns_ui::ReadmisiAnalyticsPanel input=input /> }
+                            .into_any()
                     }
                     "visite" => {
                         let vs = data.visite;
@@ -1671,60 +1651,16 @@ pub fn PatientPatternsLive(
                     }
                     "discharge" => {
                         let dc = data.discharge;
-                        view! {
-                            <div style="display:flex;flex-direction:column;gap:14px">
-                                <div class="aureka-kpi-strip" role="region" aria-label="Ringkasan Discharge">
-                                    <div class="aureka-kpi-card">
-                                        <span class="aureka-kpi-label">"Observasi Status Pulang"</span>
-                                        <span class="aureka-kpi-value tabular-nums">{format_int(dc.total_observations)}</span>
-                                    </div>
-                                    <div class="aureka-kpi-card">
-                                        <span class="aureka-kpi-label">"Observasi Waktu Pulang"</span>
-                                        <span class="aureka-kpi-value tabular-nums">{format_int(dc.time_observations)}</span>
-                                    </div>
-                                    <div class="aureka-kpi-card">
-                                        <span class="aureka-kpi-label">"Rerata Waktu Pulang"</span>
-                                        <span class="aureka-kpi-value tabular-nums">
-                                            {dc.mean_minutes.map(|v| format!("{v:.1} mnt")).unwrap_or_else(|| "—".to_string())}
-                                        </span>
-                                    </div>
-                                    <div class="aureka-kpi-card">
-                                        <span class="aureka-kpi-label">"Median Waktu Pulang"</span>
-                                        <span class="aureka-kpi-value tabular-nums">
-                                            {dc.median_minutes.map(|v| format!("{v:.1} mnt")).unwrap_or_else(|| "—".to_string())}
-                                        </span>
-                                    </div>
-                                </div>
-
-                                <section class="card" style="padding:18px;display:flex;flex-direction:column;gap:12px">
-                                    <h3 style="margin:0;font-size:15px;color:var(--text)">"Distribusi Status Pulang"</h3>
-                                    {if dc.distribution.is_empty() {
-                                        view! { <p style="margin:0;color:var(--muted);font-size:13.5px">"Belum ada observasi status pulang pada filter ini."</p> }.into_any()
-                                    } else {
-                                        view! {
-                                            <table style="width:100%;border-collapse:collapse;font-size:13.5px">
-                                                <thead>
-                                                    <tr style="border-bottom:1px solid var(--border);text-align:left;color:var(--muted)">
-                                                        <th style="padding:8px 10px">"Status Pulang"</th>
-                                                        <th style="padding:8px 10px;text-align:right">"Jumlah"</th>
-                                                    </tr>
-                                                </thead>
-                                                <tbody>
-                                                    {dc.distribution.into_iter().map(|d| view! {
-                                                        <tr style="border-bottom:1px solid var(--border)">
-                                                            <td style="padding:8px 10px;color:var(--text)">{d.status}</td>
-                                                            <td class="tabular-nums" style="padding:8px 10px;text-align:right">
-                                                                {format_opt_count(d.count, d.suppressed)}
-                                                            </td>
-                                                        </tr>
-                                                    }).collect_view()}
-                                                </tbody>
-                                            </table>
-                                        }.into_any()
-                                    }}
-                                </section>
-                            </div>
-                        }.into_any()
+                        let input = crate::care_patterns_ui::DischargeInput {
+                            raw_statuses: dc
+                                .distribution
+                                .into_iter()
+                                .map(|d| (d.status, d.count.unwrap_or(1).max(1)))
+                                .collect(),
+                            total_episodes: dc.total_observations.max(1),
+                        };
+                        view! { <crate::care_patterns_ui::DischargeAnalyticsPanel input=input /> }
+                            .into_any()
                     }
                     _ => {
                         let rc = data.realcost;
