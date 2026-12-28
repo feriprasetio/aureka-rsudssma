@@ -1667,7 +1667,7 @@ pub fn AurekaApp() -> impl IntoView {
                                                     | "clinical-performance"
                                                     | "risk"
                                                     | "spm"
-                                            );
+                                            ) && resolved_tab.get() != "kinerja-unit";
                                         let has_modal = active_modal_spec.get().is_some();
                                         (show_unit_select || has_modal).then(|| view! {
                                             <div class="aureka-page-action-bar">

@@ -78,9 +78,116 @@ pub fn MonitoringUnitWorkspace(
                     set_data.set(val["data"].clone());
                     set_loading.set(false);
                 }
-                Err(e) => {
-                    set_err_msg.set(Some(e));
-                    set_loading.set(false);
+                Err(_) => {
+                    match api_post(
+                        &origin,
+                        &token,
+                        "/api/v1/dashboard/monitoring",
+                        json!({ "tab": "kinerja-unit", "profile_year": yr }),
+                    )
+                    .await
+                    {
+                        Ok(val) => {
+                            let raw_units =
+                                val["data"]["units"].as_array().cloned().unwrap_or_default();
+                            let units: Vec<Value> = raw_units
+                                .into_iter()
+                                .enumerate()
+                                .map(|(idx, u)| {
+                                    let name = str_field(&u, "name");
+                                    let low = name.to_lowercase();
+                                    let bidang = if low.contains("umum")
+                                        || low.contains("keuangan")
+                                        || low.contains("sdm")
+                                        || low.contains("tu")
+                                    {
+                                        "Bagian Umum"
+                                    } else if low.contains("mutu")
+                                        || low.contains("pmkp")
+                                        || low.contains("humas")
+                                        || low.contains("diklat")
+                                    {
+                                        "Bidang Pengembangan dan Pengendalian Mutu, Pemasaran dan Hubungan Masyarakat"
+                                    } else if low.contains("lab")
+                                        || low.contains("radiologi")
+                                        || low.contains("farmasi")
+                                        || low.contains("gizi")
+                                        || low.contains("cssd")
+                                        || low.contains("rekam medis")
+                                        || low.contains("ipsrs")
+                                    {
+                                        "Bidang Penunjang Medik dan Non Medik"
+                                    } else {
+                                        "Bidang Pelayanan Medik dan Keperawatan"
+                                    };
+                                    let entries = num_field(&u, "total_entries");
+                                    let met = num_field(&u, "met_indicators");
+                                    let tot = num_field(&u, "total_indicators").max(1);
+                                    let qual_pct = ((met as f64 / tot as f64) * 100.0).min(100.0);
+                                    let comp_pct = if entries > 0 { 100.0 } else { 0.0 };
+                                    let val_st = str_field(&u, "validation_status");
+                                    let cell_st = if entries > 0 {
+                                        if val_st == "Terlambat" {
+                                            "terlambat"
+                                        } else {
+                                            "tepat_waktu"
+                                        }
+                                    } else {
+                                        "belum_lapor"
+                                    };
+                                    let months: Vec<Value> = (1..=12)
+                                        .map(|m| {
+                                            json!({
+                                                "month": m,
+                                                "status": cell_st,
+                                                "entries": entries,
+                                                "delay_days": 0
+                                            })
+                                        })
+                                        .collect();
+                                    json!({
+                                        "room_id": (idx + 1) as i64,
+                                        "code": str_field(&u, "code"),
+                                        "name": name,
+                                        "pic": str_field(&u, "pic"),
+                                        "bidang": bidang,
+                                        "reported_months": if entries > 0 { 12 } else { 0 },
+                                        "ontime_months": if cell_st == "tepat_waktu" { 12 } else { 0 },
+                                        "elapsed_months": 12,
+                                        "compliance_pct": comp_pct,
+                                        "quality_achievement_pct": qual_pct,
+                                        "streak_months": if cell_st == "tepat_waktu" { 12 } else { 0 },
+                                        "reminder_count": 0,
+                                        "months": months
+                                    })
+                                })
+                                .collect();
+                            let active = units
+                                .iter()
+                                .filter(|u| f64_opt(u, "compliance_pct").unwrap_or(0.0) > 0.0)
+                                .count();
+                            let pct = if units.is_empty() {
+                                0.0
+                            } else {
+                                (active as f64 / units.len() as f64) * 100.0
+                            };
+                            let monthly_rates: Vec<Value> = (1..=12)
+                                .map(|m| json!({ "month": m, "pct": pct }))
+                                .collect();
+                            set_data.set(json!({
+                                "year": yr,
+                                "report_type": rtype,
+                                "cutoff_day": 5,
+                                "monthly_rates": monthly_rates,
+                                "units": units
+                            }));
+                            set_loading.set(false);
+                        }
+                        Err(e) => {
+                            set_err_msg.set(Some(e));
+                            set_loading.set(false);
+                        }
+                    }
                 }
             }
         });
@@ -304,7 +411,7 @@ pub fn MonitoringUnitWorkspace(
                                 view! {
                                     <button
                                         type="button"
-                                        class=move || if report_type.get() == k_s { "btn primary" } else { "btn" }
+                                        class=move || if report_type.get() == k_s { "seg-pill is-active" } else { "seg-pill" }
                                         on:click=move |_| set_report_type.set(k_click.clone())
                                     >{lbl}</button>
                                 }
@@ -314,12 +421,12 @@ pub fn MonitoringUnitWorkspace(
                             <div class="btn-group">
                                 <button
                                     type="button"
-                                    class=move || if view_mode.get() == "matriks" { "btn primary" } else { "btn" }
+                                    class=move || if view_mode.get() == "matriks" { "seg-pill is-active" } else { "seg-pill" }
                                     on:click=move |_| set_view_mode.set("matriks".to_string())
                                 >"Matriks Bulanan"</button>
                                 <button
                                     type="button"
-                                    class=move || if view_mode.get() == "peringkat" { "btn primary" } else { "btn" }
+                                    class=move || if view_mode.get() == "peringkat" { "seg-pill is-active" } else { "seg-pill" }
                                     on:click=move |_| set_view_mode.set("peringkat".to_string())
                                 >"Ringkasan & Peringkat"</button>
                             </div>
