@@ -25,6 +25,9 @@ mod icd10_case_mix_ui;
 #[cfg(target_arch = "wasm32")]
 mod care_patterns_ui;
 
+#[cfg(target_arch = "wasm32")]
+mod visite_biaya_ui;
+
 #[cfg(any(test, target_arch = "wasm32"))]
 mod actionable_dashboard;
 
