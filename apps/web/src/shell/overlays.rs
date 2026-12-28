@@ -37,7 +37,13 @@ pub fn Popover(
                 class=pop_class.clone()
                 role="dialog"
                 aria-label=aria_label.clone()
+                tabindex="-1"
                 on:click=move |ev| ev.stop_propagation()
+                on:keydown=move |ev| {
+                    if ev.key() == "Escape" {
+                        on_close.run(());
+                    }
+                }
             >
                 {children()}
             </div>

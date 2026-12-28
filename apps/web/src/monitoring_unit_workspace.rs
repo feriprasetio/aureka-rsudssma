@@ -493,7 +493,7 @@ pub fn MonitoringUnitWorkspace(
                                                 let comp = f64_opt(&u, "compliance_pct").unwrap_or(0.0);
                                                 let months = u["months"].as_array().cloned().unwrap_or_default();
                                                 view! {
-                                                    <tr style="cursor:pointer" on:click=move |_| set_drawer_unit.set(Some(u_click.clone()))>
+                                                    <tr style="cursor:pointer" tabindex="0" role="button" on:click=move |_| set_drawer_unit.set(Some(u_click.clone()))>
                                                         <td>
                                                             <strong>{uname}</strong>
                                                             <div style="font-size:11px;color:var(--muted)">{pic}</div>
@@ -640,7 +640,7 @@ pub fn MonitoringUnitWorkspace(
                                                         <td>
                                                             <div style="display:flex;align-items:center;gap:6px">
                                                                 <div style="flex:1;height:8px;background:var(--surface-2);border-radius:4px;overflow:hidden">
-                                                                    <div style=format!("width:{qual:.0}%;height:100%;background:var(--ok)")></div>
+                                                                    <div style=format!("width:{qual:.0}%;height:100%;background:var(--success)")></div>
                                                                 </div>
                                                                 <span class="qlw-num">{format!("{qual:.0}%")}</span>
                                                             </div>

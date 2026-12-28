@@ -1173,7 +1173,7 @@ pub fn SoapCpMapperPanel(
             <div class="pe-panel-head">
                 <div>
                     <h3>"Engine SOAP-to-CP Mapper eMesys RSUD SSMA (BAGIAN A–D)"</h3>
-                    <p class="hint">"Tempel teks `cetak-soap` eMesys untuk redaksi PII otomatis, segmentasi H1..HN, klasifikasi 4 arketipe, deteksi negasi STOP/TUNDA/(-), dan simpan langsung ke Neon."</p>
+                    <p class="hint">"Tempel teks `cetak-soap` eMesys untuk redaksi PII otomatis, segmentasi H1..HN, klasifikasi 4 arketipe, deteksi negasi STOP/TUNDA/(-), dan simpan langsung ."</p>
                 </div>
                 <label class="form-check">
                     <input type="checkbox" prop:checked=move || anonymous_mode.get() on:change=move |ev| set_anonymous_mode.set(event_target_checked(&ev)) />
@@ -1262,7 +1262,7 @@ pub fn SoapCpMapperPanel(
 
                     <div class="actions">
                         <button type="button" class="btn primary" disabled=move || saving.get() on:click=save_mapped>
-                            {move || if saving.get() { "Menyimpan ke Neon..." } else { "Simpan Hasil Pemetaan ke Neon" }}
+                            {move || if saving.get() { "Menyimpan ..." } else { "Simpan Hasil Pemetaan " }}
                         </button>
                     </div>
                 }

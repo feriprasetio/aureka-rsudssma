@@ -691,7 +691,7 @@ pub fn AccreditationVaultPanel(
 
             {move || {
                 if loading.get() {
-                    return view! { <div class="empty-state"><p>"Menghitung kelengkapan bukti 24 EP STARKES dari Neon…"</p></div> }.into_any();
+                    return view! { <div class="empty-state"><p>"Menghitung kelengkapan bukti 24 EP STARKES dari server…"</p></div> }.into_any();
                 }
                 let val = data.get();
                 let chapters = val["chapters"].as_array().cloned().unwrap_or_default();

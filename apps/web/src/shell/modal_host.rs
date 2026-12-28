@@ -267,7 +267,7 @@ pub fn FormModalHost(
                     let msg = resp
                         .get("message")
                         .and_then(Value::as_str)
-                        .unwrap_or("Data berhasil disimpan ke Neon.")
+                        .unwrap_or("Data berhasil disimpan .")
                         .to_string();
                     set_status_msg.set(Some(msg.clone()));
                     if let Some(cb) = on_saved {
@@ -300,9 +300,9 @@ pub fn FormModalHost(
                     ModalTier::Tier3Stepper => "aureka-modal-panel aureka-modal-tier3",
                 };
                 let tier_badge = match tier {
-                    ModalTier::Tier1Centered => "Form Ringkas · Live Neon",
-                    ModalTier::Tier2Drawer => "Drawer · Live Neon + Auto-save Draft",
-                    ModalTier::Tier3Stepper => "Evaluasi Stepper · Live Neon",
+                    ModalTier::Tier1Centered => "Form Ringkas",
+                    ModalTier::Tier2Drawer => "Formulir Samping · Auto-save Draft",
+                    ModalTier::Tier3Stepper => "Formulir Bertahap",
                 };
 
                 view! {
@@ -493,7 +493,7 @@ pub fn FormModalHost(
                                         disabled=move || submitting.get()
                                         on:click=move |_| do_submit()
                                     >
-                                        {move || if submitting.get() { "Menyimpan…" } else { "Simpan ke Neon" }}
+                                        {move || if submitting.get() { "Menyimpan…" } else { "Simpan " }}
                                     </button>
                                 </div>
                             </footer>

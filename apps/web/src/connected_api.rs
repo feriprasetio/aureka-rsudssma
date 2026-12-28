@@ -44,7 +44,7 @@ fn friendly_http_error(status: u16, body: Option<&Value>) -> String {
         403 => "Anda tidak memiliki hak akses untuk tindakan atau unit ini.".to_string(),
         404 => "Data referensi tidak ditemukan di server.".to_string(),
         429 => "Terlalu banyak permintaan. Coba kembali beberapa saat lagi.".to_string(),
-        _ => format!("Layanan Neon sedang tidak tersedia sementara (HTTP {status})."),
+        _ => format!("Layanan data RSUD sedang tidak tersedia sementara (HTTP {status})."),
     }
 }
 
@@ -55,11 +55,11 @@ pub async fn api_post(
     payload: Value,
 ) -> Result<Value, String> {
     if token.trim().is_empty() {
-        return Err("Sesi aktif diperlukan untuk memuat data Neon.".to_string());
+        return Err("Sesi aktif diperlukan untuk memuat data aplikasi.".to_string());
     }
     let url = format!("{}{}", api_origin.trim_end_matches('/'), path);
     let body_str = serde_json::to_string(&payload)
-        .map_err(|_| "Gagal menyusun permintaan JSON.".to_string())?;
+        .map_err(|_| "Gagal memproses data formulir. Coba lagi.".to_string())?;
     let req = Request::post(&url)
         .header("Authorization", &format!("Bearer {token}"))
         .header("Content-Type", "application/json")
@@ -104,7 +104,7 @@ pub fn get_request_with_query(url: &str) -> gloo_net::http::RequestBuilder {
 
 pub async fn api_get(api_origin: &str, token: &str, path: &str) -> Result<Value, String> {
     if token.trim().is_empty() {
-        return Err("Sesi aktif diperlukan untuk memuat data Neon.".to_string());
+        return Err("Sesi aktif diperlukan untuk memuat data aplikasi.".to_string());
     }
     let url = format!("{}{}", api_origin.trim_end_matches('/'), path);
     let resp = get_request_with_query(&url)
@@ -225,7 +225,7 @@ pub async fn api_public_post(
 ) -> Result<Value, String> {
     let url = format!("{}{}", api_origin.trim_end_matches('/'), path);
     let body_str = serde_json::to_string(&payload)
-        .map_err(|_| "Gagal menyusun permintaan JSON.".to_string())?;
+        .map_err(|_| "Gagal memproses data formulir. Coba lagi.".to_string())?;
     let req = Request::post(&url)
         .header("Content-Type", "application/json")
         .body(body_str)

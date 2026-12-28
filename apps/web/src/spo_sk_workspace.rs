@@ -610,7 +610,7 @@ pub fn SpoRedesignWorkspace(
                                     </div>
                                 </div>
                                 <div class="doc-modal-preview-pane">
-                                    <div style="font-size:12px;font-weight:600;color:#334155">"Pratinjau Dokumen Resmi · A4 (Identik Template RSUD SSMA)"</div>
+                                    <div style="font-size:12px;font-weight:600;color:var(--text-2)">"Pratinjau Dokumen Resmi · A4 (Identik Template RSUD SSMA)"</div>
                                     <iframe srcdoc=preview_html class="doc-preview-frame"></iframe>
                                 </div>
                             </div>
@@ -1281,7 +1281,7 @@ pub fn SkRedesignWorkspace(
                                     })}
                                 </div>
                                 <div class="doc-modal-preview-pane">
-                                    <div style="font-size:12px;font-weight:600;color:#334155">"Pratinjau Dokumen Resmi · Bookman Old Style (Tata Naskah Dinas BLUD)"</div>
+                                    <div style="font-size:12px;font-weight:600;color:var(--text-2)">"Pratinjau Dokumen Resmi · Bookman Old Style (Tata Naskah Dinas BLUD)"</div>
                                     <iframe srcdoc=preview_html class="doc-preview-frame"></iframe>
                                 </div>
                             </div>

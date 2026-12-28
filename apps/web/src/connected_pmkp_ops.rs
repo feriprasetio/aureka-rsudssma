@@ -64,7 +64,7 @@ pub fn SecretariatLiveWorkspace(
                         <h2 class="qlw-h2">{if is_surat { "Sekretariat PMKP · Korespondensi & Undangan" } else { "Sekretariat PMKP · Agenda & Kegiatan Rapat" }}</h2>
                         <div class="qlw-sync-meta">
                             <span class="qlw-live-dot" aria-hidden="true"></span>
-                            <span>{move || format!("Live Neon · {} tercatat", rows.get().len())}</span>
+                            <span>{move || format!("Data Aktif · {} tercatat", rows.get().len())}</span>
                         </div>
                     </div>
                 </div>
@@ -86,7 +86,7 @@ pub fn SecretariatLiveWorkspace(
             <div class="qlw-table-wrap">
                 {move || {
                     if loading.get() {
-                        view! { <div class="empty-state"><p>"Memuat data sekretariat PMKP dari Neon…"</p></div> }.into_any()
+                        view! { <div class="empty-state"><p>"Memuat data sekretariat PMKP dari server…"</p></div> }.into_any()
                     } else {
                         let q = search.get().trim().to_lowercase();
                         let list: Vec<Value> = rows.get().into_iter().filter(|r| {
@@ -98,7 +98,7 @@ pub fn SecretariatLiveWorkspace(
                         if list.is_empty() {
                             view! {
                                 <div class="empty-state">
-                                    <p>{if is_surat { "Belum ada surat/undangan tercatat di Neon. Klik '+ Tambah Surat' di kanan atas." } else { "Belum ada agenda rapat PMKP di Neon. Klik '+ Tambah Agenda' di kanan atas." }}</p>
+                                    <p>{if is_surat { "Belum ada surat/undangan tercatat . Klik '+ Tambah Surat' di kanan atas." } else { "Belum ada agenda rapat PMKP . Klik '+ Tambah Agenda' di kanan atas." }}</p>
                                 </div>
                             }.into_any()
                         } else if is_surat {
@@ -257,7 +257,7 @@ pub fn RiskLiveWorkspace(
     let heading = match active_tab.as_str() {
         "connections" => "Manajemen Risiko · Konektor Risiko & Sinyal Indikator",
         "mitigation" => "Manajemen Risiko · Rencana Tindak Pengendalian (Mitigasi)",
-        _ => "Manajemen Risiko · Risk Register Live Neon",
+        _ => "Manajemen Risiko · Risk Register",
     };
 
     view! {
@@ -268,7 +268,7 @@ pub fn RiskLiveWorkspace(
                         <h2 class="qlw-h2">{heading}</h2>
                         <div class="qlw-sync-meta">
                             <span class="qlw-live-dot" aria-hidden="true"></span>
-                            <span>{move || format!("Live Neon · Tahun {} · {}", selected_year.get(), selected_unit.get())}</span>
+                            <span>{move || format!("Data Aktif · Tahun {} · {}", selected_year.get(), selected_unit.get())}</span>
                         </div>
                     </div>
                 </div>
@@ -282,7 +282,7 @@ pub fn RiskLiveWorkspace(
 
             {move || {
                 if loading.get() {
-                    return view! { <div class="empty-state"><p>"Memuat data manajemen risiko dari Neon…"</p></div> }.into_any();
+                    return view! { <div class="empty-state"><p>"Memuat data manajemen risiko dari server…"</p></div> }.into_any();
                 }
                 let val = data.get();
                 match tab_sv.get_value().as_str() {
@@ -345,7 +345,7 @@ pub fn RiskLiveWorkspace(
                                                                             spawn_local(async move {
                                                                                 match api_post(&origin, &token, "/api/v1/risk/connections/link", json!({ "indicator_id": iid })).await {
                                                                                     Ok(resp) => {
-                                                                                        set_notice.set(Some(resp["message"].as_str().unwrap_or("Tautan disimpan ke Neon.").to_string()));
+                                                                                        set_notice.set(Some(resp["message"].as_str().unwrap_or("Tautan disimpan .").to_string()));
                                                                                         set_linking_id.set(None);
                                                                                         set_local_tick.update(|t| *t += 1);
                                                                                     }
@@ -402,7 +402,7 @@ pub fn RiskLiveWorkspace(
                             </section>
                             <div class="qlw-table-wrap">
                                 {if list.is_empty() {
-                                    view! { <div class="empty-state"><p>"Belum ada Rencana Mitigasi Risiko di Neon. Klik '+ Tambah Mitigasi' di kanan atas."</p></div> }.into_any()
+                                    view! { <div class="empty-state"><p>"Belum ada Rencana Mitigasi Risiko . Klik '+ Tambah Mitigasi' di kanan atas."</p></div> }.into_any()
                                 } else {
                                     view! {
                                         <table class="qlw-table">
@@ -448,7 +448,7 @@ pub fn RiskLiveWorkspace(
                                 <article class="qlw-kpi-card">
                                     <span class="qlw-kpi-label">"Total Risk Register"</span>
                                     <strong class="qlw-kpi-value">{all.len()}</strong>
-                                    <span class="qlw-kpi-sub">"Live Neon aureka_risk.risk_register"</span>
+                                    <span class="qlw-kpi-sub">"Data Register Risiko Aktif"</span>
                                 </article>
                                 <article class="qlw-kpi-card">
                                     <span class="qlw-kpi-label">"Sangat Tinggi / Ekstrem"</span>
@@ -468,7 +468,7 @@ pub fn RiskLiveWorkspace(
                             </section>
 
                             <section class="card" style="padding:16px">
-                                <h3 style="margin:0 0 10px;font-size:15px">"Matriks Peta Risiko 5×5 (Live Neon)"</h3>
+                                <h3 style="margin:0 0 10px;font-size:15px">"Matriks Peta Risiko 5×5"</h3>
                                 <div class="table-scroll">
                                     <table class="portal-table">
                                         <thead>
@@ -659,7 +659,7 @@ pub fn SpmLiveWorkspace(
                         <h2 class="qlw-h2">"Standar Pelayanan Minimal (SPM) Bulanan"</h2>
                         <div class="qlw-sync-meta">
                             <span class="qlw-live-dot" aria-hidden="true"></span>
-                            <span>{move || format!("Live Neon · {} indikator SPM · Tahun {}", rows.get().len(), selected_year.get())}</span>
+                            <span>{move || format!("Data Aktif · {} indikator SPM · Tahun {}", rows.get().len(), selected_year.get())}</span>
                         </div>
                     </div>
                 </div>
@@ -715,7 +715,7 @@ pub fn SpmLiveWorkspace(
             <div class="qlw-table-wrap">
                 {move || {
                     if loading.get() {
-                        view! { <div class="empty-state"><p>"Memuat katalog & kalkulasi SPM dari Neon…"</p></div> }.into_any()
+                        view! { <div class="empty-state"><p>"Memuat katalog & kalkulasi SPM dari server…"</p></div> }.into_any()
                     } else {
                         let q = search.get().trim().to_lowercase();
                         let list: Vec<Value> = rows.get().into_iter().filter(|r| {
