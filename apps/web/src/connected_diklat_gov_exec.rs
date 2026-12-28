@@ -556,15 +556,6 @@ pub fn GovernanceLiveWorkspace(
                     }
                 }
             }}
-            <crate::platform_engines_ui::GovernanceEnginesPanel
-                api_origin=origin_sv.get_value()
-                auth_token=token_sv.get_value()
-            />
-            <crate::enterprise_wave3_ui::AccreditationVaultPanel
-                api_origin=origin_sv.get_value()
-                auth_token=token_sv.get_value()
-                selected_year=selected_year
-            />
         </div>
     }
 }
@@ -1264,6 +1255,12 @@ pub fn SystemSettingsLiveWorkspace(
                             api_origin=origin_sv.get_value()
                             auth_token=token_sv.get_value()
                         />
+                        {is_superadmin.then(|| view! {
+                            <crate::platform_engines_ui::R2QuotaGuardPanel
+                                api_origin=origin_sv.get_value()
+                                auth_token=token_sv.get_value()
+                            />
+                        })}
                     }.into_any(),
                     "audit" => {
                         let logs = d["audit_log"].as_array().cloned().unwrap_or_default();

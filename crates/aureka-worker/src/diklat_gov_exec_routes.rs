@@ -14,6 +14,14 @@ pub(crate) fn handles(path: &str) -> bool {
             | "/api/v1/gov/documents/save"
             | "/api/v1/gov/spo/list"
             | "/api/v1/gov/spo/save"
+            | "/api/v1/gov/spo-v2/list"
+            | "/api/v1/gov/spo-v2/save"
+            | "/api/v1/gov/spo-v2/audit"
+            | "/api/v1/gov/spo-v2/mark-revision"
+            | "/api/v1/gov/sk-v2/list"
+            | "/api/v1/gov/sk-v2/save"
+            | "/api/v1/gov/sk-v2/audit"
+            | "/api/v1/gov/sk-v2/clone-next-year"
             | "/api/v1/gov/profiles"
             | "/api/v1/exec/recommendations/list"
             | "/api/v1/exec/recommendations/save"
@@ -63,6 +71,38 @@ fn spec_for(method: Method, path: &str) -> Option<RpcSpec> {
         },
         "/api/v1/gov/spo/save" => RpcSpec {
             sql: "SELECT aureka_worksheets.rpc_gov_spo_save($1::text,$2::text::jsonb)::text",
+            read_only: false,
+        },
+        "/api/v1/gov/spo-v2/list" => RpcSpec {
+            sql: "SELECT aureka_worksheets.rpc_spo_documents_list($1::text,$2::text::jsonb)::text",
+            read_only: true,
+        },
+        "/api/v1/gov/spo-v2/save" => RpcSpec {
+            sql: "SELECT aureka_worksheets.rpc_spo_documents_save($1::text,$2::text::jsonb)::text",
+            read_only: false,
+        },
+        "/api/v1/gov/spo-v2/audit" => RpcSpec {
+            sql: "SELECT aureka_worksheets.rpc_spo_documents_audit($1::text,$2::text::jsonb)::text",
+            read_only: true,
+        },
+        "/api/v1/gov/spo-v2/mark-revision" => RpcSpec {
+            sql: "SELECT aureka_worksheets.rpc_spo_mark_revision($1::text,$2::text::jsonb)::text",
+            read_only: false,
+        },
+        "/api/v1/gov/sk-v2/list" => RpcSpec {
+            sql: "SELECT aureka_worksheets.rpc_sk_documents_list($1::text,$2::text::jsonb)::text",
+            read_only: true,
+        },
+        "/api/v1/gov/sk-v2/save" => RpcSpec {
+            sql: "SELECT aureka_worksheets.rpc_sk_documents_save($1::text,$2::text::jsonb)::text",
+            read_only: false,
+        },
+        "/api/v1/gov/sk-v2/audit" => RpcSpec {
+            sql: "SELECT aureka_worksheets.rpc_sk_documents_audit($1::text,$2::text::jsonb)::text",
+            read_only: true,
+        },
+        "/api/v1/gov/sk-v2/clone-next-year" => RpcSpec {
+            sql: "SELECT aureka_worksheets.rpc_sk_clone_next_year($1::text,$2::text::jsonb)::text",
             read_only: false,
         },
         "/api/v1/gov/profiles" => RpcSpec {

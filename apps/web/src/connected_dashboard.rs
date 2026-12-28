@@ -247,7 +247,18 @@ pub fn DomainOverviewWorkspace(
                     }
                 }}
             </section>
-            {(domain_sv.get_value() == "exec" || domain_sv.get_value() == "gov").then(|| view! {
+            {(domain_sv.get_value() == "gov").then(|| view! {
+                <crate::platform_engines_ui::GovernanceEnginesPanel
+                    api_origin=origin_sv.get_value()
+                    auth_token=token_sv.get_value()
+                />
+                <crate::enterprise_wave3_ui::AccreditationVaultPanel
+                    api_origin=origin_sv.get_value()
+                    auth_token=token_sv.get_value()
+                    selected_year=selected_year
+                />
+            })}
+            {(domain_sv.get_value() == "exec").then(|| view! {
                 <section class="pe-drawer-bar" style="margin-top:12px">
                     <div>
                         <strong>"Kesiapan Akreditasi STARKES-2024 (Evidence Vault)"</strong>
@@ -284,6 +295,18 @@ pub fn MonitoringWorkspace(
     } else {
         tab
     };
+    if resolved_tab == "kinerja-unit" {
+        return view! {
+            <crate::monitoring_unit_workspace::MonitoringUnitWorkspace
+                api_origin=api_origin
+                auth_token=auth_token
+                selected_year=selected_year
+                on_select_unit=on_select_unit
+                on_navigate=on_navigate
+            />
+        }
+        .into_any();
+    }
     let (payload, set_payload) = signal(Value::Null);
     let (loading, set_loading) = signal(true);
     let (err_msg, set_err_msg) = signal(Option::<String>::None);
@@ -632,4 +655,5 @@ pub fn MonitoringWorkspace(
             }}
         </div>
     }
+    .into_any()
 }

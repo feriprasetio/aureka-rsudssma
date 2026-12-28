@@ -3786,3 +3786,14 @@ button.primary:hover {
 .sdm-secondary-body {
   padding: 0 16px 16px;
 }
+
+.is-meeting-mode {
+  font-size: 1.05rem;
+  gap: 16px;
+}
+
+.btn-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}

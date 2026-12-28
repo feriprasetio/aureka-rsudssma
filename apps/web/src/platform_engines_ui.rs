@@ -1710,7 +1710,7 @@ pub fn CertificateIssuerPanel(
 pub fn GovernanceEnginesPanel(api_origin: String, auth_token: String) -> impl IntoView {
     let (radar, set_radar) = signal(Value::Null);
     let (approvals, set_approvals) = signal(Value::Null);
-    let (r2, set_r2) = signal(Value::Null);
+    let (_r2, set_r2) = signal(Value::Null);
     let (portal_list, set_portal_list) = signal(Value::Null);
     let (busy, set_busy) = signal(false);
     let (notice, set_notice) = signal(Option::<String>::None);
@@ -1823,14 +1823,9 @@ pub fn GovernanceEnginesPanel(api_origin: String, auth_token: String) -> impl In
             <section class="card pe-engine-panel">
                 <div class="pe-panel-head">
                     <div>
-                        <h3>"Radar Kedaluwarsa SK & SPO (90 Hari) + Proteksi Kuota R2"</h3>
-                        <p class="hint">"Memantau dokumen regulasi yang mendekati jatuh tempo tinjau 90 hari serta batas aman free-tier Cloudflare R2 (9 GB)."</p>
+                        <h3>"Radar Kedaluwarsa SK & SPO (90 Hari)"</h3>
+                        <p class="hint">"Memantau dokumen regulasi yang mendekati jatuh tempo tinjau ulang 90 hari."</p>
                     </div>
-                    <span class="chip info">{move || {
-                        let g = r2.get();
-                        let mb = num_field(&g, "reserved_bytes") as f64 / 1_048_576.0;
-                        format!("R2 Terpakai: {mb:.1} MB / 9.000 MB · Class A: {}", num_field(&g, "class_a"))
-                    }}</span>
                 </div>
                 {move || {
                     let rows = radar.get()["rows"].as_array().cloned().unwrap_or_default();
@@ -2329,5 +2324,58 @@ pub fn SettingsV2Panel(api_origin: String, auth_token: String) -> impl IntoView 
                 }}
             </section>
         </div>
+    }
+}
+
+#[component]
+pub fn R2QuotaGuardPanel(api_origin: String, auth_token: String) -> impl IntoView {
+    let (r2, set_r2) = signal(json!({}));
+    let (tick, set_tick) = signal(0u32);
+    let origin_sv = StoredValue::new(api_origin);
+    let token_sv = StoredValue::new(auth_token);
+
+    Effect::new(move |_| {
+        let _t = tick.get();
+        let o = origin_sv.get_value();
+        let tok = token_sv.get_value();
+        spawn_local(async move {
+            if let Ok(v) = api_post(
+                &o,
+                &tok,
+                "/api/v1/storage/r2/quota-check",
+                json!({ "bytes": 0 }),
+            )
+            .await
+            {
+                set_r2.set(v);
+            }
+        });
+    });
+
+    view! {
+        <section class="card pe-engine-panel" style="margin-top:12px">
+            <div class="pe-panel-head">
+                <div>
+                    <h3>"Proteksi Kuota Penyimpanan Objek (Superadmin)"</h3>
+                    <p class="hint">"Pemantauan batas aman kuota penyimpanan lampiran sistem (9.000 MB)."</p>
+                </div>
+                <button type="button" class="btn" on:click=move |_| set_tick.update(|x| *x += 1)>"Segarkan"</button>
+            </div>
+            <div class="qlw-kpi-strip">
+                <article class="qlw-kpi-card">
+                    <span class="qlw-kpi-label">"Kapasitas Terpakai"</span>
+                    <strong class="qlw-kpi-value">{move || {
+                        let mb = num_field(&r2.get(), "reserved_bytes") as f64 / 1_048_576.0;
+                        format!("{mb:.1} MB")
+                    }}</strong>
+                    <span class="qlw-kpi-sub">"Batas aman: 9.000 MB"</span>
+                </article>
+                <article class="qlw-kpi-card">
+                    <span class="qlw-kpi-label">"Operasi Class A"</span>
+                    <strong class="qlw-kpi-value">{move || num_field(&r2.get(), "class_a")}</strong>
+                    <span class="qlw-kpi-sub">"Tulis / daftar objek bulan berjalan"</span>
+                </article>
+            </div>
+        </section>
     }
 }
