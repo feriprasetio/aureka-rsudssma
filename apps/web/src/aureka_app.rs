@@ -284,12 +284,30 @@ fn session_remove(key: &str) {
     }
 }
 
+fn normalize_theme(raw: &str) -> &'static str {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "modern" | "velvet-onyx" => "modern",
+        "minimalis" | "warm-silk" => "minimalis",
+        _ => "alkadrie",
+    }
+}
+
+fn normalize_mode(raw: &str) -> &'static str {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "dark" | "gelap" => "dark",
+        "system" | "sistem" => "system",
+        _ => "light",
+    }
+}
+
 fn apply_theme_and_mode(theme: &str, mode: &str) {
+    let norm_theme = normalize_theme(theme);
+    let norm_mode = normalize_mode(mode);
     if let Some(doc) = web_sys::window().and_then(|w| w.document())
         && let Some(root) = doc.document_element()
     {
-        let _ = root.set_attribute("data-theme", theme);
-        let _ = root.set_attribute("data-mode", mode);
+        let _ = root.set_attribute("data-theme", norm_theme);
+        let _ = root.set_attribute("data-mode", norm_mode);
     }
 }
 
@@ -556,8 +574,18 @@ fn parse_live_catalog(val: &Value) -> LiveCatalog {
 
 #[component]
 pub fn AurekaApp() -> impl IntoView {
-    let init_theme = storage_get("aureka-theme").unwrap_or_else(|| "alkadrie".to_string());
-    let init_mode = storage_get("aureka-mode").unwrap_or_else(|| "light".to_string());
+    let init_theme =
+        normalize_theme(storage_get("aureka-theme").as_deref().unwrap_or("alkadrie")).to_string();
+    let init_mode = normalize_mode(
+        storage_get("aureka-mode-preference")
+            .or_else(|| storage_get("aureka-mode"))
+            .as_deref()
+            .unwrap_or("light"),
+    )
+    .to_string();
+    storage_set("aureka-theme", &init_theme);
+    storage_set("aureka-mode", &init_mode);
+    storage_set("aureka-mode-preference", &init_mode);
     let init_unit = storage_get("aureka-unit").unwrap_or_else(|| "Semua Unit".to_string());
     let init_year = storage_get("aureka-year")
         .filter(|y| y.len() == 4 && y.starts_with("20") && y.bytes().all(|b| b.is_ascii_digit()))
@@ -619,12 +647,20 @@ pub fn AurekaApp() -> impl IntoView {
             let args = js_sys::Array::of1(&"aureka-settings".into());
             if let Ok(ch) = js_sys::Reflect::construct(&ctor.into(), &args) {
                 let on_msg = Closure::<dyn Fn(web_sys::Event)>::new(move |_ev| {
-                    if let Some(t) = storage_get("aureka-theme") {
-                        set_theme.set(t);
+                    let next_theme =
+                        storage_get("aureka-theme").map(|t| normalize_theme(&t).to_string());
+                    let next_mode = storage_get("aureka-mode-preference")
+                        .or_else(|| storage_get("aureka-mode"))
+                        .map(|m| normalize_mode(&m).to_string());
+                    if let Some(ref t) = next_theme {
+                        set_theme.set(t.clone());
                     }
-                    if let Some(m) = storage_get("aureka-mode-preference") {
-                        set_mode.set(m);
+                    if let Some(ref m) = next_mode {
+                        set_mode.set(m.clone());
                     }
+                    let t_eff = next_theme.unwrap_or_else(|| theme.get_untracked());
+                    let m_eff = next_mode.unwrap_or_else(|| mode.get_untracked());
+                    apply_theme_and_mode(&t_eff, &m_eff);
                 });
                 let _ =
                     js_sys::Reflect::set(&ch, &"onmessage".into(), on_msg.as_ref().unchecked_ref());
@@ -937,6 +973,8 @@ pub fn AurekaApp() -> impl IntoView {
                         set_logout_confirm_open.set(false);
                         set_context_menu.set(None);
                         set_sidebar_open.set(false);
+                        set_comms_open.set(false);
+                        set_walkthrough_open.set(false);
                     }
                 },
             );
