@@ -10,6 +10,15 @@ mod shell;
 #[cfg(target_arch = "wasm32")]
 mod split_pane_ui;
 
+#[cfg(target_arch = "wasm32")]
+mod doc_generator;
+
+#[cfg(target_arch = "wasm32")]
+mod monitoring_unit_workspace;
+
+#[cfg(target_arch = "wasm32")]
+mod spo_sk_workspace;
+
 #[cfg(any(test, target_arch = "wasm32"))]
 mod actionable_dashboard;
 

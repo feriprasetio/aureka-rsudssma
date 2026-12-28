@@ -2076,7 +2076,25 @@ pub fn AurekaApp() -> impl IntoView {
                                                 />
                                             }
                                             .into_any(),
-                                            "regulasi-sk" | "regulasi-spo" | "regulasi-profil" => view! {
+                                            "regulasi-spo" => view! {
+                                                <crate::spo_sk_workspace::SpoRedesignWorkspace
+                                                    api_origin=api_origin().to_string()
+                                                    auth_token=user_token.clone()
+                                                    selected_year=selected_year
+                                                    refresh_tick=workspace_refresh_tick
+                                                />
+                                            }
+                                            .into_any(),
+                                            "regulasi-sk" => view! {
+                                                <crate::spo_sk_workspace::SkRedesignWorkspace
+                                                    api_origin=api_origin().to_string()
+                                                    auth_token=user_token.clone()
+                                                    selected_year=selected_year
+                                                    refresh_tick=workspace_refresh_tick
+                                                />
+                                            }
+                                            .into_any(),
+                                            "regulasi-profil" => view! {
                                                 <crate::connected_diklat_gov_exec::GovernanceLiveWorkspace
                                                     slug=r.slug.clone()
                                                     tab=tab

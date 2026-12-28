@@ -7,6 +7,9 @@ pub(crate) fn handles(path: &str) -> bool {
         path,
         "/api/v1/dashboard/overview"
             | "/api/v1/dashboard/monitoring"
+            | "/api/v1/monitoring/unit-compliance"
+            | "/api/v1/monitoring/unit-reminder"
+            | "/api/v1/monitoring/ikp-nihil"
             | "/api/v1/quality/achievements"
             | "/api/v1/workspaces/mutate"
     )
@@ -24,6 +27,18 @@ fn spec_for(method: Method, path: &str) -> Option<RpcSpec> {
         "/api/v1/dashboard/monitoring" => RpcSpec {
             sql: "SELECT aureka_worksheets.rpc_dashboard_monitoring($1::text,$2::text::jsonb)::text",
             read_only: true,
+        },
+        "/api/v1/monitoring/unit-compliance" => RpcSpec {
+            sql: "SELECT aureka_worksheets.rpc_unit_reporting_compliance($1::text,$2::text::jsonb)::text",
+            read_only: true,
+        },
+        "/api/v1/monitoring/unit-reminder" => RpcSpec {
+            sql: "SELECT aureka_worksheets.rpc_unit_reminder_send($1::text,$2::text::jsonb)::text",
+            read_only: false,
+        },
+        "/api/v1/monitoring/ikp-nihil" => RpcSpec {
+            sql: "SELECT aureka_worksheets.rpc_ikp_nihil_submit($1::text,$2::text::jsonb)::text",
+            read_only: false,
         },
         "/api/v1/quality/achievements" => RpcSpec {
             sql: "SELECT aureka_worksheets.rpc_quality_achievements($1::text,$2::text::jsonb)::text",
