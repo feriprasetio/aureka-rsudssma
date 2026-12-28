@@ -90,3 +90,4 @@ mod tests {
 }
 pub mod care_patterns_engine;
 pub mod icd10_deterministic;
+pub mod visite_casemix_engine;

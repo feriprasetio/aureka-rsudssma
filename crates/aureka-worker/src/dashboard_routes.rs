@@ -15,6 +15,9 @@ pub(crate) fn handles(path: &str) -> bool {
             | "/api/v1/patients/pola-perawatan/los"
             | "/api/v1/patients/pola-perawatan/readmisi"
             | "/api/v1/patients/pola-perawatan/discharge"
+            | "/api/v1/patients/pola-perawatan/visite-oppe"
+            | "/api/v1/patients/pola-perawatan/biaya-riil"
+            | "/api/v1/patients/eklaim/upsert"
             | "/api/v1/quality/achievements"
             | "/api/v1/workspaces/mutate"
     )
@@ -64,6 +67,18 @@ fn spec_for(method: Method, path: &str) -> Option<RpcSpec> {
         "/api/v1/patients/pola-perawatan/discharge" => RpcSpec {
             sql: "SELECT aureka_worksheets.rpc_pola_perawatan_discharge($1::text,$2::text::jsonb)::text",
             read_only: true,
+        },
+        "/api/v1/patients/pola-perawatan/visite-oppe" => RpcSpec {
+            sql: "SELECT aureka_worksheets.rpc_pola_perawatan_visite_oppe($1::text,$2::text::jsonb)::text",
+            read_only: true,
+        },
+        "/api/v1/patients/pola-perawatan/biaya-riil" => RpcSpec {
+            sql: "SELECT aureka_worksheets.rpc_pola_perawatan_biaya_riil($1::text,$2::text::jsonb)::text",
+            read_only: true,
+        },
+        "/api/v1/patients/eklaim/upsert" => RpcSpec {
+            sql: "SELECT aureka_worksheets.rpc_upsert_eklaim_episodes($1::text,$2::text::jsonb)::text",
+            read_only: false,
         },
         "/api/v1/quality/achievements" => RpcSpec {
             sql: "SELECT aureka_worksheets.rpc_quality_achievements($1::text,$2::text::jsonb)::text",

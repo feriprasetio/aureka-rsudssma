@@ -1603,51 +1603,20 @@ pub fn PatientPatternsLive(
                     }
                     "visite" => {
                         let vs = data.visite;
-                        view! {
-                            <div style="display:flex;flex-direction:column;gap:14px">
-                                <div class="aureka-kpi-strip" role="region" aria-label="Ringkasan Visite Dokter">
-                                    <div class="aureka-kpi-card">
-                                        <span class="aureka-kpi-label">"Total Observasi Visite / DPJP"</span>
-                                        <span class="aureka-kpi-value tabular-nums">{format_int(vs.total_observations)}</span>
-                                    </div>
-                                    <div class="aureka-kpi-card">
-                                        <span class="aureka-kpi-label">"DPJP Terdata"</span>
-                                        <span class="aureka-kpi-value tabular-nums">{format_int(vs.dpjp_count)}</span>
-                                    </div>
-                                </div>
-
-                                <section class="card" style="padding:18px;display:flex;flex-direction:column;gap:12px">
-                                    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
-                                        <h3 style="margin:0;font-size:15px;color:var(--text)">"Sebaran Observasi Visite per Unit"</h3>
-                                        <span style="font-size:12px;color:var(--muted)">"Proteksi sel kecil aktif (n < 5 disamarkan)"</span>
-                                    </div>
-                                    {if vs.by_unit.is_empty() {
-                                        view! { <p style="margin:0;color:var(--muted);font-size:13.5px">"Belum ada observasi visite pada filter ini."</p> }.into_any()
-                                    } else {
-                                        view! {
-                                            <table style="width:100%;border-collapse:collapse;font-size:13.5px">
-                                                <thead>
-                                                    <tr style="border-bottom:1px solid var(--border);text-align:left;color:var(--muted)">
-                                                        <th style="padding:8px 10px">"Unit Layanan"</th>
-                                                        <th style="padding:8px 10px;text-align:right">"Jumlah Observasi"</th>
-                                                    </tr>
-                                                </thead>
-                                                <tbody>
-                                                    {vs.by_unit.into_iter().map(|u| view! {
-                                                        <tr style="border-bottom:1px solid var(--border)">
-                                                            <td style="padding:8px 10px;color:var(--text)">{u.room_name}</td>
-                                                            <td class="tabular-nums" style="padding:8px 10px;text-align:right">
-                                                                {format_opt_count(u.observations, u.suppressed)}
-                                                            </td>
-                                                        </tr>
-                                                    }).collect_view()}
-                                                </tbody>
-                                            </table>
-                                        }.into_any()
-                                    }}
-                                </section>
-                            </div>
-                        }.into_any()
+                        let input = crate::visite_biaya_ui::VisiteOppeInput {
+                            total_observations: vs.total_observations,
+                            dpjp_count: vs.dpjp_count,
+                            by_unit: vs
+                                .by_unit
+                                .into_iter()
+                                .map(|u| crate::visite_biaya_ui::VisiteUnitRow {
+                                    room_name: u.room_name,
+                                    observations: u.observations.unwrap_or(1).max(1),
+                                })
+                                .collect(),
+                        };
+                        view! { <crate::visite_biaya_ui::VisiteOppePanel input=input /> }
+                            .into_any()
                     }
                     "discharge" => {
                         let dc = data.discharge;
@@ -1664,105 +1633,42 @@ pub fn PatientPatternsLive(
                     }
                     _ => {
                         let rc = data.realcost;
+                        let input = crate::visite_biaya_ui::BiayaRiilInput {
+                            matched_episodes: rc.matched_episodes,
+                            total_tarif_rs: rc.total_tarif_rs,
+                            total_tariff_inacbg: rc.total_tariff_inacbg,
+                            total_selisih: rc.total_selisih,
+                            by_unit: rc
+                                .by_unit
+                                .into_iter()
+                                .map(|u| crate::visite_biaya_ui::RealCostUnitRow {
+                                    room_name: u.room_name,
+                                    episodes: u.episodes,
+                                    total_tarif_rs: u.total_tarif_rs,
+                                    total_tariff_inacbg: u.total_tariff_inacbg,
+                                    total_selisih: u.total_selisih,
+                                })
+                                .collect(),
+                            top_inacbg: rc
+                                .top_inacbg
+                                .into_iter()
+                                .map(|c| crate::visite_biaya_ui::RealCostInacbgRow {
+                                    code: c.code,
+                                    episodes: c.episodes.unwrap_or(1).max(1),
+                                    total_tarif_rs: c.total_tarif_rs.unwrap_or(0.0),
+                                    total_tariff_inacbg: c.total_tariff_inacbg.unwrap_or(0.0),
+                                    total_selisih: c.total_selisih.unwrap_or(0.0),
+                                })
+                                .collect(),
+                        };
                         view! {
-                            <div style="display:flex;flex-direction:column;gap:14px">
-                                <div class="aureka-kpi-strip" role="region" aria-label="Ringkasan Biaya Riil">
-                                    <div class="aureka-kpi-card">
-                                        <span class="aureka-kpi-label">"Episode Terhubung INA-CBG"</span>
-                                        <span class="aureka-kpi-value tabular-nums">{format_int(rc.matched_episodes)}</span>
-                                    </div>
-                                    <div class="aureka-kpi-card">
-                                        <span class="aureka-kpi-label">"Total Tarif RS"</span>
-                                        <span class="aureka-kpi-value tabular-nums">{format_rupiah(rc.total_tarif_rs)}</span>
-                                    </div>
-                                    <div class="aureka-kpi-card">
-                                        <span class="aureka-kpi-label">"Total Tarif INA-CBG"</span>
-                                        <span class="aureka-kpi-value tabular-nums">{format_rupiah(rc.total_tariff_inacbg)}</span>
-                                    </div>
-                                    <div class="aureka-kpi-card">
-                                        <span class="aureka-kpi-label">"Total Selisih"</span>
-                                        <span class="aureka-kpi-value tabular-nums">{format_rupiah(rc.total_selisih)}</span>
-                                    </div>
-                                </div>
-
-                                <section class="card" style="padding:18px;display:flex;flex-direction:column;gap:12px">
-                                    <h3 style="margin:0;font-size:15px;color:var(--text)">"Rekap Biaya Riil per Unit"</h3>
-                                    {if rc.by_unit.is_empty() {
-                                        view! { <p style="margin:0;color:var(--muted);font-size:13.5px">"Belum ada episode yang terhubung dengan data Biaya Riil pada filter ini."</p> }.into_any()
-                                    } else {
-                                        view! {
-                                            <table style="width:100%;border-collapse:collapse;font-size:13.5px">
-                                                <thead>
-                                                    <tr style="border-bottom:1px solid var(--border);text-align:left;color:var(--muted)">
-                                                        <th style="padding:8px 10px">"Unit Layanan"</th>
-                                                        <th style="padding:8px 10px;text-align:right">"Episode"</th>
-                                                        <th style="padding:8px 10px;text-align:right">"Tarif RS"</th>
-                                                        <th style="padding:8px 10px;text-align:right">"Tarif INA-CBG"</th>
-                                                        <th style="padding:8px 10px;text-align:right">"Selisih"</th>
-                                                    </tr>
-                                                </thead>
-                                                <tbody>
-                                                    {rc.by_unit.into_iter().map(|u| view! {
-                                                        <tr style="border-bottom:1px solid var(--border)">
-                                                            <td style="padding:8px 10px;color:var(--text)">{u.room_name}</td>
-                                                            <td class="tabular-nums" style="padding:8px 10px;text-align:right">{format_int(u.episodes)}</td>
-                                                            <td class="tabular-nums" style="padding:8px 10px;text-align:right">{format_rupiah(u.total_tarif_rs)}</td>
-                                                            <td class="tabular-nums" style="padding:8px 10px;text-align:right">{format_rupiah(u.total_tariff_inacbg)}</td>
-                                                            <td class="tabular-nums" style="padding:8px 10px;text-align:right">{format_rupiah(u.total_selisih)}</td>
-                                                        </tr>
-                                                    }).collect_view()}
-                                                </tbody>
-                                            </table>
-                                        }.into_any()
-                                    }}
-                                </section>
-
-                                <section class="card" style="padding:18px;display:flex;flex-direction:column;gap:12px">
-                                    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
-                                        <h3 style="margin:0;font-size:15px;color:var(--text)">"Top 20 Kode INA-CBG"</h3>
-                                        <span style="font-size:12px;color:var(--muted)">"Proteksi sel kecil aktif (n < 5 disamarkan)"</span>
-                                    </div>
-                                    {if rc.top_inacbg.is_empty() {
-                                        view! { <p style="margin:0;color:var(--muted);font-size:13.5px">"Belum ada kode INA-CBG terhubung."</p> }.into_any()
-                                    } else {
-                                        view! {
-                                            <table style="width:100%;border-collapse:collapse;font-size:13.5px">
-                                                <thead>
-                                                    <tr style="border-bottom:1px solid var(--border);text-align:left;color:var(--muted)">
-                                                        <th style="padding:8px 10px">"Kode INA-CBG"</th>
-                                                        <th style="padding:8px 10px">"Deskripsi"</th>
-                                                        <th style="padding:8px 10px;text-align:right">"Episode"</th>
-                                                        <th style="padding:8px 10px;text-align:right">"Tarif RS"</th>
-                                                        <th style="padding:8px 10px;text-align:right">"Tarif INA-CBG"</th>
-                                                        <th style="padding:8px 10px;text-align:right">"Selisih"</th>
-                                                    </tr>
-                                                </thead>
-                                                <tbody>
-                                                    {rc.top_inacbg.into_iter().map(|c| view! {
-                                                        <tr style="border-bottom:1px solid var(--border)">
-                                                            <td class="tabular-nums" style="padding:8px 10px;font-weight:600">{c.code}</td>
-                                                            <td style="padding:8px 10px;color:var(--text)">{c.description}</td>
-                                                            <td class="tabular-nums" style="padding:8px 10px;text-align:right">
-                                                                {format_opt_count(c.episodes, c.suppressed)}
-                                                            </td>
-                                                            <td class="tabular-nums" style="padding:8px 10px;text-align:right">
-                                                                {c.total_tarif_rs.map(format_rupiah).unwrap_or_else(|| "—".to_string())}
-                                                            </td>
-                                                            <td class="tabular-nums" style="padding:8px 10px;text-align:right">
-                                                                {c.total_tariff_inacbg.map(format_rupiah).unwrap_or_else(|| "—".to_string())}
-                                                            </td>
-                                                            <td class="tabular-nums" style="padding:8px 10px;text-align:right">
-                                                                {c.total_selisih.map(format_rupiah).unwrap_or_else(|| "—".to_string())}
-                                                            </td>
-                                                        </tr>
-                                                    }).collect_view()}
-                                                </tbody>
-                                            </table>
-                                        }.into_any()
-                                    }}
-                                </section>
-                            </div>
-                        }.into_any()
+                            <crate::visite_biaya_ui::BiayaRiilCasemixPanel
+                                api_origin=origin_sv.get_value()
+                                auth_token=token_sv.get_value()
+                                input=input
+                            />
+                        }
+                        .into_any()
                     }
                 }
             }}
