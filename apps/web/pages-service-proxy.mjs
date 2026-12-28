@@ -33,7 +33,7 @@ const expectsJson = path => path.startsWith("/api/v1/managed/") ||
   path.startsWith("/api/v1/storage/") || path.startsWith("/api/v1/public-portal/") ||
   path.startsWith("/api/v1/security/") || path.startsWith("/api/v1/accreditation/") ||
   path.startsWith("/api/v1/exports/") || path.startsWith("/api/v1/comms/") ||
-  path.startsWith("/api/v1/cron/") ||
+  path.startsWith("/api/v1/cron/") || path.startsWith("/api/v1/session/") ||
   path.startsWith("/api/v1/nara/") || path === "/api/v1/workspaces/mutate" ||
   path === "/api/v1/quality/achievements" ||
   path === "/api/v1/quality/catalog" || path === "/api/v1/quality/logbook-records" ||

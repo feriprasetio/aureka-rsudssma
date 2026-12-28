@@ -114,6 +114,7 @@ async function verifyGatewayEndpoints() {
     ["POST", "/api/v1/comms/invitations/dispatch"],
     ["POST", "/api/v1/comms/invitations/rsvp"],
     ["POST", "/api/v1/cron/alerts/run"],
+    ["POST", "/api/v1/session/keepalive"],
   ];
   for (const [method, path] of authedRoutes) {
     const pre = await fetch(`${API_ORIGIN}${path}`, {

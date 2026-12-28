@@ -10,6 +10,7 @@ pub(crate) fn handles(path: &str) -> bool {
             | "/api/v1/security/export-log"
             | "/api/v1/security/audit-dashboard"
             | "/api/v1/cron/alerts/run"
+            | "/api/v1/session/keepalive"
     )
 }
 
@@ -29,6 +30,10 @@ fn spec_for(method: Method, path: &str) -> Option<RpcSpec> {
         }),
         (Method::Post, "/api/v1/cron/alerts/run") => Some(RpcSpec {
             sql: "SELECT aureka_worksheets.rpc_cron_generate_alerts_authed($1::text,$2::text::jsonb)::text",
+            read_only: false,
+        }),
+        (Method::Post, "/api/v1/session/keepalive") => Some(RpcSpec {
+            sql: "SELECT aureka_worksheets.rpc_session_keepalive($1::text,$2::text::jsonb)::text",
             read_only: false,
         }),
         _ => None,

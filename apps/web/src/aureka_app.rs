@@ -2170,6 +2170,8 @@ pub fn AurekaApp() -> impl IntoView {
                                     set_unread_count=set_unread_count
                                 />
                                 <crate::enterprise_wave3_ui::SessionIdleGuard
+                                    api_origin=api_origin().to_string()
+                                    auth_token=wt_token.clone()
                                     on_timeout=Callback::new(move |_| {
                                         show_toast("Sesi ditutup otomatis demi keamanan data klinis.");
                                         do_logout();

@@ -55,16 +55,22 @@ pub fn trigger_watermarked_csv_download(
     }
 }
 
-/// 1. HIPAA/STARKES Session Idle Auto-Logout (default 30 min, 2-min countdown warning).
+/// 1. Session Keepalive & Optional Idle Guard (default 0 = Never Expire; silent 4-min keepalive).
 #[component]
-pub fn SessionIdleGuard(on_timeout: Callback<()>) -> impl IntoView {
+pub fn SessionIdleGuard(
+    api_origin: String,
+    auth_token: String,
+    on_timeout: Callback<()>,
+) -> impl IntoView {
     let default_mins = storage_get_item("aureka-idle-timeout-min")
         .and_then(|s| s.parse::<u32>().ok())
-        .filter(|m| (5..=120).contains(m))
-        .unwrap_or(30);
+        .filter(|m| *m == 0 || (5..=120).contains(m))
+        .unwrap_or(0);
     let (idle_mins, set_idle_mins) = signal(default_mins);
     let (last_active_ms, set_last_active_ms) = signal(js_sys::Date::now());
     let (warn_seconds_left, set_warn_seconds_left) = signal(Option::<u32>::None);
+    let orig_sv = StoredValue::new(api_origin);
+    let tok_sv = StoredValue::new(auth_token);
 
     Effect::new(move |_| {
         let Some(win) = web_sys::window() else {
@@ -83,15 +89,21 @@ pub fn SessionIdleGuard(on_timeout: Callback<()>) -> impl IntoView {
             let _ = win.add_event_listener_with_callback(ev_name, on_act.as_ref().unchecked_ref());
         }
         let tick_cb = Closure::<dyn FnMut()>::new(move || {
-            // Re-read preference dynamically so Settings updates take effect immediately
             if let Some(m) = storage_get_item("aureka-idle-timeout-min")
                 .and_then(|s| s.parse::<u32>().ok())
-                .filter(|v| (5..=120).contains(v))
+                .filter(|v| *v == 0 || (5..=120).contains(v))
                 && m != idle_mins.get_untracked()
             {
                 set_idle_mins.set(m);
             }
-            let total_ms = f64::from(idle_mins.get_untracked()) * 60_000.0;
+            let limit_mins = idle_mins.get_untracked();
+            if limit_mins == 0 {
+                if warn_seconds_left.get_untracked().is_some() {
+                    set_warn_seconds_left.set(None);
+                }
+                return;
+            }
+            let total_ms = f64::from(limit_mins) * 60_000.0;
             let elapsed = (js_sys::Date::now() - last_active_ms.get_untracked()).max(0.0);
             let remaining_ms = total_ms - elapsed;
             if remaining_ms <= 0.0 {
@@ -111,11 +123,32 @@ pub fn SessionIdleGuard(on_timeout: Callback<()>) -> impl IntoView {
             )
             .ok();
 
+        let keepalive_cb = Closure::<dyn FnMut()>::new(move || {
+            let o = orig_sv.get_value();
+            let t = tok_sv.get_value();
+            if t.is_empty() {
+                return;
+            }
+            spawn_local(async move {
+                let _ = api_post(&o, &t, "/api/v1/session/keepalive", json!({})).await;
+            });
+        });
+        let keepalive_id = win
+            .set_interval_with_callback_and_timeout_and_arguments_0(
+                keepalive_cb.as_ref().unchecked_ref(),
+                240_000,
+            )
+            .ok();
+
         let on_act_ref = on_act.into_js_value();
         let tick_ref = tick_cb.into_js_value();
+        let keepalive_ref = keepalive_cb.into_js_value();
         on_cleanup(move || {
             if let Some(w) = web_sys::window() {
                 if let Some(id) = interval_id {
+                    w.clear_interval_with_handle(id);
+                }
+                if let Some(id) = keepalive_id {
                     w.clear_interval_with_handle(id);
                 }
                 if let Ok(f) = on_act_ref.dyn_into::<js_sys::Function>() {
@@ -125,6 +158,7 @@ pub fn SessionIdleGuard(on_timeout: Callback<()>) -> impl IntoView {
                 }
             }
             drop(tick_ref);
+            drop(keepalive_ref);
         });
     });
 
@@ -282,7 +316,7 @@ pub fn SecurityAuditDashboardPanel(api_origin: String, auth_token: String) -> im
     let (notice, set_notice) = signal(Option::<String>::None);
     let (cron_busy, set_cron_busy) = signal(false);
     let (idle_pref, set_idle_pref) =
-        signal(storage_get_item("aureka-idle-timeout-min").unwrap_or_else(|| "30".to_string()));
+        signal(storage_get_item("aureka-idle-timeout-min").unwrap_or_else(|| "0".to_string()));
     let (tick, set_tick) = signal(0u64);
 
     let orig_sv = StoredValue::new(api_origin);
@@ -396,6 +430,7 @@ pub fn SecurityAuditDashboardPanel(api_origin: String, auth_token: String) -> im
                     <label class="aureka-field" style="max-width:280px">
                         <span>"Batas Auto-Logout Tidak Aktif (Menit)"</span>
                         <select prop:value=move || idle_pref.get() on:change=move |ev| save_idle_timeout(event_target_value(&ev))>
+                            <option value="0">"Tidak Pernah Kedaluwarsa (Aktif)"</option>
                             <option value="15">"15 menit (Ketat)"</option>
                             <option value="30">"30 menit (Standar HIPAA/STARKES)"</option>
                             <option value="45">"45 menit"</option>
