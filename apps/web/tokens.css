@@ -12,8 +12,9 @@
   --sidebar-w: 240px;
   --sidebar-rail-w: 68px;
   --topbar-h: 56px;
+  --topbar-height: var(--topbar-h);
   --dock-h: 58px;
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", system-ui, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
 
   /* Opsi C Light Tokens (default) */
@@ -27,9 +28,13 @@
   --text-primary: #1D1D1F;
   --text-secondary: #515156;
   --text-tertiary: #6E6E73;
-  --accent: #1E6B63;
-  --accent-hover: #16524B;
-  --accent-tint: #EAF3F2;
+  --accent: #0E7C3B;
+  --accent-hover: #0A5F2D;
+  --accent-tint: #E9F7EF;
+  --gold: #FFC710;
+  --gold-ink: #8A6500;
+  --gold-soft: #FFF8DB;
+  --on-gold: #1D1D1F;
   --warn: #B45309;
   --warn-bg: #FFF8EB;
   --warn-border: #FDE68A;
@@ -61,14 +66,40 @@
   --row-py: 14px;
   --row-px: 14px;
   --cell-font-size: 13.5px;
+
+  /* Global aliases preventing undefined-token regressions across modules */
+  --ink: var(--text);
+  --ok: var(--success);
+  --c: var(--accent);
+  --brand-primary: var(--brand);
+  --brand-accent: var(--gold);
+  --brand-ink: var(--text);
+
+  /* Unified Z-Index Layering Scale */
+  --z-base: 0;
+  --z-sticky: 20;
+  --z-topbar: 40;
+  --z-sidebar: 45;
+  --z-dropdown: 60;
+  --z-popover: 70;
+  --z-drawer: 80;
+  --z-modal: 100;
+  --z-palette: 115;
+  --z-doc-modal: 130;
+  --z-toast: 150;
+  --z-skip-link: 200;
 }
 
 /* Single disciplined accent across themes (Opsi C Sage default; Minimalis & Modern preserved) */
 html[data-theme="alkadrie"] {
   --brand: var(--accent);
   --brand-700: var(--accent-hover);
-  --brand-2: #2A857B;
+  --brand-2: #119A4A;
+  --gold: #FFC710;
+  --gold-ink: #8A6500;
+  --gold-soft: #FFF8DB;
   --on-brand: #FFFFFF;
+  --on-gold: #1D1D1F;
 }
 html[data-theme="minimalis"] {
   --accent: #1D1D1F;
@@ -101,8 +132,8 @@ html[data-mode="system"] {
   --text: var(--text-primary);
   --text-2: var(--text-secondary);
   --muted: var(--text-tertiary);
-  --success: #157A4A;
-  --success-soft: #EBF7F0;
+  --success: #0E7C3B;
+  --success-soft: #E9F7EF;
   --warning: var(--warn);
   --warning-soft: var(--warn-bg);
   --danger: #B91C1C;
@@ -130,9 +161,13 @@ html.dark {
   --text-primary: #F5F5F7;
   --text-secondary: #A1A1A6;
   --text-tertiary: #8E8E93;
-  --accent: #48B0A5;
-  --accent-hover: #3B9C92;
-  --accent-tint: rgba(72, 176, 165, 0.14);
+  --accent: #2ECC71;
+  --accent-hover: #34D378;
+  --accent-tint: rgba(46, 204, 113, 0.14);
+  --gold: #FFC710;
+  --gold-ink: #FFD659;
+  --gold-soft: rgba(255, 199, 16, 0.14);
+  --on-gold: #1D1D1F;
   --warn: #F59E0B;
   --warn-bg: rgba(245, 158, 11, 0.14);
   --warn-border: rgba(245, 158, 11, 0.30);
@@ -149,8 +184,8 @@ html.dark {
   --text: var(--text-primary);
   --text-2: var(--text-secondary);
   --muted: var(--text-tertiary);
-  --success: #5EEAD4;
-  --success-soft: rgba(45, 212, 191, 0.14);
+  --success: #2ECC71;
+  --success-soft: rgba(46, 204, 113, 0.14);
   --warning: var(--warn);
   --warning-soft: var(--warn-bg);
   --danger: #F87171;
@@ -171,10 +206,14 @@ html.dark {
 }
 
 html[data-theme="alkadrie"][data-mode="dark"] {
-  --brand: #48B0A5;
-  --brand-700: #5EC7BC;
-  --brand-2: #2A857B;
-  --on-brand: #0B1F1D;
+  --brand: #2ECC71;
+  --brand-700: #34D378;
+  --brand-2: #119A4A;
+  --gold: #FFC710;
+  --gold-ink: #FFD659;
+  --gold-soft: rgba(255, 199, 16, 0.14);
+  --on-brand: #052211;
+  --on-gold: #1D1D1F;
 }
 html[data-theme="minimalis"][data-mode="dark"] {
   --accent: #F5F5F7;
@@ -207,29 +246,57 @@ html[data-theme="modern"][data-mode="dark"] {
     --text-primary: #F5F5F7;
     --text-secondary: #A1A1A6;
     --text-tertiary: #8E8E93;
-    --accent: #48B0A5;
-    --accent-hover: #3B9C92;
-    --accent-tint: rgba(72, 176, 165, 0.14);
+    --accent: #2ECC71;
+    --accent-hover: #34D378;
+    --accent-tint: rgba(46, 204, 113, 0.14);
+    --gold: #FFC710;
+    --gold-ink: #FFD659;
+    --gold-soft: rgba(255, 199, 16, 0.14);
+    --on-gold: #1D1D1F;
     --warn: #F59E0B;
     --warn-bg: rgba(245, 158, 11, 0.14);
     --warn-border: rgba(245, 158, 11, 0.30);
+    --shadow-whisper: 0 2px 16px rgba(0, 0, 0, 0.25);
+    --shadow-sheet: 0 24px 60px rgba(0, 0, 0, 0.55);
+    --shadow-pop: 0 16px 40px rgba(0, 0, 0, 0.5);
     --bg: var(--bg-canvas);
     --surface: var(--bg-surface);
     --surface-2: var(--bg-subtle);
     --surface-3: #282D36;
     --border: var(--border-hairline);
+    --inner-hi: inset 0 1px 0 rgba(255, 255, 255, 0.04);
     --text: var(--text-primary);
     --text-2: var(--text-secondary);
     --muted: var(--text-tertiary);
+    --success: #2ECC71;
+    --success-soft: rgba(46, 204, 113, 0.14);
+    --warning: var(--warn);
+    --warning-soft: var(--warn-bg);
+    --danger: #F87171;
+    --danger-soft: rgba(248, 113, 113, 0.14);
+    --info: #7DD3FC;
+    --info-soft: rgba(56, 189, 248, 0.14);
     --brand-soft: var(--accent-tint);
+    --brand-ring: color-mix(in srgb, var(--accent) 36%, transparent);
+    --overlay: rgba(0, 0, 0, 0.58);
+    --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.28);
+    --shadow-sm: var(--shadow-whisper);
+    --shadow-md: var(--shadow-pop);
+    --shadow-modal: var(--shadow-sheet);
     --aureka-glass: rgba(24, 27, 32, 0.90);
     --aureka-glass-fallback: #181B20;
+    --aureka-rim: var(--inner-hi), 0 0 0 1px var(--border-hairline);
+    --aureka-pop-shadow: var(--shadow-pop);
   }
   html[data-theme="alkadrie"][data-mode="system"] {
-    --brand: #48B0A5;
-    --brand-700: #5EC7BC;
-    --brand-2: #2A857B;
-    --on-brand: #0B1F1D;
+    --brand: #2ECC71;
+    --brand-700: #34D378;
+    --brand-2: #119A4A;
+    --gold: #FFC710;
+    --gold-ink: #FFD659;
+    --gold-soft: rgba(255, 199, 16, 0.14);
+    --on-brand: #052211;
+    --on-gold: #1D1D1F;
   }
   html[data-theme="minimalis"][data-mode="system"] {
     --accent: #F5F5F7;
@@ -347,4 +414,28 @@ time {
     max-width: 100% !important;
     overflow: visible !important;
   }
+}
+
+/* =========================================================================
+   ACTIVE APPEARANCE PREFERENCES (wired to src/appearance_settings.rs)
+   ========================================================================= */
+html[data-text-size="small"] { font-size: 14.5px; }
+html[data-text-size="large"] { font-size: 17px; }
+html[data-table-density="compact"] { --row-py: 7px; --row-px: 10px; --cell-font-size: 12.5px; }
+html[data-table-density="comfortable"] { --row-py: 14px; --row-px: 14px; --cell-font-size: 13.5px; }
+html[data-reading-width="narrow"] .aureka-canvas { max-width: 1040px; margin-inline: auto; }
+html[data-reading-width="wide"] .aureka-canvas { max-width: 1680px; margin-inline: auto; }
+html[data-contrast="high"] {
+  --border: var(--border-strong);
+  --muted: var(--text-2);
+}
+html[data-material="solid"] {
+  --aureka-glass: var(--surface);
+  --bg-topbar: var(--bg-topbar-solid);
+}
+
+/* Global keyboard focus-visible ring (restores accessibility where outline:none was used) */
+:is(button, a, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
 }

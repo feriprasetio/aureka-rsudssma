@@ -276,7 +276,7 @@ pub fn CommsDrawer(
                     <div class="w3-drawer-body">
                         {move || {
                             if loading.get() && inbox.get().is_null() {
-                                return view! { <div class="empty-state"><p>"Memuat kotak masuk dari Neon…"</p></div> }.into_any();
+                                return view! { <div class="empty-state"><p>"Memuat kotak masuk dari server…"</p></div> }.into_any();
                             }
                             let data = inbox.get();
                             let can_broadcast = data["can_broadcast"].as_bool().unwrap_or(false);

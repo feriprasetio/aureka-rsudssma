@@ -299,7 +299,7 @@ pub fn AccountWorkspace(
                     <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px">
                         <div>
                             <h2 style="margin:0">"Akun Saya · Preferensi & Keamanan Sesi"</h2>
-                            <p class="hint" style="margin:4px 0 0">"Zona 1 · Profil pengguna aktif, unit penugasan, dan status sesi Neon."</p>
+                            <p class="hint" style="margin:4px 0 0">"Zona 1 · Profil pengguna aktif, unit penugasan, dan status sesi aktif."</p>
                         </div>
                         <span class="chip info">{role_text.clone()}</span>
                     </div>
@@ -334,7 +334,7 @@ pub fn AccountWorkspace(
                     </div>
                     <div class="actions" style="margin-top:12px">
                         <button type="button" class="btn primary" disabled=move || saving.get() on:click=save_profile>
-                            {move || if saving.get() { "Menyimpan..." } else { "Simpan Profil ke Neon" }}
+                            {move || if saving.get() { "Menyimpan..." } else { "Simpan Profil " }}
                         </button>
                     </div>
                 </section>

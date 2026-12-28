@@ -4,7 +4,7 @@ use crate::shell::overlays::Popover;
 use leptos::prelude::*;
 
 const THEMES: &[(&str, &str, &str)] = &[
-    ("alkadrie", "Alkadrie", "#1E6B63"),
+    ("alkadrie", "Alkadrie", "#119A4A"),
     ("minimalis", "Minimalis", "#1D1D1F"),
     ("modern", "Modern", "#1E56A0"),
 ];

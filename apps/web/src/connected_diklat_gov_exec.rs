@@ -88,7 +88,7 @@ pub fn DiklatLiveWorkspace(
                         <h2 class="qlw-h2">{heading}</h2>
                         <div class="qlw-sync-meta">
                             <span class="qlw-live-dot" aria-hidden="true"></span>
-                            <span>{move || format!("Live Neon · Tahun {}", selected_year.get())}</span>
+                            <span>{move || format!("Data Aktif · Tahun {}", selected_year.get())}</span>
                         </div>
                     </div>
                 </div>
@@ -107,7 +107,7 @@ pub fn DiklatLiveWorkspace(
 
             {move || {
                 if loading.get() {
-                    return view! { <div class="empty-state"><p>"Memuat data Diklat & Kompetensi dari Neon…"</p></div> }.into_any();
+                    return view! { <div class="empty-state"><p>"Memuat data Diklat & Kompetensi dari server…"</p></div> }.into_any();
                 }
                 let val = payload.get();
                 let q = search.get().trim().to_lowercase();
@@ -204,9 +204,9 @@ pub fn DiklatLiveWorkspace(
                         let signals = val["signals"].as_array().cloned().unwrap_or_default();
                         view! {
                             <section class="card" style="padding:16px">
-                                <h3 style="margin:0 0 10px;font-size:15px">"Daftar Kegiatan Tersimpan di Neon"</h3>
+                                <h3 style="margin:0 0 10px;font-size:15px">"Daftar Kegiatan Tersimpan "</h3>
                                 {if events.is_empty() {
-                                    view! { <div class="empty-state"><p>"Belum ada kegiatan tercatat di Neon. Gunakan tombol '+ Tambah ...' di kanan atas untuk membuat kegiatan baru."</p></div> }.into_any()
+                                    view! { <div class="empty-state"><p>"Belum ada kegiatan tercatat . Gunakan tombol '+ Tambah ...' di kanan atas untuk membuat kegiatan baru."</p></div> }.into_any()
                                 } else {
                                     view! {
                                         <div class="qlw-table-wrap">
@@ -336,7 +336,7 @@ pub fn GovernanceLiveWorkspace(
                         <h2 class="qlw-h2">{heading}</h2>
                         <div class="qlw-sync-meta">
                             <span class="qlw-live-dot" aria-hidden="true"></span>
-                            <span>{move || format!("Live Neon · Tahun {}", selected_year.get())}</span>
+                            <span>{move || format!("Data Aktif · Tahun {}", selected_year.get())}</span>
                         </div>
                     </div>
                 </div>
@@ -349,7 +349,7 @@ pub fn GovernanceLiveWorkspace(
 
             {move || {
                 if loading.get() {
-                    return view! { <div class="empty-state"><p>"Memuat data tata kelola & regulasi dari Neon…"</p></div> }.into_any();
+                    return view! { <div class="empty-state"><p>"Memuat data tata kelola & regulasi dari server…"</p></div> }.into_any();
                 }
                 let val = payload.get();
                 let q = search.get().trim().to_lowercase();
@@ -361,7 +361,7 @@ pub fn GovernanceLiveWorkspace(
                             {move || rag_msg.get().map(|m| view! { <div class="chip success">{m}</div> })}
                             <div class="qlw-table-wrap">
                                 {if list.is_empty() {
-                                    view! { <div class="empty-state"><p>"Belum ada SK Direktur tersimpan di Neon. Klik '+ Tambah SK' di kanan atas."</p></div> }.into_any()
+                                    view! { <div class="empty-state"><p>"Belum ada SK Direktur tersimpan . Klik '+ Tambah SK' di kanan atas."</p></div> }.into_any()
                                 } else {
                                     view! {
                                         <table class="qlw-table">
@@ -409,7 +409,7 @@ pub fn GovernanceLiveWorkspace(
                         view! {
                             <div class="qlw-table-wrap">
                                 {if list.is_empty() {
-                                    view! { <div class="empty-state"><p>"Belum ada dokumen SPO tersimpan di Neon. Klik '+ Tambah SPO' di kanan atas."</p></div> }.into_any()
+                                    view! { <div class="empty-state"><p>"Belum ada dokumen SPO tersimpan . Klik '+ Tambah SPO' di kanan atas."</p></div> }.into_any()
                                 } else {
                                     view! {
                                         <table class="qlw-table">
@@ -489,7 +489,7 @@ pub fn GovernanceLiveWorkspace(
                                     <article class="qlw-kpi-card">
                                         <span class="qlw-kpi-label">{str_field(&b, "level")}</span>
                                         <strong class="qlw-kpi-value">{num_field(&b, "count")}</strong>
-                                        <span class="qlw-kpi-sub">"Distribusi Risk Register Neon"</span>
+                                        <span class="qlw-kpi-sub">"Distribusi Risk Register"</span>
                                     </article>
                                 }).collect_view()}
                             </section>
@@ -617,7 +617,7 @@ pub fn ExecutiveLiveWorkspace(
                         <h2 class="qlw-h2">{heading}</h2>
                         <div class="qlw-sync-meta">
                             <span class="qlw-live-dot" aria-hidden="true"></span>
-                            <span>{move || format!("Live Neon · {} baris", payload.get()["rows"].as_array().map(|a| a.len()).unwrap_or(0))}</span>
+                            <span>{move || format!("Data Aktif · {} baris", payload.get()["rows"].as_array().map(|a| a.len()).unwrap_or(0))}</span>
                         </div>
                     </div>
                 </div>
@@ -631,11 +631,11 @@ pub fn ExecutiveLiveWorkspace(
             <div class="qlw-table-wrap">
                 {move || {
                     if loading.get() {
-                        return view! { <div class="empty-state"><p>"Memuat data Direksi & Dewas dari Neon…"</p></div> }.into_any();
+                        return view! { <div class="empty-state"><p>"Memuat data Direksi & Dewas dari server…"</p></div> }.into_any();
                     }
                     let list = payload.get()["rows"].as_array().cloned().unwrap_or_default();
                     if list.is_empty() {
-                        return view! { <div class="empty-state"><p>"Belum ada catatan di Neon. Gunakan tombol aksi utama di kanan atas untuk menambahkan."</p></div> }.into_any();
+                        return view! { <div class="empty-state"><p>"Belum ada catatan . Gunakan tombol aksi utama di kanan atas untuk menambahkan."</p></div> }.into_any();
                     }
                     match slug_sv.get_value().as_str() {
                         "executive-disposisi" => view! {
@@ -1065,7 +1065,7 @@ pub fn SystemSettingsLiveWorkspace(
                                 KpiItem::new(
                                     "Total Akun Terdaftar",
                                     total_cnt.to_string(),
-                                    "Live Neon aureka_auth",
+                                    "Autentikasi Aktif",
                                     "default",
                                 ),
                                 KpiItem::new(
@@ -1095,7 +1095,7 @@ pub fn SystemSettingsLiveWorkspace(
                             <section class="card" style="padding:16px">
                                 <h3 style="margin:0 0 6px;font-size:15px">"Manajemen Pengguna & Pengaturan Role (Khusus Superadmin)"</h3>
                                 <p class="hint" style="margin:0 0 12px">
-                                    "Superadmin memiliki akses penuh seluruh RS & PMKP dan dapat mengubah role, unit kerja utama, serta status aktif seluruh pengguna secara langsung di Neon."
+                                    "Superadmin memiliki akses penuh seluruh RS & PMKP dan dapat mengubah role, unit kerja utama, serta status aktif seluruh pengguna secara langsung ."
                                 </p>
                                 <div class="qlw-toolbar">
                                     <div class="qlw-search-wrap">
@@ -1110,7 +1110,7 @@ pub fn SystemSettingsLiveWorkspace(
                                     <span class="qlw-row-counter">{format!("{} pengguna", filtered_users.len())}</span>
                                 </div>
                                 {if users_loading.get() {
-                                    view! { <div class="empty-state"><p>"Memuat daftar seluruh pengguna dari Neon…"</p></div> }.into_any()
+                                    view! { <div class="empty-state"><p>"Memuat daftar seluruh pengguna dari server…"</p></div> }.into_any()
                                 } else if filtered_users.is_empty() {
                                     view! { <div class="empty-state"><p>"Belum ada pengguna yang cocok dengan filter pencarian."</p></div> }.into_any()
                                 } else {
@@ -1159,7 +1159,7 @@ pub fn SystemSettingsLiveWorkspace(
                         let grants = d["grants"].as_array().cloned().unwrap_or_default();
                         view! {
                             <section class="card" style="padding:16px">
-                                <h3 style="margin:0 0 6px;font-size:15px">"Matriks Role & Hak Akses Live Neon (aureka_governance.role_permissions)"</h3>
+                                <h3 style="margin:0 0 6px;font-size:15px">"Matriks Role & Hak Akses Sistem"</h3>
                                 <p class="hint" style="margin:0 0 12px">
                                     {if sa_server {
                                         "Role ADMIN (Superadmin) selalu memiliki akses penuh (100% semua hak akses tanpa terkecuali). Klik sel role lain untuk mengubah hak akses secara langsung."

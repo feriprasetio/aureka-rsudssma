@@ -21,7 +21,7 @@ fn domain_heading(domain: &str) -> (&'static str, &'static str) {
     match domain {
         "clinical" => (
             "Ringkasan Kinerja Klinis",
-            "Kepatuhan Clinical Pathway, PPK, Audit Medis/Mortalitas, dan evaluasi OPPE/FPPE live Neon.",
+            "Kepatuhan Clinical Pathway, PPK, Audit Medis/Mortalitas, dan evaluasi OPPE/FPPE terkini.",
         ),
         "pmkp" => (
             "Ringkasan Mutu & Keselamatan (PMKP)",
@@ -157,7 +157,7 @@ pub fn DomainOverviewWorkspace(
                         <h2 class="qlw-h2">{title}</h2>
                         <div class="qlw-sync-meta">
                             <span class="qlw-live-dot" aria-hidden="true"></span>
-                            <span>{move || format!("Live Neon · Tahun {} · {}", selected_year.get(), selected_unit.get())}</span>
+                            <span>{move || format!("Data Aktif · Tahun {} · {}", selected_year.get(), selected_unit.get())}</span>
                         </div>
                     </div>
                 </div>
@@ -190,7 +190,7 @@ pub fn DomainOverviewWorkspace(
                 </div>
                 {move || {
                     if loading.get() {
-                        view! { <div class="empty-state"><p>"Memuat agregasi live dari Neon…"</p></div> }.into_any()
+                        view! { <div class="empty-state"><p>"Memuat agregasi live dari server…"</p></div> }.into_any()
                     } else {
                         let list = priorities.get();
                         if list.is_empty() {
@@ -365,7 +365,7 @@ pub fn MonitoringWorkspace(
                         <h2 class="qlw-h2">{heading}</h2>
                         <div class="qlw-sync-meta">
                             <span class="qlw-live-dot" aria-hidden="true"></span>
-                            <span>{move || format!("Live Neon · Tahun {} · {}", selected_year.get(), selected_unit.get())}</span>
+                            <span>{move || format!("Data Aktif · Tahun {} · {}", selected_year.get(), selected_unit.get())}</span>
                         </div>
                     </div>
                 </div>
@@ -402,7 +402,7 @@ pub fn MonitoringWorkspace(
 
             {move || {
                 if loading.get() {
-                    return view! { <div class="empty-state"><p>"Memuat data monitoring dari Neon…"</p></div> }.into_any();
+                    return view! { <div class="empty-state"><p>"Memuat data monitoring dari server…"</p></div> }.into_any();
                 }
                 let data = payload.get();
                 match tab_sv.get_value().as_str() {

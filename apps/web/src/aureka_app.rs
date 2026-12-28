@@ -1474,7 +1474,7 @@ pub fn AurekaApp() -> impl IntoView {
                     <div class="main aureka-main-col">
                         {move || is_offline.get().then(|| view! {
                             <div class="pe-offline-banner" role="status" aria-live="polite">
-                                <span>"Koneksi jaringan terputus. Isian formulir Anda tetap aman dan tidak dihapus — sambungkan ulang untuk menyimpan ke Neon."</span>
+                                <span>"Koneksi jaringan terputus. Isian formulir Anda tetap aman dan tidak dihapus — sambungkan ulang untuk menyimpan ."</span>
                                 <button
                                     type="button"
                                     class="btn"

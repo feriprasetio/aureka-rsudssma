@@ -1,11 +1,11 @@
 :root {
-  --nara-hijau-daun: #008E46;
-  --nara-hijau-muda: #8EC641;
-  --nara-kuning-emas: #FBB017;
+  --nara-hijau-daun: var(--brand, #0E7C3B);
+  --nara-hijau-muda: var(--brand-2, #119A4A);
+  --nara-kuning-emas: var(--gold, #FFC710);
   --nara-cokelat: #542C19;
-  --nara-putih-medis: #FEFEFC;
-  --nara-subtle: #F4F8F5;
-  --nara-border: #DDE6DF;
+  --nara-putih-medis: var(--surface, #FFFFFF);
+  --nara-subtle: var(--surface-2, #F2F2F5);
+  --nara-border: var(--border, rgba(0, 0, 0, 0.07));
 }
 
 .nara-studio {
@@ -394,8 +394,8 @@ html[data-mode="dark"] .nara-chat-panel {
 }
 
 .nara-msg.user .nara-msg-bubble {
-  background: linear-gradient(135deg, var(--nara-hijau-daun), #0b6e3b);
-  color: #ffffff;
+  background: linear-gradient(135deg, var(--brand, #0E7C3B), var(--brand-700, #0A5F2D));
+  color: var(--on-brand, #ffffff);
   border-color: transparent;
 }
 

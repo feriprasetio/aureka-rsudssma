@@ -119,7 +119,7 @@ pub fn ClinicalPathwayLiveHost(
                 Ok(_) => {
                     set_saving.set(false);
                     set_save_notice.set(Some(
-                        "Evaluasi Clinical Pathway berhasil disimpan ke Neon.".to_string(),
+                        "Evaluasi Clinical Pathway berhasil disimpan .".to_string(),
                     ));
                     set_patient_name.set(String::new());
                     set_mrn.set(String::new());
@@ -155,7 +155,7 @@ pub fn ClinicalPathwayLiveHost(
             <section class="card" style="padding:16px">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px">
                     <div>
-                        <h3 style="margin:0;font-size:15px">"Simpan Evaluasi Clinical Pathway ke Neon"</h3>
+                        <h3 style="margin:0;font-size:15px">"Simpan Evaluasi Clinical Pathway "</h3>
                         <p class="hint" style="margin:4px 0 0">"Pilih kandidat pasien rawat inap dari Register Pasien atau lengkapi identitas lalu simpan hasil evaluasi CP."</p>
                     </div>
                     <span class="chip info">{move || format!("{} tersimpan · {} kandidat pasien", saved_rows.get().len(), candidates.get().len())}</span>
@@ -219,7 +219,7 @@ pub fn ClinicalPathwayLiveHost(
                 </div>
                 <div class="actions" style="margin-top:12px">
                     <button type="button" class="btn primary" disabled=move || saving.get() on:click=save_cp>
-                        {move || if saving.get() { "Menyimpan ke Neon…" } else { "Simpan Evaluasi CP ke Neon" }}
+                        {move || if saving.get() { "Menyimpan ke server…" } else { "Simpan Evaluasi CP " }}
                     </button>
                 </div>
             </section>
@@ -242,11 +242,11 @@ pub fn ClinicalPathwayLiveHost(
                 }}
                 {move || {
                     if loading.get() {
-                        view! { <div class="empty-state"><p>"Memuat riwayat evaluasi CP dari Neon…"</p></div> }.into_any()
+                        view! { <div class="empty-state"><p>"Memuat riwayat evaluasi CP dari server…"</p></div> }.into_any()
                     } else {
                         let list = saved_rows.get();
                         if list.is_empty() {
-                            view! { <div class="empty-state"><p>"Belum ada evaluasi Clinical Pathway tersimpan di Neon. Gunakan formulir di atas atau parser SOAP di bawah."</p></div> }.into_any()
+                            view! { <div class="empty-state"><p>"Belum ada evaluasi Clinical Pathway tersimpan . Gunakan formulir di atas atau parser SOAP di bawah."</p></div> }.into_any()
                         } else {
                             view! {
                                 <div class="qlw-table-wrap">
@@ -341,7 +341,7 @@ pub fn PpkWorkspace(
                         <h2 class="qlw-h2">"Pustaka Panduan Praktik Klinis (PPK)"</h2>
                         <div class="qlw-sync-meta">
                             <span class="qlw-live-dot" aria-hidden="true"></span>
-                            <span>{move || format!("Live Neon · {} dokumen PPK · keterkaitan ICD-10 tahun {}", rows.get().len(), selected_year.get())}</span>
+                            <span>{move || format!("Data Aktif · {} dokumen PPK · keterkaitan ICD-10 tahun {}", rows.get().len(), selected_year.get())}</span>
                         </div>
                     </div>
                 </div>
@@ -362,7 +362,7 @@ pub fn PpkWorkspace(
             <div class="qlw-table-wrap">
                 {move || {
                     if loading.get() {
-                        view! { <div class="empty-state"><p>"Memuat pustaka PPK dari Neon…"</p></div> }.into_any()
+                        view! { <div class="empty-state"><p>"Memuat pustaka PPK dari server…"</p></div> }.into_any()
                     } else {
                         let q = search.get().trim().to_lowercase();
                         let list: Vec<Value> = rows.get().into_iter().filter(|r| {
@@ -372,7 +372,7 @@ pub fn PpkWorkspace(
                                 || str_field(r, "specialty").to_lowercase().contains(&q)
                         }).collect();
                         if list.is_empty() {
-                            view! { <div class="empty-state"><p>"Belum ada dokumen PPK tersimpan di Neon. Klik tombol '+ Input PPK' di kanan atas untuk menambahkan."</p></div> }.into_any()
+                            view! { <div class="empty-state"><p>"Belum ada dokumen PPK tersimpan . Klik tombol '+ Input PPK' di kanan atas untuk menambahkan."</p></div> }.into_any()
                         } else {
                             view! {
                                 <table class="qlw-table">
@@ -537,7 +537,7 @@ pub fn ClinicalAuditLiveWorkspace(
                     set_save_ok.set(Some(
                         resp["message"]
                             .as_str()
-                            .unwrap_or("Telaah audit tersimpan ke Neon.")
+                            .unwrap_or("Telaah audit tersimpan .")
                             .to_string(),
                     ));
                     set_selected_row.set(None);
@@ -565,7 +565,7 @@ pub fn ClinicalAuditLiveWorkspace(
                         <h2 class="qlw-h2">{title}</h2>
                         <div class="qlw-sync-meta">
                             <span class="qlw-live-dot" aria-hidden="true"></span>
-                            <span>{move || format!("Live Neon · Tahun {} · {} total kasus", selected_year.get(), num_field(&summary.get(), "total"))}</span>
+                            <span>{move || format!("Data Aktif · Tahun {} · {} total kasus", selected_year.get(), num_field(&summary.get(), "total"))}</span>
                         </div>
                     </div>
                 </div>
@@ -645,7 +645,7 @@ pub fn ClinicalAuditLiveWorkspace(
                         </div>
                         <div class="actions" style="margin-top:10px">
                             <button type="button" class="btn primary" disabled=move || saving.get() on:click=save_review>
-                                {move || if saving.get() { "Menyimpan..." } else { "Simpan Telaah ke Neon" }}
+                                {move || if saving.get() { "Menyimpan..." } else { "Simpan Telaah " }}
                             </button>
                         </div>
                     </section>
@@ -673,7 +673,7 @@ pub fn ClinicalAuditLiveWorkspace(
             <div class="qlw-table-wrap">
                 {move || {
                     if loading.get() {
-                        view! { <div class="empty-state"><p>"Memuat kasus audit live dari Neon…"</p></div> }.into_any()
+                        view! { <div class="empty-state"><p>"Memuat kasus audit live dari server…"</p></div> }.into_any()
                     } else {
                         let list = rows.get();
                         if list.is_empty() {
@@ -856,7 +856,7 @@ pub fn OppeFppeWorkspace(
                         <h2 class="qlw-h2">{if is_fppe { "Evaluasi Kinerja Klinis Terfokus (FPPE)" } else { "Evaluasi Kinerja Klinis Berkelanjutan (OPPE)" }}</h2>
                         <div class="qlw-sync-meta">
                             <span class="qlw-live-dot" aria-hidden="true"></span>
-                            <span>{move || format!("Live Neon · Tahun {} · {} evaluasi tersimpan", selected_year.get(), rows.get().len())}</span>
+                            <span>{move || format!("Data Aktif · Tahun {} · {} evaluasi tersimpan", selected_year.get(), rows.get().len())}</span>
                         </div>
                     </div>
                 </div>
@@ -876,7 +876,7 @@ pub fn OppeFppeWorkspace(
 
             {move || {
                 if loading.get() {
-                    return view! { <div class="empty-state"><p>"Memuat data evaluasi kinerja klinis dari Neon…"</p></div> }.into_any();
+                    return view! { <div class="empty-state"><p>"Memuat data evaluasi kinerja klinis dari server…"</p></div> }.into_any();
                 }
                 let q = search.get().trim().to_lowercase();
                 let saved: Vec<Value> = rows.get().into_iter().filter(|r| q.is_empty() || str_field(r, "staff_name").to_lowercase().contains(&q) || str_field(r, "room_name").to_lowercase().contains(&q)).collect();

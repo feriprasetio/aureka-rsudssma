@@ -293,7 +293,7 @@ fn Investigation(
                     message.set(
                         resp["message"]
                             .as_str()
-                            .unwrap_or("Investigasi RCA berhasil disimpan permanen ke Neon.")
+                            .unwrap_or("Investigasi RCA berhasil disimpan permanen .")
                             .to_string(),
                     );
                     reload_tick.update(|t| *t += 1);
@@ -309,16 +309,16 @@ fn Investigation(
     view! {
         <div class="qlw-root">
             <section class="panel portal workspace-form" id="investigation-workspace">
-                <h2>"Investigasi IKP · Telaah Akar Masalah (RCA · Live Neon)"</h2>
+                <h2>"Investigasi IKP · Telaah Akar Masalah (RCA)"</h2>
                 <p class="hint">
                     {move || {
                         if loading.get() {
-                            "Memuat daftar insiden IKP & investigasi tersimpan dari Neon…".to_string()
+                            "Memuat daftar insiden IKP & investigasi tersimpan dari server…".to_string()
                         } else if let Some(err) = load_error.get() {
                             err
                         } else {
                             format!(
-                                "{} laporan IKP · {} investigasi RCA tersimpan di Neon.",
+                                "{} laporan IKP · {} investigasi RCA tersimpan .",
                                 incidents.get().len(),
                                 saved_invs.get().len()
                             )
@@ -392,7 +392,7 @@ fn Investigation(
                 <p role="status">{move||format!("{}/{} bidang terisi · {}",values.iter().filter(|v|!v.get().trim().is_empty()).count(),FIELDS.len(),message.get())}</p>
                 <div class="actions">
                     <button type="button" class="btn primary" disabled=move || saving.get() on:click=save_to_neon>
-                        {move || if saving.get() { "Menyimpan ke Neon…" } else { "Simpan Investigasi RCA ke Neon" }}
+                        {move || if saving.get() { "Menyimpan ke server…" } else { "Simpan Investigasi RCA " }}
                     </button>
                     <button type="button" class="secondary" on:click=move|_|{for v in values{v.set(String::new());}message.set(String::new());}>"Reset"</button>
                 </div>
@@ -1852,7 +1852,7 @@ fn SafetyIncidentSplitWorkspace(
                                 {move || {
                                     if loading.get() {
                                         return view! {
-                                            <tr><td colspan="5" class="hint">"Memuat register insiden keselamatan pasien dari Neon…"</td></tr>
+                                            <tr><td colspan="5" class="hint">"Memuat register insiden keselamatan pasien dari server…"</td></tr>
                                         }.into_any();
                                     }
                                     let rows_now = filtered.get();

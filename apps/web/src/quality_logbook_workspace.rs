@@ -1955,7 +1955,7 @@ fn QualityAchievementView(
                         <h2 class="qlw-h2">{move || subtab_title.get()}</h2>
                         <div class="qlw-sync-meta">
                             <span class="qlw-live-dot" aria-hidden="true"></span>
-                            <span>{move || format!("Live Neon · Tahun {} · {} indikator tampil", selected_year.get(), filtered_rows.get().len())}</span>
+                            <span>{move || format!("Data Aktif · Tahun {} · {} indikator tampil", selected_year.get(), filtered_rows.get().len())}</span>
                         </div>
                     </div>
                 </div>
@@ -2066,7 +2066,7 @@ fn QualityAchievementView(
             <div class="qlw-table-wrap">
                 {move || {
                     if loading.get() {
-                        view! { <div class="empty-state"><p>"Menghitung capaian indikator live dari Neon…"</p></div> }.into_any()
+                        view! { <div class="empty-state"><p>"Menghitung capaian indikator live dari server…"</p></div> }.into_any()
                     } else {
                         let list = filtered_rows.get();
                         if list.is_empty() {
