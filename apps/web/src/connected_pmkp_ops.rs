@@ -757,8 +757,10 @@ pub fn SpmLiveWorkspace(
 
 async fn parse_staff_file_via_browser(file: web_sys::File) -> Result<Value, String> {
     let win = web_sys::window().ok_or_else(|| "Window browser tidak tersedia.".to_string())?;
-    let importer = js_sys::Reflect::get(&win, &JsValue::from_str("AurekaStaffImporter"))
-        .map_err(|_| "Engine pembaca Excel browser belum dimuat. Muat ulang halaman.".to_string())?;
+    let importer =
+        js_sys::Reflect::get(&win, &JsValue::from_str("AurekaStaffImporter")).map_err(|_| {
+            "Engine pembaca Excel browser belum dimuat. Muat ulang halaman.".to_string()
+        })?;
     if importer.is_undefined() || importer.is_null() {
         return Err("Engine pembaca Excel browser belum dimuat. Muat ulang halaman.".to_string());
     }
@@ -990,7 +992,7 @@ pub fn WorkforceLiveWorkspace(
     };
 
     view! {
-        <div class="qlw-root sdm-root">
+        <div class="qlw-root">
             <header class="qlw-cmd-header">
                 <div class="qlw-cmd-title">
                     <div class="qlw-cmd-copy">
@@ -1049,7 +1051,7 @@ pub fn WorkforceLiveWorkspace(
 
             {move || (!is_team && show_import.get()).then(|| view! {
                 <section class="card sdm-import-panel" aria-label="Impor Data SDM dengan Engine Browser">
-                    <div class="sdm-import-head">
+                    <div>
                         <div>
                             <h3 class="sdm-import-title">"Impor Data Pegawai (Engine Browser)"</h3>
                             <p class="sdm-import-sub">
@@ -1070,7 +1072,7 @@ pub fn WorkforceLiveWorkspace(
                             />
                         </label>
 
-                        <div class="sdm-import-mode">
+                        <div>
                             <label class="sdm-mode-label">
                                 <span>"Mode Impor"</span>
                                 <select
@@ -1123,7 +1125,7 @@ pub fn WorkforceLiveWorkspace(
                                 </div>
 
                                 <div class="qlw-table-wrap">
-                                    <table class="qlw-table sdm-preview-table">
+                                    <table class="qlw-table">
                                         <thead>
                                             <tr>
                                                 <th>"NIP / Kode"</th>
@@ -1137,6 +1139,7 @@ pub fn WorkforceLiveWorkspace(
                                         <tbody>
                                             {sample.into_iter().map(|r| {
                                                 let grp = str_raw(&r, "staff_group");
+                                                let grp_cls = staff_status_badge_class(&grp);
                                                 view! {
                                                     <tr>
                                                         <td class="qlw-num">{str_field(&r, "employee_code")}</td>
@@ -1144,7 +1147,7 @@ pub fn WorkforceLiveWorkspace(
                                                         <td>{str_field(&r, "position_title")}</td>
                                                         <td>{str_field(&r, "source_unit")}</td>
                                                         <td>{str_field(&r, "profession_group")}</td>
-                                                        <td><span class=staff_status_badge_class(&grp)>{grp}</span></td>
+                                                        <td><span class=grp_cls>{grp}</span></td>
                                                     </tr>
                                                 }
                                             }).collect_view()}
@@ -1291,7 +1294,10 @@ pub fn WorkforceLiveWorkspace(
                             units.dedup();
                             units
                                 .into_iter()
-                                .map(|u| view! { <option value=u.clone()>{u}</option> })
+                                .map(|u| {
+                                    let u_val = u.clone();
+                                    view! { <option value=u_val>{u}</option> }
+                                })
                                 .collect_view()
                         }}
                     </select>
@@ -1402,7 +1408,7 @@ pub fn WorkforceLiveWorkspace(
                                     <button
                                         type="button"
                                         class="qlw-btn qlw-btn-outline sdm-pager-btn"
-                                        disabled=move || cur_page <= 1
+                                        disabled={move || cur_page <= 1}
                                         on:click=move |_| set_page.set(cur_page.saturating_sub(1).max(1))
                                     >
                                         "‹ Sebelumnya"
@@ -1411,7 +1417,7 @@ pub fn WorkforceLiveWorkspace(
                                     <button
                                         type="button"
                                         class="qlw-btn qlw-btn-outline sdm-pager-btn"
-                                        disabled=move || cur_page >= total_pages
+                                        disabled={move || cur_page >= total_pages}
                                         on:click=move |_| set_page.set((cur_page + 1).min(total_pages))
                                     >
                                         "Berikutnya ›"
@@ -1428,7 +1434,7 @@ pub fn WorkforceLiveWorkspace(
                             } else {
                                 view! {
                                     <div class="qlw-table-wrap">
-                                        <table class="qlw-table sdm-table">
+                                        <table class="qlw-table">
                                             <thead>
                                                 <tr>
                                                     <th style="width:48px">"No"</th>
@@ -1443,7 +1449,8 @@ pub fn WorkforceLiveWorkspace(
                                             <tbody>
                                                 {page_slice.into_iter().map(|(no, r)| {
                                                     let grp = str_raw(&r, "staff_group");
-                                                    let grp_label = if grp.is_empty() { "Aktif".to_string() } else { grp.clone() };
+                                                    let grp_cls = staff_status_badge_class(&grp);
+                                                    let grp_label = if grp.is_empty() { "Aktif".to_string() } else { grp };
                                                     let gol = str_raw(&r, "golongan_pangkat");
                                                     let tmt = str_raw(&r, "tmt_jabatan");
                                                     let sub_meta = match (gol.is_empty(), tmt.is_empty()) {
@@ -1467,7 +1474,7 @@ pub fn WorkforceLiveWorkspace(
                                                             </td>
                                                             <td class="sdm-unit-cell">{str_field(&r, "source_unit")}</td>
                                                             <td><span class="sdm-prof-pill">{str_field(&r, "profession_group")}</span></td>
-                                                            <td><span class=staff_status_badge_class(&grp)>{grp_label}</span></td>
+                                                            <td><span class=grp_cls>{grp_label}</span></td>
                                                         </tr>
                                                     }
                                                 }).collect_view()}
