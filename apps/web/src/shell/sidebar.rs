@@ -489,20 +489,8 @@ pub fn shell_nav_groups() -> Vec<NavGroup> {
                     "layout-dashboard",
                     vec![],
                 ),
-                nav_item_modal(
-                    "regulasi-sk",
-                    "Surat Keputusan (SK)",
-                    "file-text",
-                    "+ Tambah SK",
-                    ModalTier::Tier1Centered,
-                ),
-                nav_item_modal(
-                    "regulasi-spo",
-                    "Dokumen SPO",
-                    "clipboard-check",
-                    "+ Tambah SPO",
-                    ModalTier::Tier1Centered,
-                ),
+                nav_item("regulasi-sk", "Surat Keputusan (SK)", "file-text", vec![]),
+                nav_item("regulasi-spo", "Dokumen SPO", "clipboard-check", vec![]),
                 nav_item(
                     "regulasi-profil",
                     "Profil",
