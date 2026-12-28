@@ -9,6 +9,8 @@ use crate::connected_api::{
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 use serde_json::{Value, json};
+use wasm_bindgen_futures::JsFuture;
+use web_sys::wasm_bindgen::{JsCast, JsValue};
 
 #[component]
 pub fn SecretariatLiveWorkspace(
@@ -753,6 +755,50 @@ pub fn SpmLiveWorkspace(
     }
 }
 
+async fn parse_staff_file_via_browser(file: web_sys::File) -> Result<Value, String> {
+    let win = web_sys::window().ok_or_else(|| "Window browser tidak tersedia.".to_string())?;
+    let importer =
+        js_sys::Reflect::get(&win, &JsValue::from_str("AurekaStaffImporter")).map_err(|_| {
+            "Engine pembaca Excel browser belum dimuat. Muat ulang halaman.".to_string()
+        })?;
+    if importer.is_undefined() || importer.is_null() {
+        return Err("Engine pembaca Excel browser belum dimuat. Muat ulang halaman.".to_string());
+    }
+    let parse_fn = js_sys::Reflect::get(&importer, &JsValue::from_str("parseFile"))
+        .ok()
+        .and_then(|v| v.dyn_into::<js_sys::Function>().ok())
+        .ok_or_else(|| "Fungsi parseFile tidak ditemukan pada engine browser.".to_string())?;
+    let promise_val = parse_fn
+        .call1(&importer, &file)
+        .map_err(|_| "Gagal memulai pembacaan berkas di browser.".to_string())?;
+    let promise: js_sys::Promise = promise_val
+        .dyn_into()
+        .map_err(|_| "Engine browser tidak mengembalikan Promise yang valid.".to_string())?;
+    let parsed_js = JsFuture::from(promise).await.map_err(|e| {
+        js_sys::Reflect::get(&e, &JsValue::from_str("message"))
+            .ok()
+            .and_then(|m| m.as_string())
+            .unwrap_or_else(|| "Format file Excel (.xlsx) atau CSV tidak dapat dibaca.".to_string())
+    })?;
+    let json_str = js_sys::JSON::stringify(&parsed_js)
+        .map_err(|_| "Gagal mengonversi hasil pembacaan browser ke JSON.".to_string())?
+        .as_string()
+        .unwrap_or_default();
+    serde_json::from_str::<Value>(&json_str)
+        .map_err(|e| format!("Struktur data impor tidak valid: {e}"))
+}
+
+fn staff_status_badge_class(group: &str) -> &'static str {
+    match group {
+        "PNS" => "sdm-badge is-pns",
+        "PPPK" | "PPPK Paruh Waktu" => "sdm-badge is-pppk",
+        "THL" => "sdm-badge is-thl",
+        "Dokter Tamu" => "sdm-badge is-guest",
+        "Outsourcing" => "sdm-badge is-out",
+        _ => "sdm-badge",
+    }
+}
+
 #[component]
 pub fn WorkforceLiveWorkspace(
     tab: String,
@@ -766,8 +812,22 @@ pub fn WorkforceLiveWorkspace(
     let (detected, set_detected) = signal(Vec::<Value>::new());
     let (loading, set_loading) = signal(true);
     let (err_msg, set_err_msg) = signal(Option::<String>::None);
+    let (notice_msg, set_notice_msg) = signal(Option::<String>::None);
     let (search, set_search) = signal(String::new());
+    let (group_filter, set_group_filter) = signal("all".to_string());
+    let (prof_filter, set_prof_filter) = signal("all".to_string());
+    let (unit_filter, set_unit_filter) = signal("all".to_string());
+    let (page, set_page) = signal(1usize);
     let (local_tick, set_local_tick) = signal(0u64);
+
+    // Browser-engine Excel/CSV importer state
+    let (show_import, set_show_import) = signal(false);
+    let (import_mode, set_import_mode) = signal("replace".to_string());
+    let (import_parsing, set_import_parsing) = signal(false);
+    let (import_uploading, set_import_uploading) = signal(false);
+    let (import_progress, set_import_progress) = signal(String::new());
+    let (import_err, set_import_err) = signal(Option::<String>::None);
+    let (parsed_preview, set_parsed_preview) = signal(Option::<Value>::None);
 
     let origin_sv = StoredValue::new(api_origin);
     let token_sv = StoredValue::new(auth_token);
@@ -800,43 +860,476 @@ pub fn WorkforceLiveWorkspace(
         });
     });
 
+    let on_select_import_file = move |ev: web_sys::Event| {
+        let Some(input) = ev
+            .target()
+            .and_then(|t| t.dyn_into::<web_sys::HtmlInputElement>().ok())
+        else {
+            return;
+        };
+        let Some(files) = input.files() else { return };
+        let Some(file) = files.get(0) else { return };
+        set_import_err.set(None);
+        set_parsed_preview.set(None);
+        set_import_parsing.set(true);
+        set_import_progress.set(format!("Membaca {} dengan engine browser...", file.name()));
+        spawn_local(async move {
+            match parse_staff_file_via_browser(file).await {
+                Ok(parsed) => {
+                    let count = parsed["total_rows"].as_u64().unwrap_or(0);
+                    if count == 0 {
+                        set_import_err.set(Some(
+                            "Tidak ada baris pegawai valid yang ditemukan. Pastikan terdapat kolom Nama pada header tabel."
+                                .to_string(),
+                        ));
+                    } else {
+                        set_parsed_preview.set(Some(parsed));
+                    }
+                    set_import_progress.set(String::new());
+                    set_import_parsing.set(false);
+                }
+                Err(e) => {
+                    set_import_err.set(Some(e));
+                    set_import_progress.set(String::new());
+                    set_import_parsing.set(false);
+                }
+            }
+        });
+    };
+
+    let on_commit_import = move |_| {
+        let Some(parsed) = parsed_preview.get_untracked() else {
+            return;
+        };
+        let all_rows = parsed["rows"].as_array().cloned().unwrap_or_default();
+        if all_rows.is_empty() {
+            return;
+        }
+        let source_year = parsed["source_year"].as_i64().unwrap_or(2027);
+        let mode = import_mode.get_untracked();
+        let origin = origin_sv.get_value();
+        let token = token_sv.get_value();
+
+        set_import_uploading.set(true);
+        set_import_err.set(None);
+        set_notice_msg.set(None);
+
+        spawn_local(async move {
+            let chunk_size = 80usize;
+            let total = all_rows.len();
+            let total_batches = total.div_ceil(chunk_size);
+            let keep_codes: Vec<String> = all_rows
+                .iter()
+                .filter_map(|r| r["employee_code"].as_str().map(str::to_string))
+                .collect();
+
+            let mut total_upserted = 0i64;
+            let mut total_deleted = 0i64;
+            let mut total_archived = 0i64;
+
+            for (idx, chunk) in all_rows.chunks(chunk_size).enumerate() {
+                let is_last = idx + 1 == total_batches;
+                let done_so_far = ((idx + 1) * chunk_size).min(total);
+                set_import_progress.set(format!(
+                    "Mengimpor batch {}/{} ({}/{} pegawai)...",
+                    idx + 1,
+                    total_batches,
+                    done_so_far,
+                    total
+                ));
+
+                let mut payload = json!({
+                    "mode": mode,
+                    "source_year": source_year,
+                    "batch_index": idx,
+                    "total_batches": total_batches,
+                    "finalize_replace": is_last && mode == "replace",
+                    "rows": chunk
+                });
+                if is_last && mode == "replace" {
+                    payload["keep_codes"] = json!(keep_codes);
+                }
+
+                match api_post(&origin, &token, "/api/v1/ops/staff/import", payload).await {
+                    Ok(resp) => {
+                        total_upserted += resp["upserted"].as_i64().unwrap_or(chunk.len() as i64);
+                        total_deleted += resp["deleted"].as_i64().unwrap_or(0);
+                        total_archived += resp["archived"].as_i64().unwrap_or(0);
+                    }
+                    Err(e) => {
+                        set_import_err.set(Some(format!(
+                            "Impor berhenti di batch {}/{}: {}",
+                            idx + 1,
+                            total_batches,
+                            e
+                        )));
+                        set_import_uploading.set(false);
+                        set_import_progress.set(String::new());
+                        return;
+                    }
+                }
+            }
+
+            let summary = if mode == "replace" {
+                format!(
+                    "Impor selesai: {} pegawai aktif diperbarui ({} data lama dibersihkan, {} diarsipkan karena terikat catatan klinis).",
+                    total_upserted, total_deleted, total_archived
+                )
+            } else {
+                format!(
+                    "Impor selesai: {} pegawai berhasil digabungkan ke Direktori SDM.",
+                    total_upserted
+                )
+            };
+            set_notice_msg.set(Some(summary));
+            set_parsed_preview.set(None);
+            set_show_import.set(false);
+            set_import_progress.set(String::new());
+            set_import_uploading.set(false);
+            set_page.set(1);
+            set_local_tick.update(|t| *t += 1);
+        });
+    };
+
     view! {
         <div class="qlw-root">
             <header class="qlw-cmd-header">
                 <div class="qlw-cmd-title">
                     <div class="qlw-cmd-copy">
-                        <h2 class="qlw-h2">{if is_team { "SDM · Matriks Tim & Penugasan PIC (38 Unit)" } else { "SDM · Direktori Sumber Daya Manusia" }}</h2>
+                        <h2 class="qlw-h2">
+                            {if is_team {
+                                "SDM · Matriks Tim & Penugasan PIC (38 Unit)"
+                            } else {
+                                "Direktori Sumber Daya Manusia"
+                            }}
+                        </h2>
                         <div class="qlw-sync-meta">
                             <span class="qlw-live-dot" aria-hidden="true"></span>
-                            <span>{move || format!("Live Neon · {} baris", rows.get().len())}</span>
+                            <span>
+                                {move || if is_team {
+                                    format!("{} unit kerja terpetakan", rows.get().len())
+                                } else {
+                                    format!("{} pegawai aktif · RSUD Sultan Syarif Mohamad Alkadrie", rows.get().len())
+                                }}
+                            </span>
                         </div>
                     </div>
                 </div>
                 <div class="qlw-cmd-actions">
-                    <button type="button" class="qlw-btn qlw-btn-outline" on:click=move |_| set_local_tick.update(|t| *t += 1)>"Muat Ulang"</button>
+                    {(!is_team).then(|| view! {
+                        <button
+                            type="button"
+                            class="qlw-btn qlw-btn-primary"
+                            on:click=move |_| {
+                                set_import_err.set(None);
+                                set_show_import.update(|v| *v = !*v);
+                            }
+                        >
+                            {move || if show_import.get() { "Tutup Panel Impor" } else { "Impor Excel / CSV" }}
+                        </button>
+                    })}
+                    <button
+                        type="button"
+                        class="qlw-btn qlw-btn-outline"
+                        on:click=move |_| set_local_tick.update(|t| *t += 1)
+                    >
+                        "Muat Ulang"
+                    </button>
                 </div>
             </header>
 
-            {move || err_msg.get().map(|e| view! { <div class="qlw-error-banner" role="alert"><span>{e}</span></div> })}
+            {move || err_msg.get().map(|e| view! {
+                <div class="qlw-error-banner" role="alert"><span>{e}</span></div>
+            })}
 
-            <div class="qlw-toolbar">
-                <div class="qlw-search-wrap">
-                    <input type="search" class="qlw-search-input" placeholder="Cari nama staf, profesi, atau unit kerja..." prop:value=move || search.get() on:input=move |ev| set_search.set(event_target_value(&ev)) />
+            {move || notice_msg.get().map(|m| view! {
+                <div class="sdm-notice-banner" role="status">
+                    <span>{m}</span>
+                    <button type="button" class="sdm-notice-close" on:click=move |_| set_notice_msg.set(None)>"×"</button>
                 </div>
-                <span class="qlw-row-counter">{move || format!("{} tercatat", rows.get().len())}</span>
+            })}
+
+            {move || (!is_team && show_import.get()).then(|| view! {
+                <section class="card sdm-import-panel" aria-label="Impor Data SDM dengan Engine Browser">
+                    <div>
+                        <div>
+                            <h3 class="sdm-import-title">"Impor Data Pegawai (Engine Browser)"</h3>
+                            <p class="sdm-import-sub">
+                                "Membaca langsung berkas Excel multi-sheet (.xlsx) seperti format Pegawai RSUD SSMA atau CSV di browser Anda — hanya data bersih yang diimpor ke AUREKA."
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="sdm-import-controls">
+                        <label class="sdm-file-drop">
+                            <span class="sdm-file-drop-label">"Pilih File Excel (.xlsx) atau CSV"</span>
+                            <span class="sdm-file-drop-hint">"Mendukung multi-sheet (ASN, THL, Outsourcing, Dokter Tamu) · Tanpa kirim file mentah"</span>
+                            <input
+                                type="file"
+                                accept=".xlsx,.csv,.tsv"
+                                disabled=move || import_parsing.get() || import_uploading.get()
+                                on:change=on_select_import_file
+                            />
+                        </label>
+
+                        <div>
+                            <label class="sdm-mode-label">
+                                <span>"Mode Impor"</span>
+                                <select
+                                    prop:value=move || import_mode.get()
+                                    disabled=move || import_uploading.get()
+                                    on:change=move |ev| set_import_mode.set(event_target_value(&ev))
+                                >
+                                    <option value="replace">"Gantikan Seluruh Data SDM (Sinkronisasi Penuh)"</option>
+                                    <option value="merge">"Gabung & Perbarui Berdasarkan NIP / Kode"</option>
+                                </select>
+                            </label>
+                            <p class="sdm-mode-hint">
+                                {move || if import_mode.get() == "replace" {
+                                    "Data pegawai lama yang tidak ada di berkas baru akan dibersihkan (atau diarsipkan aman jika terikat logbook/penilaian)."
+                                } else {
+                                    "Menambahkan pegawai baru dan memperbarui pegawai yang sudah ada tanpa menghapus data lama."
+                                }}
+                            </p>
+                        </div>
+                    </div>
+
+                    {move || (!import_progress.get().is_empty()).then(|| view! {
+                        <div class="sdm-import-progress" role="status">{import_progress.get()}</div>
+                    })}
+
+                    {move || import_err.get().map(|e| view! {
+                        <div class="qlw-error-banner" role="alert"><span>{e}</span></div>
+                    })}
+
+                    {move || parsed_preview.get().map(|parsed| {
+                        let fname = str_raw(&parsed, "filename");
+                        let total = parsed["total_rows"].as_u64().unwrap_or(0);
+                        let yr = parsed["source_year"].as_u64().unwrap_or(2027);
+                        let sheets = parsed["sheets"].as_array().cloned().unwrap_or_default();
+                        let sample: Vec<Value> = parsed["rows"]
+                            .as_array()
+                            .map(|a| a.iter().take(5).cloned().collect())
+                            .unwrap_or_default();
+                        view! {
+                            <div class="sdm-preview-box">
+                                <div class="sdm-preview-meta">
+                                    <strong>{format!("{fname} · {total} pegawai terbaca (Periode {yr})")}</strong>
+                                    <div class="sdm-sheet-chips">
+                                        {sheets.into_iter().map(|sh| {
+                                            let sname = str_raw(&sh, "name");
+                                            let scount = sh["count"].as_u64().unwrap_or(0);
+                                            view! { <span class="sdm-sheet-chip">{format!("{sname}: {scount}")}</span> }
+                                        }).collect_view()}
+                                    </div>
+                                </div>
+
+                                <div class="qlw-table-wrap">
+                                    <table class="qlw-table">
+                                        <thead>
+                                            <tr>
+                                                <th>"NIP / Kode"</th>
+                                                <th>"Nama Lengkap"</th>
+                                                <th>"Jabatan"</th>
+                                                <th>"Unit Kerja"</th>
+                                                <th>"Profesi"</th>
+                                                <th>"Status"</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {sample.into_iter().map(|r| {
+                                                let grp = str_raw(&r, "staff_group");
+                                                let grp_cls = staff_status_badge_class(&grp);
+                                                view! {
+                                                    <tr>
+                                                        <td class="qlw-num">{str_field(&r, "employee_code")}</td>
+                                                        <td><strong>{str_field(&r, "display_name")}</strong></td>
+                                                        <td>{str_field(&r, "position_title")}</td>
+                                                        <td>{str_field(&r, "source_unit")}</td>
+                                                        <td>{str_field(&r, "profession_group")}</td>
+                                                        <td><span class=grp_cls>{grp}</span></td>
+                                                    </tr>
+                                                }
+                                            }).collect_view()}
+                                        </tbody>
+                                    </table>
+                                </div>
+
+                                <div class="sdm-preview-actions">
+                                    <button
+                                        type="button"
+                                        class="qlw-btn qlw-btn-primary"
+                                        disabled=move || import_uploading.get()
+                                        on:click=on_commit_import
+                                    >
+                                        {move || if import_uploading.get() {
+                                            "Mengimpor ke AUREKA...".to_string()
+                                        } else {
+                                            format!("Impor {total} Data Pegawai ke AUREKA")
+                                        }}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="qlw-btn qlw-btn-outline"
+                                        disabled=move || import_uploading.get()
+                                        on:click=move |_| set_parsed_preview.set(None)
+                                    >
+                                        "Batal"
+                                    </button>
+                                </div>
+                            </div>
+                        }
+                    })}
+                </section>
+            })}
+
+            {move || (!is_team && !loading.get()).then(|| {
+                let all = rows.get();
+                let total = all.len();
+                let pns = all.iter().filter(|r| str_raw(r, "staff_group") == "PNS").count();
+                let pppk = all.iter().filter(|r| {
+                    let g = str_raw(r, "staff_group");
+                    g == "PPPK" || g == "PPPK Paruh Waktu"
+                }).count();
+                let thl = all.iter().filter(|r| str_raw(r, "staff_group") == "THL").count();
+                let outs = all.iter().filter(|r| str_raw(r, "staff_group") == "Outsourcing").count();
+                let tamu = all.iter().filter(|r| str_raw(r, "staff_group") == "Dokter Tamu").count();
+                view! {
+                    <div class="sdm-kpi-grid" aria-label="Ringkasan Komposisi SDM">
+                        <div class="sdm-kpi-card is-primary">
+                            <span class="sdm-kpi-label">"Total SDM Aktif"</span>
+                            <strong class="sdm-kpi-value">{total}</strong>
+                        </div>
+                        <div class="sdm-kpi-card">
+                            <span class="sdm-kpi-label">"PNS"</span>
+                            <strong class="sdm-kpi-value">{pns}</strong>
+                        </div>
+                        <div class="sdm-kpi-card">
+                            <span class="sdm-kpi-label">"PPPK & Paruh Waktu"</span>
+                            <strong class="sdm-kpi-value">{pppk}</strong>
+                        </div>
+                        <div class="sdm-kpi-card">
+                            <span class="sdm-kpi-label">"Non-ASN (THL)"</span>
+                            <strong class="sdm-kpi-value">{thl}</strong>
+                        </div>
+                        <div class="sdm-kpi-card">
+                            <span class="sdm-kpi-label">"Outsourcing"</span>
+                            <strong class="sdm-kpi-value">{outs}</strong>
+                        </div>
+                        <div class="sdm-kpi-card">
+                            <span class="sdm-kpi-label">"Dokter Tamu"</span>
+                            <strong class="sdm-kpi-value">{tamu}</strong>
+                        </div>
+                    </div>
+                }
+            })}
+
+            <div class="sdm-filter-bar">
+                <div class="qlw-search-wrap sdm-search-grow">
+                    <input
+                        type="search"
+                        class="qlw-search-input"
+                        placeholder={if is_team { "Cari nama unit kerja atau PIC..." } else { "Cari nama, NIP/kode, jabatan, atau unit kerja..." }}
+                        prop:value=move || search.get()
+                        on:input=move |ev| {
+                            set_search.set(event_target_value(&ev));
+                            set_page.set(1);
+                        }
+                    />
+                </div>
+                {(!is_team).then(|| view! {
+                    <select
+                        class="sdm-filter-select"
+                        aria-label="Filter Status Kepegawaian"
+                        prop:value=move || group_filter.get()
+                        on:change=move |ev| {
+                            set_group_filter.set(event_target_value(&ev));
+                            set_page.set(1);
+                        }
+                    >
+                        <option value="all">"Semua Status"</option>
+                        <option value="PNS">"PNS"</option>
+                        <option value="PPPK">"PPPK"</option>
+                        <option value="PPPK Paruh Waktu">"PPPK Paruh Waktu"</option>
+                        <option value="THL">"THL (Non-ASN)"</option>
+                        <option value="Outsourcing">"Outsourcing"</option>
+                        <option value="Dokter Tamu">"Dokter Tamu"</option>
+                    </select>
+                    <select
+                        class="sdm-filter-select"
+                        aria-label="Filter Kelompok Profesi"
+                        prop:value=move || prof_filter.get()
+                        on:change=move |ev| {
+                            set_prof_filter.set(event_target_value(&ev));
+                            set_page.set(1);
+                        }
+                    >
+                        <option value="all">"Semua Profesi"</option>
+                        <option value="Medis">"Medis"</option>
+                        <option value="Keperawatan & Kebidanan">"Keperawatan & Kebidanan"</option>
+                        <option value="Kefarmasian">"Kefarmasian"</option>
+                        <option value="Penunjang Medis">"Penunjang Medis"</option>
+                        <option value="Manajemen & Kesehatan Masyarakat">"Manajemen & Kesmas"</option>
+                        <option value="Administrasi & Keuangan">"Administrasi & Keuangan"</option>
+                        <option value="Operasional & Penunjang Non-Medis">"Operasional & Non-Medis"</option>
+                    </select>
+                    <select
+                        class="sdm-filter-select"
+                        aria-label="Filter Unit Kerja"
+                        prop:value=move || unit_filter.get()
+                        on:change=move |ev| {
+                            set_unit_filter.set(event_target_value(&ev));
+                            set_page.set(1);
+                        }
+                    >
+                        <option value="all">"Semua Unit Kerja"</option>
+                        {move || {
+                            let mut units: Vec<String> = rows
+                                .get()
+                                .iter()
+                                .map(|r| str_raw(r, "source_unit"))
+                                .filter(|u| !u.is_empty())
+                                .collect();
+                            units.sort();
+                            units.dedup();
+                            units
+                                .into_iter()
+                                .map(|u| {
+                                    let u_val = u.clone();
+                                    view! { <option value=u_val>{u}</option> }
+                                })
+                                .collect_view()
+                        }}
+                    </select>
+                })}
             </div>
 
             {move || {
                 if loading.get() {
-                    return view! { <div class="empty-state"><p>"Memuat data SDM dari Neon…"</p></div> }.into_any();
+                    return view! { <div class="empty-state"><p>"Memuat data Sumber Daya Manusia…"</p></div> }.into_any();
                 }
                 let q = search.get().trim().to_lowercase();
                 if is_team {
-                    let list: Vec<Value> = rows.get().into_iter().filter(|r| q.is_empty() || str_field(r, "room_name").to_lowercase().contains(&q) || str_field(r, "account_pics").to_lowercase().contains(&q)).collect();
+                    let list: Vec<Value> = rows
+                        .get()
+                        .into_iter()
+                        .filter(|r| {
+                            q.is_empty()
+                                || str_field(r, "room_name").to_lowercase().contains(&q)
+                                || str_field(r, "account_pics").to_lowercase().contains(&q)
+                        })
+                        .collect();
                     view! {
                         <div class="qlw-table-wrap">
                             <table class="qlw-table">
-                                <thead><tr><th>"Kode"</th><th>"Unit Kerja (38 Unit)"</th><th>"Akun PIC Unit"</th><th>"Anggota Tim Terkunci"</th></tr></thead>
+                                <thead>
+                                    <tr>
+                                        <th>"Kode"</th>
+                                        <th>"Unit Kerja (38 Unit)"</th>
+                                        <th>"Akun PIC Unit"</th>
+                                        <th>"Anggota Tim Terkunci"</th>
+                                    </tr>
+                                </thead>
                                 <tbody>
                                     {list.into_iter().map(|r| {
                                         let members = r["team_members"].as_array().map(|arr| {
@@ -857,27 +1350,133 @@ pub fn WorkforceLiveWorkspace(
                         </div>
                     }.into_any()
                 } else {
-                    let dir: Vec<Value> = rows.get().into_iter().filter(|r| q.is_empty() || str_field(r, "display_name").to_lowercase().contains(&q) || str_field(r, "source_unit").to_lowercase().contains(&q)).collect();
-                    let det: Vec<Value> = detected.get().into_iter().filter(|r| q.is_empty() || str_field(r, "name").to_lowercase().contains(&q) || str_field(r, "unit_name").to_lowercase().contains(&q)).collect();
+                    let gf = group_filter.get();
+                    let pf = prof_filter.get();
+                    let uf = unit_filter.get();
+                    let filtered: Vec<Value> = rows
+                        .get()
+                        .into_iter()
+                        .filter(|r| {
+                            (gf == "all" || str_raw(r, "staff_group") == gf)
+                                && (pf == "all" || str_raw(r, "profession_group") == pf)
+                                && (uf == "all" || str_raw(r, "source_unit") == uf)
+                                && (q.is_empty()
+                                    || str_raw(r, "display_name").to_lowercase().contains(&q)
+                                    || str_raw(r, "employee_code").to_lowercase().contains(&q)
+                                    || str_raw(r, "position_title").to_lowercase().contains(&q)
+                                    || str_raw(r, "source_unit").to_lowercase().contains(&q)
+                                    || str_raw(r, "golongan_pangkat").to_lowercase().contains(&q))
+                        })
+                        .collect();
+
+                    let total_filtered = filtered.len();
+                    let per_page = 50usize;
+                    let total_pages = total_filtered.div_ceil(per_page).max(1);
+                    let cur_page = page.get().clamp(1, total_pages);
+                    let start_idx = (cur_page - 1) * per_page;
+                    let end_idx = (start_idx + per_page).min(total_filtered);
+                    let page_slice: Vec<(usize, Value)> = filtered
+                        .into_iter()
+                        .skip(start_idx)
+                        .take(per_page)
+                        .enumerate()
+                        .map(|(i, v)| (start_idx + i + 1, v))
+                        .collect();
+
+                    let det: Vec<Value> = detected
+                        .get()
+                        .into_iter()
+                        .filter(|r| {
+                            q.is_empty()
+                                || str_field(r, "name").to_lowercase().contains(&q)
+                                || str_field(r, "unit_name").to_lowercase().contains(&q)
+                        })
+                        .collect();
+                    let det_len = det.len();
+
                     view! {
-                        <section class="card" style="padding:16px">
-                            <h3 style="margin:0 0 10px;font-size:15px">"Direktori SDM Resmi (staff_directory)"</h3>
-                            {if dir.is_empty() {
-                                view! { <div class="empty-state"><p>"Belum ada entri SDM resmi. Klik '+ Tambah SDM' di kanan atas untuk mendaftarkan."</p></div> }.into_any()
+                        <section class="card sdm-directory-card">
+                            <div class="sdm-table-head">
+                                <span class="sdm-table-count">
+                                    {if total_filtered == 0 {
+                                        "0 pegawai sesuai filter".to_string()
+                                    } else {
+                                        format!("Menampilkan {}–{} dari {} pegawai", start_idx + 1, end_idx, total_filtered)
+                                    }}
+                                </span>
+                                <div class="sdm-pager">
+                                    <button
+                                        type="button"
+                                        class="qlw-btn qlw-btn-outline sdm-pager-btn"
+                                        disabled={move || cur_page <= 1}
+                                        on:click=move |_| set_page.set(cur_page.saturating_sub(1).max(1))
+                                    >
+                                        "‹ Sebelumnya"
+                                    </button>
+                                    <span class="sdm-pager-info">{format!("Hal {cur_page} / {total_pages}")}</span>
+                                    <button
+                                        type="button"
+                                        class="qlw-btn qlw-btn-outline sdm-pager-btn"
+                                        disabled={move || cur_page >= total_pages}
+                                        on:click=move |_| set_page.set((cur_page + 1).min(total_pages))
+                                    >
+                                        "Berikutnya ›"
+                                    </button>
+                                </div>
+                            </div>
+
+                            {if page_slice.is_empty() {
+                                view! {
+                                    <div class="empty-state">
+                                        <p>"Tidak ada data SDM yang cocok dengan pencarian atau filter. Gunakan tombol 'Impor Excel / CSV' di atas untuk memuat data pegawai."</p>
+                                    </div>
+                                }.into_any()
                             } else {
                                 view! {
                                     <div class="qlw-table-wrap">
                                         <table class="qlw-table">
-                                            <thead><tr><th>"Kode"</th><th>"Nama Lengkap"</th><th>"Profesi"</th><th>"Unit"</th><th>"Status"</th></tr></thead>
+                                            <thead>
+                                                <tr>
+                                                    <th style="width:48px">"No"</th>
+                                                    <th>"NIP / Kode"</th>
+                                                    <th>"Nama Lengkap"</th>
+                                                    <th>"Jabatan & Golongan"</th>
+                                                    <th>"Unit Kerja"</th>
+                                                    <th>"Profesi"</th>
+                                                    <th>"Status"</th>
+                                                </tr>
+                                            </thead>
                                             <tbody>
-                                                {dir.into_iter().map(|r| view! {
-                                                    <tr>
-                                                        <td class="qlw-num">{str_field(&r, "employee_code")}</td>
-                                                        <td><strong>{str_field(&r, "display_name")}</strong></td>
-                                                        <td>{str_field(&r, "profession_group")}</td>
-                                                        <td>{str_field(&r, "source_unit")}</td>
-                                                        <td><span class="qlw-badge is-ok">{str_field(&r, "directory_status")}</span></td>
-                                                    </tr>
+                                                {page_slice.into_iter().map(|(no, r)| {
+                                                    let grp = str_raw(&r, "staff_group");
+                                                    let grp_cls = staff_status_badge_class(&grp);
+                                                    let grp_label = if grp.is_empty() { "Aktif".to_string() } else { grp };
+                                                    let gol = str_raw(&r, "golongan_pangkat");
+                                                    let tmt = str_raw(&r, "tmt_jabatan");
+                                                    let sub_meta = match (gol.is_empty(), tmt.is_empty()) {
+                                                        (false, false) => format!("Gol. {gol} · TMT {tmt}"),
+                                                        (false, true) => format!("Gol. {gol}"),
+                                                        (true, false) => format!("TMT {tmt}"),
+                                                        (true, true) => String::new(),
+                                                    };
+                                                    view! {
+                                                        <tr>
+                                                            <td class="qlw-num">{no}</td>
+                                                            <td class="qlw-num sdm-code-cell">{str_field(&r, "employee_code")}</td>
+                                                            <td>
+                                                                <strong class="sdm-name-cell">{str_field(&r, "display_name")}</strong>
+                                                            </td>
+                                                            <td>
+                                                                <div class="sdm-pos-cell">{str_field(&r, "position_title")}</div>
+                                                                {(!sub_meta.is_empty()).then(|| view! {
+                                                                    <div class="sdm-sub-meta">{sub_meta}</div>
+                                                                })}
+                                                            </td>
+                                                            <td class="sdm-unit-cell">{str_field(&r, "source_unit")}</td>
+                                                            <td><span class="sdm-prof-pill">{str_field(&r, "profession_group")}</span></td>
+                                                            <td><span class=grp_cls>{grp_label}</span></td>
+                                                        </tr>
+                                                    }
                                                 }).collect_view()}
                                             </tbody>
                                         </table>
@@ -886,34 +1485,46 @@ pub fn WorkforceLiveWorkspace(
                             }}
                         </section>
 
-                        <section class="card" style="padding:16px">
-                            <h3 style="margin:0 0 10px;font-size:15px">"Nama Staf Terdeteksi Otomatis dari Logbook (26 Unit)"</h3>
-                            {if det.is_empty() {
-                                view! { <div class="empty-state"><p>"Belum ada nama staf terdeteksi untuk pencarian ini."</p></div> }.into_any()
-                            } else {
-                                view! {
-                                    <div class="qlw-table-wrap">
-                                        <table class="qlw-table">
-                                            <thead><tr><th>"Nama Staf"</th><th>"Kolom Peran"</th><th>"Unit Asal"</th><th>"Entri Logbook"</th></tr></thead>
-                                            <tbody>
-                                                {det.into_iter().map(|r| view! {
+                        <details class="card sdm-secondary-details">
+                            <summary class="sdm-secondary-summary">
+                                <span>{format!("Nama Staf Terdeteksi Otomatis dari Logbook ({det_len})")}</span>
+                                <span class="sdm-secondary-hint">"Klik untuk meninjau & menggabungkan alias"</span>
+                            </summary>
+                            <div class="sdm-secondary-body">
+                                {if det.is_empty() {
+                                    view! { <div class="empty-state"><p>"Belum ada nama staf terdeteksi untuk pencarian ini."</p></div> }.into_any()
+                                } else {
+                                    view! {
+                                        <div class="qlw-table-wrap">
+                                            <table class="qlw-table">
+                                                <thead>
                                                     <tr>
-                                                        <td><strong>{str_field(&r, "name")}</strong></td>
-                                                        <td><span class="chip info">{str_field(&r, "role_field")}</span></td>
-                                                        <td>{str_field(&r, "unit_name")}</td>
-                                                        <td class="qlw-num">{num_field(&r, "records")}</td>
+                                                        <th>"Nama Staf"</th>
+                                                        <th>"Kolom Peran"</th>
+                                                        <th>"Unit Asal"</th>
+                                                        <th>"Entri Logbook"</th>
                                                     </tr>
-                                                }).collect_view()}
-                                            </tbody>
-                                        </table>
-                                    </div>
-                                }.into_any()
-                            }}
-                        </section>
-                        <crate::platform_engines_ui::StaffAliasMergePanel
-                            api_origin=origin_sv.get_value()
-                            auth_token=token_sv.get_value()
-                        />
+                                                </thead>
+                                                <tbody>
+                                                    {det.into_iter().map(|r| view! {
+                                                        <tr>
+                                                            <td><strong>{str_field(&r, "name")}</strong></td>
+                                                            <td><span class="chip info">{str_field(&r, "role_field")}</span></td>
+                                                            <td>{str_field(&r, "unit_name")}</td>
+                                                            <td class="qlw-num">{num_field(&r, "records")}</td>
+                                                        </tr>
+                                                    }).collect_view()}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    }.into_any()
+                                }}
+                                <crate::platform_engines_ui::StaffAliasMergePanel
+                                    api_origin=origin_sv.get_value()
+                                    auth_token=token_sv.get_value()
+                                />
+                            </div>
+                        </details>
                     }.into_any()
                 }
             }}
