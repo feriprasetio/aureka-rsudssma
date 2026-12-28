@@ -10,6 +10,8 @@ pub(crate) fn handles(path: &str) -> bool {
             | "/api/v1/monitoring/unit-compliance"
             | "/api/v1/monitoring/unit-reminder"
             | "/api/v1/monitoring/ikp-nihil"
+            | "/api/v1/patients/icd10-synonyms/list"
+            | "/api/v1/patients/icd10-synonyms/save"
             | "/api/v1/quality/achievements"
             | "/api/v1/workspaces/mutate"
     )
@@ -38,6 +40,14 @@ fn spec_for(method: Method, path: &str) -> Option<RpcSpec> {
         },
         "/api/v1/monitoring/ikp-nihil" => RpcSpec {
             sql: "SELECT aureka_worksheets.rpc_ikp_nihil_submit($1::text,$2::text::jsonb)::text",
+            read_only: false,
+        },
+        "/api/v1/patients/icd10-synonyms/list" => RpcSpec {
+            sql: "SELECT aureka_worksheets.rpc_patients_icd10_synonyms_list($1::text,$2::text::jsonb)::text",
+            read_only: true,
+        },
+        "/api/v1/patients/icd10-synonyms/save" => RpcSpec {
+            sql: "SELECT aureka_worksheets.rpc_patients_icd10_synonyms_save($1::text,$2::text::jsonb)::text",
             read_only: false,
         },
         "/api/v1/quality/achievements" => RpcSpec {
