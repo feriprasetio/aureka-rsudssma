@@ -1438,6 +1438,8 @@ pub fn PatientPatternsLive(
     let (loading, set_loading) = signal(false);
     let (error_msg, set_error_msg) = signal(Option::<String>::None);
     let (summary, set_summary) = signal(Option::<SummaryResponse>::None);
+    let origin_sv = StoredValue::new(api_origin.clone());
+    let token_sv = StoredValue::new(auth_token.clone());
 
     let rooms_sync = rooms.clone();
     Effect::new(move |_| {
@@ -1519,48 +1521,29 @@ pub fn PatientPatternsLive(
 
                 match tab {
                     "icd10" => {
-                        let rows = data.icd10;
-                        view! {
-                            <section class="card" style="padding:18px;display:flex;flex-direction:column;gap:12px">
-                                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
-                                    <h3 style="margin:0;font-size:15px;color:var(--text)">"Top 25 Diagnosis & Kode ICD-10"</h3>
-                                    <span style="font-size:12px;color:var(--muted)">"Proteksi sel kecil aktif (n < 5 disamarkan)"</span>
-                                </div>
-                                {if rows.is_empty() {
-                                    view! { <p style="margin:0;color:var(--muted);font-size:13.5px">"Belum ada data diagnosa pada filter ini."</p> }.into_any()
+                        let raw_inputs: Vec<aureka_engine::icd10_deterministic::RawDiagnosisInput> = data
+                            .icd10
+                            .into_iter()
+                            .map(|r| aureka_engine::icd10_deterministic::RawDiagnosisInput {
+                                raw_text: if r.diagnosis.trim().is_empty() {
+                                    r.code
                                 } else {
-                                    view! {
-                                        <table style="width:100%;border-collapse:collapse;font-size:13.5px">
-                                            <thead>
-                                                <tr style="border-bottom:1px solid var(--border);text-align:left;color:var(--muted)">
-                                                    <th style="padding:8px 10px">"Kode ICD-10"</th>
-                                                    <th style="padding:8px 10px">"Diagnosa"</th>
-                                                    <th style="padding:8px 10px;text-align:right">"Jumlah Episode"</th>
-                                                    <th style="padding:8px 10px;text-align:right">"Rerata LOS"</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                {rows.into_iter().map(|r| {
-                                                    let code_lbl = if r.code.is_empty() { "—".to_string() } else { r.code };
-                                                    view! {
-                                                        <tr style="border-bottom:1px solid var(--border)">
-                                                            <td class="tabular-nums" style="padding:8px 10px;font-weight:600">{code_lbl}</td>
-                                                            <td style="padding:8px 10px;color:var(--text)">{r.diagnosis}</td>
-                                                            <td class="tabular-nums" style="padding:8px 10px;text-align:right">
-                                                                {format_opt_count(r.count, r.suppressed)}
-                                                            </td>
-                                                            <td class="tabular-nums" style="padding:8px 10px;text-align:right;color:var(--muted)">
-                                                                {format_opt_days(r.los_mean)}
-                                                            </td>
-                                                        </tr>
-                                                    }
-                                                }).collect_view()}
-                                            </tbody>
-                                        </table>
-                                    }.into_any()
-                                }}
-                            </section>
-                        }.into_any()
+                                    r.diagnosis
+                                },
+                                episodes: r.count.unwrap_or(1).max(1),
+                                avg_los_days: r.los_mean,
+                                unit_name: None,
+                                dpjp: None,
+                            })
+                            .collect();
+                        view! {
+                            <crate::icd10_case_mix_ui::Icd10CaseMixPanel
+                                api_origin=origin_sv.get_value()
+                                auth_token=token_sv.get_value()
+                                raw_inputs=raw_inputs
+                            />
+                        }
+                        .into_any()
                     }
                     "los" => {
                         let los = data.los;

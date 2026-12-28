@@ -19,6 +19,9 @@ mod monitoring_unit_workspace;
 #[cfg(target_arch = "wasm32")]
 mod spo_sk_workspace;
 
+#[cfg(target_arch = "wasm32")]
+mod icd10_case_mix_ui;
+
 #[cfg(any(test, target_arch = "wasm32"))]
 mod actionable_dashboard;
 

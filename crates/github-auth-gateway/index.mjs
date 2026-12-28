@@ -265,6 +265,8 @@ const WORKSPACE_RPCS = new Map([
   ["/api/v1/monitoring/unit-compliance", { post: "rpc_unit_reporting_compliance" }],
   ["/api/v1/monitoring/unit-reminder", { post: "rpc_unit_reminder_send" }],
   ["/api/v1/monitoring/ikp-nihil", { post: "rpc_ikp_nihil_submit" }],
+  ["/api/v1/patients/icd10-synonyms/list", { post: "rpc_patients_icd10_synonyms_list" }],
+  ["/api/v1/patients/icd10-synonyms/save", { post: "rpc_patients_icd10_synonyms_save" }],
   ["/api/v1/quality/achievements", { post: "rpc_quality_achievements" }],
   ["/api/v1/nara/chat", { post: "rpc_nara_chat", maxBody: 262144 }],
   ["/api/v1/workspaces/mutate", { post: "rpc_workspaces_mutate" }],
