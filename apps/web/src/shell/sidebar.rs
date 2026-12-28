@@ -667,7 +667,11 @@ pub fn Sidebar(
             .find(|g| g.items.iter().any(|it| it.slug == slug))
         {
             let target_id = active_grp.id.clone();
-            if collapsed_groups.get_untracked().iter().any(|id| id == &target_id) {
+            if collapsed_groups
+                .get_untracked()
+                .iter()
+                .any(|id| id == &target_id)
+            {
                 set_collapsed_groups.update(|list| {
                     list.retain(|id| id != &target_id);
                     persist_collapsed(list);
