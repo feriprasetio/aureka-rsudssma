@@ -7,4 +7,5 @@ pub mod header;
 pub mod icons;
 pub mod modal_host;
 pub mod overlays;
+pub mod presentation_deck;
 pub mod sidebar;

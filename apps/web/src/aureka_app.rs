@@ -2303,6 +2303,32 @@ pub fn AurekaApp() -> impl IntoView {
                                     auth_token=wt_token
                                     on_close=Callback::new(move |_| set_walkthrough_open.set(false))
                                 />
+                                <crate::shell::presentation_deck::PresentationDeck
+                                    open=presentation_mode
+                                    on_close=Callback::new(move |_| set_presentation_mode.set(false))
+                                    selected_year=selected_year
+                                    unit_label=Signal::derive(move || {
+                                        let cur = selected_unit.get();
+                                        if !cur.is_empty() {
+                                            cur
+                                        } else {
+                                            "Semua Unit".to_string()
+                                        }
+                                    })
+                                    total_units=Signal::derive(move || {
+                                        let len = catalog.get().rooms.len();
+                                        if len == 0 { 38 } else { len }
+                                    })
+                                    total_indicators=Signal::derive(move || {
+                                        let len = catalog.get().profiles.len();
+                                        if len == 0 { 380 } else { len }
+                                    })
+                                    presenter_name=Signal::derive({
+                                        let dn = wt_role.clone();
+                                        move || dn.clone()
+                                    })
+                                    on_navigate=on_navigate
+                                />
                             }
                         }
                     </div>
