@@ -376,6 +376,7 @@ const WORKSPACE_RPCS = new Map([
   ["/api/v1/comms/invitations/dispatch", { post: "rpc_comms_dispatch_meeting_invitations", maxBody: 65536 }],
   ["/api/v1/comms/invitations/rsvp", { post: "rpc_comms_rsvp_invitation" }],
   ["/api/v1/cron/alerts/run", { post: "rpc_cron_generate_alerts_authed" }],
+  ["/api/v1/session/keepalive", { post: "rpc_session_keepalive" }],
 ]);
 
 const PUBLIC_RPCS = new Map([
