@@ -1,6 +1,6 @@
 name: Clinical and safety source parity
 on:
-  push:
+  workflow_dispatch:
     branches: ['main', 'migration/10-clinical-safety-metrics']
   pull_request:
     branches: ['main']

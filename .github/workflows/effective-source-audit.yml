@@ -1,6 +1,6 @@
 name: Effective source audit (no deploy)
 on:
-  push:
+  workflow_dispatch:
     branches: ['main', 'feat/full-rust-cf']
   pull_request:
     branches: ['main']

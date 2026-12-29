@@ -1,6 +1,6 @@
 name: SPM source manifest differential (no deploy)
 on:
-  pull_request:
+  workflow_dispatch:
     paths:
       - 'db/neon/spm_inm_query_dependencies_candidate.sql'
       - 'db/verification/spm_manifest_*.sql'

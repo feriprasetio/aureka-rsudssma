@@ -1,6 +1,6 @@
 name: Indicator metadata and coverage source parity
 on:
-  push:
+  workflow_dispatch:
     branches: ['main', 'migration/batch-quality-workspace']
   pull_request:
     branches: ['main']

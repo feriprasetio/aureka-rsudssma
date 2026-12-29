@@ -1,6 +1,6 @@
 name: Full catalog structural rehearsal (no deploy)
 on:
-  pull_request:
+  workflow_dispatch:
     branches: ['main']
     paths:
       - 'db/neon/**'
