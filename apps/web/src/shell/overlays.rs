@@ -21,7 +21,7 @@ pub struct ContextMenuState {
 /// Anchored Popover wrapper.
 #[component]
 pub fn Popover(
-    open: ReadSignal<bool>,
+    #[prop(into)] open: Signal<bool>,
     on_close: Callback<()>,
     #[prop(optional, into)] id: String,
     #[prop(into)] aria_label: String,

@@ -15,8 +15,16 @@ pub fn CommsDrawer(
     auth_token: String,
     rooms: Signal<Vec<(i64, String)>>,
     set_unread_count: WriteSignal<usize>,
+    set_chat_unread_count: WriteSignal<usize>,
+    requested_tab: ReadSignal<String>,
 ) -> impl IntoView {
     let (active_tab, set_active_tab) = signal("announcements".to_string());
+    Effect::new(move |_| {
+        let req = requested_tab.get();
+        if !req.is_empty() {
+            set_active_tab.set(req);
+        }
+    });
     let (inbox, set_inbox) = signal(Value::Null);
     let (loading, set_loading) = signal(false);
     let (err_msg, set_err_msg) = signal(Option::<String>::None);
@@ -72,7 +80,19 @@ pub fn CommsDrawer(
                 Ok(val) => {
                     let unread =
                         usize::try_from(num_field(&val, "unread_count").max(0)).unwrap_or(0);
-                    set_unread_count.set(unread);
+                    let chat_unread = val
+                        .get("chats")
+                        .and_then(Value::as_array)
+                        .map(|arr| {
+                            arr.iter()
+                                .filter(|c| {
+                                    !c.get("is_read").and_then(Value::as_bool).unwrap_or(true)
+                                })
+                                .count()
+                        })
+                        .unwrap_or(0);
+                    set_unread_count.set(unread.saturating_sub(chat_unread));
+                    set_chat_unread_count.set(chat_unread);
                     set_inbox.set(val);
                     set_loading.set(false);
                 }

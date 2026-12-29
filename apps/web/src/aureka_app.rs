@@ -1,7 +1,7 @@
 #![allow(dead_code)]
 
 use crate::shell::{
-    command_palette::{CommandAction, CommandItem, CommandPalette},
+    command_palette::{CommandAction, CommandItem},
     controls::{NativeSelect, SelectOption},
     gateway::GatewayScreen,
     header::Header,
@@ -600,10 +600,11 @@ pub fn AurekaApp() -> impl IntoView {
     let (mode, set_mode) = signal(init_mode);
     let (selected_unit, set_selected_unit) = signal(init_unit);
     let (selected_year, set_selected_year) = signal(init_year);
-    let (cmd_open, set_cmd_open) = signal(false);
-    let (cmd_query, set_cmd_query) = signal(String::new());
     let (unread_count, set_unread_count) = signal(0usize);
+    let (chat_unread_count, set_chat_unread_count) = signal(0usize);
     let (comms_open, set_comms_open) = signal(false);
+    let (comms_requested_tab, set_comms_requested_tab) = signal("announcements".to_string());
+    let (workspace_refresh_tick, set_workspace_refresh_tick) = signal(0u64);
     let (walkthrough_open, set_walkthrough_open) =
         signal(storage_get("aureka-walkthrough-done").as_deref() != Some("1"));
     let (logout_confirm_open, set_logout_confirm_open) = signal(false);
@@ -901,8 +902,8 @@ pub fn AurekaApp() -> impl IntoView {
 
     let (density, set_density) =
         signal(storage_get("aureka-density").unwrap_or_else(|| "comfortable".to_string()));
-    let (privacy_mode, set_privacy_mode) =
-        signal(storage_get("aureka-privacy-mode").as_deref() == Some("1"));
+    let (text_size, set_text_size) =
+        signal(storage_get("aureka-text-size").unwrap_or_else(|| "normal".to_string()));
     let (presentation_mode, set_presentation_mode) = signal(false);
 
     let set_root_attr = |attr: &str, val: &str| {
@@ -915,13 +916,12 @@ pub fn AurekaApp() -> impl IntoView {
     };
 
     Effect::new(move |_| {
-        set_root_attr("data-density", &density.get());
+        let d = density.get();
+        set_root_attr("data-density", &d);
+        set_root_attr("data-table-density", &d);
     });
     Effect::new(move |_| {
-        set_root_attr(
-            "data-privacy",
-            if privacy_mode.get() { "on" } else { "off" },
-        );
+        set_root_attr("data-text-size", &text_size.get());
     });
     Effect::new(move |_| {
         set_root_attr(
@@ -934,9 +934,9 @@ pub fn AurekaApp() -> impl IntoView {
         storage_set("aureka-density", &next);
         set_density.set(next);
     });
-    let on_toggle_privacy = Callback::new(move |next: bool| {
-        storage_set("aureka-privacy-mode", if next { "1" } else { "0" });
-        set_privacy_mode.set(next);
+    let on_select_text_size = Callback::new(move |next: String| {
+        storage_set("aureka-text-size", &next);
+        set_text_size.set(next);
     });
     let on_toggle_presentation = Callback::new(move |next: bool| {
         set_presentation_mode.set(next);
@@ -956,20 +956,26 @@ pub fn AurekaApp() -> impl IntoView {
         }
     });
 
-    // Keyboard shortcuts: Ctrl/Cmd+K (Command Palette), Ctrl/Cmd+B (Sidebar Rail), Escape
+    // Keyboard shortcuts: Ctrl/Cmd+K (Inline Quick Search), Ctrl/Cmd+B (Sidebar Rail), Escape
     Effect::new(move |_| {
         if let Some(win) = web_sys::window() {
             let cb = Closure::<dyn FnMut(web_sys::KeyboardEvent)>::new(
                 move |ev: web_sys::KeyboardEvent| {
                     if (ev.ctrl_key() || ev.meta_key()) && ev.key().eq_ignore_ascii_case("k") {
                         ev.prevent_default();
-                        set_cmd_open.update(|v| *v = !*v);
+                        if let Some(el) = web_sys::window()
+                            .and_then(|w| w.document())
+                            .and_then(|d| d.get_element_by_id("workspace-global-query"))
+                            && let Ok(input) = el.dyn_into::<web_sys::HtmlInputElement>()
+                        {
+                            let _ = input.focus();
+                            input.select();
+                        }
                     } else if (ev.ctrl_key() || ev.meta_key()) && ev.key().eq_ignore_ascii_case("b")
                     {
                         ev.prevent_default();
                         toggle_sidebar_desktop();
                     } else if ev.key() == "Escape" {
-                        set_cmd_open.set(false);
                         set_logout_confirm_open.set(false);
                         set_context_menu.set(None);
                         set_sidebar_open.set(false);
@@ -1528,16 +1534,37 @@ pub fn AurekaApp() -> impl IntoView {
                             </div>
                         })}
                         <Header
+                            active_slug=active_slug
                             breadcrumb_group=breadcrumb_group
                             breadcrumb_page=breadcrumb_page
                             sidebar_collapsed=sidebar_collapsed
                             on_toggle_sidebar_desktop=Callback::new(move |_| toggle_sidebar_desktop())
                             on_toggle_sidebar_mobile=Callback::new(move |_| set_sidebar_open.update(|v| *v = !*v))
-                            on_open_cmd=Callback::new(move |_| set_cmd_open.set(true))
+                            cmd_items=cmd_items.clone()
+                            on_execute_cmd=Callback::new(move |action: CommandAction| match action {
+                                CommandAction::Navigate(slug, id) => navigate(&slug, id.as_deref()),
+                                CommandAction::SetTheme(t) => on_select_theme.run(t),
+                                CommandAction::SetMode(m) => on_select_mode.run(m),
+                                CommandAction::SetYear(y) => on_select_year.run(y),
+                                CommandAction::SetDensity(d) => on_select_density.run(d),
+                                CommandAction::TogglePresentation => {
+                                    on_toggle_presentation.run(!presentation_mode.get_untracked());
+                                }
+                                CommandAction::ToggleSidebar => toggle_sidebar_desktop(),
+                            })
                             selected_year=selected_year
                             on_select_year=on_select_year
                             unread_count=unread_count
-                            on_open_comms=Callback::new(move |_| set_comms_open.set(true))
+                            chat_unread_count=chat_unread_count
+                            on_open_comms_tab=Callback::new(move |tab: String| {
+                                set_comms_requested_tab.set(tab);
+                                set_comms_open.set(true);
+                            })
+                            on_mark_comms_read=Callback::new(move |_| {
+                                set_unread_count.set(0);
+                                set_chat_unread_count.set(0);
+                                show_toast("Seluruh pesan dan notifikasi ditandai dibaca.");
+                            })
                             on_open_walkthrough=Callback::new(move |_| set_walkthrough_open.set(true))
                             on_navigate=on_navigate
                             theme=theme
@@ -1546,10 +1573,35 @@ pub fn AurekaApp() -> impl IntoView {
                             on_select_mode=on_select_mode
                             density=density
                             on_select_density=on_select_density
-                            privacy_mode=privacy_mode
-                            on_toggle_privacy=on_toggle_privacy
+                            text_size=text_size
+                            on_select_text_size=on_select_text_size
                             presentation_mode=presentation_mode
                             on_toggle_presentation=on_toggle_presentation
+                            on_reset_control_center=Callback::new(move |_| {
+                                on_select_mode.run("light".to_string());
+                                on_select_theme.run("alkadrie".to_string());
+                                on_select_density.run("comfortable".to_string());
+                                on_select_text_size.run("normal".to_string());
+                                on_toggle_presentation.run(false);
+                                show_toast("Pusat Kontrol dikembalikan ke setelan standar.");
+                            })
+                            on_copy_link=Callback::new(move |_| {
+                                if let Some(win) = web_sys::window()
+                                    && let Ok(href) = win.location().href()
+                                    && let Ok(nav) = js_sys::Reflect::get(&win, &"navigator".into())
+                                    && let Ok(clip) = js_sys::Reflect::get(&nav, &"clipboard".into())
+                                    && let Ok(write_fn) = js_sys::Reflect::get(&clip, &"writeText".into())
+                                    && let Ok(f) = write_fn.dyn_into::<js_sys::Function>()
+                                {
+                                    let _ = f.call1(&clip, &href.into());
+                                }
+                                show_toast("Tautan tampilan aktif disalin ke papan klip.");
+                            })
+                            on_refresh_page=Callback::new(move |_| {
+                                set_workspace_refresh_tick.update(|t| *t = t.wrapping_add(1));
+                                show_toast("Data halaman aktif dimuat ulang.");
+                            })
+                            on_notify=Callback::new(move |msg: String| show_toast(&msg))
                             user_display_name=Signal::derive({
                                 let dn = user_display_name.clone();
                                 move || dn.clone()
@@ -1557,6 +1609,19 @@ pub fn AurekaApp() -> impl IntoView {
                             user_role=Signal::derive({
                                 let role_label = user_role_label.clone();
                                 move || role_label.clone()
+                            })
+                            can_write=Signal::derive({
+                                let rl = user_role_label.to_lowercase();
+                                move || !rl.contains("viewer") && !rl.contains("tamu")
+                            })
+                            can_manage_system=Signal::derive({
+                                let rl = user_role_label.to_lowercase();
+                                move || {
+                                    rl.contains("superadmin")
+                                        || rl.contains("admin")
+                                        || rl.contains("direktur")
+                                        || rl.contains("komite")
+                                }
                             })
                             unit_label=Signal::derive(move || {
                                 let cur = selected_unit.get();
@@ -1574,12 +1639,6 @@ pub fn AurekaApp() -> impl IntoView {
                                     "Semua Unit".to_string()
                                 }
                             })
-                            status_summary=Signal::derive(move || {
-                                let cat = catalog.get();
-                                let units = if cat.rooms.is_empty() { 38 } else { cat.rooms.len() };
-                                let inds = if cat.profiles.is_empty() { 380 } else { cat.profiles.len() };
-                                format!("Sistem aktif · {units} unit · {inds} indikator")
-                            })
                             on_request_logout=Callback::new(move |_| set_logout_confirm_open.set(true))
                         />
 
@@ -1587,7 +1646,6 @@ pub fn AurekaApp() -> impl IntoView {
                             let (active_tab, set_active_tab) = signal(String::new());
                             let (active_subtab, set_active_subtab) = signal("inm".to_string());
                             let (form_modal_open, set_form_modal_open) = signal(false);
-                            let (workspace_refresh_tick, set_workspace_refresh_tick) = signal(0u64);
                             let current_tabs = Signal::derive(move || tabs_for_slug(&route.get().slug));
                             let resolved_tab = Signal::derive(move || {
                                 let tabs = current_tabs.get();
@@ -2224,6 +2282,8 @@ pub fn AurekaApp() -> impl IntoView {
                                     auth_token=comms_token
                                     rooms=rooms_pairs
                                     set_unread_count=set_unread_count
+                                    set_chat_unread_count=set_chat_unread_count
+                                    requested_tab=comms_requested_tab
                                 />
                                 <crate::enterprise_wave3_ui::SessionIdleGuard
                                     api_origin=api_origin().to_string()
@@ -2249,31 +2309,6 @@ pub fn AurekaApp() -> impl IntoView {
                 </div>
             }.into_any()
         }}
-
-        <CommandPalette
-            open=cmd_open
-            query=cmd_query
-            set_query=set_cmd_query
-            items=cmd_items
-            on_close=Callback::new(move |_| {
-                set_cmd_open.set(false);
-                set_cmd_query.set(String::new());
-            })
-            on_execute=Callback::new(move |action: CommandAction| match action {
-                CommandAction::Navigate(slug, id) => navigate(&slug, id.as_deref()),
-                CommandAction::SetTheme(t) => on_select_theme.run(t),
-                CommandAction::SetMode(m) => on_select_mode.run(m),
-                CommandAction::SetYear(y) => on_select_year.run(y),
-                CommandAction::SetDensity(d) => on_select_density.run(d),
-                CommandAction::TogglePrivacy => {
-                    on_toggle_privacy.run(!privacy_mode.get_untracked());
-                }
-                CommandAction::TogglePresentation => {
-                    on_toggle_presentation.run(!presentation_mode.get_untracked());
-                }
-                CommandAction::ToggleSidebar => toggle_sidebar_desktop(),
-            })
-        />
 
         <ContextMenu
             state=context_menu
