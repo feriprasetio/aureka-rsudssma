@@ -712,11 +712,11 @@ pub fn Sidebar(
                     }
                 >
                     <span class="aureka-brand-mark" aria-hidden="true">
-                        <img src="./logo-aureka-v2.svg" alt="" class="aureka-brand-logo" width="20" height="20"/>
+                        <img src="./logo-aureka-v2.svg" alt="" class="aureka-brand-logo" width="24" height="24"/>
                     </span>
                     <span class="aureka-brand-copy">
                         <strong>"AUREKA"</strong>
-                        <span>"RSUD SSMA"</span>
+                        <span>"RSUD Sultan Syarif Mohamad Alkadrie"</span>
                     </span>
                 </a>
                 <button
