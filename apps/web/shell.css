@@ -2446,6 +2446,7 @@ body {
   top: 0;
   height: 100dvh;
   width: var(--sidebar-w, 240px);
+  padding: 0;
   flex: 0 0 auto;
   display: flex;
   flex-direction: column;
@@ -2458,7 +2459,8 @@ body {
 }
 
 .aureka-sidebar.sidebar.collapsed {
-  width: var(--sidebar-rail-w, 68px);
+  width: var(--sidebar-rail-w, 76px);
+  padding: 0;
 }
 
 .aureka-sidebar-brand {
@@ -2615,21 +2617,46 @@ body {
   display: none;
 }
 
-/* Collapsed 68px rail: keep scrollable so 20+ items NEVER overflow off bottom */
+/* Collapsed 76px rail: centered icon rail, hidden scrollbar, clean group dividers */
+.aureka-sidebar.collapsed .aureka-sidebar-brand {
+  padding: 0;
+  justify-content: center;
+}
 .aureka-sidebar.collapsed .aureka-nav-scroll {
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 12px 8px;
+  padding: 12px 0;
+  gap: 8px;
+  align-items: center;
+  scrollbar-width: none;
+}
+.aureka-sidebar.collapsed .aureka-nav-scroll::-webkit-scrollbar {
+  display: none;
+}
+.aureka-sidebar.collapsed .aureka-nav-group {
+  width: 100%;
+  align-items: center;
+  gap: 4px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border-hairline);
+}
+.aureka-sidebar.collapsed .aureka-nav-group:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.aureka-sidebar.collapsed .aureka-nav-items {
+  width: 100%;
+  align-items: center;
 }
 .aureka-sidebar.collapsed .aureka-sidebar-foot {
   overflow: hidden;
-  padding: 10px 8px;
+  padding: 10px 0;
 }
 .aureka-sidebar.collapsed .aureka-nav-item {
   justify-content: center;
   padding: 0;
   width: 44px;
-  height: 40px;
+  height: 42px;
   margin: 0 auto;
 }
 .aureka-sidebar.collapsed .aureka-nav-item:hover::after {
