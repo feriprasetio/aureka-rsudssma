@@ -101,19 +101,19 @@ pub(crate) struct VisiteData {
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
-struct DischargeDistRow {
+pub(crate) struct DischargeDistRow {
     pub(crate) status: String,
     pub(crate) count: Option<i64>,
     suppressed: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
-struct DischargeData {
+pub(crate) struct DischargeData {
     pub(crate) total_observations: i64,
     time_observations: i64,
     mean_minutes: Option<f64>,
     median_minutes: Option<f64>,
-    distribution: Vec<DischargeDistRow>,
+    pub(crate) distribution: Vec<DischargeDistRow>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -266,9 +266,9 @@ fn parse_summary(v: &Value) -> SummaryResponse {
         .map(|arr| {
             arr.iter()
                 .map(|m| MonthlyPoint {
-                    pub(crate) month: j_i64(m, "month") as i32,
-                    pub(crate) episodes: j_i64(m, "episodes"),
-                    pub(crate) unique_patients: j_i64(m, "unique_patients"),
+                    month: j_i64(m, "month") as i32,
+                    episodes: j_i64(m, "episodes"),
+                    unique_patients: j_i64(m, "unique_patients"),
                 })
                 .collect()
         })
@@ -280,22 +280,22 @@ fn parse_summary(v: &Value) -> SummaryResponse {
             arr.iter()
                 .map(|u| UnitSummaryRow {
                     room_id: j_i64(u, "room_id"),
-                    pub(crate) room_name: j_str(u, "room_name"),
-                    pub(crate) episodes: j_i64(u, "episodes"),
-                    pub(crate) unique_patients: j_i64(u, "unique_patients"),
+                    room_name: j_str(u, "room_name"),
+                    episodes: j_i64(u, "episodes"),
+                    unique_patients: j_i64(u, "unique_patients"),
                 })
                 .collect()
         })
         .unwrap_or_default();
     let overview = OverviewData {
-        pub(crate) total_episodes: j_i64(ov, "total_episodes"),
-        pub(crate) unique_patients: j_i64(ov, "unique_patients"),
-        pub(crate) units_with_data: j_i64(ov, "units_with_data"),
-        pub(crate) valid_mrn: j_i64(ov, "valid_mrn"),
-        pub(crate) diagnosis_available: j_i64(ov, "diagnosis_available"),
-        pub(crate) icd10_coded: j_i64(ov, "icd10_coded"),
+        total_episodes: j_i64(ov, "total_episodes"),
+        unique_patients: j_i64(ov, "unique_patients"),
+        units_with_data: j_i64(ov, "units_with_data"),
+        valid_mrn: j_i64(ov, "valid_mrn"),
+        diagnosis_available: j_i64(ov, "diagnosis_available"),
+        icd10_coded: j_i64(ov, "icd10_coded"),
         los_count: j_i64(ov, "los_count"),
-        pub(crate) los_mean: j_opt_f64(ov, "los_mean"),
+        los_mean: j_opt_f64(ov, "los_mean"),
         los_median: j_opt_f64(ov, "los_median"),
         monthly,
         by_unit,
@@ -307,10 +307,10 @@ fn parse_summary(v: &Value) -> SummaryResponse {
         .map(|arr| {
             arr.iter()
                 .map(|r| Icd10Row {
-                    pub(crate) code: j_str(r, "code"),
-                    pub(crate) diagnosis: j_str(r, "diagnosis"),
-                    pub(crate) count: j_opt_i64(r, "count"),
-                    pub(crate) los_mean: j_opt_f64(r, "los_mean"),
+                    code: j_str(r, "code"),
+                    diagnosis: j_str(r, "diagnosis"),
+                    count: j_opt_i64(r, "count"),
+                    los_mean: j_opt_f64(r, "los_mean"),
                     suppressed: j_bool(r, "suppressed"),
                 })
                 .collect()
@@ -319,11 +319,11 @@ fn parse_summary(v: &Value) -> SummaryResponse {
 
     let lv = v.get("los").unwrap_or(&Value::Null);
     let los = LosData {
-        pub(crate) count: j_i64(lv, "count"),
-        pub(crate) mean: j_opt_f64(lv, "mean"),
-        pub(crate) median: j_opt_f64(lv, "median"),
-        pub(crate) p25: j_opt_f64(lv, "p25"),
-        pub(crate) p75: j_opt_f64(lv, "p75"),
+        count: j_i64(lv, "count"),
+        mean: j_opt_f64(lv, "mean"),
+        median: j_opt_f64(lv, "median"),
+        p25: j_opt_f64(lv, "p25"),
+        p75: j_opt_f64(lv, "p75"),
         bands: lv
             .get("bands")
             .and_then(Value::as_array)
@@ -331,7 +331,7 @@ fn parse_summary(v: &Value) -> SummaryResponse {
                 arr.iter()
                     .map(|b| LosBand {
                         label: j_str(b, "label"),
-                        pub(crate) count: j_i64(b, "count"),
+                        count: j_i64(b, "count"),
                     })
                     .collect()
             })
@@ -340,24 +340,24 @@ fn parse_summary(v: &Value) -> SummaryResponse {
 
     let rv = v.get("readmission").unwrap_or(&Value::Null);
     let readmission = ReadmissionData {
-        pub(crate) eligible_episodes: j_i64(rv, "eligible_episodes"),
-        pub(crate) repeat_30d: j_i64(rv, "repeat_30d"),
-        pub(crate) rate_pct: j_opt_f64(rv, "rate_pct"),
+        eligible_episodes: j_i64(rv, "eligible_episodes"),
+        repeat_30d: j_i64(rv, "repeat_30d"),
+        rate_pct: j_opt_f64(rv, "rate_pct"),
         same_day_or_overlap: j_i64(rv, "same_day_or_overlap"),
     };
 
     let vv = v.get("visite").unwrap_or(&Value::Null);
     let visite = VisiteData {
-        pub(crate) total_observations: j_i64(vv, "total_observations"),
-        pub(crate) dpjp_count: j_i64(vv, "dpjp_count"),
-        pub(crate) by_unit: vv
+        total_observations: j_i64(vv, "total_observations"),
+        dpjp_count: j_i64(vv, "dpjp_count"),
+        by_unit: vv
             .get("by_unit")
             .and_then(Value::as_array)
             .map(|arr| {
                 arr.iter()
                     .map(|u| VisiteUnitRow {
                         room_id: j_i64(u, "room_id"),
-                        pub(crate) room_name: j_str(u, "room_name"),
+                        room_name: j_str(u, "room_name"),
                         observations: j_opt_i64(u, "observations"),
                         suppressed: j_bool(u, "suppressed"),
                     })
@@ -368,7 +368,7 @@ fn parse_summary(v: &Value) -> SummaryResponse {
 
     let dv = v.get("discharge").unwrap_or(&Value::Null);
     let discharge = DischargeData {
-        pub(crate) total_observations: j_i64(dv, "total_observations"),
+        total_observations: j_i64(dv, "total_observations"),
         time_observations: j_i64(dv, "time_observations"),
         mean_minutes: j_opt_f64(dv, "mean_minutes"),
         median_minutes: j_opt_f64(dv, "median_minutes"),
@@ -378,8 +378,8 @@ fn parse_summary(v: &Value) -> SummaryResponse {
             .map(|arr| {
                 arr.iter()
                     .map(|d| DischargeDistRow {
-                        pub(crate) status: j_str(d, "status"),
-                        pub(crate) count: j_opt_i64(d, "count"),
+                        status: j_str(d, "status"),
+                        count: j_opt_i64(d, "count"),
                         suppressed: j_bool(d, "suppressed"),
                     })
                     .collect()
@@ -393,15 +393,15 @@ fn parse_summary(v: &Value) -> SummaryResponse {
         total_tarif_rs: j_f64(cv, "total_tarif_rs"),
         total_tariff_inacbg: j_f64(cv, "total_tariff_inacbg"),
         total_selisih: j_f64(cv, "total_selisih"),
-        pub(crate) by_unit: cv
+        by_unit: cv
             .get("by_unit")
             .and_then(Value::as_array)
             .map(|arr| {
                 arr.iter()
                     .map(|u| RealcostUnitRow {
                         room_id: j_i64(u, "room_id"),
-                        pub(crate) room_name: j_str(u, "room_name"),
-                        pub(crate) episodes: j_i64(u, "episodes"),
+                        room_name: j_str(u, "room_name"),
+                        episodes: j_i64(u, "episodes"),
                         total_tarif_rs: j_f64(u, "total_tarif_rs"),
                         total_tariff_inacbg: j_f64(u, "total_tariff_inacbg"),
                         total_selisih: j_f64(u, "total_selisih"),
@@ -415,9 +415,9 @@ fn parse_summary(v: &Value) -> SummaryResponse {
             .map(|arr| {
                 arr.iter()
                     .map(|c| RealcostInacbgRow {
-                        pub(crate) code: j_str(c, "code"),
+                        code: j_str(c, "code"),
                         description: j_str(c, "description"),
-                        pub(crate) episodes: j_opt_i64(c, "episodes"),
+                        episodes: j_opt_i64(c, "episodes"),
                         total_tarif_rs: j_opt_f64(c, "total_tarif_rs"),
                         total_tariff_inacbg: j_opt_f64(c, "total_tariff_inacbg"),
                         total_selisih: j_opt_f64(c, "total_selisih"),
@@ -477,16 +477,16 @@ fn parse_directory(v: &Value) -> DirectoryResponse {
                                     id: j_str(ep, "id"),
                                     record_date: j_opt_str(ep, "record_date"),
                                     room_id: j_i64(ep, "room_id"),
-                                    pub(crate) room_name: j_str(ep, "room_name"),
-                                    pub(crate) diagnosis: j_opt_str(ep, "diagnosis"),
-                                    pub(crate) icd10: j_opt_str(ep, "icd10"),
+                                    room_name: j_str(ep, "room_name"),
+                                    diagnosis: j_opt_str(ep, "diagnosis"),
+                                    icd10: j_opt_str(ep, "icd10"),
                                     dpjp: j_opt_str(ep, "dpjp"),
                                     los_days: j_opt_f64(ep, "los_days"),
                                     discharge_status: j_opt_str(ep, "discharge_status"),
                                     inacbg_code: j_opt_str(ep, "inacbg_code"),
                                     tarif_rs: j_opt_f64(ep, "tarif_rs"),
                                     tariff_inacbg: j_opt_f64(ep, "tariff_inacbg"),
-                                    pub(crate) status: j_str(ep, "status"),
+                                    status: j_str(ep, "status"),
                                 })
                                 .collect()
                         })
@@ -621,7 +621,7 @@ async fn post_summary(
     auth_token: &str,
     year: i32,
     room_id: Option<i64>,
-    pub(crate) month: Option<i32>,
+    month: Option<i32>,
 ) -> Result<SummaryResponse, String> {
     let url = format!(
         "{}/api/v1/patients/summary",
@@ -660,7 +660,7 @@ async fn post_summary(
 struct DirectoryQuery {
     year: i32,
     room_id: Option<i64>,
-    pub(crate) month: Option<i32>,
+    month: Option<i32>,
     search: String,
     limit: i32,
     offset: i32,
@@ -727,7 +727,7 @@ fn PatientFilterBar(
     set_year: WriteSignal<i32>,
     room_id: ReadSignal<Option<i64>>,
     set_room_id: WriteSignal<Option<i64>>,
-    pub(crate) month: ReadSignal<Option<i32>>,
+    month: ReadSignal<Option<i32>>,
     set_month: WriteSignal<Option<i32>>,
     rooms: Vec<(i64, String)>,
     is_superadmin: bool,
@@ -1115,7 +1115,7 @@ fn _legacy_patient_directory_live(
         let query = DirectoryQuery {
             year: y,
             room_id: r,
-            pub(crate) month: m,
+            month: m,
             search: q,
             limit: PAGE_SIZE,
             offset: off,

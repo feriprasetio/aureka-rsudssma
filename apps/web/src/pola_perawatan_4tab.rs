@@ -1,4 +1,4 @@
-use crate::patient_register_workspace::{SummaryResponse, format_int, format_opt_days, MONTHS_ID};
+use crate::patient_register_workspace::{MONTHS_ID, SummaryResponse, format_int, format_opt_days};
 use leptos::prelude::*;
 
 pub fn render_pola_perawatan_4tab(tab: &'static str, data: SummaryResponse) -> AnyView {
@@ -127,7 +127,7 @@ pub fn render_pola_perawatan_4tab(tab: &'static str, data: SummaryResponse) -> A
 
                     <section class="card" style="padding:16px;display:flex;flex-direction:column;gap:10px">
                         <h3 style="margin:0;font-size:15px">"Sebaran Status Pemulangan & Kompleksitas Risiko Klinis"</h3>
-                        {if disch.is_empty() {
+                        {if disch.distribution.is_empty() {
                             view! { <p style="margin:0;font-size:13px;color:var(--muted)">"Belum terisi di sumber data untuk periode/unit ini."</p> }.into_any()
                         } else {
                             view! {
@@ -139,7 +139,7 @@ pub fn render_pola_perawatan_4tab(tab: &'static str, data: SummaryResponse) -> A
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        {disch.into_iter().map(|d| view! {
+                                        {disch.distribution.into_iter().map(|d| view! {
                                             <tr style="border-bottom:1px solid var(--border)">
                                                 <td style="padding:8px">{d.status}</td>
                                                 <td class="tabular-nums" style="padding:8px;text-align:right">{d.count.map(format_int).unwrap_or_else(|| "N/A".to_string())}</td>
@@ -190,7 +190,13 @@ pub fn render_pola_perawatan_4tab(tab: &'static str, data: SummaryResponse) -> A
         }
         _ => {
             let readm = data.readmission;
-            let max_month = ov.monthly.iter().map(|p| p.episodes).max().unwrap_or(1).max(1);
+            let max_month = ov
+                .monthly
+                .iter()
+                .map(|p| p.episodes)
+                .max()
+                .unwrap_or(1)
+                .max(1);
             view! {
                 <div style="display:flex;flex-direction:column;gap:14px">
                     <div class="aureka-kpi-strip">

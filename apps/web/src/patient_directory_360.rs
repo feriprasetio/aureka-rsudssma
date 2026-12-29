@@ -2,13 +2,12 @@ use gloo_net::http::Request;
 use leptos::prelude::*;
 use serde_json::{Value, json};
 use std::collections::HashMap;
-use wasm_bindgen::JsCast;
 use wasm_bindgen_futures::spawn_local;
 
 const PAGE_SIZE: i32 = 25;
 const LETTERS: [&str; 26] = [
-    "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R",
-    "S", "T", "U", "V", "W", "X", "Y", "Z",
+    "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S",
+    "T", "U", "V", "W", "X", "Y", "Z",
 ];
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -125,12 +124,17 @@ fn j_i64(v: &Value, k: &str) -> i64 {
 }
 
 fn j_opt_f64(v: &Value, k: &str) -> Option<f64> {
-    v.get(k)
-        .and_then(|x| x.as_f64().or_else(|| x.as_str().and_then(|s| s.parse().ok())))
+    v.get(k).and_then(|x| {
+        x.as_f64()
+            .or_else(|| x.as_str().and_then(|s| s.parse().ok()))
+    })
 }
 
 fn j_str(v: &Value, k: &str) -> String {
-    v.get(k).and_then(Value::as_str).unwrap_or_default().to_string()
+    v.get(k)
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_string()
 }
 
 fn j_opt_str(v: &Value, k: &str) -> Option<String> {
@@ -163,7 +167,11 @@ fn mask_name(s: &str, masked: bool) -> String {
             }
         }
     }
-    if out.is_empty() { "—".to_string() } else { out }
+    if out.is_empty() {
+        "—".to_string()
+    } else {
+        out
+    }
 }
 
 fn mask_mrn(mrn: Option<&str>, masked: bool) -> String {
@@ -182,25 +190,21 @@ fn mask_mrn(mrn: Option<&str>, masked: bool) -> String {
 }
 
 fn fmt_pct(v: Option<f64>) -> String {
-    v.map(|x| format!("{x:.1}%")).unwrap_or_else(|| "—".to_string())
+    v.map(|x| format!("{x:.1}%"))
+        .unwrap_or_else(|| "—".to_string())
 }
 
 fn fmt_days(v: Option<f64>) -> String {
-    v.map(|x| format!("{x:.1} hr")).unwrap_or_else(|| "—".to_string())
+    v.map(|x| format!("{x:.1} hr"))
+        .unwrap_or_else(|| "—".to_string())
 }
 
 fn input_value(ev: leptos::ev::Event) -> String {
-    ev.target()
-        .and_then(|t| t.dyn_into::<web_sys::HtmlInputElement>().ok())
-        .map(|el| el.value())
-        .unwrap_or_default()
+    event_target_value(&ev)
 }
 
 fn select_value(ev: leptos::ev::Event) -> String {
-    ev.target()
-        .and_then(|t| t.dyn_into::<web_sys::HtmlSelectElement>().ok())
-        .map(|el| el.value())
-        .unwrap_or_default()
+    event_target_value(&ev)
 }
 
 async fn post_rpc(origin: &str, token: &str, path: &str, body: Value) -> Result<Value, String> {
@@ -658,7 +662,7 @@ pub fn PatientDirectory360Live(
                         <div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center" role="navigation" aria-label="Filter abjad nama pasien">
                             <button
                                 type="button"
-                                class=move || if active_l.is_empty() { "btn primary" } else { "btn" }
+                                class=if active_l.is_empty() { "btn primary" } else { "btn" }
                                 style="padding:3px 8px;font-size:11.5px"
                                 on:click=move |_| { set_letter.set(String::new()); set_offset.set(0); }
                             >

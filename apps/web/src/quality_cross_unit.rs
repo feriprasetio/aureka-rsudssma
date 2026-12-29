@@ -1,7 +1,6 @@
 use gloo_net::http::Request;
 use leptos::prelude::*;
 use serde_json::{Value, json};
-use wasm_bindgen::JsCast;
 use wasm_bindgen_futures::spawn_local;
 
 const MONTHS_ID: [(i32, &str); 12] = [
@@ -66,12 +65,17 @@ fn j_i64(v: &Value, k: &str) -> i64 {
 }
 
 fn j_opt_f64(v: &Value, k: &str) -> Option<f64> {
-    v.get(k)
-        .and_then(|x| x.as_f64().or_else(|| x.as_str().and_then(|s| s.parse().ok())))
+    v.get(k).and_then(|x| {
+        x.as_f64()
+            .or_else(|| x.as_str().and_then(|s| s.parse().ok()))
+    })
 }
 
 fn j_str(v: &Value, k: &str) -> String {
-    v.get(k).and_then(Value::as_str).unwrap_or_default().to_string()
+    v.get(k)
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_string()
 }
 
 fn j_opt_str(v: &Value, k: &str) -> Option<String> {
@@ -100,7 +104,10 @@ fn parse_response(v: &Value) -> CrossUnitResponse {
         .and_then(Value::as_array)
         .map(|a| a.iter().map(parse_indicator).collect())
         .unwrap_or_default();
-    let selected = v.get("selected").filter(|x| x.is_object()).map(parse_indicator);
+    let selected = v
+        .get("selected")
+        .filter(|x| x.is_object())
+        .map(parse_indicator);
     let k = v.get("kpi").unwrap_or(&Value::Null);
     let kpi = CrossUnitKpi {
         hospital_value: j_opt_f64(k, "hospital_value"),
@@ -146,17 +153,11 @@ fn fmt_val(v: Option<f64>, satuan: &str) -> String {
 }
 
 fn input_value(ev: leptos::ev::Event) -> String {
-    ev.target()
-        .and_then(|t| t.dyn_into::<web_sys::HtmlInputElement>().ok())
-        .map(|el| el.value())
-        .unwrap_or_default()
+    event_target_value(&ev)
 }
 
 fn select_value(ev: leptos::ev::Event) -> String {
-    ev.target()
-        .and_then(|t| t.dyn_into::<web_sys::HtmlSelectElement>().ok())
-        .map(|el| el.value())
-        .unwrap_or_default()
+    event_target_value(&ev)
 }
 
 #[component]
@@ -186,7 +187,10 @@ pub fn QualityCrossUnitView(
         set_loading.set(true);
         set_error_msg.set(None);
         spawn_local(async move {
-            let url = format!("{}/api/v1/quality/cross-unit-comparison", origin.trim_end_matches('/'));
+            let url = format!(
+                "{}/api/v1/quality/cross-unit-comparison",
+                origin.trim_end_matches('/')
+            );
             let payload = json!({
                 "profile_year": year_val,
                 "month": m,
@@ -205,7 +209,10 @@ pub fn QualityCrossUnitView(
                         },
                         Err(e) => set_error_msg.set(Some(format!("Gagal membaca respons: {e}"))),
                     },
-                    Ok(resp) => set_error_msg.set(Some(format!("Server mengembalikan status {}.", resp.status()))),
+                    Ok(resp) => set_error_msg.set(Some(format!(
+                        "Server mengembalikan status {}.",
+                        resp.status()
+                    ))),
                     Err(e) => set_error_msg.set(Some(format!("Gagal menghubungi server: {e}"))),
                 },
                 Err(e) => set_error_msg.set(Some(format!("Gagal menyusun permintaan: {e}"))),
