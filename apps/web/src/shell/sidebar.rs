@@ -172,7 +172,7 @@ pub fn shell_nav_groups() -> Vec<NavGroup> {
             items: vec![
                 nav_item(
                     "patients-overview",
-                    "Register Pasien",
+                    "Ringkasan Pasien",
                     "layout-dashboard",
                     vec![],
                 ),
@@ -184,12 +184,10 @@ pub fn shell_nav_groups() -> Vec<NavGroup> {
                     "Pola Perawatan",
                     "activity",
                     vec![
-                        nav_tab("icd10", "Diagnosis (ICD-10)"),
-                        nav_tab("los", "Length of Stay"),
-                        nav_tab("readmission", "Readmisi"),
-                        nav_tab("visite", "Visite Dokter"),
-                        nav_tab("discharge", "Discharge"),
-                        nav_tab("realcost", "Biaya Riil"),
+                        nav_tab("ringkasan", "Ringkasan & Alur"),
+                        nav_tab("casemix", "Casemix & LOS"),
+                        nav_tab("risiko", "Profil Risiko Klinis"),
+                        nav_tab("korelasi", "Korelasi Mutu & IKP"),
                     ],
                 ),
             ],
@@ -324,6 +322,7 @@ pub fn shell_nav_groups() -> Vec<NavGroup> {
                                 nav_subtab("impu", "IMPU"),
                             ],
                         ),
+                        nav_tab("komparasi", "Komparasi Lintas Unit"),
                     ],
                 ),
                 nav_item(

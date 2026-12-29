@@ -602,6 +602,16 @@ pub fn QualityLogbookWorkspace(
     catalog_loading: ReadSignal<bool>,
     on_reload: Callback<()>,
 ) -> impl IntoView {
+    if tab == "komparasi" || tab == "Komparasi Lintas Unit" {
+        return view! {
+            <crate::quality_cross_unit::QualityCrossUnitView
+                selected_year=selected_year
+                api_origin=api_origin
+                user_token=user_token
+            />
+        }
+        .into_any();
+    }
     if tab == "capaian" || tab == "Capaian Indikator" {
         return view! {
             <QualityAchievementView
