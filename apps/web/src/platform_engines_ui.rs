@@ -2330,6 +2330,7 @@ pub fn SettingsV2Panel(api_origin: String, auth_token: String) -> impl IntoView 
 #[component]
 pub fn R2QuotaGuardPanel(api_origin: String, auth_token: String) -> impl IntoView {
     let (r2, set_r2) = signal(json!({}));
+    let (err_msg, set_err_msg) = signal(Option::<String>::None);
     let (tick, set_tick) = signal(0u32);
     let origin_sv = StoredValue::new(api_origin);
     let token_sv = StoredValue::new(auth_token);
@@ -2338,16 +2339,11 @@ pub fn R2QuotaGuardPanel(api_origin: String, auth_token: String) -> impl IntoVie
         let _t = tick.get();
         let o = origin_sv.get_value();
         let tok = token_sv.get_value();
+        set_err_msg.set(None);
         spawn_local(async move {
-            if let Ok(v) = api_post(
-                &o,
-                &tok,
-                "/api/v1/storage/r2/quota-check",
-                json!({ "bytes": 0 }),
-            )
-            .await
-            {
-                set_r2.set(v);
+            match api_post(&o, &tok, "/api/v1/storage/r2-guard", json!({ "bytes": 0 })).await {
+                Ok(v) => set_r2.set(v),
+                Err(e) => set_err_msg.set(Some(e)),
             }
         });
     });
@@ -2361,6 +2357,7 @@ pub fn R2QuotaGuardPanel(api_origin: String, auth_token: String) -> impl IntoVie
                 </div>
                 <button type="button" class="btn" on:click=move |_| set_tick.update(|x| *x += 1)>"Segarkan"</button>
             </div>
+            {move || err_msg.get().map(|e| view! { <div class="qlw-error-banner" role="alert"><span>{e}</span></div> })}
             <div class="qlw-kpi-strip">
                 <article class="qlw-kpi-card">
                     <span class="qlw-kpi-label">"Kapasitas Terpakai"</span>

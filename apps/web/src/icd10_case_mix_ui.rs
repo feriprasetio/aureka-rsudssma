@@ -75,13 +75,21 @@ pub fn Icd10CaseMixPanel(
         let t = token_sv.get_value();
         if !t.trim().is_empty() {
             spawn_local(async move {
-                let _ = api_post(
+                match api_post(
                     &o,
                     &t,
                     "/api/v1/patients/icd10-synonyms/save",
                     json!({ "pattern": pat_clean, "icd10_code": code, "priority": 220 }),
                 )
-                .await;
+                .await
+                {
+                    Ok(_) => set_notice.set(Some(format!(
+                        "Aturan \"{pat_clean}\" → {code} tersimpan ke server (0% AI)."
+                    ))),
+                    Err(e) => set_notice.set(Some(format!(
+                        "Aturan lokal aktif, namun gagal menyimpan ke server: {e}"
+                    ))),
+                }
             });
         }
     };

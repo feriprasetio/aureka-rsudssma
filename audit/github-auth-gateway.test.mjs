@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { webcrypto } from "node:crypto";
+if (!globalThis.crypto) globalThis.crypto = webcrypto;
 import gateway from "../crates/github-auth-gateway/index.mjs";
 const origin="https://feriprasetio.github.io";
 const host="https://aureka-github-auth.feri-prasetio.workers.dev";

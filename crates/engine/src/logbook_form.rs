@@ -98,7 +98,9 @@ pub fn choices(p: &Value, labels: &[String]) -> Vec<Choice> {
         });
     }
     for (i, o) in master(p).enumerate() {
-        let label = o["label"].as_str().unwrap();
+        let Some(label) = o["label"].as_str() else {
+            continue;
+        };
         let c = code(&o["code"]);
         if out
             .iter()

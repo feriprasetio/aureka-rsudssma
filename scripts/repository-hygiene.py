@@ -98,8 +98,14 @@ def self_test():
     print("Repository hygiene policy tests passed")
 
 def main(apply):
-    if os.environ.get("GITHUB_REPOSITORY", "").lower() != REPO.lower():
-        raise RuntimeError("Unexpected repository")
+    env_repo = os.environ.get("GITHUB_REPOSITORY", "").lower()
+    if env_repo:
+        if env_repo != REPO.lower():
+            raise RuntimeError("Unexpected repository")
+    else:
+        origin = command("git", "remote", "get-url", "origin").stdout.strip().lower()
+        if "aureka-rsudssma" not in origin:
+            raise RuntimeError("Unexpected repository")
     if apply and (os.environ.get("GITHUB_REF") != "refs/heads/main" or
                   os.environ.get("GITHUB_EVENT_NAME") not in {"push","schedule","workflow_dispatch"}):
         raise RuntimeError("Deletion requires trusted main execution")
