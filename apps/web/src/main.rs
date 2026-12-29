@@ -38,6 +38,9 @@ mod risk_workspace;
 mod safety_workspace;
 
 #[cfg(target_arch = "wasm32")]
+mod patient_directory_360;
+
+#[cfg(target_arch = "wasm32")]
 mod patient_register_workspace;
 
 #[cfg(target_arch = "wasm32")]

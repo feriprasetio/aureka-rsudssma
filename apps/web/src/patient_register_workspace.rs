@@ -1037,6 +1037,29 @@ pub fn PatientDirectoryLive(
     #[prop(optional)] synced_year: Option<ReadSignal<String>>,
     #[prop(optional)] synced_unit: Option<ReadSignal<String>>,
 ) -> impl IntoView {
+    view! {
+        <crate::patient_directory_360::PatientDirectory360Live
+            api_origin=api_origin
+            auth_token=auth_token
+            rooms=rooms
+            is_superadmin=is_superadmin
+            default_room_id=default_room_id
+            synced_year=synced_year
+            synced_unit=synced_unit
+        />
+    }
+}
+
+#[allow(dead_code)]
+fn _legacy_patient_directory_live(
+    api_origin: String,
+    auth_token: String,
+    rooms: Vec<(i64, String)>,
+    is_superadmin: bool,
+    default_room_id: Option<i64>,
+    synced_year: Option<ReadSignal<String>>,
+    synced_unit: Option<ReadSignal<String>>,
+) -> impl IntoView {
     if auth_token.trim().is_empty() {
         return empty_auth_notice("patient-directory-live", "Indeks Pasien");
     }
