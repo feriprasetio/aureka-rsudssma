@@ -241,8 +241,7 @@ DECLARE
     v_year INT := CASE WHEN p_year BETWEEN 2024 AND 2030 THEN p_year ELSE 2026 END;
     v_type TEXT := upper(coalesce(NULLIF(btrim(p_report_type), ''), 'ALL'));
     v_cutoff INT := 5;
-    v_now_year INT := EXTRACT(YEAR FROM now())::INT;
-    v_now_month INT := EXTRACT(MONTH FROM now())::INT;
+    v_now_date DATE := (now() AT TIME ZONE 'Asia/Pontianak')::date;
     v_units jsonb := '[]'::jsonb;
     v_monthly jsonb := '[]'::jsonb;
 BEGIN
@@ -322,11 +321,15 @@ BEGIN
             coalesce(qs.entries, 0) + CASE WHEN ikn.room_id IS NOT NULL THEN 1 ELSE 0 END AS entries,
             coalesce(qs.last_submitted_at, ikn.submitted_at) AS submitted_at,
             CASE
-                WHEN (v_year > v_now_year) OR (v_year = v_now_year AND gs.m > v_now_month) THEN 'belum_jatuh_tempo'
+                WHEN coalesce(qs.entries, 0) = 0 AND ikn.room_id IS NULL THEN
+                    CASE
+                        WHEN v_now_date <= (make_date(v_year, gs.m, 1) + interval '1 month' + (v_cutoff - 1) * interval '1 day')::date
+                            THEN 'belum_jatuh_tempo'
+                        ELSE 'belum_lapor'
+                    END
                 WHEN v_type = 'IKP' AND ikn.room_id IS NOT NULL THEN 'tepat_waktu'
-                WHEN coalesce(qs.entries, 0) = 0 AND ikn.room_id IS NULL THEN 'belum_lapor'
                 WHEN coalesce(qs.entries, 0) > 0 AND NOT coalesce(qs.is_final, true) THEN 'draft'
-                WHEN coalesce(qs.last_submitted_at, ikn.submitted_at)::date
+                WHEN (coalesce(qs.last_submitted_at, ikn.submitted_at) AT TIME ZONE 'Asia/Pontianak')::date
                      <= (make_date(v_year, gs.m, 1) + interval '1 month' + (v_cutoff - 1) * interval '1 day')::date
                     THEN 'tepat_waktu'
                 ELSE 'terlambat'
@@ -334,7 +337,7 @@ BEGIN
             GREATEST(
                 0,
                 coalesce(
-                    (coalesce(qs.last_submitted_at, ikn.submitted_at)::date
+                    ((coalesce(qs.last_submitted_at, ikn.submitted_at) AT TIME ZONE 'Asia/Pontianak')::date
                      - (make_date(v_year, gs.m, 1) + interval '1 month' + (v_cutoff - 1) * interval '1 day')::date),
                     0
                 )
@@ -353,7 +356,7 @@ BEGIN
             c.bidang,
             count(*) FILTER (WHERE c.cell_status IN ('tepat_waktu', 'terlambat'))::INT AS reported_months,
             count(*) FILTER (WHERE c.cell_status = 'tepat_waktu')::INT AS ontime_months,
-            GREATEST(1, count(*) FILTER (WHERE c.cell_status <> 'belum_jatuh_tempo'))::INT AS elapsed_months,
+            count(*) FILTER (WHERE c.cell_status <> 'belum_jatuh_tempo')::INT AS elapsed_months,
             jsonb_agg(
                 jsonb_build_object(
                     'month', c.m,
@@ -376,7 +379,7 @@ BEGIN
             'reported_months', u.reported_months,
             'ontime_months', u.ontime_months,
             'elapsed_months', u.elapsed_months,
-            'compliance_pct', round((u.reported_months::numeric / u.elapsed_months::numeric) * 100.0, 1),
+            'compliance_pct', coalesce(round((u.reported_months::numeric / NULLIF(u.elapsed_months, 0)::numeric) * 100.0, 1), 0.0),
             'quality_achievement_pct', coalesce(round((qa.c1 / NULLIF(qa.den, 0)) * 100.0, 1), 0.0),
             'streak_months', u.ontime_months,
             'reminder_count', coalesce(r.reminder_count, 0),

@@ -12,6 +12,7 @@ pub(crate) fn handles(path: &str) -> bool {
             | "/api/v1/monitoring/ikp-nihil"
             | "/api/v1/patients/icd10-synonyms/list"
             | "/api/v1/patients/icd10-synonyms/save"
+            | "/api/v1/patients/pola-perawatan/diagnosis"
             | "/api/v1/patients/pola-perawatan/los"
             | "/api/v1/patients/pola-perawatan/readmisi"
             | "/api/v1/patients/pola-perawatan/discharge"
@@ -55,6 +56,10 @@ fn spec_for(method: Method, path: &str) -> Option<RpcSpec> {
         "/api/v1/patients/icd10-synonyms/save" => RpcSpec {
             sql: "SELECT aureka_worksheets.rpc_patients_icd10_synonyms_save($1::text,$2::text::jsonb)::text",
             read_only: false,
+        },
+        "/api/v1/patients/pola-perawatan/diagnosis" => RpcSpec {
+            sql: "SELECT aureka_worksheets.rpc_pola_perawatan_diagnosis($1::text,$2::text::jsonb)::text",
+            read_only: true,
         },
         "/api/v1/patients/pola-perawatan/los" => RpcSpec {
             sql: "SELECT aureka_worksheets.rpc_pola_perawatan_los($1::text,$2::text::jsonb)::text",

@@ -1540,6 +1540,10 @@ pub fn PatientPatternsLive(
                             <crate::icd10_case_mix_ui::Icd10CaseMixPanel
                                 api_origin=origin_sv.get_value()
                                 auth_token=token_sv.get_value()
+                                year=year
+                                room_id=room_id
+                                month=month
+                                reload_tick=reload_tick
                                 raw_inputs=raw_inputs
                             />
                         }
@@ -1571,8 +1575,18 @@ pub fn PatientPatternsLive(
                             bands: los.bands.into_iter().map(|b| (b.label, b.count)).collect(),
                             icd10_rows,
                         };
-                        view! { <crate::care_patterns_ui::LosAnalyticsPanel input=input /> }
-                            .into_any()
+                        view! {
+                            <crate::care_patterns_ui::LosAnalyticsPanel
+                                api_origin=origin_sv.get_value()
+                                auth_token=token_sv.get_value()
+                                year=year
+                                room_id=room_id
+                                month=month
+                                reload_tick=reload_tick
+                                input=input
+                            />
+                        }
+                        .into_any()
                     }
                     "readmission" => {
                         let rd = data.readmission;
@@ -1598,8 +1612,18 @@ pub fn PatientPatternsLive(
                             same_day_or_overlap: rd.same_day_or_overlap,
                             icd10_rows,
                         };
-                        view! { <crate::care_patterns_ui::ReadmisiAnalyticsPanel input=input /> }
-                            .into_any()
+                        view! {
+                            <crate::care_patterns_ui::ReadmisiAnalyticsPanel
+                                api_origin=origin_sv.get_value()
+                                auth_token=token_sv.get_value()
+                                year=year
+                                room_id=room_id
+                                month=month
+                                reload_tick=reload_tick
+                                input=input
+                            />
+                        }
+                        .into_any()
                     }
                     "visite" => {
                         let vs = data.visite;
@@ -1615,8 +1639,18 @@ pub fn PatientPatternsLive(
                                 })
                                 .collect(),
                         };
-                        view! { <crate::visite_biaya_ui::VisiteOppePanel input=input /> }
-                            .into_any()
+                        view! {
+                            <crate::visite_biaya_ui::VisiteOppePanel
+                                api_origin=origin_sv.get_value()
+                                auth_token=token_sv.get_value()
+                                year=year
+                                room_id=room_id
+                                month=month
+                                reload_tick=reload_tick
+                                input=input
+                            />
+                        }
+                        .into_any()
                     }
                     "discharge" => {
                         let dc = data.discharge;
@@ -1628,8 +1662,18 @@ pub fn PatientPatternsLive(
                                 .collect(),
                             total_episodes: dc.total_observations.max(1),
                         };
-                        view! { <crate::care_patterns_ui::DischargeAnalyticsPanel input=input /> }
-                            .into_any()
+                        view! {
+                            <crate::care_patterns_ui::DischargeAnalyticsPanel
+                                api_origin=origin_sv.get_value()
+                                auth_token=token_sv.get_value()
+                                year=year
+                                room_id=room_id
+                                month=month
+                                reload_tick=reload_tick
+                                input=input
+                            />
+                        }
+                        .into_any()
                     }
                     _ => {
                         let rc = data.realcost;
@@ -1665,6 +1709,10 @@ pub fn PatientPatternsLive(
                             <crate::visite_biaya_ui::BiayaRiilCasemixPanel
                                 api_origin=origin_sv.get_value()
                                 auth_token=token_sv.get_value()
+                                year=year
+                                room_id=room_id
+                                month=month
+                                reload_tick=reload_tick
                                 input=input
                             />
                         }

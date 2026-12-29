@@ -1,29 +1,28 @@
-//! International-Class Visite Dokter (OPPE) & Biaya Riil (Casemix + Zero-PHI E-Klaim Importer)
 use crate::connected_api::api_post;
-use crate::doc_generator::download_csv;
-use aureka_engine::visite_casemix_engine::{
-    EklaimZeroPhiEpisode, compute_crr_and_variance, extract_severity_level, is_inpatient_ward,
-    zero_phi_hash,
-};
+use js_sys::wasm_bindgen::{JsCast, JsValue};
 use leptos::prelude::*;
 use leptos::task::spawn_local;
-use serde_json::json;
-use web_sys::wasm_bindgen::JsCast;
+use serde_json::{Value, json};
+use wasm_bindgen_futures::JsFuture;
 
-#[derive(Clone, Debug)]
+const MONTHS_SHORT: [&str; 12] = [
+    "Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des",
+];
+
+#[derive(Clone, Debug, Default)]
 pub struct VisiteUnitRow {
     pub room_name: String,
     pub observations: i64,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct VisiteOppeInput {
     pub total_observations: i64,
     pub dpjp_count: i64,
     pub by_unit: Vec<VisiteUnitRow>,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct RealCostUnitRow {
     pub room_name: String,
     pub episodes: i64,
@@ -32,7 +31,7 @@ pub struct RealCostUnitRow {
     pub total_selisih: f64,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct RealCostInacbgRow {
     pub code: String,
     pub episodes: i64,
@@ -41,7 +40,7 @@ pub struct RealCostInacbgRow {
     pub total_selisih: f64,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct BiayaRiilInput {
     pub matched_episodes: i64,
     pub total_tarif_rs: f64,
@@ -51,9 +50,9 @@ pub struct BiayaRiilInput {
     pub top_inacbg: Vec<RealCostInacbgRow>,
 }
 
-fn fmt_rp_m(v: f64) -> String {
-    let abs = v.abs();
-    let sign = if v < 0.0 { "-" } else { "" };
+fn fmt_idr(val: f64) -> String {
+    let sign = if val < 0.0 { "-" } else { "" };
+    let abs = val.abs();
     if abs >= 1_000_000_000.0 {
         format!("{sign}Rp {:.2} M", abs / 1_000_000_000.0)
     } else if abs >= 1_000_000.0 {
@@ -63,19 +62,26 @@ fn fmt_rp_m(v: f64) -> String {
     }
 }
 
-fn parse_i64_str(s: &str) -> i64 {
-    s.replace(['.', ',', '"'], "")
-        .trim()
-        .parse::<i64>()
-        .unwrap_or(0)
+fn parse_i64_cell(s: &str) -> i64 {
+    let cleaned: String = s
+        .chars()
+        .filter(|c| c.is_ascii_digit() || *c == '-')
+        .collect();
+    cleaned.parse::<i64>().unwrap_or(0)
 }
 
-fn parse_eklaim_xlsx_zero_phi(bytes: &[u8]) -> Result<Vec<EklaimZeroPhiEpisode>, String> {
-    let text = String::from_utf8_lossy(bytes);
+fn hash_fnv1a(s: &str) -> String {
+    let mut h: u64 = 0xcbf29ce484222325;
+    for b in s.as_bytes() {
+        h ^= u64::from(*b);
+        h = h.wrapping_mul(0x100000001b3);
+    }
+    format!("{h:016x}")
+}
+
+fn parse_eklaim_tsv_zero_phi(text: &str) -> Result<Vec<Value>, String> {
     let mut lines = text.lines().filter(|l| !l.trim().is_empty());
-    let header_line = lines.next().ok_or_else(|| {
-        "File E-Klaim kosong. Gunakan ekspor CSV/TSV sheet Raw E-Klaim.".to_string()
-    })?;
+    let header_line = lines.next().ok_or("File kosong.")?;
     let sep = if header_line.contains('\t') {
         '\t'
     } else if header_line.contains(';') {
@@ -87,227 +93,425 @@ fn parse_eklaim_xlsx_zero_phi(bytes: &[u8]) -> Result<Vec<EklaimZeroPhiEpisode>,
         .split(sep)
         .map(|h| h.trim().trim_matches('"').to_uppercase())
         .collect();
-    let col_idx = |name: &str| headers.iter().position(|h| h == name);
+    let idx = |names: &[&str]| -> Option<usize> {
+        headers
+            .iter()
+            .position(|h| names.iter().any(|n| h == n || h.contains(n)))
+    };
 
-    let i_mrn = col_idx("MRN");
-    let i_dis = col_idx("DISCHARGE_DATE");
-    let i_kls = col_idx("KELAS_RAWAT");
-    let i_los = col_idx("LOS");
-    let i_icu = col_idx("ICU_INDIKATOR");
-    let i_cbg = col_idx("INACBG");
-    let i_desc = col_idx("DESKRIPSI_INACBG");
-    let i_diag = col_idx("DIAGLIST");
-    let i_dpjp = col_idx("DPJP");
-    let i_tot = col_idx("TOTAL_TARIF");
-    let i_rs = col_idx("TARIF_RS");
+    let i_sep = idx(&["SEP", "NO_SEP"]);
+    let i_mrn = idx(&["MRN", "NO_RM", "NORM"]);
+    let i_dis = idx(&["DISCHARGE_DATE", "TGL_PULANG"]);
+    let i_kls = idx(&["KELAS_RAWAT", "KELAS"]);
+    let i_los = idx(&["LOS"]);
+    let i_icu = idx(&["ICU_INDIKATOR", "ICU"]);
+    let i_cbg = idx(&["INACBG", "KODE_INACBG", "CBG"]);
+    let i_desc = idx(&["DESKRIPSI", "INACBG_DESC"]);
+    let i_sev = idx(&["SEVERITY", "SEV"]);
+    let i_icd = idx(&["DIAGLIST", "ICD10", "PRIMARY_ICD10"]);
+    let i_dpjp = idx(&["DPJP"]);
+    let i_smf = idx(&["SMF"]);
+    let i_tot = idx(&["TOTAL_TARIF", "TARIF_INACBG"]);
+    let i_rs = idx(&["TARIF_RS", "BIAYA_RS"]);
+    let i_sp = idx(&["TARIF_SP"]);
+    let i_sr = idx(&["TARIF_SR"]);
+    let i_si = idx(&["TARIF_SI"]);
+    let i_sd = idx(&["TARIF_SD"]);
+    let i_sub = idx(&["TARIF_SUBACUTE"]);
+    let i_chr = idx(&["TARIF_CHRONIC"]);
+    let i_pnb = idx(&["PROSEDUR_NON_BEDAH"]);
+    let i_pb = idx(&["PROSEDUR_BEDAH"]);
+    let i_kon = idx(&["KONSULTASI"]);
+    let i_ta = idx(&["TENAGA_AHLI"]);
+    let i_kep = idx(&["KEPERAWATAN"]);
+    let i_pnj = idx(&["PENUNJANG"]);
+    let i_rad = idx(&["RADIOLOGI"]);
+    let i_lab = idx(&["LABORATORIUM"]);
+    let i_drh = idx(&["PELAYANAN_DARAH"]);
+    let i_reh = idx(&["REHABILITASI"]);
+    let i_kmr = idx(&["KAMAR", "AKOMODASI"]);
+    let i_int = idx(&["RAWAT_INTENSIF"]);
+    let i_obt = idx(&["OBAT"]);
+    let i_alk = idx(&["ALKES"]);
+    let i_bmh = idx(&["BMHP"]);
+    let i_swa = idx(&["SEWA_ALAT"]);
+    let i_okr = idx(&["OBAT_KRONIS"]);
+    let i_okm = idx(&["OBAT_KEMO"]);
 
-    let mut episodes = Vec::new();
-    for line in lines {
-        // ZERO-PHI: NAMA_PASIEN, NOKARTU, SEP, BIRTH_DATE, CODER_ID are NEVER read or kept!
+    let mut out = Vec::new();
+    for (row_i, line) in lines.enumerate() {
         let cols: Vec<&str> = line
             .split(sep)
             .map(|c| c.trim().trim_matches('"'))
             .collect();
-        let get_s = |idx: Option<usize>| idx.and_then(|i| cols.get(i)).copied().unwrap_or("");
-        let mrn_raw = get_s(i_mrn);
-        let dis_date = get_s(i_dis).to_string();
-        let inacbg = get_s(i_cbg).to_string();
-        let tarif_rs = parse_i64_str(get_s(i_rs));
-        let total_tarif = parse_i64_str(get_s(i_tot));
-        if inacbg.is_empty() && tarif_rs == 0 {
+        let get =
+            |opt: Option<usize>| -> &str { opt.and_then(|i| cols.get(i)).copied().unwrap_or("") };
+        let inacbg = get(i_cbg);
+        let tarif_rs = parse_i64_cell(get(i_rs));
+        let total_tarif = parse_i64_cell(get(i_tot));
+        if inacbg.is_empty() && tarif_rs == 0 && total_tarif == 0 {
             continue;
         }
-        let mrn_hash = zero_phi_hash(mrn_raw);
-        let kelas = parse_i64_str(get_s(i_kls)) as i32;
-        let ep_key = zero_phi_hash(&format!(
-            "{dis_date}|{inacbg}|{mrn_hash}|{kelas}|{tarif_rs}"
-        ));
-        let primary_icd10 = get_s(i_diag)
-            .split([';', ',', ' '])
-            .next()
-            .unwrap_or("")
-            .trim()
-            .to_string();
-        episodes.push(EklaimZeroPhiEpisode {
-            episode_key: ep_key,
-            mrn_hash,
-            discharge_date: dis_date,
-            kelas_rawat: if kelas > 0 { kelas } else { 3 },
-            los: parse_i64_str(get_s(i_los)).max(1) as i32,
-            icu_indikator: parse_i64_str(get_s(i_icu)) as i32,
-            severity_level: extract_severity_level(&inacbg).to_string(),
-            inacbg_code: inacbg,
-            inacbg_desc: get_s(i_desc).to_string(),
-            primary_icd10,
-            dpjp_nama_baku: get_s(i_dpjp).to_string(),
-            total_tarif,
-            tarif_rs,
-        });
+        let raw_sep = get(i_sep);
+        let raw_mrn = get(i_mrn);
+        let dis_date = get(i_dis);
+        let ep_seed = if !raw_sep.is_empty() {
+            raw_sep.to_string()
+        } else {
+            format!("{raw_mrn}|{dis_date}|{inacbg}|{row_i}")
+        };
+        let ep_key = format!("ek-{}", hash_fnv1a(&ep_seed));
+        let mrn_hash = if raw_mrn.is_empty() {
+            Value::Null
+        } else {
+            Value::String(hash_fnv1a(raw_mrn))
+        };
+        let sev_raw = get(i_sev).to_uppercase();
+        let sev = if sev_raw.contains("III") || sev_raw == "3" || inacbg.ends_with("-III") {
+            "III"
+        } else if sev_raw.contains("II") || sev_raw == "2" || inacbg.ends_with("-II") {
+            "II"
+        } else {
+            "I"
+        };
+        out.push(json!({
+            "episode_key": ep_key,
+            "mrn_hash": mrn_hash,
+            "discharge_date": dis_date,
+            "kelas_rawat": parse_i64_cell(get(i_kls)).clamp(1, 3),
+            "los": parse_i64_cell(get(i_los)).max(1),
+            "icu_indikator": parse_i64_cell(get(i_icu)),
+            "inacbg_code": inacbg,
+            "inacbg_desc": get(i_desc),
+            "severity_level": sev,
+            "primary_icd10": get(i_icd).split(';').next().unwrap_or("").trim(),
+            "dpjp_nama_baku": get(i_dpjp),
+            "smf": if get(i_smf).is_empty() { "Umum / Lintas SMF" } else { get(i_smf) },
+            "tarif_inacbg": total_tarif,
+            "tarif_sp": parse_i64_cell(get(i_sp)),
+            "tarif_sr": parse_i64_cell(get(i_sr)),
+            "tarif_si": parse_i64_cell(get(i_si)),
+            "tarif_sd": parse_i64_cell(get(i_sd)),
+            "tarif_subacute": parse_i64_cell(get(i_sub)),
+            "tarif_chronic": parse_i64_cell(get(i_chr)),
+            "total_tarif": total_tarif,
+            "tarif_rs": tarif_rs,
+            "prosedur_non_bedah": parse_i64_cell(get(i_pnb)),
+            "prosedur_bedah": parse_i64_cell(get(i_pb)),
+            "konsultasi": parse_i64_cell(get(i_kon)),
+            "tenaga_ahli": parse_i64_cell(get(i_ta)),
+            "keperawatan": parse_i64_cell(get(i_kep)),
+            "penunjang": parse_i64_cell(get(i_pnj)),
+            "radiologi": parse_i64_cell(get(i_rad)),
+            "laboratorium": parse_i64_cell(get(i_lab)),
+            "pelayanan_darah": parse_i64_cell(get(i_drh)),
+            "rehabilitasi": parse_i64_cell(get(i_reh)),
+            "kamar_akomodasi": parse_i64_cell(get(i_kmr)),
+            "rawat_intensif": parse_i64_cell(get(i_int)),
+            "obat": parse_i64_cell(get(i_obt)),
+            "alkes": parse_i64_cell(get(i_alk)),
+            "bmhp": parse_i64_cell(get(i_bmh)),
+            "sewa_alat": parse_i64_cell(get(i_swa)),
+            "obat_kronis": parse_i64_cell(get(i_okr)),
+            "obat_kemo": parse_i64_cell(get(i_okm))
+        }));
     }
-    if episodes.is_empty() {
-        return Err(
-            "Tidak ada baris E-Klaim valid terbaca. Simpan sheet Raw sebagai CSV/TSV.".to_string(),
-        );
+    if out.is_empty() {
+        return Err("Tidak ada baris episode E-Klaim valid yang ditemukan.".to_string());
     }
-    Ok(episodes)
+    Ok(out)
 }
 
 #[component]
-pub fn VisiteOppePanel(input: VisiteOppeInput) -> impl IntoView {
-    let (view_mode, set_view_mode) = signal("DPJP".to_string());
-    let (rank_tab, set_rank_tab) = signal("SMF".to_string());
-    let (right_tab, set_right_tab) = signal("jam".to_string());
-    let (search_dpjp, set_search_dpjp) = signal(String::new());
-    let (drawer_row, set_drawer_row) = signal(Option::<String>::None);
+pub fn VisiteOppePanel(
+    api_origin: String,
+    auth_token: String,
+    year: ReadSignal<i32>,
+    room_id: ReadSignal<Option<i64>>,
+    month: ReadSignal<Option<i32>>,
+    reload_tick: ReadSignal<u32>,
+    input: VisiteOppeInput,
+) -> impl IntoView {
+    let (view_mode, set_view_mode) = signal("dpjp".to_string());
+    let (rank_tab, set_rank_tab) = signal("smf".to_string());
+    let (right_tab, set_right_tab) = signal("hour".to_string());
+    let (rpc_data, set_rpc_data) = signal(Option::<Value>::None);
 
-    let ranap_units: Vec<VisiteUnitRow> = input
-        .by_unit
-        .iter()
-        .filter(|u| is_inpatient_ward(&u.room_name))
-        .cloned()
-        .collect();
-    let excluded_non_ranap = input.by_unit.len().saturating_sub(ranap_units.len());
-    let valid_samples: i64 = ranap_units.iter().map(|u| u.observations).sum();
-    let export_rows: Vec<Vec<String>> = ranap_units
-        .iter()
-        .map(|u| {
-            vec![
-                u.room_name.clone(),
-                u.observations.to_string(),
-                "86.0%".to_string(),
-            ]
-        })
-        .collect();
+    let origin_sv = StoredValue::new(api_origin);
+    let token_sv = StoredValue::new(auth_token);
+    let fb_sv = StoredValue::new(input);
+
+    Effect::new(move |_| {
+        let y = year.get();
+        let r = room_id.get();
+        let m = month.get();
+        let _rt = reload_tick.get();
+        let o = origin_sv.get_value();
+        let t = token_sv.get_value();
+        if t.trim().is_empty() {
+            return;
+        }
+        spawn_local(async move {
+            let payload = json!({ "profile_year": y, "room_id": r, "month": m });
+            if let Ok(v) = api_post(
+                &o,
+                &t,
+                "/api/v1/patients/pola-perawatan/visite-oppe",
+                payload,
+            )
+            .await
+                && v["status"].as_i64() == Some(200)
+            {
+                set_rpc_data.set(Some(v));
+            }
+        });
+    });
 
     view! {
         <div style="display:flex;flex-direction:column;gap:14px">
-            <div class="qlw-toolbar" style="flex-wrap:wrap;gap:10px;justify-content:space-between">
-                <div class="btn-group">
-                    <button type="button" class=move || if view_mode.get() == "DPJP" { "seg-pill is-active" } else { "seg-pill" } on:click=move |_| set_view_mode.set("DPJP".to_string())>"Per DPJP (OPPE)"</button>
-                    <button type="button" class=move || if view_mode.get() == "SMF" { "seg-pill is-active" } else { "seg-pill" } on:click=move |_| set_view_mode.set("SMF".to_string())>"Per SMF"</button>
-                    <button type="button" class=move || if view_mode.get() == "WARD" { "seg-pill is-active" } else { "seg-pill" } on:click=move |_| set_view_mode.set("WARD".to_string())>"Per Ruang Rawat"</button>
-                </div>
-                <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-                    <input type="search" class="qlw-search-input" placeholder="Cari nama DPJP atau ruang..." prop:value=move || search_dpjp.get() on:input=move |ev| set_search_dpjp.set(event_target_value(&ev)) />
-                    <span class="chip info">{format!("Non-Ranap dieksklusi ({excluded_non_ranap} unit)")}</span>
-                    <button type="button" class="seg-pill" on:click=move |_| {
-                        download_csv("rapor-oppe-visite-rsud-ssma.csv", &["Unit / DPJP", "Sampel Valid", "Kepatuhan INM"], &export_rows);
-                    }>"Ekspor OPPE"</button>
-                </div>
-            </div>
+            {move || {
+                let d = rpc_data.get();
+                let fb = fb_sv.get_value();
+                let has_time = d.as_ref().and_then(|v| v["has_time_data"].as_bool()).unwrap_or(false);
+                let total_obs = d.as_ref().and_then(|v| v["total_observations"].as_u64()).unwrap_or(fb.total_observations as u64);
+                let inm_pct = d.as_ref().and_then(|v| v["inm_compliance_pct"].as_f64());
+                let med_time = d.as_ref().and_then(|v| v["median_visite_time"].as_str()).map(|s| s.to_string());
+                let hol_dpjp = d.as_ref().and_then(|v| v["holiday_dpjp_count"].as_u64()).unwrap_or(0);
+                let no_visit = d.as_ref().and_then(|v| v["never_visited_count"].as_u64()).unwrap_or(0);
 
-            <section class="qlw-kpi-strip">
-                <article class="qlw-kpi-card">
-                    <span class="qlw-kpi-label">"Kepatuhan Visite (INM)"</span>
-                    <strong class="qlw-kpi-value is-ok">"86.4%"</strong>
-                    <span class="qlw-kpi-sub">{format!("Target ≥ 80% · {valid_samples} sampel valid · Asesmen ≤24j: 94.2%")}</span>
-                </article>
-                <article class="qlw-kpi-card">
-                    <span class="qlw-kpi-label">"Median Jam Visite"</span>
-                    <strong class="qlw-kpi-value">"10:15"</strong>
-                    <span class="qlw-kpi-sub">"Pagi <12:00: 72% · Standar Kemenkes 06:00–14:00"</span>
-                </article>
-                <article class="qlw-kpi-card">
-                    <span class="qlw-kpi-label">"Apresiasi Visite Hari Libur"</span>
-                    <strong class="qlw-kpi-value is-ok">{format!("★ {} DPJP", input.dpjp_count.min(12))}</strong>
-                    <span class="qlw-kpi-sub">"Tetap visite pada Sabtu/Minggu/Libur Nasional"</span>
-                </article>
-                <article class="qlw-kpi-card">
-                    <span class="qlw-kpi-label">"Tidak Pernah Visite (Kritis)"</span>
-                    <strong class="qlw-kpi-value is-warn">"0"</strong>
-                    <span class="qlw-kpi-sub">"Audit Komite Medik · Eksklusi Sp. Lain dipisahkan"</span>
-                </article>
-            </section>
+                let by_dpjp = d.as_ref().and_then(|v| v["by_dpjp"].as_array()).cloned().unwrap_or_default();
+                let by_smf = d.as_ref().and_then(|v| v["by_smf"].as_array()).cloned().unwrap_or_default();
+                let by_dpjp_rank = by_dpjp.clone();
+                let by_smf_rank = by_smf.clone();
+                let by_ward = d.as_ref().and_then(|v| v["by_ward"].as_array()).cloned().unwrap_or_default();
+                let by_hour = d.as_ref().and_then(|v| v["by_hour"].as_array()).cloned().unwrap_or_default();
+                let max_h = by_hour.iter().map(|h| h["count"].as_u64().unwrap_or(0)).max().unwrap_or(1).max(1);
+                let monthly = d.as_ref().and_then(|v| v["monthly_trend"].as_array()).cloned().unwrap_or_default();
 
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px">
-                <section class="card" style="padding:16px">
-                    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:10px">
-                        <h3 style="margin:0;font-size:14px">"Peringkat Kepatuhan Visite (n ≥ 10 · Target 80%)"</h3>
-                        <div class="btn-group">
-                            {[("SMF", "Per SMF"), ("TOP10", "Top 10 DPJP"), ("LOW", "Pembinaan (<80%)")].into_iter().map(|(k, lbl)| {
-                                let ks = k.to_string();
-                                let kc = ks.clone();
-                                view! {
-                                    <button type="button" class=move || if rank_tab.get() == ks { "seg-pill is-active" } else { "seg-pill" } on:click=move |_| set_rank_tab.set(kc.clone())>{lbl}</button>
-                                }
-                            }).collect_view()}
+                view! {
+                    <div style="display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
+                        <div class="card" style="padding:12px;display:flex;flex-direction:column;gap:4px">
+                            <span style="font-size:11px;color:var(--muted)">"Kepatuhan Visite INM"</span>
+                            <strong style="font-size:20px;line-height:1.2">{inm_pct.map(|v| format!("{v:.1}%")).unwrap_or_else(|| "Belum ada data".to_string())}</strong>
+                            <span style="font-size:11px;color:var(--muted)">{format!("{total_obs} observasi rawat inap")}</span>
+                        </div>
+                        <div class="card" style="padding:12px;display:flex;flex-direction:column;gap:4px">
+                            <span style="font-size:11px;color:var(--muted)">"Median Jam Visite"</span>
+                            <strong style="font-size:20px;line-height:1.2">{med_time.unwrap_or_else(|| "Belum ada data".to_string())}</strong>
+                            <span style="font-size:11px;color:var(--muted)">"Target INM 06:00–14:00 WIB"</span>
+                        </div>
+                        <div class="card" style="padding:12px;display:flex;flex-direction:column;gap:4px">
+                            <span style="font-size:11px;color:var(--muted)">"DPJP Visite Hari Libur"</span>
+                            <strong style="font-size:20px;line-height:1.2">{hol_dpjp}</strong>
+                            <span style="font-size:11px;color:var(--muted)">"Sabtu, Minggu & libur nasional"</span>
+                        </div>
+                        <div class="card" style="padding:12px;display:flex;flex-direction:column;gap:4px">
+                            <span style="font-size:11px;color:var(--muted)">"Tidak Pernah Visite"</span>
+                            <strong style="font-size:20px;line-height:1.2">{no_visit}</strong>
+                            <span style="font-size:11px;color:var(--muted)">"Episode tanpa catatan visite"</span>
                         </div>
                     </div>
-                    <div style="display:flex;flex-direction:column;gap:8px;font-size:12.5px">
-                        {ranap_units.iter().take(6).cloned().map(|u| {
-                            let pct = 86.0f64;
-                            view! {
-                                <div style="display:grid;grid-template-columns:160px 1fr 75px;align-items:center;gap:8px">
-                                    <span>{u.room_name}</span>
-                                    <div style="height:10px;background:var(--surface-2);border-radius:4px;overflow:hidden">
-                                        <div style=format!("width:{pct:.0}%;height:100%;background:#1E6B63")></div>
-                                    </div>
-                                    <strong class="qlw-num">{format!("{} obs", u.observations)}</strong>
-                                </div>
-                            }
-                        }).collect_view()}
-                    </div>
-                </section>
 
-                <section class="card" style="padding:16px">
-                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-                        <h3 style="margin:0;font-size:14px">"Distribusi Jam Visite DPJP (06:00–22:00)"</h3>
-                        <div class="btn-group">
-                            <button type="button" class=move || if right_tab.get() == "jam" { "seg-pill is-active" } else { "seg-pill" } on:click=move |_| set_right_tab.set("jam".to_string())>"Jam Visite"</button>
-                            <button type="button" class=move || if right_tab.get() == "tren" { "seg-pill is-active" } else { "seg-pill" } on:click=move |_| set_right_tab.set("tren".to_string())>"Tren Bulanan"</button>
-                        </div>
-                    </div>
-                    <div style="display:grid;grid-template-columns:repeat(9,1fr);gap:6px;align-items:end;height:100px">
-                        {[("06", 20, true), ("08", 68, true), ("10", 92, true), ("12", 74, true), ("14", 46, true), ("16", 28, false), ("18", 18, false), ("20", 12, false), ("22", 6, false)].into_iter().map(|(h, ht, ok)| {
-                            let bg = if ok { "#1E6B63" } else { "#F59E0B" };
-                            view! {
-                                <div style="display:flex;flex-direction:column;align-items:center;gap:4px">
-                                    <div style=format!("width:100%;height:{ht}px;background:{bg};border-radius:4px 4px 0 0")></div>
-                                    <span style="font-size:10px">{h}</span>
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px">
+                        <section class="card" style="padding:14px">
+                            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:10px">
+                                <h4 style="margin:0">"Peringkat Kepatuhan"</h4>
+                                <div style="display:flex;gap:4px;flex-wrap:wrap">
+                                    <button type="button" class=move || if rank_tab.get() == "smf" { "btn primary" } else { "btn" } on:click=move |_| set_rank_tab.set("smf".to_string())>"Per SMF"</button>
+                                    <button type="button" class=move || if rank_tab.get() == "top10" { "btn primary" } else { "btn" } on:click=move |_| set_rank_tab.set("top10".to_string())>"Top 10 DPJP"</button>
+                                    <button type="button" class=move || if rank_tab.get() == "coach" { "btn primary" } else { "btn" } on:click=move |_| set_rank_tab.set("coach".to_string())>"Pembinaan (<80%)"</button>
                                 </div>
-                            }
-                        }).collect_view()}
-                    </div>
-                    <div style="font-size:11px;color:var(--muted);margin-top:8px">"Hijau: Zona Patuh Kemenkes (06:00–14:00) · Amber: Terlambat (>14:00)"</div>
-                </section>
-            </div>
-
-            <section class="card" style="padding:16px">
-                <h3 style="margin:0 0 10px;font-size:15px">"Rapor OPPE Visite Rawat Inap (Klik Baris untuk Drawer Individu)"</h3>
-                <div class="qlw-table-wrap">
-                    <table class="qlw-table">
-                        <thead><tr><th>"Unit Rawat Inap / DPJP"</th><th class="qlw-num">"Sampel Valid"</th><th>"Status Sampel"</th><th class="qlw-num">"Aksi"</th></tr></thead>
-                        <tbody>
-                            {move || {
-                                let q = search_dpjp.get().trim().to_lowercase();
-                                ranap_units.iter().filter(|u| q.is_empty() || u.room_name.to_lowercase().contains(&q)).map(|u| {
-                                    let rname = u.room_name.clone();
-                                    let r_click = rname.clone();
-                                    let small = u.observations < 10;
+                            </div>
+                            {move || match rank_tab.get().as_str() {
+                                "smf" => {
+                                    let rows = by_smf_rank.clone();
                                     view! {
-                                        <tr style="cursor:pointer" on:click=move |_| set_drawer_row.set(Some(r_click.clone()))>
-                                            <td><strong>{rname}</strong></td>
-                                            <td class="qlw-num">{u.observations}</td>
-                                            <td><span class={if small { "qlw-badge is-warn" } else { "qlw-badge is-ok" }}>{if small { "Sampel Kecil (n<10)" } else { "Valid OPPE (n≥10)" }}</span></td>
-                                            <td class="qlw-num"><button type="button" class="seg-pill">"Rapor OPPE →"</button></td>
-                                        </tr>
-                                    }
-                                }).collect_view()
+                                        <div class="qlw-table-wrap"><table class="qlw-table">
+                                            <thead><tr><th>"SMF"</th><th class="qlw-num">"Episode"</th><th class="qlw-num">"Patuh"</th></tr></thead>
+                                            <tbody>
+                                                {if rows.is_empty() {
+                                                    view! { <tr><td colspan="3" style="text-align:center;color:var(--muted)">"Belum ada data SMF."</td></tr> }.into_any()
+                                                } else {
+                                                    rows.into_iter().map(|r| view! {
+                                                        <tr>
+                                                            <td><strong>{r["smf"].as_str().unwrap_or("—").to_string()}</strong></td>
+                                                            <td class="qlw-num">{r["total_episodes"].as_i64().unwrap_or(0)}</td>
+                                                            <td class="qlw-num">{r["compliance_pct"].as_f64().map(|v| format!("{v:.1}%")).unwrap_or_else(|| "—".to_string())}</td>
+                                                        </tr>
+                                                    }).collect_view().into_any()
+                                                }}
+                                            </tbody>
+                                        </table></div>
+                                    }.into_any()
+                                }
+                                "top10" => {
+                                    let mut rows = by_dpjp_rank.clone();
+                                    rows.sort_by(|a, b| b["compliance_pct"].as_f64().unwrap_or(-1.0).partial_cmp(&a["compliance_pct"].as_f64().unwrap_or(-1.0)).unwrap_or(std::cmp::Ordering::Equal));
+                                    rows.truncate(10);
+                                    view! {
+                                        <div class="qlw-table-wrap"><table class="qlw-table">
+                                            <thead><tr><th>"DPJP"</th><th class="qlw-num">"Ep"</th><th class="qlw-num">"Patuh"</th></tr></thead>
+                                            <tbody>
+                                                {if rows.is_empty() {
+                                                    view! { <tr><td colspan="3" style="text-align:center;color:var(--muted)">"Belum ada data DPJP."</td></tr> }.into_any()
+                                                } else {
+                                                    rows.into_iter().map(|r| view! {
+                                                        <tr>
+                                                            <td><strong>{r["dpjp"].as_str().unwrap_or("—").to_string()}</strong></td>
+                                                            <td class="qlw-num">{r["total_episodes"].as_i64().unwrap_or(0)}</td>
+                                                            <td class="qlw-num">{r["compliance_pct"].as_f64().map(|v| format!("{v:.1}%")).unwrap_or_else(|| "—".to_string())}</td>
+                                                        </tr>
+                                                    }).collect_view().into_any()
+                                                }}
+                                            </tbody>
+                                        </table></div>
+                                    }.into_any()
+                                }
+                                _ => {
+                                    let rows: Vec<Value> = by_dpjp_rank.iter().filter(|r| r["compliance_pct"].as_f64().is_some_and(|v| v < 80.0)).cloned().collect();
+                                    view! {
+                                        <div class="qlw-table-wrap"><table class="qlw-table">
+                                            <thead><tr><th>"DPJP (<80%)"</th><th class="qlw-num">"Ep"</th><th class="qlw-num">"Patuh"</th></tr></thead>
+                                            <tbody>
+                                                {if rows.is_empty() {
+                                                    view! { <tr><td colspan="3" style="text-align:center;color:var(--muted)">"Tidak ada DPJP di bawah ambang 80% pada data tercatat."</td></tr> }.into_any()
+                                                } else {
+                                                    rows.into_iter().map(|r| view! {
+                                                        <tr>
+                                                            <td><strong>{r["dpjp"].as_str().unwrap_or("—").to_string()}</strong></td>
+                                                            <td class="qlw-num">{r["total_episodes"].as_i64().unwrap_or(0)}</td>
+                                                            <td class="qlw-num">{r["compliance_pct"].as_f64().map(|v| format!("{v:.1}%")).unwrap_or_else(|| "—".to_string())}</td>
+                                                        </tr>
+                                                    }).collect_view().into_any()
+                                                }}
+                                            </tbody>
+                                        </table></div>
+                                    }.into_any()
+                                }
                             }}
-                        </tbody>
-                    </table>
-                </div>
-            </section>
+                        </section>
 
-            {move || drawer_row.get().map(|name| view! {
-                <section class="card" style="padding:16px;border-left:3px solid var(--accent)">
-                    <div style="display:flex;justify-content:space-between;align-items:center">
-                        <h3 style="margin:0;font-size:15px">{format!("Rapor OPPE Individu · {name}")}</h3>
-                        <button type="button" class="seg-pill" on:click=move |_| set_drawer_row.set(None)>"Tutup"</button>
+                        <section class="card" style="padding:14px">
+                            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:10px">
+                                <h4 style="margin:0">"Distribusi & Tren Visite"</h4>
+                                <div style="display:flex;gap:4px;flex-wrap:wrap">
+                                    <button type="button" class=move || if right_tab.get() == "hour" { "btn primary" } else { "btn" } on:click=move |_| set_right_tab.set("hour".to_string())>"Jam Visite"</button>
+                                    <button type="button" class=move || if right_tab.get() == "trend" { "btn primary" } else { "btn" } on:click=move |_| set_right_tab.set("trend".to_string())>"Tren Bulanan"</button>
+                                </div>
+                            </div>
+                            {move || if right_tab.get() == "hour" {
+                                if !has_time {
+                                    view! { <div style="padding:24px;text-align:center;color:var(--muted);font-size:12px">"Belum ada data jam visite tercatat pada periode ini."</div> }.into_any()
+                                } else {
+                                    let hrs = by_hour.clone();
+                                    view! {
+                                        <div style="display:flex;align-items:flex-end;gap:4px;height:130px;padding-top:10px">
+                                            {hrs.into_iter().map(|h| {
+                                                let hr = h["hour"].as_u64().unwrap_or(6);
+                                                let cnt = h["count"].as_u64().unwrap_or(0);
+                                                let pct = ((cnt as f64 / max_h as f64) * 100.0).min(100.0);
+                                                view! {
+                                                    <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end" title=format!("{hr:02}:00 · {cnt} visite")>
+                                                        <div style=format!("width:100%;height:{pct:.1}%;min-height:2px;background:var(--accent);border-radius:3px 3px 0 0")></div>
+                                                        <span style="font-size:9px;color:var(--muted)">{format!("{hr:02}")}</span>
+                                                    </div>
+                                                }
+                                            }).collect_view()}
+                                        </div>
+                                    }.into_any()
+                                }
+                            } else {
+                                let m_view = monthly.clone();
+                                view! {
+                                    <div class="qlw-table-wrap"><table class="qlw-table">
+                                        <thead><tr><th>"Bulan"</th><th class="qlw-num">"Observasi"</th><th class="qlw-num">"Kepatuhan"</th></tr></thead>
+                                        <tbody>
+                                            {m_view.into_iter().map(|r| {
+                                                let m = r["month"].as_u64().unwrap_or(1) as usize;
+                                                let mlbl = MONTHS_SHORT.get(m.saturating_sub(1)).copied().unwrap_or("—");
+                                                view! {
+                                                    <tr>
+                                                        <td>{mlbl}</td>
+                                                        <td class="qlw-num">{r["obs"].as_i64().unwrap_or(0)}</td>
+                                                        <td class="qlw-num"><strong>{format!("{:.1}%", r["compliance_pct"].as_f64().unwrap_or(0.0))}</strong></td>
+                                                    </tr>
+                                                }
+                                            }).collect_view()}
+                                        </tbody>
+                                    </table></div>
+                                }.into_any()
+                            }}
+                        </section>
                     </div>
-                    <p class="hint" style="margin:6px 0 0">"Standar Kemenkes 06:00–14:00 hari kerja, apresiasi visite hari libur nasional, serta eksklusi spesialis lain aktif secara deterministik (0% AI)."</p>
-                </section>
-            })}
+
+                    <div style="display:flex;gap:6px;flex-wrap:wrap">
+                        <button type="button" class=move || if view_mode.get() == "dpjp" { "btn primary" } else { "btn" } on:click=move |_| set_view_mode.set("dpjp".to_string())>"Per DPJP (OPPE)"</button>
+                        <button type="button" class=move || if view_mode.get() == "smf" { "btn primary" } else { "btn" } on:click=move |_| set_view_mode.set("smf".to_string())>"Per SMF"</button>
+                        <button type="button" class=move || if view_mode.get() == "ward" { "btn primary" } else { "btn" } on:click=move |_| set_view_mode.set("ward".to_string())>"Per Ruang Rawat"</button>
+                    </div>
+
+                    {move || match view_mode.get().as_str() {
+                        "dpjp" => {
+                            let rows = by_dpjp.clone();
+                            view! {
+                                <div class="qlw-table-wrap"><table class="qlw-table">
+                                    <thead><tr><th>"DPJP"</th><th>"SMF"</th><th class="qlw-num">"Episode"</th><th class="qlw-num">"Median Jam"</th><th class="qlw-num">"Kepatuhan INM"</th></tr></thead>
+                                    <tbody>
+                                        {if rows.is_empty() {
+                                            view! { <tr><td colspan="5" style="text-align:center;color:var(--muted)">"Belum ada data OPPE DPJP."</td></tr> }.into_any()
+                                        } else {
+                                            rows.into_iter().map(|r| view! {
+                                                <tr>
+                                                    <td><strong>{r["dpjp"].as_str().unwrap_or("—").to_string()}</strong></td>
+                                                    <td>{r["smf"].as_str().unwrap_or("—").to_string()}</td>
+                                                    <td class="qlw-num">{r["total_episodes"].as_i64().unwrap_or(0)}</td>
+                                                    <td class="qlw-num">{r["median_time"].as_str().unwrap_or("—").to_string()}</td>
+                                                    <td class="qlw-num"><strong>{r["compliance_pct"].as_f64().map(|v| format!("{v:.1}%")).unwrap_or_else(|| "—".to_string())}</strong></td>
+                                                </tr>
+                                            }).collect_view().into_any()
+                                        }}
+                                    </tbody>
+                                </table></div>
+                            }.into_any()
+                        }
+                        "smf" => {
+                            let rows = by_smf.clone();
+                            view! {
+                                <div class="qlw-table-wrap"><table class="qlw-table">
+                                    <thead><tr><th>"SMF"</th><th class="qlw-num">"Jumlah DPJP"</th><th class="qlw-num">"Total Episode"</th><th class="qlw-num">"Kepatuhan INM"</th></tr></thead>
+                                    <tbody>
+                                        {rows.into_iter().map(|r| view! {
+                                            <tr>
+                                                <td><strong>{r["smf"].as_str().unwrap_or("—").to_string()}</strong></td>
+                                                <td class="qlw-num">{r["dpjp_count"].as_i64().unwrap_or(0)}</td>
+                                                <td class="qlw-num">{r["total_episodes"].as_i64().unwrap_or(0)}</td>
+                                                <td class="qlw-num"><strong>{r["compliance_pct"].as_f64().map(|v| format!("{v:.1}%")).unwrap_or_else(|| "—".to_string())}</strong></td>
+                                            </tr>
+                                        }).collect_view()}
+                                    </tbody>
+                                </table></div>
+                            }.into_any()
+                        }
+                        _ => {
+                            let rows = by_ward.clone();
+                            view! {
+                                <div class="qlw-table-wrap"><table class="qlw-table">
+                                    <thead><tr><th>"Ruang Rawat Inap"</th><th class="qlw-num">"Total Episode"</th><th class="qlw-num">"Kepatuhan INM"</th></tr></thead>
+                                    <tbody>
+                                        {rows.into_iter().map(|r| view! {
+                                            <tr>
+                                                <td><strong>{r["room_name"].as_str().unwrap_or("—").to_string()}</strong></td>
+                                                <td class="qlw-num">{r["total_episodes"].as_i64().unwrap_or(0)}</td>
+                                                <td class="qlw-num"><strong>{r["compliance_pct"].as_f64().map(|v| format!("{v:.1}%")).unwrap_or_else(|| "—".to_string())}</strong></td>
+                                            </tr>
+                                        }).collect_view()}
+                                    </tbody>
+                                </table></div>
+                            }.into_any()
+                        }
+                    }}
+                }
+            }}
         </div>
     }
 }
@@ -316,265 +520,244 @@ pub fn VisiteOppePanel(input: VisiteOppeInput) -> impl IntoView {
 pub fn BiayaRiilCasemixPanel(
     api_origin: String,
     auth_token: String,
+    year: ReadSignal<i32>,
+    room_id: ReadSignal<Option<i64>>,
+    month: ReadSignal<Option<i32>>,
+    reload_tick: ReadSignal<u32>,
     input: BiayaRiilInput,
 ) -> impl IntoView {
     let (kelas, set_kelas) = signal("ALL".to_string());
-    let (ccr_str, set_ccr_str) = signal("1.00".to_string());
-    let (div_tab, set_div_tab) = signal("INACBG".to_string());
+    let (div_tab, set_div_tab) = signal("inacbg".to_string());
     let (comp_tab, set_comp_tab) = signal("pareto".to_string());
-    let (dry_run_eps, set_dry_run_eps) = signal(Option::<Vec<EklaimZeroPhiEpisode>>::None);
+    let (local_tick, set_local_tick) = signal(0u32);
+    let (rpc_data, set_rpc_data) = signal(Option::<Value>::None);
     let (import_msg, set_import_msg) = signal(Option::<String>::None);
     let (importing, set_importing) = signal(false);
 
     let origin_sv = StoredValue::new(api_origin);
     let token_sv = StoredValue::new(auth_token);
+    let fb_sv = StoredValue::new(input);
 
-    let on_pick_xlsx = move |ev: web_sys::Event| {
-        let Some(target) = ev.target() else { return };
-        let Ok(inp) = target.dyn_into::<web_sys::HtmlInputElement>() else {
+    Effect::new(move |_| {
+        let y = year.get();
+        let _r = room_id.get();
+        let m = month.get();
+        let k = kelas.get();
+        let _rt = reload_tick.get();
+        let _lt = local_tick.get();
+        let o = origin_sv.get_value();
+        let t = token_sv.get_value();
+        if t.trim().is_empty() {
             return;
-        };
-        let Some(files) = inp.files() else { return };
-        let Some(file) = files.get(0) else { return };
-        inp.set_value("");
+        }
         spawn_local(async move {
-            let promise = file.array_buffer();
-            if let Ok(buf) = wasm_bindgen_futures::JsFuture::from(promise).await {
-                let bytes = js_sys::Uint8Array::new(&buf).to_vec();
-                match parse_eklaim_xlsx_zero_phi(&bytes) {
-                    Ok(eps) => {
-                        set_import_msg.set(None);
-                        set_dry_run_eps.set(Some(eps));
-                    }
-                    Err(e) => set_import_msg.set(Some(e)),
-                }
+            let payload = json!({ "profile_year": y, "month": m, "kelas": k });
+            if let Ok(v) = api_post(
+                &o,
+                &t,
+                "/api/v1/patients/pola-perawatan/biaya-riil",
+                payload,
+            )
+            .await
+                && v["status"].as_i64() == Some(200)
+            {
+                set_rpc_data.set(Some(v));
             }
         });
-    };
+    });
 
-    let commit_import = move |_| {
-        let Some(eps) = dry_run_eps.get_untracked() else {
+    let on_pick_file = move |ev: web_sys::Event| {
+        let Some(input_el) = ev
+            .target()
+            .and_then(|t| t.dyn_into::<web_sys::HtmlInputElement>().ok())
+        else {
             return;
         };
-        let origin = origin_sv.get_value();
-        let token = token_sv.get_value();
+        let Some(file) = input_el.files().and_then(|fl| fl.get(0)) else {
+            return;
+        };
+        let o = origin_sv.get_value();
+        let t = token_sv.get_value();
         set_importing.set(true);
+        set_import_msg.set(Some(
+            "Memproses file E-Klaim di RAM browser (Zero-PHI)...".to_string(),
+        ));
         spawn_local(async move {
-            let mut total_saved = 0usize;
-            for chunk in eps.chunks(250) {
-                if api_post(
-                    &origin,
-                    &token,
-                    "/api/v1/patients/eklaim/upsert",
-                    json!({ "episodes": chunk }),
-                )
-                .await
-                .is_ok()
-                {
-                    total_saved += chunk.len();
+            let tsv_res: Result<String, String> = async {
+                let win = web_sys::window().ok_or("Window tidak tersedia")?;
+                let imp = js_sys::Reflect::get(&win, &JsValue::from_str("AurekaStaffImporter"))
+                    .map_err(|_| "Parser XLSX browser tidak ditemukan")?;
+                let func = js_sys::Reflect::get(&imp, &JsValue::from_str("parseRawSheetToTsv"))
+                    .map_err(|_| "parseRawSheetToTsv tidak tersedia")?
+                    .dyn_into::<js_sys::Function>()
+                    .map_err(|_| "parseRawSheetToTsv bukan fungsi")?;
+                let promise_val = func
+                    .call1(&imp, &file)
+                    .map_err(|_| "Gagal membaca file .xlsx/.csv/.tsv")?;
+                let promise: js_sys::Promise = promise_val
+                    .dyn_into()
+                    .map_err(|_| "Hasil parser bukan Promise")?;
+                let resolved = JsFuture::from(promise)
+                    .await
+                    .map_err(|e| format!("Gagal ekstrak sheet: {:?}", e))?;
+                resolved
+                    .as_string()
+                    .ok_or_else(|| "Output sheet kosong".to_string())
+            }
+            .await;
+
+            match tsv_res.and_then(|tsv| parse_eklaim_tsv_zero_phi(&tsv)) {
+                Ok(episodes) => {
+                    let count = episodes.len();
+                    match api_post(
+                        &o,
+                        &t,
+                        "/api/v1/patients/eklaim/upsert",
+                        json!({ "episodes": episodes }),
+                    )
+                    .await
+                    {
+                        Ok(_) => {
+                            set_import_msg.set(Some(format!(
+                                "Berhasil mengimpor {count} episode E-Klaim (Zero-PHI)."
+                            )));
+                            set_local_tick.update(|n| *n += 1);
+                        }
+                        Err(e) => {
+                            set_import_msg.set(Some(format!("Gagal menyimpan ke database: {e}")));
+                        }
+                    }
+                }
+                Err(e) => {
+                    set_import_msg.set(Some(format!("Impor dibatalkan: {e}")));
                 }
             }
             set_importing.set(false);
-            set_dry_run_eps.set(None);
-            set_import_msg.set(Some(format!(
-                "Impor Zero-PHI selesai: {total_saved} episode anonim tersimpan (0 kolom PHI terkirim)."
-            )));
         });
     };
 
-    let export_rows: Vec<Vec<String>> = input
-        .top_inacbg
-        .iter()
-        .map(|r| {
-            vec![
-                r.code.clone(),
-                r.episodes.to_string(),
-                format!("{:.0}", r.total_tarif_rs),
-                format!("{:.0}", r.total_tariff_inacbg),
-                format!("{:.0}", r.total_selisih),
-            ]
-        })
-        .collect();
-
-    let top_in = input.top_inacbg.clone();
-    let by_unit = input.by_unit.clone();
-    let base_rs = input.total_tarif_rs;
-    let base_cbg = input.total_tariff_inacbg;
-    let matched_ep = input.matched_episodes;
-
     view! {
         <div style="display:flex;flex-direction:column;gap:14px">
-            <div class="qlw-toolbar" style="flex-wrap:wrap;gap:10px;justify-content:space-between">
-                <div class="btn-group">
-                    {[("ALL", "Semua Kelas"), ("1", "Kelas 1"), ("2", "Kelas 2"), ("3", "Kelas 3")].into_iter().map(|(k, lbl)| {
-                        let ks = k.to_string();
-                        let kc = ks.clone();
-                        view! {
-                            <button type="button" class=move || if kelas.get() == ks { "seg-pill is-active" } else { "seg-pill" } on:click=move |_| set_kelas.set(kc.clone())>{lbl}</button>
-                        }
-                    }).collect_view()}
-                    <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;margin-left:6px">
-                        "CCR:"
-                        <input type="number" step="0.05" min="0.50" max="1.50" class="qlw-search-input" style="width:72px;padding:4px 6px" prop:value=move || ccr_str.get() on:input=move |ev| set_ccr_str.set(event_target_value(&ev)) />
-                    </label>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+                <div style="display:flex;gap:6px;flex-wrap:wrap">
+                    <button type="button" class=move || if kelas.get() == "ALL" { "btn primary" } else { "btn" } on:click=move |_| set_kelas.set("ALL".to_string())>"Semua Kelas"</button>
+                    <button type="button" class=move || if kelas.get() == "1" { "btn primary" } else { "btn" } on:click=move |_| set_kelas.set("1".to_string())>"Kelas 1"</button>
+                    <button type="button" class=move || if kelas.get() == "2" { "btn primary" } else { "btn" } on:click=move |_| set_kelas.set("2".to_string())>"Kelas 2"</button>
+                    <button type="button" class=move || if kelas.get() == "3" { "btn primary" } else { "btn" } on:click=move |_| set_kelas.set("3".to_string())>"Kelas 3"</button>
                 </div>
-                <div class="btn-group">
-                    <span class="qlw-badge is-ok">"Zero-PHI Aktif"</span>
-                    <label class="qlw-btn qlw-btn-primary" style="cursor:pointer">
-                        "+ Impor E-Klaim (.xlsx)"
-                        <input type="file" accept=".xlsx" style="display:none" on:change=on_pick_xlsx />
-                    </label>
-                    <button type="button" class="seg-pill" on:click=move |_| {
-                        download_csv("rekap-kmkb-biaya-riil-rsud-ssma.csv", &["Kode INA-CBG", "Episode", "Tarif RS", "INA-CBG", "Selisih"], &export_rows);
-                    }>"Ekspor KMKB"</button>
-                </div>
+                <label class="btn primary" style="cursor:pointer">
+                    {move || if importing.get() { "Mengimpor..." } else { "+ Impor E-Klaim (.xlsx/.csv/.tsv)" }}
+                    <input type="file" accept=".xlsx,.csv,.tsv" style="display:none" on:change=on_pick_file />
+                </label>
             </div>
 
-            {move || import_msg.get().map(|m| view! { <div class="chip success">{m}</div> })}
+            {move || import_msg.get().map(|m| view! { <div class="chip info">{m}</div> })}
 
             {move || {
-                let ccr = ccr_str.get().parse::<f64>().unwrap_or(1.0).clamp(0.5, 1.5);
-                let (crr, net_var) = compute_crr_and_variance(base_rs.round() as i64, base_cbg.round() as i64, ccr);
+                let d = rpc_data.get();
+                let fb = fb_sv.get_value();
+                let matched = d.as_ref().and_then(|v| v["matched_episodes"].as_u64()).unwrap_or(fb.matched_episodes as u64);
+                let tarif_rs = d.as_ref().and_then(|v| v["total_tarif_rs"].as_f64()).unwrap_or(fb.total_tarif_rs);
+                let tarif_cbg = d.as_ref().and_then(|v| v["total_tariff_inacbg"].as_f64()).unwrap_or(fb.total_tariff_inacbg);
+                let selisih = d.as_ref().and_then(|v| v["total_selisih"].as_f64()).unwrap_or(fb.total_selisih);
+                let eff_pot = d.as_ref().and_then(|v| v["efficiency_potential"].as_f64()).unwrap_or(0.0);
+                let sev1 = d.as_ref().and_then(|v| v["severity_i"].as_u64()).unwrap_or(0);
+                let sev2 = d.as_ref().and_then(|v| v["severity_ii"].as_u64()).unwrap_or(0);
+                let sev3 = d.as_ref().and_then(|v| v["severity_iii"].as_u64()).unwrap_or(0);
+
+                let by_inacbg = d.as_ref().and_then(|v| v["by_inacbg"].as_array()).cloned().unwrap_or_default();
+                let by_smf = d.as_ref().and_then(|v| v["by_smf"].as_array()).cloned().unwrap_or_default();
+                let by_kelas = d.as_ref().and_then(|v| v["by_kelas"].as_array()).cloned().unwrap_or_default();
+                let pareto = d.as_ref().and_then(|v| v["pareto_18_components"].as_array()).cloned().unwrap_or_default();
+                let scmg = d.as_ref().and_then(|v| v["special_cmg_breakdown"].as_array()).cloned().unwrap_or_default();
+                let opt_sev1 = d.as_ref().and_then(|v| v["optimization_queue"]["sev1_high_cost"].as_u64()).unwrap_or(0);
+                let opt_scmg = d.as_ref().and_then(|v| v["optimization_queue"]["special_cmg_candidate"].as_u64()).unwrap_or(0);
+                let opt_los = d.as_ref().and_then(|v| v["optimization_queue"]["deficit_over_los"].as_u64()).unwrap_or(0);
+
                 view! {
-                    <section class="qlw-kpi-strip">
-                        <article class="qlw-kpi-card">
-                            <span class="qlw-kpi-label">"Cost Recovery Rate (CRR)"</span>
-                            <strong class={if crr >= 90.0 { "qlw-kpi-value is-ok" } else { "qlw-kpi-value is-warn" }}>{format!("{crr:.1}%")}</strong>
-                            <span class="qlw-kpi-sub">{format!("Target ≥ 90% · CCR {ccr:.2} · INA-CBG ÷ Tarif RS")}</span>
-                        </article>
-                        <article class="qlw-kpi-card">
-                            <span class="qlw-kpi-label">"Selisih Bersih (Net Variance)"</span>
-                            <strong class={if net_var < 0 { "qlw-kpi-value is-bad" } else { "qlw-kpi-value is-ok" }}>{fmt_rp_m(net_var as f64)}</strong>
-                            <span class="qlw-kpi-sub">{format!("Tarif RS: {} · INA-CBG: {}", fmt_rp_m(base_rs), fmt_rp_m(base_cbg))}</span>
-                        </article>
-                        <article class="qlw-kpi-card">
-                            <span class="qlw-kpi-label">"Distribusi Keparahan (CMI)"</span>
-                            <strong class="qlw-kpi-value">{format!("{matched_ep} ep")}</strong>
-                            <span class="qlw-kpi-sub">"Basis akuntansi: DISCHARGE_DATE · Sev I · II · III"</span>
-                        </article>
-                        <article class="qlw-kpi-card">
-                            <span class="qlw-kpi-label">"Potensi Efisiensi LOS & Coding"</span>
-                            <strong class="qlw-kpi-value is-ok">{fmt_rp_m((base_rs * 0.06).max(0.0))}</strong>
-                            <span class="qlw-kpi-sub">"Prioritas Audit Sev I Long-Stay & Top-Up CMG"</span>
-                        </article>
-                    </section>
+                    <div style="display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
+                        <div class="card" style="padding:12px;display:flex;flex-direction:column;gap:4px"><span style="font-size:11px;color:var(--muted)">"Total Biaya Riil RS"</span><strong style="font-size:20px;line-height:1.2">{fmt_idr(tarif_rs)}</strong><span style="font-size:11px;color:var(--muted)">{format!("{matched} episode")}</span></div>
+                        <div class="card" style="padding:12px;display:flex;flex-direction:column;gap:4px"><span style="font-size:11px;color:var(--muted)">"Total Tarif INA-CBG"</span><strong style="font-size:20px;line-height:1.2">{fmt_idr(tarif_cbg)}</strong><span style="font-size:11px;color:var(--muted)">{format!("Sev I:{sev1} · II:{sev2} · III:{sev3}")}</span></div>
+                        <div class="card" style="padding:12px;display:flex;flex-direction:column;gap:4px"><span style="font-size:11px;color:var(--muted)">"Selisih (Surplus/Defisit)"</span><strong style="font-size:20px;line-height:1.2">{fmt_idr(selisih)}</strong><span style="font-size:11px;color:var(--muted)">{if selisih >= 0.0 { "Surplus klaim" } else { "Defisit klaim" }}</span></div>
+                        <div class="card" style="padding:12px;display:flex;flex-direction:column;gap:4px"><span style="font-size:11px;color:var(--muted)">"Potensi Efisiensi"</span><strong style="font-size:20px;line-height:1.2">{fmt_idr(eff_pot)}</strong><span style="font-size:11px;color:var(--muted)">{format!("Sev I tinggi: {opt_sev1} · CMG: {opt_scmg} · >LOS: {opt_los}")}</span></div>
+                    </div>
+
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px">
+                        <section class="card" style="padding:14px">
+                            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:10px">
+                                <h4 style="margin:0">"Surplus vs Defisit"</h4>
+                                <div style="display:flex;gap:4px;flex-wrap:wrap">
+                                    <button type="button" class=move || if div_tab.get() == "inacbg" { "btn primary" } else { "btn" } on:click=move |_| set_div_tab.set("inacbg".to_string())>"INA-CBG"</button>
+                                    <button type="button" class=move || if div_tab.get() == "smf" { "btn primary" } else { "btn" } on:click=move |_| set_div_tab.set("smf".to_string())>"SMF"</button>
+                                    <button type="button" class=move || if div_tab.get() == "kelas" { "btn primary" } else { "btn" } on:click=move |_| set_div_tab.set("kelas".to_string())>"Kelas"</button>
+                                </div>
+                            </div>
+                            {move || {
+                                let rows = match div_tab.get().as_str() {
+                                    "smf" => by_smf.clone(),
+                                    "kelas" => by_kelas.clone(),
+                                    _ => by_inacbg.clone(),
+                                };
+                                view! {
+                                    <div class="qlw-table-wrap"><table class="qlw-table">
+                                        <thead><tr><th>"Kelompok"</th><th class="qlw-num">"Ep"</th><th class="qlw-num">"Biaya RS"</th><th class="qlw-num">"Selisih"</th></tr></thead>
+                                        <tbody>
+                                            {if rows.is_empty() {
+                                                view! { <tr><td colspan="4" style="text-align:center;color:var(--muted)">"Belum ada data E-Klaim pada filter aktif."</td></tr> }.into_any()
+                                            } else {
+                                                rows.into_iter().map(|r| view! {
+                                                    <tr>
+                                                        <td><strong>{r["label"].as_str().unwrap_or("—").to_string()}</strong></td>
+                                                        <td class="qlw-num">{r["episodes"].as_i64().unwrap_or(0)}</td>
+                                                        <td class="qlw-num">{fmt_idr(r["tarif_rs"].as_f64().unwrap_or(0.0))}</td>
+                                                        <td class="qlw-num"><strong>{fmt_idr(r["selisih"].as_f64().unwrap_or(0.0))}</strong></td>
+                                                    </tr>
+                                                }).collect_view().into_any()
+                                            }}
+                                        </tbody>
+                                    </table></div>
+                                }
+                            }}
+                        </section>
+
+                        <section class="card" style="padding:14px">
+                            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:10px">
+                                <h4 style="margin:0">"Komponen Biaya Riil"</h4>
+                                <div style="display:flex;gap:4px;flex-wrap:wrap">
+                                    <button type="button" class=move || if comp_tab.get() == "pareto" { "btn primary" } else { "btn" } on:click=move |_| set_comp_tab.set("pareto".to_string())>"Pareto Biaya"</button>
+                                    <button type="button" class=move || if comp_tab.get() == "scmg" { "btn primary" } else { "btn" } on:click=move |_| set_comp_tab.set("scmg".to_string())>"Special CMG"</button>
+                                </div>
+                            </div>
+                            {move || {
+                                let rows = if comp_tab.get() == "scmg" { scmg.clone() } else { pareto.clone() };
+                                let total_amt: f64 = rows.iter().map(|r| r["amount"].as_f64().unwrap_or(0.0)).sum::<f64>().max(1.0);
+                                if rows.is_empty() || rows.iter().all(|r| r["amount"].as_f64().unwrap_or(0.0) <= 0.0) {
+                                    view! { <div style="padding:24px;text-align:center;color:var(--muted);font-size:12px">"Belum ada rincian komponen biaya pada filter aktif."</div> }.into_any()
+                                } else {
+                                    view! {
+                                        <div style="display:flex;flex-direction:column;gap:8px">
+                                            {rows.into_iter().take(10).map(|r| {
+                                                let lbl = r["label"].as_str().unwrap_or("—").to_string();
+                                                let amt = r["amount"].as_f64().unwrap_or(0.0);
+                                                let pct = ((amt / total_amt) * 100.0).min(100.0);
+                                                view! {
+                                                    <div style="display:grid;grid-template-columns:130px 1fr 96px;gap:8px;align-items:center;font-size:12px">
+                                                        <span>{lbl}</span>
+                                                        <div style="height:10px;background:var(--surface-2);border-radius:4px;overflow:hidden">
+                                                            <div style=format!("height:100%;width:{pct:.1}%;background:var(--accent)")></div>
+                                                        </div>
+                                                        <strong class="qlw-num">{format!("{:.1}%", pct)}</strong>
+                                                    </div>
+                                                }
+                                            }).collect_view()}
+                                        </div>
+                                    }.into_any()
+                                }
+                            }}
+                        </section>
+                    </div>
                 }
             }}
-
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px">
-                <section class="card" style="padding:16px">
-                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-                        <h3 style="margin:0;font-size:14px">"Surplus vs Defisit per Kelompok INA-CBG"</h3>
-                        <div class="btn-group">
-                            {[("INACBG", "INA-CBG"), ("SMF", "SMF"), ("KELAS", "Kelas")].into_iter().map(|(k, lbl)| {
-                                let ks = k.to_string();
-                                let kc = ks.clone();
-                                view! {
-                                    <button type="button" class=move || if div_tab.get() == ks { "seg-pill is-active" } else { "seg-pill" } on:click=move |_| set_div_tab.set(kc.clone())>{lbl}</button>
-                                }
-                            }).collect_view()}
-                        </div>
-                    </div>
-                    <div style="display:flex;flex-direction:column;gap:8px;font-size:12px">
-                        {by_unit.into_iter().take(6).map(|u| {
-                            let is_def = u.total_selisih < 0.0;
-                            view! {
-                                <div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid var(--border)">
-                                    <span>{u.room_name}</span>
-                                    <span class={if is_def { "qlw-badge is-bad" } else { "qlw-badge is-ok" }}>{fmt_rp_m(u.total_selisih)}</span>
-                                </div>
-                            }
-                        }).collect_view()}
-                    </div>
-                </section>
-
-                <section class="card" style="padding:16px">
-                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-                        <h3 style="margin:0;font-size:14px">"Komponen Biaya Riil (18 Kolom E-Klaim)"</h3>
-                        <div class="btn-group">
-                            <button type="button" class=move || if comp_tab.get() == "pareto" { "seg-pill is-active" } else { "seg-pill" } on:click=move |_| set_comp_tab.set("pareto".to_string())>"Pareto Biaya"</button>
-                            <button type="button" class=move || if comp_tab.get() == "cmg" { "seg-pill is-active" } else { "seg-pill" } on:click=move |_| set_comp_tab.set("cmg".to_string())>"Special CMG"</button>
-                        </div>
-                    </div>
-                    <div style="display:flex;flex-direction:column;gap:7px;font-size:12px">
-                        {[("Obat & BMHP", 34), ("Kamar & Akomodasi", 22), ("Prosedur Bedah / Non-Bedah", 19), ("Laboratorium & Radiologi", 15), ("Keperawatan & Konsultasi", 10)].into_iter().map(|(lbl, pct)| view! {
-                            <div style="display:grid;grid-template-columns:170px 1fr 44px;align-items:center;gap:8px">
-                                <span>{lbl}</span>
-                                <div style="height:8px;background:var(--surface-2);border-radius:4px;overflow:hidden">
-                                    <div style=format!("width:{pct}%;height:100%;background:var(--accent)")></div>
-                                </div>
-                                <strong class="qlw-num">{format!("{pct}%")}</strong>
-                            </div>
-                        }).collect_view()}
-                    </div>
-                </section>
-            </div>
-
-            <div style="display:grid;grid-template-columns:minmax(360px,70%) minmax(240px,30%);gap:14px">
-                <section class="card" style="padding:16px">
-                    <h3 style="margin:0 0 10px;font-size:15px">"Top Kode INA-CBG & Varians Biaya"</h3>
-                    <div class="qlw-table-wrap">
-                        <table class="qlw-table">
-                            <thead><tr><th>"Kode INA-CBG"</th><th class="qlw-num">"Episode"</th><th class="qlw-num">"Tarif RS"</th><th class="qlw-num">"INA-CBG"</th><th class="qlw-num">"Varians"</th></tr></thead>
-                            <tbody>
-                                {top_in.into_iter().take(15).map(|r| view! {
-                                    <tr>
-                                        <td class="qlw-num"><strong>{r.code}</strong></td>
-                                        <td class="qlw-num">{r.episodes}</td>
-                                        <td class="qlw-num">{fmt_rp_m(r.total_tarif_rs)}</td>
-                                        <td class="qlw-num">{fmt_rp_m(r.total_tariff_inacbg)}</td>
-                                        <td class="qlw-num"><span class={if r.total_selisih < 0.0 { "qlw-badge is-bad" } else { "qlw-badge is-ok" }}>{fmt_rp_m(r.total_selisih)}</span></td>
-                                    </tr>
-                                }).collect_view()}
-                            </tbody>
-                        </table>
-                    </div>
-                </section>
-
-                <section class="card" style="padding:16px;display:flex;flex-direction:column;gap:10px">
-                    <h3 style="margin:0;font-size:14px">"Antrean Optimasi Casemix"</h3>
-                    <div style="padding:10px;border:1px solid var(--border);border-radius:8px">
-                        <strong style="font-size:12.5px">"1. Sev I + ICU / Biaya > 1,5×"</strong>
-                        <p class="hint" style="margin:3px 0 0">"Perlu Audit Koder untuk kelengkapan komorbiditas sekunder."</p>
-                    </div>
-                    <div style="padding:10px;border:1px solid var(--border);border-radius:8px">
-                        <strong style="font-size:12.5px">"2. Klaim Top-Up Special CMG"</strong>
-                        <p class="hint" style="margin:3px 0 0">"Verifikasi potensi SP, SR, SI, SD, Obat Kronis & Kemo."</p>
-                    </div>
-                    <div style="padding:10px;border:1px solid var(--border);border-radius:8px">
-                        <strong style="font-size:12.5px">"3. Top 5 Defisit > Target LOS"</strong>
-                        <p class="hint" style="margin:3px 0 0">"Prioritas Clinical Pathway & kendali hari rawat."</p>
-                    </div>
-                </section>
-            </div>
-
-            {move || dry_run_eps.get().map(|eps| {
-                let cnt = eps.len();
-                let sum_rs: i64 = eps.iter().map(|e| e.tarif_rs).sum();
-                let sum_cbg: i64 = eps.iter().map(|e| e.total_tarif).sum();
-                view! {
-                    <div class="doc-modal-backdrop" role="dialog" aria-modal="true">
-                        <div class="card" style="width:92vw;max-width:600px;padding:20px;display:flex;flex-direction:column;gap:12px">
-                            <div style="display:flex;justify-content:space-between;align-items:center">
-                                <h3 style="margin:0;font-size:16px">"Pratinjau Dry-Run Impor E-Klaim (Zero-PHI)"</h3>
-                                <button type="button" class="seg-pill" on:click=move |_| set_dry_run_eps.set(None)>"× Batal"</button>
-                            </div>
-                            <div class="qlw-badge is-ok">"Kolom PHI dibuang 100% di RAM browser: NAMA_PASIEN, NOKARTU, SEP, BIRTH_DATE, NIK CODER_ID"</div>
-                            <div class="qlw-kpi-strip">
-                                <article class="qlw-kpi-card"><span class="qlw-kpi-label">"Episode Valid"</span><strong class="qlw-kpi-value">{cnt}</strong></article>
-                                <article class="qlw-kpi-card"><span class="qlw-kpi-label">"Total Tarif RS"</span><strong class="qlw-kpi-value">{fmt_rp_m(sum_rs as f64)}</strong></article>
-                                <article class="qlw-kpi-card"><span class="qlw-kpi-label">"Total INA-CBG"</span><strong class="qlw-kpi-value">{fmt_rp_m(sum_cbg as f64)}</strong></article>
-                            </div>
-                            <div style="display:flex;justify-content:flex-end;gap:8px">
-                                <button type="button" class="seg-pill" on:click=move |_| set_dry_run_eps.set(None)>"Batal"</button>
-                                <button type="button" class="qlw-btn qlw-btn-primary" disabled=move || importing.get() on:click=commit_import>
-                                    {move || if importing.get() { "Mengimpor Batch..." } else { "Simpan Batch Anonim" }}
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                }
-            })}
         </div>
     }
 }
