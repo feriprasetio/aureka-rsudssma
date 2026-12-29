@@ -267,6 +267,7 @@ const WORKSPACE_RPCS = new Map([
   ["/api/v1/monitoring/ikp-nihil", { post: "rpc_ikp_nihil_submit" }],
   ["/api/v1/patients/icd10-synonyms/list", { post: "rpc_patients_icd10_synonyms_list" }],
   ["/api/v1/patients/icd10-synonyms/save", { post: "rpc_patients_icd10_synonyms_save" }],
+  ["/api/v1/patients/pola-perawatan/diagnosis", { post: "rpc_pola_perawatan_diagnosis" }],
   ["/api/v1/patients/pola-perawatan/los", { post: "rpc_pola_perawatan_los" }],
   ["/api/v1/patients/pola-perawatan/readmisi", { post: "rpc_pola_perawatan_readmisi" }],
   ["/api/v1/patients/pola-perawatan/discharge", { post: "rpc_pola_perawatan_discharge" }],

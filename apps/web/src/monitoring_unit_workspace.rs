@@ -78,7 +78,10 @@ pub fn MonitoringUnitWorkspace(
                     set_data.set(val["data"].clone());
                     set_loading.set(false);
                 }
-                Err(_) => {
+                Err(primary_err) => {
+                    set_err_msg.set(Some(format!(
+                        "Data kepatuhan bulanan gagal dimuat ({primary_err}). Periksa migrasi database 0009 dan deployment worker monitoring."
+                    )));
                     match api_post(
                         &origin,
                         &token,
@@ -120,27 +123,15 @@ pub fn MonitoringUnitWorkspace(
                                     } else {
                                         "Bidang Pelayanan Medik dan Keperawatan"
                                     };
-                                    let entries = num_field(&u, "total_entries");
                                     let met = num_field(&u, "met_indicators");
                                     let tot = num_field(&u, "total_indicators").max(1);
                                     let qual_pct = ((met as f64 / tot as f64) * 100.0).min(100.0);
-                                    let comp_pct = if entries > 0 { 100.0 } else { 0.0 };
-                                    let val_st = str_field(&u, "validation_status");
-                                    let cell_st = if entries > 0 {
-                                        if val_st == "Terlambat" {
-                                            "terlambat"
-                                        } else {
-                                            "tepat_waktu"
-                                        }
-                                    } else {
-                                        "belum_lapor"
-                                    };
                                     let months: Vec<Value> = (1..=12)
                                         .map(|m| {
                                             json!({
                                                 "month": m,
-                                                "status": cell_st,
-                                                "entries": entries,
+                                                "status": "belum_tersedia",
+                                                "entries": 0,
                                                 "delay_days": 0
                                             })
                                         })
@@ -151,28 +142,19 @@ pub fn MonitoringUnitWorkspace(
                                         "name": name,
                                         "pic": str_field(&u, "pic"),
                                         "bidang": bidang,
-                                        "reported_months": if entries > 0 { 12 } else { 0 },
-                                        "ontime_months": if cell_st == "tepat_waktu" { 12 } else { 0 },
-                                        "elapsed_months": 12,
-                                        "compliance_pct": comp_pct,
+                                        "reported_months": 0,
+                                        "ontime_months": 0,
+                                        "elapsed_months": 0,
+                                        "compliance_pct": 0.0,
                                         "quality_achievement_pct": qual_pct,
-                                        "streak_months": if cell_st == "tepat_waktu" { 12 } else { 0 },
+                                        "streak_months": 0,
                                         "reminder_count": 0,
                                         "months": months
                                     })
                                 })
                                 .collect();
-                            let active = units
-                                .iter()
-                                .filter(|u| f64_opt(u, "compliance_pct").unwrap_or(0.0) > 0.0)
-                                .count();
-                            let pct = if units.is_empty() {
-                                0.0
-                            } else {
-                                (active as f64 / units.len() as f64) * 100.0
-                            };
                             let monthly_rates: Vec<Value> = (1..=12)
-                                .map(|m| json!({ "month": m, "pct": pct }))
+                                .map(|m| json!({ "month": m, "pct": 0.0 }))
                                 .collect();
                             set_data.set(json!({
                                 "year": yr,
@@ -184,7 +166,9 @@ pub fn MonitoringUnitWorkspace(
                             set_loading.set(false);
                         }
                         Err(e) => {
-                            set_err_msg.set(Some(e));
+                            set_err_msg.set(Some(format!(
+                                "Data kepatuhan bulanan gagal dimuat ({primary_err}; fallback: {e}). Periksa migrasi database 0009 dan deployment worker monitoring."
+                            )));
                             set_loading.set(false);
                         }
                     }
@@ -489,8 +473,13 @@ pub fn MonitoringUnitWorkspace(
                                                 let uname = str_field(&u, "name");
                                                 let pic = str_field(&u, "pic");
                                                 let rep = num_field(&u, "reported_months");
-                                                let elap = num_field(&u, "elapsed_months").max(1);
+                                                let elap = num_field(&u, "elapsed_months");
                                                 let comp = f64_opt(&u, "compliance_pct").unwrap_or(0.0);
+                                                let score_label = if elap == 0 {
+                                                    "—".to_string()
+                                                } else {
+                                                    format!("{rep}/{elap} · {comp:.0}%")
+                                                };
                                                 let months = u["months"].as_array().cloned().unwrap_or_default();
                                                 view! {
                                                     <tr style="cursor:pointer" tabindex="0" role="button" on:click=move |_| set_drawer_unit.set(Some(u_click.clone()))>
@@ -507,6 +496,7 @@ pub fn MonitoringUnitWorkspace(
                                                                 "terlambat" => ("⏱", "qlw-badge is-warn", format!("Terlambat {delay} hari · {entries} entri")),
                                                                 "draft" => ("◐", "chip info", format!("Draft · {entries} entri belum final")),
                                                                 "belum_lapor" => ("!", "qlw-badge is-bad", "Belum Lapor".to_string()),
+                                                                "belum_tersedia" => ("—", "qlw-badge is-neutral", "Data kepatuhan bulanan belum tersedia".to_string()),
                                                                 _ => ("—", "qlw-badge is-neutral", "Belum Jatuh Tempo".to_string()),
                                                             };
                                                             view! {
@@ -516,7 +506,7 @@ pub fn MonitoringUnitWorkspace(
                                                             }
                                                         }).collect_view()}
                                                         <td class="qlw-num">
-                                                            <strong>{format!("{rep}/{elap} · {comp:.0}%")}</strong>
+                                                            <strong>{score_label}</strong>
                                                         </td>
                                                     </tr>
                                                 }

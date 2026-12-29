@@ -520,7 +520,27 @@
     return parseArrayBuffer(buf, file.name);
   }
 
-  const api = { parseFile, parseArrayBuffer, parseCsvText };
+  async function parseRawSheetToTsv(file) {
+    if (!file) throw new Error("Pilih file .xlsx, .csv, atau .tsv terlebih dahulu.");
+    const fname = String(file.name || "").toLowerCase();
+    if (fname.endsWith(".csv") || fname.endsWith(".tsv") || fname.endsWith(".txt")) {
+      return await file.text();
+    }
+    const buf = await file.arrayBuffer();
+    const entries = await unzipEntries(buf);
+    const sharedStringsXml = entries.get("xl/sharedStrings.xml") || "";
+    const sharedStrings = sharedStringsXml ? parseSharedStrings(sharedStringsXml) : [];
+    const wbXml = entries.get("xl/workbook.xml") || "";
+    const relsXml = entries.get("xl/_rels/workbook.xml.rels") || "";
+    const sheets = parseWorkbookSheets(wbXml, relsXml);
+    const firstPath = sheets.length > 0 ? sheets[0].path : "xl/worksheets/sheet1.xml";
+    const sheetXml = entries.get(firstPath) || entries.get("xl/worksheets/sheet1.xml") || "";
+    if (!sheetXml) throw new Error("Worksheet tidak ditemukan di dalam file .xlsx.");
+    const rows = parseWorksheetRows(sheetXml, sharedStrings);
+    return rows.map((r) => r.map((c) => String(c || "").replace(/[\t\r\n]+/g, " ")).join("\t")).join("\n");
+  }
+
+  const api = { parseFile, parseArrayBuffer, parseCsvText, parseRawSheetToTsv };
   if (typeof module !== "undefined" && module.exports) {
     module.exports = api;
   } else if (globalScope) {
