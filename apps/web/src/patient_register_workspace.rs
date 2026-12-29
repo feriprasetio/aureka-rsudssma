@@ -841,7 +841,7 @@ pub fn PatientRegisterOverview(
     #[prop(optional)] synced_unit: Option<ReadSignal<String>>,
 ) -> impl IntoView {
     if auth_token.trim().is_empty() {
-        return empty_auth_notice("patient-register-overview", "Ikhtisar Register Pasien");
+        return empty_auth_notice("patient-register-overview", "Ringkasan Pasien");
     }
 
     let initial_room = if is_superadmin { None } else { default_room_id };
@@ -935,7 +935,7 @@ pub fn PatientRegisterOverview(
                 let total_ep = ov.total_episodes.max(1);
 
                 view! {
-                    <div class="aureka-kpi-strip" role="region" aria-label="Ringkasan Register Pasien">
+                    <div class="aureka-kpi-strip" role="region" aria-label="Ringkasan Pasien">
                         <div class="aureka-kpi-card">
                             <span class="aureka-kpi-label">"Total Episode"</span>
                             <span class="aureka-kpi-value tabular-nums">{format_int(ov.total_episodes)}</span>

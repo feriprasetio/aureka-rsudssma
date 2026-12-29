@@ -172,7 +172,7 @@ pub fn shell_nav_groups() -> Vec<NavGroup> {
             items: vec![
                 nav_item(
                     "patients-overview",
-                    "Register Pasien",
+                    "Ringkasan Pasien",
                     "layout-dashboard",
                     vec![],
                 ),
