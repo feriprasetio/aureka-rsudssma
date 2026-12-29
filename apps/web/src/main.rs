@@ -44,6 +44,9 @@ mod patient_directory_360;
 mod quality_cross_unit;
 
 #[cfg(target_arch = "wasm32")]
+mod pola_perawatan_4tab;
+
+#[cfg(target_arch = "wasm32")]
 mod patient_register_workspace;
 
 #[cfg(target_arch = "wasm32")]

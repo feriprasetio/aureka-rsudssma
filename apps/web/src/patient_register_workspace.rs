@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use wasm_bindgen_futures::spawn_local;
 
 const PAGE_SIZE: i32 = 25;
-const MONTHS_ID: [(i32, &str); 12] = [
+pub(crate) const MONTHS_ID: [(i32, &str); 12] = [
     (1, "Januari"),
     (2, "Februari"),
     (3, "Maret"),
@@ -23,93 +23,93 @@ const MONTHS_ID: [(i32, &str); 12] = [
 ];
 
 #[derive(Clone, Debug, Default, PartialEq)]
-struct MonthlyPoint {
-    month: i32,
-    episodes: i64,
-    unique_patients: i64,
+pub(crate) struct MonthlyPoint {
+    pub(crate) month: i32,
+    pub(crate) episodes: i64,
+    pub(crate) unique_patients: i64,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
-struct UnitSummaryRow {
+pub(crate) struct UnitSummaryRow {
     room_id: i64,
-    room_name: String,
-    episodes: i64,
-    unique_patients: i64,
+    pub(crate) room_name: String,
+    pub(crate) episodes: i64,
+    pub(crate) unique_patients: i64,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
-struct OverviewData {
-    total_episodes: i64,
-    unique_patients: i64,
-    units_with_data: i64,
-    valid_mrn: i64,
-    diagnosis_available: i64,
-    icd10_coded: i64,
+pub(crate) struct OverviewData {
+    pub(crate) total_episodes: i64,
+    pub(crate) unique_patients: i64,
+    pub(crate) units_with_data: i64,
+    pub(crate) valid_mrn: i64,
+    pub(crate) diagnosis_available: i64,
+    pub(crate) icd10_coded: i64,
     los_count: i64,
-    los_mean: Option<f64>,
+    pub(crate) los_mean: Option<f64>,
     los_median: Option<f64>,
-    monthly: Vec<MonthlyPoint>,
-    by_unit: Vec<UnitSummaryRow>,
+    pub(crate) monthly: Vec<MonthlyPoint>,
+    pub(crate) by_unit: Vec<UnitSummaryRow>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
-struct Icd10Row {
-    code: String,
-    diagnosis: String,
-    count: Option<i64>,
-    los_mean: Option<f64>,
+pub(crate) struct Icd10Row {
+    pub(crate) code: String,
+    pub(crate) diagnosis: String,
+    pub(crate) count: Option<i64>,
+    pub(crate) los_mean: Option<f64>,
     suppressed: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
-struct LosBand {
+pub(crate) struct LosBand {
     label: String,
-    count: i64,
+    pub(crate) count: i64,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
-struct LosData {
-    count: i64,
-    mean: Option<f64>,
-    median: Option<f64>,
-    p25: Option<f64>,
-    p75: Option<f64>,
+pub(crate) struct LosData {
+    pub(crate) count: i64,
+    pub(crate) mean: Option<f64>,
+    pub(crate) median: Option<f64>,
+    pub(crate) p25: Option<f64>,
+    pub(crate) p75: Option<f64>,
     bands: Vec<LosBand>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
-struct ReadmissionData {
-    eligible_episodes: i64,
-    repeat_30d: i64,
-    rate_pct: Option<f64>,
+pub(crate) struct ReadmissionData {
+    pub(crate) eligible_episodes: i64,
+    pub(crate) repeat_30d: i64,
+    pub(crate) rate_pct: Option<f64>,
     same_day_or_overlap: i64,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
-struct VisiteUnitRow {
+pub(crate) struct VisiteUnitRow {
     room_id: i64,
-    room_name: String,
+    pub(crate) room_name: String,
     observations: Option<i64>,
     suppressed: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
-struct VisiteData {
-    total_observations: i64,
-    dpjp_count: i64,
-    by_unit: Vec<VisiteUnitRow>,
+pub(crate) struct VisiteData {
+    pub(crate) total_observations: i64,
+    pub(crate) dpjp_count: i64,
+    pub(crate) by_unit: Vec<VisiteUnitRow>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
 struct DischargeDistRow {
-    status: String,
-    count: Option<i64>,
+    pub(crate) status: String,
+    pub(crate) count: Option<i64>,
     suppressed: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
 struct DischargeData {
-    total_observations: i64,
+    pub(crate) total_observations: i64,
     time_observations: i64,
     mean_minutes: Option<f64>,
     median_minutes: Option<f64>,
@@ -119,8 +119,8 @@ struct DischargeData {
 #[derive(Clone, Debug, Default, PartialEq)]
 struct RealcostUnitRow {
     room_id: i64,
-    room_name: String,
-    episodes: i64,
+    pub(crate) room_name: String,
+    pub(crate) episodes: i64,
     total_tarif_rs: f64,
     total_tariff_inacbg: f64,
     total_selisih: f64,
@@ -128,9 +128,9 @@ struct RealcostUnitRow {
 
 #[derive(Clone, Debug, Default, PartialEq)]
 struct RealcostInacbgRow {
-    code: String,
+    pub(crate) code: String,
     description: String,
-    episodes: Option<i64>,
+    pub(crate) episodes: Option<i64>,
     total_tarif_rs: Option<f64>,
     total_tariff_inacbg: Option<f64>,
     total_selisih: Option<f64>,
@@ -143,18 +143,18 @@ struct RealcostData {
     total_tarif_rs: f64,
     total_tariff_inacbg: f64,
     total_selisih: f64,
-    by_unit: Vec<RealcostUnitRow>,
+    pub(crate) by_unit: Vec<RealcostUnitRow>,
     top_inacbg: Vec<RealcostInacbgRow>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
-struct SummaryResponse {
-    overview: OverviewData,
-    icd10: Vec<Icd10Row>,
-    los: LosData,
-    readmission: ReadmissionData,
-    visite: VisiteData,
-    discharge: DischargeData,
+pub(crate) struct SummaryResponse {
+    pub(crate) overview: OverviewData,
+    pub(crate) icd10: Vec<Icd10Row>,
+    pub(crate) los: LosData,
+    pub(crate) readmission: ReadmissionData,
+    pub(crate) visite: VisiteData,
+    pub(crate) discharge: DischargeData,
     realcost: RealcostData,
 }
 
@@ -163,16 +163,16 @@ struct PatientEpisodeItem {
     id: String,
     record_date: Option<String>,
     room_id: i64,
-    room_name: String,
-    diagnosis: Option<String>,
-    icd10: Option<String>,
+    pub(crate) room_name: String,
+    pub(crate) diagnosis: Option<String>,
+    pub(crate) icd10: Option<String>,
     dpjp: Option<String>,
     los_days: Option<f64>,
     discharge_status: Option<String>,
     inacbg_code: Option<String>,
     tarif_rs: Option<f64>,
     tariff_inacbg: Option<f64>,
-    status: String,
+    pub(crate) status: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -266,9 +266,9 @@ fn parse_summary(v: &Value) -> SummaryResponse {
         .map(|arr| {
             arr.iter()
                 .map(|m| MonthlyPoint {
-                    month: j_i64(m, "month") as i32,
-                    episodes: j_i64(m, "episodes"),
-                    unique_patients: j_i64(m, "unique_patients"),
+                    pub(crate) month: j_i64(m, "month") as i32,
+                    pub(crate) episodes: j_i64(m, "episodes"),
+                    pub(crate) unique_patients: j_i64(m, "unique_patients"),
                 })
                 .collect()
         })
@@ -280,22 +280,22 @@ fn parse_summary(v: &Value) -> SummaryResponse {
             arr.iter()
                 .map(|u| UnitSummaryRow {
                     room_id: j_i64(u, "room_id"),
-                    room_name: j_str(u, "room_name"),
-                    episodes: j_i64(u, "episodes"),
-                    unique_patients: j_i64(u, "unique_patients"),
+                    pub(crate) room_name: j_str(u, "room_name"),
+                    pub(crate) episodes: j_i64(u, "episodes"),
+                    pub(crate) unique_patients: j_i64(u, "unique_patients"),
                 })
                 .collect()
         })
         .unwrap_or_default();
     let overview = OverviewData {
-        total_episodes: j_i64(ov, "total_episodes"),
-        unique_patients: j_i64(ov, "unique_patients"),
-        units_with_data: j_i64(ov, "units_with_data"),
-        valid_mrn: j_i64(ov, "valid_mrn"),
-        diagnosis_available: j_i64(ov, "diagnosis_available"),
-        icd10_coded: j_i64(ov, "icd10_coded"),
+        pub(crate) total_episodes: j_i64(ov, "total_episodes"),
+        pub(crate) unique_patients: j_i64(ov, "unique_patients"),
+        pub(crate) units_with_data: j_i64(ov, "units_with_data"),
+        pub(crate) valid_mrn: j_i64(ov, "valid_mrn"),
+        pub(crate) diagnosis_available: j_i64(ov, "diagnosis_available"),
+        pub(crate) icd10_coded: j_i64(ov, "icd10_coded"),
         los_count: j_i64(ov, "los_count"),
-        los_mean: j_opt_f64(ov, "los_mean"),
+        pub(crate) los_mean: j_opt_f64(ov, "los_mean"),
         los_median: j_opt_f64(ov, "los_median"),
         monthly,
         by_unit,
@@ -307,10 +307,10 @@ fn parse_summary(v: &Value) -> SummaryResponse {
         .map(|arr| {
             arr.iter()
                 .map(|r| Icd10Row {
-                    code: j_str(r, "code"),
-                    diagnosis: j_str(r, "diagnosis"),
-                    count: j_opt_i64(r, "count"),
-                    los_mean: j_opt_f64(r, "los_mean"),
+                    pub(crate) code: j_str(r, "code"),
+                    pub(crate) diagnosis: j_str(r, "diagnosis"),
+                    pub(crate) count: j_opt_i64(r, "count"),
+                    pub(crate) los_mean: j_opt_f64(r, "los_mean"),
                     suppressed: j_bool(r, "suppressed"),
                 })
                 .collect()
@@ -319,11 +319,11 @@ fn parse_summary(v: &Value) -> SummaryResponse {
 
     let lv = v.get("los").unwrap_or(&Value::Null);
     let los = LosData {
-        count: j_i64(lv, "count"),
-        mean: j_opt_f64(lv, "mean"),
-        median: j_opt_f64(lv, "median"),
-        p25: j_opt_f64(lv, "p25"),
-        p75: j_opt_f64(lv, "p75"),
+        pub(crate) count: j_i64(lv, "count"),
+        pub(crate) mean: j_opt_f64(lv, "mean"),
+        pub(crate) median: j_opt_f64(lv, "median"),
+        pub(crate) p25: j_opt_f64(lv, "p25"),
+        pub(crate) p75: j_opt_f64(lv, "p75"),
         bands: lv
             .get("bands")
             .and_then(Value::as_array)
@@ -331,7 +331,7 @@ fn parse_summary(v: &Value) -> SummaryResponse {
                 arr.iter()
                     .map(|b| LosBand {
                         label: j_str(b, "label"),
-                        count: j_i64(b, "count"),
+                        pub(crate) count: j_i64(b, "count"),
                     })
                     .collect()
             })
@@ -340,24 +340,24 @@ fn parse_summary(v: &Value) -> SummaryResponse {
 
     let rv = v.get("readmission").unwrap_or(&Value::Null);
     let readmission = ReadmissionData {
-        eligible_episodes: j_i64(rv, "eligible_episodes"),
-        repeat_30d: j_i64(rv, "repeat_30d"),
-        rate_pct: j_opt_f64(rv, "rate_pct"),
+        pub(crate) eligible_episodes: j_i64(rv, "eligible_episodes"),
+        pub(crate) repeat_30d: j_i64(rv, "repeat_30d"),
+        pub(crate) rate_pct: j_opt_f64(rv, "rate_pct"),
         same_day_or_overlap: j_i64(rv, "same_day_or_overlap"),
     };
 
     let vv = v.get("visite").unwrap_or(&Value::Null);
     let visite = VisiteData {
-        total_observations: j_i64(vv, "total_observations"),
-        dpjp_count: j_i64(vv, "dpjp_count"),
-        by_unit: vv
+        pub(crate) total_observations: j_i64(vv, "total_observations"),
+        pub(crate) dpjp_count: j_i64(vv, "dpjp_count"),
+        pub(crate) by_unit: vv
             .get("by_unit")
             .and_then(Value::as_array)
             .map(|arr| {
                 arr.iter()
                     .map(|u| VisiteUnitRow {
                         room_id: j_i64(u, "room_id"),
-                        room_name: j_str(u, "room_name"),
+                        pub(crate) room_name: j_str(u, "room_name"),
                         observations: j_opt_i64(u, "observations"),
                         suppressed: j_bool(u, "suppressed"),
                     })
@@ -368,7 +368,7 @@ fn parse_summary(v: &Value) -> SummaryResponse {
 
     let dv = v.get("discharge").unwrap_or(&Value::Null);
     let discharge = DischargeData {
-        total_observations: j_i64(dv, "total_observations"),
+        pub(crate) total_observations: j_i64(dv, "total_observations"),
         time_observations: j_i64(dv, "time_observations"),
         mean_minutes: j_opt_f64(dv, "mean_minutes"),
         median_minutes: j_opt_f64(dv, "median_minutes"),
@@ -378,8 +378,8 @@ fn parse_summary(v: &Value) -> SummaryResponse {
             .map(|arr| {
                 arr.iter()
                     .map(|d| DischargeDistRow {
-                        status: j_str(d, "status"),
-                        count: j_opt_i64(d, "count"),
+                        pub(crate) status: j_str(d, "status"),
+                        pub(crate) count: j_opt_i64(d, "count"),
                         suppressed: j_bool(d, "suppressed"),
                     })
                     .collect()
@@ -393,15 +393,15 @@ fn parse_summary(v: &Value) -> SummaryResponse {
         total_tarif_rs: j_f64(cv, "total_tarif_rs"),
         total_tariff_inacbg: j_f64(cv, "total_tariff_inacbg"),
         total_selisih: j_f64(cv, "total_selisih"),
-        by_unit: cv
+        pub(crate) by_unit: cv
             .get("by_unit")
             .and_then(Value::as_array)
             .map(|arr| {
                 arr.iter()
                     .map(|u| RealcostUnitRow {
                         room_id: j_i64(u, "room_id"),
-                        room_name: j_str(u, "room_name"),
-                        episodes: j_i64(u, "episodes"),
+                        pub(crate) room_name: j_str(u, "room_name"),
+                        pub(crate) episodes: j_i64(u, "episodes"),
                         total_tarif_rs: j_f64(u, "total_tarif_rs"),
                         total_tariff_inacbg: j_f64(u, "total_tariff_inacbg"),
                         total_selisih: j_f64(u, "total_selisih"),
@@ -415,9 +415,9 @@ fn parse_summary(v: &Value) -> SummaryResponse {
             .map(|arr| {
                 arr.iter()
                     .map(|c| RealcostInacbgRow {
-                        code: j_str(c, "code"),
+                        pub(crate) code: j_str(c, "code"),
                         description: j_str(c, "description"),
-                        episodes: j_opt_i64(c, "episodes"),
+                        pub(crate) episodes: j_opt_i64(c, "episodes"),
                         total_tarif_rs: j_opt_f64(c, "total_tarif_rs"),
                         total_tariff_inacbg: j_opt_f64(c, "total_tariff_inacbg"),
                         total_selisih: j_opt_f64(c, "total_selisih"),
@@ -477,16 +477,16 @@ fn parse_directory(v: &Value) -> DirectoryResponse {
                                     id: j_str(ep, "id"),
                                     record_date: j_opt_str(ep, "record_date"),
                                     room_id: j_i64(ep, "room_id"),
-                                    room_name: j_str(ep, "room_name"),
-                                    diagnosis: j_opt_str(ep, "diagnosis"),
-                                    icd10: j_opt_str(ep, "icd10"),
+                                    pub(crate) room_name: j_str(ep, "room_name"),
+                                    pub(crate) diagnosis: j_opt_str(ep, "diagnosis"),
+                                    pub(crate) icd10: j_opt_str(ep, "icd10"),
                                     dpjp: j_opt_str(ep, "dpjp"),
                                     los_days: j_opt_f64(ep, "los_days"),
                                     discharge_status: j_opt_str(ep, "discharge_status"),
                                     inacbg_code: j_opt_str(ep, "inacbg_code"),
                                     tarif_rs: j_opt_f64(ep, "tarif_rs"),
                                     tariff_inacbg: j_opt_f64(ep, "tariff_inacbg"),
-                                    status: j_str(ep, "status"),
+                                    pub(crate) status: j_str(ep, "status"),
                                 })
                                 .collect()
                         })
@@ -504,7 +504,7 @@ fn parse_directory(v: &Value) -> DirectoryResponse {
     }
 }
 
-fn format_int(n: i64) -> String {
+pub(crate) fn format_int(n: i64) -> String {
     let neg = n < 0;
     let digits = n.unsigned_abs().to_string();
     let mut out = String::new();
@@ -534,7 +534,7 @@ fn format_rupiah(v: f64) -> String {
     }
 }
 
-fn format_opt_days(v: Option<f64>) -> String {
+pub(crate) fn format_opt_days(v: Option<f64>) -> String {
     match v {
         Some(n) if n.is_finite() => format!("{n:.1} hari"),
         _ => "—".to_string(),
@@ -600,13 +600,11 @@ fn month_label(m: i32) -> &'static str {
 
 fn canonical_pattern_tab(section: &str) -> &'static str {
     match section.trim().to_ascii_lowercase().as_str() {
-        "icd10" | "icd" | "patterns" | "case-mix" | "directory" | "" => "icd10",
-        "los" => "los",
-        "readmission" | "readmisi" => "readmission",
-        "visite" => "visite",
-        "discharge" | "pemulangan" => "discharge",
-        "realcost" => "realcost",
-        _ => "icd10",
+        "ringkasan" | "alur" | "readmission" | "readmisi" | "patterns" | "" => "ringkasan",
+        "casemix" | "icd10" | "icd" | "case-mix" | "los" | "discharge" | "pemulangan" => "casemix",
+        "risiko" | "visite" | "asesmen" => "risiko",
+        "korelasi" | "mutu" | "ikp" | "realcost" => "korelasi",
+        _ => "ringkasan",
     }
 }
 
@@ -623,7 +621,7 @@ async fn post_summary(
     auth_token: &str,
     year: i32,
     room_id: Option<i64>,
-    month: Option<i32>,
+    pub(crate) month: Option<i32>,
 ) -> Result<SummaryResponse, String> {
     let url = format!(
         "{}/api/v1/patients/summary",
@@ -662,7 +660,7 @@ async fn post_summary(
 struct DirectoryQuery {
     year: i32,
     room_id: Option<i64>,
-    month: Option<i32>,
+    pub(crate) month: Option<i32>,
     search: String,
     limit: i32,
     offset: i32,
@@ -729,7 +727,7 @@ fn PatientFilterBar(
     set_year: WriteSignal<i32>,
     room_id: ReadSignal<Option<i64>>,
     set_room_id: WriteSignal<Option<i64>>,
-    month: ReadSignal<Option<i32>>,
+    pub(crate) month: ReadSignal<Option<i32>>,
     set_month: WriteSignal<Option<i32>>,
     rooms: Vec<(i64, String)>,
     is_superadmin: bool,
@@ -1117,7 +1115,7 @@ fn _legacy_patient_directory_live(
         let query = DirectoryQuery {
             year: y,
             room_id: r,
-            month: m,
+            pub(crate) month: m,
             search: q,
             limit: PAGE_SIZE,
             offset: off,
@@ -1542,206 +1540,8 @@ pub fn PatientPatternsLive(
                     .into_any();
                 };
 
-                match tab {
-                    "icd10" => {
-                        let raw_inputs: Vec<aureka_engine::icd10_deterministic::RawDiagnosisInput> = data
-                            .icd10
-                            .into_iter()
-                            .map(|r| aureka_engine::icd10_deterministic::RawDiagnosisInput {
-                                raw_text: if r.diagnosis.trim().is_empty() {
-                                    r.code
-                                } else {
-                                    r.diagnosis
-                                },
-                                episodes: r.count.unwrap_or(1).max(1),
-                                avg_los_days: r.los_mean,
-                                unit_name: None,
-                                dpjp: None,
-                            })
-                            .collect();
-                        view! {
-                            <crate::icd10_case_mix_ui::Icd10CaseMixPanel
-                                api_origin=origin_sv.get_value()
-                                auth_token=token_sv.get_value()
-                                year=year
-                                room_id=room_id
-                                month=month
-                                reload_tick=reload_tick
-                                raw_inputs=raw_inputs
-                            />
-                        }
-                        .into_any()
-                    }
-                    "los" => {
-                        let los = data.los;
-                        let icd10_rows: Vec<aureka_engine::icd10_deterministic::RawDiagnosisInput> =
-                            data.icd10
-                                .into_iter()
-                                .map(|r| aureka_engine::icd10_deterministic::RawDiagnosisInput {
-                                    raw_text: if r.diagnosis.trim().is_empty() {
-                                        r.code
-                                    } else {
-                                        r.diagnosis
-                                    },
-                                    episodes: r.count.unwrap_or(1).max(1),
-                                    avg_los_days: r.los_mean,
-                                    unit_name: None,
-                                    dpjp: None,
-                                })
-                                .collect();
-                        let input = crate::care_patterns_ui::LosInput {
-                            count: los.count,
-                            mean: los.mean,
-                            median: los.median,
-                            p25: los.p25,
-                            p75: los.p75,
-                            bands: los.bands.into_iter().map(|b| (b.label, b.count)).collect(),
-                            icd10_rows,
-                        };
-                        view! {
-                            <crate::care_patterns_ui::LosAnalyticsPanel
-                                api_origin=origin_sv.get_value()
-                                auth_token=token_sv.get_value()
-                                year=year
-                                room_id=room_id
-                                month=month
-                                reload_tick=reload_tick
-                                input=input
-                            />
-                        }
-                        .into_any()
-                    }
-                    "readmission" => {
-                        let rd = data.readmission;
-                        let icd10_rows: Vec<aureka_engine::icd10_deterministic::RawDiagnosisInput> =
-                            data.icd10
-                                .into_iter()
-                                .map(|r| aureka_engine::icd10_deterministic::RawDiagnosisInput {
-                                    raw_text: if r.diagnosis.trim().is_empty() {
-                                        r.code
-                                    } else {
-                                        r.diagnosis
-                                    },
-                                    episodes: r.count.unwrap_or(1).max(1),
-                                    avg_los_days: r.los_mean,
-                                    unit_name: None,
-                                    dpjp: None,
-                                })
-                                .collect();
-                        let input = crate::care_patterns_ui::ReadmisiInput {
-                            eligible_episodes: rd.eligible_episodes,
-                            repeat_30d: rd.repeat_30d,
-                            rate_pct: rd.rate_pct,
-                            same_day_or_overlap: rd.same_day_or_overlap,
-                            icd10_rows,
-                        };
-                        view! {
-                            <crate::care_patterns_ui::ReadmisiAnalyticsPanel
-                                api_origin=origin_sv.get_value()
-                                auth_token=token_sv.get_value()
-                                year=year
-                                room_id=room_id
-                                month=month
-                                reload_tick=reload_tick
-                                input=input
-                            />
-                        }
-                        .into_any()
-                    }
-                    "visite" => {
-                        let vs = data.visite;
-                        let input = crate::visite_biaya_ui::VisiteOppeInput {
-                            total_observations: vs.total_observations,
-                            dpjp_count: vs.dpjp_count,
-                            by_unit: vs
-                                .by_unit
-                                .into_iter()
-                                .map(|u| crate::visite_biaya_ui::VisiteUnitRow {
-                                    room_name: u.room_name,
-                                    observations: u.observations.unwrap_or(1).max(1),
-                                })
-                                .collect(),
-                        };
-                        view! {
-                            <crate::visite_biaya_ui::VisiteOppePanel
-                                api_origin=origin_sv.get_value()
-                                auth_token=token_sv.get_value()
-                                year=year
-                                room_id=room_id
-                                month=month
-                                reload_tick=reload_tick
-                                input=input
-                            />
-                        }
-                        .into_any()
-                    }
-                    "discharge" => {
-                        let dc = data.discharge;
-                        let input = crate::care_patterns_ui::DischargeInput {
-                            raw_statuses: dc
-                                .distribution
-                                .into_iter()
-                                .map(|d| (d.status, d.count.unwrap_or(1).max(1)))
-                                .collect(),
-                            total_episodes: dc.total_observations.max(1),
-                        };
-                        view! {
-                            <crate::care_patterns_ui::DischargeAnalyticsPanel
-                                api_origin=origin_sv.get_value()
-                                auth_token=token_sv.get_value()
-                                year=year
-                                room_id=room_id
-                                month=month
-                                reload_tick=reload_tick
-                                input=input
-                            />
-                        }
-                        .into_any()
-                    }
-                    _ => {
-                        let rc = data.realcost;
-                        let input = crate::visite_biaya_ui::BiayaRiilInput {
-                            matched_episodes: rc.matched_episodes,
-                            total_tarif_rs: rc.total_tarif_rs,
-                            total_tariff_inacbg: rc.total_tariff_inacbg,
-                            total_selisih: rc.total_selisih,
-                            by_unit: rc
-                                .by_unit
-                                .into_iter()
-                                .map(|u| crate::visite_biaya_ui::RealCostUnitRow {
-                                    room_name: u.room_name,
-                                    episodes: u.episodes,
-                                    total_tarif_rs: u.total_tarif_rs,
-                                    total_tariff_inacbg: u.total_tariff_inacbg,
-                                    total_selisih: u.total_selisih,
-                                })
-                                .collect(),
-                            top_inacbg: rc
-                                .top_inacbg
-                                .into_iter()
-                                .map(|c| crate::visite_biaya_ui::RealCostInacbgRow {
-                                    code: c.code,
-                                    episodes: c.episodes.unwrap_or(1).max(1),
-                                    total_tarif_rs: c.total_tarif_rs.unwrap_or(0.0),
-                                    total_tariff_inacbg: c.total_tariff_inacbg.unwrap_or(0.0),
-                                    total_selisih: c.total_selisih.unwrap_or(0.0),
-                                })
-                                .collect(),
-                        };
-                        view! {
-                            <crate::visite_biaya_ui::BiayaRiilCasemixPanel
-                                api_origin=origin_sv.get_value()
-                                auth_token=token_sv.get_value()
-                                year=year
-                                room_id=room_id
-                                month=month
-                                reload_tick=reload_tick
-                                input=input
-                            />
-                        }
-                        .into_any()
-                    }
-                }
+                let _ = (origin_sv.get_value(), token_sv.get_value());
+                crate::pola_perawatan_4tab::render_pola_perawatan_4tab(tab, data)
             }}
         </div>
     }
