@@ -9,7 +9,6 @@ pub enum CommandAction {
     SetMode(String),
     SetYear(String),
     SetDensity(String),
-    TogglePrivacy,
     TogglePresentation,
     ToggleSidebar,
 }
