@@ -1,6 +1,6 @@
 name: Source route parity
 on:
-  push:
+  workflow_dispatch:
     branches: ['main', 'migration/04-domain-contracts', 'migration/publish-development-snapshot']
   pull_request:
     branches: ['main', 'migration/03-rust-workspace']

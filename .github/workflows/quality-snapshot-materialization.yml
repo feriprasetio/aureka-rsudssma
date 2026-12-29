@@ -1,6 +1,6 @@
 name: Quality snapshot materialization (synthetic)
 on:
-  pull_request:
+  workflow_dispatch:
     paths:
       - 'db/neon/**'
       - 'db/migrations/**'

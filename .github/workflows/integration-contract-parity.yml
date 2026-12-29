@@ -1,6 +1,6 @@
 name: Import and clinical contract source parity
 on:
-  push:
+  workflow_dispatch:
     branches: ['main', 'migration/batch-import-clinical-contracts']
   pull_request:
     branches: ['main']

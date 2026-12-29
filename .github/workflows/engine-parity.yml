@@ -1,6 +1,6 @@
 name: Source computation parity
 on:
-  push:
+  workflow_dispatch:
     branches: ['main', 'migration/09-quality-engine']
   pull_request:
     branches: ['main']

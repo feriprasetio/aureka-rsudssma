@@ -1,6 +1,6 @@
 name: Pinned AUREKA source audit
 on:
-  push:
+  workflow_dispatch:
     branches: ['migration/01-active-code-audit']
   pull_request:
     branches: ['migration/00-baseline-freeze']

@@ -1,6 +1,6 @@
 name: Tabular import and CSV source parity
 on:
-  push:
+  workflow_dispatch:
     branches: ['main', 'migration/batch-workspace-forms']
   pull_request:
     branches: ['main']

@@ -1,6 +1,6 @@
 name: Governance and workforce source parity
 on:
-  push:
+  workflow_dispatch:
     branches: ['main', 'migration/batch-governance-workforce']
   pull_request:
     branches: ['main']

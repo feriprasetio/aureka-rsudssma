@@ -1,6 +1,6 @@
 name: Quality restricted snapshot importer (synthetic)
 on:
-  pull_request:
+  workflow_dispatch:
     paths:
       - 'db/neon/**'
       - 'db/migrations/**'

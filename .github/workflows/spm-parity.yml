@@ -1,6 +1,6 @@
 name: SPM source parity
 on:
-  push:
+  workflow_dispatch:
     branches: ['main', 'migration/09-spm-calculation']
   pull_request:
     branches: ['main']

@@ -1,6 +1,6 @@
 name: Staging quality read adapter
 on:
-  push:
+  workflow_dispatch:
     branches: ['migration/batch-quality-read-api']
   pull_request:
     branches: ['main']

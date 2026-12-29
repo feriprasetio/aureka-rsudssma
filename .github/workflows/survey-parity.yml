@@ -1,6 +1,6 @@
 name: Safety survey source parity
 on:
-  push:
+  workflow_dispatch:
     branches: ['main', 'migration/batch-public-safety-data']
   pull_request:
     branches: ['main']

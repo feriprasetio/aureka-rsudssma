@@ -1,6 +1,6 @@
 name: Public publication source parity
 on:
-  push:
+  workflow_dispatch:
     branches: ['main', 'migration/18-publication-engine']
   pull_request:
     branches: ['main']
