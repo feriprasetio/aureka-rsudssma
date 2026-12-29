@@ -324,6 +324,7 @@ pub fn shell_nav_groups() -> Vec<NavGroup> {
                                 nav_subtab("impu", "IMPU"),
                             ],
                         ),
+                        nav_tab("komparasi", "Komparasi Lintas Unit"),
                     ],
                 ),
                 nav_item(
