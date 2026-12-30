@@ -40,7 +40,7 @@ if lock.is_symlink() or (lock.exists() and not lock.is_file()):
     raise SystemExit("Unexpected Trunk lock type")
 lock.unlink(missing_ok=True)
 # Publish only explicit frontend static assets. Refuse unexpected output.
-allowed = {".html", ".js", ".css", ".wasm", ".glb", ".svg", ".png", ".webp", ".ico", ".woff", ".woff2"}
+allowed = {".html", ".js", ".css", ".wasm", ".glb", ".svg", ".png", ".webp", ".webm", ".ico", ".woff", ".woff2"}
 for file in dist.rglob("*"):
     if file.is_symlink():
         raise SystemExit(f"Unexpected symlink: {file}")
