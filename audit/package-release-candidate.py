@@ -89,7 +89,7 @@ def validate_github_portal(pages, worker, origin, neon_auth_url=""):
     p = dict(pages)
     if "index.html" not in p or ".nojekyll" not in p or p[".nojekyll"].stat().st_size != 0:
         raise ValueError("Missing prepared GitHub Pages entrypoint")
-    allowed = {".html", ".js", ".css", ".wasm", ".glb", ".svg", ".png", ".webp", ".ico", ".woff", ".woff2"}
+    allowed = {".html", ".js", ".css", ".wasm", ".glb", ".svg", ".png", ".webp", ".webm", ".ico", ".woff", ".woff2"}
     if any(name not in {".nojekyll", "manifest.webmanifest", "risk-register-2026.json"} and Path(name).suffix.lower() not in allowed for name in p):
         raise ValueError("Non-static GitHub portal asset")
     if {"managed-auth.js", "_worker.js", "_routes.json", "_headers"} & p.keys():

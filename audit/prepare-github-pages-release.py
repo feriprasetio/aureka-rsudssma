@@ -39,7 +39,7 @@ for name in ("_worker.js", "_routes.json", "_headers", ".trunk-lock"):
     if file.is_symlink() or (file.exists() and not file.is_file()):
         raise SystemExit("Unexpected output type: " + name)
     file.unlink(missing_ok=True)
-allowed = {".html", ".js", ".css", ".wasm", ".glb", ".svg", ".png", ".webp", ".ico", ".woff", ".woff2"}
+allowed = {".html", ".js", ".css", ".wasm", ".glb", ".svg", ".png", ".webp", ".webm", ".ico", ".woff", ".woff2"}
 for file in dist.rglob("*"):
     if file.is_symlink():
         raise SystemExit(f"Unexpected symlink: {file}")
