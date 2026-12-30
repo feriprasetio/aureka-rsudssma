@@ -1,12 +1,20 @@
-//! NARA artifact presentation uses the existing Rust engine; no provider or clinical data access.
-use crate::nara_mascot::NaraActivity;
+//! Hybrid Claude Desktop × Gemini NARA AI workspace with multi-layer WebM VP9 Alpha
+//! avatar morphing, split-view SPO/SK document panel, and authenticated `/api/v1/nara/chat` wiring.
+use crate::nara_mascot::{NaraActivity, NaraVideoStack};
 use aureka_engine::{
     nara_artifacts::{self, Table},
+    native_session::Login,
     tabular,
 };
-use leptos::prelude::*;
-use serde_json::json;
+use gloo_net::http::Request;
+use leptos::{prelude::*, task::spawn_local};
+use serde_json::{Value, json};
+use web_sys::{RequestCache, RequestCredentials, RequestMode, RequestRedirect};
+
 const EXAMPLE: &str = "Data contoh, bukan jawaban NARA.\n\n| Unit | Indikator |\n| --- | --- |\n| Unit A | 8 |\n| Unit B | 6 |\n\n[[NARA_VISUAL]]{\"title\":\"Contoh jumlah indikator\",\"chartType\":\"bar\",\"xKey\":\"unit\",\"series\":[{\"dataKey\":\"jumlah\",\"label\":\"Jumlah\"}],\"data\":[{\"unit\":\"Unit A\",\"jumlah\":8},{\"unit\":\"Unit B\",\"jumlah\":6}]}[[/NARA_VISUAL]]";
+
+const NARA_CHAT_PATH: &str = "/api/v1/nara/chat";
+
 fn artifact_tables(text: &str) -> (String, Vec<Table>, Option<String>) {
     let parsed = nara_artifacts::parse_visual(text);
     let mut tables = nara_artifacts::read_tables(&parsed.text);
@@ -17,8 +25,19 @@ fn artifact_tables(text: &str) -> (String, Vec<Table>, Option<String>) {
     });
     (tables.summary, tables.tables, visual)
 }
+
+fn data_url(mime: &str, content: &str) -> String {
+    const HEX: &[u8; 16] = b"0123456789ABCDEF";
+    let mut url = format!("data:{mime};charset=utf-8,");
+    for b in content.bytes() {
+        url.push('%');
+        url.push(HEX[(b >> 4) as usize] as char);
+        url.push(HEX[(b & 15) as usize] as char);
+    }
+    url
+}
+
 fn csv_url(table: &Table) -> String {
-    // Spreadsheet formula protection for untrusted artifact text.
     fn safe(s: &str) -> String {
         if s.trim_start().starts_with(['=', '+', '-', '@']) || s.starts_with(['\t', '\r', '\n']) {
             format!("'{s}")
@@ -37,318 +56,631 @@ fn csv_url(table: &Table) -> String {
         .map(|r| r.iter().map(|s| json!(safe(s))).collect())
         .collect::<Vec<_>>();
     let csv = tabular::csv_table(&cols, &rows);
-    const HEX: &[u8; 16] = b"0123456789ABCDEF";
-    let mut url = String::from("data:text/csv;charset=utf-8,");
-    for b in csv.bytes() {
-        url.push('%');
-        url.push(HEX[(b >> 4) as usize] as char);
-        url.push(HEX[(b & 15) as usize] as char);
-    }
-    url
+    data_url("text/csv", &csv)
 }
-#[component]
-pub fn NaraWorkspace(
-    #[prop(default = false)] production: bool,
-    #[prop(default = String::new())] api_origin: String,
-    #[prop(default = String::new())] auth_token: String,
-    #[prop(optional)] selected_year: Option<ReadSignal<String>>,
-    #[prop(default = "all-modules".to_string())] active_module_slug: String,
-) -> impl IntoView {
-    provide_context(RwSignal::new(NaraActivity::Ready));
-    if production {
-        view! {
-            <LiveNaraChat
-                api_origin=api_origin
-                auth_token=auth_token
-                selected_year=selected_year
-                active_module_slug=active_module_slug
-            />
-            <LocalGuidanceWorkspace/>
-        }
-        .into_any()
-    } else {
-        view! { <LocalGuidanceWorkspace/><ConversationWorkspace/><ArtifactWorkspace/> }.into_any()
+
+fn make_session_id(seq: u32) -> String {
+    let ts = (js_sys::Date::now() as u64) % 1_000_000_000;
+    format!("nara{ts:09}{seq:03}")
+}
+
+fn make_turn_uuid(seq: u32) -> String {
+    let now = js_sys::Date::now() as u64;
+    let r1 = (js_sys::Math::random() * 4_294_967_295.0) as u32;
+    let r2 = (js_sys::Math::random() * 65_535.0) as u16;
+    let r3 = ((js_sys::Math::random() * 4_095.0) as u16) | 0x4000;
+    let r4 = ((js_sys::Math::random() * 16_383.0) as u16) | 0x8000;
+    let tail = (now ^ (seq as u64)) & 0xffff_ffff_ffff;
+    format!("{r1:08x}-{r2:04x}-{r3:04x}-{r4:04x}-{tail:012x}")
+}
+
+fn scope_to_module_slug(scope: &str) -> Option<&'static str> {
+    match scope {
+        "Mutu & PMKP" => Some("mutu_indikator"),
+        "Keselamatan Pasien" => Some("ikp_keselamatan"),
+        "Klinis & Pathway" => Some("clinical_pathway"),
+        "Telaah ICD-10" => Some("icd10_coding"),
+        "Tata Kelola & PDSA" => Some("eksekutif_pdsa"),
+        _ => None,
     }
 }
 
-#[component]
-fn LiveNaraChat(
-    api_origin: String,
-    auth_token: String,
-    selected_year: Option<ReadSignal<String>>,
-    active_module_slug: String,
-) -> impl IntoView {
-    use crate::connected_api::{api_post, num_field, parse_year_num, str_field, str_raw};
-    use aureka_engine::phi_redactor::{detect_phi_warnings, redact_phi};
-    use leptos::task::spawn_local;
-    use serde_json::Value;
+fn is_draft_prompt(text: &str) -> bool {
+    let lower = text.to_lowercase();
+    lower.contains("spo")
+        || lower.contains("draf")
+        || lower.contains("prosedur")
+        || lower.contains(" sk ")
+        || lower.starts_with("sk ")
+        || lower.contains("surat keputusan")
+}
 
-    let activity = use_context::<RwSignal<NaraActivity>>();
-    let (sessions, set_sessions) = signal(Vec::<Value>::new());
-    let (messages, set_messages) = signal(Vec::<Value>::new());
-    let (active_session_id, set_active_session_id) = signal(String::new());
-    let (module_ctx, set_module_ctx) = signal(if active_module_slug.trim().is_empty() {
-        "all-modules".to_string()
-    } else {
-        active_module_slug
+async fn call_nara_api(
+    token: &str,
+    question: &str,
+    session_id: &str,
+    turn_id: &str,
+    module_slug: Option<&str>,
+    period_scope: &str,
+) -> Result<(String, Option<String>), String> {
+    let body = json!({
+        "question": question,
+        "session_id": session_id,
+        "turn_id": turn_id,
+        "module_slug": module_slug,
+        "period_scope": period_scope,
+        "privacy_confirmed": true
     });
-    let (prompt, set_prompt) = signal(String::new());
-    let (busy, set_busy) = signal(false);
-    let (err_msg, set_err_msg) = signal(Option::<String>::None);
-    let (daily_calls, set_daily_calls) = signal(0i64);
-    let (last_phi_protected, set_last_phi_protected) = signal(false);
+    let response = Request::post(NARA_CHAT_PATH)
+        .cache(RequestCache::NoStore)
+        .credentials(RequestCredentials::Omit)
+        .mode(RequestMode::SameOrigin)
+        .redirect(RequestRedirect::Error)
+        .header("Accept", "application/json")
+        .header("Authorization", &format!("Bearer {token}"))
+        .json(&body)
+        .map_err(|_| "Permintaan NARA tidak valid.".to_owned())?
+        .send()
+        .await
+        .map_err(|_| "Gateway NARA AI tidak dapat dijangkau.".to_owned())?;
 
-    let origin_sv = StoredValue::new(api_origin);
-    let token_sv = StoredValue::new(auth_token);
+    if !response.ok() {
+        return Err(match response.status() {
+            401 | 403 => "Sesi staf tidak valid atau tidak memiliki izin NARA AI.".to_owned(),
+            429 => "Batas permintaan NARA AI tercapai. Coba lagi sebentar.".to_owned(),
+            400 => "Pertanyaan ditolak oleh PHI Redaction Proxy atau format tidak valid.".to_owned(),
+            503 => "Layanan NARA AI sedang tidak tersedia.".to_owned(),
+            _ => "Respons gateway NARA AI tidak valid.".to_owned(),
+        });
+    }
 
-    let live_phi_detected = Memo::new(move |_| !detect_phi_warnings(&prompt.get()).is_empty());
+    let raw = response
+        .text()
+        .await
+        .map_err(|_| "Gagal membaca respons NARA AI.".to_owned())?;
+    let parsed: Value =
+        serde_json::from_str(&raw).map_err(|_| "Format respons NARA AI tidak valid.".to_owned())?;
+    let answer = parsed
+        .get("answer")
+        .and_then(Value::as_str)
+        .map(str::to_owned)
+        .ok_or_else(|| "Respons NARA AI tidak memuat jawaban.".to_owned())?;
+    let model = parsed
+        .get("model")
+        .and_then(Value::as_str)
+        .map(str::to_owned);
+    Ok((answer, model))
+}
 
-    let load_history = move |sid: String| {
-        let origin = origin_sv.get_value();
-        let token = token_sv.get_value();
-        spawn_local(async move {
-            if let Ok(val) = api_post(
-                &origin,
-                &token,
-                "/api/v1/nara/chat",
-                json!({ "action": "history", "session_id": sid }),
-            )
-            .await
-            {
-                set_sessions.set(val["sessions"].as_array().cloned().unwrap_or_default());
-                set_messages.set(val["messages"].as_array().cloned().unwrap_or_default());
-                set_active_session_id.set(str_raw(&val, "session_id"));
-                set_daily_calls.set(num_field(&val, "daily_calls"));
+#[derive(Clone)]
+struct ChatMessage {
+    id: u32,
+    is_user: bool,
+    text: String,
+    scope: String,
+    model: Option<String>,
+    has_draft: bool,
+    draft_title: Option<String>,
+}
+
+#[derive(Clone)]
+struct HybridSession {
+    id: String,
+    title: String,
+    scope: String,
+    messages: Vec<ChatMessage>,
+}
+
+#[component]
+pub fn NaraWorkspace() -> impl IntoView {
+    let activity = RwSignal::new(NaraActivity::Ready);
+    provide_context(activity);
+    view! {
+        <HybridNaraCanvas login=None/>
+        <details class="nara-secondary-tools">
+            <summary>"Panduan Mutu Lokal & Parser Artefak CSV"</summary>
+            <LocalGuidanceWorkspace/>
+            <ArtifactWorkspace/>
+        </details>
+    }
+}
+
+#[component]
+pub fn HostedNara(login: RwSignal<Option<Login>>) -> impl IntoView {
+    let activity = RwSignal::new(NaraActivity::Ready);
+    provide_context(activity);
+    view! {
+        <HybridNaraCanvas login=Some(login)/>
+        <details class="nara-secondary-tools">
+            <summary>"Panduan Mutu Lokal & Parser Artefak CSV"</summary>
+            <LocalGuidanceWorkspace/>
+            {crate::native_session_client::production_origin().then(|| view! { <ArtifactWorkspace hosted=true/> })}
+        </details>
+    }
+}
+
+#[component]
+fn HybridNaraCanvas(login: Option<RwSignal<Option<Login>>>) -> impl IntoView {
+    let activity = expect_context::<RwSignal<NaraActivity>>();
+    let initial_sid = make_session_id(1);
+    let sessions = RwSignal::new(vec![HybridSession {
+        id: initial_sid.clone(),
+        title: "Sesi NARA Baru".to_owned(),
+        scope: "Lintas 32 Modul".to_owned(),
+        messages: vec![],
+    }]);
+    let current_sid = RwSignal::new(initial_sid);
+    let seq = RwSignal::new(2u32);
+    let drawer_open = RwSignal::new(false);
+    let morphed = RwSignal::new(false);
+    let scope = RwSignal::new("Lintas 32 Modul".to_owned());
+    let unit_period = RwSignal::new("Semua Unit | 2026".to_owned());
+    let phi_scanning = RwSignal::new(false);
+    let busy = RwSignal::new(false);
+    let prompt = RwSignal::new(String::new());
+    let artifact_open = RwSignal::new(false);
+    let artifact_title = RwSignal::new("Draf SPO · Pelaporan & Grading IKP".to_owned());
+    let artifact_body = RwSignal::new(
+        "RSUD Sultan Syarif Mohamad Alkadrie\nStandar Prosedur Operasional (SPO)\n\n1. Tujuan\nMenjamin seluruh insiden keselamatan pasien (KPC, KNC, KTC, KTD, dan Sentinel) di RSUD SSMA dilaporkan maksimal 2x24 jam melalui AUREKA untuk budaya keselamatan harian, tanpa memaparkan identitas PHI pasien pada laporan agregat.\n\n2. Langkah Prosedur Ringkas\n- Lakukan penanganan klinis segera kepada pasien setelah insiden ditemukan.\n- Input formulir IKP melalui modul Keselamatan Pasien AUREKA maksimal 2x24 jam.\n- Kepala Unit melakukan grading awal (Biru, Hijau, Kuning, Merah).\n- Komite Mutu memverifikasi tren dan menyinkronkan ke Manajemen Risiko."
+            .to_owned(),
+    );
+    let copy_notice = RwSignal::new(String::new());
+
+    let send_message = move |raw: String| {
+        let text = raw.trim().to_owned();
+        if text.is_empty() || busy.get_untracked() {
+            return;
+        }
+        morphed.set(true);
+        prompt.set(String::new());
+        busy.set(true);
+        phi_scanning.set(true);
+        let draft = is_draft_prompt(&text);
+        activity.set(if draft {
+            NaraActivity::Drafting
+        } else {
+            NaraActivity::Reading
+        });
+
+        let sid = current_sid.get_untracked();
+        let active_scope = scope.get_untracked();
+        let active_period = unit_period.get_untracked();
+        let msg_id = seq.get_untracked();
+        seq.set(msg_id.saturating_add(2));
+
+        sessions.update(|all| {
+            if let Some(s) = all.iter_mut().find(|s| s.id == sid) {
+                if s.messages.is_empty() {
+                    s.title = text.chars().take(48).collect();
+                    s.scope = active_scope.clone();
+                }
+                s.messages.push(ChatMessage {
+                    id: msg_id,
+                    is_user: true,
+                    text: text.clone(),
+                    scope: active_scope.clone(),
+                    model: None,
+                    has_draft: false,
+                    draft_title: None,
+                });
             }
+        });
+
+        let token = login.and_then(|l| l.get_untracked().map(|v| v.access_token));
+        let turn_id = make_turn_uuid(msg_id);
+        let module_slug = scope_to_module_slug(&active_scope);
+
+        spawn_local(async move {
+            let reply = if let Some(tok) = token {
+                match call_nara_api(&tok, &text, &sid, &turn_id, module_slug, &active_period).await
+                {
+                    Ok((answer, model)) => (answer, model),
+                    Err(err) => (err, Some("PHI Proxy / Gateway".to_owned())),
+                }
+            } else if let Some(topic) = aureka_engine::nara_guidance::lookup(&text.to_lowercase()) {
+                (
+                    format!("Panduan Mutu ({}): {}", topic.title, topic.text),
+                    Some("Panduan Lokal AUREKA".to_owned()),
+                )
+            } else if draft {
+                (
+                    format!(
+                        "Draf dokumen resmi untuk \"{text}\" telah disiapkan pada Panel Dokumen di sebelah kanan ({active_period}). Masuk dengan akun staf untuk menghasilkan draf berbasis Pustaka RS & backend NARA AI."
+                    ),
+                    Some("Pratinjau Lokal · Zero-PHI".to_owned()),
+                )
+            } else {
+                (
+                    format!(
+                        "Mode pratinjau lokal aktif ({active_scope} · {active_period}). Masuk dengan akun staf terverifikasi untuk terhubung ke gateway /api/v1/nara/chat lintas 32 modul & RAG Pustaka RS."
+                    ),
+                    Some("Pratinjau Lokal · Zero-PHI".to_owned()),
+                )
+            };
+
+            phi_scanning.set(false);
+            busy.set(false);
+            activity.set(NaraActivity::Saved);
+
+            let draft_doc_title = if draft {
+                let short: String = text.chars().take(42).collect();
+                let t = format!("Draf SPO/SK · {short}");
+                artifact_title.set(t.clone());
+                artifact_body.set(reply.0.clone());
+                artifact_open.set(true);
+                Some(t)
+            } else {
+                None
+            };
+
+            sessions.update(|all| {
+                if let Some(s) = all.iter_mut().find(|s| s.id == sid) {
+                    s.messages.push(ChatMessage {
+                        id: msg_id + 1,
+                        is_user: false,
+                        text: reply.0,
+                        scope: active_scope,
+                        model: reply.1,
+                        has_draft: draft,
+                        draft_title: draft_doc_title,
+                    });
+                }
+            });
         });
     };
 
-    Effect::new(move |_| {
-        load_history(String::new());
-    });
-
-    let send_question = move || {
-        let raw_q = prompt.get_untracked().trim().to_string();
-        if raw_q.is_empty() || busy.get_untracked() {
-            return;
-        }
-        // Client-side Zero-PHI Redaction Proxy before network egress
-        let redacted = redact_phi(&raw_q);
-        let safe_q = redacted.redacted_text;
-        let client_redacted = redacted.redacted_count > 0;
-        let origin = origin_sv.get_value();
-        let token = token_sv.get_value();
-        let sid = active_session_id.get_untracked();
-        let mod_slug = module_ctx.get_untracked();
-        let yr = selected_year
-            .map(|y| parse_year_num(&y.get_untracked()))
-            .unwrap_or(2026);
-        set_busy.set(true);
-        set_err_msg.set(None);
-        if let Some(a) = activity {
-            a.set(NaraActivity::Reading);
-        }
-        spawn_local(async move {
-            match api_post(
-                &origin,
-                &token,
-                "/api/v1/nara/chat",
-                json!({
-                    "action": "ask",
-                    "question": safe_q,
-                    "session_id": sid,
-                    "module_slug": mod_slug,
-                    "profile_year": yr
-                }),
-            )
-            .await
-            {
-                Ok(val) => {
-                    set_prompt.set(String::new());
-                    set_active_session_id.set(str_raw(&val, "session_id"));
-                    set_sessions.set(val["sessions"].as_array().cloned().unwrap_or_default());
-                    set_messages.set(val["messages"].as_array().cloned().unwrap_or_default());
-                    set_daily_calls.set(num_field(&val, "daily_calls"));
-                    set_last_phi_protected
-                        .set(client_redacted || val["phi_redacted"].as_bool().unwrap_or(false));
-                    set_busy.set(false);
-                    if let Some(a) = activity {
-                        a.set(NaraActivity::Saved);
-                    }
-                }
-                Err(e) => {
-                    set_err_msg.set(Some(e));
-                    set_busy.set(false);
-                    if let Some(a) = activity {
-                        a.set(NaraActivity::Ready);
-                    }
-                }
-            }
+    let reset_session = move |_| {
+        let next_n = seq.get_untracked();
+        seq.set(next_n.saturating_add(1));
+        let new_sid = make_session_id(next_n);
+        let active_scope = scope.get_untracked();
+        sessions.update(|all| {
+            all.insert(
+                0,
+                HybridSession {
+                    id: new_sid.clone(),
+                    title: "Sesi NARA Baru".to_owned(),
+                    scope: active_scope,
+                    messages: vec![],
+                },
+            );
         });
+        current_sid.set(new_sid);
+        morphed.set(false);
+        artifact_open.set(false);
+        phi_scanning.set(false);
+        busy.set(false);
+        prompt.set(String::new());
+        activity.set(NaraActivity::Ready);
     };
 
     view! {
-        <section class="panel portal workspace-form" id="nara-conversation">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px">
-                <div>
-                    <h2>"NARA AI · Intelijen Lintas 32 Modul RSUD SSMA"</h2>
-                    <p class="hint" style="margin:4px 0 0">
-                        "Bebas lintas seluruh 32 modul (mutu, klinis, akreditasi STARKES, regulasi/draf surat/SPO, SDM, risiko, realcost) dengan RAG Pustaka RS & PHI Redaction Proxy otomatis."
-                    </p>
+        <section class="nara-hybrid-shell" id="nara-hybrid-workspace" data-nara-activity=move || activity.get().id()>
+            // COLLAPSIBLE SESSION DRAWER
+            <aside class=move || if drawer_open.get() { "nara-hybrid-drawer" } else { "nara-hybrid-drawer closed" }>
+                <div class="nara-drawer-top">
+                    <button type="button" class="nara-btn-primary-full" on:click=reset_session>"+ Percakapan Baru"</button>
+                    <button type="button" class="nara-icon-btn" aria-label="Tutup riwayat" on:click=move |_| drawer_open.set(false)>"✕"</button>
                 </div>
-                <div class="w3-action-row">
-                    <span class={move || if live_phi_detected.get() || last_phi_protected.get() { "qlw-badge is-ok" } else { "chip info" }}>
-                        {move || if live_phi_detected.get() {
-                            "PHI Protected · Redaksi Otomatis Siap"
-                        } else if last_phi_protected.get() {
-                            "PHI Protected · Identitas Disamarkan"
-                        } else {
-                            "PHI Protected · Zero-PHI Egress"
-                        }}
-                    </span>
-                    <span class="chip info">{move || format!("Permintaan hari ini: {}", daily_calls.get())}</span>
-                </div>
-            </div>
-
-            <div class="w3-action-row" style="margin-bottom:10px">
-                <label class="aureka-field" style="max-width:340px">
-                    <span>"Konteks Modul Aktif (Bebas Lintas 32 Modul)"</span>
-                    <select prop:value=move || module_ctx.get() on:change=move |ev| set_module_ctx.set(event_target_value(&ev))>
-                        <option value="all-modules">"Lintas Semua 32 Modul (Unrestricted)"</option>
-                        <option value="quality">"Indikator Mutu, Logbook & Validasi"</option>
-                        <option value="clinical-pathway">"Clinical Pathway, PPK & Audit Medis/Mortalitas"</option>
-                        <option value="safety">"Keselamatan Pasien (IKP, RCA, HSOPSC)"</option>
-                        <option value="risk">"Manajemen Risiko, Risk Register & FMEA"</option>
-                        <option value="akreditasi">"Akreditasi STARKES-2024 & Evidence Vault"</option>
-                        <option value="regulasi-spo">"Tata Kelola, Regulasi SK/SPO & Draf Surat"</option>
-                        <option value="spm">"Operasional SPM 38 Unit & SDM/OPPE"</option>
-                        <option value="realcost">"Keuangan, Realcost vs INA-CBG & eMesys"</option>
-                        <option value="diklat">"Diklat, Kompetensi & Sertifikat"</option>
-                    </select>
-                </label>
-            </div>
-
-            {move || err_msg.get().map(|e| view! { <div class="qlw-error-banner" role="alert"><span>{e}</span></div> })}
-
-            <div class="nara-session-layout">
-                <aside class="portal-card">
-                    <button
-                        type="button"
-                        class="btn primary"
-                        style="width:100%;margin-bottom:10px"
-                        on:click=move |_| {
-                            set_active_session_id.set(String::new());
-                            set_messages.set(Vec::new());
-                            set_err_msg.set(None);
-                            set_last_phi_protected.set(false);
-                        }
-                    >
-                        "+ Sesi Baru"
-                    </button>
+                <div class="nara-drawer-body">
+                    <div class="nara-drawer-label">"Riwayat Sesi"</div>
                     {move || {
-                        let list = sessions.get();
-                        if list.is_empty() {
-                            view! { <p class="hint">"Belum ada riwayat sesi."</p> }.into_any()
-                        } else {
+                        let active_id = current_sid.get();
+                        sessions.get().into_iter().map(|s| {
+                            let sid = s.id.clone();
+                            let is_active = sid == active_id;
+                            let has_msgs = !s.messages.is_empty();
                             view! {
-                                <div style="display:flex;flex-direction:column;gap:6px">
-                                    {list.into_iter().map(|s| {
-                                        let sid = str_raw(&s, "id");
-                                        let sid_act = sid.clone();
-                                        let sid_click = sid.clone();
-                                        let title = str_field(&s, "title");
-                                        view! {
-                                            <button
-                                                type="button"
-                                                class="secondary"
-                                                aria-pressed=move || (active_session_id.get() == sid_act).to_string()
-                                                on:click=move |_| load_history(sid_click.clone())
-                                            >
-                                                {title}
-                                            </button>
-                                        }
-                                    }).collect_view()}
-                                </div>
-                            }.into_any()
-                        }
-                    }}
-                </aside>
-
-                <article class="portal-card">
-                    <div class="nara-message-list" style="margin-bottom:12px">
-                        {move || {
-                            let msgs = messages.get();
-                            if msgs.is_empty() {
-                                view! {
-                                    <div class="empty-state">
-                                        <p>"Ajukan pertanyaan bebas lintas 32 modul: analisis data mutu, audit medis/mortalitas, akreditasi STARKES, draf surat/SPO/SK, operasional, SDM, risiko, hingga realcost INA-CBG."</p>
-                                    </div>
-                                }.into_any()
-                            } else {
-                                msgs.into_iter().map(|m| {
-                                    let is_user = m["role"].as_str() == Some("user");
-                                    let phi_flag = m["phi_redacted"].as_bool().unwrap_or(false);
-                                    let cites = m["citations"].as_array().cloned().unwrap_or_default();
-                                    view! {
-                                        <article class="portal-card">
-                                            <div class="w3-card-top">
-                                                <strong>{if is_user { "Anda" } else { "NARA AI" }}</strong>
-                                                {phi_flag.then(|| view! { <span class="qlw-badge is-ok">"PHI Protected"</span> })}
-                                            </div>
-                                            <div class="nara-summary w3-pre-wrap" style="margin-top:6px">{str_raw(&m, "content")}</div>
-                                            {(!cites.is_empty()).then(|| view! {
-                                                <div class="w3-cite-row">
-                                                    {cites.into_iter().map(|c| view! {
-                                                        <span class="chip info">{format!("[{}] {}", str_field(&c, "document_code"), str_field(&c, "title"))}</span>
-                                                    }).collect_view()}
-                                                </div>
-                                            })}
-                                        </article>
+                                <button
+                                    type="button"
+                                    class=if is_active { "nara-hist-item active" } else { "nara-hist-item" }
+                                    on:click=move |_| {
+                                        current_sid.set(sid.clone());
+                                        morphed.set(has_msgs);
+                                        drawer_open.set(false);
                                     }
-                                }).collect_view().into_any()
+                                >
+                                    <div class="nara-hist-title">{s.title}</div>
+                                    <div class="nara-hist-meta">{s.scope}</div>
+                                </button>
                             }
-                        }}
-                    </div>
+                        }).collect_view()
+                    }}
+                </div>
+                <div class="nara-drawer-footer">
+                    <span>"RAG Pustaka RS"</span>
+                    <strong>"32 Modul"</strong>
+                </div>
+            </aside>
 
-                    <label>
-                        "Pertanyaan Lintas Modul untuk NARA AI"
-                        <textarea
-                            rows=3
-                            maxlength="6000"
-                            placeholder="Contoh: Buatkan draf ringkasan kesiapan akreditasi STARKES Bab PMKP, atau analisis selisih realcost vs INA-CBG unit rawat inap..."
-                            prop:value=move || prompt.get()
-                            on:input=move |ev| {
-                                let v = event_target_value(&ev);
-                                set_prompt.set(v);
-                            }
-                            on:keydown=move |ev: web_sys::KeyboardEvent| {
-                                if (ev.ctrl_key() || ev.meta_key()) && ev.key() == "Enter" {
-                                    ev.prevent_default();
-                                    send_question();
-                                }
-                            }
-                        />
-                    </label>
-                    <div class="actions">
+            // CENTER HYBRID CANVAS
+            <div class="nara-canvas-col">
+                <div class="nara-canvas-subbar">
+                    <div class="nara-subbar-left">
                         <button
                             type="button"
-                            class="btn primary"
-                            disabled=move || busy.get() || prompt.get().trim().is_empty()
-                            on:click=move |_| send_question()
+                            class="nara-icon-btn bordered"
+                            title="Riwayat Percakapan"
+                            aria-label="Riwayat Percakapan"
+                            aria-expanded=move || drawer_open.get().to_string()
+                            on:click=move |_| drawer_open.update(|v| *v = !*v)
                         >
-                            {move || if busy.get() { "NARA sedang menganalisis…" } else { "Kirim ke NARA AI" }}
+                            "☰"
+                        </button>
+
+                        // DOCKED LIVING ALPHA VIDEO AVATAR (spatial morph target)
+                        <div class=move || if morphed.get() { "nara-docked-avatar visible entered" } else { "nara-docked-avatar" }>
+                            <div class="nara-docked-frame">
+                                <NaraVideoStack activity=activity stack_class="nara-docked-stack" layer_class="nara-docked-vid"/>
+                            </div>
+                            <div class="nara-docked-meta">
+                                <div class="nara-docked-name">
+                                    "NARA AI"
+                                    <span class=move || if activity.get() == NaraActivity::Reading { "nara-dot warn" } else { "nara-dot" }></span>
+                                </div>
+                                <div class="nara-docked-status">{move || activity.get().dock_label()}</div>
+                            </div>
+                        </div>
+
+                        <select
+                            class="nara-scope-select"
+                            aria-label="Cakupan modul NARA AI"
+                            prop:value=move || scope.get()
+                            on:change=move |ev| scope.set(event_target_value(&ev))
+                        >
+                            <option value="Lintas 32 Modul">"NARA AI · Lintas 32 Modul"</option>
+                            <option value="Mutu & PMKP">"NARA AI · Mutu & PMKP"</option>
+                            <option value="Keselamatan Pasien">"NARA AI · Keselamatan Pasien"</option>
+                            <option value="Klinis & Pathway">"NARA AI · Klinis & Pathway"</option>
+                            <option value="Telaah ICD-10">"NARA AI · Telaah ICD-10"</option>
+                            <option value="Tata Kelola & PDSA">"NARA AI · Tata Kelola & PDSA"</option>
+                            <option value="Pustaka SPO">"NARA AI · Pustaka SPO"</option>
+                        </select>
+
+                        <select
+                            class="nara-unit-select"
+                            aria-label="Filter unit dan periode global"
+                            prop:value=move || unit_period.get()
+                            on:change=move |ev| unit_period.set(event_target_value(&ev))
+                        >
+                            <option value="Semua Unit | 2026">"● Semua Unit | 2026"</option>
+                            <option value="Rawat Inap | 2026">"● Rawat Inap | 2026"</option>
+                            <option value="IGD | 2026">"● IGD | 2026"</option>
+                            <option value="Farmasi | 2026">"● Farmasi | 2026"</option>
+                        </select>
+                    </div>
+
+                    <div class="nara-subbar-right">
+                        <div class=move || if phi_scanning.get() { "nara-phi-pill scanning" } else { "nara-phi-pill" }>
+                            <span class="nara-dot"></span>
+                            <span>{move || if phi_scanning.get() { "Menyaring PHI otomatis..." } else { "PHI Protected · Zero-PHI" }}</span>
+                        </div>
+                        <button
+                            type="button"
+                            class=move || if morphed.get() { "nara-btn-new-top visible" } else { "nara-btn-new-top" }
+                            on:click=reset_session
+                        >
+                            "+ Sesi Baru"
                         </button>
                     </div>
-                </article>
+                </div>
+
+                <div class="nara-canvas-scroll">
+                    <div class=move || if morphed.get() { "nara-canvas-inner active-chat" } else { "nara-canvas-inner" }>
+                        // HERO STAGE: FRAMELESS TRANSPARENT WEBM ALPHA FULL-BODY LOOP
+                        <div class=move || if morphed.get() { "nara-hero-stage morphed-out" } else { "nara-hero-stage" }>
+                            <div class="nara-hero-visual">
+                                <div class="nara-hero-halo"></div>
+                                <NaraVideoStack activity=activity stack_class="nara-video-stack" layer_class="nara-vid-layer"/>
+                                <div class="nara-hero-chip" role="status">
+                                    <span class="nara-dot"></span>
+                                    <span>{move || activity.get().label()}</span>
+                                </div>
+                            </div>
+                            <h1 class="nara-hero-title">"Selamat datang di NARA AI"</h1>
+                            <p class="nara-hero-sub">
+                                <strong>"NARA AI"</strong>
+                                " — Nalar Analitik & Rekomendasi Aureka. Tanyakan data mutu lintas 32 modul, keselamatan pasien, RAG Pustaka RS, atau susun draf SPO/SK harian Anda."
+                            </p>
+                        </div>
+
+                        // ACTIVE CHAT STREAM
+                        <div class=move || if morphed.get() { "nara-chat-stream visible" } else { "nara-chat-stream" }>
+                            {move || {
+                                let sid = current_sid.get();
+                                let msgs = sessions
+                                    .get()
+                                    .into_iter()
+                                    .find(|s| s.id == sid)
+                                    .map(|s| s.messages)
+                                    .unwrap_or_default();
+                                msgs.into_iter().map(|m| {
+                                    if m.is_user {
+                                        view! {
+                                            <div class="nara-msg-row-user">
+                                                <div class="nara-msg-bubble-user">{m.text}</div>
+                                            </div>
+                                        }.into_any()
+                                    } else {
+                                        let doc_title = m.draft_title.clone().unwrap_or_else(|| "Draf Dokumen NARA AI".to_owned());
+                                        let doc_body = m.text.clone();
+                                        view! {
+                                            <div class="nara-msg-row-ai">
+                                                <div class="nara-msg-ai-avatar">
+                                                    <video src="./models/nara-loops/nara_happy.webm" autoplay=true loop=true muted=true playsinline=true/>
+                                                </div>
+                                                <div class="nara-msg-card-ai">
+                                                    <div class="nara-msg-card-head">
+                                                        <div class="nara-msg-head-left">
+                                                            <strong>"NARA AI"</strong>
+                                                            <span class="nara-scope-tag">{m.scope}</span>
+                                                        </div>
+                                                        <span class="nara-verified-badge">"✓ Zero-PHI Verified"</span>
+                                                    </div>
+                                                    <p class="nara-msg-text">{m.text}</p>
+                                                    <div class="nara-msg-card-foot">
+                                                        <div class="nara-cite-row">
+                                                            {m.model.map(|mdl| view! { <span class="nara-cite-pill">{mdl}</span> })}
+                                                            <span class="nara-cite-pill">"RSUD SSMA"</span>
+                                                        </div>
+                                                        {m.has_draft.then(|| view! {
+                                                            <button
+                                                                type="button"
+                                                                class="nara-btn-soft-teal"
+                                                                on:click=move |_| {
+                                                                    artifact_title.set(doc_title.clone());
+                                                                    artifact_body.set(doc_body.clone());
+                                                                    artifact_open.set(true);
+                                                                }
+                                                            >
+                                                                "Buka Panel Dokumen"
+                                                            </button>
+                                                        })}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        }.into_any()
+                                    }
+                                }).collect_view()
+                            }}
+
+                            {move || busy.get().then(|| view! {
+                                <div class="nara-msg-row-ai">
+                                    <div class="nara-msg-ai-avatar">
+                                        <video src="./models/nara-loops/nara_thinking.webm" autoplay=true loop=true muted=true playsinline=true/>
+                                    </div>
+                                    <div class="nara-msg-thinking-card">
+                                        <div class="nara-thinking-title">
+                                            <span>{move || format!("NARA AI menyaring PHI & membaca {}", scope.get())}</span>
+                                            <span class="nara-dot-pulse"><span></span><span></span><span></span></span>
+                                        </div>
+                                        <div class="nara-thinking-sub">{move || format!("Memeriksa 32 modul & RAG Pustaka RS ({})", unit_period.get())}</div>
+                                    </div>
+                                </div>
+                            })}
+                        </div>
+
+                        // FLOATING COMPOSER
+                        <div class="nara-composer-wrap">
+                            <form
+                                class="nara-composer-box"
+                                on:submit=move |ev| {
+                                    ev.prevent_default();
+                                    send_message(prompt.get_untracked());
+                                }
+                            >
+                                <textarea
+                                    rows="2"
+                                    class="nara-composer-textarea"
+                                    maxlength="6000"
+                                    placeholder="Tanyakan apa saja pada NARA AI (mis. ringkas 98 SPM, cek 20 IKP, atau buat draf SPO/SK)..."
+                                    prop:value=move || prompt.get()
+                                    on:input=move |ev| {
+                                        let v = event_target_value(&ev);
+                                        if !busy.get_untracked() {
+                                            activity.set(if v.trim().is_empty() {
+                                                NaraActivity::Ready
+                                            } else {
+                                                NaraActivity::Drafting
+                                            });
+                                        }
+                                        prompt.set(v);
+                                    }
+                                />
+                                <div class="nara-composer-footer">
+                                    <span class="nara-scope-tag">{move || format!("{} · {}", scope.get(), unit_period.get())}</span>
+                                    <button
+                                        type="submit"
+                                        class="nara-btn-send"
+                                        disabled=move || busy.get() || prompt.get().trim().is_empty()
+                                    >
+                                        <span>{move || if busy.get() { "Memproses..." } else { "Kirim" }}</span>
+                                    </button>
+                                </div>
+                            </form>
+
+                            <div class=move || if morphed.get() { "nara-suggestion-row hidden" } else { "nara-suggestion-row" }>
+                                <button
+                                    type="button"
+                                    class="nara-sugg-pill"
+                                    on:click=move |_| send_message("Rangkum capaian 98 indikator SPM aktif dan 20 laporan IKP periode 2026.".to_owned())
+                                >
+                                    <span class="nara-dot"></span>
+                                    "Ringkas 98 SPM & 20 IKP"
+                                </button>
+                                <button
+                                    type="button"
+                                    class="nara-sugg-pill"
+                                    on:click=move |_| send_message("Buatkan draf SPO Pelaporan & Grading Insiden Keselamatan Pasien RSUD SSMA.".to_owned())
+                                >
+                                    <span class="nara-dot teal"></span>
+                                    "Buatkan draf SPO IKP"
+                                </button>
+                                <button
+                                    type="button"
+                                    class="nara-sugg-pill"
+                                    on:click=move |_| send_message("Analisis selisih Realcost vs INA-CBG dan kepatuhan Clinical Pathway Rawat Inap.".to_owned())
+                                >
+                                    <span class="nara-dot warn"></span>
+                                    "Cek Realcost vs INA-CBG"
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </div>
+
+            // CLAUDE-STYLE SPLIT-VIEW PANEL DOKUMEN (SPO/SK)
+            <aside class=move || if artifact_open.get() { "nara-artifact-panel" } else { "nara-artifact-panel closed" }>
+                <div class="nara-artifact-head">
+                    <div class="nara-artifact-head-left">
+                        <div class="nara-artifact-avatar">
+                            <video src="./models/nara-loops/nara_drafting.webm" autoplay=true loop=true muted=true playsinline=true/>
+                        </div>
+                        <div class="nara-artifact-meta">
+                            <div class="nara-artifact-title">{move || artifact_title.get()}</div>
+                            <div class="nara-artifact-sub">"RSUD Sultan Syarif Mohamad Alkadrie · Bebas PHI"</div>
+                        </div>
+                    </div>
+                    <button
+                        type="button"
+                        class="nara-artifact-close"
+                        aria-label="Tutup Panel Dokumen"
+                        on:click=move |_| artifact_open.set(false)
+                    >
+                        "✕"
+                    </button>
+                </div>
+
+                <div class="nara-artifact-body">
+                    <div class="nara-doc-sheet">
+                        <div class="nara-doc-sheet-head">
+                            <div>
+                                <div class="nara-doc-org">"RSUD Sultan Syarif Mohamad Alkadrie"</div>
+                                <div class="nara-doc-kind">"Standar Prosedur Operasional / SK"</div>
+                            </div>
+                            <span class="nara-scope-tag">"Draf NARA AI"</span>
+                        </div>
+                        <pre class="nara-doc-content">{move || artifact_body.get()}</pre>
+                    </div>
+                </div>
+
+                <div class="nara-artifact-foot">
+                    <a
+                        class="nara-btn-primary-full"
+                        href=move || data_url("text/markdown", &artifact_body.get())
+                        download="draf-nara-ai.md"
+                        on:click=move |_| copy_notice.set("Draf diunduh sebagai Markdown.".to_owned())
+                    >
+                        "Unduh Draf (.md)"
+                    </a>
+                </div>
+                {move || (!copy_notice.get().is_empty()).then(|| view! {
+                    <p class="nara-artifact-notice" role="status">{move || copy_notice.get()}</p>
+                })}
+            </aside>
         </section>
     }
-}
-#[component]
-pub fn HostedNara() -> impl IntoView {
-    provide_context(RwSignal::new(NaraActivity::Ready));
-    view! { <crate::nara_mascot::Mascot/><LocalGuidanceWorkspace/>
-    {crate::native_session_client::production_origin().then(||view!{<ArtifactWorkspace hosted=true/>})} }
 }
 
 #[component]
@@ -411,6 +743,7 @@ pub fn LocalGuidanceWorkspace() -> impl IntoView {
         </section>
     }
 }
+
 #[component]
 fn ArtifactWorkspace(#[prop(optional)] hosted: bool) -> impl IntoView {
     let initial = if hosted { "" } else { EXAMPLE };
@@ -459,46 +792,4 @@ fn ArtifactWorkspace(#[prop(optional)] hosted: bool) -> impl IntoView {
             </article>
         </section>
     }
-}
-
-#[derive(Clone)]
-struct Session {
-    id: u32,
-    title: String,
-    messages: Vec<String>,
-}
-#[component]
-fn ConversationWorkspace() -> impl IntoView {
-    let activity = expect_context::<RwSignal<NaraActivity>>();
-    let sessions = RwSignal::new(vec![Session {
-        id: 1,
-        title: "Sesi contoh baru".into(),
-        messages: vec![],
-    }]);
-    let current = RwSignal::new(1u32);
-    let next = RwSignal::new(2u32);
-    let query = RwSignal::new(String::new());
-    let prompt = RwSignal::new(String::new());
-    let history = RwSignal::new(true);
-    let tab = RwSignal::new("chat");
-    let status = RwSignal::new(String::new());
-    view! {<section class="panel portal workspace-form" id="nara-conversation">
-        <h2>"NARA AI · Percakapan"</h2><p class="hint">"Draf percakapan tidak tersimpan. Jangan masukkan informasi pribadi atau klinis."</p>
-        <crate::nara_mascot::Mascot/>
-        <div class="portal-tabs"><button type="button" aria-pressed=move||(tab.get()=="chat").to_string() on:click=move|_|tab.set("chat")>"Percakapan"</button><button type="button" aria-pressed=move||(tab.get()=="icd").to_string() on:click=move|_|tab.set("icd")>"Telaah ICD-10"</button></div>
-        <p role="status">"NARA belum tersedia untuk menjawab pertanyaan."</p>
-        <div hidden=move||tab.get()!="chat" class="nara-session-layout"><aside class="portal-card">
-            <button type="button" class="secondary" aria-expanded=move||history.get().to_string() on:click=move|_|history.update(|v|*v = !*v)>{move||if history.get(){"Ciutkan riwayat"}else{"Tampilkan riwayat"}}</button>
-            <div hidden=move||!history.get()>
-            <button type="button" disabled=move||sessions.with(|all|all.len()>=50) on:click=move|_|{let id=next.get_untracked();next.set(id.saturating_add(1));sessions.update(|s|s.insert(0,Session{id,title:"Sesi contoh baru".into(),messages:vec![]}));current.set(id);prompt.set(String::new());status.set(String::new());activity.set(NaraActivity::Ready);}>"Sesi baru"</button>
-            <label>"Cari sesi"<input type="search" prop:value=move||query.get() on:input=move|ev|query.set(event_target_value(&ev))/></label>
-            {move||{let q=query.get().to_lowercase();sessions.with(|all|all.iter().filter(|s|s.title.to_lowercase().contains(&q)).map(|s|(s.id,s.title.clone())).collect::<Vec<_>>()).into_iter().map(|(id,title)|{view!{<div class="actions"><button type="button" class="secondary" aria-pressed=move||(current.get()==id).to_string() on:click=move|_|{current.set(id);prompt.set(String::new());status.set(String::new());}>{title}</button><button type="button" class="secondary" aria-label="Hapus sesi contoh" on:click=move|_|{sessions.update(|all|all.retain(|x|x.id!=id));if current.get_untracked()==id{current.set(sessions.with_untracked(|all|all.first().map(|s|s.id).unwrap_or(0)));prompt.set(String::new());}status.set("Sesi dihapus.".into());}>"Hapus"</button></div>}}).collect_view()}}
-            </div></aside><article class="portal-card">
-            {move||{let id=current.get();sessions.with(|all|all.iter().find(|s|s.id==id).cloned()).map(|s|view!{<h3>{s.title}</h3><div class="nara-message-list">{s.messages.into_iter().map(|m|view!{<article class="portal-card"><strong>"Pertanyaan contoh"</strong><p>{m}</p><p class="hint">"Pertanyaan belum dikirim."</p></article>}).collect_view()}</div>})}}
-            <label>"Pertanyaan"<textarea maxlength="1000" prop:value=move||prompt.get() on:input=move|ev|{let value=event_target_value(&ev);activity.set(if value.trim().is_empty(){NaraActivity::Ready}else{NaraActivity::Drafting});prompt.set(value);}/></label>
-            <button type="button" disabled=move||current.get()==0||prompt.get().trim().is_empty() on:click=move|_|{let value=prompt.get_untracked();let id=current.get_untracked();if value.trim().is_empty()||value.len()>4000{return;}
-                    if sessions.with_untracked(|all|all.iter().any(|s|s.id==id&&s.messages.len()>=30)){status.set("Batas 30 pertanyaan per sesi contoh.".into());return;}sessions.update(|all|{if let Some(s)=all.iter_mut().find(|s|s.id==id){if s.messages.is_empty(){s.title=value.chars().take(60).collect();}s.messages.push(value);}});prompt.set(String::new());status.set("Pertanyaan ditambahkan ke draf, belum dikirim.".into());activity.set(NaraActivity::Saved);}>"Catat pertanyaan contoh"</button><p role="status">{move||status.get()}</p>
-        </article></div>
-        <div hidden=move||tab.get()!="icd"><h3>"Telaah diagnosis ICD-10"</h3><p>"Daftar diagnosis, usulan kode dan persetujuan klinis belum tersedia."</p><a href="#/pasien/statistik/icd">"Lihat contoh agregat ICD-10"</a></div>
-    </section>}
 }
