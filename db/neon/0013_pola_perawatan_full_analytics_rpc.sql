@@ -7,6 +7,8 @@ BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
 
+SET LOCAL search_path = public, extensions;
+
 CREATE INDEX IF NOT EXISTS idx_icd10_master_name_id_trgm
     ON aureka_quality.icd10_master_codes USING gin (name_id gin_trgm_ops);
 
@@ -396,7 +398,7 @@ CREATE OR REPLACE FUNCTION aureka_worksheets.rpc_pola_perawatan_diagnosis(
 LANGUAGE plpgsql
 STABLE
 SECURITY DEFINER
-SET search_path = pg_catalog, public
+SET search_path = pg_catalog, extensions, public
 AS $fn$
 DECLARE
     ctx record;
@@ -515,8 +517,8 @@ BEGIN
             WHERE mc_exp.code IS NULL
               AND syn.icd10_code IS NULL
               AND length(btrim(n.norm_diag)) >= 4
-              AND public.similarity(lower(m.name_id), btrim(n.norm_diag)) >= 0.45
-            ORDER BY public.similarity(lower(m.name_id), btrim(n.norm_diag)) DESC
+              AND similarity(lower(m.name_id), btrim(n.norm_diag)) >= 0.45
+            ORDER BY similarity(lower(m.name_id), btrim(n.norm_diag)) DESC
             LIMIT 1
         ) fz ON TRUE
     ),
