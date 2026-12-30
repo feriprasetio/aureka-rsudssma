@@ -183,6 +183,7 @@ mod connected_pmkp_ops;
 
 #[cfg(target_arch = "wasm32")]
 mod connected_diklat_gov_exec;
+#[cfg(target_arch = "wasm32")]
 mod indicator_profile_modal;
 
 #[cfg(target_arch = "wasm32")]
