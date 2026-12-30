@@ -69,26 +69,52 @@ pub struct Answer {
 pub(crate) fn flag(env: &Env, name: &str) -> bool {
     env.var(name).map(|v| v.to_string()).ok().as_deref() == Some("1")
 }
-fn configured(env: &Env, _preferred: Option<&str>, _module: Option<&str>) -> Vec<Provider> {
+fn agent_provider_order(preferred: Option<&str>, module: Option<&str>) -> Vec<&'static str> {
+    let mut ids: Vec<&'static str> = match module.unwrap_or("") {
+        "regulasi" | "akreditasi" | "sop" | "pustaka_spo" => {
+            vec!["gemini", "groq", "nvidia", "deepseek", "llm7"]
+        }
+        "clinical-pathway" | "clinical_pathway" | "safety" | "ikp_keselamatan" | "icd10_coding" => {
+            vec!["nvidia", "deepseek", "gemini", "groq", "llm7"]
+        }
+        "quality" | "mutu_indikator" | "realcost" | "riset_statistik" => {
+            vec!["deepseek", "groq", "nvidia", "gemini", "llm7"]
+        }
+        "all-modules" | "eksekutif_pdsa" | "executive" => {
+            vec!["groq", "gemini", "nvidia", "deepseek", "llm7"]
+        }
+        _ => vec!["gemini", "nvidia", "deepseek", "groq", "llm7"],
+    };
+    if let Some(pref) = preferred
+        && let Some(pos) = ids.iter().position(|id| *id == pref)
+    {
+        let chosen = ids.remove(pos);
+        ids.insert(0, chosen);
+    }
+    ids
+}
+
+fn configured(env: &Env, preferred: Option<&str>, module: Option<&str>) -> Vec<Provider> {
     // Free-first: do not silently use an existing billable credential.
     if !flag(env, "NARA_ALLOW_LEGACY_PROVIDER_BILLING") {
         return Vec::new();
     }
-    let order = env
-        .var("AI_PROVIDER_ORDER")
-        .map(|v| v.to_string())
-        .unwrap_or_else(|_| "gemini,nvidia,deepseek,groq,llm7".into());
-    let mut ids = order
-        .split(',')
-        .map(str::trim)
-        .filter(|s| PROVIDERS.iter().any(|p| p.0 == *s))
-        .collect::<Vec<_>>();
+    let mut ids: Vec<&'static str> = agent_provider_order(preferred, module);
+    if let Ok(custom_order) = env.var("AI_PROVIDER_ORDER") {
+        let custom = custom_order.to_string();
+        for id in custom.split(',').map(str::trim) {
+            if let Some((known, _, _, _, _)) = PROVIDERS.iter().copied().find(|p| p.0 == id)
+                && !ids.contains(&known)
+            {
+                ids.push(known);
+            }
+        }
+    }
     for p in PROVIDERS {
         if !ids.contains(&p.0) {
             ids.push(p.0);
         }
     }
-    // Operator-defined order is authoritative; module and client preference never reorder it.
     let mut out = Vec::new();
     for id in ids {
         if out.iter().any(|p: &Provider| p.id == id) {
