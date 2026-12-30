@@ -93,6 +93,16 @@ pub fn DiklatLiveWorkspace(
                     </div>
                 </div>
                 <div class="qlw-cmd-actions">
+                    {(tab == "profil-mutu").then(|| view! {
+                        <button
+                            type="button"
+                            class="qlw-btn qlw-btn-primary"
+                            on:click=move |_| {
+                                set_editing_profile.set(None);
+                                set_form_open.set(true);
+                            }
+                        >"+ Profil Indikator Mutu"</button>
+                    })}
                     <button type="button" class="qlw-btn qlw-btn-outline" on:click=move |_| set_local_tick.update(|t| *t += 1)>"Muat Ulang"</button>
                 </div>
             </header>
@@ -268,12 +278,19 @@ pub fn GovernanceLiveWorkspace(
     auth_token: String,
     selected_year: ReadSignal<String>,
     refresh_tick: ReadSignal<u64>,
+    on_navigate: Callback<(String, Option<String>)>,
+    on_select_unit: Callback<String>,
+    on_reload_catalog: Callback<()>,
 ) -> impl IntoView {
     let (payload, set_payload) = signal(Value::Null);
     let (loading, set_loading) = signal(true);
     let (err_msg, set_err_msg) = signal(Option::<String>::None);
     let (search, set_search) = signal(String::new());
+    let (unit_filter, set_unit_filter) = signal(String::new());
+    let (pic_filter, set_pic_filter) = signal("all".to_string());
     let (selected_do, set_selected_do) = signal(Option::<Value>::None);
+    let (form_open, set_form_open) = signal(false);
+    let (editing_profile, set_editing_profile) = signal(Option::<Value>::None);
     let (local_tick, set_local_tick) = signal(0u64);
 
     let slug_sv = StoredValue::new(slug.clone());
@@ -436,33 +453,168 @@ pub fn GovernanceLiveWorkspace(
                         }.into_any()
                     }
                     (_, "profil-mutu") => {
-                        let list: Vec<Value> = val["data"]["rows"].as_array().cloned().unwrap_or_default().into_iter().filter(|r| q.is_empty() || str_field(r, "code").to_lowercase().contains(&q) || str_field(r, "title").to_lowercase().contains(&q) || str_field(r, "room_name").to_lowercase().contains(&q)).collect();
+                        let d = &val["data"];
+                        let all_rows = d["rows"].as_array().cloned().unwrap_or_default();
+                        let units_list: Vec<(i64, String)> = d["units"]
+                            .as_array()
+                            .map(|arr| {
+                                arr.iter()
+                                    .filter_map(|u| {
+                                        let id = u.get("id").and_then(Value::as_i64)?;
+                                        let name = str_raw(u, "name");
+                                        if name.is_empty() { None } else { Some((id, name)) }
+                                    })
+                                    .collect()
+                            })
+                            .unwrap_or_default();
+                        let uf = unit_filter.get();
+                        let pf = pic_filter.get();
+                        let list: Vec<Value> = all_rows
+                            .iter()
+                            .cloned()
+                            .filter(|r| {
+                                let matches_q = q.is_empty()
+                                    || str_field(r, "code").to_lowercase().contains(&q)
+                                    || str_field(r, "title").to_lowercase().contains(&q)
+                                    || str_field(r, "room_name").to_lowercase().contains(&q)
+                                    || str_field(r, "unit_name").to_lowercase().contains(&q)
+                                    || str_field(r, "indicator_type").to_lowercase().contains(&q);
+                                let matches_u = uf.is_empty() || str_raw(r, "room_name") == uf;
+                                let pic_rec = r.get("pic_total_records").and_then(Value::as_i64).unwrap_or(0);
+                                let matches_p = match pf.as_str() {
+                                    "linked" => pic_rec > 0,
+                                    "empty" => pic_rec == 0,
+                                    _ => true,
+                                };
+                                matches_q && matches_u && matches_p
+                            })
+                            .collect();
+                        let total_profiles = d.get("total_profiles").and_then(Value::as_i64).unwrap_or(all_rows.len() as i64);
+                        let linked_pic = d.get("linked_with_pic_count").and_then(Value::as_i64).unwrap_or(0);
+                        let total_obs = d.get("total_pic_observations").and_then(Value::as_i64).unwrap_or(0);
+                        let total_units = d.get("total_units").and_then(Value::as_i64).unwrap_or(0);
+                        let yr_now = parse_year_num(&selected_year.get());
+                        let units_for_form = units_list.clone();
+
                         view! {
-                            {move || selected_do.get().map(|d| view! {
-                                <section class="card" style="padding:16px">
-                                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-                                        <h3 style="margin:0;font-size:15px">{format!("Definisi Operasional · {} — {}", str_field(&d, "code"), str_field(&d, "title"))}</h3>
-                                        <button type="button" class="btn" on:click=move |_| set_selected_do.set(None)>"Tutup"</button>
-                                    </div>
-                                    <div class="portal-grid">
-                                        <div class="portal-card"><strong>"Numerator"</strong><p>{str_field(&d, "numerator_definition")}</p></div>
-                                        <div class="portal-card"><strong>"Denominator"</strong><p>{str_field(&d, "denominator_definition")}</p></div>
-                                        <div class="portal-card"><strong>"Target & Grain"</strong><p>{format!("Target: {} · Grain: {}", str_field(&d, "target_text"), str_field(&d, "measurement_grain"))}</p></div>
-                                    </div>
-                                </section>
+                            <KpiStrip items=vec![
+                                KpiItem { label: "Total Profil Indikator".to_string(), value: total_profiles.to_string(), sub: format!("Tahun {}", selected_year.get()), tone: "ok".to_string() },
+                                KpiItem { label: "Terhubung Laporan PIC".to_string(), value: format!("{linked_pic} / {total_profiles}"), sub: "Memiliki data Logbook PIC".to_string(), tone: "ok".to_string() },
+                                KpiItem { label: "Total Observasi PIC".to_string(), value: total_obs.to_string(), sub: "Rekaman tervalidasi/ready".to_string(), tone: "info".to_string() },
+                                KpiItem { label: "Unit Kerja Tercakup".to_string(), value: total_units.to_string(), sub: "Master Unit RSUD SSMA".to_string(), tone: "info".to_string() },
+                            ] />
+
+                            {move || selected_do.get().map(|d_row| {
+                                view! {
+                                    <crate::indicator_profile_modal::IndicatorProfileDetailModal
+                                        profile=d_row
+                                        on_close=Callback::new(move |_| set_selected_do.set(None))
+                                        on_edit=Callback::new(move |row_val| {
+                                            set_editing_profile.set(Some(row_val));
+                                            set_form_open.set(true);
+                                        })
+                                        on_open_pic_report=Callback::new(move |rname: String| {
+                                            on_select_unit.run(rname);
+                                            on_navigate.run(("quality".to_string(), None));
+                                        })
+                                    />
+                                }
                             })}
-                            <div class="qlw-toolbar">
+
+                            {move || {
+                                let u_form = units_for_form.clone();
+                                form_open.get().then(move || view! {
+                                    <crate::indicator_profile_modal::IndicatorProfileFormModal
+                                        api_origin=origin_sv.get_value()
+                                        auth_token=token_sv.get_value()
+                                        profile_year=yr_now
+                                        units=u_form.clone()
+                                        initial=editing_profile.get()
+                                        on_close=Callback::new(move |_| {
+                                            set_form_open.set(false);
+                                            set_editing_profile.set(None);
+                                        })
+                                        on_saved=Callback::new(move |_| {
+                                            set_form_open.set(false);
+                                            set_editing_profile.set(None);
+                                            set_local_tick.update(|t| *t += 1);
+                                            on_reload_catalog.run(());
+                                        })
+                                    />
+                                })
+                            }}
+
+                            <div class="qlw-toolbar" style="flex-wrap:wrap;gap:8px">
                                 <div class="qlw-search-wrap">
-                                    <input type="search" class="qlw-search-input" placeholder="Cari kode, judul indikator, atau unit..." prop:value=move || search.get() on:input=move |ev| set_search.set(event_target_value(&ev)) />
+                                    <input
+                                        type="search"
+                                        class="qlw-search-input"
+                                        placeholder="Cari kode, judul indikator, jenis, atau unit..."
+                                        prop:value=move || search.get()
+                                        on:input=move |ev| set_search.set(event_target_value(&ev))
+                                    />
                                 </div>
+                                <select
+                                    class="qlw-input"
+                                    style="max-width:260px"
+                                    prop:value=move || unit_filter.get()
+                                    on:change=move |ev| set_unit_filter.set(event_target_value(&ev))
+                                >
+                                    <option value="">"Semua Unit Kerja"</option>
+                                    {units_list.into_iter().map(|(_, uname)| view! {
+                                        <option value=uname.clone()>{uname}</option>
+                                    }).collect_view()}
+                                </select>
+                                <select
+                                    class="qlw-input"
+                                    style="max-width:200px"
+                                    prop:value=move || pic_filter.get()
+                                    on:change=move |ev| set_pic_filter.set(event_target_value(&ev))
+                                >
+                                    <option value="all">"Semua Status PIC"</option>
+                                    <option value="linked">"Sudah Dilapor PIC"</option>
+                                    <option value="empty">"Belum Ada Laporan PIC"</option>
+                                </select>
                                 <span class="qlw-row-counter">{format!("{} profil", list.len())}</span>
                             </div>
+
                             <div class="qlw-table-wrap">
                                 <table class="qlw-table">
-                                    <thead><tr><th>"Kode"</th><th>"Unit"</th><th>"Kategori"</th><th>"Judul Indikator"</th><th>"Target"</th><th>"DO"</th></tr></thead>
+                                    <thead>
+                                        <tr>
+                                            <th>"Kode"</th>
+                                            <th>"Unit Kerja"</th>
+                                            <th>"Jenis"</th>
+                                            <th>"Judul Indikator"</th>
+                                            <th>"Target"</th>
+                                            <th>"Laporan PIC (Live)"</th>
+                                            <th>"Aksi"</th>
+                                        </tr>
+                                    </thead>
                                     <tbody>
                                         {list.into_iter().map(|r| {
-                                            let r_click = r.clone();
+                                            let r_view = r.clone();
+                                            let r_edit = r.clone();
+                                            let rname_jump = str_raw(&r, "room_name");
+                                            let pic_rec = r.get("pic_total_records").and_then(Value::as_i64).unwrap_or(0);
+                                            let pic_num = num_field(&r, "pic_numerator");
+                                            let pic_den = num_field(&r, "pic_denominator");
+                                            let pic_rate = r.get("pic_rate").and_then(Value::as_f64);
+                                            let pic_st = str_raw(&r, "pic_status");
+                                            let badge_cls = match pic_st.as_str() {
+                                                "tercapai" => "qlw-badge is-ok",
+                                                "perhatian" => "qlw-badge is-warn",
+                                                "terlapor" => "qlw-badge is-ok",
+                                                _ => "qlw-badge is-neutral",
+                                            };
+                                            let pic_text = if pic_rec > 0 {
+                                                match pic_rate {
+                                                    Some(rt) => format!("{rt:.1}% ({pic_num}/{pic_den})"),
+                                                    None => format!("{pic_rec} entri"),
+                                                }
+                                            } else {
+                                                "Belum Lapor".to_string()
+                                            };
                                             view! {
                                                 <tr>
                                                     <td class="qlw-num">{str_field(&r, "code")}</td>
@@ -470,7 +622,34 @@ pub fn GovernanceLiveWorkspace(
                                                     <td><span class="chip info">{str_field(&r, "bucket")}</span></td>
                                                     <td><strong>{str_field(&r, "title")}</strong></td>
                                                     <td class="qlw-num">{str_field(&r, "target_text")}</td>
-                                                    <td><button type="button" class="aureka-link-btn" on:click=move |_| set_selected_do.set(Some(r_click.clone()))>"Lihat DO"</button></td>
+                                                    <td>
+                                                        <span class=badge_cls>{pic_text}</span>
+                                                    </td>
+                                                    <td style="white-space:nowrap">
+                                                        <button
+                                                            type="button"
+                                                            class="aureka-link-btn"
+                                                            style="margin-right:8px"
+                                                            on:click=move |_| set_selected_do.set(Some(r_view.clone()))
+                                                        >"Profil (25)"</button>
+                                                        <button
+                                                            type="button"
+                                                            class="aureka-link-btn"
+                                                            style="margin-right:8px"
+                                                            on:click=move |_| {
+                                                                set_editing_profile.set(Some(r_edit.clone()));
+                                                                set_form_open.set(true);
+                                                            }
+                                                        >"Edit"</button>
+                                                        <button
+                                                            type="button"
+                                                            class="aureka-link-btn"
+                                                            on:click=move |_| {
+                                                                on_select_unit.run(rname_jump.clone());
+                                                                on_navigate.run(("quality".to_string(), None));
+                                                            }
+                                                        >"Logbook PIC →"</button>
+                                                    </td>
                                                 </tr>
                                             }
                                         }).collect_view()}

@@ -620,4 +620,72 @@ test("Wave 3 (0007) enterprise routes: security, accreditation, exports, comms/R
   }
 });
 
-
+test("gov/profiles/save supports OPTIONS 204, auth guard, and 25-component profile payload forwarding", async () => {
+  const pre = await gateway.fetch(req("/api/v1/gov/profiles/save", "OPTIONS", { "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "authorization,content-type" }), {});
+  assert.equal(pre.status, 204);
+  const unauth = await gateway.fetch(
+    new Request(host + "/api/v1/gov/profiles/save", {
+      method: "POST",
+      body: JSON.stringify({ room_id: 1, title: "Test Indikator" }),
+      headers: { Origin: origin, "Content-Type": "application/json" },
+    }),
+    {}
+  );
+  assert.equal(unauth.status, 401);
+  const seen = [];
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    seen.push(JSON.parse(init.body));
+    return new Response(
+      JSON.stringify({ rows: [[JSON.stringify({ status: 200, saved: true, code: "1.3", profile_year: 2026 })]] }),
+      { status: 200, headers: { "Content-Type": "application/json" } }
+    );
+  };
+  try {
+    const env = { WORKSHEET_DATABASE_URL: "postgresql://aureka_worksheet_runtime:secret@ep-test-1.c-5.ap-southeast-1.aws.neon.tech/neondb" };
+    const auth = "Bearer " + "a".repeat(64);
+    const body = JSON.stringify({
+      profile_year: 2026,
+      room_id: 1,
+      unit_name: "Informasi dan Pengaduan",
+      title: "Kecepatan Respon Komplain Uji",
+      dasar_pemikiran: "PMK 30/2022",
+      dimensi_mutu: "Ketepatan Waktu",
+      tujuan: "Evaluasi",
+      definisi_operasional: "DO uji",
+      indicator_type: "(INM) Indikator Nasional Mutu",
+      category: "Proses",
+      unit_of_measure: "Persentase (%)",
+      numerator_definition: "N",
+      denominator_definition: "D",
+      target_text: "≥ 75%",
+      kriteria_inklusi: "Semua",
+      kriteria_eksklusi: "Code 2",
+      dropdown_kode_alasan: "CODE 1 – Sesuai:\nTepat waktu",
+      formula: "(N/D) x 100%",
+      metode_pengumpulan_data: "Concurrent",
+      sumber_data: "Logbook",
+      instrumen_pengambilan_data: "Form",
+      besar_populasi_sampel: "Total",
+      cara_pengambilan_sampel: "Total Sampling",
+      periode_pengumpulan_data: "Bulanan",
+      penyajian_data: "Run Chart",
+      periode_analisis_pelaporan: "Bulanan",
+      penanggung_jawab: "Kepala Unit",
+    });
+    const resp = await gateway.fetch(
+      new Request(host + "/api/v1/gov/profiles/save", {
+        method: "POST",
+        body,
+        headers: { Origin: origin, "Content-Type": "application/json", Authorization: auth },
+      }),
+      env
+    );
+    assert.equal(resp.status, 200);
+    const data = await resp.json();
+    assert.equal(data.saved, true);
+    assert.ok(seen[0].query.includes("aureka_worksheets.rpc_gov_profile_save"));
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});

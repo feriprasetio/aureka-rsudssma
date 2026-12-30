@@ -54,6 +54,7 @@ pub struct QualityProfileItem {
     pub denominator_definition: String,
     pub options_json: Value,
     pub schema_json: Value,
+    pub profile_detail: Value,
     pub imported_summary: Option<ImportedSummary>,
 }
 
@@ -654,6 +655,7 @@ pub fn QualityLogbookWorkspace(
 
     // Right pane state: "live" (Live Capaian) | "detail" (Detail Baris)
     let (right_tab, set_right_tab) = signal("live".to_string());
+    let (profile_modal_item, set_profile_modal_item) = signal(Option::<Value>::None);
     let (live_filter, set_live_filter) = signal("all".to_string()); // "all" | "attention"
     let (selected_row_id, set_selected_row_id) = signal(Option::<String>::None);
 
@@ -1505,8 +1507,27 @@ pub fn QualityLogbookWorkspace(
                                             view! {
                                                 <article class="qlw-ind-card">
                                                     <div class="qlw-ind-top">
-                                                        <span class="qlw-ind-code qlw-num">{c.code}</span>
-                                                        <span class=badge_cls>{c.status_label}</span>
+                                                        <span class="qlw-ind-code qlw-num">{c.code.clone()}</span>
+                                                        <div style="display:flex;align-items:center;gap:6px">
+                                                            <button
+                                                                type="button"
+                                                                class="aureka-link-btn"
+                                                                style="font-size:11px"
+                                                                on:click={
+                                                                    let code_lookup = c.code.clone();
+                                                                    move |_| {
+                                                                        if let Some(prof) = active_profiles
+                                                                            .get_untracked()
+                                                                            .into_iter()
+                                                                            .find(|p| p.code == code_lookup)
+                                                                        {
+                                                                            set_profile_modal_item.set(Some(prof.profile_detail));
+                                                                        }
+                                                                    }
+                                                                }
+                                                            >"Profil"</button>
+                                                            <span class=badge_cls>{c.status_label}</span>
+                                                        </div>
                                                     </div>
                                                     <div class="qlw-ind-name">{c.name}</div>
                                                     <div class="qlw-ind-metrics">
@@ -1526,6 +1547,13 @@ pub fn QualityLogbookWorkspace(
                     }}
                 </aside>
             </div>
+
+            {move || profile_modal_item.get().map(|prof| view! {
+                <crate::indicator_profile_modal::IndicatorProfileDetailModal
+                    profile=prof
+                    on_close=Callback::new(move |_| set_profile_modal_item.set(None))
+                />
+            })}
 
             // 4. 3-Tier Pop-Up Modal (+ Data Baru / Edit)
             {move || modal_open.get().then(|| {
@@ -1678,7 +1706,15 @@ pub fn QualityLogbookWorkspace(
                                             let target_t = p.target.clone();
                                             let opts: Vec<String> = p.options_json
                                                 .as_array()
-                                                .map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect())
+                                                .map(|a| {
+                                                    a.iter()
+                                                        .filter_map(|item| {
+                                                            item.as_str()
+                                                                .or_else(|| item.get("label").and_then(Value::as_str))
+                                                                .map(str::to_string)
+                                                        })
+                                                        .collect()
+                                                })
                                                 .filter(|v: &Vec<String>| !v.is_empty())
                                                 .unwrap_or_else(|| vec![
                                                     "Sesuai / Terpenuhi (Code 1)".to_string(),
@@ -1696,7 +1732,18 @@ pub fn QualityLogbookWorkspace(
                                                 <div class=if applicable { "qlw-ind-input-card" } else { "qlw-ind-input-card is-muted" }>
                                                     <div class="qlw-ind-input-head">
                                                         <strong class="qlw-num">{code}</strong>
-                                                        <span class="qlw-badge is-neutral">{format!("{dir} · {target_t}")}</span>
+                                                        <div style="display:flex;align-items:center;gap:6px">
+                                                            <button
+                                                                type="button"
+                                                                class="aureka-link-btn"
+                                                                style="font-size:11px"
+                                                                on:click={
+                                                                    let p_detail = p.profile_detail.clone();
+                                                                    move |_| set_profile_modal_item.set(Some(p_detail.clone()))
+                                                                }
+                                                            >"Profil"</button>
+                                                            <span class="qlw-badge is-neutral">{format!("{dir} · {target_t}")}</span>
+                                                        </div>
                                                     </div>
                                                     <div class="qlw-ind-input-name">{p.name}</div>
                                                     <select
