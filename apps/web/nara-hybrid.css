@@ -23,8 +23,13 @@
 .nara-docked-stack{position:relative;width:100%;height:100%}
 .nara-docked-vid{position:absolute;inset:0;width:100%;height:220%;top:-8%;object-fit:cover;pointer-events:none;opacity:0;transition:opacity .32s ease}
 .nara-docked-vid.active{opacity:1}
+.nara-docked-meta{min-width:0;display:flex;flex-direction:column}
 .nara-docked-name{font-size:.76rem;font-weight:800;display:flex;align-items:center;gap:6px;line-height:1.1}
 .nara-docked-status{font-size:.66rem;color:var(--muted)}
+.nara-dot-pulse{display:inline-flex;gap:3px}
+.nara-dot-pulse span{width:5px;height:5px;border-radius:999px;background:var(--brand,#1e6b63);display:inline-block}
+.nara-composer-wrap{width:100%}
+.nara-artifact-meta{min-width:0;display:flex;flex-direction:column}
 .nara-dot{width:7px;height:7px;border-radius:999px;background:#008e46;display:inline-block;flex-shrink:0}
 .nara-dot.teal{background:var(--brand,#1e6b63)}
 .nara-dot.warn{background:#fbb017}

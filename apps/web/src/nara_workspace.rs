@@ -135,7 +135,9 @@ async fn call_nara_api(
         return Err(match response.status() {
             401 | 403 => "Sesi staf tidak valid atau tidak memiliki izin NARA AI.".to_owned(),
             429 => "Batas permintaan NARA AI tercapai. Coba lagi sebentar.".to_owned(),
-            400 => "Pertanyaan ditolak oleh PHI Redaction Proxy atau format tidak valid.".to_owned(),
+            400 => {
+                "Pertanyaan ditolak oleh PHI Redaction Proxy atau format tidak valid.".to_owned()
+            }
             503 => "Layanan NARA AI sedang tidak tersedia.".to_owned(),
             _ => "Respons gateway NARA AI tidak valid.".to_owned(),
         });
@@ -300,7 +302,16 @@ fn HybridNaraCanvas(
 
         spawn_local(async move {
             let reply = if let Some(tok) = token {
-                match call_nara_api(&origin, &tok, &text, &sid, &turn_id, module_slug, &active_period).await
+                match call_nara_api(
+                    &origin,
+                    &tok,
+                    &text,
+                    &sid,
+                    &turn_id,
+                    module_slug,
+                    &active_period,
+                )
+                .await
                 {
                     Ok((answer, model)) => (answer, model),
                     Err(err) => (err, Some("PHI Proxy / Gateway".to_owned())),
