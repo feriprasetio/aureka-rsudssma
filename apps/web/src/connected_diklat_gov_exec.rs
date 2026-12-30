@@ -581,8 +581,9 @@ pub fn GovernanceLiveWorkspace(
                                     on:change=move |ev| set_unit_filter.set(event_target_value(&ev))
                                 >
                                     <option value="">"Semua Unit Kerja"</option>
-                                    {units_list.into_iter().map(|(_, uname)| view! {
-                                        <option value=uname.clone()>{uname}</option>
+                                    {units_list.into_iter().map(|(_, uname)| {
+                                        let uval = uname.clone();
+                                        view! { <option value=uval>{uname}</option> }
                                     }).collect_view()}
                                 </select>
                                 <select

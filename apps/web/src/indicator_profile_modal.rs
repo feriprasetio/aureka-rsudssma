@@ -23,13 +23,11 @@ fn format_dropdown_fallback(val: &Value) -> String {
         let lines: Vec<String> = arr
             .iter()
             .filter_map(|item| {
-                item.as_str()
-                    .map(str::to_string)
-                    .or_else(|| {
-                        item.get("label")
-                            .and_then(Value::as_str)
-                            .map(str::to_string)
-                    })
+                item.as_str().map(str::to_string).or_else(|| {
+                    item.get("label")
+                        .and_then(Value::as_str)
+                        .map(str::to_string)
+                })
             })
             .collect();
         if !lines.is_empty() {
@@ -93,11 +91,7 @@ pub fn IndicatorProfileDetailModal(
     let rows_25: Vec<(&'static str, String)> = vec![
         ("1. Unit", {
             let u = str_raw(&profile, "unit_name");
-            if u.is_empty() {
-                room_name.clone()
-            } else {
-                u
-            }
+            if u.is_empty() { room_name.clone() } else { u }
         }),
         ("2. Judul Indikator", title.clone()),
         (
