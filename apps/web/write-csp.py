@@ -74,7 +74,7 @@ if os.environ["TRUNK_PROFILE"] == "release":
         "default-src 'none'; "
         f"script-src 'self' 'wasm-unsafe-eval' 'sha256-{digest}'; "
         "style-src 'self'; style-src-attr 'unsafe-inline'; "
-        f"{connect}img-src 'self' data:; font-src data:; "
+        f"{connect}img-src 'self' data:; media-src 'self'; font-src data:; "
         "manifest-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; object-src 'none'"
     )
     headers = output / "_headers"
@@ -85,12 +85,12 @@ if os.environ["TRUNK_PROFILE"] == "release":
         # Trunk 0.22.1 formats its u64 SeaHasher with {hash:x} (no zero padding).
         # Derive exact paths from the same HTML during header verification; never cache APIs.
         fingerprints = sorted(set(re.findall(
-            r"""["'](?:/aureka-rsudssma)?/((?:aureka-web-[0-9a-f]{1,16}(?:_bg\.wasm|\.js)|(?:style|palette|typography|tokens|base|shell|modules|nara|motion)-[0-9a-f]{1,16}\.css))["']""",
+            r"""["'](?:/aureka-rsudssma)?/((?:aureka-web-[0-9a-f]{1,16}(?:_bg\.wasm|\.js)|(?:style|nara-hybrid|palette|typography|tokens|base|shell|modules|nara|motion)-[0-9a-f]{1,16}\.css))["']""",
             html_source,
         )))
         if not any(name.endswith(".wasm") for name in fingerprints):
             raise SystemExit("Missing fingerprinted WASM preload")
         for name in fingerprints:
             file.write(f"\n/{name}\n  Cache-Control: public, max-age=31536000, immutable\n")
-        for name in ("/", "/index.html", "/theme-init.js", "/workspace-shell.js", "/staff-excel-importer.js", "/managed-auth.js", "/models/nara-tengkawang-portrait.webp", "/typography-license.html", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png"):
+        for name in ("/", "/index.html", "/theme-init.js", "/workspace-shell.js", "/staff-excel-importer.js", "/managed-auth.js", "/models/nara-tengkawang-portrait.webp", "/models/nara-loops/nara_idle.webm", "/models/nara-loops/nara_thinking.webm", "/models/nara-loops/nara_drafting.webm", "/models/nara-loops/nara_happy.webm", "/models/nara-loops/nara_poster.png", "/typography-license.html", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png"):
             file.write(f"\n{name}\n  Cache-Control: no-cache, must-revalidate\n")

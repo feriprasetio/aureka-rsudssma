@@ -926,7 +926,7 @@ mod preview {
                                         {has_catalog.then(||view!{<crate::quality_catalog::QualityCatalog login=login section=destination.section.clone() reader=hosted_quality/>})}
                                         {(hosted_quality && !has_catalog).then(|| view! { <crate::quality_aggregate::HostedQualityReader login=login profile_only=destination.section == "profile-indicators"/> })}
                                         {(destination.module == Module::Nara).then(|| view! {
-                                            <crate::nara_workspace::HostedNara/>
+                                            <crate::nara_workspace::HostedNara login=login/>
                                         })}
                                         {if production {
                                             if !has_catalog && !hosted_quality && destination.module != Module::Nara && !(destination.module == Module::Settings && matches!(destination.section.as_str(),"profile" | "security" | "appearance")) {
