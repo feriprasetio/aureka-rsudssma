@@ -93,16 +93,6 @@ pub fn DiklatLiveWorkspace(
                     </div>
                 </div>
                 <div class="qlw-cmd-actions">
-                    {(tab == "profil-mutu").then(|| view! {
-                        <button
-                            type="button"
-                            class="qlw-btn qlw-btn-primary"
-                            on:click=move |_| {
-                                set_editing_profile.set(None);
-                                set_form_open.set(true);
-                            }
-                        >"+ Profil Indikator Mutu"</button>
-                    })}
                     <button type="button" class="qlw-btn qlw-btn-outline" on:click=move |_| set_local_tick.update(|t| *t += 1)>"Muat Ulang"</button>
                 </div>
             </header>
@@ -358,6 +348,16 @@ pub fn GovernanceLiveWorkspace(
                     </div>
                 </div>
                 <div class="qlw-cmd-actions">
+                    {(tab == "profil-mutu").then(|| view! {
+                        <button
+                            type="button"
+                            class="qlw-btn qlw-btn-primary"
+                            on:click=move |_| {
+                                set_editing_profile.set(None);
+                                set_form_open.set(true);
+                            }
+                        >"+ Profil Indikator Mutu"</button>
+                    })}
                     <button type="button" class="qlw-btn qlw-btn-outline" on:click=move |_| set_local_tick.update(|t| *t += 1)>"Muat Ulang"</button>
                 </div>
             </header>
@@ -497,12 +497,32 @@ pub fn GovernanceLiveWorkspace(
                         let units_for_form = units_list.clone();
 
                         view! {
-                            <KpiStrip items=vec![
-                                KpiItem { label: "Total Profil Indikator".to_string(), value: total_profiles.to_string(), sub: format!("Tahun {}", selected_year.get()), tone: "ok".to_string() },
-                                KpiItem { label: "Terhubung Laporan PIC".to_string(), value: format!("{linked_pic} / {total_profiles}"), sub: "Memiliki data Logbook PIC".to_string(), tone: "ok".to_string() },
-                                KpiItem { label: "Total Observasi PIC".to_string(), value: total_obs.to_string(), sub: "Rekaman tervalidasi/ready".to_string(), tone: "info".to_string() },
-                                KpiItem { label: "Unit Kerja Tercakup".to_string(), value: total_units.to_string(), sub: "Master Unit RSUD SSMA".to_string(), tone: "info".to_string() },
-                            ] />
+                            <KpiStrip items=Signal::derive(move || vec![
+                                KpiItem {
+                                    label: "Total Profil Indikator".to_string(),
+                                    value: total_profiles.to_string(),
+                                    sub: format!("Tahun {}", selected_year.get()),
+                                    tone: "ok",
+                                },
+                                KpiItem {
+                                    label: "Terhubung Laporan PIC".to_string(),
+                                    value: format!("{linked_pic} / {total_profiles}"),
+                                    sub: "Memiliki data Logbook PIC".to_string(),
+                                    tone: "ok",
+                                },
+                                KpiItem {
+                                    label: "Total Observasi PIC".to_string(),
+                                    value: total_obs.to_string(),
+                                    sub: "Rekaman tervalidasi/ready".to_string(),
+                                    tone: "info",
+                                },
+                                KpiItem {
+                                    label: "Unit Kerja Tercakup".to_string(),
+                                    value: total_units.to_string(),
+                                    sub: "Master Unit RSUD SSMA".to_string(),
+                                    tone: "info",
+                                },
+                            ]) />
 
                             {move || selected_do.get().map(|d_row| {
                                 view! {

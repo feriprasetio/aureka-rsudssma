@@ -25,7 +25,11 @@ fn format_dropdown_fallback(val: &Value) -> String {
             .filter_map(|item| {
                 item.as_str()
                     .map(str::to_string)
-                    .or_else(|| item.get("label").and_then(Value::as_str).map(str::to_string))
+                    .or_else(|| {
+                        item.get("label")
+                            .and_then(Value::as_str)
+                            .map(str::to_string)
+                    })
             })
             .collect();
         if !lines.is_empty() {
@@ -96,7 +100,10 @@ pub fn IndicatorProfileDetailModal(
             }
         }),
         ("2. Judul Indikator", title.clone()),
-        ("3. Dasar Pemikiran", text_or_dash(&profile, "dasar_pemikiran")),
+        (
+            "3. Dasar Pemikiran",
+            text_or_dash(&profile, "dasar_pemikiran"),
+        ),
         ("4. Dimensi Mutu", text_or_dash(&profile, "dimensi_mutu")),
         ("5. Tujuan", text_or_dash(&profile, "tujuan")),
         (
@@ -129,7 +136,10 @@ pub fn IndicatorProfileDetailModal(
             "14. Kriteria Eksklusi",
             text_or_dash(&profile, "kriteria_eksklusi"),
         ),
-        ("15. Dropdown (Kode Alasan)", format_dropdown_fallback(&profile)),
+        (
+            "15. Dropdown (Kode Alasan)",
+            format_dropdown_fallback(&profile),
+        ),
         ("16. Formula", text_or_dash(&profile, "formula")),
         (
             "17. Metode Pengumpulan Data",
@@ -152,7 +162,10 @@ pub fn IndicatorProfileDetailModal(
             "22. Periode Pengumpulan Data",
             text_or_dash(&profile, "periode_pengumpulan_data"),
         ),
-        ("23. Penyajian Data", text_or_dash(&profile, "penyajian_data")),
+        (
+            "23. Penyajian Data",
+            text_or_dash(&profile, "penyajian_data"),
+        ),
         (
             "24. Periode Analisis dan Pelaporan Data",
             text_or_dash(&profile, "periode_analisis_pelaporan"),
