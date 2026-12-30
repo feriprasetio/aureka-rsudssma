@@ -246,14 +246,21 @@ DECLARE
     v_monthly jsonb := '[]'::jsonb;
 BEGIN
     SELECT coalesce(
-        NULLIF((value->>'reporting_cutoff_day')::INT, 0),
-        NULLIF((value->>'cutoff_day')::INT, 0),
+        CASE
+            WHEN s.key = 'logbook_deadline_day' AND (s.value_json#>>'{}') ~ '^[0-9]+$'
+                THEN NULLIF((s.value_json#>>'{}')::INT, 0)
+            WHEN jsonb_typeof(s.value_json) = 'object' AND (s.value_json->>'reporting_cutoff_day') ~ '^[0-9]+$'
+                THEN NULLIF((s.value_json->>'reporting_cutoff_day')::INT, 0)
+            WHEN jsonb_typeof(s.value_json) = 'object' AND (s.value_json->>'cutoff_day') ~ '^[0-9]+$'
+                THEN NULLIF((s.value_json->>'cutoff_day')::INT, 0)
+            ELSE 5
+        END,
         5
     )
       INTO v_cutoff
-      FROM aureka_auth.system_settings
-     WHERE key IN ('hospital_profile', 'reporting_policy', 'system_config')
-     ORDER BY updated_at DESC
+      FROM aureka_auth.system_settings s
+     WHERE s.key IN ('logbook_deadline_day', 'hospital_profile', 'reporting_policy', 'system_config')
+     ORDER BY CASE WHEN s.key = 'logbook_deadline_day' THEN 0 ELSE 1 END, s.updated_at DESC
      LIMIT 1;
     v_cutoff := greatest(1, least(coalesce(v_cutoff, 5), 28));
 
@@ -262,7 +269,7 @@ BEGIN
             m.id AS room_id,
             coalesce(m.code, 'R' || lpad(m.id::text, 2, '0')) AS code,
             m.name,
-            coalesce(NULLIF(m.pic_name, ''), 'PIC ' || m.name) AS pic,
+            'PIC ' || m.name AS pic,
             CASE
                 WHEN lower(m.name) ~ '(tu|tata usaha|keuangan|umum|sdm|kepegawaian|perencanaan|humas|pemasaran|diklat|rekam medis|it|simrs)'
                      AND lower(m.name) ~ '(umum|tu|keuangan|sdm|kepegawaian|perencanaan)'
@@ -282,7 +289,7 @@ BEGIN
             EXTRACT(MONTH FROM coalesce(q.record_date, q.period_start, q.created_at::date))::INT AS m,
             count(q.id)::INT AS entries,
             max(q.created_at) AS last_submitted_at,
-            bool_or(coalesce(q.status, '') IN ('FINAL', 'VALIDATED', 'APPROVED', 'SUBMITTED')) AS is_final
+            bool_or(upper(coalesce(q.status, '')) IN ('READY', 'FINAL', 'VALIDATED', 'APPROVED', 'SUBMITTED', 'ACTIVE')) AS is_final
           FROM aureka_quality.quality_records q
          WHERE q.archived_at IS NULL
            AND EXTRACT(YEAR FROM coalesce(q.record_date, q.period_start, q.created_at::date))::INT = v_year

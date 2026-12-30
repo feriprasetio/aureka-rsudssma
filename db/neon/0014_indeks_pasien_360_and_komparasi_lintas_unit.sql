@@ -319,11 +319,12 @@ BEGIN
     ),
     ikp_counts AS (
         SELECT
-            aureka_worksheets.fn_normalize_no_rm(coalesce(inc.patient_mrn, '')) AS rm_norm,
+            aureka_worksheets.fn_normalize_no_rm(
+                coalesce(inc.form_data->>'patient_mrn', inc.form_data->>'no_rm', inc.form_data->>'mrn', '')
+            ) AS rm_norm,
             count(*)::bigint AS ikp_count
           FROM aureka_patient_safety.incidents inc
-         WHERE inc.patient_mrn IS NOT NULL
-           AND btrim(inc.patient_mrn) <> ''
+         WHERE coalesce(inc.form_data->>'patient_mrn', inc.form_data->>'no_rm', inc.form_data->>'mrn', '') <> ''
          GROUP BY 1
     ),
     grouped AS (
@@ -645,14 +646,16 @@ BEGIN
             inc.id,
             coalesce(inc.incident_code, 'IKP-' || left(inc.id::text, 8)) AS code,
             coalesce(inc.incident_type, 'IKP') AS category,
-            coalesce(inc.risk_grading, 'Hijau') AS risk_grading,
-            coalesce(m.name, 'Unit ' || coalesce(inc.room_id::text, '-')) AS room_name,
+            coalesce(inc.form_data->>'risk_grading', inc.form_data->>'grading', 'Hijau') AS risk_grading,
+            coalesce(m.name, inc.unit_name, 'Unit ' || coalesce(inc.room_id::text, '-')) AS room_name,
             coalesce(inc.incident_date, inc.created_at::date) AS incident_date,
-            coalesce(inc.chronology, inc.description, '') AS chronology,
-            coalesce(inc.follow_up, inc.action_taken, '') AS follow_up
+            coalesce(inc.form_data->>'chronology', inc.form_data->>'description', inc.summary, '') AS chronology,
+            coalesce(inc.form_data->>'follow_up', inc.form_data->>'action_taken', '') AS follow_up
           FROM aureka_patient_safety.incidents inc
           LEFT JOIN public.master_rooms m ON m.id = inc.room_id
-         WHERE aureka_worksheets.fn_normalize_no_rm(coalesce(inc.patient_mrn, '')) = v_mrn_norm
+         WHERE aureka_worksheets.fn_normalize_no_rm(
+                   coalesce(inc.form_data->>'patient_mrn', inc.form_data->>'no_rm', inc.form_data->>'mrn', '')
+               ) = v_mrn_norm
            AND (
                manage
                OR inc.room_id = primary_room
