@@ -96,6 +96,7 @@ fn is_draft_prompt(text: &str) -> bool {
 }
 
 async fn call_nara_api(
+    api_origin: &str,
     token: &str,
     question: &str,
     session_id: &str,
@@ -111,10 +112,16 @@ async fn call_nara_api(
         "period_scope": period_scope,
         "privacy_confirmed": true
     });
-    let response = Request::post(NARA_CHAT_PATH)
+    let url = format!("{api_origin}{NARA_CHAT_PATH}");
+    let mode = if api_origin.is_empty() {
+        RequestMode::SameOrigin
+    } else {
+        RequestMode::Cors
+    };
+    let response = Request::post(&url)
         .cache(RequestCache::NoStore)
         .credentials(RequestCredentials::Omit)
-        .mode(RequestMode::SameOrigin)
+        .mode(mode)
         .redirect(RequestRedirect::Error)
         .header("Accept", "application/json")
         .header("Authorization", &format!("Bearer {token}"))
@@ -172,15 +179,23 @@ struct HybridSession {
 }
 
 #[component]
-pub fn NaraWorkspace() -> impl IntoView {
+pub fn NaraWorkspace(
+    #[prop(default = false)] production: bool,
+    #[prop(default = String::new())] api_origin: String,
+    #[prop(default = String::new())] auth_token: String,
+    #[prop(optional)] selected_year: Option<ReadSignal<String>>,
+    #[prop(default = "all-modules".to_string())] active_module_slug: String,
+) -> impl IntoView {
     let activity = RwSignal::new(NaraActivity::Ready);
     provide_context(activity);
+    let _ = (production, active_module_slug);
+    let token_opt = (!auth_token.is_empty()).then_some(auth_token);
     view! {
-        <HybridNaraCanvas login=None/>
+        <HybridNaraCanvas login=None api_origin=api_origin auth_token=token_opt selected_year=selected_year/>
         <details class="nara-secondary-tools">
             <summary>"Panduan Mutu Lokal & Parser Artefak CSV"</summary>
             <LocalGuidanceWorkspace/>
-            <ArtifactWorkspace/>
+            <ArtifactWorkspace hosted=production/>
         </details>
     }
 }
@@ -190,7 +205,7 @@ pub fn HostedNara(login: RwSignal<Option<Login>>) -> impl IntoView {
     let activity = RwSignal::new(NaraActivity::Ready);
     provide_context(activity);
     view! {
-        <HybridNaraCanvas login=Some(login)/>
+        <HybridNaraCanvas login=Some(login) api_origin=String::new() auth_token=None selected_year=None/>
         <details class="nara-secondary-tools">
             <summary>"Panduan Mutu Lokal & Parser Artefak CSV"</summary>
             <LocalGuidanceWorkspace/>
@@ -200,8 +215,15 @@ pub fn HostedNara(login: RwSignal<Option<Login>>) -> impl IntoView {
 }
 
 #[component]
-fn HybridNaraCanvas(login: Option<RwSignal<Option<Login>>>) -> impl IntoView {
+fn HybridNaraCanvas(
+    login: Option<RwSignal<Option<Login>>>,
+    api_origin: String,
+    auth_token: Option<String>,
+    selected_year: Option<ReadSignal<String>>,
+) -> impl IntoView {
     let activity = expect_context::<RwSignal<NaraActivity>>();
+    let api_origin = StoredValue::new(api_origin);
+    let auth_token = StoredValue::new(auth_token);
     let initial_sid = make_session_id(1);
     let sessions = RwSignal::new(vec![HybridSession {
         id: initial_sid.clone(),
@@ -266,13 +288,19 @@ fn HybridNaraCanvas(login: Option<RwSignal<Option<Login>>>) -> impl IntoView {
             }
         });
 
-        let token = login.and_then(|l| l.get_untracked().map(|v| v.access_token));
+        let token = auth_token
+            .get_value()
+            .or_else(|| login.and_then(|l| l.get_untracked().map(|v| v.access_token)));
+        let origin = api_origin.get_value();
+        let active_period = selected_year
+            .map(|y| format!("Semua Unit | {}", y.get_untracked()))
+            .unwrap_or(active_period);
         let turn_id = make_turn_uuid(msg_id);
         let module_slug = scope_to_module_slug(&active_scope);
 
         spawn_local(async move {
             let reply = if let Some(tok) = token {
-                match call_nara_api(&tok, &text, &sid, &turn_id, module_slug, &active_period).await
+                match call_nara_api(&origin, &tok, &text, &sid, &turn_id, module_slug, &active_period).await
                 {
                     Ok((answer, model)) => (answer, model),
                     Err(err) => (err, Some("PHI Proxy / Gateway".to_owned())),
