@@ -471,7 +471,6 @@ pub fn GovernanceLiveWorkspace(
                         let pf = pic_filter.get();
                         let list: Vec<Value> = all_rows
                             .iter()
-                            .cloned()
                             .filter(|r| {
                                 let matches_q = q.is_empty()
                                     || str_field(r, "code").to_lowercase().contains(&q)
@@ -480,7 +479,10 @@ pub fn GovernanceLiveWorkspace(
                                     || str_field(r, "unit_name").to_lowercase().contains(&q)
                                     || str_field(r, "indicator_type").to_lowercase().contains(&q);
                                 let matches_u = uf.is_empty() || str_raw(r, "room_name") == uf;
-                                let pic_rec = r.get("pic_total_records").and_then(Value::as_i64).unwrap_or(0);
+                                let pic_rec = r
+                                    .get("pic_total_records")
+                                    .and_then(Value::as_i64)
+                                    .unwrap_or(0);
                                 let matches_p = match pf.as_str() {
                                     "linked" => pic_rec > 0,
                                     "empty" => pic_rec == 0,
@@ -488,6 +490,7 @@ pub fn GovernanceLiveWorkspace(
                                 };
                                 matches_q && matches_u && matches_p
                             })
+                            .cloned()
                             .collect();
                         let total_profiles = d.get("total_profiles").and_then(Value::as_i64).unwrap_or(all_rows.len() as i64);
                         let linked_pic = d.get("linked_with_pic_count").and_then(Value::as_i64).unwrap_or(0);
