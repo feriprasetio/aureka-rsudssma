@@ -366,6 +366,7 @@ struct CatalogIndicator {
     denominator_definition: String,
     options_json: Value,
     schema_json: Value,
+    profile_detail: Value,
     imported_summary: Option<crate::quality_logbook_workspace::ImportedSummary>,
 }
 
@@ -494,6 +495,7 @@ fn parse_live_catalog(val: &Value) -> LiveCatalog {
                             .cloned()
                             .unwrap_or_else(|| json!([])),
                         schema_json,
+                        profile_detail: item.clone(),
                         imported_summary,
                     }
                 })
@@ -538,6 +540,7 @@ fn parse_live_catalog(val: &Value) -> LiveCatalog {
                         denominator_definition: str_any(item, &["denominator_definition"], ""),
                         options_json: json!([]),
                         schema_json: json!({}),
+                        profile_detail: item.clone(),
                         imported_summary: None,
                     }
                 })
@@ -2011,6 +2014,7 @@ pub fn AurekaApp() -> impl IntoView {
                                                                 denominator_definition: p.denominator_definition,
                                                                 options_json: p.options_json,
                                                                 schema_json: p.schema_json,
+                                                                profile_detail: p.profile_detail,
                                                                 imported_summary: p.imported_summary,
                                                             }
                                                         })
@@ -2190,15 +2194,21 @@ pub fn AurekaApp() -> impl IntoView {
                                                 />
                                             }
                                             .into_any(),
-                                            "regulasi-profil" => view! {
-                                                <crate::connected_diklat_gov_exec::GovernanceLiveWorkspace
-                                                    slug=r.slug.clone()
-                                                    tab=tab
-                                                    api_origin=api_origin().to_string()
-                                                    auth_token=user_token.clone()
-                                                    selected_year=selected_year
-                                                    refresh_tick=workspace_refresh_tick
-                                                />
+                                            "regulasi-profil" => {
+                                                let tok_reload_gov = user_token.clone();
+                                                view! {
+                                                    <crate::connected_diklat_gov_exec::GovernanceLiveWorkspace
+                                                        slug=r.slug.clone()
+                                                        tab=tab
+                                                        api_origin=api_origin().to_string()
+                                                        auth_token=user_token.clone()
+                                                        selected_year=selected_year
+                                                        refresh_tick=workspace_refresh_tick
+                                                        on_navigate=on_navigate
+                                                        on_select_unit=on_select_unit
+                                                        on_reload_catalog=Callback::new(move |_| fetch_neon_catalog(tok_reload_gov.clone()))
+                                                    />
+                                                }
                                             }
                                             .into_any(),
                                             "executive-disposisi" | "program-rtl" | "executive-rtl" => view! {

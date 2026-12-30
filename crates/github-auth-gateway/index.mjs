@@ -328,6 +328,7 @@ const WORKSPACE_RPCS = new Map([
   ["/api/v1/gov/sk-v2/audit", { post: "rpc_sk_documents_audit" }],
   ["/api/v1/gov/sk-v2/clone-next-year", { post: "rpc_sk_clone_next_year" }],
   ["/api/v1/gov/profiles", { post: "rpc_gov_profiles" }],
+  ["/api/v1/gov/profiles/save", { post: "rpc_gov_profile_save", maxBody: 131072 }],
   ["/api/v1/exec/recommendations/list", { post: "rpc_exec_recommendations_list" }],
   ["/api/v1/exec/recommendations/save", { post: "rpc_exec_recommendations_save" }],
   ["/api/v1/exec/actions/list", { post: "rpc_exec_actions_list" }],
