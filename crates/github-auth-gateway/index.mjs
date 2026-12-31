@@ -631,7 +631,6 @@ export default {
       const forwarded = new Headers({Origin:BACKEND_ORIGIN,Accept:"application/json","CF-Connecting-IP":ip});
       if (routes.has(url.pathname) && env.AUREKA_GATEWAY_IDENTITY_KEY) {
         forwarded.set("X-Aureka-Gateway-Identity", await gatewayIdentity(env.AUREKA_GATEWAY_IDENTITY_KEY, method, url.pathname, ip));
-        forwarded.delete("CF-Connecting-IP");
       }
       if (!publicRooms && !usernameLogin) forwarded.set("Authorization",auth);
       if (jsonRequest) forwarded.set("Content-Type","application/json");
