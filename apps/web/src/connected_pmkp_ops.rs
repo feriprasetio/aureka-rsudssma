@@ -559,6 +559,60 @@ pub fn RiskLiveWorkspace(
     }
 }
 
+async fn read_spm_file_sheets(
+    file: web_sys::File,
+) -> Result<Vec<(String, Vec<Vec<String>>)>, String> {
+    let fname = file.name();
+    let lower = fname.to_ascii_lowercase();
+    if lower.ends_with(".csv") || lower.ends_with(".tsv") || lower.ends_with(".txt") {
+        let js_text = wasm_bindgen_futures::JsFuture::from(file.text())
+            .await
+            .map_err(|_| "Gagal membaca teks berkas CSV/TSV.".to_string())?;
+        let text = js_text.as_string().unwrap_or_default();
+        let first_line = text.lines().next().unwrap_or("");
+        let sep = if lower.ends_with(".tsv")
+            || first_line.matches('\t').count() > first_line.matches(',').count()
+        {
+            '\t'
+        } else if first_line.matches(';').count() > first_line.matches(',').count() {
+            ';'
+        } else {
+            ','
+        };
+        let rows: Vec<Vec<String>> = text
+            .lines()
+            .map(|line| {
+                line.split(sep)
+                    .map(|cell| cell.trim().to_string())
+                    .collect()
+            })
+            .collect();
+        return Ok(vec![(fname, rows)]);
+    }
+    let js_buf = wasm_bindgen_futures::JsFuture::from(file.array_buffer())
+        .await
+        .map_err(|_| "Gagal membaca byte berkas Excel (.xlsx).".to_string())?;
+    let bytes = js_sys::Uint8Array::new(&js_buf).to_vec();
+    let (_report, tables) = aureka_workbook::display::read(&fname, bytes, 1)
+        .map_err(|e| format!("Berkas Excel tidak dapat diproses: {e}"))?;
+    let sheets = tables
+        .into_iter()
+        .map(|table| {
+            let mut rows = Vec::with_capacity(table.row_count());
+            for idx in 0..table.row_count() {
+                rows.push(
+                    table
+                        .cells(idx)
+                        .map(|c| c.unwrap_or("").to_string())
+                        .collect(),
+                );
+            }
+            (table.name, rows)
+        })
+        .collect();
+    Ok(sheets)
+}
+
 #[component]
 pub fn SpmLiveWorkspace(
     api_origin: String,
@@ -566,12 +620,25 @@ pub fn SpmLiveWorkspace(
     selected_year: ReadSignal<String>,
     refresh_tick: ReadSignal<u64>,
 ) -> impl IntoView {
-    use aureka_engine::spm_import::{SpmImportPreview, parse_spm_multiblock_grid};
+    use aureka_engine::spm_import::{SpmImportPreview, parse_spm_multiblock_sheets};
     use aureka_engine::spm_v2::{
         AggregateV2, MonthResultV2, QualityLiveRow, StatusV2, aggregate_range_v2,
-        evaluate_month_v2, format_target_clean, is_autosync_active,
+        evaluate_lab_thresholds, evaluate_month_v2, format_target_clean, format_value_compact_v2,
+        format_value_v2, is_autosync_active, is_denominator_linked_active,
     };
     use std::collections::{BTreeMap, HashSet};
+
+    const MONTH_NAMES: [&str; 12] = [
+        "Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des",
+    ];
+    const RANAP_SUBUNITS: [(&str, &str, &str); 6] = [
+        ("a. RANAK", "RANAK", "22.7"),
+        ("b. RBEDAH", "RBEDAH", "23.5"),
+        ("c. RISOLASI", "RISOLASI", "24.8"),
+        ("d. RPENYDALAM", "RPENYDALAM", "25.12"),
+        ("e. RSARAF", "RSARAF", "26.7"),
+        ("f. RVIP", "RVIP", "27.9"),
+    ];
 
     let (rows, set_rows) = signal(Vec::<Value>::new());
     let (quality_live, set_quality_live) = signal(Vec::<QualityLiveRow>::new());
@@ -587,24 +654,44 @@ pub fn SpmLiveWorkspace(
     let (status_filter, set_status_filter) = signal("all".to_string());
     let (expand_ranap, set_expand_ranap) = signal(false);
 
-    // Detail & Adaptive Input Modal
     let (modal_code, set_modal_code) = signal(Option::<String>::None);
     let (month_in, set_month_in) = signal("1".to_string());
     let (num_in, set_num_in) = signal(String::new());
     let (den_in, set_den_in) = signal(String::new());
     let (val_in, set_val_in) = signal(String::new());
+    let (score_in, set_score_in) = signal(String::new());
+    let (resp_in, set_resp_in) = signal(String::new());
     let (bod_in, set_bod_in) = signal(String::new());
     let (cod_in, set_cod_in) = signal(String::new());
     let (tss_in, set_tss_in) = signal(String::new());
     let (ph_in, set_ph_in) = signal(String::new());
+    let (cause_bleed, set_cause_bleed) = signal(String::new());
+    let (cause_pre, set_cause_pre) = signal(String::new());
+    let (cause_sep, set_cause_sep) = signal(String::new());
     let (saving, set_saving) = signal(false);
 
-    // Excel Importer Preview State
     let (import_preview, set_import_preview) = signal(Option::<SpmImportPreview>::None);
     let (importing, set_importing) = signal(false);
+    let (parsing_xlsx, set_parsing_xlsx) = signal(false);
 
     let origin_sv = StoredValue::new(api_origin);
     let token_sv = StoredValue::new(auth_token);
+
+    let open_modal = move |code: String| {
+        set_num_in.set(String::new());
+        set_den_in.set(String::new());
+        set_val_in.set(String::new());
+        set_score_in.set(String::new());
+        set_resp_in.set(String::new());
+        set_bod_in.set(String::new());
+        set_cod_in.set(String::new());
+        set_tss_in.set(String::new());
+        set_ph_in.set(String::new());
+        set_cause_bleed.set(String::new());
+        set_cause_pre.set(String::new());
+        set_cause_sep.set(String::new());
+        set_modal_code.set(Some(code));
+    };
 
     Effect::new(move |_| {
         let yr = parse_year_num(&selected_year.get());
@@ -644,40 +731,49 @@ pub fn SpmLiveWorkspace(
         });
     });
 
-    let eval_all = move || -> Vec<(Value, Vec<MonthResultV2>, AggregateV2, AggregateV2, AggregateV2)> {
-        let ql = quality_live.get();
-        rows.get()
-            .into_iter()
-            .map(|ind| {
-                let mut by_month: BTreeMap<u8, Value> = BTreeMap::new();
-                if let Some(arr) = ind["measurements"].as_array() {
-                    for m in arr {
-                        if let Some(mo) = m["month"].as_u64()
-                            && m["room_id"].is_null()
-                        {
-                            by_month.insert(mo as u8, m["input_json"].clone());
+    let eval_all =
+        move || -> Vec<(Value, Vec<MonthResultV2>, AggregateV2, AggregateV2, AggregateV2)> {
+            let ql = quality_live.get();
+            rows.get()
+                .into_iter()
+                .map(|ind| {
+                    let mut by_month: BTreeMap<u8, Value> = BTreeMap::new();
+                    if let Some(arr) = ind["measurements"].as_array() {
+                        for m in arr {
+                            if let Some(mo) = m["month"].as_u64()
+                                && m["room_id"].is_null()
+                            {
+                                by_month.insert(mo as u8, m["input_json"].clone());
+                            }
                         }
                     }
-                }
-                let empty = json!({});
-                let months: Vec<MonthResultV2> = (1u8..=12u8)
-                    .map(|mo| {
-                        let inp = by_month.get(&mo).unwrap_or(&empty);
-                        evaluate_month_v2(&ind, inp, &ql, mo)
-                    })
-                    .collect();
-                let s1 = aggregate_range_v2(&ind, &months, 1, 6);
-                let s2 = aggregate_range_v2(&ind, &months, 7, 12);
-                let ann = aggregate_range_v2(&ind, &months, 1, 12);
-                (ind, months, s1, s2, ann)
-            })
-            .collect()
-    };
+                    let empty = json!({});
+                    let months: Vec<MonthResultV2> = (1u8..=12u8)
+                        .map(|mo| {
+                            let inp = by_month.get(&mo).unwrap_or(&empty);
+                            evaluate_month_v2(&ind, inp, &ql, mo)
+                        })
+                        .collect();
+                    let s1 = aggregate_range_v2(&ind, &months, 1, 6);
+                    let s2 = aggregate_range_v2(&ind, &months, 7, 12);
+                    let ann = aggregate_range_v2(&ind, &months, 1, 12);
+                    (ind, months, s1, s2, ann)
+                })
+                .collect()
+        };
 
     let save_modal = move |_| {
         let Some(code) = modal_code.get_untracked() else {
             return;
         };
+        let ind_opt = rows
+            .get_untracked()
+            .into_iter()
+            .find(|r| str_raw(r, "code") == code);
+        let is_skm = ind_opt.as_ref().is_some_and(|r| {
+            r["calculation_config"]["method"].as_str() == Some("score_to_percent")
+                || r["unit_of_measure"].as_str() == Some("skm_score")
+        });
         let origin = origin_sv.get_value();
         let token = token_sv.get_value();
         let yr = parse_year_num(&selected_year.get_untracked());
@@ -694,6 +790,27 @@ pub fn SpmLiveWorkspace(
                         "tss": tss_in.get_untracked(),
                         "ph": ph_in.get_untracked()
                     }
+                }
+            })
+        } else if is_skm {
+            json!({
+                "code": code,
+                "profile_year": yr,
+                "period_month": mo,
+                "score_mean": score_in.get_untracked(),
+                "respondents": resp_in.get_untracked()
+            })
+        } else if code == "SPM-038" {
+            json!({
+                "code": code,
+                "profile_year": yr,
+                "period_month": mo,
+                "numerator": num_in.get_untracked(),
+                "denominator": den_in.get_untracked(),
+                "causes": {
+                    "pendarahan": cause_bleed.get_untracked(),
+                    "preeklampsia": cause_pre.get_untracked(),
+                    "sepsis": cause_sep.get_untracked()
                 }
             })
         } else {
@@ -746,25 +863,18 @@ pub fn SpmLiveWorkspace(
             .map(|r| str_raw(r, "code"))
             .collect();
         set_err_msg.set(None);
+        set_parsing_xlsx.set(true);
         spawn_local(async move {
-            match parse_staff_file_via_browser(file).await {
-                Ok(parsed) => {
-                    let mut grid: Vec<Vec<String>> = Vec::new();
-                    if let Some(arr) = parsed["rows"].as_array() {
-                        for row in arr {
-                            if let Some(cols) = row.as_array() {
-                                grid.push(
-                                    cols.iter()
-                                        .map(|c| c.as_str().unwrap_or("").to_string())
-                                        .collect(),
-                                );
-                            }
-                        }
-                    }
-                    let preview = parse_spm_multiblock_grid(&grid, &autosync_set);
+            match read_spm_file_sheets(file).await {
+                Ok(sheets) => {
+                    let preview = parse_spm_multiblock_sheets(&sheets, &autosync_set);
                     set_import_preview.set(Some(preview));
+                    set_parsing_xlsx.set(false);
                 }
-                Err(e) => set_err_msg.set(Some(e)),
+                Err(e) => {
+                    set_err_msg.set(Some(e));
+                    set_parsing_xlsx.set(false);
+                }
             }
         });
     };
@@ -783,6 +893,7 @@ pub fn SpmLiveWorkspace(
                 json!({
                     "code": it.code,
                     "period_month": it.period_month,
+                    "room_code": it.room_code,
                     "input_json": it.input_json,
                     "notes": "Impor Excel SPM Multi-Block"
                 })
@@ -832,8 +943,8 @@ pub fn SpmLiveWorkspace(
                 </div>
                 <div class="qlw-cmd-actions">
                     <select
-                        class="qlw-search-input"
-                        style="max-width:220px"
+                        class="qlw-select"
+                        style="max-width:240px"
                         prop:value=move || unit_filter.get()
                         on:change=move |ev| set_unit_filter.set(event_target_value(&ev))
                     >
@@ -856,27 +967,33 @@ pub fn SpmLiveWorkspace(
                         }}
                     </select>
                     <button type="button" class="qlw-btn qlw-btn-outline" on:click=move |_| set_active_tab.set(4)>"Import Excel SPM"</button>
-                    <button type="button" class="btn primary" on:click=move |_| {
+                    <button type="button" class="qlw-btn qlw-btn-primary" on:click=move |_| {
                         if let Some(first) = rows.get_untracked().first() {
-                            set_modal_code.set(Some(str_raw(first, "code")));
+                            open_modal(str_raw(first, "code"));
                         }
                     }>"+ Input Pengukuran"</button>
                 </div>
             </header>
 
-            <div class="actions" style="margin-bottom:12px;flex-wrap:wrap">
-                <button type="button" class=move || if active_tab.get() == 1 { "btn primary" } else { "qlw-btn qlw-btn-outline" } on:click=move |_| set_active_tab.set(1)>"1. Ringkasan Eksekutif"</button>
-                <button type="button" class=move || if active_tab.get() == 2 { "btn primary" } else { "qlw-btn qlw-btn-outline" } on:click=move |_| set_active_tab.set(2)>"2. Matriks Tahunan (Jan–Des)"</button>
-                <button type="button" class=move || if active_tab.get() == 3 { "btn primary" } else { "qlw-btn qlw-btn-outline" } on:click=move |_| set_active_tab.set(3)>"3. Monitor Pelaporan Unit"</button>
-                <button type="button" class=move || if active_tab.get() == 4 { "btn primary" } else { "qlw-btn qlw-btn-outline" } on:click=move |_| set_active_tab.set(4)>"4. Impor Excel & Konfigurasi Sync"</button>
+            <div class="qlw-filter-pills" role="tablist" aria-label="Tab Modul SPM" style="flex-wrap:wrap">
+                <button type="button" role="tab" class=move || if active_tab.get() == 1 { "qlw-pill is-active" } else { "qlw-pill" } on:click=move |_| set_active_tab.set(1)>"1. Ringkasan Eksekutif"</button>
+                <button type="button" role="tab" class=move || if active_tab.get() == 2 { "qlw-pill is-active" } else { "qlw-pill" } on:click=move |_| set_active_tab.set(2)>"2. Matriks Tahunan (Jan–Des)"</button>
+                <button type="button" role="tab" class=move || if active_tab.get() == 3 { "qlw-pill is-active" } else { "qlw-pill" } on:click=move |_| set_active_tab.set(3)>"3. Monitor Pelaporan Unit"</button>
+                <button type="button" role="tab" class=move || if active_tab.get() == 4 { "qlw-pill is-active" } else { "qlw-pill" } on:click=move |_| set_active_tab.set(4)>"4. Impor Excel & Konfigurasi Sync"</button>
             </div>
 
             {move || err_msg.get().map(|e| view! { <div class="qlw-error-banner" role="alert"><span>{e}</span></div> })}
-            {move || notice.get().map(|m| view! { <div class="chip success">{m}</div> })}
+            {move || notice.get().map(|m| view! { <div class="qlw-toast"><span>{m}</span><button type="button" class="qlw-toast-close" on:click=move |_| set_notice.set(None)>"×"</button></div> })}
 
             {move || {
                 if loading.get() {
-                    return view! { <div class="empty-state"><p>"Memuat katalog SPM & jembatan Indikator Mutu…"</p></div> }.into_any();
+                    return view! {
+                        <div class="qlw-skeleton-list">
+                            <div class="qlw-skeleton-row"></div>
+                            <div class="qlw-skeleton-row"></div>
+                            <div class="qlw-skeleton-row"></div>
+                        </div>
+                    }.into_any();
                 }
                 let evaluated = eval_all();
                 match active_tab.get() {
@@ -901,71 +1018,132 @@ pub fn SpmLiveWorkspace(
                             .collect();
                         let anomaly_cnt = anomaly_items.len();
 
+                        let monthly_trend: Vec<(&str, usize, usize)> = (0usize..12usize)
+                            .map(|idx| {
+                                let mut m_met = 0usize;
+                                let mut m_tot = 0usize;
+                                for (_, ms, _, _, _) in &evaluated {
+                                    if let Some(m) = ms.get(idx) {
+                                        if m.status == StatusV2::Met {
+                                            m_met += 1;
+                                            m_tot += 1;
+                                        } else if m.status == StatusV2::NotMet {
+                                            m_tot += 1;
+                                        }
+                                    }
+                                }
+                                (MONTH_NAMES[idx], m_met, m_tot)
+                            })
+                            .collect();
+
                         let mut group_stats: BTreeMap<String, (usize, usize)> = BTreeMap::new();
                         for (ind, _, _, _, a) in &evaluated {
                             let g = str_field(ind, "group_name");
                             let entry = group_stats.entry(g).or_insert((0, 0));
-                            if a.status == StatusV2::Met { entry.0 += 1; entry.1 += 1; }
-                            else if a.status == StatusV2::NotMet { entry.1 += 1; }
+                            if a.status == StatusV2::Met {
+                                entry.0 += 1;
+                                entry.1 += 1;
+                            } else if a.status == StatusV2::NotMet {
+                                entry.1 += 1;
+                            }
                         }
 
                         view! {
-                            <div class="aureka-form-grid" style="margin-bottom:14px">
-                                <section class="card" style="padding:14px">
-                                    <div class="qlw-sync-meta">"Kepatuhan SPM Tahunan"</div>
-                                    <strong style="font-size:24px">{format!("{compliance_pct:.1}%")}</strong>
+                            <div class="qlw-kpi-strip">
+                                <section class="qlw-kpi-card">
+                                    <span class="qlw-kpi-label">"Kepatuhan SPM Tahunan"</span>
+                                    <strong class={if compliance_pct >= 80.0 { "qlw-kpi-value is-ok" } else { "qlw-kpi-value is-warn" }}>{format!("{compliance_pct:.1}%")}</strong>
+                                    <span class="qlw-kpi-sub">{format!("Engine v2 · {assessed_total} indikator dinilai")}</span>
                                 </section>
-                                <section class="card" style="padding:14px">
-                                    <div class="qlw-sync-meta">"Tercapai / Belum / N/A"</div>
-                                    <strong style="font-size:20px">{format!("{met_cnt} / {not_met_cnt} / {na_cnt}")}</strong>
+                                <section class="qlw-kpi-card">
+                                    <span class="qlw-kpi-label">"Tercapai / Belum / N/A"</span>
+                                    <strong class="qlw-kpi-value">{format!("{met_cnt} / {not_met_cnt} / {na_cnt}")}</strong>
+                                    <span class="qlw-kpi-sub">{format!("Dari {} indikator aktif", evaluated.len())}</span>
                                 </section>
-                                <section class="card" style="padding:14px">
-                                    <div class="qlw-sync-meta">"Auto-Sync Indikator Mutu"</div>
-                                    <strong style="font-size:24px">{format!("{sync_cnt} Aktif")}</strong>
+                                <section class="qlw-kpi-card">
+                                    <span class="qlw-kpi-label">"Auto-Sync Indikator Mutu"</span>
+                                    <strong class="qlw-kpi-value is-ok">{format!("{sync_cnt}")}</strong>
+                                    <span class="qlw-kpi-sub">"Live read-only bridge aktif"</span>
                                 </section>
-                                <section class="card" style="padding:14px">
-                                    <div class="qlw-sync-meta">"Anomali & Kritis"</div>
-                                    <strong style="font-size:24px">{anomaly_cnt}</strong>
+                                <section class="qlw-kpi-card">
+                                    <span class="qlw-kpi-label">"Anomali & Kritis"</span>
+                                    <strong class={if anomaly_cnt == 0 { "qlw-kpi-value is-ok" } else { "qlw-kpi-value is-warn" }}>{anomaly_cnt}</strong>
+                                    <span class="qlw-kpi-sub">"Perlu tinjauan PMKP/Unit"</span>
                                 </section>
                             </div>
 
-                            <section class="card" style="padding:14px;margin-bottom:14px">
-                                <h3 style="margin:0 0 10px;font-size:15px">"Peta Kepatuhan Instalasi (Klik untuk Filter Matriks)"</h3>
-                                <div class="aureka-form-grid">
+                            <section class="qlw-pane-left">
+                                <h3 style="margin:0;font-size:15px">"Tren Kepatuhan Bulanan (Jan–Des)"</h3>
+                                <div style="display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:6px;align-items:end;height:130px;padding:8px 0">
+                                    {monthly_trend.into_iter().map(|(label, m_met, m_tot)| {
+                                        let pct = if m_tot > 0 { (m_met as f64 / m_tot as f64) * 100.0 } else { 0.0 };
+                                        let bar_h = if m_tot > 0 { format!("{}%", pct.max(8.0) as u32) } else { "4px".to_string() };
+                                        let bar_bg = if m_tot == 0 {
+                                            "color-mix(in srgb,var(--muted) 25%,transparent)"
+                                        } else if pct >= 80.0 {
+                                            "#059669"
+                                        } else if pct >= 60.0 {
+                                            "#d97706"
+                                        } else {
+                                            "#dc2626"
+                                        };
+                                        view! {
+                                            <div style="display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:end">
+                                                <span class="qlw-cell-sub">{if m_tot > 0 { format!("{pct:.0}%") } else { "—".to_string() }}</span>
+                                                <div style=format!("width:100%;max-width:34px;height:{bar_h};background:{bar_bg};border-radius:6px 6px 2px 2px")></div>
+                                                <span class="qlw-cell-sub">{label}</span>
+                                            </div>
+                                        }
+                                    }).collect_view()}
+                                </div>
+                            </section>
+
+                            <section class="qlw-pane-left">
+                                <h3 style="margin:0;font-size:15px">"Peta Kepatuhan 22 Instalasi (Klik untuk Filter Matriks)"</h3>
+                                <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px">
                                     {group_stats.into_iter().map(|(g, (m, t))| {
                                         let pct = if t > 0 { (m as f64 / t as f64) * 100.0 } else { 0.0 };
+                                        let badge_cls = if t == 0 {
+                                            "qlw-badge is-neutral"
+                                        } else if pct >= 80.0 {
+                                            "qlw-badge is-ok"
+                                        } else if pct >= 50.0 {
+                                            "qlw-badge is-warn"
+                                        } else {
+                                            "qlw-badge is-bad"
+                                        };
                                         let g_click = g.clone();
                                         view! {
-                                            <button type="button" class="qlw-btn qlw-btn-outline" style="justify-content:space-between;text-align:left" on:click=move |_| {
+                                            <button type="button" class="qlw-btn qlw-btn-outline" style="justify-content:space-between;text-align:left;height:auto;padding:10px 12px" on:click=move |_| {
                                                 set_unit_filter.set(g_click.clone());
                                                 set_active_tab.set(2);
                                             }>
-                                                <span>{g}</span>
-                                                <strong>{format!("{pct:.0}% ({m}/{t})")}</strong>
+                                                <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{g}</span>
+                                                <span class=badge_cls>{if t > 0 { format!("{pct:.0}% ({m}/{t})") } else { "—".to_string() }}</span>
                                             </button>
                                         }
                                     }).collect_view()}
                                 </div>
                             </section>
 
-                            <section class="card" style="padding:14px">
-                                <h3 style="margin:0 0 10px;font-size:15px">"Daftar Anomali & Indikator Kritis"</h3>
+                            <section class="qlw-pane-left">
+                                <h3 style="margin:0;font-size:15px">"Daftar Anomali & Indikator Kritis"</h3>
                                 {if anomaly_items.is_empty() {
-                                    view! { <p class="qlw-sync-meta">"Tidak ada anomali kebersihan data atau indikator kritis terdeteksi."</p> }.into_any()
+                                    view! { <p class="qlw-cell-sub" style="margin:0">"Tidak ada anomali kebersihan data atau indikator kritis terdeteksi."</p> }.into_any()
                                 } else {
                                     view! {
                                         <div class="qlw-table-wrap">
                                             <table class="qlw-table">
                                                 <thead><tr><th>"Kode"</th><th>"Indikator"</th><th>"Keterangan"</th><th>"Aksi"</th></tr></thead>
                                                 <tbody>
-                                                    {anomaly_items.into_iter().take(20).map(|(c, t, msg)| {
+                                                    {anomaly_items.into_iter().take(25).map(|(c, t, msg)| {
                                                         let c_open = c.clone();
                                                         view! {
-                                                            <tr>
-                                                                <td class="qlw-num">{c}</td>
+                                                            <tr class="qlw-row">
+                                                                <td class="qlw-cell-main">{c}</td>
                                                                 <td>{t}</td>
-                                                                <td>{msg}</td>
-                                                                <td><button type="button" class="qlw-btn qlw-btn-outline" on:click=move |_| set_modal_code.set(Some(c_open.clone()))>"Detail"</button></td>
+                                                                <td><span class="qlw-badge is-warn">{msg}</span></td>
+                                                                <td class="qlw-col-actions"><button type="button" class="qlw-btn qlw-btn-outline" on:click=move |_| open_modal(c_open.clone())>"Detail"</button></td>
                                                             </tr>
                                                         }
                                                     }).collect_view()}
@@ -991,9 +1169,10 @@ pub fn SpmLiveWorkspace(
                                     || str_field(ind, "group_name").to_lowercase().contains(&q);
                                 let match_u = uf.is_empty() || str_field(ind, "group_name") == uf;
                                 let auto = is_autosync_active(ind);
+                                let hybrid = is_denominator_linked_active(ind);
                                 let match_src = match sf.as_str() {
-                                    "auto" => auto,
-                                    "manual" => !auto,
+                                    "auto" => auto || hybrid,
+                                    "manual" => !auto && !hybrid,
                                     _ => true,
                                 };
                                 let match_st = match stf.as_str() {
@@ -1007,16 +1186,16 @@ pub fn SpmLiveWorkspace(
                             .collect();
 
                         view! {
-                            <div class="qlw-toolbar" style="flex-wrap:wrap;gap:8px">
+                            <div class="qlw-toolbar">
                                 <div class="qlw-search-wrap">
                                     <input type="search" class="qlw-search-input" placeholder="Cari kode atau judul SPM..." prop:value=move || search.get() on:input=move |ev| set_search.set(event_target_value(&ev)) />
                                 </div>
-                                <select class="qlw-search-input" style="max-width:190px" prop:value=move || source_filter.get() on:change=move |ev| set_source_filter.set(event_target_value(&ev))>
+                                <select class="qlw-select" style="max-width:200px" prop:value=move || source_filter.get() on:change=move |ev| set_source_filter.set(event_target_value(&ev))>
                                     <option value="all">"Semua Sumber"</option>
                                     <option value="auto">"Auto · Indikator Mutu"</option>
                                     <option value="manual">"Manual / Impor"</option>
                                 </select>
-                                <select class="qlw-search-input" style="max-width:180px" prop:value=move || status_filter.get() on:change=move |ev| set_status_filter.set(event_target_value(&ev))>
+                                <select class="qlw-select" style="max-width:180px" prop:value=move || status_filter.get() on:change=move |ev| set_status_filter.set(event_target_value(&ev))>
                                     <option value="all">"Semua Status"</option>
                                     <option value="met">"Tercapai"</option>
                                     <option value="not_met">"Belum Tercapai"</option>
@@ -1029,7 +1208,7 @@ pub fn SpmLiveWorkspace(
                                 <table class="qlw-table">
                                     <thead>
                                         <tr>
-                                            <th>"Kode & Indikator"</th>
+                                            <th style="position:sticky;left:0;z-index:3;background:var(--elevated);min-width:260px">"Kode & Indikator"</th>
                                             <th>"Sumber"</th>
                                             <th>"Target"</th>
                                             <th>"Jan"</th><th>"Feb"</th><th>"Mar"</th><th>"Apr"</th><th>"Mei"</th><th>"Jun"</th>
@@ -1042,33 +1221,43 @@ pub fn SpmLiveWorkspace(
                                             let code = str_raw(&ind, "code");
                                             let code_click = code.clone();
                                             let auto = is_autosync_active(&ind);
-                                            let src_lbl = if auto { "Auto · IMUT" } else if ind["source_mode"].as_str() == Some("quality_denominator_linked") { "Hybrid · IKP" } else { "Manual" };
-                                            let src_cls = if auto { "qlw-badge is-ok" } else { "qlw-badge is-neutral" };
+                                            let hybrid = is_denominator_linked_active(&ind) || ind["source_mode"].as_str() == Some("quality_denominator_linked");
+                                            let src_lbl = if auto { "Auto · IMUT" } else if hybrid { "Hybrid · IKP" } else { "Manual" };
+                                            let src_cls = if auto { "qlw-badge is-ok" } else if hybrid { "qlw-badge is-info" } else { "qlw-badge is-neutral" };
                                             let target = format_target_clean(&ind);
+                                            let has_anomaly = !ann.anomalies.is_empty();
                                             let ann_lbl = match ann.status {
                                                 StatusV2::NotApplicable => "N/A".to_string(),
                                                 StatusV2::NoData => "—".to_string(),
-                                                _ => ann.value.map(|v| format!("{v:.1}")).unwrap_or_else(|| "—".to_string()),
+                                                _ => ann.value.map(|v| format_value_v2(&ind, v, ann.is_compliance_ratio)).unwrap_or_else(|| "—".to_string()),
+                                            };
+                                            let ann_cls = match ann.status {
+                                                StatusV2::Met => "qlw-badge is-ok",
+                                                StatusV2::NotMet => "qlw-badge is-bad",
+                                                _ => "qlw-badge is-neutral",
                                             };
                                             view! {
-                                                <tr on:click=move |_| set_modal_code.set(Some(code_click.clone())) style="cursor:pointer">
-                                                    <td><strong>{code}</strong>" · "{str_field(&ind, "title")}</td>
+                                                <tr class="qlw-row" on:click=move |_| open_modal(code_click.clone())>
+                                                    <td style="position:sticky;left:0;z-index:1;background:var(--surface);min-width:260px">
+                                                        <div class="qlw-cell-main">{code}" · "{str_field(&ind, "title")}</div>
+                                                        <div class="qlw-cell-sub">{str_field(&ind, "group_name")}{has_anomaly.then(|| view! { <span class="qlw-badge is-warn" style="margin-left:6px">"Anomali"</span> })}</div>
+                                                    </td>
                                                     <td><span class=src_cls>{src_lbl}</span></td>
-                                                    <td class="qlw-num">{target}</td>
+                                                    <td class="qlw-cell-calc">{target}</td>
                                                     {months.into_iter().map(|m| {
                                                         let txt = match m.status {
                                                             StatusV2::NotApplicable => "N/A".to_string(),
                                                             StatusV2::NoData => "—".to_string(),
-                                                            _ => m.value.map(|v| format!("{v:.0}")).unwrap_or_else(|| "—".to_string()),
+                                                            _ => m.value.map(|v| format_value_compact_v2(&ind, v, m.is_compliance_ratio)).unwrap_or_else(|| "—".to_string()),
                                                         };
                                                         let cls = match m.status {
                                                             StatusV2::Met => "qlw-badge is-ok",
-                                                            StatusV2::NotMet => "qlw-badge is-danger",
+                                                            StatusV2::NotMet => "qlw-badge is-bad",
                                                             _ => "qlw-badge is-neutral",
                                                         };
-                                                        view! { <td class="qlw-num"><span class=cls>{txt}</span></td> }
+                                                        view! { <td><span class=cls>{txt}</span></td> }
                                                     }).collect_view()}
-                                                    <td class="qlw-num"><strong>{ann_lbl}</strong></td>
+                                                    <td><span class=ann_cls>{ann_lbl}</span></td>
                                                 </tr>
                                             }
                                         }).collect_view()}
@@ -1122,11 +1311,78 @@ pub fn SpmLiveWorkspace(
                                 e.at += 1;
                             }
                         }
+
+                        let ql_now = quality_live.get();
+                        let rows_now = rows.get();
+                        #[derive(Clone, Copy)]
+                        struct RanapStat {
+                            label: &'static str,
+                            qcode: &'static str,
+                            cnt: usize,
+                            last_m: u8,
+                            p1: Option<f64>,
+                            p2: Option<f64>,
+                            pa: Option<f64>,
+                        }
+                        let ranap_stats: Vec<RanapStat> = RANAP_SUBUNITS
+                            .into_iter()
+                            .map(|(label, rcode, qcode)| {
+                                let mut last_m = 0u8;
+                                let mut s1_n = 0.0;
+                                let mut s1_d = 0.0;
+                                let mut s2_n = 0.0;
+                                let mut s2_d = 0.0;
+                                let mut ind_set: HashSet<String> = HashSet::new();
+                                for r in &rows_now {
+                                    if let Some(ms) = r["measurements"].as_array() {
+                                        for m in ms {
+                                            if m["room_code"].as_str() == Some(rcode) {
+                                                ind_set.insert(str_raw(r, "code"));
+                                                let mo = m["month"].as_u64().unwrap_or(0) as u8;
+                                                if mo > last_m {
+                                                    last_m = mo;
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                for qrow in &ql_now {
+                                    if qrow.code == qcode || qrow.room_code.as_deref() == Some(rcode) {
+                                        ind_set.insert("SPM-019".to_string());
+                                        if qrow.month > last_m {
+                                            last_m = qrow.month;
+                                        }
+                                        if qrow.month <= 6 {
+                                            s1_n += qrow.numerator;
+                                            s1_d += qrow.denominator;
+                                        } else {
+                                            s2_n += qrow.numerator;
+                                            s2_d += qrow.denominator;
+                                        }
+                                    }
+                                }
+                                let p1 = (s1_d > 0.0).then(|| (s1_n / s1_d) * 100.0);
+                                let p2 = (s2_d > 0.0).then(|| (s2_n / s2_d) * 100.0);
+                                let pa = ((s1_d + s2_d) > 0.0)
+                                    .then(|| ((s1_n + s2_n) / (s1_d + s2_d)) * 100.0);
+                                RanapStat {
+                                    label,
+                                    qcode,
+                                    cnt: ind_set.len(),
+                                    last_m,
+                                    p1,
+                                    p2,
+                                    pa,
+                                }
+                            })
+                            .collect();
+
                         view! {
-                            <div class="actions" style="margin-bottom:10px">
+                            <div class="qlw-toolbar">
                                 <button type="button" class="qlw-btn qlw-btn-outline" on:click=move |_| set_expand_ranap.update(|v| *v = !*v)>
                                     {move || if expand_ranap.get() { "Sembunyikan 6 Sub-Unit Rawat Inap" } else { "Tampilkan 6 Sub-Unit Rawat Inap (RANAK–RVIP)" }}
                                 </button>
+                                <span class="qlw-row-counter">{format!("{} instalasi aktif", by_group.len())}</span>
                             </div>
                             <div class="qlw-table-wrap">
                                 <table class="qlw-table">
@@ -1138,38 +1394,58 @@ pub fn SpmLiveWorkspace(
                                             <th>"Kepatuhan Sem 1"</th>
                                             <th>"Kepatuhan Sem 2"</th>
                                             <th>"Kepatuhan Tahunan"</th>
+                                            <th style="min-width:140px">"Progres"</th>
                                         </tr>
                                     </thead>
                                     <tbody>
                                         {by_group.into_iter().map(|(g, e)| {
                                             let p1 = if e.s1t > 0 { format!("{:.1}%", e.s1m as f64 / e.s1t as f64 * 100.0) } else { "—".into() };
                                             let p2 = if e.s2t > 0 { format!("{:.1}%", e.s2m as f64 / e.s2t as f64 * 100.0) } else { "—".into() };
-                                            let pa = if e.at > 0 { format!("{:.1}%", e.am as f64 / e.at as f64 * 100.0) } else { "—".into() };
-                                            let lm = if e.last_m > 0 { format!("Bulan {}", e.last_m) } else { "Belum ada".into() };
+                                            let pct_ann = if e.at > 0 { Some(e.am as f64 / e.at as f64 * 100.0) } else { None };
+                                            let pa = pct_ann.map(|v| format!("{v:.1}%")).unwrap_or_else(|| "—".into());
+                                            let lm = if e.last_m > 0 { MONTH_NAMES[(e.last_m - 1).min(11) as usize].to_string() } else { "Belum ada".into() };
+                                            let fill_w = pct_ann.map(|v| v.clamp(0.0, 100.0)).unwrap_or(0.0);
+                                            let fill_color = if fill_w >= 80.0 { "#059669" } else if fill_w >= 50.0 { "#d97706" } else { "#dc2626" };
                                             view! {
                                                 <tr>
-                                                    <td><strong>{g}</strong></td>
-                                                    <td class="qlw-num">{lm}</td>
-                                                    <td class="qlw-num">{e.cnt}</td>
-                                                    <td class="qlw-num">{p1}</td>
-                                                    <td class="qlw-num">{p2}</td>
-                                                    <td class="qlw-num"><strong>{pa}</strong></td>
+                                                    <td class="qlw-cell-main">{g}</td>
+                                                    <td>{lm}</td>
+                                                    <td class="qlw-cell-calc">{e.cnt}</td>
+                                                    <td class="qlw-cell-calc">{p1}</td>
+                                                    <td class="qlw-cell-calc">{p2}</td>
+                                                    <td class="qlw-cell-main">{pa}</td>
+                                                    <td>
+                                                        <div style="height:8px;width:100%;background:color-mix(in srgb,var(--muted) 20%,transparent);border-radius:999px;overflow:hidden">
+                                                            <div style=format!("height:100%;width:{fill_w:.1}%;background:{fill_color};border-radius:999px")></div>
+                                                        </div>
+                                                    </td>
                                                 </tr>
                                             }
                                         }).collect_view()}
                                         {move || expand_ranap.get().then(|| {
-                                            ["a. RANAK", "b. RBEDAH", "c. RISOLASI", "d. RPENYDALAM", "e. RSARAF", "f. RVIP"]
-                                                .into_iter()
-                                                .map(|sub| view! {
+                                            ranap_stats.iter().copied().map(|st| {
+                                                let lm = if st.last_m > 0 { MONTH_NAMES[(st.last_m - 1).min(11) as usize].to_string() } else { "Belum ada".into() };
+                                                let f1 = st.p1.map(|v| format!("{v:.1}%")).unwrap_or_else(|| "—".into());
+                                                let f2 = st.p2.map(|v| format!("{v:.1}%")).unwrap_or_else(|| "—".into());
+                                                let fa = st.pa.map(|v| format!("{v:.1}%")).unwrap_or_else(|| "—".into());
+                                                let fill_w = st.pa.map(|v| v.clamp(0.0, 100.0)).unwrap_or(0.0);
+                                                let fill_color = if fill_w >= 80.0 { "#059669" } else if fill_w >= 50.0 { "#d97706" } else { "#dc2626" };
+                                                view! {
                                                     <tr>
-                                                        <td style="padding-left:24px">{sub}</td>
-                                                        <td class="qlw-num">"Sub-Unit Rawat Inap"</td>
-                                                        <td class="qlw-num">"6"</td>
-                                                        <td class="qlw-num">"Tersinkron"</td>
-                                                        <td class="qlw-num">"Tersinkron"</td>
-                                                        <td class="qlw-num">"Tersinkron"</td>
+                                                        <td style="padding-left:24px">{st.label}<span class="qlw-cell-sub" style="margin-left:6px">{format!("(IMUT {})", st.qcode)}</span></td>
+                                                        <td>{lm}</td>
+                                                        <td class="qlw-cell-calc">{st.cnt}</td>
+                                                        <td class="qlw-cell-calc">{f1}</td>
+                                                        <td class="qlw-cell-calc">{f2}</td>
+                                                        <td class="qlw-cell-main">{fa}</td>
+                                                        <td>
+                                                            <div style="height:8px;width:100%;background:color-mix(in srgb,var(--muted) 20%,transparent);border-radius:999px;overflow:hidden">
+                                                                <div style=format!("height:100%;width:{fill_w:.1}%;background:{fill_color};border-radius:999px")></div>
+                                                            </div>
+                                                        </td>
                                                     </tr>
-                                                }).collect_view()
+                                                }
+                                            }).collect_view()
                                         })}
                                     </tbody>
                                 </table>
@@ -1183,25 +1459,44 @@ pub fn SpmLiveWorkspace(
                             .filter(|r| r["source_config"]["tier"].as_u64().is_some())
                             .collect();
                         view! {
-                            <section class="card" style="padding:16px;margin-bottom:14px">
-                                <h3 style="margin:0 0 8px;font-size:15px">"Smart Multi-Block Excel Importer (.xlsx)"</h3>
-                                <p class="qlw-sync-meta">"Mendukung blok kanan IPAL (SPM-073 + 4 parameter lab) & Unit Surveilance (SPM-096..098), 6 sub-unit Rawat Inap, serta proteksi otomatis indikator Auto-Sync."</p>
-                                <label class="sdm-file-drop-label" style="display:inline-block;margin-top:8px;cursor:pointer">
-                                    <span>"Pilih File Excel SPM (.xlsx)"</span>
+                            <section class="qlw-pane-left">
+                                <h3 style="margin:0;font-size:15px">"Smart Multi-Block Excel Importer (.xlsx)"</h3>
+                                <p class="qlw-cell-sub" style="margin:0">"Membaca seluruh sheet Excel langsung di browser (WASM), termasuk blok kanan IPAL (SPM-073 + BOD/COD/TSS/pH) & Unit Surveilance (SPM-096..098), 6 sub-unit Rawat Inap (RANAK–RVIP), #DIV/0! menjadi N/A, serta proteksi otomatis indikator Auto-Sync."</p>
+                                <label class="qlw-btn qlw-btn-outline" style="align-self:flex-start;cursor:pointer">
+                                    <span>{move || if parsing_xlsx.get() { "Membaca file Excel..." } else { "Pilih File Excel SPM (.xlsx / .csv)" }}</span>
                                     <input type="file" accept=".xlsx,.csv,.tsv" style="display:none" on:change=on_pick_excel />
                                 </label>
-                                {move || import_preview.get().map(|p| view! {
-                                    <div style="margin-top:12px">
-                                        <p><strong>{format!("Siap impor: {} nilai · Diproteksi Auto-Sync: {} · Blok Kanan (IPAL/Surveilance): {} · Sub-Unit: {} · N/A: {}", p.ready_count, p.skipped_autosync_count, p.right_block_count, p.subunit_count, p.na_count)}</strong></p>
-                                        <button type="button" class="btn primary" disabled=move || importing.get() on:click=commit_import>
-                                            {move || if importing.get() { "Mengimpor..." } else { "Terapkan Impor Atomik" }}
-                                        </button>
-                                    </div>
+                                {move || import_preview.get().map(|p| {
+                                    let warns = p.warnings.clone();
+                                    view! {
+                                        <div style="display:flex;flex-direction:column;gap:10px;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--surface)">
+                                            <div class="qlw-filter-pills" style="flex-wrap:wrap">
+                                                <span class="qlw-badge is-ok">{format!("Siap impor: {} nilai", p.ready_count)}</span>
+                                                <span class="qlw-badge is-info">{format!("Diproteksi Auto-Sync: {}", p.skipped_autosync_count)}</span>
+                                                <span class="qlw-badge is-ok">{format!("Blok Kanan (IPAL/Surveilance): {}", p.right_block_count)}</span>
+                                                <span class="qlw-badge is-neutral">{format!("Sub-Unit Rawat Inap: {}", p.subunit_count)}</span>
+                                                <span class="qlw-badge is-neutral">{format!("N/A (#DIV/0!): {}", p.na_count)}</span>
+                                            </div>
+                                            {(!warns.is_empty()).then(|| view! {
+                                                <div style="max-height:160px;overflow:auto;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--elevated)">
+                                                    <div class="qlw-cell-main" style="margin-bottom:4px">{format!("Peringatan & Anomali ({})", warns.len())}</div>
+                                                    <ul style="margin:0;padding-left:18px;font-size:.8rem">
+                                                        {warns.into_iter().take(50).map(|w| view! { <li>{w}</li> }).collect_view()}
+                                                    </ul>
+                                                </div>
+                                            })}
+                                            <div>
+                                                <button type="button" class="qlw-btn qlw-btn-primary" disabled=move || importing.get() || p.ready_count == 0 on:click=commit_import>
+                                                    {move || if importing.get() { "Mengimpor..." } else { "Terapkan Impor Atomik" }}
+                                                </button>
+                                            </div>
+                                        </div>
+                                    }
                                 })}
                             </section>
 
-                            <section class="card" style="padding:16px">
-                                <h3 style="margin:0 0 10px;font-size:15px">"Konfigurasi Auto-Sync Indikator Mutu (Tier 1 & Tier 2)"</h3>
+                            <section class="qlw-pane-left">
+                                <h3 style="margin:0;font-size:15px">"Konfigurasi Auto-Sync Indikator Mutu (Tier 1 & Tier 2)"</h3>
                                 <div class="qlw-table-wrap">
                                     <table class="qlw-table">
                                         <thead><tr><th>"Kode"</th><th>"Tier"</th><th>"Pemetaan Indikator Mutu"</th><th>"Status Sync"</th><th>"Aksi"</th></tr></thead>
@@ -1210,31 +1505,19 @@ pub fn SpmLiveWorkspace(
                                                 let code = str_raw(&r, "code");
                                                 let tier = r["source_config"]["tier"].as_u64().unwrap_or(1);
                                                 let label = r["source_config"]["label"].as_str().unwrap_or("").to_string();
-                                                let enabled = is_autosync_active(&r);
+                                                let enabled = is_autosync_active(&r) || is_denominator_linked_active(&r);
                                                 let code_toggle = code.clone();
                                                 let code_sel = code.clone();
                                                 let selected_64 = r["source_config"]["selected_code"].as_str().unwrap_or("5.4").to_string();
                                                 view! {
                                                     <tr>
-                                                        <td class="qlw-num"><strong>{code.clone()}</strong></td>
-                                                        <td class="qlw-num">{format!("Tier {tier}")}</td>
+                                                        <td class="qlw-cell-main">{code.clone()}</td>
+                                                        <td><span class="qlw-badge is-info">{format!("Tier {tier}")}</span></td>
                                                         <td>{label}</td>
-                                                        <td><span class=if enabled { "qlw-badge is-ok" } else { "qlw-badge is-neutral" }>{if enabled { "Aktif (Terkunci)" } else { "Nonaktif (Manual)" }}</span></td>
-                                                        <td class="actions">
-                                                            <button type="button" class="qlw-btn qlw-btn-outline" on:click=move |_| {
-                                                                let origin = origin_sv.get_value();
-                                                                let token = token_sv.get_value();
-                                                                let c = code_toggle.clone();
-                                                                let next = !enabled;
-                                                                spawn_local(async move {
-                                                                    let _ = api_post(&origin, &token, "/api/v1/ops/spm/sync-config", json!({ "code": c, "enabled": next })).await;
-                                                                    set_local_tick.update(|t| *t += 1);
-                                                                });
-                                                            }>
-                                                                {if enabled { "Matikan Sync" } else { "Aktifkan Sync" }}
-                                                            </button>
+                                                        <td><span class={if enabled { "qlw-badge is-ok" } else { "qlw-badge is-neutral" }}>{if enabled { "Aktif" } else { "Nonaktif (Manual)" }}</span></td>
+                                                        <td class="qlw-col-actions" style="display:flex;gap:6px;justify-content:flex-end">
                                                             {(code == "SPM-064").then(|| view! {
-                                                                <select prop:value=selected_64 on:change=move |ev| {
+                                                                <select class="qlw-select" style="width:auto" prop:value=selected_64 on:change=move |ev| {
                                                                     let origin = origin_sv.get_value();
                                                                     let token = token_sv.get_value();
                                                                     let c = code_sel.clone();
@@ -1248,6 +1531,20 @@ pub fn SpmLiveWorkspace(
                                                                     <option value="5.5">"5.5 ForRS"</option>
                                                                 </select>
                                                             })}
+                                                            <button type="button" class="qlw-btn qlw-btn-outline" on:click=move |_| {
+                                                                let origin = origin_sv.get_value();
+                                                                let token = token_sv.get_value();
+                                                                let c = code_toggle.clone();
+                                                                let next = !enabled;
+                                                                spawn_local(async move {
+                                                                    match api_post(&origin, &token, "/api/v1/ops/spm/sync-config", json!({ "code": c, "enabled": next })).await {
+                                                                        Ok(_) => set_local_tick.update(|t| *t += 1),
+                                                                        Err(e) => set_err_msg.set(Some(e)),
+                                                                    }
+                                                                });
+                                                            }>
+                                                                {if enabled { "Matikan Sync" } else { "Aktifkan Sync" }}
+                                                            </button>
                                                         </td>
                                                     </tr>
                                                 }
@@ -1264,41 +1561,173 @@ pub fn SpmLiveWorkspace(
             {move || modal_code.get().map(|code| {
                 let ind = rows.get().into_iter().find(|r| str_raw(r, "code") == code);
                 let locked = ind.as_ref().is_some_and(is_autosync_active);
-                let title = ind.as_ref().map(|r| str_field(r, "title")).unwrap_or_default();
                 let is_ipal = code == "SPM-073";
+                let is_maternal = code == "SPM-038";
+                let is_skm = ind.as_ref().is_some_and(|r| {
+                    r["calculation_config"]["method"].as_str() == Some("score_to_percent")
+                        || r["unit_of_measure"].as_str() == Some("skm_score")
+                });
+                let title = ind.as_ref().map(|r| str_field(r, "title")).unwrap_or_default();
+                let transform = ind.as_ref().and_then(|r| r["source_config"]["transform"].as_str()).unwrap_or("direct_ratio").to_string();
+                let q_codes: Vec<String> = ind
+                    .as_ref()
+                    .and_then(|r| r["source_config"]["quality_codes"].as_array())
+                    .map(|arr| arr.iter().filter_map(|v| v.as_str().map(str::to_string)).collect())
+                    .unwrap_or_default();
+                let target_lbl = ind.as_ref().map(format_target_clean).unwrap_or_default();
+                let ipal_rows: Vec<(u64, Value)> = ind
+                    .as_ref()
+                    .and_then(|r| r["measurements"].as_array())
+                    .map(|arr| {
+                        arr.iter()
+                            .filter_map(|m| Some((m["month"].as_u64()?, m["input_json"]["lab_params"].clone())))
+                            .filter(|(_, lp)| lp.is_object())
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                let ql_now = quality_live.get();
+                let room_drill: Vec<(String, f64, f64)> = if code == "SPM-019" {
+                    let mut map: BTreeMap<String, (f64, f64)> = BTreeMap::new();
+                    for qr in &ql_now {
+                        if q_codes.iter().any(|c| c == &qr.code) {
+                            let e = map.entry(qr.room_name.clone()).or_insert((0.0, 0.0));
+                            e.0 += qr.numerator;
+                            e.1 += qr.denominator;
+                        }
+                    }
+                    map.into_iter().map(|(rn, (n, d))| (rn, n, d)).collect()
+                } else {
+                    Vec::new()
+                };
+                let ind_preview = ind.clone().unwrap_or_else(|| json!({}));
+
                 view! {
-                    <section class="card" style="margin-top:14px;padding:16px;border:1px solid var(--accent)">
-                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-                            <h3 style="margin:0;font-size:15px">{format!("{code} · {title}")}</h3>
+                    <section class="qlw-pane-left" style="border:1px solid var(--brand)">
+                        <div class="qlw-cmd-header" style="margin:0">
+                            <div>
+                                <h3 style="margin:0;font-size:15px">{format!("{code} · {title}")}</h3>
+                                <span class="qlw-cell-sub">{format!("Target: {target_lbl}")}</span>
+                            </div>
                             <button type="button" class="qlw-btn qlw-btn-outline" on:click=move |_| set_modal_code.set(None)>"Tutup"</button>
                         </div>
                         {if locked {
+                            let src_text = q_codes.join(", ");
                             view! {
-                                <p class="qlw-sync-meta">"Indikator ini disinkronkan otomatis (read-only) dari Indikator Mutu. Untuk mengubah atau fallback manual, buka Tab 4 Konfigurasi Sync."</p>
+                                <div style="display:flex;flex-direction:column;gap:8px">
+                                    <p class="qlw-cell-sub" style="margin:0">{format!("Sumber Auto-Sync read-only: Indikator Mutu [{src_text}] · Transformasi: {transform}. Nonaktifkan toggle di Tab 4 bila perlu input manual.")}</p>
+                                    {(!room_drill.is_empty()).then(|| view! {
+                                        <div class="qlw-table-wrap">
+                                            <table class="qlw-table">
+                                                <thead><tr><th>"Ruangan Rawat Inap"</th><th>"Numerator"</th><th>"Denominator"</th><th>"Capaian"</th></tr></thead>
+                                                <tbody>
+                                                    {room_drill.into_iter().map(|(rn, n, d)| {
+                                                        let pct = if d > 0.0 { (n / d) * 100.0 } else { 0.0 };
+                                                        let cls = if pct >= 80.0 { "qlw-badge is-ok" } else { "qlw-badge is-bad" };
+                                                        view! {
+                                                            <tr>
+                                                                <td class="qlw-cell-main">{rn}</td>
+                                                                <td class="qlw-cell-calc">{format!("{n:.0}")}</td>
+                                                                <td class="qlw-cell-calc">{format!("{d:.0}")}</td>
+                                                                <td><span class=cls>{format!("{pct:.1}%")}</span></td>
+                                                            </tr>
+                                                        }
+                                                    }).collect_view()}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    })}
+                                </div>
                             }.into_any()
                         } else if is_ipal {
+                            let ipal_ind = ind_preview.clone();
+                            view! {
+                                {(!ipal_rows.is_empty()).then(|| view! {
+                                    <div class="qlw-table-wrap">
+                                        <table class="qlw-table">
+                                            <thead><tr><th>"Bulan"</th><th>"BOD (≤ 30)"</th><th>"COD (≤ 80)"</th><th>"TSS (≤ 30)"</th><th>"pH (6–9)"</th><th>"Status"</th></tr></thead>
+                                            <tbody>
+                                                {ipal_rows.into_iter().map(|(mo, lp)| {
+                                                    let eval = evaluate_lab_thresholds(&ipal_ind, &json!({ "lab_params": lp }));
+                                                    let ok = eval.is_some_and(|(_, _, pass)| pass);
+                                                    view! {
+                                                        <tr>
+                                                            <td>{MONTH_NAMES[(mo.saturating_sub(1) as usize).min(11)]}</td>
+                                                            <td>{lp["bod"].to_string()}</td>
+                                                            <td>{lp["cod"].to_string()}</td>
+                                                            <td>{lp["tss"].to_string()}</td>
+                                                            <td>{lp["ph"].to_string()}</td>
+                                                            <td><span class={if ok { "qlw-badge is-ok" } else { "qlw-badge is-bad" }}>{if ok { "Memenuhi" } else { "Melebihi" }}</span></td>
+                                                        </tr>
+                                                    }
+                                                }).collect_view()}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                })}
+                                <div class="aureka-form-grid">
+                                    <label class="aureka-field"><span>"Bulan (1–12)"</span><input class="qlw-input" type="number" min="1" max="12" prop:value=move || month_in.get() on:input=move |ev| set_month_in.set(event_target_value(&ev)) /></label>
+                                    <label class="aureka-field"><span>"BOD (≤ 30 mg/L)"</span><input class="qlw-input" type="number" step="any" prop:value=move || bod_in.get() on:input=move |ev| set_bod_in.set(event_target_value(&ev)) /></label>
+                                    <label class="aureka-field"><span>"COD (≤ 80 mg/L)"</span><input class="qlw-input" type="number" step="any" prop:value=move || cod_in.get() on:input=move |ev| set_cod_in.set(event_target_value(&ev)) /></label>
+                                    <label class="aureka-field"><span>"TSS (≤ 30 mg/L)"</span><input class="qlw-input" type="number" step="any" prop:value=move || tss_in.get() on:input=move |ev| set_tss_in.set(event_target_value(&ev)) /></label>
+                                    <label class="aureka-field"><span>"pH (6.0–9.0)"</span><input class="qlw-input" type="number" step="any" prop:value=move || ph_in.get() on:input=move |ev| set_ph_in.set(event_target_value(&ev)) /></label>
+                                </div>
+                                <div class="actions">
+                                    <button type="button" class="qlw-btn qlw-btn-primary" disabled=move || saving.get() on:click=save_modal>"Simpan Parameter IPAL"</button>
+                                </div>
+                            }.into_any()
+                        } else if is_skm {
                             view! {
                                 <div class="aureka-form-grid">
-                                    <label class="aureka-field"><span>"Bulan (1–12)"</span><input type="number" min="1" max="12" prop:value=move || month_in.get() on:input=move |ev| set_month_in.set(event_target_value(&ev)) /></label>
-                                    <label class="aureka-field"><span>"BOD (≤ 30 mg/L)"</span><input type="number" step="any" prop:value=move || bod_in.get() on:input=move |ev| set_bod_in.set(event_target_value(&ev)) /></label>
-                                    <label class="aureka-field"><span>"COD (≤ 80 mg/L)"</span><input type="number" step="any" prop:value=move || cod_in.get() on:input=move |ev| set_cod_in.set(event_target_value(&ev)) /></label>
-                                    <label class="aureka-field"><span>"TSS (≤ 30 mg/L)"</span><input type="number" step="any" prop:value=move || tss_in.get() on:input=move |ev| set_tss_in.set(event_target_value(&ev)) /></label>
-                                    <label class="aureka-field"><span>"pH (6.0–9.0)"</span><input type="number" step="any" prop:value=move || ph_in.get() on:input=move |ev| set_ph_in.set(event_target_value(&ev)) /></label>
+                                    <label class="aureka-field"><span>"Bulan (1–12)"</span><input class="qlw-input" type="number" min="1" max="12" prop:value=move || month_in.get() on:input=move |ev| set_month_in.set(event_target_value(&ev)) /></label>
+                                    <label class="aureka-field"><span>"Skor Rata-rata SKM"</span><input class="qlw-input" type="number" step="any" prop:value=move || score_in.get() on:input=move |ev| set_score_in.set(event_target_value(&ev)) /></label>
+                                    <label class="aureka-field"><span>"Jumlah Responden"</span><input class="qlw-input" type="number" min="0" prop:value=move || resp_in.get() on:input=move |ev| set_resp_in.set(event_target_value(&ev)) /></label>
                                 </div>
-                                <div class="actions" style="margin-top:10px">
-                                    <button type="button" class="btn primary" disabled=move || saving.get() on:click=save_modal>"Simpan Parameter IPAL"</button>
+                                <div class="qlw-cell-sub">{move || {
+                                    let s = score_in.get();
+                                    let r = resp_in.get();
+                                    let res = evaluate_month_v2(&ind_preview, &json!({"score_mean": s, "respondents": r}), &[], 1);
+                                    res.value.map(|v| format!("Pratinjau Engine v2: {}", format_value_v2(&ind_preview, v, false))).unwrap_or_else(|| "Masukkan skor dan jumlah responden.".to_string())
+                                }}</div>
+                                <div class="actions">
+                                    <button type="button" class="qlw-btn qlw-btn-primary" disabled=move || saving.get() on:click=save_modal>{move || if saving.get() { "Menyimpan..." } else { "Simpan Skor SKM" }}</button>
                                 </div>
                             }.into_any()
                         } else {
+                            let ind_calc = ind_preview.clone();
                             view! {
                                 <div class="aureka-form-grid">
-                                    <label class="aureka-field"><span>"Bulan (1–12)"</span><input type="number" min="1" max="12" prop:value=move || month_in.get() on:input=move |ev| set_month_in.set(event_target_value(&ev)) /></label>
-                                    <label class="aureka-field"><span>"Numerator"</span><input type="number" step="any" prop:value=move || num_in.get() on:input=move |ev| set_num_in.set(event_target_value(&ev)) /></label>
-                                    <label class="aureka-field"><span>"Denominator"</span><input type="number" step="any" prop:value=move || den_in.get() on:input=move |ev| set_den_in.set(event_target_value(&ev)) /></label>
-                                    <label class="aureka-field"><span>"Atau Nilai Langsung"</span><input type="number" step="any" prop:value=move || val_in.get() on:input=move |ev| set_val_in.set(event_target_value(&ev)) /></label>
+                                    <label class="aureka-field"><span>"Bulan (1–12)"</span><input class="qlw-input" type="number" min="1" max="12" prop:value=move || month_in.get() on:input=move |ev| set_month_in.set(event_target_value(&ev)) /></label>
+                                    <label class="aureka-field"><span>"Numerator"</span><input class="qlw-input" type="number" step="any" prop:value=move || num_in.get() on:input=move |ev| set_num_in.set(event_target_value(&ev)) /></label>
+                                    <label class="aureka-field"><span>"Denominator"</span><input class="qlw-input" type="number" step="any" prop:value=move || den_in.get() on:input=move |ev| set_den_in.set(event_target_value(&ev)) /></label>
+                                    <label class="aureka-field"><span>"Atau Nilai Langsung"</span><input class="qlw-input" type="number" step="any" prop:value=move || val_in.get() on:input=move |ev| set_val_in.set(event_target_value(&ev)) /></label>
+                                    {is_maternal.then(|| view! {
+                                        <label class="aureka-field"><span>"Pendarahan"</span><input class="qlw-input" type="number" min="0" prop:value=move || cause_bleed.get() on:input=move |ev| set_cause_bleed.set(event_target_value(&ev)) /></label>
+                                        <label class="aureka-field"><span>"Preeklampsia"</span><input class="qlw-input" type="number" min="0" prop:value=move || cause_pre.get() on:input=move |ev| set_cause_pre.set(event_target_value(&ev)) /></label>
+                                        <label class="aureka-field"><span>"Sepsis"</span><input class="qlw-input" type="number" min="0" prop:value=move || cause_sep.get() on:input=move |ev| set_cause_sep.set(event_target_value(&ev)) /></label>
+                                    })}
                                 </div>
-                                <div class="actions" style="margin-top:10px">
-                                    <button type="button" class="btn primary" disabled=move || saving.get() on:click=save_modal>{move || if saving.get() { "Menyimpan..." } else { "Simpan Pengukuran SPM" }}</button>
+                                <div class="qlw-cell-sub">{move || {
+                                    let res = evaluate_month_v2(
+                                        &ind_calc,
+                                        &json!({"numerator": num_in.get(), "denominator": den_in.get(), "value": val_in.get()}),
+                                        &[],
+                                        1,
+                                    );
+                                    match res.status {
+                                        StatusV2::NotApplicable => "Pratinjau Engine v2: N/A (Denominator 0)".to_string(),
+                                        StatusV2::NoData => "Isi numerator/denominator atau nilai langsung untuk pratinjau.".to_string(),
+                                        _ => res.value.map(|v| {
+                                            let st = match res.status {
+                                                StatusV2::Met => "Tercapai",
+                                                StatusV2::NotMet => "Belum Tercapai",
+                                                _ => "Perlu Tinjauan",
+                                            };
+                                            format!("Pratinjau Engine v2: {} ({st})", format_value_v2(&ind_calc, v, false))
+                                        }).unwrap_or_else(|| "Input belum valid.".to_string()),
+                                    }
+                                }}</div>
+                                <div class="actions">
+                                    <button type="button" class="qlw-btn qlw-btn-primary" disabled=move || saving.get() on:click=save_modal>{move || if saving.get() { "Menyimpan..." } else { "Simpan Pengukuran SPM" }}</button>
                                 </div>
                             }.into_any()
                         }}
