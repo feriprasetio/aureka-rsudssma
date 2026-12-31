@@ -228,17 +228,17 @@ pub fn render_pola_perawatan_4tab(
 
                     <section class="card" style="padding:16px;display:flex;flex-direction:column;gap:10px">
                         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
-                            <h3 style="margin:0;font-size:15px">"Sebaran Risiko Klinis & Luaran Pemulangan"</h3>
-                            <a href="#/patient-directory" style="font-size:12px;color:var(--accent)">"Lihat profil 360° di Indeks Pasien →"</a>
+                            <h3 style="margin:0;font-size:15px">"Sebaran Status Pemulangan & Luaran Pasien"</h3>
+                            <a href="#/patient-directory" style="font-size:12px;color:var(--accent)">"Lihat perjalanan 360° di Indeks Pasien →"</a>
                         </div>
                         {if disch.distribution.is_empty() {
-                            view! { <p style="margin:0;font-size:13px;color:var(--muted)">"Belum ada data asesmen risiko / status pemulangan pada filter aktif."</p> }.into_any()
+                            view! { <p style="margin:0;font-size:13px;color:var(--muted)">"Belum ada data status pemulangan pasien pada filter aktif."</p> }.into_any()
                         } else {
                             view! {
                                 <table style="width:100%;border-collapse:collapse;font-size:13px">
                                     <thead>
                                         <tr style="border-bottom:1px solid var(--border);text-align:left;color:var(--muted)">
-                                            <th style="padding:8px">"Kategori Luaran / Risiko Klinis"</th>
+                                            <th style="padding:8px">"Status Pemulangan Pasien"</th>
                                             <th style="padding:8px;text-align:right">"Jumlah Episode"</th>
                                         </tr>
                                     </thead>

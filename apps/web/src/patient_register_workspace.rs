@@ -1529,7 +1529,7 @@ pub fn PatientPatternsLive(
                 <button type="button" class=move || if active_tab.get() == "ringkasan" { "btn primary" } else { "btn" } on:click=move |_| set_active_tab.set("ringkasan")>"1. Ringkasan & Alur"</button>
                 <button type="button" class=move || if active_tab.get() == "diagnosa" { "btn primary" } else { "btn" } on:click=move |_| set_active_tab.set("diagnosa")>"2. Diagnosa (ICD-10) & Demografi"</button>
                 <button type="button" class=move || if active_tab.get() == "los_readmisi" { "btn primary" } else { "btn" } on:click=move |_| set_active_tab.set("los_readmisi")>"3. LOS & Readmisi"</button>
-                <button type="button" class=move || if active_tab.get() == "risiko" { "btn primary" } else { "btn" } on:click=move |_| set_active_tab.set("risiko")>"4. Risiko & Kompleksitas Klinis"</button>
+                <button type="button" class=move || if active_tab.get() == "risiko" { "btn primary" } else { "btn" } on:click=move |_| set_active_tab.set("risiko")>"4. Luaran & Perjalanan Pasien"</button>
             </div>
 
             {move || {
