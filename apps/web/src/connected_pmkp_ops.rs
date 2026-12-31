@@ -846,7 +846,12 @@ pub fn WorkforceLiveWorkspace(
         set_loading.set(true);
         set_err_msg.set(None);
         spawn_local(async move {
-            match api_post(&origin, &token, ep, json!({ "profile_year": yr })).await {
+            let body = if is_team {
+                json!({ "profile_year": yr })
+            } else {
+                json!({ "profile_year": yr, "limit": 50, "offset": 0 })
+            };
+            match api_post(&origin, &token, ep, body).await {
                 Ok(val) => {
                     set_rows.set(val["rows"].as_array().cloned().unwrap_or_default());
                     set_detected.set(val["detected"].as_array().cloned().unwrap_or_default());

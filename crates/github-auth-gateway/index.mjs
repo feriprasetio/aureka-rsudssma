@@ -512,6 +512,12 @@ async function publicRpc(request, env, rpcName, isGet, opts = {}) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (request.method === "GET" && (url.pathname === "/healthz" || url.pathname === "/readyz")) {
+      return new Response(
+        JSON.stringify({ status: "ok", service: "aureka-github-auth", path: url.pathname }),
+        { status: 200, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } }
+      );
+    }
     const allowed = request.headers.get("Origin") === FRONTEND;
     if (!allowed || url.origin !== GATEWAY) return fail(403,false);
     if (["/api/v1/managed/rooms","/api/v1/managed/registration"].includes(url.pathname)

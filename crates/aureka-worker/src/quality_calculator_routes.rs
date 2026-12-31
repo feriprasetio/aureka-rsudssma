@@ -152,9 +152,9 @@ async fn inm_snapshot(
     let digest = digest(&scope)?.to_owned();
     let profiles = scope["profile_rows"]
         .as_array()
-        .filter(|a| a.len() == 13)
+        .filter(|a| !a.is_empty())
         .ok_or(AuthError::Unavailable)?;
-    if scope["profiles"].as_u64() != Some(13) {
+    if scope["profiles"].as_u64().unwrap_or(0) < 1 {
         return Err(AuthError::Unavailable);
     }
     let count = scope["records"]
@@ -243,7 +243,7 @@ async fn spm(client: &mut Client, token: &str, year: i32) -> R<Value> {
     digest(&m)?;
     let profiles = m["profiles"]
         .as_array()
-        .filter(|a| a.len() == 11)
+        .filter(|a| !a.is_empty())
         .ok_or(AuthError::Unavailable)?;
     let count = m["records"]
         .as_u64()
@@ -332,7 +332,8 @@ async fn inm(client: &mut Client, token: &str, year: i32, month: i32) -> R<Value
         &[&year],
     )
     .await?;
-    if current["fingerprint"].as_str() != Some(&digest) || current["profiles"].as_u64() != Some(13)
+    if current["fingerprint"].as_str() != Some(&digest)
+        || current["profiles"].as_u64().unwrap_or(0) < 1
     {
         return Err(AuthError::Unavailable);
     }
