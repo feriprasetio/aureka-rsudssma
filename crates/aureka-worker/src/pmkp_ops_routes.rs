@@ -20,6 +20,8 @@ pub(crate) fn handles(path: &str) -> bool {
             | "/api/v1/risk/mitigation/save"
             | "/api/v1/ops/spm/list"
             | "/api/v1/ops/spm/save"
+            | "/api/v1/ops/spm/import"
+            | "/api/v1/ops/spm/sync-config"
             | "/api/v1/ops/staff/list"
             | "/api/v1/ops/staff/save"
             | "/api/v1/ops/staff/import"
@@ -91,6 +93,14 @@ fn spec_for(method: Method, path: &str) -> Option<RpcSpec> {
         },
         "/api/v1/ops/spm/save" => RpcSpec {
             sql: "SELECT aureka_worksheets.rpc_ops_spm_save($1::text,$2::text::jsonb)::text",
+            read_only: false,
+        },
+        "/api/v1/ops/spm/import" => RpcSpec {
+            sql: "SELECT aureka_worksheets.rpc_ops_spm_import($1::text,$2::text::jsonb)::text",
+            read_only: false,
+        },
+        "/api/v1/ops/spm/sync-config" => RpcSpec {
+            sql: "SELECT aureka_worksheets.rpc_ops_spm_sync_config($1::text,$2::text::jsonb)::text",
             read_only: false,
         },
         "/api/v1/ops/staff/list" => RpcSpec {

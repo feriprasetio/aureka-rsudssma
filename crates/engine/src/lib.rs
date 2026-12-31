@@ -43,6 +43,8 @@ pub mod safety_survey;
 pub mod soap_cp_mapper;
 pub mod source_snapshot;
 pub mod spm;
+pub mod spm_import;
+pub mod spm_v2;
 pub mod staff_enrollment;
 pub mod tabular;
 pub mod workbook;
