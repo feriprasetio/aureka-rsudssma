@@ -159,6 +159,7 @@ pub fn NaraWorkspace(
     #[prop(optional)] selected_year: Option<ReadSignal<String>>,
     #[prop(default = "all-modules".to_string())] active_module_slug: String,
 ) -> impl IntoView {
+    let _ = production;
     let activity = RwSignal::new(NaraActivity::Ready);
     provide_context(activity);
     let token_opt = (!auth_token.is_empty()).then_some(auth_token);
@@ -170,11 +171,6 @@ pub fn NaraWorkspace(
             selected_year=selected_year
             initial_module=active_module_slug
         />
-        <details class="nara-secondary-tools">
-            <summary>"Panduan Mutu Lokal & Parser Artefak CSV"</summary>
-            <LocalGuidanceWorkspace/>
-            <ArtifactWorkspace hosted=production/>
-        </details>
     }
 }
 
@@ -190,11 +186,6 @@ pub fn HostedNara(login: RwSignal<Option<Login>>) -> impl IntoView {
             selected_year=None
             initial_module="all-modules".to_owned()
         />
-        <details class="nara-secondary-tools">
-            <summary>"Panduan Mutu Lokal & Parser Artefak CSV"</summary>
-            <LocalGuidanceWorkspace/>
-            {crate::native_session_client::production_origin().then(|| view! { <ArtifactWorkspace hosted=true/> })}
-        </details>
     }
 }
 
@@ -814,6 +805,7 @@ pub fn LocalGuidanceWorkspace() -> impl IntoView {
     }
 }
 
+#[allow(dead_code)]
 #[component]
 fn ArtifactWorkspace(#[prop(optional)] hosted: bool) -> impl IntoView {
     let initial = if hosted { "" } else { EXAMPLE };

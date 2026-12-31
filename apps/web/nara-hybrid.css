@@ -71,10 +71,10 @@
 .nara-cite-row{display:flex;flex-wrap:wrap;gap:6px}
 .nara-cite-pill{font-size:.68rem;font-weight:600;padding:3px 8px;border-radius:6px;background:var(--field,#f4f8f5);border:1px solid var(--border);color:var(--muted)}
 .nara-btn-soft-teal{font-size:.74rem;font-weight:700;padding:5px 11px;border-radius:8px;background:#eaf4f2;color:#1e6b63;border:0;cursor:pointer}
-.nara-composer-box{background:var(--card,#fff);border:1.5px solid var(--border);border-radius:20px;padding:8px 12px;box-shadow:0 6px 22px rgba(28,36,32,.06);transition:border-color .18s ease,box-shadow .18s ease}
-.nara-composer-box:focus-within{border-color:var(--brand,#1e6b63);box-shadow:0 8px 26px rgba(30,107,99,.12)}
-.nara-composer-textarea{width:100%;min-height:36px!important;height:40px;max-height:112px;resize:none;border:0!important;outline:0!important;box-shadow:none!important;background:transparent!important;padding:6px 6px 4px!important;margin:0!important;font-size:.86rem;line-height:1.45;color:var(--text)}
-.nara-composer-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:6px;margin-top:2px;border-top:1px solid rgba(221,230,223,.7)}
+.nara-composer-box{background:var(--card,#fff);border:1.5px solid var(--border);border-radius:24px;padding:8px 14px;box-shadow:0 4px 18px rgba(28,36,32,.06);transition:border-color .18s ease,box-shadow .18s ease}
+.nara-composer-box:focus-within{border-color:var(--brand,#1e6b63);box-shadow:0 6px 24px rgba(30,107,99,.12)}
+textarea.nara-composer-textarea,.nara-composer-textarea{width:100%!important;min-height:28px!important;height:34px!important;max-height:96px!important;resize:none!important;border:0!important;outline:0!important;box-shadow:none!important;background:transparent!important;padding:4px 2px!important;margin:0!important;font-size:.88rem;line-height:1.45;color:var(--text)}
+.nara-composer-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:6px;margin-top:4px;border-top:1px solid rgba(221,230,223,.65)}
 .nara-agent-badge{font-size:.7rem;font-weight:600;padding:3px 9px;border-radius:999px;background:var(--field,#f4f8f5);border:1px solid var(--border);color:var(--brand,#1e6b63);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:72%}
 .nara-quota-pill{font-size:.7rem;font-weight:600;padding:4px 10px;border-radius:999px;background:var(--field,#f4f8f5);border:1px solid var(--border);color:var(--muted)}
 .nara-err-banner{padding:10px 14px;border-radius:12px;background:#fff5f5;border:1px solid #f5c2c7;color:#b42318;font-size:.8rem;font-weight:600}
