@@ -1,10 +1,13 @@
-//! Redesigned Tata Kelola & Regulasi Workspaces (v2):
-//! - Modul 2: Dokumen SPO Terkendali (3-btn header, Client-side Impor DOCX, Full-Viewport Modal, Real NARA AI, On-Demand DOCX/PDF)
-//! - Modul 3: Surat Keputusan (SK) Direktur (3-btn header, Client-side Impor DOCX, Full-Viewport Modal, Pustaka Dasar Hukum, Real NARA AI)
+//! Tata Kelola & Regulasi Workspaces:
+//! - Modul 2: Dokumen SPO Terkendali (A4 Aptos 12pt, repeating R0-R1 kop, client-side OOXML DOCX/PDF)
+//! - Modul 3: Surat Keputusan (SK) Pemimpin BLUD (F4 Bookman Old Style, live preview, OOXML DOCX/PDF, atomic numbering)
 use crate::connected_api::{api_post, num_field, parse_year_num, str_field, str_raw};
 use crate::doc_generator::{
-    download_csv, download_word_doc, extract_sk_from_docx, extract_spo_from_docx,
-    format_tanggal_id, open_print_pdf, render_sk_blud_html, render_spo_a4_html,
+    build_sk_docx_bytes, build_spo_docx_bytes, download_csv, download_docx_bytes,
+    extract_sk_from_docx, extract_spo_from_docx, extract_year_from_date, format_tanggal_id,
+    normalize_sk_number_body, open_print_pdf, parse_nara_sk_draft, render_sk_preview_body_html,
+    render_sk_print_document, render_spo_preview_body_html, render_spo_print_document,
+    sk_number_dedup_key,
 };
 use leptos::prelude::*;
 use leptos::task::spawn_local;
@@ -35,6 +38,110 @@ async fn read_file_bytes(file: web_sys::File) -> Result<Vec<u8>, String> {
     Ok(u8_arr.to_vec())
 }
 
+fn json_lines(v: &Value, key: &str) -> String {
+    match v.get(key) {
+        Some(Value::Array(arr)) => arr
+            .iter()
+            .filter_map(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .collect::<Vec<_>>()
+            .join("\n"),
+        Some(Value::String(s)) => s.trim().to_string(),
+        _ => String::new(),
+    }
+}
+
+fn json_csv_line(v: &Value, key: &str) -> String {
+    match v.get(key) {
+        Some(Value::Array(arr)) => arr
+            .iter()
+            .filter_map(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .collect::<Vec<_>>()
+            .join(", "),
+        Some(Value::String(s)) => s.trim().to_string(),
+        _ => String::new(),
+    }
+}
+
+fn lampiran_rows_to_text(v: &Value) -> String {
+    v.get("lampiran_rows")
+        .and_then(Value::as_array)
+        .map(|arr| {
+            arr.iter()
+                .map(|r| {
+                    format!(
+                        "{} | {}",
+                        r["peran"].as_str().unwrap_or("").trim(),
+                        r["nama"].as_str().unwrap_or("").trim()
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join("\n")
+        })
+        .unwrap_or_default()
+}
+
+fn sanitize_filename_token(raw: &str, fallback: &str) -> String {
+    let cleaned: String = raw
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' {
+                c
+            } else {
+                '-'
+            }
+        })
+        .collect();
+    let trimmed = cleaned.trim_matches('-');
+    if trimmed.is_empty() {
+        fallback.to_string()
+    } else {
+        trimmed.to_string()
+    }
+}
+
+fn find_sk_duplicate(
+    rows: &[Value],
+    edit_id: Option<&str>,
+    target_year: i32,
+    parsed_seq: Option<i32>,
+    normalized_body: &str,
+) -> Option<String> {
+    let target_key = sk_number_dedup_key(normalized_body);
+    if target_key.is_empty() || target_key.starts_with("xx/") {
+        return None;
+    }
+    for row in rows {
+        let rid = row["id"].as_str().unwrap_or("");
+        if let Some(eid) = edit_id
+            && !eid.is_empty()
+            && rid == eid
+        {
+            continue;
+        }
+        let row_year = row["tahun"].as_i64().map(|y| y as i32).unwrap_or_else(|| {
+            extract_year_from_date(row["tanggal_penetapan"].as_str().unwrap_or(""), target_year)
+        });
+        if row_year != target_year {
+            continue;
+        }
+        let row_nomor = row["nomor_sk"].as_str().unwrap_or("");
+        let row_seq = row["nomor_urut"].as_i64().map(|n| n as i32);
+        let key_match = !row_nomor.is_empty() && sk_number_dedup_key(row_nomor) == target_key;
+        let seq_match = matches!((parsed_seq, row_seq), (Some(a), Some(b)) if a == b);
+        if key_match || seq_match {
+            let tentang = row["tentang"].as_str().unwrap_or("—");
+            return Some(format!(
+                "Nomor SK {normalized_body} sudah terdaftar pada tahun {target_year} ({tentang}). Gunakan nomor lain."
+            ));
+        }
+    }
+    None
+}
+
 #[component]
 pub fn SpoRedesignWorkspace(
     api_origin: String,
@@ -46,6 +153,8 @@ pub fn SpoRedesignWorkspace(
     let (loading, set_loading) = signal(true);
     let (err_msg, set_err_msg) = signal(Option::<String>::None);
     let (notice, set_notice) = signal(Option::<String>::None);
+    let (modal_err, set_modal_err) = signal(Option::<String>::None);
+    let (modal_notice, set_modal_notice) = signal(Option::<String>::None);
     let (local_tick, set_local_tick) = signal(0u32);
 
     let (kat_filter, set_kat_filter) = signal("ALL".to_string());
@@ -143,14 +252,18 @@ pub fn SpoRedesignWorkspace(
     });
 
     let open_new = move || {
+        let yr = parse_year_num(&selected_year.get_untracked());
         set_edit_id.set(None);
         set_create_rev.set(false);
+        set_modal_err.set(None);
+        set_modal_notice.set(None);
         set_f_source.set("AUREKA".to_string());
         set_f_kategori.set("PELAYANAN".to_string());
         set_f_nomor_urut.set(String::new());
         set_f_revisi.set("00".to_string());
         set_f_judul.set(String::new());
         set_f_unit.set("RSUD SSMA".to_string());
+        set_f_terbit.set(format!("{yr}-01-05"));
         set_f_pengertian.set(String::new());
         set_f_tujuan.set(String::new());
         set_f_kebijakan.set(String::new());
@@ -175,6 +288,10 @@ pub fn SpoRedesignWorkspace(
                 Ok(parsed) => {
                     set_edit_id.set(None);
                     set_create_rev.set(false);
+                    set_modal_err.set(None);
+                    set_modal_notice.set(Some(
+                        "Teks SPO berhasil diekstrak dari file .docx di browser. Verifikasi lalu simpan.".to_string(),
+                    ));
                     set_f_source.set("MANUAL".to_string());
                     set_f_judul.set(str_field(&parsed, "judul"));
                     set_f_pengertian.set(str_field(&parsed, "pengertian"));
@@ -183,9 +300,6 @@ pub fn SpoRedesignWorkspace(
                     set_f_prosedur.set(str_field(&parsed, "prosedur"));
                     set_f_unit_terkait.set(str_field(&parsed, "unit_terkait"));
                     set_show_modal.set(true);
-                    set_notice.set(Some(
-                        "Teks SPO berhasil diekstrak dari file .docx di browser. Verifikasi lalu simpan.".to_string(),
-                    ));
                 }
                 Err(e) => set_err_msg.set(Some(e)),
             }
@@ -195,7 +309,7 @@ pub fn SpoRedesignWorkspace(
     let run_nara_generate = move |_| {
         let topic = nara_topic.get_untracked().trim().to_string();
         if topic.is_empty() {
-            set_err_msg.set(Some(
+            set_modal_err.set(Some(
                 "Isi topik SPO terlebih dahulu sebelum menekan Generate NARA AI.".to_string(),
             ));
             return;
@@ -203,7 +317,7 @@ pub fn SpoRedesignWorkspace(
         let origin = origin_sv.get_value();
         let token = token_sv.get_value();
         set_nara_busy.set(true);
-        set_err_msg.set(None);
+        set_modal_err.set(None);
         spawn_local(async move {
             let prompt = format!(
                 "Susun draf SPO resmi RSUD Sultan Syarif Mohamad Alkadrie tentang: {topic}. Jawab dalam format bagian: PENGERTIAN:, TUJUAN:, KEBIJAKAN:, PROSEDUR: (bernomor 1..5), UNIT TERKAIT:."
@@ -224,18 +338,19 @@ pub fn SpoRedesignWorkspace(
                         .or_else(|| v["message"].as_str())
                         .unwrap_or("");
                     if reply.trim().is_empty() {
-                        set_err_msg.set(Some(
+                        set_modal_err.set(Some(
                             "NARA AI tidak mengembalikan draf. Silakan coba lagi.".to_string(),
                         ));
                     } else {
                         set_f_judul.set(topic);
                         set_f_prosedur.set(reply.trim().to_string());
-                        set_notice.set(Some("Draf SPO berhasil disusun oleh NARA AI.".to_string()));
+                        set_modal_notice
+                            .set(Some("Draf SPO berhasil disusun oleh NARA AI.".to_string()));
                     }
                 }
                 Err(e) => {
                     set_nara_busy.set(false);
-                    set_err_msg.set(Some(format!("Gagal menghubungi NARA AI: {e}")));
+                    set_modal_err.set(Some(format!("Gagal menghubungi NARA AI: {e}")));
                 }
             }
         });
@@ -244,7 +359,10 @@ pub fn SpoRedesignWorkspace(
     let save_spo = move |target_status: &'static str| {
         let origin = origin_sv.get_value();
         let token = token_sv.get_value();
-        let yr = parse_year_num(&selected_year.get_untracked());
+        let yr = extract_year_from_date(
+            &f_terbit.get_untracked(),
+            parse_year_num(&selected_year.get_untracked()),
+        );
         let steps: Vec<String> = f_prosedur
             .get_untracked()
             .lines()
@@ -278,8 +396,9 @@ pub fn SpoRedesignWorkspace(
             "status": target_status
         });
         set_saving.set(true);
+        set_modal_err.set(None);
         spawn_local(async move {
-            match api_post(&origin, &token, "/api/v1/gov/spo-v2/save", body.clone()).await {
+            match api_post(&origin, &token, "/api/v1/gov/spo-v2/save", body).await {
                 Ok(v) => {
                     set_saving.set(false);
                     set_show_modal.set(false);
@@ -291,7 +410,7 @@ pub fn SpoRedesignWorkspace(
                 }
                 Err(e) => {
                     set_saving.set(false);
-                    set_err_msg.set(Some(e));
+                    set_modal_err.set(Some(e));
                 }
             }
         });
@@ -482,21 +601,32 @@ pub fn SpoRedesignWorkspace(
                                                     <td><span class=st_cls>{st}</span></td>
                                                     <td style="display:flex;gap:4px;flex-wrap:wrap">
                                                         <button type="button" class="seg-pill" on:click=move |_| {
-                                                            let html = render_spo_a4_html(&r_docx, &dn1, &dp1);
-                                                            download_word_doc(&format!("SPO-{}.docx", str_field(&r_docx, "nomor_urut")), &html);
+                                                            let bytes = build_spo_docx_bytes(&r_docx, &dn1, &dp1);
+                                                            let tok = sanitize_filename_token(&str_field(&r_docx, "nomor_urut"), "RSUD-SSMA");
+                                                            download_docx_bytes(&format!("SPO-{tok}.docx"), &bytes);
                                                         }>"Unduh DOCX"</button>
                                                         <button type="button" class="seg-pill" on:click=move |_| {
-                                                            let html = render_spo_a4_html(&r_pdf, &dn2, &dp2);
-                                                            open_print_pdf(&html);
+                                                            let html = render_spo_print_document(&r_pdf, &dn2, &dp2);
+                                                            if !open_print_pdf(&html) {
+                                                                set_err_msg.set(Some("Jendela cetak diblokir browser. Izinkan pop-up untuk mencetak PDF.".to_string()));
+                                                            }
                                                         }>"Unduh PDF"</button>
                                                         <button type="button" class="seg-pill" on:click=move |_| {
                                                             set_edit_id.set(Some(str_raw(&r_rev, "id")));
                                                             set_create_rev.set(true);
+                                                            set_modal_err.set(None);
+                                                            set_modal_notice.set(None);
+                                                            set_f_source.set(str_field(&r_rev, "source"));
                                                             set_f_judul.set(str_field(&r_rev, "judul"));
                                                             set_f_kategori.set(str_field(&r_rev, "kategori"));
-                                                            set_f_pengertian.set(str_field(&r_rev, "pengertian"));
-                                                            set_f_tujuan.set(str_field(&r_rev, "tujuan"));
-                                                            set_f_kebijakan.set(str_field(&r_rev, "kebijakan"));
+                                                            set_f_unit.set(str_field(&r_rev, "unit_pemilik"));
+                                                            set_f_revisi.set(str_field(&r_rev, "no_revisi"));
+                                                            set_f_terbit.set(str_raw(&r_rev, "tanggal_terbit"));
+                                                            set_f_pengertian.set(str_raw(&r_rev, "pengertian"));
+                                                            set_f_tujuan.set(str_raw(&r_rev, "tujuan"));
+                                                            set_f_kebijakan.set(str_raw(&r_rev, "kebijakan"));
+                                                            set_f_prosedur.set(json_lines(&r_rev, "prosedur_steps"));
+                                                            set_f_unit_terkait.set(json_csv_line(&r_rev, "unit_terkait"));
                                                             set_show_modal.set(true);
                                                         }>"Buat Revisi"</button>
                                                     </td>
@@ -512,20 +642,37 @@ pub fn SpoRedesignWorkspace(
             }}
 
             {move || show_modal.get().then(|| {
-                let preview_doc = json!({
-                    "judul": f_judul.get(),
-                    "nomor_dokumen": if f_nomor_urut.get().is_empty() { format!("XX / UPT RSUD-SSMA / SPO / {}", selected_year.get()) } else { format!("{:0>3} / UPT RSUD-SSMA / SPO / {}", f_nomor_urut.get(), selected_year.get()) },
-                    "no_revisi": f_revisi.get(),
-                    "tanggal_terbit": f_terbit.get(),
-                    "pengertian": f_pengertian.get(),
-                    "tujuan": f_tujuan.get(),
-                    "kebijakan": f_kebijakan.get(),
-                    "prosedur_steps": f_prosedur.get().lines().map(str::trim).filter(|l| !l.is_empty()).collect::<Vec<_>>(),
-                    "unit_terkait": f_unit_terkait.get().split(',').map(str::trim).filter(|l| !l.is_empty()).collect::<Vec<_>>(),
+                let spo_live_doc = Memo::new(move |_| {
+                    let yr = extract_year_from_date(&f_terbit.get(), parse_year_num(&selected_year.get()));
+                    let seq_raw = f_nomor_urut.get();
+                    let nomor_dokumen = if seq_raw.trim().is_empty() {
+                        format!("XX / UPT RSUD-SSMA / SPO / {yr}")
+                    } else {
+                        format!("{:0>3} / UPT RSUD-SSMA / SPO / {yr}", seq_raw.trim())
+                    };
+                    json!({
+                        "judul": f_judul.get(),
+                        "nomor_dokumen": nomor_dokumen,
+                        "no_revisi": f_revisi.get(),
+                        "tanggal_terbit": f_terbit.get(),
+                        "pengertian": f_pengertian.get(),
+                        "tujuan": f_tujuan.get(),
+                        "kebijakan": f_kebijakan.get(),
+                        "prosedur_steps": f_prosedur.get().lines().map(str::trim).filter(|l| !l.is_empty()).collect::<Vec<_>>(),
+                        "unit_terkait": f_unit_terkait.get().split(',').map(str::trim).filter(|l| !l.is_empty()).collect::<Vec<_>>(),
+                    })
                 });
-                let preview_html = render_spo_a4_html(&preview_doc, "dr. Eva Nurfarihah, Sp.THT-KL, M.Kes", "197405272002122001");
-                let p_docx = preview_html.clone();
-                let p_pdf = preview_html.clone();
+                let spo_dir = Memo::new(move |_| {
+                    let p = payload.get();
+                    let dn = p["director_profile"]["name"].as_str().unwrap_or("dr. Eva Nurfarihah, Sp.THT-KL, M.Kes").to_string();
+                    let nip = p["director_profile"]["nip"].as_str().unwrap_or("197405272002122001").to_string();
+                    (dn, nip)
+                });
+                let spo_preview_html = Memo::new(move |_| {
+                    let (dn, nip) = spo_dir.get();
+                    render_spo_preview_body_html(&spo_live_doc.get(), &dn, &nip)
+                });
+
                 view! {
                     <div class="doc-modal-backdrop" role="dialog" aria-modal="true">
                         <div class="doc-modal-shell">
@@ -535,6 +682,8 @@ pub fn SpoRedesignWorkspace(
                             </div>
                             <div class="doc-modal-body">
                                 <div class="doc-modal-editor">
+                                    {move || modal_err.get().map(|e| view! { <div class="doc-modal-alert" role="alert">{e}</div> })}
+                                    {move || modal_notice.get().map(|m| view! { <div class="doc-modal-notice">{m}</div> })}
                                     <div class="form-field-group">
                                         <label class="form-label">"Mode Penomoran"</label>
                                         <div class="btn-group">
@@ -559,7 +708,7 @@ pub fn SpoRedesignWorkspace(
                                                 <option value="MANAJEMEN" selected=move || f_kategori.get() == "MANAJEMEN">"SPO Manajemen"</option>
                                             </select>
                                         </div>
-                                        {(f_source.get() == "MANUAL").then(|| view! {
+                                        {move || (f_source.get() == "MANUAL").then(|| view! {
                                             <div class="form-field-group">
                                                 <label class="form-label">"Nomor Urut"</label>
                                                 <input type="number" class="qlw-search-input" style="width:120px" placeholder="Mis. 004" prop:value=move || f_nomor_urut.get() on:input=move |ev| set_f_nomor_urut.set(event_target_value(&ev)) />
@@ -610,16 +759,32 @@ pub fn SpoRedesignWorkspace(
                                     </div>
                                 </div>
                                 <div class="doc-modal-preview-pane">
-                                    <div style="font-size:12px;font-weight:600;color:var(--text-2)">"Pratinjau Dokumen Resmi · A4 (Identik Template RSUD SSMA)"</div>
-                                    <iframe srcdoc=preview_html class="doc-preview-frame"></iframe>
+                                    <div class="doc-preview-header">
+                                        <span class="doc-preview-title">"Pratinjau Dokumen Resmi · A4 (210×297mm) · Aptos 12pt"</span>
+                                        <span class="doc-locked-badge">"Kop R0–R1 berulang di hal. 2+ · Logo RSUD SSMA"</span>
+                                    </div>
+                                    <div class="doc-preview-stage">
+                                        <div class="doc-preview-paper spo-paper" inner_html=move || spo_preview_html.get()></div>
+                                    </div>
                                 </div>
                             </div>
                             <div class="doc-modal-footer">
                                 <span style="font-size:12px;color:var(--muted)">"Penandatangan otomatis dari Profil RS · Zero Binary di Database"</span>
                                 <div style="display:flex;gap:8px;flex-wrap:wrap">
                                     <button type="button" class="seg-pill" disabled=move || saving.get() on:click=move |_| save_spo("DRAFT")>"Simpan Draft"</button>
-                                    <button type="button" class="seg-pill" on:click=move |_| download_word_doc("SPO-RSUD-SSMA.docx", &p_docx)>"Unduh DOCX"</button>
-                                    <button type="button" class="seg-pill" on:click=move |_| open_print_pdf(&p_pdf)>"Unduh PDF"</button>
+                                    <button type="button" class="seg-pill" on:click=move |_| {
+                                        let (dn, nip) = spo_dir.get_untracked();
+                                        let bytes = build_spo_docx_bytes(&spo_live_doc.get_untracked(), &dn, &nip);
+                                        let tok = sanitize_filename_token(&f_nomor_urut.get_untracked(), "RSUD-SSMA");
+                                        download_docx_bytes(&format!("SPO-{tok}.docx"), &bytes);
+                                    }>"Unduh DOCX"</button>
+                                    <button type="button" class="seg-pill" on:click=move |_| {
+                                        let (dn, nip) = spo_dir.get_untracked();
+                                        let html = render_spo_print_document(&spo_live_doc.get_untracked(), &dn, &nip);
+                                        if !open_print_pdf(&html) {
+                                            set_modal_err.set(Some("Jendela cetak diblokir browser. Izinkan pop-up untuk mencetak PDF.".to_string()));
+                                        }
+                                    }>"Unduh PDF"</button>
                                     <button type="button" class="qlw-btn qlw-btn-primary" disabled=move || saving.get() on:click=move |_| save_spo("BERLAKU")>"Simpan & Terbitkan"</button>
                                 </div>
                             </div>
@@ -662,6 +827,8 @@ pub fn SkRedesignWorkspace(
     let (loading, set_loading) = signal(true);
     let (err_msg, set_err_msg) = signal(Option::<String>::None);
     let (notice, set_notice) = signal(Option::<String>::None);
+    let (modal_err, set_modal_err) = signal(Option::<String>::None);
+    let (modal_notice, set_modal_notice) = signal(Option::<String>::None);
     let (local_tick, set_local_tick) = signal(0u32);
 
     let (kat_filter, set_kat_filter) = signal("ALL".to_string());
@@ -671,16 +838,19 @@ pub fn SkRedesignWorkspace(
     let (search, set_search) = signal(String::new());
 
     let (show_modal, set_show_modal) = signal(false);
+    let (edit_id, set_edit_id) = signal(Option::<String>::None);
+    let (f_locked_nomor_sk, set_f_locked_nomor_sk) = signal(Option::<String>::None);
     let (f_source, set_f_source) = signal("AUREKA".to_string());
     let (f_kategori, set_f_kategori) = signal("MANAJEMEN".to_string());
     let (f_jenis, set_f_jenis) = signal("Kebijakan & Penetapan".to_string());
-    let (f_nomor_urut, set_f_nomor_urut) = signal(String::new());
+    let (f_nomor_manual, set_f_nomor_manual) = signal(String::new());
     let (f_tentang, set_f_tentang) = signal(String::new());
     let (f_penetapan, set_f_penetapan) = signal("2026-01-05".to_string());
     let (f_tahunan, set_f_tahunan) = signal(false);
     let (f_revokes_id, set_f_revokes_id) = signal(String::new());
     let (f_menimbang, set_f_menimbang) = signal(String::new());
     let (f_mengingat, set_f_mengingat) = signal(String::new());
+    let (f_menetapkan, set_f_menetapkan) = signal(String::new());
     let (f_diktum, set_f_diktum) = signal(String::new());
     let (f_has_lamp, set_f_has_lamp) = signal(false);
     let (f_lamp_judul, set_f_lamp_judul) = signal("SUSUNAN TIM".to_string());
@@ -764,17 +934,26 @@ pub fn SkRedesignWorkspace(
     });
 
     let open_new = move || {
+        let yr = parse_year_num(&selected_year.get_untracked());
+        set_edit_id.set(None);
+        set_f_locked_nomor_sk.set(None);
+        set_modal_err.set(None);
+        set_modal_notice.set(None);
         set_f_source.set("AUREKA".to_string());
         set_f_kategori.set("MANAJEMEN".to_string());
         set_f_jenis.set("Kebijakan & Penetapan".to_string());
-        set_f_nomor_urut.set(String::new());
+        set_f_nomor_manual.set(String::new());
         set_f_tentang.set(String::new());
+        set_f_penetapan.set(format!("{yr}-01-05"));
         set_f_tahunan.set(false);
         set_f_revokes_id.set(String::new());
         set_f_menimbang.set(String::new());
         set_f_mengingat.set(PUSTAKA_DASAR_HUKUM[..4].join("\n"));
+        set_f_menetapkan.set(String::new());
         set_f_diktum.set(String::new());
         set_f_has_lamp.set(false);
+        set_f_lamp_judul.set("SUSUNAN TIM".to_string());
+        set_f_lamp_text.set(String::new());
         set_show_modal.set(true);
     };
 
@@ -792,15 +971,19 @@ pub fn SkRedesignWorkspace(
                 .and_then(|b| extract_sk_from_docx(&b))
             {
                 Ok(parsed) => {
+                    set_edit_id.set(None);
+                    set_f_locked_nomor_sk.set(None);
+                    set_modal_err.set(None);
+                    set_modal_notice.set(Some(
+                        "Teks SK berhasil diekstrak dari file .docx di browser. Verifikasi nomor lalu simpan.".to_string(),
+                    ));
                     set_f_source.set("MANUAL".to_string());
                     set_f_tentang.set(str_field(&parsed, "tentang"));
                     set_f_menimbang.set(str_field(&parsed, "menimbang"));
                     set_f_mengingat.set(str_field(&parsed, "mengingat"));
+                    set_f_menetapkan.set(String::new());
                     set_f_diktum.set(str_field(&parsed, "diktum"));
                     set_show_modal.set(true);
-                    set_notice.set(Some(
-                        "Teks SK berhasil diekstrak dari file .docx di browser. Verifikasi lalu simpan.".to_string(),
-                    ));
                 }
                 Err(e) => set_err_msg.set(Some(e)),
             }
@@ -810,7 +993,7 @@ pub fn SkRedesignWorkspace(
     let run_nara_generate = move |_| {
         let topic = nara_topic.get_untracked().trim().to_string();
         if topic.is_empty() {
-            set_err_msg.set(Some(
+            set_modal_err.set(Some(
                 "Isi topik SK terlebih dahulu sebelum menekan Generate NARA AI.".to_string(),
             ));
             return;
@@ -818,10 +1001,10 @@ pub fn SkRedesignWorkspace(
         let origin = origin_sv.get_value();
         let token = token_sv.get_value();
         set_nara_busy.set(true);
-        set_err_msg.set(None);
+        set_modal_err.set(None);
         spawn_local(async move {
             let prompt = format!(
-                "Susun draf Surat Keputusan Pemimpin BLUD UPT RSUD Sultan Syarif Mohamad Alkadrie tentang: {topic}. Sertakan Menimbang (diawali bahwa...), Mengingat (regulasi terbaru UU 17/2023), dan Diktum KESATU sampai KETIGA."
+                "Susun draf Surat Keputusan Pemimpin BLUD UPT RSUD Sultan Syarif Mohamad Alkadrie tentang: {topic}. Sertakan bagian TENTANG:, MENIMBANG: (diawali bahwa...), MENGINGAT: (regulasi terbaru UU 17/2023), MEMUTUSKAN:, KESATU:, KEDUA:, KETIGA:."
             );
             match api_post(
                 &origin,
@@ -839,20 +1022,37 @@ pub fn SkRedesignWorkspace(
                         .or_else(|| v["message"].as_str())
                         .unwrap_or("");
                     if reply.trim().is_empty() {
-                        set_err_msg.set(Some(
+                        set_modal_err.set(Some(
                             "NARA AI tidak mengembalikan draf. Silakan coba lagi.".to_string(),
                         ));
                     } else {
-                        set_f_tentang.set(topic.to_uppercase());
-                        set_f_diktum.set(reply.trim().to_string());
-                        set_notice.set(Some(
-                            "Draf SK BLUD berhasil disusun oleh NARA AI.".to_string(),
+                        let parsed = parse_nara_sk_draft(&topic, reply);
+                        let t_str = parsed["tentang"].as_str().unwrap_or("").trim();
+                        if !t_str.is_empty() {
+                            set_f_tentang.set(t_str.to_string());
+                        } else {
+                            set_f_tentang.set(topic.to_uppercase());
+                        }
+                        let m1 = json_lines(&parsed, "menimbang");
+                        if !m1.is_empty() {
+                            set_f_menimbang.set(m1);
+                        }
+                        let m2 = json_lines(&parsed, "mengingat");
+                        if !m2.is_empty() {
+                            set_f_mengingat.set(m2);
+                        }
+                        let dk = json_lines(&parsed, "diktum");
+                        if !dk.is_empty() {
+                            set_f_diktum.set(dk);
+                        }
+                        set_modal_notice.set(Some(
+                            "Draf SK BLUD berhasil disusun oleh NARA AI dan langsung tampil di pratinjau.".to_string(),
                         ));
                     }
                 }
                 Err(e) => {
                     set_nara_busy.set(false);
-                    set_err_msg.set(Some(format!("Gagal menghubungi NARA AI: {e}")));
+                    set_modal_err.set(Some(format!("Gagal menghubungi NARA AI: {e}")));
                 }
             }
         });
@@ -861,7 +1061,39 @@ pub fn SkRedesignWorkspace(
     let save_sk = move |target_status: &'static str| {
         let origin = origin_sv.get_value();
         let token = token_sv.get_value();
-        let yr = parse_year_num(&selected_year.get_untracked());
+        let tgl = f_penetapan.get_untracked();
+        let yr = extract_year_from_date(&tgl, parse_year_num(&selected_year.get_untracked()));
+        let src = f_source.get_untracked();
+        let raw_manual = f_nomor_manual.get_untracked();
+        let locked = f_locked_nomor_sk.get_untracked();
+        let current_edit = edit_id.get_untracked();
+
+        let (parsed_seq, normalized_body) =
+            normalize_sk_number_body(&src, &raw_manual, locked.as_deref(), yr);
+
+        if src == "MANUAL" {
+            if raw_manual.trim().is_empty() {
+                set_modal_err.set(Some(
+                    "Nomor SK Eksisting wajib diisi pada mode Catat Manual.".to_string(),
+                ));
+                return;
+            }
+            let existing = payload.get_untracked()["rows"]
+                .as_array()
+                .cloned()
+                .unwrap_or_default();
+            if let Some(dup_msg) = find_sk_duplicate(
+                &existing,
+                current_edit.as_deref(),
+                yr,
+                parsed_seq,
+                &normalized_body,
+            ) {
+                set_modal_err.set(Some(dup_msg));
+                return;
+            }
+        }
+
         let menimbang: Vec<String> = f_menimbang
             .get_untracked()
             .lines()
@@ -897,46 +1129,68 @@ pub fn SkRedesignWorkspace(
                 }
             })
             .collect();
+
         let body = json!({
+            "id": current_edit,
             "tahun": yr,
-            "source": f_source.get_untracked(),
+            "source": src,
             "kategori": f_kategori.get_untracked(),
             "jenis_sk": f_jenis.get_untracked(),
-            "nomor_urut": f_nomor_urut.get_untracked(),
+            "nomor_manual": if src == "MANUAL" { normalized_body } else { String::new() },
+            "nomor_urut": parsed_seq,
             "tentang": f_tentang.get_untracked(),
-            "tanggal_penetapan": f_penetapan.get_untracked(),
+            "tanggal_penetapan": tgl,
             "berlaku_tahunan": f_tahunan.get_untracked(),
             "revokes_sk_id": f_revokes_id.get_untracked(),
             "menimbang": menimbang,
             "mengingat": mengingat,
+            "menetapkan": f_menetapkan.get_untracked(),
             "diktum": diktum,
             "has_lampiran": f_has_lamp.get_untracked(),
             "lampiran_judul": f_lamp_judul.get_untracked(),
             "lampiran_rows": lamp_rows,
             "status": target_status
         });
+
         set_saving.set(true);
+        set_modal_err.set(None);
+        set_modal_notice.set(None);
         spawn_local(async move {
             match api_post(&origin, &token, "/api/v1/gov/sk-v2/save", body).await {
                 Ok(v) => {
                     set_saving.set(false);
-                    set_show_modal.set(false);
+                    let saved_id = str_raw(&v, "id");
+                    if !saved_id.is_empty() {
+                        set_edit_id.set(Some(saved_id));
+                    }
+                    let saved_nomor = str_field(&v, "nomor_sk");
+                    if target_status == "BERLAKU" || src == "MANUAL" {
+                        set_f_locked_nomor_sk.set(Some(saved_nomor.clone()));
+                        if src == "MANUAL" {
+                            set_f_nomor_manual.set(saved_nomor.clone());
+                        }
+                    }
                     let casc = num_field(&v, "cascaded_spo_count");
-                    let msg = if casc > 0 {
+                    let msg = if target_status == "DRAFT" && src == "AUREKA" {
                         format!(
-                            "SK {} terbit. {} SPO terkait otomatis ditandai Perlu Revisi.",
-                            str_field(&v, "nomor_sk"),
-                            casc
+                            "Draft SK tersimpan ({saved_nomor}). Nomor urut final belum dikonsumsi."
+                        )
+                    } else if casc > 0 {
+                        format!(
+                            "SK terbit dengan nomor resmi {saved_nomor}. {casc} SPO terkait otomatis ditandai Perlu Revisi."
                         )
                     } else {
-                        format!("SK {} berhasil disimpan.", str_field(&v, "nomor_sk"))
+                        format!(
+                            "SK tersimpan dengan nomor resmi {saved_nomor}. Pratinjau & ekspor sudah memakai nomor terkunci."
+                        )
                     };
+                    set_modal_notice.set(Some(msg.clone()));
                     set_notice.set(Some(msg));
                     set_local_tick.update(|t| *t += 1);
                 }
                 Err(e) => {
                     set_saving.set(false);
-                    set_err_msg.set(Some(e));
+                    set_modal_err.set(Some(e));
                 }
             }
         });
@@ -1004,7 +1258,11 @@ pub fn SkRedesignWorkspace(
                 }
                 let val = payload.get();
                 let kpi = &val["kpi"];
-                let dir_plain = val["director_profile"]["name_plain"].as_str().unwrap_or("EVA NURFARIHAH").to_string();
+                let dir_raw = val["director_profile"]["name"]
+                    .as_str()
+                    .or_else(|| val["director_profile"]["name_plain"].as_str())
+                    .unwrap_or("EVA NURFARIHAH")
+                    .to_string();
                 let gaps = val["gaps"].as_array().cloned().unwrap_or_default();
                 let all_rows = val["rows"].as_array().cloned().unwrap_or_default();
                 let q = search.get().trim().to_lowercase();
@@ -1123,11 +1381,12 @@ pub fn SkRedesignWorkspace(
                                     </thead>
                                     <tbody>
                                         {rows.into_iter().map(|r| {
+                                            let r_edit = r.clone();
                                             let r_docx = r.clone();
                                             let r_pdf = r.clone();
                                             let sk_id = str_raw(&r, "id");
-                                            let dp1 = dir_plain.clone();
-                                            let dp2 = dir_plain.clone();
+                                            let dp1 = dir_raw.clone();
+                                            let dp2 = dir_raw.clone();
                                             let st = str_field(&r, "status");
                                             let st_cls = match st.as_str() {
                                                 "BERLAKU" => "qlw-badge is-ok",
@@ -1149,12 +1408,42 @@ pub fn SkRedesignWorkspace(
                                                     <td><span class=st_cls>{st}</span></td>
                                                     <td style="display:flex;gap:4px;flex-wrap:wrap">
                                                         <button type="button" class="seg-pill" on:click=move |_| {
-                                                            let html = render_sk_blud_html(&r_docx, &dp1);
-                                                            download_word_doc(&format!("SK-{}.docx", str_field(&r_docx, "nomor_urut")), &html);
+                                                            let id = str_raw(&r_edit, "id");
+                                                            let src = str_field(&r_edit, "source");
+                                                            let nomor = str_raw(&r_edit, "nomor_sk");
+                                                            let is_draft_xx = nomor.trim().to_ascii_uppercase().starts_with("XX");
+                                                            set_edit_id.set(if id.is_empty() { None } else { Some(id) });
+                                                            set_f_source.set(if src == "MANUAL" { "MANUAL".to_string() } else { "AUREKA".to_string() });
+                                                            set_f_locked_nomor_sk.set(if is_draft_xx || nomor.is_empty() { None } else { Some(nomor.clone()) });
+                                                            set_f_nomor_manual.set(if src == "MANUAL" { nomor } else { String::new() });
+                                                            set_f_kategori.set(str_field(&r_edit, "kategori"));
+                                                            set_f_jenis.set(str_field(&r_edit, "jenis_sk"));
+                                                            set_f_tentang.set(str_raw(&r_edit, "tentang"));
+                                                            set_f_penetapan.set(str_raw(&r_edit, "tanggal_penetapan"));
+                                                            set_f_tahunan.set(r_edit["berlaku_tahunan"].as_bool().unwrap_or(false));
+                                                            set_f_revokes_id.set(str_raw(&r_edit, "revokes_sk_id"));
+                                                            set_f_menimbang.set(json_lines(&r_edit, "menimbang"));
+                                                            set_f_mengingat.set(json_lines(&r_edit, "mengingat"));
+                                                            set_f_menetapkan.set(str_raw(&r_edit, "menetapkan"));
+                                                            set_f_diktum.set(json_lines(&r_edit, "diktum"));
+                                                            set_f_has_lamp.set(r_edit["has_lampiran"].as_bool().unwrap_or(false));
+                                                            let lj = str_raw(&r_edit, "lampiran_judul");
+                                                            set_f_lamp_judul.set(if lj.is_empty() { "SUSUNAN TIM".to_string() } else { lj });
+                                                            set_f_lamp_text.set(lampiran_rows_to_text(&r_edit));
+                                                            set_modal_err.set(None);
+                                                            set_modal_notice.set(None);
+                                                            set_show_modal.set(true);
+                                                        }>"Edit"</button>
+                                                        <button type="button" class="seg-pill" on:click=move |_| {
+                                                            let bytes = build_sk_docx_bytes(&r_docx, &dp1);
+                                                            let tok = sanitize_filename_token(&str_field(&r_docx, "nomor_urut"), "DRAFT");
+                                                            download_docx_bytes(&format!("SK-{tok}.docx"), &bytes);
                                                         }>"Unduh DOCX"</button>
                                                         <button type="button" class="seg-pill" on:click=move |_| {
-                                                            let html = render_sk_blud_html(&r_pdf, &dp2);
-                                                            open_print_pdf(&html);
+                                                            let html = render_sk_print_document(&r_pdf, &dp2);
+                                                            if !open_print_pdf(&html) {
+                                                                set_err_msg.set(Some("Jendela cetak diblokir browser. Izinkan pop-up untuk mencetak PDF.".to_string()));
+                                                            }
                                                         }>"Unduh PDF"</button>
                                                         <button type="button" class="seg-pill" on:click=move |_| clone_next_year(sk_id.clone())>"Tahun Berikutnya"</button>
                                                     </td>
@@ -1170,25 +1459,75 @@ pub fn SkRedesignWorkspace(
             }}
 
             {move || show_modal.get().then(|| {
-                let preview_doc = json!({
-                    "nomor_sk": if f_nomor_urut.get().is_empty() { format!("XX / UPT RSUD-PTK / TAHUN {}", selected_year.get()) } else { format!("{:0>3} / UPT RSUD-PTK / TAHUN {}", f_nomor_urut.get(), selected_year.get()) },
-                    "tentang": f_tentang.get(),
-                    "tanggal_penetapan": f_penetapan.get(),
-                    "menimbang": f_menimbang.get().lines().map(str::trim).filter(|l| !l.is_empty()).collect::<Vec<_>>(),
-                    "mengingat": f_mengingat.get().lines().map(str::trim).filter(|l| !l.is_empty()).collect::<Vec<_>>(),
-                    "diktum": f_diktum.get().lines().map(str::trim).filter(|l| !l.is_empty()).collect::<Vec<_>>(),
-                    "has_lampiran": f_has_lamp.get(),
-                    "lampiran_judul": f_lamp_judul.get(),
-                    "lampiran_rows": f_lamp_text.get().lines().filter_map(|l| {
-                        let mut p = l.splitn(2, '|');
-                        let peran = p.next()?.trim();
-                        let nama = p.next().unwrap_or("").trim();
-                        if peran.is_empty() && nama.is_empty() { None } else { Some(json!({"peran": peran, "nama": nama})) }
-                    }).collect::<Vec<_>>(),
+                let penetapan_year = Memo::new(move |_| {
+                    extract_year_from_date(&f_penetapan.get(), parse_year_num(&selected_year.get()))
                 });
-                let preview_html = render_sk_blud_html(&preview_doc, "EVA NURFARIHAH");
-                let p_docx = preview_html.clone();
-                let p_pdf = preview_html.clone();
+                let resolved_number = Memo::new(move |_| {
+                    normalize_sk_number_body(
+                        &f_source.get(),
+                        &f_nomor_manual.get(),
+                        f_locked_nomor_sk.get().as_deref(),
+                        penetapan_year.get(),
+                    )
+                });
+                let duplicate_warning = Memo::new(move |_| {
+                    if f_source.get() != "MANUAL" {
+                        return None;
+                    }
+                    let raw = f_nomor_manual.get();
+                    if raw.trim().is_empty() {
+                        return None;
+                    }
+                    let (parsed_seq, normalized_body) = resolved_number.get();
+                    let yr = penetapan_year.get();
+                    let eid = edit_id.get();
+                    let rows = payload.get()["rows"].as_array().cloned().unwrap_or_default();
+                    find_sk_duplicate(&rows, eid.as_deref(), yr, parsed_seq, &normalized_body)
+                });
+                let live_doc = Memo::new(move |_| {
+                    let (_, nomor_body) = resolved_number.get();
+                    let lamp_rows: Vec<Value> = f_lamp_text
+                        .get()
+                        .lines()
+                        .filter_map(|l| {
+                            let mut p = l.splitn(2, '|');
+                            let peran = p.next()?.trim();
+                            let nama = p.next().unwrap_or("").trim();
+                            if peran.is_empty() && nama.is_empty() {
+                                None
+                            } else {
+                                Some(json!({ "peran": peran, "nama": nama }))
+                            }
+                        })
+                        .collect();
+                    json!({
+                        "source": f_source.get(),
+                        "tahun": penetapan_year.get(),
+                        "nomor_sk": nomor_body,
+                        "nomor_manual": f_nomor_manual.get(),
+                        "tentang": f_tentang.get(),
+                        "tanggal_penetapan": f_penetapan.get(),
+                        "menimbang": f_menimbang.get().lines().map(str::trim).filter(|l| !l.is_empty()).collect::<Vec<_>>(),
+                        "mengingat": f_mengingat.get().lines().map(str::trim).filter(|l| !l.is_empty()).collect::<Vec<_>>(),
+                        "menetapkan": f_menetapkan.get(),
+                        "diktum": f_diktum.get().lines().map(str::trim).filter(|l| !l.is_empty()).collect::<Vec<_>>(),
+                        "has_lampiran": f_has_lamp.get(),
+                        "lampiran_judul": f_lamp_judul.get(),
+                        "lampiran_rows": lamp_rows,
+                    })
+                });
+                let dir_raw_memo = Memo::new(move |_| {
+                    let p = payload.get();
+                    p["director_profile"]["name"]
+                        .as_str()
+                        .or_else(|| p["director_profile"]["name_plain"].as_str())
+                        .unwrap_or("EVA NURFARIHAH")
+                        .to_string()
+                });
+                let preview_body_html = Memo::new(move |_| {
+                    render_sk_preview_body_html(&live_doc.get(), &dir_raw_memo.get())
+                });
+
                 view! {
                     <div class="doc-modal-backdrop" role="dialog" aria-modal="true">
                         <div class="doc-modal-shell">
@@ -1198,13 +1537,40 @@ pub fn SkRedesignWorkspace(
                             </div>
                             <div class="doc-modal-body">
                                 <div class="doc-modal-editor">
+                                    {move || modal_err.get().map(|e| view! { <div class="doc-modal-alert" role="alert">{e}</div> })}
+                                    {move || modal_notice.get().map(|m| view! { <div class="doc-modal-notice">{m}</div> })}
                                     <div class="form-field-group">
                                         <label class="form-label">"Mode Penomoran"</label>
                                         <div class="btn-group">
-                                            <button type="button" class=move || if f_source.get() == "AUREKA" { "seg-pill is-active" } else { "seg-pill" } on:click=move |_| set_f_source.set("AUREKA".to_string())>"Terbitan AUREKA (Nomor Otomatis)"</button>
-                                            <button type="button" class=move || if f_source.get() == "MANUAL" { "seg-pill is-active" } else { "seg-pill" } on:click=move |_| set_f_source.set("MANUAL".to_string())>"Catat Manual (Nomor Eksisting)"</button>
+                                            <button type="button" class=move || if f_source.get() == "AUREKA" { "seg-pill is-active" } else { "seg-pill" } on:click=move |_| {
+                                                set_modal_err.set(None);
+                                                set_f_source.set("AUREKA".to_string());
+                                            }>"Terbitan AUREKA (Nomor Otomatis)"</button>
+                                            <button type="button" class=move || if f_source.get() == "MANUAL" { "seg-pill is-active" } else { "seg-pill" } on:click=move |_| {
+                                                set_modal_err.set(None);
+                                                set_f_source.set("MANUAL".to_string());
+                                            }>"Catat Manual (Nomor Eksisting)"</button>
                                         </div>
                                     </div>
+                                    {move || (f_source.get() == "MANUAL").then(|| view! {
+                                        <div class="form-field-group">
+                                            <label class="form-label">"Nomor SK Eksisting"</label>
+                                            <input
+                                                type="text"
+                                                class="qlw-search-input"
+                                                placeholder="Contoh: 15 / UPT RSUD-SSMA / TAHUN 2026"
+                                                prop:value=move || f_nomor_manual.get()
+                                                on:input=move |ev| {
+                                                    set_modal_err.set(None);
+                                                    set_f_nomor_manual.set(event_target_value(&ev));
+                                                }
+                                            />
+                                            <span class="form-helper">{move || format!("Pratinjau: NOMOR {}", resolved_number.get().1)}</span>
+                                            {move || duplicate_warning.get().map(|w| view! {
+                                                <div class="doc-modal-alert" role="alert">{w}</div>
+                                            })}
+                                        </div>
+                                    })}
                                     <div class="form-field-group">
                                         <label class="form-label">"Topik / Instruksi NARA AI"</label>
                                         <div style="display:flex;gap:6px">
@@ -1218,24 +1584,18 @@ pub fn SkRedesignWorkspace(
                                         <div class="form-field-group">
                                             <label class="form-label">"Kategori SK"</label>
                                             <select class="qlw-select" on:change=move |ev| set_f_kategori.set(event_target_value(&ev))>
-                                                <option value="MANAJEMEN">"SK Manajemen"</option>
-                                                <option value="PELAYANAN">"SK Pelayanan"</option>
+                                                <option value="MANAJEMEN" selected=move || f_kategori.get() == "MANAJEMEN">"SK Manajemen"</option>
+                                                <option value="PELAYANAN" selected=move || f_kategori.get() == "PELAYANAN">"SK Pelayanan"</option>
                                             </select>
                                         </div>
                                         <div class="form-field-group">
                                             <label class="form-label">"Jenis SK"</label>
                                             <select class="qlw-select" on:change=move |ev| set_f_jenis.set(event_target_value(&ev))>
-                                                <option value="Kebijakan & Penetapan">"Kebijakan & Penetapan"</option>
-                                                <option value="Tim & Komite">"Tim & Komite"</option>
-                                                <option value="Penugasan & Operasional">"Penugasan & Operasional"</option>
+                                                <option value="Kebijakan & Penetapan" selected=move || f_jenis.get() == "Kebijakan & Penetapan">"Kebijakan & Penetapan"</option>
+                                                <option value="Tim & Komite" selected=move || f_jenis.get() == "Tim & Komite">"Tim & Komite"</option>
+                                                <option value="Penugasan & Operasional" selected=move || f_jenis.get() == "Penugasan & Operasional">"Penugasan & Operasional"</option>
                                             </select>
                                         </div>
-                                        {(f_source.get() == "MANUAL").then(|| view! {
-                                            <div class="form-field-group">
-                                                <label class="form-label">"Nomor Urut"</label>
-                                                <input type="number" class="qlw-search-input" style="width:110px" placeholder="Mis. 019" prop:value=move || f_nomor_urut.get() on:input=move |ev| set_f_nomor_urut.set(event_target_value(&ev)) />
-                                            </div>
-                                        })}
                                         <div class="form-field-group">
                                             <label class="form-label">"Tanggal Penetapan"</label>
                                             <input type="date" class="qlw-search-input form-date-input" prop:value=move || f_penetapan.get() on:input=move |ev| set_f_penetapan.set(event_target_value(&ev)) />
@@ -1261,7 +1621,12 @@ pub fn SkRedesignWorkspace(
                                         <textarea rows="4" class="qlw-search-input" prop:value=move || f_mengingat.get() on:input=move |ev| set_f_mengingat.set(event_target_value(&ev))></textarea>
                                     </div>
                                     <div class="form-field-group">
-                                        <label class="form-label">"Diktum (MEMUTUSKAN)"</label>
+                                        <label class="form-label">"Menetapkan (Opsional)"</label>
+                                        <span class="form-helper">"Kosongkan untuk kalimat baku otomatis sesuai judul SK"</span>
+                                        <textarea rows="2" class="qlw-search-input" prop:value=move || f_menetapkan.get() on:input=move |ev| set_f_menetapkan.set(event_target_value(&ev))></textarea>
+                                    </div>
+                                    <div class="form-field-group">
+                                        <label class="form-label">"Diktum (MEMUTUSKAN:)"</label>
                                         <span class="form-helper">"1 baris = KESATU, KEDUA, KETIGA, dst."</span>
                                         <textarea rows="4" class="qlw-search-input" prop:value=move || f_diktum.get() on:input=move |ev| set_f_diktum.set(event_target_value(&ev))></textarea>
                                     </div>
@@ -1281,16 +1646,46 @@ pub fn SkRedesignWorkspace(
                                     })}
                                 </div>
                                 <div class="doc-modal-preview-pane">
-                                    <div style="font-size:12px;font-weight:600;color:var(--text-2)">"Pratinjau Dokumen Resmi · Bookman Old Style (Tata Naskah Dinas BLUD)"</div>
-                                    <iframe srcdoc=preview_html class="doc-preview-frame"></iframe>
+                                    <div class="doc-preview-header">
+                                        <span class="doc-preview-title">"Pratinjau Dokumen Resmi · F4 (215×330mm) · Bookman Old Style"</span>
+                                        {move || {
+                                            if let Some(_w) = duplicate_warning.get() {
+                                                view! { <span class="doc-warn-badge">"Nomor duplikat terdeteksi"</span> }.into_any()
+                                            } else if f_source.get() == "AUREKA" && f_locked_nomor_sk.get().is_some() {
+                                                let num = resolved_number.get().1;
+                                                view! { <span class="doc-locked-badge">{format!("Nomor Resmi Terkunci · NOMOR {num}")}</span> }.into_any()
+                                            } else if f_source.get() == "AUREKA" {
+                                                view! { <span class="doc-draft-badge">"Draft · Nomor urut final diterbitkan otomatis saat klik Simpan & Terbitkan"</span> }.into_any()
+                                            } else {
+                                                let num = resolved_number.get().1;
+                                                view! { <span class="doc-locked-badge">{format!("Mode Manual · NOMOR {num}")}</span> }.into_any()
+                                            }
+                                        }}
+                                    </div>
+                                    <div class="doc-preview-stage">
+                                        <div class="doc-preview-paper sk-paper" inner_html=move || preview_body_html.get()></div>
+                                    </div>
                                 </div>
                             </div>
                             <div class="doc-modal-footer">
-                                <span style="font-size:12px;color:var(--muted)">"Penandatangan otomatis tanpa gelar (Perwali Tata Naskah Dinas) · Zero Binary di Database"</span>
+                                <span style="font-size:12px;color:var(--muted)">"Penandatangan otomatis tanpa gelar/NIP (Perwali Tata Naskah Dinas) · Zero Binary di Database"</span>
                                 <div style="display:flex;gap:8px;flex-wrap:wrap">
                                     <button type="button" class="seg-pill" disabled=move || saving.get() on:click=move |_| save_sk("DRAFT")>"Simpan Draft"</button>
-                                    <button type="button" class="seg-pill" on:click=move |_| download_word_doc("SK-RSUD-SSMA.docx", &p_docx)>"Unduh DOCX"</button>
-                                    <button type="button" class="seg-pill" on:click=move |_| open_print_pdf(&p_pdf)>"Unduh PDF"</button>
+                                    <button type="button" class="seg-pill" on:click=move |_| {
+                                        let bytes = build_sk_docx_bytes(&live_doc.get_untracked(), &dir_raw_memo.get_untracked());
+                                        let tok = resolved_number
+                                            .get_untracked()
+                                            .0
+                                            .map(|n| format!("{n:02}"))
+                                            .unwrap_or_else(|| "DRAFT".to_string());
+                                        download_docx_bytes(&format!("SK-{tok}.docx"), &bytes);
+                                    }>"Unduh DOCX"</button>
+                                    <button type="button" class="seg-pill" on:click=move |_| {
+                                        let html = render_sk_print_document(&live_doc.get_untracked(), &dir_raw_memo.get_untracked());
+                                        if !open_print_pdf(&html) {
+                                            set_modal_err.set(Some("Jendela cetak diblokir browser. Izinkan pop-up untuk mencetak PDF.".to_string()));
+                                        }
+                                    }>"Unduh PDF"</button>
                                     <button type="button" class="qlw-btn qlw-btn-primary" disabled=move || saving.get() on:click=move |_| save_sk("BERLAKU")>"Simpan & Terbitkan"</button>
                                 </div>
                             </div>

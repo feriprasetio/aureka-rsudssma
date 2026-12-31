@@ -28,6 +28,7 @@ pub mod nara_artifacts;
 pub mod nara_guidance;
 pub mod nara_summary;
 pub mod native_session;
+pub mod official_docs;
 pub mod oppe_score;
 pub mod patient_analytics;
 pub mod pharmacy;
