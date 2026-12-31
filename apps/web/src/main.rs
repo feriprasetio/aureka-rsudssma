@@ -177,6 +177,8 @@ mod connected_dashboard;
 
 #[cfg(target_arch = "wasm32")]
 mod connected_clinical;
+#[cfg(target_arch = "wasm32")]
+mod medical_audit_workspace;
 
 #[cfg(target_arch = "wasm32")]
 mod connected_pmkp_ops;

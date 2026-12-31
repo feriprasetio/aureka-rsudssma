@@ -432,6 +432,21 @@ pub fn ClinicalAuditLiveWorkspace(
         "death" => "death".to_string(),
         _ => "medical".to_string(),
     };
+    if audit_type == "medical" {
+        return view! {
+            <crate::medical_audit_workspace::MedicalAuditRedesignWorkspace
+                api_origin=api_origin
+                auth_token=auth_token
+                rooms=rooms
+                is_superadmin=is_superadmin
+                default_room_id=default_room_id
+                selected_year=selected_year
+                selected_unit=selected_unit
+                refresh_tick=refresh_tick
+            />
+        }
+        .into_any();
+    }
     let (rows, set_rows) = signal(Vec::<Value>::new());
     let (summary, set_summary) = signal(Value::Null);
     let (loading, set_loading) = signal(true);
@@ -784,6 +799,7 @@ pub fn ClinicalAuditLiveWorkspace(
             </div>
         </div>
     }
+    .into_any()
 }
 
 #[component]

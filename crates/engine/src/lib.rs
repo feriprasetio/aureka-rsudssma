@@ -92,4 +92,6 @@ mod tests {
 }
 pub mod care_patterns_engine;
 pub mod icd10_deterministic;
+pub mod medical_audit;
+pub mod medical_audit_xlsx;
 pub mod visite_casemix_engine;
