@@ -144,6 +144,7 @@ pub fn Icd10CaseMixPanel(
     let (new_code, set_new_code) = signal("I63.9".to_string());
     let (notice, set_notice) = signal(Option::<String>::None);
     let (rpc_data, set_rpc_data) = signal(Option::<Value>::None);
+    let (rpc_err, set_rpc_err) = signal(Option::<String>::None);
     let (loading_rpc, set_loading_rpc) = signal(false);
     let (nara_loading, set_nara_loading) = signal(false);
     let (nara_suggestions, set_nara_suggestions) =
@@ -193,17 +194,28 @@ pub fn Icd10CaseMixPanel(
             return;
         }
         set_loading_rpc.set(true);
+        set_rpc_err.set(None);
         spawn_local(async move {
             let payload = json!({
                 "profile_year": y,
                 "room_id": r,
                 "month": m
             });
-            if let Ok(v) =
-                api_post(&o, &t, "/api/v1/patients/pola-perawatan/diagnosis", payload).await
-                && v["status"].as_i64() == Some(200)
-            {
-                set_rpc_data.set(Some(v));
+            match api_post(&o, &t, "/api/v1/patients/pola-perawatan/diagnosis", payload).await {
+                Ok(v) if v["status"].as_i64() == Some(200) => {
+                    set_rpc_data.set(Some(v));
+                    set_rpc_err.set(None);
+                }
+                Ok(v) => {
+                    let st = v["status"].as_i64().unwrap_or(500);
+                    let err_txt = v["error"].as_str().unwrap_or("gagal memuat diagnosa");
+                    set_rpc_err.set(Some(format!(
+                        "Layanan diagnosa mengembalikan status {st}: {err_txt}"
+                    )));
+                }
+                Err(e) => {
+                    set_rpc_err.set(Some(format!("Gagal memuat data diagnosa ICD-10: {e}")));
+                }
             }
             set_loading_rpc.set(false);
         });
@@ -328,11 +340,17 @@ pub fn Icd10CaseMixPanel(
 
     view! {
         <div style="display:flex;flex-direction:column;gap:14px">
+            {move || rpc_err.get().map(|m| view! { <div class="chip">{m}</div> })}
             {move || notice.get().map(|m| view! { <div class="chip success">{m}</div> })}
 
             {move || {
                 let gran = granularity.get();
                 let rpc_opt = rpc_data.get();
+                let demographics = rpc_opt
+                    .as_ref()
+                    .and_then(|v| v.get("demographics"))
+                    .cloned()
+                    .unwrap_or(Value::Null);
 
                 let (total_ep, mapped_ep, coverage_pct, agg_rows, smf_list, unmapped_rows) =
                     if let Some(v) = rpc_opt {
@@ -547,41 +565,80 @@ pub fn Icd10CaseMixPanel(
                     {move || match mode.get().as_str() {
                         "utama" => {
                             let rows_view = agg_rows.clone();
+                            let top10_bars: Vec<AggRow> = rows_view.iter().take(10).cloned().collect();
+                            let max_ep = top10_bars.iter().map(|r| r.episodes).max().unwrap_or(1).max(1);
                             view! {
-                                <div class="qlw-table-wrap">
-                                    <table class="qlw-table">
-                                        <thead>
-                                            <tr>
-                                                <th>"Kode / Grup"</th>
-                                                <th>"Nama Diagnosa Standar"</th>
-                                                <th>"Bab WHO"</th>
-                                                <th class="qlw-num">"Episode"</th>
-                                                <th class="qlw-num">"Proporsi"</th>
-                                                <th class="qlw-num">"Rata LOS"</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {if rows_view.is_empty() {
-                                                view! { <tr><td colspan="6" style="text-align:center;color:var(--muted)">"Belum ada data diagnosa pada filter aktif."</td></tr> }.into_any()
-                                            } else {
-                                                rows_view.into_iter().map(|r| view! {
-                                                    <tr>
-                                                        <td><strong>{r.key}</strong></td>
-                                                        <td>
-                                                            <div>{r.label}</div>
-                                                            {(!r.raw_variants.is_empty()).then(|| view! {
-                                                                <div style="font-size:11px;color:var(--muted)">{format!("Varian: {}", r.raw_variants.join(", "))}</div>
-                                                            })}
-                                                        </td>
-                                                        <td style="font-size:12px;color:var(--muted)">{r.chapter_name}</td>
-                                                        <td class="qlw-num"><strong>{r.episodes}</strong></td>
-                                                        <td class="qlw-num">{format!("{:.1}%", r.pct)}</td>
-                                                        <td class="qlw-num">{r.avg_los.map(|d| format!("{d:.1} hr")).unwrap_or_else(|| "—".to_string())}</td>
-                                                    </tr>
-                                                }).collect_view().into_any()
-                                            }}
-                                        </tbody>
-                                    </table>
+                                <div style="display:flex;flex-direction:column;gap:14px">
+                                    <section class="card" style="padding:14px;display:flex;flex-direction:column;gap:8px">
+                                        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
+                                            <h4 style="margin:0;font-size:14px">"Grafik Top 10 Diagnosa / ICD-10"</h4>
+                                            <span style="font-size:11px;color:var(--muted)">"Berdasarkan jumlah episode aktual"</span>
+                                        </div>
+                                        {if top10_bars.is_empty() {
+                                            view! { <div style="padding:14px;text-align:center;color:var(--muted);font-size:12px">"Belum ada data diagnosa pada filter aktif."</div> }.into_any()
+                                        } else {
+                                            view! {
+                                                <div style="display:flex;flex-direction:column;gap:7px">
+                                                    {top10_bars.into_iter().map(|r| {
+                                                        let w = ((r.episodes as f64 / max_ep as f64) * 100.0).clamp(0.0, 100.0);
+                                                        let los_txt = r.avg_los.map(|d| format!(" · {d:.1} hr")).unwrap_or_default();
+                                                        let title_txt = format!("{} · {}", r.key, r.label);
+                                                        view! {
+                                                            <div style="display:grid;grid-template-columns:minmax(140px,260px) 1fr 140px;gap:8px;align-items:center;font-size:12px">
+                                                                <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title=title_txt>
+                                                                    <strong>{r.key}</strong>
+                                                                    {format!(" · {}", r.label)}
+                                                                </span>
+                                                                <div style="height:10px;background:var(--border);border-radius:4px;overflow:hidden">
+                                                                    <div style=format!("height:100%;width:{w:.1}%;background:var(--accent)")></div>
+                                                                </div>
+                                                                <span class="qlw-num" style="font-size:11px">
+                                                                    <strong>{r.episodes}</strong>
+                                                                    {format!(" ({:.1}%){los_txt}", r.pct)}
+                                                                </span>
+                                                            </div>
+                                                        }
+                                                    }).collect_view()}
+                                                </div>
+                                            }.into_any()
+                                        }}
+                                    </section>
+
+                                    <div class="qlw-table-wrap">
+                                        <table class="qlw-table">
+                                            <thead>
+                                                <tr>
+                                                    <th>"Kode / Grup"</th>
+                                                    <th>"Nama Diagnosa Standar"</th>
+                                                    <th>"Bab WHO"</th>
+                                                    <th class="qlw-num">"Episode"</th>
+                                                    <th class="qlw-num">"Proporsi"</th>
+                                                    <th class="qlw-num">"Rata LOS"</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {if rows_view.is_empty() {
+                                                    view! { <tr><td colspan="6" style="text-align:center;color:var(--muted)">"Belum ada data diagnosa pada filter aktif."</td></tr> }.into_any()
+                                                } else {
+                                                    rows_view.into_iter().map(|r| view! {
+                                                        <tr>
+                                                            <td><strong>{r.key}</strong></td>
+                                                            <td>
+                                                                <div>{r.label}</div>
+                                                                {(!r.raw_variants.is_empty()).then(|| view! {
+                                                                    <div style="font-size:11px;color:var(--muted)">{format!("Varian: {}", r.raw_variants.join(", "))}</div>
+                                                                })}
+                                                            </td>
+                                                            <td style="font-size:12px;color:var(--muted)">{r.chapter_name}</td>
+                                                            <td class="qlw-num"><strong>{r.episodes}</strong></td>
+                                                            <td class="qlw-num">{format!("{:.1}%", r.pct)}</td>
+                                                            <td class="qlw-num">{r.avg_los.map(|d| format!("{d:.1} hr")).unwrap_or_else(|| "—".to_string())}</td>
+                                                        </tr>
+                                                    }).collect_view().into_any()
+                                                }}
+                                            </tbody>
+                                        </table>
+                                    </div>
                                 </div>
                             }.into_any()
                         }
@@ -777,6 +834,86 @@ pub fn Icd10CaseMixPanel(
                             }.into_any()
                         }
                     }}
+
+                    {
+                        let age_rec = demographics["age_recorded"].as_u64().unwrap_or(0);
+                        let age_unrec = demographics["age_unrecorded"].as_u64().unwrap_or(0);
+                        let gen_rec = demographics["gender_recorded"].as_u64().unwrap_or(0);
+                        let gen_unrec = demographics["gender_unrecorded"].as_u64().unwrap_or(0);
+                        let age_groups = demographics["age_groups"].as_array().cloned().unwrap_or_default();
+                        let max_age = age_groups.iter().map(|g| g["count"].as_u64().unwrap_or(0)).max().unwrap_or(1).max(1);
+                        let gender_rows = demographics["gender"].as_array().cloned().unwrap_or_default();
+                        let max_gen = gender_rows.iter().map(|g| g["count"].as_u64().unwrap_or(0)).max().unwrap_or(1).max(1);
+                        view! {
+                            <section class="card" style="padding:16px;display:flex;flex-direction:column;gap:12px">
+                                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+                                    <h4 style="margin:0;font-size:15px">"Sebaran Demografi Pasien (Kelompok Usia & Jenis Kelamin)"</h4>
+                                    <span style="font-size:11px;color:var(--muted)">"Data aktual episode Indikator Mutu (tanpa angka dummy)"</span>
+                                </div>
+                                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px">
+                                    <div style="display:flex;flex-direction:column;gap:7px">
+                                        <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted)">
+                                            <strong>"Kelompok Usia"</strong>
+                                            <span>{format!("Tercatat {age_rec} · Belum terisi {age_unrec}")}</span>
+                                        </div>
+                                        {if age_rec == 0 {
+                                            view! { <div style="padding:12px;text-align:center;color:var(--muted);font-size:12px">"Belum ada data usia pada filter aktif."</div> }.into_any()
+                                        } else {
+                                            view! {
+                                                <div style="display:flex;flex-direction:column;gap:6px">
+                                                    {age_groups.into_iter().map(|g| {
+                                                        let lbl = g["label"].as_str().unwrap_or("—").to_string();
+                                                        let cnt = g["count"].as_u64().unwrap_or(0);
+                                                        let w = ((cnt as f64 / max_age as f64) * 100.0).clamp(0.0, 100.0);
+                                                        let pct = (cnt as f64 / age_rec.max(1) as f64) * 100.0;
+                                                        view! {
+                                                            <div style="display:grid;grid-template-columns:138px 1fr 84px;gap:8px;align-items:center;font-size:12px">
+                                                                <span>{lbl}</span>
+                                                                <div style="height:8px;background:var(--border);border-radius:4px;overflow:hidden">
+                                                                    <div style=format!("height:100%;width:{w:.1}%;background:var(--accent)")></div>
+                                                                </div>
+                                                                <span class="qlw-num">{format!("{cnt} ({pct:.0}%)")}</span>
+                                                            </div>
+                                                        }
+                                                    }).collect_view()}
+                                                </div>
+                                            }.into_any()
+                                        }}
+                                    </div>
+
+                                    <div style="display:flex;flex-direction:column;gap:7px">
+                                        <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted)">
+                                            <strong>"Jenis Kelamin"</strong>
+                                            <span>{format!("Tercatat {gen_rec} · Belum terisi {gen_unrec}")}</span>
+                                        </div>
+                                        {if gen_rec == 0 {
+                                            view! { <div style="padding:12px;text-align:center;color:var(--muted);font-size:12px">"Belum ada data jenis kelamin pada filter aktif."</div> }.into_any()
+                                        } else {
+                                            view! {
+                                                <div style="display:flex;flex-direction:column;gap:6px">
+                                                    {gender_rows.into_iter().map(|g| {
+                                                        let lbl = g["label"].as_str().unwrap_or("—").to_string();
+                                                        let cnt = g["count"].as_u64().unwrap_or(0);
+                                                        let w = ((cnt as f64 / max_gen as f64) * 100.0).clamp(0.0, 100.0);
+                                                        let pct = (cnt as f64 / gen_rec.max(1) as f64) * 100.0;
+                                                        view! {
+                                                            <div style="display:grid;grid-template-columns:100px 1fr 84px;gap:8px;align-items:center;font-size:12px">
+                                                                <span>{lbl}</span>
+                                                                <div style="height:8px;background:var(--border);border-radius:4px;overflow:hidden">
+                                                                    <div style=format!("height:100%;width:{w:.1}%;background:var(--accent)")></div>
+                                                                </div>
+                                                                <span class="qlw-num">{format!("{cnt} ({pct:.0}%)")}</span>
+                                                            </div>
+                                                        }
+                                                    }).collect_view()}
+                                                </div>
+                                            }.into_any()
+                                        }}
+                                    </div>
+                                </div>
+                            </section>
+                        }
+                    }
                 }
             }}
 
