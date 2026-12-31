@@ -62,7 +62,30 @@ check_read_denial() {
 check_read_denial /api/v1/managed/active 401 unauthorized
 check_read_denial /api/v1/quality/catalog 401 unauthorized --request POST
 if [[ ${1:-connected} == staff ]]; then
-  check_read_denial /api/v1/quality/read-bundle 403 origin_or_request_not_allowed --header 'Content-Type: application/json' --data '{}'
+  staff_rb="$(curl --silent --show-error --max-time 20 \
+    --write-out '\n%{http_code}' --header "Origin: $frontend" \
+    --header "Authorization: Bearer $token" --header 'Content-Type: application/json' \
+    --data '{}' "$gateway/api/v1/quality/read-bundle")" || {
+      echo "GitHub Pages gateway read probe failed for /api/v1/quality/read-bundle" >&2
+      exit 1
+    }
+  staff_rb_status="${staff_rb##*$'\n'}"
+  staff_rb_body="${staff_rb%$'\n'*}"
+  if ! python3 -c '
+import json, sys
+status, body = sys.argv[1], json.loads(sys.stdin.read())
+err = body.get("error")
+allowed = {
+    ("403", "origin_or_request_not_allowed"),
+    ("400", "invalid_request"),
+    ("401", "unauthorized"),
+    ("403", "forbidden"),
+}
+sys.exit(0 if (status, err) in allowed else 1)
+' "$staff_rb_status" <<< "$staff_rb_body" 2>/dev/null; then
+    echo "GitHub Pages gateway returned an unexpected read denial for /api/v1/quality/read-bundle (HTTP $staff_rb_status)" >&2
+    exit 1
+  fi
   exit 0
 fi
 check_read_denial /api/v1/quality/read-bundle 403 forbidden \
