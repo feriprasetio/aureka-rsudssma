@@ -63,7 +63,7 @@ pub(crate) struct Icd10Row {
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct LosBand {
-    label: String,
+    pub(crate) label: String,
     pub(crate) count: i64,
 }
 
@@ -74,7 +74,7 @@ pub(crate) struct LosData {
     pub(crate) median: Option<f64>,
     pub(crate) p25: Option<f64>,
     pub(crate) p75: Option<f64>,
-    bands: Vec<LosBand>,
+    pub(crate) bands: Vec<LosBand>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -82,7 +82,7 @@ pub(crate) struct ReadmissionData {
     pub(crate) eligible_episodes: i64,
     pub(crate) repeat_30d: i64,
     pub(crate) rate_pct: Option<f64>,
-    same_day_or_overlap: i64,
+    pub(crate) same_day_or_overlap: i64,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -600,10 +600,10 @@ fn month_label(m: i32) -> &'static str {
 
 fn canonical_pattern_tab(section: &str) -> &'static str {
     match section.trim().to_ascii_lowercase().as_str() {
-        "ringkasan" | "alur" | "readmission" | "readmisi" | "patterns" | "" => "ringkasan",
-        "casemix" | "icd10" | "icd" | "case-mix" | "los" | "discharge" | "pemulangan" => "casemix",
-        "risiko" | "visite" | "asesmen" => "risiko",
-        "korelasi" | "mutu" | "ikp" | "realcost" => "korelasi",
+        "ringkasan" | "alur" | "patterns" | "" => "ringkasan",
+        "diagnosa" | "casemix" | "icd10" | "icd" | "case-mix" => "diagnosa",
+        "los_readmisi" | "los" | "readmisi" | "readmission" | "korelasi" => "los_readmisi",
+        "risiko" | "asesmen" | "discharge" | "pemulangan" => "risiko",
         _ => "ringkasan",
     }
 }
@@ -1507,8 +1507,11 @@ pub fn PatientPatternsLive(
         });
     });
 
+    let (active_tab, set_active_tab) = signal(tab);
+    let rooms_lookup = StoredValue::new(rooms.clone());
+
     view! {
-        <div id="patient-patterns-live" data-pattern-tab=tab style="display:flex;flex-direction:column;gap:14px">
+        <div id="patient-patterns-live" data-pattern-tab=move || active_tab.get() style="display:flex;flex-direction:column;gap:14px">
             <PatientFilterBar
                 year=year
                 set_year=set_year
@@ -1521,6 +1524,13 @@ pub fn PatientPatternsLive(
                 loading=loading
                 on_reload=Callback::new(move |_| set_reload_tick.update(|v| *v = v.wrapping_add(1)))
             />
+
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <button type="button" class=move || if active_tab.get() == "ringkasan" { "btn primary" } else { "btn" } on:click=move |_| set_active_tab.set("ringkasan")>"1. Ringkasan & Alur"</button>
+                <button type="button" class=move || if active_tab.get() == "diagnosa" { "btn primary" } else { "btn" } on:click=move |_| set_active_tab.set("diagnosa")>"2. Diagnosa (ICD-10) & Demografi"</button>
+                <button type="button" class=move || if active_tab.get() == "los_readmisi" { "btn primary" } else { "btn" } on:click=move |_| set_active_tab.set("los_readmisi")>"3. LOS & Readmisi"</button>
+                <button type="button" class=move || if active_tab.get() == "risiko" { "btn primary" } else { "btn" } on:click=move |_| set_active_tab.set("risiko")>"4. Risiko & Kompleksitas Klinis"</button>
+            </div>
 
             {move || {
                 if let Some(err) = error_msg.get() {
@@ -1540,8 +1550,24 @@ pub fn PatientPatternsLive(
                     .into_any();
                 };
 
-                let _ = (origin_sv.get_value(), token_sv.get_value());
-                crate::pola_perawatan_4tab::render_pola_perawatan_4tab(tab, data)
+                let selected_room_name = room_id.get().and_then(|rid| {
+                    rooms_lookup
+                        .get_value()
+                        .into_iter()
+                        .find(|(id, _)| *id == rid)
+                        .map(|(_, name)| name)
+                });
+                crate::pola_perawatan_4tab::render_pola_perawatan_4tab(
+                    active_tab.get(),
+                    data,
+                    origin_sv.get_value(),
+                    token_sv.get_value(),
+                    year,
+                    room_id,
+                    month,
+                    reload_tick,
+                    selected_room_name,
+                )
             }}
         </div>
     }
