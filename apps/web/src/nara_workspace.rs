@@ -62,7 +62,10 @@ fn csv_url(table: &Table) -> String {
 
 fn agent_for_module(module_slug: &str, is_draft: bool) -> (&'static str, &'static str) {
     if is_draft {
-        return ("gemini", "Agent Regulasi & Draf SPO (Gemini → 5-API Failover)");
+        return (
+            "gemini",
+            "Agent Regulasi & Draf SPO (Gemini → 5-API Failover)",
+        );
     }
     match module_slug {
         "regulasi" | "akreditasi" | "sop" => {
@@ -71,7 +74,10 @@ fn agent_for_module(module_slug: &str, is_draft: bool) -> (&'static str, &'stati
         "clinical-pathway" | "safety" | "icd10_coding" => {
             ("nvidia", "Agent Klinis & IKP (NVIDIA Llama-70B → DeepSeek)")
         }
-        "quality" | "realcost" => ("deepseek", "Agent Analitik Mutu & Realcost (DeepSeek → Groq)"),
+        "quality" | "realcost" => (
+            "deepseek",
+            "Agent Analitik Mutu & Realcost (DeepSeek → Groq)",
+        ),
         _ => ("groq", "Agent Eksekutif 32 Modul (Groq → Gemini → NVIDIA)"),
     }
 }
