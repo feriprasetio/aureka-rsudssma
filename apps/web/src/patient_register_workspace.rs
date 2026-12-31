@@ -600,10 +600,12 @@ fn month_label(m: i32) -> &'static str {
 
 fn canonical_pattern_tab(section: &str) -> &'static str {
     match section.trim().to_ascii_lowercase().as_str() {
-        "ringkasan" | "alur" | "patterns" | "" => "ringkasan",
-        "diagnosa" | "casemix" | "icd10" | "icd" | "case-mix" => "diagnosa",
-        "los_readmisi" | "los" | "readmisi" | "readmission" | "korelasi" => "los_readmisi",
-        "risiko" | "asesmen" | "discharge" | "pemulangan" => "risiko",
+        "ringkasan" | "patterns" | "" => "ringkasan",
+        "diagnosa" | "demografi" | "casemix" | "icd10" | "icd" | "case-mix" => "diagnosa",
+        "los-readmisi" | "los_readmisi" | "los" | "readmisi" | "readmission" | "korelasi" => {
+            "los-readmisi"
+        }
+        "alur" | "alur-perawatan" | "discharge" | "pemulangan" | "risiko" | "asesmen" => "alur",
         _ => "ringkasan",
     }
 }
@@ -1433,8 +1435,8 @@ fn _legacy_patient_directory_live(
     .into_any()
 }
 
-/// 3. Pola Perawatan (`patient-patterns` & `realcost`) — 6 tabs:
-/// `icd10`, `los`, `readmission`, `visite`, `discharge`, `realcost`.
+/// 3. Pola Perawatan (`patient-patterns`) — 4 tabs:
+/// `ringkasan`, `diagnosa`, `los-readmisi`, `alur`.
 #[component]
 pub fn PatientPatternsLive(
     section: String,
@@ -1507,11 +1509,10 @@ pub fn PatientPatternsLive(
         });
     });
 
-    let (active_tab, set_active_tab) = signal(tab);
     let rooms_lookup = StoredValue::new(rooms.clone());
 
     view! {
-        <div id="patient-patterns-live" data-pattern-tab=move || active_tab.get() style="display:flex;flex-direction:column;gap:14px">
+        <div id="patient-patterns-live" data-pattern-tab=tab style="display:flex;flex-direction:column;gap:14px">
             <PatientFilterBar
                 year=year
                 set_year=set_year
@@ -1524,13 +1525,6 @@ pub fn PatientPatternsLive(
                 loading=loading
                 on_reload=Callback::new(move |_| set_reload_tick.update(|v| *v = v.wrapping_add(1)))
             />
-
-            <div style="display:flex;gap:6px;flex-wrap:wrap">
-                <button type="button" class=move || if active_tab.get() == "ringkasan" { "btn primary" } else { "btn" } on:click=move |_| set_active_tab.set("ringkasan")>"1. Ringkasan & Alur"</button>
-                <button type="button" class=move || if active_tab.get() == "diagnosa" { "btn primary" } else { "btn" } on:click=move |_| set_active_tab.set("diagnosa")>"2. Diagnosa (ICD-10) & Demografi"</button>
-                <button type="button" class=move || if active_tab.get() == "los_readmisi" { "btn primary" } else { "btn" } on:click=move |_| set_active_tab.set("los_readmisi")>"3. LOS & Readmisi"</button>
-                <button type="button" class=move || if active_tab.get() == "risiko" { "btn primary" } else { "btn" } on:click=move |_| set_active_tab.set("risiko")>"4. Luaran & Perjalanan Pasien"</button>
-            </div>
 
             {move || {
                 if let Some(err) = error_msg.get() {
@@ -1558,7 +1552,7 @@ pub fn PatientPatternsLive(
                         .map(|(_, name)| name)
                 });
                 crate::pola_perawatan_4tab::render_pola_perawatan_4tab(
-                    active_tab.get(),
+                    tab,
                     data,
                     origin_sv.get_value(),
                     token_sv.get_value(),
