@@ -1,0 +1,311 @@
+@page {
+  size: 215mm 330mm;
+  margin: 25mm;
+  @top-center {
+    content: "- " counter(page) " -";
+    font-family: "Bookman Old Style", "URW Bookman", Georgia, serif;
+    font-size: 11pt;
+    font-weight: 400;
+    color: #000000;
+  }
+}
+
+@page :first {
+  margin-top: 7mm;
+  @top-center {
+    content: none;
+  }
+}
+
+html,
+body.sk-print-body {
+  margin: 0;
+  padding: 0;
+  background: #e5e7eb;
+  color: #000000;
+  font-family: "Bookman Old Style", "URW Bookman", Georgia, serif;
+  font-size: 12pt;
+  font-weight: 400;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.sk-paper {
+  box-sizing: border-box;
+  width: 215mm;
+  min-height: 330mm;
+  margin: 12px auto;
+  padding: 7mm 25mm 25mm 25mm;
+  background: #ffffff;
+  color: #000000;
+  font-family: "Bookman Old Style", "URW Bookman", Georgia, serif;
+  font-size: 12pt;
+  font-weight: 400;
+  line-height: 1.32;
+}
+
+.sk-kop {
+  box-sizing: border-box;
+  width: 196mm;
+  margin: 0 -15.5mm 6mm -15.5mm;
+  padding-bottom: 2.5mm;
+  border-bottom: 2.5pt double #000000;
+  display: grid;
+  grid-template-columns: 30mm 144mm 22mm;
+  align-items: center;
+}
+
+.sk-kop-logo-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sk-kop-logo {
+  display: block;
+  width: 26mm;
+  height: 22.8mm;
+  object-fit: contain;
+  filter: grayscale(100%);
+}
+
+.sk-kop-text {
+  text-align: center;
+  color: #000000;
+  line-height: 1.15;
+}
+
+.sk-kop-text > div {
+  white-space: nowrap;
+}
+
+.sk-kop-l1 {
+  font-size: 16pt;
+  font-weight: 700;
+}
+
+.sk-kop-l2 {
+  font-size: 20pt;
+  font-weight: 700;
+}
+
+.sk-kop-l3 {
+  font-size: 13pt;
+  font-weight: 700;
+}
+
+.sk-kop-l4,
+.sk-kop-l5 {
+  font-size: 8.8pt;
+  font-weight: 400;
+  line-height: 1.25;
+}
+
+.sk-header-block {
+  text-align: center;
+  font-size: 12pt;
+  font-weight: 400;
+  line-height: 1.28;
+  margin-bottom: 5mm;
+}
+
+.sk-hdr-gap {
+  margin-top: 4mm;
+}
+
+.sk-hdr-sm {
+  margin-top: 1.5mm;
+}
+
+.sk-tbl {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  color: #000000;
+  font-family: "Bookman Old Style", "URW Bookman", Georgia, serif;
+  font-weight: 400;
+}
+
+.sk-konsiderans-tbl {
+  font-size: 12pt;
+  margin-bottom: 4mm;
+}
+
+.sk-konsiderans-tbl td {
+  border: 0;
+  padding: 0 0 1.6mm 0;
+  vertical-align: top;
+  font-weight: 400;
+}
+
+.sk-k-lbl {
+  width: 20%;
+}
+
+.sk-k-col {
+  width: 2.7%;
+}
+
+.sk-k-idx {
+  width: 6.1%;
+}
+
+.sk-k-val {
+  width: 71.2%;
+  text-align: justify;
+}
+
+.sk-k-gap {
+  padding-top: 3mm;
+}
+
+.sk-memutuskan {
+  text-align: center;
+  font-size: 12pt;
+  font-weight: 400;
+  margin: 4mm 0 3.5mm 0;
+}
+
+.sk-diktum-tbl {
+  font-size: 11pt;
+  margin-bottom: 8mm;
+}
+
+.sk-diktum-tbl td {
+  border: 0;
+  padding: 0 0 2mm 0;
+  vertical-align: top;
+  font-weight: 400;
+}
+
+.sk-d-lbl {
+  width: 20%;
+}
+
+.sk-d-col {
+  width: 2.7%;
+}
+
+.sk-d-val {
+  width: 77.3%;
+  text-align: justify;
+}
+
+.sk-d-gap {
+  padding-top: 2mm;
+}
+
+.sk-ttd-tbl {
+  font-size: 12pt;
+  margin-top: 4mm;
+  break-inside: avoid;
+}
+
+.sk-ttd-tbl td {
+  border: 0;
+  padding: 0;
+  vertical-align: top;
+  font-weight: 400;
+}
+
+.sk-ttd-spacer {
+  width: 38%;
+}
+
+.sk-ttd-col {
+  width: 62%;
+  text-align: left;
+  line-height: 1.28;
+}
+
+.sk-ttd-jab {
+  margin-top: 3.5mm;
+}
+
+.sk-ttd-space {
+  height: 22mm;
+}
+
+.sk-lampiran {
+  margin-top: 12mm;
+  padding-top: 8mm;
+  border-top: 1px dashed #94a3b8;
+  page-break-before: always;
+  break-before: page;
+}
+
+.sk-lampiran-hdr {
+  font-size: 10pt;
+  line-height: 1.22;
+  margin-bottom: 6mm;
+}
+
+.sk-lampiran-hdr td {
+  border: 0;
+  padding: 0;
+  vertical-align: top;
+  font-weight: 400;
+}
+
+.sk-lh-spacer {
+  width: 44%;
+}
+
+.sk-lh-content {
+  width: 56%;
+  text-align: left;
+}
+
+.sk-lampiran-title {
+  text-align: center;
+  font-size: 12pt;
+  font-weight: 400;
+  margin: 5mm 0 4mm 0;
+}
+
+.sk-lampiran-grid {
+  font-size: 11pt;
+  margin-bottom: 8mm;
+}
+
+.sk-lampiran-grid th,
+.sk-lampiran-grid td {
+  border: 0.5pt solid #000000;
+  padding: 1.8mm 2.5mm;
+  font-weight: 400;
+  vertical-align: top;
+}
+
+.sk-lampiran-grid th {
+  text-align: center;
+}
+
+.sk-lg-no {
+  width: 12mm;
+  text-align: center;
+}
+
+@media print {
+  html,
+  body.sk-print-body {
+    margin: 0;
+    padding: 0;
+    background: #ffffff;
+  }
+
+  .sk-paper {
+    width: auto;
+    min-height: auto;
+    margin: 0;
+    padding: 0;
+    box-shadow: none;
+  }
+
+  .sk-lampiran {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+    page-break-before: always;
+    break-before: page;
+  }
+}

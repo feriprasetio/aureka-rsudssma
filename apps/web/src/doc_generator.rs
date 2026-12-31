@@ -1,373 +1,86 @@
-//! On-Demand Document Generator & Client-Side DOCX Parser for RSUD SSMA SPO & SK BLUD.
-//! Zero binary storage in Neon: builds official A4 Word/Print-PDF on-the-fly and parses .docx in WASM.
+//! Client-side official document bridge for RSUD SSMA SK Pemimpin BLUD & SPO.
+//! Zero binary storage in database: builds OOXML .docx and print-PDF HTML directly in WASM.
+use std::cell::Cell;
+use std::rc::Rc;
+use std::sync::OnceLock;
+
+pub use aureka_engine::official_docs::{
+    SkDocModel, SpoDocModel, build_sk_docx, build_spo_docx, encode_base64, extract_year_from_date,
+    format_tanggal_id, normalize_sk_number_body, parse_nara_sk_draft, sk_number_dedup_key,
+};
+use aureka_engine::official_docs::{
+    render_sk_body_html, render_sk_print_html, render_spo_body_html, render_spo_print_html,
+    strip_alpha_prefix, strip_diktum_prefix, strip_numeric_prefix,
+};
 use serde_json::{Value, json};
+use web_sys::wasm_bindgen::closure::Closure;
 use web_sys::wasm_bindgen::{JsCast, JsValue};
 
-const RSUD_GREEN_LOGO_SVG: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" width="68" height="68" aria-label="Logo RSUD SSMA"><circle cx="40" cy="40" r="37" fill="#119A4A" stroke="#D4AF37" stroke-width="3"/><circle cx="40" cy="40" r="30" fill="none" stroke="#FFFFFF" stroke-width="1.5" opacity="0.85"/><path d="M34 20h12v14h14v12H46v14H34V46H20V34h14z" fill="#FFFFFF"/><circle cx="40" cy="40" r="5" fill="#D4AF37"/></svg>"##;
+const PEMKOT_BW_PNG: &[u8] = include_bytes!("../assets/logo-pemkot-pontianak-bw.png");
+const RSUD_CLEAN_PNG: &[u8] = include_bytes!("../assets/logo-rsud-ssma-clean.png");
 
-const PEMKOT_PONTIANAK_LOGO_SVG: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 92" width="70" height="80" aria-label="Logo Pemerintah Kota Pontianak"><path d="M40 4 L72 16 V48 C72 68 56 82 40 88 C24 82 8 68 8 48 V16 Z" fill="#1E56A0" stroke="#D4AF37" stroke-width="3.5"/><path d="M40 10 L66 20 V47 C66 64 53 76 40 81 C27 76 14 64 14 47 V20 Z" fill="#0F3D7A" stroke="#F8FAFC" stroke-width="1"/><polygon points="40,15 43,23 51,23 44.5,28 47,36 40,31 33,36 35.5,28 29,23 37,23" fill="#FACC15"/><rect x="37" y="38" width="6" height="22" fill="#FFFFFF"/><circle cx="40" cy="46" r="7" fill="none" stroke="#FACC15" stroke-width="2"/><path d="M20 63 Q30 57 40 63 T60 63" fill="none" stroke="#38BDF8" stroke-width="2.5"/><path d="M22 69 Q31 64 40 69 T58 69" fill="none" stroke="#FACC15" stroke-width="2"/></svg>"##;
-
-fn esc_html(s: &str) -> String {
-    s.replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-        .replace('"', "&quot;")
+fn pemkot_logo_data_uri() -> &'static str {
+    static URI: OnceLock<String> = OnceLock::new();
+    URI.get_or_init(|| format!("data:image/png;base64,{}", encode_base64(PEMKOT_BW_PNG)))
 }
 
-pub fn format_tanggal_id(raw: &str) -> String {
-    let trimmed = raw.trim();
-    let parts: Vec<&str> = trimmed.split('-').collect();
-    if parts.len() == 3 {
-        let year = parts[0];
-        let month_idx: usize = parts[1].parse().unwrap_or(0);
-        let day: u32 = parts[2].parse().unwrap_or(0);
-        let months = [
-            "",
-            "Januari",
-            "Februari",
-            "Maret",
-            "April",
-            "Mei",
-            "Juni",
-            "Juli",
-            "Agustus",
-            "September",
-            "Oktober",
-            "November",
-            "Desember",
-        ];
-        if (1..=12).contains(&month_idx) && (1..=31).contains(&day) {
-            return format!("{day} {} {year}", months[month_idx]);
-        }
-    }
-    if trimmed.is_empty() {
-        "—".to_string()
-    } else {
-        trimmed.to_string()
-    }
+fn rsud_logo_data_uri() -> &'static str {
+    static URI: OnceLock<String> = OnceLock::new();
+    URI.get_or_init(|| format!("data:image/png;base64,{}", encode_base64(RSUD_CLEAN_PNG)))
 }
 
-pub fn render_spo_a4_html(doc: &Value, director_name: &str, director_nip: &str) -> String {
-    let judul = esc_html(
-        doc["judul"]
-            .as_str()
-            .filter(|s| !s.trim().is_empty())
-            .unwrap_or("JUDUL STANDAR PROSEDUR OPERASIONAL"),
-    );
-    let nomor = esc_html(
-        doc["nomor_dokumen"]
-            .as_str()
-            .filter(|s| !s.trim().is_empty())
-            .unwrap_or("XX / UPT RSUD-SSMA / SPO / 2026"),
-    );
-    let revisi = esc_html(doc["no_revisi"].as_str().unwrap_or("00"));
-    let terbit = esc_html(&format_tanggal_id(
-        doc["tanggal_terbit"].as_str().unwrap_or(""),
-    ));
-    let pengertian = esc_html(
-        doc["pengertian"]
-            .as_str()
-            .filter(|s| !s.trim().is_empty())
-            .unwrap_or("—"),
-    );
-    let tujuan = esc_html(
-        doc["tujuan"]
-            .as_str()
-            .filter(|s| !s.trim().is_empty())
-            .unwrap_or("—"),
-    );
-    let kebijakan = esc_html(
-        doc["kebijakan"]
-            .as_str()
-            .filter(|s| !s.trim().is_empty())
-            .unwrap_or("—"),
-    );
-    let steps = doc["prosedur_steps"]
-        .as_array()
-        .map(|arr| {
-            arr.iter()
-                .enumerate()
-                .filter_map(|(i, v)| {
-                    v.as_str().map(|s| {
-                        format!(
-                            "<tr><td style=\"border:0;padding:2px 6px 2px 0;width:24px;vertical-align:top\">{}.</td><td style=\"border:0;padding:2px 0;text-align:justify\">{}</td></tr>",
-                            i + 1,
-                            esc_html(s)
-                        )
-                    })
-                })
-                .collect::<Vec<_>>()
-                .join("")
-        })
+fn resolve_asset_url(filename: &str) -> String {
+    let href = web_sys::window()
+        .and_then(|w| w.location().href().ok())
         .unwrap_or_default();
-    let steps_html = if steps.is_empty() {
-        "—".to_string()
+    let without_hash = href.split('#').next().unwrap_or(&href);
+    let without_query = without_hash.split('?').next().unwrap_or(without_hash);
+    let base = if without_query.ends_with('/') {
+        without_query.to_string()
+    } else if let Some((dir, _)) = without_query.rsplit_once('/') {
+        format!("{dir}/")
     } else {
-        format!("<table style=\"width:100%;border-collapse:collapse\">{steps}</table>")
+        "/".to_string()
     };
-    let units = doc["unit_terkait"]
-        .as_array()
-        .map(|arr| {
-            arr.iter()
-                .filter_map(Value::as_str)
-                .map(esc_html)
-                .collect::<Vec<_>>()
-                .join(", ")
-        })
-        .filter(|s| !s.trim().is_empty())
-        .unwrap_or_else(|| "Seluruh Unit Terkait".to_string());
-
-    format!(
-        r#"<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>SPO - {judul}</title>
-<style>
-@page {{ size: A4 portrait; margin: 15mm; }}
-body {{ font-family: Calibri, Arial, Helvetica, sans-serif; font-size: 11pt; line-height: 1.4; color: #000000; background: #ffffff; margin: 0; padding: 28px 32px; }}
-</style></head><body>
-<table style="width:100%;border-collapse:collapse;table-layout:fixed;border:1px solid #000">
-  <tr>
-    <td rowspan="2" style="width:26%;border:1px solid #000;padding:8px;text-align:center;vertical-align:middle;font-size:9pt">
-      <div style="font-weight:bold;margin-bottom:4px">UPT RSUD Sultan Syarif Mohamad Alkadrie</div>
-      <div style="margin:4px 0">{logo}</div>
-      <div style="font-style:italic;font-size:8.5pt;margin-top:4px">Kepuasan anda Prioritas kami</div>
-    </td>
-    <td colspan="3" style="border:1px solid #000;padding:10px 8px;text-align:center;vertical-align:middle;font-weight:bold;font-size:12pt">{judul}</td>
-  </tr>
-  <tr>
-    <td style="width:32%;border:1px solid #000;padding:6px 8px;vertical-align:top">No. Dokumentasi :<br><strong>{nomor}</strong></td>
-    <td style="width:20%;border:1px solid #000;padding:6px 8px;vertical-align:top">No. Revisi :<br><strong>{revisi}</strong></td>
-    <td style="width:22%;border:1px solid #000;padding:6px 8px;vertical-align:top">Halaman :<br><strong>1 / 1</strong></td>
-  </tr>
-  <tr>
-    <td style="border:1px solid #000;padding:8px;text-align:center;vertical-align:middle;font-weight:bold">STANDAR PROSEDUR<br>OPERASIONAL</td>
-    <td style="border:1px solid #000;padding:8px;text-align:center;vertical-align:middle">Tanggal terbit :<br><strong>{terbit}</strong></td>
-    <td colspan="2" style="border:1px solid #000;padding:8px;text-align:center;vertical-align:top">
-      <div>Direktur,</div>
-      <div style="height:56px"></div>
-      <div style="font-weight:bold;text-decoration:underline">{dir_name}</div>
-      <div>NIP. {dir_nip}</div>
-    </td>
-  </tr>
-  <tr>
-    <td style="border:1px solid #000;padding:8px;text-align:center;vertical-align:top;font-weight:bold">PENGERTIAN</td>
-    <td colspan="3" style="border:1px solid #000;padding:8px;text-align:justify;vertical-align:top">{pengertian}</td>
-  </tr>
-  <tr>
-    <td style="border:1px solid #000;padding:8px;text-align:center;vertical-align:top;font-weight:bold">TUJUAN</td>
-    <td colspan="3" style="border:1px solid #000;padding:8px;text-align:justify;vertical-align:top">{tujuan}</td>
-  </tr>
-  <tr>
-    <td style="border:1px solid #000;padding:8px;text-align:center;vertical-align:top;font-weight:bold">KEBIJAKAN</td>
-    <td colspan="3" style="border:1px solid #000;padding:8px;text-align:justify;vertical-align:top">{kebijakan}</td>
-  </tr>
-  <tr>
-    <td style="border:1px solid #000;padding:8px;text-align:center;vertical-align:top;font-weight:bold">PROSEDUR</td>
-    <td colspan="3" style="border:1px solid #000;padding:8px;vertical-align:top">{steps_html}</td>
-  </tr>
-  <tr>
-    <td style="border:1px solid #000;padding:8px;text-align:center;vertical-align:top;font-weight:bold">UNIT TERKAIT</td>
-    <td colspan="3" style="border:1px solid #000;padding:8px;vertical-align:top">{units}</td>
-  </tr>
-</table>
-</body></html>"#,
-        logo = RSUD_GREEN_LOGO_SVG,
-        judul = judul,
-        nomor = nomor,
-        revisi = revisi,
-        terbit = terbit,
-        dir_name = esc_html(director_name),
-        dir_nip = esc_html(director_nip),
-        pengertian = pengertian,
-        tujuan = tujuan,
-        kebijakan = kebijakan,
-        steps_html = steps_html,
-        units = units,
-    )
+    format!("{base}{filename}")
 }
 
-pub fn render_sk_blud_html(doc: &Value, director_plain: &str) -> String {
-    let nomor = esc_html(
-        doc["nomor_sk"]
-            .as_str()
-            .filter(|s| !s.trim().is_empty())
-            .unwrap_or("XX / UPT RSUD-PTK / TAHUN 2026"),
-    );
-    let tentang = esc_html(
-        &doc["tentang"]
-            .as_str()
-            .filter(|s| !s.trim().is_empty())
-            .unwrap_or("JUDUL SURAT KEPUTUSAN")
-            .to_uppercase(),
-    );
-    let tanggal = esc_html(&format_tanggal_id(
-        doc["tanggal_penetapan"].as_str().unwrap_or(""),
-    ));
-    let menimbang = doc["menimbang"]
-        .as_array()
-        .map(|arr| {
-            arr.iter()
-                .enumerate()
-                .filter_map(|(i, v)| {
-                    let letter = (b'a' + (i as u8 % 26)) as char;
-                    v.as_str().map(|s| {
-                        format!(
-                            "<tr><td style=\"width:24px;vertical-align:top;padding-bottom:4px\">{letter}.</td><td style=\"text-align:justify;padding-bottom:4px\">{}</td></tr>",
-                            esc_html(s)
-                        )
-                    })
-                })
-                .collect::<Vec<_>>()
-                .join("")
-        })
-        .unwrap_or_default();
-
-    let mengingat = doc["mengingat"]
-        .as_array()
-        .map(|arr| {
-            arr.iter()
-                .enumerate()
-                .filter_map(|(i, v)| {
-                    v.as_str().map(|s| {
-                        format!(
-                            "<tr><td style=\"width:24px;vertical-align:top;padding-bottom:4px\">{}.</td><td style=\"text-align:justify;padding-bottom:4px\">{}</td></tr>",
-                            i + 1,
-                            esc_html(s)
-                        )
-                    })
-                })
-                .collect::<Vec<_>>()
-                .join("")
-        })
-        .unwrap_or_default();
-
-    let diktum_labels = [
-        "KESATU",
-        "KEDUA",
-        "KETIGA",
-        "KEEMPAT",
-        "KELIMA",
-        "KEENAM",
-        "KETUJUH",
-        "KEDELAPAN",
-    ];
-    let diktum = doc["diktum"]
-        .as_array()
-        .map(|arr| {
-            arr.iter()
-                .enumerate()
-                .filter_map(|(i, v)| {
-                    let lbl = diktum_labels.get(i).copied().unwrap_or("DIKTUM");
-                    v.as_str().map(|s| {
-                        format!(
-                            "<tr><td style=\"width:120px;vertical-align:top;font-weight:bold;padding-top:6px\">{lbl}</td><td style=\"width:14px;vertical-align:top;padding-top:6px\">:</td><td style=\"text-align:justify;padding-top:6px\">{}</td></tr>",
-                            esc_html(s)
-                        )
-                    })
-                })
-                .collect::<Vec<_>>()
-                .join("")
-        })
-        .unwrap_or_default();
-
-    let has_lamp = doc["has_lampiran"].as_bool().unwrap_or(false);
-    let lamp_rows = doc["lampiran_rows"].as_array().cloned().unwrap_or_default();
-    let lampiran_html = if has_lamp && !lamp_rows.is_empty() {
-        let ljudul = esc_html(doc["lampiran_judul"].as_str().unwrap_or("SUSUNAN TIM"));
-        let trs = lamp_rows
-            .iter()
-            .enumerate()
-            .map(|(i, r)| {
-                format!(
-                    "<tr><td style=\"border:1px solid #000;padding:6px;text-align:center\">{}</td><td style=\"border:1px solid #000;padding:6px\">{}</td><td style=\"border:1px solid #000;padding:6px\">{}</td></tr>",
-                    i + 1,
-                    esc_html(r["peran"].as_str().unwrap_or("—")),
-                    esc_html(r["nama"].as_str().unwrap_or("—"))
-                )
-            })
-            .collect::<Vec<_>>()
-            .join("");
-        format!(
-            r#"<div style="page-break-before:always;margin-top:32px;padding-top:20px;border-top:1px dashed #cbd5e1">
-  <div style="margin-left:46%;font-size:10.5pt;margin-bottom:18px">
-    <div><strong>LAMPIRAN</strong></div>
-    <div>KEPUTUSAN PEMIMPIN BADAN LAYANAN UMUM DAERAH</div>
-    <div>UPT RSUD SULTAN SYARIF MOHAMAD ALKADRIE KOTA PONTIANAK</div>
-    <div>NOMOR {nomor}</div>
-    <div>TENTANG {tentang}</div>
-  </div>
-  <div style="text-align:center;font-weight:bold;margin:14px 0">{ljudul}</div>
-  <table style="width:100%;border-collapse:collapse;font-size:10.5pt">
-    <thead><tr><th style="border:1px solid #000;padding:6px;width:44px">No</th><th style="border:1px solid #000;padding:6px">Jabatan / Peran</th><th style="border:1px solid #000;padding:6px">Nama</th></tr></thead>
-    <tbody>{trs}</tbody>
-  </table>
-</div>"#
-        )
-    } else {
-        String::new()
-    };
-
-    format!(
-        r#"<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>SK - {tentang}</title>
-<style>
-@page {{ size: A4 portrait; margin: 20mm; }}
-body {{ font-family: "Bookman Old Style", Georgia, serif; font-size: 11pt; line-height: 1.38; color: #000000; background: #ffffff; margin: 0; padding: 32px 36px; }}
-</style></head><body>
-<table style="width:100%;border-collapse:collapse;margin-bottom:4px">
-  <tr>
-    <td style="width:82px;vertical-align:middle;text-align:center">{logo}</td>
-    <td style="text-align:center;vertical-align:middle">
-      <div style="font-size:13pt;font-weight:bold">PEMERINTAH KOTA PONTIANAK</div>
-      <div style="font-size:15pt;font-weight:bold">DINAS KESEHATAN</div>
-      <div style="font-size:13pt;font-weight:bold">UPT RSUD SULTAN SYARIF MOHAMAD ALKADRIE</div>
-      <div style="font-size:9pt">Jalan Komodor Yos Sudarso Pontianak, Kalimantan Barat 78113 · Telp. (0561) 8128963</div>
-      <div style="font-size:9pt">Laman https://rsudssma.pontianak.go.id E-mail : rsud.ssma@pontianak.go.id</div>
-    </td>
-  </tr>
-</table>
-<div style="border-bottom:3px solid #000;margin-bottom:2px"></div>
-<div style="border-bottom:1px solid #000;margin-bottom:16px"></div>
-
-<div style="text-align:center;font-weight:bold;margin-bottom:14px">
-  <div>KEPUTUSAN PEMIMPIN BADAN LAYANAN UMUM DAERAH</div>
-  <div>UNIT PELAKSANA TEKNIS RUMAH SAKIT UMUM DAERAH</div>
-  <div>SULTAN SYARIF MOHAMAD ALKADRIE KOTA PONTIANAK</div>
-  <div style="margin-top:8px">NOMOR {nomor}</div>
-  <div style="margin-top:8px">TENTANG</div>
-  <div style="margin-top:4px">{tentang}</div>
-</div>
-<p style="text-align:center;font-weight:bold;margin-bottom:14px">PEMIMPIN BADAN LAYANAN UMUM DAERAH UNIT PELAKSANA TEKNIS RUMAH SAKIT UMUM DAERAH SULTAN SYARIF MOHAMAD ALKADRIE KOTA PONTIANAK,</p>
-<table style="width:100%;border-collapse:collapse;margin-bottom:10px">
-  <tr><td style="width:120px;vertical-align:top;font-weight:bold">Menimbang</td><td style="width:14px;vertical-align:top">:</td><td><table style="width:100%;border-collapse:collapse">{menimbang}</table></td></tr>
-</table>
-<table style="width:100%;border-collapse:collapse;margin-bottom:10px">
-  <tr><td style="width:120px;vertical-align:top;font-weight:bold">Mengingat</td><td style="width:14px;vertical-align:top">:</td><td><table style="width:100%;border-collapse:collapse">{mengingat}</table></td></tr>
-</table>
-<div style="text-align:center;font-weight:bold;margin:12px 0">MEMUTUSKAN</div>
-<table style="width:100%;border-collapse:collapse;margin-bottom:12px">
-  <tr><td style="width:120px;vertical-align:top;font-weight:bold">Menetapkan</td><td style="width:14px;vertical-align:top">:</td><td style="font-weight:bold;text-align:justify">{tentang}</td></tr>
-  {diktum}
-</table>
-<div style="margin-left:50%;margin-top:24px">
-  <div>Ditetapkan di Pontianak</div>
-  <div>Pada tanggal {tanggal}</div>
-  <div style="font-weight:bold;margin-top:8px">PEMIMPIN BADAN LAYANAN UMUM DAERAH UNIT PELAKSANA TEKNIS RUMAH SAKIT UMUM DAERAH SULTAN SYARIF MOHAMAD ALKADRIE KOTA PONTIANAK,</div>
-  <div style="height:64px"></div>
-  <div style="font-weight:bold">{dir_plain}</div>
-</div>
-{lampiran_html}
-</body></html>"#,
-        logo = PEMKOT_PONTIANAK_LOGO_SVG,
-        nomor = nomor,
-        tentang = tentang,
-        menimbang = menimbang,
-        mengingat = mengingat,
-        diktum = diktum,
-        tanggal = tanggal,
-        dir_plain = esc_html(&director_plain.to_uppercase()),
-        lampiran_html = lampiran_html,
-    )
+pub fn render_sk_preview_body_html(doc: &Value, director_raw: &str) -> String {
+    let model = SkDocModel::from_value(doc, director_raw);
+    render_sk_body_html(&model, pemkot_logo_data_uri())
 }
 
-/// Client-side `.docx` / Word-XML text extractor (zero external crate, zero binary stored in Neon).
+pub fn render_sk_print_document(doc: &Value, director_raw: &str) -> String {
+    let model = SkDocModel::from_value(doc, director_raw);
+    let css_href = resolve_asset_url("doc-print-sk.css");
+    render_sk_print_html(&model, pemkot_logo_data_uri(), &css_href)
+}
+
+pub fn build_sk_docx_bytes(doc: &Value, director_raw: &str) -> Vec<u8> {
+    let model = SkDocModel::from_value(doc, director_raw);
+    build_sk_docx(&model, PEMKOT_BW_PNG)
+}
+
+pub fn render_spo_preview_body_html(
+    doc: &Value,
+    director_name: &str,
+    director_nip: &str,
+) -> String {
+    let model = SpoDocModel::from_value(doc, director_name, director_nip);
+    render_spo_body_html(&model, rsud_logo_data_uri())
+}
+
+pub fn render_spo_print_document(doc: &Value, director_name: &str, director_nip: &str) -> String {
+    let model = SpoDocModel::from_value(doc, director_name, director_nip);
+    let css_href = resolve_asset_url("doc-print-spo.css");
+    render_spo_print_html(&model, rsud_logo_data_uri(), &css_href)
+}
+
+pub fn build_spo_docx_bytes(doc: &Value, director_name: &str, director_nip: &str) -> Vec<u8> {
+    let model = SpoDocModel::from_value(doc, director_name, director_nip);
+    build_spo_docx(&model, RSUD_CLEAN_PNG)
+}
+
 pub fn parse_docx_paragraphs(bytes: &[u8]) -> Result<Vec<String>, String> {
     let text = String::from_utf8_lossy(bytes);
     if text.contains("<w:t") {
@@ -382,7 +95,8 @@ pub fn parse_docx_paragraphs(bytes: &[u8]) -> Result<Vec<String>, String> {
                         &txt.replace("&amp;", "&")
                             .replace("&lt;", "<")
                             .replace("&gt;", ">")
-                            .replace("&quot;", "\""),
+                            .replace("&quot;", "\"")
+                            .replace("&apos;", "'"),
                     );
                 }
             }
@@ -475,7 +189,7 @@ pub fn extract_spo_from_docx(bytes: &[u8]) -> Result<Value, String> {
                 }
                 kebijakan.push_str(l);
             }
-            "prosedur" => prosedur.push(l.clone()),
+            "prosedur" => prosedur.push(strip_numeric_prefix(l)),
             "unit" => {
                 if !unit_terkait.is_empty() {
                     unit_terkait.push_str(", ");
@@ -524,25 +238,53 @@ pub fn extract_sk_from_docx(bytes: &[u8]) -> Result<Value, String> {
             section = "mengingat";
             continue;
         }
-        if up.starts_with("MEMUTUSKAN") || up.starts_with("KESATU") {
+        if up.starts_with("MEMUTUSKAN") || up.starts_with("MENETAPKAN") {
             section = "diktum";
-            if up.starts_with("KESATU") {
-                diktum.push(l.clone());
+            continue;
+        }
+        if up.starts_with("KESATU") {
+            section = "diktum";
+            let cleaned = strip_diktum_prefix(l);
+            if !cleaned.is_empty() && cleaned != ":" {
+                diktum.push(cleaned);
             }
             continue;
         }
         if up.starts_with("DITETAPKAN DI") {
             break;
         }
+        let trimmed = l.trim();
+        if trimmed == ":" || trimmed.len() <= 2 {
+            continue;
+        }
         match section {
             "tentang" => {
                 if tentang.is_empty() {
-                    tentang = l.clone();
+                    tentang = trimmed.to_string();
                 }
             }
-            "menimbang" => menimbang.push(l.clone()),
-            "mengingat" => mengingat.push(l.clone()),
-            "diktum" => diktum.push(l.clone()),
+            "menimbang" => {
+                let item = strip_alpha_prefix(trimmed);
+                if !item.is_empty() {
+                    menimbang.push(item);
+                }
+            }
+            "mengingat" => {
+                let item = strip_numeric_prefix(trimmed);
+                if !item.is_empty() {
+                    mengingat.push(item);
+                }
+            }
+            "diktum" => {
+                let item = strip_diktum_prefix(trimmed);
+                if !item.is_empty()
+                    && !item
+                        .to_uppercase()
+                        .starts_with("KEPUTUSAN PEMIMPIN BADAN LAYANAN")
+                {
+                    diktum.push(item);
+                }
+            }
             _ => {}
         }
     }
@@ -554,14 +296,60 @@ pub fn extract_sk_from_docx(bytes: &[u8]) -> Result<Value, String> {
     }))
 }
 
-pub fn download_word_doc(filename: &str, html: &str) {
+fn create_typed_blob(win: &web_sys::Window, part: &JsValue, mime: &str) -> Option<web_sys::Blob> {
+    let win_val: JsValue = win.clone().into();
+    let blob_ctor = js_sys::Reflect::get(&win_val, &JsValue::from_str("Blob"))
+        .ok()?
+        .dyn_into::<js_sys::Function>()
+        .ok()?;
+    let parts = js_sys::Array::of1(part);
+    let opts = js_sys::Object::new();
+    let _ = js_sys::Reflect::set(&opts, &JsValue::from_str("type"), &JsValue::from_str(mime));
+    let args = js_sys::Array::of2(&parts, &opts);
+    js_sys::Reflect::construct(&blob_ctor, &args)
+        .ok()?
+        .dyn_into::<web_sys::Blob>()
+        .ok()
+}
+
+pub fn download_docx_bytes(filename: &str, bytes: &[u8]) {
     let Some(win) = web_sys::window() else {
         return;
     };
     let Some(doc) = win.document() else {
         return;
     };
-    let parts = js_sys::Array::of1(&JsValue::from_str(html));
+    let u8_arr = js_sys::Uint8Array::from(bytes);
+    let blob = create_typed_blob(
+        &win,
+        &u8_arr.clone().into(),
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    )
+    .or_else(|| web_sys::Blob::new_with_u8_array_sequence(&js_sys::Array::of1(&u8_arr)).ok());
+    let Some(blob) = blob else {
+        return;
+    };
+    let Ok(url) = web_sys::Url::create_object_url_with_blob(&blob) else {
+        return;
+    };
+    if let Ok(el) = doc.create_element("a")
+        && let Ok(a) = el.dyn_into::<web_sys::HtmlAnchorElement>()
+    {
+        a.set_href(&url);
+        a.set_download(filename);
+        a.click();
+    }
+    let _ = web_sys::Url::revoke_object_url(&url);
+}
+
+pub fn download_word_doc(filename: &str, content: &str) {
+    let Some(win) = web_sys::window() else {
+        return;
+    };
+    let Some(doc) = win.document() else {
+        return;
+    };
+    let parts = js_sys::Array::of1(&JsValue::from_str(content));
     let Ok(blob) = web_sys::Blob::new_with_str_sequence(&parts) else {
         return;
     };
@@ -578,21 +366,71 @@ pub fn download_word_doc(filename: &str, html: &str) {
     let _ = web_sys::Url::revoke_object_url(&url);
 }
 
-pub fn open_print_pdf(html: &str) {
+fn call_js_method(target: &JsValue, name: &str, args: &[JsValue]) -> Result<JsValue, JsValue> {
+    let prop = js_sys::Reflect::get(target, &JsValue::from_str(name))?;
+    let func = prop
+        .dyn_into::<js_sys::Function>()
+        .map_err(|_| JsValue::from_str("missing method"))?;
+    match args.len() {
+        0 => func.call0(target),
+        1 => func.call1(target, &args[0]),
+        2 => func.call2(target, &args[0], &args[1]),
+        _ => Err(JsValue::from_str("too many args")),
+    }
+}
+
+pub fn open_print_pdf(html: &str) -> bool {
     let Some(win) = web_sys::window() else {
-        return;
+        return false;
     };
-    let printable = format!(
-        "{html}<script>window.addEventListener('load',()=>setTimeout(()=>window.print(),180));</script>"
-    );
-    let parts = js_sys::Array::of1(&JsValue::from_str(&printable));
-    let Ok(blob) = web_sys::Blob::new_with_str_sequence(&parts) else {
-        return;
+    let Some(blob) = create_typed_blob(&win, &JsValue::from_str(html), "text/html;charset=utf-8")
+    else {
+        return false;
     };
     let Ok(url) = web_sys::Url::create_object_url_with_blob(&blob) else {
-        return;
+        return false;
     };
-    let _ = win.open_with_url_and_target(&url, "_blank");
+    let Ok(Some(popup)) = win.open_with_url_and_target(&url, "_blank") else {
+        let _ = web_sys::Url::revoke_object_url(&url);
+        return false;
+    };
+    let popup_val: JsValue = popup.into();
+
+    let printed = Rc::new(Cell::new(false));
+    let on_load_printed = Rc::clone(&printed);
+    let on_load_popup = popup_val.clone();
+    let on_load = Closure::once_into_js(move |_ev: JsValue| {
+        if !on_load_printed.get() {
+            on_load_printed.set(true);
+            let _ = call_js_method(&on_load_popup, "focus", &[]);
+            let _ = call_js_method(&on_load_popup, "print", &[]);
+        }
+    });
+    let _ = call_js_method(
+        &popup_val,
+        "addEventListener",
+        &[JsValue::from_str("load"), on_load],
+    );
+
+    let on_timer = Closure::once_into_js(move || {
+        if !printed.get() {
+            printed.set(true);
+            let _ = call_js_method(&popup_val, "focus", &[]);
+            let _ = call_js_method(&popup_val, "print", &[]);
+        }
+    });
+    if let Some(cb) = on_timer.dyn_ref::<js_sys::Function>() {
+        let _ = win.set_timeout_with_callback_and_timeout_and_arguments_0(cb, 450);
+    }
+
+    let revoke_url = url.clone();
+    let on_revoke = Closure::once_into_js(move || {
+        let _ = web_sys::Url::revoke_object_url(&revoke_url);
+    });
+    if let Some(cb) = on_revoke.dyn_ref::<js_sys::Function>() {
+        let _ = win.set_timeout_with_callback_and_timeout_and_arguments_0(cb, 60_000);
+    }
+    true
 }
 
 pub fn download_csv(filename: &str, headers: &[&str], rows: &[Vec<String>]) {

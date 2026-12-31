@@ -1,0 +1,178 @@
+@page {
+  size: A4 portrait;
+  margin: 15mm;
+}
+
+html,
+body.spo-print-body {
+  margin: 0;
+  padding: 0;
+  background: #e5e7eb;
+  color: #000000;
+  font-family: "Aptos", Calibri, Arial, Helvetica, sans-serif;
+  font-size: 12pt;
+  font-weight: 400;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.spo-paper {
+  box-sizing: border-box;
+  width: 210mm;
+  min-height: 297mm;
+  margin: 12px auto;
+  padding: 15mm;
+  background: #ffffff;
+  color: #000000;
+  font-family: "Aptos", Calibri, Arial, Helvetica, sans-serif;
+  font-size: 12pt;
+  font-weight: 400;
+  line-height: 1.35;
+}
+
+.spo-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  color: #000000;
+  font-family: "Aptos", Calibri, Arial, Helvetica, sans-serif;
+  font-size: 12pt;
+  font-weight: 400;
+}
+
+.spo-table thead {
+  display: table-header-group;
+}
+
+.spo-table th,
+.spo-table td {
+  border: 0.75pt solid #000000;
+  padding: 2mm 2.5mm;
+  font-weight: 400;
+  vertical-align: top;
+  word-wrap: break-word;
+}
+
+.spo-kop-cell {
+  width: 26%;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.spo-kop-title {
+  font-size: 10.5pt;
+  font-weight: 400;
+  line-height: 1.2;
+  margin-bottom: 1.5mm;
+}
+
+.spo-kop-logo {
+  display: block;
+  width: 20mm;
+  height: 20mm;
+  margin: 1mm auto;
+  object-fit: contain;
+}
+
+.spo-kop-motto {
+  font-size: 9.5pt;
+  font-style: italic;
+  font-weight: 400;
+  margin-top: 1.5mm;
+}
+
+.spo-title-cell {
+  text-align: center;
+  vertical-align: middle;
+  font-size: 12pt;
+  font-weight: 400;
+}
+
+.spo-meta-cell {
+  text-align: left;
+  font-size: 11pt;
+  font-weight: 400;
+}
+
+.spo-meta-no {
+  width: 32%;
+}
+
+.spo-meta-rev {
+  width: 20%;
+}
+
+.spo-meta-page {
+  width: 22%;
+}
+
+.spo-label-cell {
+  width: 26%;
+  text-align: center;
+  vertical-align: top;
+  font-weight: 400;
+}
+
+.spo-r2-label {
+  vertical-align: middle;
+}
+
+.spo-date-cell {
+  text-align: center;
+  vertical-align: middle;
+}
+
+.spo-sign-cell {
+  text-align: center;
+  vertical-align: top;
+}
+
+.spo-sign-space {
+  height: 20mm;
+}
+
+.spo-sign-name {
+  text-decoration: underline;
+}
+
+.spo-body-cell {
+  text-align: justify;
+  vertical-align: top;
+}
+
+.spo-step-tbl {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.spo-step-tbl td {
+  border: 0;
+  padding: 0 0 1.2mm 0;
+  vertical-align: top;
+}
+
+.spo-step-no {
+  width: 7mm;
+  text-align: left;
+}
+
+.spo-step-txt {
+  text-align: justify;
+}
+
+@media print {
+  html,
+  body.spo-print-body {
+    margin: 0;
+    padding: 0;
+    background: #ffffff;
+  }
+
+  .spo-paper {
+    width: auto;
+    min-height: auto;
+    margin: 0;
+    padding: 0;
+    box-shadow: none;
+  }
+}

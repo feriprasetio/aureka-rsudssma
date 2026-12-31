@@ -92,5 +92,5 @@ if os.environ["TRUNK_PROFILE"] == "release":
             raise SystemExit("Missing fingerprinted WASM preload")
         for name in fingerprints:
             file.write(f"\n/{name}\n  Cache-Control: public, max-age=31536000, immutable\n")
-        for name in ("/", "/index.html", "/theme-init.js", "/workspace-shell.js", "/staff-excel-importer.js", "/managed-auth.js", "/models/nara-tengkawang-portrait.webp", "/models/nara-loops/nara_idle.webm", "/models/nara-loops/nara_thinking.webm", "/models/nara-loops/nara_drafting.webm", "/models/nara-loops/nara_happy.webm", "/models/nara-loops/nara_poster.png", "/typography-license.html", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png"):
+        for name in ("/", "/index.html", "/theme-init.js", "/workspace-shell.js", "/staff-excel-importer.js", "/managed-auth.js", "/models/nara-tengkawang-portrait.webp", "/models/nara-loops/nara_idle.webm", "/models/nara-loops/nara_thinking.webm", "/models/nara-loops/nara_drafting.webm", "/models/nara-loops/nara_happy.webm", "/models/nara-loops/nara_poster.png", "/typography-license.html", "/doc-print-sk.css", "/doc-print-spo.css", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png"):
             file.write(f"\n{name}\n  Cache-Control: no-cache, must-revalidate\n")
