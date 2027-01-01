@@ -1,0 +1,82 @@
+name: Deploy Worker
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'crates/aureka-worker/**'
+      - 'crates/github-auth-gateway/**'
+      - '.github/workflows/deploy-worker.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'crates/aureka-worker/**'
+      - 'crates/github-auth-gateway/**'
+      - '.github/workflows/deploy-worker.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-worker-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  worker-validate-and-package:
+    name: Validate & Package Cloudflare Worker
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: crates/aureka-worker
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: rustup target add wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: crates/aureka-worker
+      - name: Test gateway & R2 contracts
+        working-directory: .
+        run: |
+          node --test audit/github-auth-gateway.test.mjs
+          python3 audit/test-upload-worker-candidate.py
+          node audit/r2-smoke.mjs --self-test
+      - name: Format, test, and clippy Worker
+        run: |
+          test -s Cargo.lock
+          cargo fmt --all --check
+          cargo test --locked
+          cargo clippy --locked --target wasm32-unknown-unknown -- -D warnings
+      - name: Reject native crypto dependencies
+        run: |
+          set -euo pipefail
+          cargo tree --locked --target wasm32-unknown-unknown --prefix none > "$RUNNER_TEMP/edge-deps.txt"
+          if grep -E '^(ring|openssl|openssl-sys|native-tls|aws-lc-sys|aws-lc-rs) v' "$RUNNER_TEMP/edge-deps.txt"; then
+            exit 1
+          fi
+      - name: Build Worker WASM (< 3 MB uncompressed)
+        run: |
+          set -euo pipefail
+          cargo install worker-build --version 0.8.4 --locked
+          worker-build --release
+          python3 - <<'PY'
+          from pathlib import Path
+          files = sorted(Path('build').rglob('*.wasm'))
+          assert files, 'No WASM produced'
+          total = sum(p.stat().st_size for p in files)
+          print(f'WASM bytes: {total}')
+          assert total < 3_000_000, 'WASM exceeds 3,000,000 byte limit'
+          PY
+      - name: Wrangler dry-run packaging check
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+        run: npx --yes wrangler@4.173.1 deploy --dry-run --no-bundle --outdir "$RUNNER_TEMP/wrangler-dry-run"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: aureka-worker-bundle
+          path: crates/aureka-worker/build/
+          if-no-files-found: error
+          retention-days: 3

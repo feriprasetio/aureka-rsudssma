@@ -1,0 +1,71 @@
+name: CI Core
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-core-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  native-and-ui:
+    name: Rust Core, UI & Gateway Checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: aureka_test
+          POSTGRES_PASSWORD: synthetic_test_only
+          POSTGRES_DB: aureka_synthetic
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U aureka_test -d aureka_synthetic"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      AUREKA_TEST_DATABASE_URL: postgres://aureka_test:synthetic_test_only@127.0.0.1:5432/aureka_synthetic
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@v2
+      - name: Check UI tokens, CSS & route sync
+        run: |
+          test -s Cargo.lock
+          python3 scripts/check_aureka_ui.py
+          python3 scripts/repository-hygiene.py --self-test
+      - name: Check formatting
+        run: cargo fmt --all --check
+      - name: Clippy native workspace
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - name: Test native workspace
+        run: cargo test --locked --workspace
+      - name: Test Postgres integration
+        run: cargo test --locked -p aureka-api --test postgres -- --ignored
+      - name: Test gateway & proxy scripts
+        run: node --test audit/github-auth-gateway.test.mjs audit/managed-auth-panel.test.mjs audit/pages-service-proxy.test.mjs
+
+  wasm-clippy:
+    name: Frontend WASM Clippy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: rustup target add wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: wasm32-clippy
+      - name: Clippy aureka-web (default & quality-ci)
+        run: |
+          cargo clippy --locked -p aureka-web --target wasm32-unknown-unknown --all-targets -- -D warnings
+          cargo clippy --locked -p aureka-web --target wasm32-unknown-unknown --features quality-ci --all-targets -- -D warnings
