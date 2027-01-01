@@ -2,10 +2,9 @@
 //! Zero binary storage in database: builds OOXML .docx and print-PDF HTML directly in WASM.
 use std::cell::Cell;
 use std::rc::Rc;
-use std::sync::OnceLock;
 
 pub use aureka_engine::official_docs::{
-    SkDocModel, SpoDocModel, build_sk_docx, build_spo_docx, encode_base64, extract_year_from_date,
+    SkDocModel, SpoDocModel, build_sk_docx, build_spo_docx, extract_year_from_date,
     format_tanggal_id, normalize_sk_number_body, parse_nara_sk_draft, sk_number_dedup_key,
 };
 use aureka_engine::official_docs::{
@@ -16,17 +15,59 @@ use serde_json::{Value, json};
 use web_sys::wasm_bindgen::closure::Closure;
 use web_sys::wasm_bindgen::{JsCast, JsValue};
 
-const PEMKOT_BW_PNG: &[u8] = include_bytes!("../assets/logo-pemkot-pontianak-bw.png");
-const RSUD_CLEAN_PNG: &[u8] = include_bytes!("../assets/logo-rsud-ssma-clean.png");
+const PEMKOT_LOGO: &str = "logo-pemkot-pontianak-bw.png";
+const RSUD_LOGO: &str = "logo-rsud-ssma-clean.png";
 
-fn pemkot_logo_data_uri() -> &'static str {
-    static URI: OnceLock<String> = OnceLock::new();
-    URI.get_or_init(|| format!("data:image/png;base64,{}", encode_base64(PEMKOT_BW_PNG)))
+thread_local! {
+    static LOGO_CACHE: std::cell::RefCell<std::collections::HashMap<&'static str, Rc<Vec<u8>>>> =
+        std::cell::RefCell::new(std::collections::HashMap::new());
 }
 
-fn rsud_logo_data_uri() -> &'static str {
-    static URI: OnceLock<String> = OnceLock::new();
-    URI.get_or_init(|| format!("data:image/png;base64,{}", encode_base64(RSUD_CLEAN_PNG)))
+async fn logo_bytes(name: &'static str) -> Vec<u8> {
+    if let Some(hit) = LOGO_CACHE.with(|c| c.borrow().get(name).cloned()) {
+        return hit.as_ref().clone();
+    }
+    let bytes = fetch_bytes(&resolve_asset_url(name))
+        .await
+        .unwrap_or_default();
+    if !bytes.is_empty() {
+        LOGO_CACHE.with(|c| c.borrow_mut().insert(name, Rc::new(bytes.clone())));
+    }
+    bytes
+}
+
+async fn fetch_bytes(url: &str) -> Option<Vec<u8>> {
+    use web_sys::wasm_bindgen::JsCast;
+    let win = web_sys::window()?;
+    let resp = wasm_bindgen_futures::JsFuture::from(win.fetch_with_str(url))
+        .await
+        .ok()?;
+    if js_sys::Reflect::get(&resp, &JsValue::from_str("ok"))
+        .ok()?
+        .as_bool()
+        != Some(true)
+    {
+        return None;
+    }
+    let method = js_sys::Reflect::get(&resp, &JsValue::from_str("arrayBuffer"))
+        .ok()?
+        .dyn_into::<js_sys::Function>()
+        .ok()?;
+    let promise = method
+        .call0(&resp)
+        .ok()?
+        .dyn_into::<js_sys::Promise>()
+        .ok()?;
+    let buffer = wasm_bindgen_futures::JsFuture::from(promise).await.ok()?;
+    Some(js_sys::Uint8Array::new(&buffer).to_vec())
+}
+
+fn pemkot_logo_data_uri() -> String {
+    resolve_asset_url(PEMKOT_LOGO)
+}
+
+fn rsud_logo_data_uri() -> String {
+    resolve_asset_url(RSUD_LOGO)
 }
 
 fn resolve_asset_url(filename: &str) -> String {
@@ -47,18 +88,19 @@ fn resolve_asset_url(filename: &str) -> String {
 
 pub fn render_sk_preview_body_html(doc: &Value, director_raw: &str) -> String {
     let model = SkDocModel::from_value(doc, director_raw);
-    render_sk_body_html(&model, pemkot_logo_data_uri())
+    render_sk_body_html(&model, &pemkot_logo_data_uri())
 }
 
 pub fn render_sk_print_document(doc: &Value, director_raw: &str) -> String {
     let model = SkDocModel::from_value(doc, director_raw);
     let css_href = resolve_asset_url("doc-print-sk.css");
-    render_sk_print_html(&model, pemkot_logo_data_uri(), &css_href)
+    render_sk_print_html(&model, &pemkot_logo_data_uri(), &css_href)
 }
 
-pub fn build_sk_docx_bytes(doc: &Value, director_raw: &str) -> Vec<u8> {
+pub async fn build_sk_docx_bytes(doc: &Value, director_raw: &str) -> Vec<u8> {
+    let logo = logo_bytes(PEMKOT_LOGO).await;
     let model = SkDocModel::from_value(doc, director_raw);
-    build_sk_docx(&model, PEMKOT_BW_PNG)
+    build_sk_docx(&model, &logo)
 }
 
 pub fn render_spo_preview_body_html(
@@ -67,18 +109,19 @@ pub fn render_spo_preview_body_html(
     director_nip: &str,
 ) -> String {
     let model = SpoDocModel::from_value(doc, director_name, director_nip);
-    render_spo_body_html(&model, rsud_logo_data_uri())
+    render_spo_body_html(&model, &rsud_logo_data_uri())
 }
 
 pub fn render_spo_print_document(doc: &Value, director_name: &str, director_nip: &str) -> String {
     let model = SpoDocModel::from_value(doc, director_name, director_nip);
     let css_href = resolve_asset_url("doc-print-spo.css");
-    render_spo_print_html(&model, rsud_logo_data_uri(), &css_href)
+    render_spo_print_html(&model, &rsud_logo_data_uri(), &css_href)
 }
 
-pub fn build_spo_docx_bytes(doc: &Value, director_name: &str, director_nip: &str) -> Vec<u8> {
+pub async fn build_spo_docx_bytes(doc: &Value, director_name: &str, director_nip: &str) -> Vec<u8> {
+    let logo = logo_bytes(RSUD_LOGO).await;
     let model = SpoDocModel::from_value(doc, director_name, director_nip);
-    build_spo_docx(&model, RSUD_CLEAN_PNG)
+    build_spo_docx(&model, &logo)
 }
 
 pub fn parse_docx_paragraphs(bytes: &[u8]) -> Result<Vec<String>, String> {
