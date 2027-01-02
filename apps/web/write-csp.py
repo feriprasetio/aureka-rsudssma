@@ -125,8 +125,7 @@ if os.environ["TRUNK_PROFILE"] == "release":
         )))
         if not any(name.endswith(".wasm") for name in fingerprints):
             raise SystemExit("Missing fingerprinted WASM preload")
-        if (output / "plus-jakarta-sans.woff2").is_file():
-            fingerprints.append("plus-jakarta-sans.woff2")
+        fingerprints.append("plus-jakarta-sans.woff2")
         for name in fingerprints:
             file.write(f"\n/{name}\n  Cache-Control: public, max-age=31536000, immutable\n")
         for name in ("/", "/index.html", "/theme-init.js", "/workspace-shell.js", "/staff-excel-importer.js", "/managed-auth.js", "/models/nara-tengkawang-portrait.webp", "/models/nara-loops/nara_idle.webm", "/models/nara-loops/nara_thinking.webm", "/models/nara-loops/nara_drafting.webm", "/models/nara-loops/nara_happy.webm", "/models/nara-loops/nara_poster.png", "/typography-license.html", "/doc-print-sk.css", "/doc-print-spo.css", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png"):
