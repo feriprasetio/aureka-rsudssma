@@ -133,7 +133,16 @@ test("managed login, quality and readiness reject a successful HTML fallback", a
   const env = {AUREKA_API:{fetch:async () => new Response("<h1>Sign in</h1>", {
     headers:{"Content-Type":"text/html"}
   })}};
-  for (const path of ["/api/v1/managed/session", "/api/v1/quality/read-bundle", "/api/v1/quality/catalog", "/api/v1/quality/episode-drafts", "/readyz"]) {
+  for (const path of [
+    "/api/v1/managed/session",
+    "/api/v1/quality/read-bundle",
+    "/api/v1/quality/catalog",
+    "/api/v1/quality/episode-drafts",
+    "/api/v1/quality/cross-unit-comparison",
+    "/api/v1/monitoring/unit-compliance",
+    "/api/v1/patients/directory-360",
+    "/readyz"
+  ]) {
     const response = await proxy.fetch(new Request(origin+path), env);
     assert.equal(response.status, 503);
     assert.deepEqual(await response.json(), {error:"unavailable"});
