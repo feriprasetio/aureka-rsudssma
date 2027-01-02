@@ -4,6 +4,9 @@ compatibility_date = "2026-12-13"
 workers_dev = true
 preview_urls = false
 
+[placement]
+mode = "smart"
+
 [[services]]
 binding = "AUREKA_API"
 service = "aureka-rsudssma"

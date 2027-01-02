@@ -516,7 +516,7 @@ async function publicRpc(request, env, rpcName, isGet, opts = {}) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (request.method === "GET" && (url.pathname === "/healthz" || url.pathname === "/readyz")) {
       return new Response(
@@ -631,6 +631,16 @@ export default {
       if (!total) return fail(403,true);
       body=new Uint8Array(total);let offset=0;for(const part of chunks){body.set(part,offset);offset+=part.byteLength;}
     } else if (!(await bodyIsEmpty(request))) return fail(403,true);
+    const edgeCache = publicRooms && typeof caches !== "undefined" ? caches.default : null;
+    const cacheKey = edgeCache ? new Request(url.toString(), { method: "GET" }) : null;
+    if (edgeCache && cacheKey) {
+      const cached = await edgeCache.match(cacheKey);
+      if (cached) {
+        const h = headers(true);
+        h.set("Cache-Control", "public, max-age=300");
+        return new Response(cached.body, { status: cached.status, headers: h });
+      }
+    }
     const ip = request.headers.get("CF-Connecting-IP");
     if (!ip || !env.AUREKA_API || typeof env.AUREKA_API.fetch !== "function") return fail(503,true);
     try {
@@ -648,7 +658,18 @@ export default {
           upstream.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
         return fail(503,true);
       }
-      return new Response(upstream.body,{status:upstream.status,headers:headers(true)});
+      const resHeaders = headers(true);
+      if (publicRooms && upstream.status === 200) {
+        resHeaders.set("Cache-Control", "public, max-age=300");
+        const response = new Response(upstream.body, { status: upstream.status, headers: resHeaders });
+        if (edgeCache && cacheKey) {
+          const putPromise = edgeCache.put(cacheKey, response.clone());
+          if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(putPromise);
+          else await putPromise;
+        }
+        return response;
+      }
+      return new Response(upstream.body,{status:upstream.status,headers:resHeaders});
     } catch {
       return fail(503,true);
     }
