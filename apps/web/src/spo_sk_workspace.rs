@@ -601,9 +601,12 @@ pub fn SpoRedesignWorkspace(
                                                     <td><span class=st_cls>{st}</span></td>
                                                     <td style="display:flex;gap:4px;flex-wrap:wrap">
                                                         <button type="button" class="seg-pill" on:click=move |_| {
-                                                            let bytes = build_spo_docx_bytes(&r_docx, &dn1, &dp1);
-                                                            let tok = sanitize_filename_token(&str_field(&r_docx, "nomor_urut"), "RSUD-SSMA");
-                                                            download_docx_bytes(&format!("SPO-{tok}.docx"), &bytes);
+                                                            let (r_docx, dn1, dp1) = (r_docx.clone(), dn1.clone(), dp1.clone());
+                                                            spawn_local(async move {
+                                                                let bytes = build_spo_docx_bytes(&r_docx, &dn1, &dp1).await;
+                                                                let tok = sanitize_filename_token(&str_field(&r_docx, "nomor_urut"), "RSUD-SSMA");
+                                                                download_docx_bytes(&format!("SPO-{tok}.docx"), &bytes);
+                                                            });
                                                         }>"Unduh DOCX"</button>
                                                         <button type="button" class="seg-pill" on:click=move |_| {
                                                             let html = render_spo_print_document(&r_pdf, &dn2, &dp2);
@@ -774,9 +777,12 @@ pub fn SpoRedesignWorkspace(
                                     <button type="button" class="seg-pill" disabled=move || saving.get() on:click=move |_| save_spo("DRAFT")>"Simpan Draft"</button>
                                     <button type="button" class="seg-pill" on:click=move |_| {
                                         let (dn, nip) = spo_dir.get_untracked();
-                                        let bytes = build_spo_docx_bytes(&spo_live_doc.get_untracked(), &dn, &nip);
+                                        let doc = spo_live_doc.get_untracked();
                                         let tok = sanitize_filename_token(&f_nomor_urut.get_untracked(), "RSUD-SSMA");
-                                        download_docx_bytes(&format!("SPO-{tok}.docx"), &bytes);
+                                        spawn_local(async move {
+                                            let bytes = build_spo_docx_bytes(&doc, &dn, &nip).await;
+                                            download_docx_bytes(&format!("SPO-{tok}.docx"), &bytes);
+                                        });
                                     }>"Unduh DOCX"</button>
                                     <button type="button" class="seg-pill" on:click=move |_| {
                                         let (dn, nip) = spo_dir.get_untracked();
@@ -1435,9 +1441,12 @@ pub fn SkRedesignWorkspace(
                                                             set_show_modal.set(true);
                                                         }>"Edit"</button>
                                                         <button type="button" class="seg-pill" on:click=move |_| {
-                                                            let bytes = build_sk_docx_bytes(&r_docx, &dp1);
-                                                            let tok = sanitize_filename_token(&str_field(&r_docx, "nomor_urut"), "DRAFT");
-                                                            download_docx_bytes(&format!("SK-{tok}.docx"), &bytes);
+                                                            let (r_docx, dp1) = (r_docx.clone(), dp1.clone());
+                                                            spawn_local(async move {
+                                                                let bytes = build_sk_docx_bytes(&r_docx, &dp1).await;
+                                                                let tok = sanitize_filename_token(&str_field(&r_docx, "nomor_urut"), "DRAFT");
+                                                                download_docx_bytes(&format!("SK-{tok}.docx"), &bytes);
+                                                            });
                                                         }>"Unduh DOCX"</button>
                                                         <button type="button" class="seg-pill" on:click=move |_| {
                                                             let html = render_sk_print_document(&r_pdf, &dp2);
@@ -1672,13 +1681,17 @@ pub fn SkRedesignWorkspace(
                                 <div style="display:flex;gap:8px;flex-wrap:wrap">
                                     <button type="button" class="seg-pill" disabled=move || saving.get() on:click=move |_| save_sk("DRAFT")>"Simpan Draft"</button>
                                     <button type="button" class="seg-pill" on:click=move |_| {
-                                        let bytes = build_sk_docx_bytes(&live_doc.get_untracked(), &dir_raw_memo.get_untracked());
+                                        let doc = live_doc.get_untracked();
+                                        let dir = dir_raw_memo.get_untracked();
                                         let tok = resolved_number
                                             .get_untracked()
                                             .0
                                             .map(|n| format!("{n:02}"))
                                             .unwrap_or_else(|| "DRAFT".to_string());
-                                        download_docx_bytes(&format!("SK-{tok}.docx"), &bytes);
+                                        spawn_local(async move {
+                                            let bytes = build_sk_docx_bytes(&doc, &dir).await;
+                                            download_docx_bytes(&format!("SK-{tok}.docx"), &bytes);
+                                        });
                                     }>"Unduh DOCX"</button>
                                     <button type="button" class="seg-pill" on:click=move |_| {
                                         let html = render_sk_print_document(&live_doc.get_untracked(), &dir_raw_memo.get_untracked());

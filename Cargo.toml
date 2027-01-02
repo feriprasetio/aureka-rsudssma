@@ -18,6 +18,8 @@ sqlx = { version = "=0.8.6", default-features = false, features = ["postgres", "
 leptos = { version = "=0.8.23", default-features = false, features = ["csr"] }
 
 [profile.release]
-lto = "thin"
+opt-level = "z"
+lto = true
 codegen-units = 1
-strip = "debuginfo"
+panic = "abort"
+strip = true

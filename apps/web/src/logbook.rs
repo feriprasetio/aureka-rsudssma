@@ -3,7 +3,7 @@ use aureka_engine::logbook_form::Grain;
 use serde_json::Value;
 use std::collections::BTreeMap;
 
-pub(super) const SCHEMA: &str = include_str!("logbook-layout.json");
+pub(super) use aureka_engine::episode::LAYOUTS as SCHEMA;
 
 fn decode(value: &Value) -> Option<Grain> {
     serde_json::from_value(value.clone()).ok()
