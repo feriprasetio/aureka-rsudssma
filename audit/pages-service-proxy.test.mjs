@@ -148,3 +148,20 @@ test("managed login, quality and readiness reject a successful HTML fallback", a
     assert.deepEqual(await response.json(), {error:"unavailable"});
   }
 });
+
+test("same-origin GET sets production Origin, strips browser cookies, and rejects cross-site Sec-Fetch-Site", async () => {
+  let seen = null;
+  const env = {AUREKA_API:{fetch:async req => {
+    seen = {origin: req.headers.get("Origin"), cookie: req.headers.get("Cookie"), auth: req.headers.get("Authorization")};
+    return Response.json({status: 200});
+  }}};
+  const ok = await proxy.fetch(new Request(origin + "/api/settings/effective", {
+    headers: {Authorization: "Bearer synthetic", Cookie: "CF_AppSession=stale", "Sec-Fetch-Site": "same-origin"}
+  }), env);
+  assert.equal(ok.status, 200);
+  assert.deepEqual(seen, {origin, cookie: null, auth: "Bearer synthetic"});
+  const blocked = await proxy.fetch(new Request(origin + "/api/public/portal-mutu", {
+    headers: {"Sec-Fetch-Site": "cross-site"}
+  }), env);
+  assert.equal(blocked.status, 403);
+});

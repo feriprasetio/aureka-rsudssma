@@ -68,12 +68,6 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
     let digest = session_digest(&bearer);
 
     let call = async {
-        let h = env
-            .hyperdrive(BINDING)
-            .map_err(|_| AuthError::Unavailable)?;
-        if h.user() != "aureka_worksheet_runtime" || h.database() != "neondb" {
-            return Err(AuthError::Unavailable);
-        }
         let mut client = connect_binding(env, BINDING).await?;
         let tx = client
             .build_transaction()

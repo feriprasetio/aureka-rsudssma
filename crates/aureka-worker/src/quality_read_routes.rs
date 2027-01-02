@@ -46,12 +46,6 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
         return respond(json!({"error":"invalid_request"}), 400, cors);
     }
     let read = async {
-        let binding = env
-            .hyperdrive("QUALITY_READ_HYPERDRIVE")
-            .map_err(|_| ReadError::Unavailable)?;
-        if binding.user() != "aureka_native_quality_runtime" || binding.database() != "neondb" {
-            return Err(ReadError::Unavailable);
-        }
         let mut client = connect_binding(env, "QUALITY_READ_HYPERDRIVE")
             .await
             .map_err(|_| ReadError::Unavailable)?;
