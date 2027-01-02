@@ -55,12 +55,6 @@ async fn run_authed_rpc(
     digest: &str,
     payload_json: &str,
 ) -> std::result::Result<(Value, u16), AuthError> {
-    let h = env
-        .hyperdrive(BINDING)
-        .map_err(|_| AuthError::Unavailable)?;
-    if h.user() != "aureka_worksheet_runtime" || h.database() != "neondb" {
-        return Err(AuthError::Unavailable);
-    }
     let mut client = connect_binding(env, BINDING).await?;
     let tx = client
         .build_transaction()
@@ -245,12 +239,6 @@ pub(crate) async fn execute_public(
     };
 
     let call = async {
-        let h = env
-            .hyperdrive(BINDING)
-            .map_err(|_| AuthError::Unavailable)?;
-        if h.user() != "aureka_worksheet_runtime" || h.database() != "neondb" {
-            return Err(AuthError::Unavailable);
-        }
         let mut client = connect_binding(env, BINDING).await?;
         let tx = client
             .build_transaction()

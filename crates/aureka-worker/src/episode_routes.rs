@@ -61,12 +61,6 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
         {
             return Err(AuthError::Limited);
         }
-        let binding = env
-            .hyperdrive("EPISODE_HYPERDRIVE")
-            .map_err(|_| AuthError::Unavailable)?;
-        if binding.user() != "aureka_episode_runtime" || binding.database() != "neondb" {
-            return Err(AuthError::Unavailable);
-        }
         let mut client = connect_binding(env, "EPISODE_HYPERDRIVE").await?;
         let tx = client
             .transaction()

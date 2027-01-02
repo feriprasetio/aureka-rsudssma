@@ -57,6 +57,7 @@ export default {
     const origin = request.headers.get("Origin");
     const githubRequest = origin === GITHUB_ORIGIN;
     if (origin !== null && origin !== PRODUCTION_ORIGIN && !githubRequest) return fail(403);
+    if (!githubRequest && request.headers.get("Sec-Fetch-Site") === "cross-site") return fail(403);
     if (githubRequest) {
       const allowedMethod = githubMethods.get(url.pathname);
       if (!allowedMethod || url.search) return fail(403);
@@ -84,10 +85,10 @@ export default {
       // after checking the exact caller origin/method. Rust still validates
       // token signature, identity, session, role and rate limit.
       const forwarded = new Headers(request.headers);
-      if (githubRequest) {
+      if (githubRequest || origin === null) {
         forwarded.set("Origin", PRODUCTION_ORIGIN);
-        forwarded.delete("Cookie");
       }
+      forwarded.delete("Cookie");
       const upstream = await env.AUREKA_API.fetch(new Request(request, {redirect:"manual",headers:forwarded}));
       if (upstream.status >= 300 && upstream.status < 400) return unavailable();
       // An Access page or static Worker fallback must not look like a

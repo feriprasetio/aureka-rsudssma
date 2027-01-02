@@ -111,13 +111,15 @@ async fn persist(env: &Env, at: i64) -> R<bool> {
 }
 
 async fn run_proactive_alerts(env: &Env) {
-    let Ok(h) = env.hyperdrive("WORKSHEET_HYPERDRIVE") else {
-        return;
-    };
-    if h.user() != "aureka_worksheet_runtime" || h.database() != "neondb" {
-        return;
-    }
     if let Ok(client) = connect_binding(env, "WORKSHEET_HYPERDRIVE").await {
+        if !crate::static_check(
+            &client,
+            "SELECT current_database()='neondb' AND current_user='aureka_worksheet_runtime' AND NOT rolsuper AND NOT rolbypassrls AND NOT rolcreaterole FROM pg_roles WHERE rolname=current_user",
+        )
+        .await
+        {
+            return;
+        }
         let _ = client
             .query_one(
                 "SELECT aureka_worksheets.rpc_cron_generate_alerts('{}'::jsonb)::text",

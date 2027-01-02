@@ -81,12 +81,6 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
         {
             return Err(AuthError::Limited);
         }
-        let h = env
-            .hyperdrive(BINDING)
-            .map_err(|_| AuthError::Unavailable)?;
-        if h.user() != "aureka_worksheet_runtime" || h.database() != "neondb" {
-            return Err(AuthError::Unavailable);
-        }
         let mut client = connect_binding(env, BINDING).await?;
         let tx = client
             .build_transaction()
@@ -131,9 +125,7 @@ pub(crate) async fn dispatch(mut req: Request, env: &Env) -> Result<Response> {
             output[key] = data[key].take();
         }
         if enabled(env, "AUREKA_EPISODE_DRAFTS_ENABLED")
-            && env
-                .hyperdrive("EPISODE_HYPERDRIVE")
-                .is_ok_and(|h| h.user() == "aureka_episode_runtime" && h.database() == "neondb")
+            && env.hyperdrive("EPISODE_HYPERDRIVE").is_ok()
             && env.rate_limiter("EPISODE_RATE_LIMITER").is_ok()
         {
             output["episode_drafts"] = json!(true);
